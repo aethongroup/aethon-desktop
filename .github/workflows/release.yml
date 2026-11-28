@@ -72,7 +72,7 @@ jobs:
           mkdir w
           for T in Sentrix AETHON; do
             7z x -y -ow out/$T-Windows.zip > /dev/null
-            node -e "require('rcedit').rcedit('w/$T-Windows/$T.exe',{icon:'w/$T-Windows/resources/app/icon.ico','version-string':{ProductName:'$T',FileDescription:'$T'}}).then(()=>console.log('icon ok $T'))"
+            node -e "const r=require('rcedit');(r.rcedit||r.default||r)('w/$T-Windows/$T.exe',{icon:'w/$T-Windows/resources/app/icon.ico','version-string':{ProductName:'$T',FileDescription:'$T'}}).then(()=>console.log('icon ok $T'))"
             rm out/$T-Windows.zip
             (cd w && 7z a -tzip -mx=1 ../out/$T-Windows.zip $T-Windows > /dev/null)
           done
