@@ -54,4 +54,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.0 out/* --title "Desktop apps v1.0.0" --notes "Unsigned desktop builds of Sentrix (local engine) and AETHON (bundled site) for Windows, macOS (Intel and Apple Silicon) and Linux. Built from the official Electron 37.10.3 runtime."
+          gh release create v1.1.0 out/* --title "Desktop apps v1.1.0" --notes "Unsigned desktop builds with a custom title bar (traffic-light window buttons) of Sentrix (local engine) and AETHON (bundled site) for Windows, macOS (Intel and Apple Silicon) and Linux. Built from the official Electron 37.10.3 runtime."
