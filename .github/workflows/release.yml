@@ -37,6 +37,7 @@ jobs:
           import plistlib,sys
           f,t=sys.argv[1:3]; p=plistlib.load(open(f,'rb')); p['CFBundleName']=t; p['CFBundleDisplayName']=t; p['CFBundleIdentifier']='group.aethon.'+t.lower(); plistlib.dump(p,open(f,'wb'))
           PY
+              cp work/$n/icon.icns "$d/$T.app/Contents/Resources/electron.icns"
               rm -f "$d/$T.app/Contents/Resources/default_app.asar"; mkdir -p "$d/$T.app/Contents/Resources/app"; cp -r work/$n/. "$d/$T.app/Contents/Resources/app/"
               printf '%s for macOS %s (unsigned)\n1. Unzip, drag %s.app to Applications.\n2. First open: right-click the app, Open, Open. If macOS says it is damaged, run in Terminal: xattr -cr /Applications/%s.app\n' $T $arch $T $T > $d/README.txt
               (cd $d && zip -qry -1 ../out/$T-macOS-$arch.zip .); rm -rf $d
@@ -50,8 +51,54 @@ jobs:
             tar -czf out/$T-Linux-x64.tar.gz $d; rm -rf $d
           done
           ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/*
+          compression-level: 0
+  winicon:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - name: Put the app icon into the Windows exe files
+        shell: bash
+        run: |
+          set -e
+          npm install rcedit@4 --no-save
+          mkdir w
+          for T in Sentrix AETHON; do
+            7z x -y -ow out/$T-Windows.zip > /dev/null
+            node -e "require('rcedit').rcedit('w/$T-Windows/$T.exe',{icon:'w/$T-Windows/resources/app/icon.ico','version-string':{ProductName:'$T',FileDescription:'$T'}}).then(()=>console.log('icon ok $T'))"
+            rm out/$T-Windows.zip
+            (cd w && 7z a -tzip -mx=1 ../out/$T-Windows.zip $T-Windows > /dev/null)
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win
+          path: out/*-Windows.zip
+          compression-level: 0
+  publish:
+    needs: winicon
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: win
+          path: out
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.1.0 out/* --title "Desktop apps v1.1.0" --notes "Unsigned desktop builds with a custom title bar (traffic-light window buttons) of Sentrix (local engine) and AETHON (bundled site) for Windows, macOS (Intel and Apple Silicon) and Linux. Built from the official Electron 37.10.3 runtime."
+          ls -l out
+          gh release create v1.2.0 out/* --repo ${{ github.repository }} --title "Desktop apps v1.2.0" --notes "Unsigned desktop builds of Sentrix (local engine) and AETHON (bundled site) for Windows, macOS (Intel and Apple Silicon) and Linux. New in 1.2.0: app icons are only the icon shape on a transparent background (no black square). Includes the custom title bar. Built from the official Electron 37.10.3 runtime."
