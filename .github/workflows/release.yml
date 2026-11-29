@@ -142,4 +142,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l out
-          gh release create v1.6.0 out/* --repo ${{ github.repository }} --title "Desktop apps v1.6.0" --notes "Real installers: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb, for Sentrix and AETHON. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time. The portable zip and tar.gz files are still included."
+          gh release create v1.7.0 out/* --repo ${{ github.repository }} --title "Desktop apps v1.7.0" --notes "Real installers: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb, for Sentrix and AETHON. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time. The portable zip and tar.gz files are still included."
