@@ -82,8 +82,44 @@ jobs:
           name: win
           path: out/*-Windows.zip
           compression-level: 0
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            flag: --win
+            name: win
+          - os: macos-latest
+            flag: --mac
+            name: mac
+          - os: ubuntu-latest
+            flag: --linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build installers
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=1hunQvNA7JrJVTm5yLRBhXHbbRLa89L80' -o src.tgz
+          tar -xzf src.tgz -C work
+          for n in sentrix aethon; do
+            (cd work/$n && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+            cp work/$n/dist/*.exe work/$n/dist/*.dmg work/$n/dist/*.AppImage work/$n/dist/*.deb out/ 2>/dev/null || true
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inst-${{ matrix.name }}
+          path: out/*
+          compression-level: 0
   publish:
-    needs: winicon
+    needs: [winicon, installers]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,9 +132,14 @@ jobs:
         with:
           name: win
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: inst-*
+          merge-multiple: true
+          path: out
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l out
-          gh release create v1.4.0 out/* --repo ${{ github.repository }} --title "Desktop apps v1.4.0" --notes "Unsigned desktop builds of Sentrix (local engine) and AETHON (bundled site) for Windows, macOS (Intel and Apple Silicon) and Linux. New in 1.4.0: Sentrix desktop has Settings (change password, export data, delete workspace, delete account), Billing view, company login, request log and audit log, same as the server edition. Sentrix desktop now runs the same console as the web app. App icons are the icon shape on a transparent background. Includes the custom title bar. Built from the official Electron 37.10.3 runtime."
+          gh release create v1.5.0 out/* --repo ${{ github.repository }} --title "Desktop apps v1.5.0" --notes "Real installers: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb, for Sentrix and AETHON. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time. The portable zip and tar.gz files are still included."
