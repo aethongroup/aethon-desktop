@@ -56,5 +56,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          curl -sL 'https://drive.google.com/uc?export=download&id=1VOSPembm_LQbnlta_m8H9lFaPXP6I8pF' -o out/PRISM-Android.apk
           ls -l out
-          gh release create prism-v1.0.1 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.1" --notes "PRISM desktop app, layout fix for smaller windows. Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
+          gh release create prism-v1.0.2 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.2" --notes "PRISM desktop app, new icon, voice changer and 96 languages. Android APK (PRISM-Android.apk), Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
