@@ -1,0 +1,20 @@
+name: Publish OMNIVERSE Android APK 2.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/omniverse-apk14.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL 'https://drive.usercontent.google.com/download?id=1SNUW9rlSFm0zFnBu0-ytKjPOB73f4VU7&export=download&confirm=t' -o OMNIVERSE-Android.apk
+          ls -l OMNIVERSE-Android.apk
+          test $(stat -c %s OMNIVERSE-Android.apk) -gt 100000
+          gh release create omniverse-v2.5 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v2.5 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK). Download, open, and allow install from unknown sources when asked. Registers as a home screen app (Settings > Default home app), lists and launches installed apps, and has a TV mode with remote control support. Not tested on a real phone."
