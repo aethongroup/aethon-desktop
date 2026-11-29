@@ -57,4 +57,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l out
-          gh release create prism-v1.0.0 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.0" --notes "PRISM desktop app, first release: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
+          gh release create prism-v1.0.1 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.1" --notes "PRISM desktop app, layout fix for smaller windows. Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
