@@ -1,0 +1,92 @@
+name: AETHON Setup shell test (FORGE)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/installer-forge.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real FORGE installer (payload)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work
+          curl -sL 'https://drive.google.com/uc?export=download&id=1nZHutfUkPWlf97j35SB6DK9rlTvu36Ci' -o src.tgz
+          tar -xzf src.tgz -C work
+          (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=FORGE-Payload.exe)
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sL 'https://drive.google.com/uc?export=download&id=1S4O5zXPwq-zh8G1rAOfoMFQE7phvB23b' -o kit.tgz
+          tar -xzf kit.tgz
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/FORGE-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"FORGE","tagline":"by AETHON","publisher":"AETHON Technology Group","descriptor":"","exe":"FORGE.exe","dir":"FORGE","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../FORGE-Setup.exe
+          ls -l ../FORGE-Setup.exe
+      - name: Run the setup three times
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          foreach ($i in 1,2,3) {
+            $env:AETHON_SETUP_SHOTS = "$PWD\evidence\run$i"
+            $env:AETHON_SETUP_DIR = "$env:RUNNER_TEMP\inst$i"
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $p = Start-Process -FilePath "$PWD\FORGE-Setup.exe" -PassThru
+            if (-not $p.WaitForExit(240000)) { Write-Host "run $i timed out"; $p.Kill() }
+            Write-Host "run $i exit code: $($p.ExitCode)"
+            Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\FORGE.exe"))
+            Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
+            if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" }
+          }
+          Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forge-setup
+          path: |
+            FORGE-Setup.exe
+            evidence
+          compression-level: 0
+      - name: Publish evidence branch
+        if: always()
+        shell: bash
+        run: |
+          set -e
+          git config user.name "aethon-ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan installer-evidence
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
+          git add ev
+          git commit -m "installer evidence" || exit 0
+          git push -f origin installer-evidence
