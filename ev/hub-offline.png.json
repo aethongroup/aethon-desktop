@@ -1,0 +1,83 @@
+{
+  "offline": true,
+  "apps": [
+    {
+      "id": "forge",
+      "name": "FORGE",
+      "repo": "aethon-desktop",
+      "prefix": "forge-desktop-v",
+      "color": "#ff9c63",
+      "about": "Create and build",
+      "installed": false,
+      "version": null,
+      "exe": null
+    },
+    {
+      "id": "prism",
+      "name": "PRISM",
+      "repo": "aethon-desktop",
+      "prefix": "prism-v",
+      "color": "#b68cff",
+      "about": "Video and design",
+      "installed": true,
+      "version": "1.0.19",
+      "exe": "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\PRISM\\PRISM.exe"
+    },
+    {
+      "id": "omniverse",
+      "name": "OMNIVERSE",
+      "repo": "aethon-desktop",
+      "prefix": "omniverse-desktop-v",
+      "color": "#62d6fb",
+      "about": "Your workspace",
+      "installed": false,
+      "version": null,
+      "exe": null
+    },
+    {
+      "id": "overdrive",
+      "name": "OVERDRIVE",
+      "repo": "overdrive",
+      "prefix": "",
+      "color": "#f983ac",
+      "about": "Performance tools",
+      "installed": false,
+      "version": null,
+      "exe": null
+    },
+    {
+      "id": "lucid",
+      "name": "LUCID",
+      "repo": "aethon-desktop",
+      "prefix": "lucid-v",
+      "color": "#a99bff",
+      "about": "AI workspace",
+      "installed": false,
+      "version": null,
+      "exe": null
+    },
+    {
+      "id": "sentrix",
+      "name": "Sentrix",
+      "repo": "aethon-desktop",
+      "prefix": "sentrix-v",
+      "legacy": "v",
+      "color": "#77e1ad",
+      "about": "Workflow automation",
+      "installed": false,
+      "version": null,
+      "exe": null
+    },
+    {
+      "id": "eon",
+      "name": "EON",
+      "repo": "aethon-desktop",
+      "prefix": "eon-",
+      "color": "#f5cd7b",
+      "about": "Your connected workspace",
+      "installed": false,
+      "version": null,
+      "exe": null
+    }
+  ]
+}
