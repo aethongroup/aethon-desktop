@@ -1,0 +1,70 @@
+{
+ "boot": {
+  "title": "LUCID \u2014 Lucid \u0645\u0646 AETHON",
+  "h": 684,
+  "w": 412,
+  "lang": "en",
+  "online": true
+ },
+ "sidebar-open": [
+  "ok",
+  "sidebar open"
+ ],
+ "new-chat": "ok",
+ "suggest-count": 5,
+ "type": "hello from the emulator test",
+ "send": "ok",
+ "messages": [
+  "msg user:hello from the emulator test\n18:45\nEdit",
+  "msg ai:Hello, it's nice to meet you from the emulator test. Is ther"
+ ],
+ "netbanner": {
+  "hidden": true,
+  "text": "Offline: you can read your chats, but replies need internet."
+ },
+ "model-sheet": [
+  "ok",
+  "sheet"
+ ],
+ "theme": [
+  "ok",
+  "light"
+ ],
+ "settings-general": [
+  "ok",
+  "Settings\n\u2715\nGeneral\nAppearance\nPermissions\nData\nAbout Lucid\nInterface language\nEnglish\n\u0627\u0644\u0639\u0631\u0628\u064a\u0629\nLucid "
+ ],
+ "settings-appearance": [
+  "ok",
+  "Settings\n\u2715\nGeneral\nAppearance\nPermissions\nData\nAbout Lucid\nColor\nWaiting animation\nPlayful orb\nBounc"
+ ],
+ "settings-data": [
+  "ok",
+  "Settings\n\u2715\nGeneral\nAppearance\nPermissions\nData\nAbout Lucid\n\nEverything is stored on your device (you"
+ ],
+ "settings-about": [
+  "ok",
+  "Settings\n\u2715\nGeneral\nAppearance\nPermissions\nData\nAbout Lucid\nLUCID\n\nby AETHON. Web 1.0, built from scr"
+ ],
+ "lang-ar": [
+  "en",
+  "ltr"
+ ],
+ "lang-ja": [
+  "ar",
+  "rtl"
+ ],
+ "lang-es": "NOSEL",
+ "lang-en": [
+  "",
+  "ltr"
+ ],
+ "export-all": "NOEL",
+ "close-settings": "ok",
+ "attach-click": "ok",
+ "attach-fg": "topResumedActivity=ActivityRecord{d8684c9 u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity t8}",
+ "mic-click": "ok",
+ "mic-fg": "topResumedActivity=ActivityRecord{2e2ac57 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}",
+ "fg-after-back": "topResumedActivity=ActivityRecord{59fe073 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}",
+ "js-errors": []
+}
