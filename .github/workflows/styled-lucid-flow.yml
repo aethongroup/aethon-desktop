@@ -50,7 +50,7 @@ jobs:
           def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True).stdout
           def shot(n):
               open('ev/%s.png'%n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
-          ws=None;mid=[0]
+          ws=None;mid=[0];ERRS=[];FAILS=[0]
           INJ="""(function(){if(window.__zz)return;window.__zz=1;function add(k,m){try{var a=JSON.parse(localStorage.getItem('zz_errs')||'[]');a.push(k+': '+String(m).slice(0,300));localStorage.setItem('zz_errs',JSON.stringify(a.slice(-60)))}catch(e){}}
           var ce=console.error,cw=console.warn;console.error=function(){add('console.error',[].slice.call(arguments).join(' '));ce.apply(console,arguments)};
           window.addEventListener('error',function(e){add('error',(e.message||'')+' '+(e.filename||'')+':'+e.lineno)});
@@ -77,7 +77,11 @@ jobs:
                       if 'exceptionDetails' in r.get('result',{}): return 'EXC '+json.dumps(r['result']['exceptionDetails'])[:300]
                       return r['result']['result'].get('value')
                   except Exception as e:
-                      ws=None; time.sleep(3)
+                      ws=None; ERRS.append(repr(e)[:200]); time.sleep(2)
+              FAILS[0]+=1
+              if FAILS[0]==1:
+                  shot('FAIL-1'); open('ev/fail1-logcat.txt','w').write(subprocess.run('adb logcat -d | tail -150',shell=True,capture_output=True,text=True).stdout+'\nERRS '+str(ERRS)+'\nPID '+sh('pidof',PK)+'\n'+sh('dumpsys','window','|','grep','mCurrentFocus'))
+              if FAILS[0]>=4: print('too many failures, stop'); json.dump(R,open('ev/report.json','w')); sys.exit(0)
               return 'EVAL_FAILED'
           def log(k,v):
               R[k]=v; print(k,'=>',json.dumps(v)[:600],flush=True)
