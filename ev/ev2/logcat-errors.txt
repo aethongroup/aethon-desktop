@@ -1,0 +1,7 @@
+12-01 17:17:21.158  2899  3128 E chromium: [ERROR:font_unique_name_lookup_android.cc(219)] Received platform font handle invalid, fd: -1
+12-01 17:20:28.924  7253  7298 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-01 17:23:47.114  8125  8160 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-01 17:23:47.114  8125  8160 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 17:23:47.115  8125  8159 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 17:23:47.115  8125  8159 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 17:24:43.553  1025  1025 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
