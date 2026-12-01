@@ -120,7 +120,7 @@ jobs:
             return {send,ev,shot};}
           (async()=>{
             let pages=[];
-            for(let i=0;i<90;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9333/json')).filter(x=>x.type==='page');if(l.find(x=>x.url.startsWith('app:'))&&l.find(x=>x.url.startsWith('file:')))){pages=l;break;}}catch(e){}await sleep(1000);}
+            for(let i=0;i<90;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9333/json')).filter(x=>x.type==='page');if(l.find(x=>x.url.startsWith('app:'))&&l.find(x=>x.url.startsWith('file:'))){pages=l;break;}}catch(e){}await sleep(1000);}
             console.log('pages: '+pages.map(p=>p.url).join(' | '));
             const ct=pages.find(x=>x.url.startsWith('app:')), bt=pages.find(x=>x.url.startsWith('file:'));
             if(!ct)fail('content page (local app://) missing'); if(!bt)fail('title bar page missing');
