@@ -67,6 +67,13 @@ jobs:
               for i in range(1,steps+1):
                   sh('input','motionevent','MOVE',str(int(x1+(x2-x1)*i/steps)),str(int(y1+(y2-y1)*i/steps))); time.sleep(0.08)
               time.sleep(0.5); sh('input','motionevent','UP',str(x2),str(y2)); time.sleep(1.5)
+          def ctouch(x,y,hold=0.9):
+              d=ev("devicePixelRatio") or 2.625
+              cx,cy=x/d,y/d
+              ev("true"); call('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy}]}); time.sleep(hold)
+              m=ev("!!document.querySelector('.icon-menu')")
+              call('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); time.sleep(0.8)
+              return m
           GRID="[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock'))"
           def center(js):
               return ev("(()=>{const e=%s;if(!e)return null;const r=e.getBoundingClientRect(),d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d)]})()"%js)
@@ -245,28 +252,24 @@ jobs:
           tc=center(NTSEL)
           log('native-tile-center-scrolled',tc)
           if isinstance(tc,list):
-              sh('input','motionevent','DOWN',str(tc[0]),str(tc[1])); time.sleep(0.8)
-              log('menu-mid-hold',ev("!!document.querySelector('.icon-menu')"))
-              time.sleep(0.9); sh('input','motionevent','UP',str(tc[0]),str(tc[1])); time.sleep(0.8); shot('33-longpress-phone-app')
+              log('menu-mid-hold',ctouch(tc[0],tc[1],1.0)); shot('33-longpress-phone-app')
               log('phone-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
               log('app-info-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(x=>/^app info$/i.test(x.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
               log('app-info-text',ev("document.body.innerText.includes('Package')"))
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
               ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()"); time.sleep(0.8)
               log('menu-closed-before-uninstall',ev("!document.querySelector('.icon-menu')"))
-              sh('input','motionevent','DOWN',str(tc[0]),str(tc[1])); time.sleep(1.7); sh('input','motionevent','UP',str(tc[0]),str(tc[1])); time.sleep(0.8)
+              log('menu-hold-2',ctouch(tc[0],tc[1],1.0))
               log('uninstall-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
           # long-press a home (OMNI) icon: reset to the home screen first
           sh('input','keyevent','KEYCODE_HOME'); time.sleep(1); sh('am','start','-W','-n',PK+'/.MainActivity'); time.sleep(3); ws=None
-          ev("window.scrollTo(0,0)"); time.sleep(0.5)
+          ev("window.scrollTo(0,0)"); ev("(()=>{const e="+GRID+"[0];if(e)e.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
           log('home-grid-count',ev(GRID+".length"))
           hc=center(GRID+"[0]")
           log('home-icon-center',hc)
           if isinstance(hc,list):
-              sh('input','motionevent','DOWN',str(hc[0]),str(hc[1])); time.sleep(0.8)
-              log('home-menu-mid-hold',ev("!!document.querySelector('.icon-menu')"))
-              time.sleep(0.9); sh('input','motionevent','UP',str(hc[0]),str(hc[1])); time.sleep(0.8); shot('36-longpress-home-icon')
+              log('home-menu-mid-hold',ctouch(hc[0],hc[1],1.0)); shot('36-longpress-home-icon')
               log('home-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
           ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()"); time.sleep(0.5)
           # OMNI FILES import / picker
