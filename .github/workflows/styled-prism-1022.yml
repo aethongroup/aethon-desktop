@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sL 'https://drive.google.com/uc?export=download&id=15lPfWrj9pwhlu3TOoLSL5s6-tyjSYyM9' -o kit.tgz
+          curl -sL 'https://drive.google.com/uc?export=download&id=1GoR_Yu1NITiMzRXwLIekXe10bcVei-vZ' -o kit.tgz
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
@@ -389,7 +389,10 @@ jobs:
             python3 ui.py tap 'Add sample clip'
             sleep 6
             adb exec-out screencap -p > ev/2-sample-clip.png
-            python3 ui.py tap 'Record camera or screen'
+            python3 ui.py tap Record || python3 ui.py tap RECORD
+            sleep 3
+            adb exec-out screencap -p > ev/2a-record-tab.png
+            adb shell uiautomator dump /sdcard/r0.xml; adb pull /sdcard/r0.xml ev/record-tab-ui.xml
             sleep 2
             python3 ui.py tap 'Camera + mic'
             sleep 3
