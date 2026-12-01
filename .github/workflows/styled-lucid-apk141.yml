@@ -1,0 +1,161 @@
+name: LUCID Android 1.4.1 tested release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/styled-lucid-apk141.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get signed APK
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1k3SdHaCZGpYTozOtPmbr-LZcq6EVRgmG&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo '1a3978dbe77fbc1ca9948857cb6bfa7fc31fae0da29f648fba76edb7d161eb27  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          pip install websocket-client
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True)
+          def dump():
+              sh('uiautomator','dump','/sdcard/u.xml')
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def ctr(n):
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));return (x1+x2)//2,(y1+y2)//2
+          def find(root,t):
+              m=[]
+              for n in root.iter('node'):
+                  for k in ('text','content-desc'):
+                      v=(n.get(k) or '').strip()
+                      if v==t or v.lower()==t.lower(): m.append(ctr(n)); break
+              return m
+          cmd=sys.argv[1]; t=sys.argv[2]
+          for i in range(20):
+              root=dump(); m=find(root,t)
+              if m:
+                  if cmd=='has': print('found',t); sys.exit(0)
+                  x,y=m[0]
+                  sh('input','tap',str(x),str(y)); print('tapped',t); sys.exit(0)
+              time.sleep(1.5)
+          print('MISSING',sys.argv[1:]); sys.exit(1)
+          PYEOF
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,urllib.request,websocket
+          pid=subprocess.run(['adb','shell','pidof','com.aethon.lucid'],capture_output=True,text=True).stdout.split()[0]
+          subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+          tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
+          ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True)
+          js=sys.argv[1]
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+          print(ws.recv())
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Permission and offline test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r LUCID-Android-1.4.1.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb root
+            adb shell settings put global hide_error_dialogs 1
+            sleep 3
+            adb shell ip link set wlan0 down
+            adb shell ip link set eth0 down
+            sleep 3
+            adb shell ping -c 1 -W 3 8.8.8.8 > ev/ping.txt 2>&1 || true
+            ! grep -q '1 received' ev/ping.txt
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb exec-out screencap -p > ev/1-launch-offline.png
+            python3 cdp.py "document.getElementById('settingsBtn').click();1" >> ev/cdp.txt
+            sleep 6
+            python3 cdp.py "document.querySelector('[data-tab=device]').click();1" >> ev/cdp.txt
+            sleep 2
+            adb exec-out screencap -p > ev/2-permissions-not-asked.png
+            python3 cdp.py "Capacitor.Plugins.LucidNative.checkPermissions().then(r=>JSON.stringify(r),e=>'ERR '+(e&&e.message))" > ev/diag.txt || true
+            cat ev/diag.txt
+            adb logcat -d | grep -iE 'capacitor|lucid|chromium.*console' | tail -60 > ev/early-logcat.txt
+            python3 cdp.py "document.getElementById('permAllow').click();1" >> ev/cdp.txt
+            sleep 3
+            adb exec-out screencap -p > ev/3-system-mic-prompt.png
+            python3 ui.py tap "Don’t allow" || python3 ui.py tap "Don't allow"
+            sleep 3
+            adb exec-out screencap -p > ev/4-after-deny.png
+            python3 cdp.py "document.querySelector('[data-state]').dataset.state" >> ev/cdp.txt
+            grep -q denied ev/cdp.txt
+            python3 cdp.py "document.getElementById('permSettings').click();1" >> ev/cdp.txt
+            sleep 3
+            adb exec-out screencap -p > ev/5-open-settings.png
+            adb shell dumpsys window | grep -i 'mCurrentFocus' > ev/focus.txt
+            cat ev/focus.txt
+            grep -qi 'settings' ev/focus.txt
+            adb shell input keyevent KEYCODE_BACK
+            sleep 3
+            python3 cdp.py "document.getElementById('permAllow').click();1" >> ev/cdp.txt
+            sleep 3
+            adb exec-out screencap -p > ev/6-retry-prompt.png
+            python3 ui.py tap "While using the app"
+            sleep 3
+            python3 cdp.py "document.getElementById('permRefresh').click();1" >> ev/cdp.txt
+            sleep 1
+            adb exec-out screencap -p > ev/7-after-grant.png
+            adb shell dumpsys package com.aethon.lucid | grep 'RECORD_AUDIO' > ev/perm-granted.txt
+            grep -q 'granted=true' ev/perm-granted.txt
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 3
+            python3 cdp.py "(async()=>{const b=new Blob(['<!doctype html><title>LUCID test</title><p>hello</p>'],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='lucid-test.html';document.body.appendChild(a);a.click();return 'clicked'})()" > ev/cdp.txt || true
+            cat ev/cdp.txt
+            sleep 4
+            adb exec-out screencap -p > ev/8-download-html.png
+            adb shell ls -la /sdcard/Download/LUCID > ev/download-dir.txt 2>&1 || true
+            cat ev/download-dir.txt
+            grep -q 'lucid-test' ev/download-dir.txt
+            adb logcat -d | grep -E 'com.aethon.lucid|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
+            ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-apk-test
+          path: ev
+      - name: Preserve visual evidence
+        if: always()
+        run: |
+          git config user.name aethon-ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan lucid141-android-evidence
+          git rm -rf . || true
+          mkdir -p ev2 && cp -r ev/* ev2/ || true
+          mv ev2 ev
+          git add ev
+          git commit -m 'LUCID 1.4.1 Android evidence'
+          git push -f origin lucid141-android-evidence
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1k3SdHaCZGpYTozOtPmbr-LZcq6EVRgmG&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo '1a3978dbe77fbc1ca9948857cb6bfa7fc31fae0da29f648fba76edb7d161eb27  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          sha256sum LUCID-Android-1.4.1.apk > LUCID-Android-1.4.1.apk.sha256
+          if [ "$(gh release view lucid-android-v1.4.1 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then gh release delete lucid-android-v1.4.1 --repo ${{ github.repository }} --yes; fi
+          gh release create --draft lucid-android-v1.4.1 LUCID-Android-1.4.1.apk LUCID-Android-1.4.1.apk.sha256 --repo ${{ github.repository }} --title "LUCID Android v1.4.1" --notes "LUCID by AETHON for Android. Bundled app that opens and works offline. Microphone permission with real Android prompt, Try again and Open settings. Download HTML saves to Downloads/LUCID. Tested on an emulator in airplane mode. Allow install from unknown sources when asked."
