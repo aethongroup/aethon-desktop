@@ -240,25 +240,35 @@ jobs:
           # ===== long-press app menu on a phone app tile =====
           launch(); time.sleep(2); ws=None
           log('native-tiles',ev("[...document.querySelectorAll('.app-icon.native')].slice(0,12).map(e=>e.dataset.pkg)"))
-          tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
-          log('native-tile-center',tc)
+          NTSEL="[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))"
+          ev("(()=>{const e="+NTSEL+";if(e)e.scrollIntoView({block:'center'})})()"); time.sleep(1.2)
+          tc=center(NTSEL)
+          log('native-tile-center-scrolled',tc)
           if isinstance(tc,list):
-              ev("(()=>{const e=[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''));e.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
-              tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
-              lp(tc[0],tc[1]); time.sleep(0.8); shot('33-longpress-phone-app')
+              sh('input','motionevent','DOWN',str(tc[0]),str(tc[1])); time.sleep(0.8)
+              log('menu-mid-hold',ev("!!document.querySelector('.icon-menu')"))
+              time.sleep(0.9); sh('input','motionevent','UP',str(tc[0]),str(tc[1])); time.sleep(0.8); shot('33-longpress-phone-app')
               log('phone-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
               log('app-info-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(x=>/^app info$/i.test(x.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
               log('app-info-text',ev("document.body.innerText.includes('Package')"))
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
-              lp(tc[0],tc[1]); time.sleep(0.8)
+              ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()"); time.sleep(0.8)
+              log('menu-closed-before-uninstall',ev("!document.querySelector('.icon-menu')"))
+              sh('input','motionevent','DOWN',str(tc[0]),str(tc[1])); time.sleep(1.7); sh('input','motionevent','UP',str(tc[0]),str(tc[1])); time.sleep(0.8)
               log('uninstall-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
-          launch(); time.sleep(2); ws=None
-          # long-press a home (OMNI) icon and a pinned site if present
+          # long-press a home (OMNI) icon: reset to the home screen first
+          sh('input','keyevent','KEYCODE_HOME'); time.sleep(1); sh('am','start','-W','-n',PK+'/.MainActivity'); time.sleep(3); ws=None
+          ev("window.scrollTo(0,0)"); time.sleep(0.5)
+          log('home-grid-count',ev(GRID+".length"))
           hc=center(GRID+"[0]")
-          lp(hc[0],hc[1]); time.sleep(0.8); shot('36-longpress-home-icon')
-          log('home-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
-          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()")
+          log('home-icon-center',hc)
+          if isinstance(hc,list):
+              sh('input','motionevent','DOWN',str(hc[0]),str(hc[1])); time.sleep(0.8)
+              log('home-menu-mid-hold',ev("!!document.querySelector('.icon-menu')"))
+              time.sleep(0.9); sh('input','motionevent','UP',str(hc[0]),str(hc[1])); time.sleep(0.8); shot('36-longpress-home-icon')
+              log('home-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
+          ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()"); time.sleep(0.5)
           # OMNI FILES import / picker
           ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI FILES/i.test(x.innerText));if(e)e.click()})()"); time.sleep(3); shot('37-omni-files')
           log('files-buttons',ev("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.innerText||b.id||'').trim().slice(0,24)).filter(Boolean).slice(0,30)"))
@@ -331,6 +341,24 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
             python3 flow.py 2>&1 | tee ev/flow-out.txt
+            python3 - <<'GATEPY'
+            import json,sys
+            R=json.load(open('ev/report.json'))
+            def glass_ok(v):
+                return isinstance(v,dict) and v.get('vis',0)>0 and all(g[0]=='rgba(0, 0, 0, 0)' for g in v.get('glass',[]))
+            req={
+              'phone-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),
+              'app-info-click': lambda v: v=='ok',
+              'app-info-text': lambda v: v is True,
+              'uninstall-click': lambda v: v=='ok',
+              'home-menu-buttons': lambda v: isinstance(v,list) and any('App info' in b for b in v),
+              'pages-native': glass_ok,
+              'cold-start-airplane-am': lambda v: isinstance(v,str) and 'Status: ok' in v,
+            }
+            bad=[k for k,f in req.items() if not f(R.get(k))]
+            print('GATE FAIL:',bad) if bad else print('GATE PASS')
+            sys.exit(1 if bad else 0)
+            GATEPY
             adb logcat -d | grep -E 'aethon|chromium|AndroidRuntime' | tail -300 > ev/logcat.txt
       - uses: actions/upload-artifact@v4
         if: always()
