@@ -1,0 +1,40 @@
+12-01 15:11:48.459  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:11:48.863  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:09.558  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:11.510  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:12.973  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:32.869  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:33.277  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:33.563  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:39.113  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:46.199  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:47.190  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:48.037  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:48.879  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:50.225  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:50.473  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:51.136  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:57.095  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:12:58.589  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:13:02.731  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:13:02.961  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:13:03.206  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:13:11.276  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 3.683 s for first_image_paint 1.759 s
+12-01 15:13:36.143  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 1.326 s
+12-01 15:13:36.533  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:36.533  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:36.832  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:41.476  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:43.905  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:44.407  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:44.558  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:49.342  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:49.534  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:51.772  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:14:22.012  7201  7230 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 15:14:22.012  7201  7230 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 15:14:22.012  7201  7228 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-01 15:14:22.012  7201  7228 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 15:14:32.550  1015  1015 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 15:14:36.627  7461  7494 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-01 15:14:36.627  7461  7493 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.

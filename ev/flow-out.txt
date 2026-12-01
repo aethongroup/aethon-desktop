@@ -1,0 +1,60 @@
+cold-start-am => "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 3006 | WaitTime: 3037 | Complete"
+9222
+state1 => {"url": "https://appassets.androidplatform.net/index.html", "title": "OMNIVERSE", "sys": ["phone", "web", "msg", "camera"], "dock": true, "pages": 0, "icons": 39, "body": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI BROWSER\nOMNI FILES\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nConverter\nTasks\nWorld Clock\nMY APPS\n\nLong-press a phone app and choose Add to home. Then hold it and drag to reorder.\n\
+window => "Physical size: 1080x1920 Physical density: 420"
+insets-status-bar-hidden-behind => "        InsetsSource id=fe420000 type=statusBars frame=[0,0][1080,63] visible=false flags= insetsRoundedCornerFrame=false\n        InsetsSourceControl: {fe420000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0}}\n"
+gate => ["\u229e", "\ud83d\udd14", "A\u6587", "OMNI BROWSER", "OMNI FILES", "OMNI SEARCH", "OMNI WORLD", "OMNI IDENTITY", "OMNI CREATOR", "OMNI MARKET", "OMNI TV", "OMNI STORE", "OMNI SETTINGS", "About OMNIVERSE", "Calculator", "Notes", "Timer", "Converter", "Tasks", "World Clock", "C\nCalendar", "C\nCamera", "C\nChrome", "C\nClock", "C\nContacts", "D\nDrive", "F\nFiles", "G\nGmail", "M\nMaps", "M\nMessages"]
+hasAllFiles => false
+hasNotif => false
+isLauncher => true
+listApps-count => 18
+openSystemApp-phone => {"returned": true, "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"}
+dock-tap-phone => {"tap": [289, 1723, true], "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"}
+openSystemApp-browser => {"returned": true, "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"}
+dock-tap-browser => {"tap": [457, 1723, true], "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"}
+openSystemApp-messages => {"returned": true, "foreground": "com.google.android.apps.messaging/.gaia.expresssignin.BugleExpressSignInActivity"}
+dock-tap-messages => {"tap": [625, 1723, true], "foreground": "com.google.android.apps.messaging/.ui.ConversationListActivity"}
+openSystemApp-camera => {"returned": true, "foreground": "com.android.camera2/com.android.camera.CameraActivity"}
+dock-tap-camera => {"tap": [793, 1723, true], "foreground": "com.android.camera2/com.android.camera.CameraActivity"}
+pages => {"pg": 0}
+layout-keys => ["os-dock sys-dock", "app-icon dock-icon", "itile dock"]
+icons-before => ["browser", "files", "search", "world", "identity", "creator", "market", "tv"]
+first-icon => [163, 343]
+after-longpress => {"cls": "launcher ", "wig": 0}
+icons-after-reorder => ["files", "browser", "search", "world", "identity", "creator", "market", "tv"]
+reorder-changed => true
+dock-rect => [541, 1723, true]
+dock-count => {"before": 4, "after": 4}
+menu-tap => "ok"
+dock-after-add => {"before": 4, "after": 5}
+pages-mode => {"pg": 2, "dots": 2}
+flip-0 => {"dots": ["", "on"], "scrollLeft": 0, "first": "OMNI FILES"}
+flip-1 => {"dots": ["", "on"], "scrollLeft": 0, "first": "OMNI FILES"}
+flip-2 => {"dots": ["", "on"], "scrollLeft": 0, "first": "OMNI FILES"}
+hist-len-before => 5
+open-app-click => "OMNI FILES"
+hist-len-open => 7
+fg-after-back => "com.aethon.omniverse/.MainActivity"
+fg-after-back2-launcher-or-home => "com.aethon.omniverse/.MainActivity"
+reqAllFiles => true
+fg-allfiles => "com.android.settings/.spa.SpaActivity"
+reqNotif => true
+fg-notif => "com.android.settings/.Settings$NotificationAccessSettingsActivity"
+openHomeSettings => true
+fg-home => "com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.DefaultAppActivity"
+hasAllFiles-after-grant => true
+hasAllFiles-after-deny => false
+cold-start-airplane-am => "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 1347 | WaitTime: 1385 | Complete"
+airplane-state => {"url": "https://appassets.androidplatform.net/index.html", "sys": 4, "icons": 40, "online": true, "text": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI FILES\nOMNI BROWSER\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nConverter\nTasks\nWorld Clock\nMY APP"}
+dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:49.342  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:49.534  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:13:51.772  2733  2733 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.801 s for first_image_paint 1.326 s
+12-01 15:14:22.012  7201  7230 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 15:14:22.012  7201  7230 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 15:14:22.012  7201  7228 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-01 15:14:22.012  7201  7228 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 15:14:32.550  1015  1015 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 15:14:36.627  7461  7494 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-01 15:14:36.627  7461  7493 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+
