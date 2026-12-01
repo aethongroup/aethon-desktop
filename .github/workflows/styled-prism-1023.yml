@@ -135,6 +135,12 @@ jobs:
             await until('S.tracks.reduce((n,t)=>n+t.clips.length,0)>0',90000,'sample clip on timeline');
             console.log('clips on timeline: '+await ev('S.tracks.reduce((n,t)=>n+t.clips.length,0)'));
             await sleep(1500);await shot('2-sample-clip-added');
+            // import a clip that carries a real audio track (generated in the page: canvas video + 440 Hz tone)
+            await ev(`(()=>{window.__avdone=false;const c=document.createElement('canvas');c.width=320;c.height=240;const g=c.getContext('2d');let f=0;const iv=setInterval(()=>{g.fillStyle='hsl('+(f*6%360)+',80%,50%)';g.fillRect(0,0,320,240);f++;},33);const ac=new AudioContext();ac.resume();const o=ac.createOscillator();const d=ac.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();const st=new MediaStream([...c.captureStream(30).getVideoTracks(),...d.stream.getAudioTracks()]);const mr=new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus'});const ch=[];mr.ondataavailable=e=>ch.push(e.data);mr.onstop=()=>{clearInterval(iv);o.stop();const file=new File(ch,'tone.webm',{type:'video/webm'});const dt=new DataTransfer();dt.items.add(file);const fi=document.getElementById('fileIn');fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));window.__avdone=true;};mr.start();setTimeout(()=>mr.stop(),2500);return true;})()`);
+            await until('window.__avdone===true',20000,'audio clip generated');
+            await until('S.tracks.reduce((n,t)=>n+t.clips.length,0)>1',60000,'audio clip imported');
+            console.log('clips with audio clip: '+await ev('S.tracks.reduce((n,t)=>n+t.clips.length,0)'));
+            await sleep(1500);await shot('2b-audio-clip-added');
             const setLang=async c=>{await ev(`(()=>{const s=document.getElementById('lsel');s.value='${c}';s.dispatchEvent(new Event('change'));})()`);};
             // Arabic
             await setLang('ar');
@@ -402,7 +408,7 @@ jobs:
             python3 ui.py tap 'While using the app' || true
             sleep 6
             adb exec-out screencap -p > ev/2c-recorder-open.png
-            adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml ev/recorder-ui.xml
+            adb shell uiautomator dump /sdcard/r.xml && adb pull /sdcard/r.xml ev/recorder-ui.xml || true
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'CAMERA: granted=true' > ev/perm-camera.txt
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'RECORD_AUDIO: granted=true' > ev/perm-mic.txt
             adb shell input keyevent 4
