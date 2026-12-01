@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1SAo51RDl3qRv8bWeKHc614T1a_mY7eA4
+            src: 1XzKtt-DVXvTFTl6n06GCPM6JcJAD7y-s
             ver: 1.5.0
     runs-on: windows-latest
     timeout-minutes: 40
@@ -133,6 +133,7 @@ jobs:
             if(!await ev('!!window.LucidDevice&&window.LucidDevice.desktop===true'))fail('desktop bridge missing');
             console.log('page height: '+await ev('document.documentElement.scrollHeight+"/"+innerHeight'));
             if(await ev('document.documentElement.scrollWidth>innerWidth+2'))fail('horizontal overflow');
+            if(await ev('document.documentElement.scrollHeight>innerHeight+2||document.body.scrollHeight>innerHeight+2'))fail('page scrolls vertically');
             await shot('1-lucid-offline');
             await ev('document.getElementById("settingsBtn").click()');
             await sleep(1500);
@@ -204,7 +205,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1SAo51RDl3qRv8bWeKHc614T1a_mY7eA4
+            src: 1XzKtt-DVXvTFTl6n06GCPM6JcJAD7y-s
             ver: 1.5.0
     runs-on: ubuntu-latest
     steps:
