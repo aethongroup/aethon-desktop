@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=1ggfpXVMaclGCYagWMai0TUAiLYaTK8qo&export=download&confirm=t' -o OMNIVERSE-4.8.0.apk
-          echo '396d1998bf7cc58ed226dab1ecf9b0450482232d89a8778a0f2d99b63823f62d  OMNIVERSE-4.8.0.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=19yUqZU57FGVaoT_ZLyPNtp0Kfbq_I-3r&export=download&confirm=t' -o OMNIVERSE-4.9.0.apk
+          echo '4caa2291980fa62c21a97698b3bab55928e4d97c66c14100d5c2374ac43615d8  OMNIVERSE-4.9.0.apk' | sha256sum -c -
           pip install websocket-client
           cat > flow.py <<'PYEOF'
           import json,subprocess,time,urllib.request,websocket,sys,os,re
@@ -139,6 +139,8 @@ jobs:
           # ===== dock drag tests (real touch) =====
           launch(); time.sleep(2)
           log('dock-start',{'n':dockn(),'ids':dockids()})
+          if dockn()>=5:
+              ld=center("[...document.querySelectorAll('.os-dock .app-icon')].slice(-1)[0]"); mtouch(ld[0],ld[1],540,700); log('predrag-remove-one',{'n':dockn()})
           n0=dockn(); dk=center("document.querySelector('.os-dock')")
           g=center(GRID+"[3]")
           mtouch(g[0],g[1],dk[0],dk[1]); shot('20-drag-to-dock')
@@ -248,7 +250,7 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p ev
-            adb install -r OMNIVERSE-4.8.0.apk
+            adb install -r OMNIVERSE-4.9.0.apk
             adb root
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
@@ -264,10 +266,10 @@ jobs:
         run: |
           git config user.name aethon-ci
           git config user.email ci@users.noreply.github.com
-          git checkout --orphan omni480-evidence
+          git checkout --orphan omni490-evidence
           git rm -rf . || true
           mkdir -p ev2 && cp -r ev/* ev2/ || true
           mv ev2 ev
           git add ev
-          git commit -m 'OMNIVERSE 4.8.0 Android evidence'
-          git push -f origin omni480-evidence
+          git commit -m 'OMNIVERSE 4.9.0 Android evidence'
+          git push -f origin omni490-evidence
