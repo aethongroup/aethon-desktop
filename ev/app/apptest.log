@@ -1,0 +1,9 @@
+page url: file:///D:/a/_temp/inst3/resources/app.asar/app/index.html
+online reported by page: false
+clips on timeline: 1
+arabic ok, export button: تصدير
+japanese ok, export button: エクスポート pack keys: 314
+spanish ok
+export format selected: mp4
+export result: {"name":"Untitled Project.mp4","size":1518245,"ftyp":"ftyp","moov_early":true,"audio_track":false}
+FAIL: mp4 has no audio track
