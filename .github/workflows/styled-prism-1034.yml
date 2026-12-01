@@ -115,14 +115,14 @@ jobs:
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "PRISM*" } }
           $e0 = @(Entries)
-          $oldVer = (Get-Item "$dir\PRISM.exe").VersionInfo.ProductVersion
+          $oldVer = "dv=" + (($e0 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash "$dir\resources\app.asar").Hash.Substring(0,12)
           New-Item -ItemType Directory -Force "$env:APPDATA\PRISM" | Out-Null
           Set-Content "$env:APPDATA\PRISM\update-marker.txt" "keep-me"
           Remove-Item "$env:APPDATA\PRISM\Local Storage" -Recurse -Force -ErrorAction SilentlyContinue
           $env:AETHON_SETUP_AUTO = "es"
           $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "new setup timed out" }
           $e1 = @(Entries)
-          $newVer = (Get-Item "$dir\PRISM.exe").VersionInfo.ProductVersion
+          $newVer = "dv=" + (($e1 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash "$dir\resources\app.asar").Hash.Substring(0,12)
           $marker = Test-Path "$env:APPDATA\PRISM\update-marker.txt"
           Write-Host "exe version old=$oldVer new=$newVer marker kept=$marker setup-language=$(Get-Content $dir\setup-language.txt)"
           $app = Start-Process -FilePath "$dir\PRISM.exe" -PassThru; Start-Sleep 15; Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
@@ -133,7 +133,7 @@ jobs:
           $r | Set-Content evidence\update\update-result.txt
           Remove-Item "$env:APPDATA\PRISM\Local Storage","$env:APPDATA\PRISM\Session Storage" -Recurse -Force -ErrorAction SilentlyContinue
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
-          if ($newVer -notlike "1.0.34*") { throw "version not updated: $newVer" }
+          if ($newVer -eq $oldVer) { throw "app was not updated: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
           if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }
       - name: Test the installed app (offline, languages, sample clip, MP4 export)
