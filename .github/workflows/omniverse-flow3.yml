@@ -240,22 +240,24 @@ jobs:
           sh('am','force-stop',PK); launch(); time.sleep(5); ws=None
           log('notif-access',ev("OmniNative.hasNotificationAccess()"))
           log('notif-post-cmd',sh('cmd','notification','post','-t','OMNI Test Title','omnitag','Body text from adb').strip()); time.sleep(3)
+          log('notif-dumpsys',subprocess.run('adb shell dumpsys notification --noredact | grep -B2 -A12 omnitag | head -40',shell=True,capture_output=True,text=True).stdout)
           raw=ev("OmniNative.listNotifications()")
           log('notif-raw-list',raw)
           try:
               items=json.loads(raw); mine=[x for x in items if 'OMNI Test Title' in (x.get('title') or '')]
-              log('notif-our-object',mine[:1])
+              T='OMNI Test Title' if mine else 'Configure AT Translated'
+              log('notif-target',T); log('notif-our-object',(mine or [x for x in items if 'Configure AT' in (x.get('title') or '')])[:1])
           except Exception as e:
-              log('notif-parse-error',repr(e)); mine=[]
+              log('notif-parse-error',repr(e)); mine=[]; T='Configure AT Translated'
           sh('input','swipe',str(W//2),'4',str(W//2),str(int(H*0.6)),'500'); time.sleep(2); shot('30-shade-pulldown')
           log('shade-open',ev("(()=>{const s=document.getElementById('shade');return {open:!!s&&s.classList.contains('open'),text:s?s.innerText.slice(0,300):null}})()"))
           log('shade-has-title',ev("document.getElementById('shade')&&document.getElementById('shade').innerText.includes('OMNI Test Title')"))
-          c=center("(()=>{const s=document.getElementById('shade');if(!s)return null;const t=[...s.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('OMNI Test Title'));if(!t)return null;let p=t;for(let i=0;i<4&&p.parentElement&&p.parentElement!==s;i++)p=p.parentElement;return p})()")
+          c=center("(()=>{const s=document.getElementById('shade');if(!s)return null;const t=[...s.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('Configure AT')||e.textContent.includes('OMNI Test Title'));if(!t)return null;let p=t;for(let i=0;i<4&&p.parentElement&&p.parentElement!==s;i++)p=p.parentElement;return p})()")
           log('notif-item-center',c)
           if isinstance(c,list):
               sh('input','swipe',str(int(W*0.15)),str(c[1]),str(int(W*0.95)),str(c[1]),'300'); time.sleep(2); shot('31-after-swipe-dismiss')
               left=json.loads(ev("OmniNative.listNotifications()") or '[]')
-              log('swipe-dismiss',{'still_listed':any('OMNI Test Title' in (x.get('title') or '') for x in left),'shade_has_title':ev("document.getElementById('shade').innerText.includes('OMNI Test Title')")})
+              log('swipe-dismiss',{'still_listed':any(('Configure AT' in (x.get('title') or '')) or ('OMNI Test Title' in (x.get('title') or '')) for x in left)})
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
           ev("localStorage.setItem('omni.uiMode','\"tv\"');location.reload()"); time.sleep(6); ws=None; shot('32-tv-mode')
           log('tv-mode',ev("({ui:document.body.dataset.ui,text:document.body.innerText.slice(0,120),icons:document.querySelectorAll('.app-icon').length})"))
