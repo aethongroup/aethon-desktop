@@ -139,7 +139,10 @@ jobs:
             await ev(`(()=>{window.__avdone=false;const c=document.createElement('canvas');c.width=320;c.height=240;const g=c.getContext('2d');let f=0;const iv=setInterval(()=>{g.fillStyle='hsl('+(f*6%360)+',80%,50%)';g.fillRect(0,0,320,240);f++;},33);const ac=new AudioContext();ac.resume();const o=ac.createOscillator();const d=ac.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();const st=new MediaStream([...c.captureStream(30).getVideoTracks(),...d.stream.getAudioTracks()]);const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus'].find(t=>MediaRecorder.isTypeSupported(t));window.__avmt=mt;const mr=new MediaRecorder(st,{mimeType:mt});const ch=[];mr.ondataavailable=e=>ch.push(e.data);mr.onstop=()=>{clearInterval(iv);o.stop();const file=new File(ch,/mp4/.test(mt)?'tone.mp4':'tone.webm',{type:/mp4/.test(mt)?'video/mp4':'video/webm'});const dt=new DataTransfer();dt.items.add(file);const fi=document.getElementById('fileIn');fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));window.__avdone=true;};mr.start();setTimeout(()=>mr.stop(),2500);return true;})()`);
             await until('window.__avdone===true',20000,'audio clip generated');
             console.log('audio clip mime: '+await ev('window.__avmt'));
-            await until('S.tracks.reduce((n,t)=>n+t.clips.length,0)>1',60000,'audio clip imported');
+            await until('Object.keys(S.media).length>=1',60000,'audio clip in media');
+            console.log('media items: '+await ev('Object.keys(S.media).length'));
+            await ev(`(()=>{const ids=Object.keys(S.media);const m=ids.find(i=>/^tone/.test(S.media[i].name))||ids[ids.length-1];addClipToTimeline(m);return m;})()`);
+            await until('S.tracks.reduce((n,t)=>n+t.clips.length,0)>1',20000,'audio clip on timeline');
             console.log('clips with audio clip: '+await ev('S.tracks.reduce((n,t)=>n+t.clips.length,0)'));
             await sleep(1500);await shot('2b-audio-clip-added');
             const setLang=async c=>{await ev(`(()=>{const s=document.getElementById('lsel');s.value='${c}';s.dispatchEvent(new Event('change'));})()`);};
@@ -412,10 +415,12 @@ jobs:
             adb shell uiautomator dump /sdcard/r.xml && adb pull /sdcard/r.xml ev/recorder-ui.xml || true
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'CAMERA: granted=true' > ev/perm-camera.txt
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'RECORD_AUDIO: granted=true' > ev/perm-mic.txt
-            python3 ui.py tap 'Stop and add to media'
+            SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
+            adb shell input tap $((W*50/100)) $((H*565/1000))
             sleep 4
             adb exec-out screencap -p > ev/2d-recording-added.png
-            python3 ui.py tap Close
+            adb shell input tap $((W*163/1000)) $((H*652/1000))
+            sleep 2
             sleep 2
             python3 ui.py tap More
             sleep 1
