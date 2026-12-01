@@ -209,7 +209,7 @@ jobs:
           })().catch(e=>fail(String(e)));
           '@
           npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 2
-          $exe = "$env:RUNNER_TEMP\inst3\EON.exe"
+          $exe = "$env:RUNNER_TEMP\upd\EON.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $adapters = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' }
