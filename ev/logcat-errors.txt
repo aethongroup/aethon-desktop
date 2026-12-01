@@ -1,0 +1,25 @@
+12-01 18:50:33.023  2853  3148 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 18:50:33.023  2853  3148 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 18:50:33.024  2853  3039 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-01 18:50:33.024  2853  3039 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 18:50:50.197  3016  3158 E chromium: [ERROR:font_unique_name_lookup_android.cc(219)] Received platform font handle invalid, fd: -1
+12-01 18:53:59.538  7013  7057 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-01 18:55:16.478  7402  7438 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 18:55:16.479  7402  7438 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 18:56:17.355  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 1.757 s
+12-01 18:56:17.509  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:18.418  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:18.668  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:22.591  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:23.894  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:25.555  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:26.743  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:27.226  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:31.565  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:31.787  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:56:33.662  7402  7402 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.885 s for first_image_paint 1.757 s
+12-01 18:58:27.758  8205  8248 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-01 18:58:27.759  8205  8243 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-01 18:58:27.759  8205  8243 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 18:59:05.220  1030  1030 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 18:59:09.569  8242  8242 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
