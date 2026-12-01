@@ -1,0 +1,369 @@
+{
+ "metrics-welcome": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "suggest-count": 5,
+ "send-click": "ok",
+ "stream-samples": [
+  {
+   "n": 2,
+   "len": 0,
+   "busy": "send-btn stop"
+  },
+  {
+   "n": 2,
+   "len": 393,
+   "busy": "send-btn"
+  },
+  {
+   "n": 2,
+   "len": 393,
+   "busy": "send-btn"
+  },
+  {
+   "n": 2,
+   "len": 393,
+   "busy": "send-btn"
+  }
+ ],
+ "reply-text": [
+  "Say hello and write three short sentences about the moon.\n13:27\nEdit",
+  "Hello. The moon is Earth's only natural satellite, orbiting our planet at an average distance of about 239,000 miles. It takes the moon about 27 days to complete one orbit around the Earth, and its su"
+ ],
+ "metrics-chat": {
+  "w": 412,
+  "h": 376,
+  "sw": 412,
+  "sh": 376,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "msg-tools": {
+  "rect": [
+   154.70834350585938,
+   192.23809814453125,
+   197.35714721679688,
+   22.380952835083008
+  ],
+  "html": "<div class=\"msg-meta\"><span>Lucid</span><span>13:27</span>\n      <span class=\"msg-tools\"><button class=\"tool-btn\" data-copy-msg=\"4qjw0ijqewm8\">Copy</button><button class=\"tool-btn\" data-regen=\"4qjw0ijqewm8\">Regenerate</button><button type=\"button\" class=\"tool-btn x-quote\">Quote</button></span></div>",
+  "kids": [
+   [
+    "tool-btn",
+    "Copy",
+    49.55357360839844,
+    22.380952835083008
+   ],
+   [
+    "tool-btn",
+    "Regenerate",
+    84.46428680419922,
+    22.380952835083008
+   ],
+   [
+    "tool-btn x-quote",
+    "Quote",
+    55.33928680419922,
+    22.380952835083008
+   ]
+  ]
+ },
+ "scroll": {
+  "top": 2479.238037109375,
+  "bottom": 2479.238037109375,
+  "sh": 2674,
+  "ch": 195
+ },
+ "menu": "ok",
+ "diag-sidebar": {
+  "rect": [
+   0,
+   0,
+   288,
+   376
+  ],
+  "tf": "matrix(1, 0, 0, 1, 0, 0)",
+  "tr": "transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0s",
+  "cls": "sidebar open",
+  "app": "app"
+ },
+ "chatlist": 2,
+ "newchat": "ok",
+ "sidebar-closed-after-new": "app",
+ "model": "ok",
+ "diag-modelSheet": {
+  "hidden": true,
+  "disp": "none",
+  "op": "1",
+  "vis": "visible",
+  "z": "60",
+  "rect": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "child": 1,
+  "top": "composer-foot",
+  "html": "<div class=\"sheet\" id=\"modelSheet\" hidden=\"\">\n  <div class=\"sheet-card\">\n    <div class=\"sheet-head\"><h2>Model</h2><button class=\"icon-btn\" data-close-sheet=\"\">\u2715</button></div>\n    <div id=\"modelList\" class=\"model-list\"></div>\n    <p class=\"hint\" id=\"modelHint\"></p>\n    <button class=\"ghost-btn\" id=\"openAiSettings\">Add provider keys (optional)</button>\n  </div>\n</div>"
+ },
+ "diag-modelList": {
+  "hidden": false,
+  "disp": "flex",
+  "op": "1",
+  "vis": "visible",
+  "z": "auto",
+  "rect": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "child": 0,
+  "top": "composer-foot",
+  "html": "<div id=\"modelList\" class=\"model-list\"></div>"
+ },
+ "models": [],
+ "models-closed-by-back": true,
+ "theme1": "ok",
+ "metrics-theme-a": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "light",
+  "hov": false
+ },
+ "theme2": "ok",
+ "export": "ok",
+ "export-files": "/sdcard/Download:\ntotal 8\ndrwxrws--- 2 u0_a176 media_rw 4096 2026-12-01 13:28 LUCID\n\n/sdcard/Download/LUCID:\ntotal 8\n-rwxrwx--- 1 u0_a176 media_rw 12 2026-12-01 13:28 New chat.md\n",
+ "plans": "ok",
+ "diag-plans": {
+  "hidden": false,
+  "disp": "grid",
+  "op": "1",
+  "vis": "visible",
+  "z": "60",
+  "rect": [
+   0,
+   0,
+   412.19049072265625,
+   684.1904907226562
+  ],
+  "child": 1,
+  "top": "LI",
+  "html": "<div class=\"modal\" id=\"plans\">\n  <div class=\"modal-card wide\">\n    <div class=\"sheet-head\"><h2>Plans</h2><button class=\"icon-btn\" data-close-plans=\"\">\u2715</button></div>\n    <p class=\"hint\">Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.</p>\n    <div class=\"plans\" id=\"planCards\"><div class=\"plan on\"><h3>LUCID Lite</h3>\n      <div class=\"price\">Free<small></small></div>\n      <div class=\"bar\"><i style=\"width:1%\"></i></div>\n      <ul><li>50K toke"
+ },
+ "plan-cards": [
+  "LUCID Lite | Free | 50K tokens / month | Context 8K | Free provider | Voice: \u2014 | 3 files | Current p",
+  "LUCID | $9 / month | 400K tokens / month | Context 32K | Free + Gemini/Groq | Voice: Available | 10 ",
+  "LUCID Pro | $19 / month | 1,500K tokens / month | Context 128K | All providers | Voice: Voice + call",
+  "LUCID Ultra | $39 / month | 5,000K tokens / month | Context 200K | All providers + priority | Voice:"
+ ],
+ "plans-scroll": {
+  "sh": 684,
+  "ch": 684
+ },
+ "plans-closed-by-back": true,
+ "settings": "ok",
+ "tabs": [
+  "general",
+  "appearance",
+  "device",
+  "data",
+  "about"
+ ],
+ "metrics-tab-general": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "links-general": [],
+ "buttons-general": [
+  "closeSettings",
+  "General",
+  "Appearance",
+  "Permissions",
+  "Data",
+  "About Lucid"
+ ],
+ "metrics-tab-appearance": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "links-appearance": [],
+ "buttons-appearance": [
+  "closeSettings",
+  "General",
+  "Appearance",
+  "Permissions",
+  "Data",
+  "About Lucid",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "Playful orb",
+  "Bouncing dots",
+  "Pulse",
+  "Typing",
+  "Orbit",
+  "Wave",
+  "Glow"
+ ],
+ "metrics-tab-device": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "links-device": [],
+ "buttons-device": [
+  "closeSettings",
+  "General",
+  "Appearance",
+  "Permissions",
+  "Data",
+  "About Lucid",
+  "permRefresh"
+ ],
+ "metrics-tab-data": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "links-data": [],
+ "buttons-data": [
+  "closeSettings",
+  "General",
+  "Appearance",
+  "Permissions",
+  "Data",
+  "About Lucid",
+  "exportAll",
+  "importAll",
+  "wipeAll"
+ ],
+ "metrics-tab-about": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "links-about": [],
+ "buttons-about": [
+  "closeSettings",
+  "General",
+  "Appearance",
+  "Permissions",
+  "Data",
+  "About Lucid"
+ ],
+ "settings-closed-by-back": true,
+ "mic": "ok",
+ "call-state": {
+  "hid": false,
+  "st": "Listening\u2026",
+  "t": "00:05"
+ },
+ "mute": "ok",
+ "end": "ok",
+ "call-closed": true,
+ "metrics-landscape": {
+  "w": 732,
+  "h": 364,
+  "sw": 732,
+  "sh": 364,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "metrics-portrait-again": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "webchip": "ok",
+ "langs": [
+  "en",
+  "ar"
+ ],
+ "metrics-arabic": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "rtl",
+  "theme": "dark",
+  "hov": false
+ },
+ "diag-sidebar-ar": {
+  "rect": [
+   124.19047546386719,
+   0,
+   288,
+   684.1904907226562
+  ],
+  "tf": "matrix(1, 0, 0, 1, 0, 0)",
+  "cls": "sidebar open",
+  "app": "app"
+ },
+ "metrics-arabic-settings": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "rtl",
+  "theme": "dark",
+  "hov": false
+ },
+ "metrics-english-again": {
+  "w": 412,
+  "h": 684,
+  "sw": 412,
+  "sh": 684,
+  "dir": "ltr",
+  "theme": "dark",
+  "hov": false
+ },
+ "banner": {
+  "hid": false,
+  "txt": "Offline: you can read your chats, but replies need internet.",
+  "disp": "block"
+ },
+ "offline-msgs": [
+  "offline test message\n\u23f3 Sends when online\n13:30\nEdit"
+ ],
+ "JS-ERRORS": []
+}
