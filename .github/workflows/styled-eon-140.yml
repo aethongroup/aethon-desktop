@@ -127,7 +127,7 @@ jobs:
             const shot=async n=>{const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/app/'+n+'.png',Buffer.from(r.result.data,'base64'));};
             const until=async(expr,ms,what)=>{const t0=Date.now();while(Date.now()-t0<ms){try{if(await ev(expr))return;}catch(e){}await sleep(500);}fail('timeout: '+what);};
             const bsend=await (async()=>{const v=JSON.parse(await get('http://127.0.0.1:9333/json/version'));const bw=new WebSocket(v.webSocketDebuggerUrl);await new Promise(r=>bw.on('open',r));let bid=0;const bp={};bw.on('message',m=>{m=JSON.parse(m);if(m.id&&bp[m.id]){bp[m.id](m);delete bp[m.id];}});return (method,params={})=>new Promise(r=>{const i=++bid;bp[i]=r;bw.send(JSON.stringify({id:i,method,params}));});})();
-            const wstate=async()=>{const w=await bsend('Browser.getWindowForTarget',{targetId:tgt.id});return w.result.bounds;};
+            const wstate=async()=>{let w=await bsend('Browser.getWindowForTarget',{targetId:tgt.id});if(!w.result){console.log('bsend resp: '+JSON.stringify(w));w=await bsend('Browser.getWindowForTarget');}if(!w.result){console.log('bsend2 resp: '+JSON.stringify(w));const l=JSON.parse(await get('http://127.0.0.1:9333/json'));console.log('targets: '+JSON.stringify(l.map(x=>[x.type,x.id])+'|'+tgt.id));}return w.result.bounds;};
             await send('Page.enable');
             await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.addEventListener("error",e=>{try{localStorage.setItem("zz_errs",(localStorage.getItem("zz_errs")||"")+e.message+";")}catch(_){}})'});
             await until('document.readyState==="complete"&&!!document.getElementById("eonTb")',60000,'title bar present');
