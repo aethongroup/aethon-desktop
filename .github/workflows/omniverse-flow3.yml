@@ -167,9 +167,13 @@ jobs:
           log('perm-rows',ev("(()=>{const out=[];document.querySelectorAll('*').forEach(e=>{if(e.children.length==0&&/All files access|Notification|Home app|default home/i.test(e.textContent)){let p=e;for(let i=0;i<5&&p&&!p.querySelector('button');i++)p=p.parentElement;out.push({t:e.textContent.slice(0,40),btns:p?[...p.querySelectorAll('button')].map(b=>b.innerText):null,html:p?p.outerHTML.slice(0,300):null})}});return out.slice(0,6)})()"))
           PBTN="document.querySelector('#st-perms [data-pg=files]')"
           log('files-row-html',ev("(document.querySelector('#st-perms [data-pg=files]')||{parentElement:null}).parentElement&&document.querySelector('#st-perms [data-pg=files]').parentElement.outerHTML"))
+          def opensettings():
+              global ws
+              ws=None; launch(); time.sleep(3)
+              ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI SETTINGS/i.test(x.innerText));if(e)e.click()})()"); time.sleep(2)
           def pstate(): return ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(!b){const l=[...document.querySelectorAll('#st-perms .perm-row')].find(x=>/All files/.test(x.innerText));return l?l.innerText.replace(/\\n/g,' | '):null}return b.parentElement.innerText.replace(/\\n/g,' | ')})()")
           log('files-row-initial',pstate())
-          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny')
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); opensettings()
           # tap Allow for real, deny (just return), retry
           for attempt in (1,2):
               c=center(PBTN)
@@ -179,13 +183,13 @@ jobs:
           # grant then come back; immediate tap right after focus
           c=center(PBTN)
           sh('input','tap',str(c[0]),str(c[1])); time.sleep(3)
-          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','allow'); sh('input','keyevent','KEYCODE_BACK'); time.sleep(2.5)
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','allow'); time.sleep(1); sh('am','start','-n',PK+'/.MainActivity'); time.sleep(3); ws=None; opensettings()
           log('row-after-grant',pstate()); shot('27-after-grant')
           # swallow check: after focus, tap the Allow(or other) button within 0.4s of returning
-          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1)
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1); opensettings()
           sh('am','start','-n','com.android.settings/.Settings'); time.sleep(2)
           sh('am','start','-n',PK+'/.MainActivity')
-          time.sleep(0.6); c=center(PBTN)
+          time.sleep(0.6); ws=None; c=center(PBTN)
           if c:
               sh('input','tap',str(c[0]),str(c[1])); time.sleep(3); log('swallow-test-fg-after-fast-tap',fg()); shot('28-fast-tap')
           else: log('swallow-test','row not visible after return, button missing')
