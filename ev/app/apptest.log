@@ -1,0 +1,13 @@
+page url: file:///D:/a/_temp/inst3/resources/app.asar/app/index.html
+online reported by page: false
+clips on timeline: 1
+audio clip mime: video/mp4;codecs=avc1.42E01E,mp4a.40.2
+media items: 1
+clips with audio clip: 2
+arabic ok, export button: تصدير
+japanese ok, export button: エクスポート pack keys: 404
+spanish ok
+sticker before/after: {"scale":0.5,"color":null,"media":"m4tkk0ipa"} -> {"scale":1.1,"color":"#ff2d55","media":"mxb0rtsr3"}
+export format selected: mp4
+export result: {"name":"Untitled Project.mp4","size":1431040,"ftyp":"ftyp","moov_early":true,"audio_track":true}
+APPTEST PASS
