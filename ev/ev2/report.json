@@ -1,0 +1,184 @@
+{
+ "cold-start-am": "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 3008 | WaitTime: 3026 | Complete",
+ "state1": {
+  "url": "https://appassets.androidplatform.net/index.html",
+  "title": "OMNIVERSE",
+  "sys": [
+   "phone",
+   "web",
+   "msg",
+   "camera"
+  ],
+  "dock": true,
+  "pages": 0,
+  "icons": 39,
+  "body": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI BROWSER\nOMNI FILES\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nConverter\nTasks\nWorld Clock\nMY APPS\n\nLong-press a phone app and choose Add to home. Then hold it and drag to reorder.\n\nPHONE APPS\nC\nCa",
+  "dpr": 2.625,
+  "w": 412,
+  "h": 708,
+  "bridge": "object",
+  "hasOSA": "function",
+  "imm": false
+ },
+ "window": "Physical size: 1080x1920 Physical density: 420",
+ "insets-status-bar-hidden-behind": "        InsetsSource id=a4c10000 type=statusBars frame=[0,0][1080,63] visible=false flags= insetsRoundedCornerFrame=false\n        InsetsSourceControl: {a4c10000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0}}\n",
+ "gate": [
+  "\u229e",
+  "\ud83d\udd14",
+  "A\u6587",
+  "OMNI BROWSER",
+  "OMNI FILES",
+  "OMNI SEARCH",
+  "OMNI WORLD",
+  "OMNI IDENTITY",
+  "OMNI CREATOR",
+  "OMNI MARKET",
+  "OMNI TV",
+  "OMNI STORE",
+  "OMNI SETTINGS",
+  "About OMNIVERSE",
+  "Calculator",
+  "Notes",
+  "Timer",
+  "Converter",
+  "Tasks",
+  "World Clock",
+  "C\nCalendar",
+  "C\nCamera",
+  "C\nChrome",
+  "C\nClock",
+  "C\nContacts",
+  "D\nDrive",
+  "F\nFiles",
+  "G\nGmail",
+  "M\nMaps",
+  "M\nMessages"
+ ],
+ "hasAllFiles": false,
+ "hasNotif": false,
+ "isLauncher": true,
+ "listApps-count": 18,
+ "openSystemApp-phone": {
+  "returned": true,
+  "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"
+ },
+ "dock-tap-phone": {
+  "tap": [
+   289,
+   1723,
+   true
+  ],
+  "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"
+ },
+ "openSystemApp-browser": {
+  "returned": false,
+  "foreground": "com.aethon.omniverse/.MainActivity"
+ },
+ "dock-tap-browser": {
+  "tap": [
+   457,
+   1723,
+   true
+  ],
+  "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"
+ },
+ "openSystemApp-messages": {
+  "returned": true,
+  "foreground": "com.google.android.apps.messaging/.gaia.expresssignin.BugleExpressSignInActivity"
+ },
+ "dock-tap-messages": {
+  "tap": [
+   625,
+   1723,
+   true
+  ],
+  "foreground": "com.google.android.apps.messaging/.ui.ConversationListActivity"
+ },
+ "openSystemApp-camera": {
+  "returned": true,
+  "foreground": "com.android.camera2/com.android.camera.CameraActivity"
+ },
+ "dock-tap-camera": {
+  "tap": [
+   793,
+   1723,
+   true
+  ],
+  "foreground": "com.android.camera2/com.android.camera.CameraActivity"
+ },
+ "pages": {
+  "pg": 0
+ },
+ "layout-keys": [
+  "os-dock sys-dock",
+  "app-icon dock-icon",
+  "itile dock"
+ ],
+ "icons-before": [
+  "browser",
+  "files",
+  "search",
+  "world",
+  "identity",
+  "creator",
+  "market",
+  "tv"
+ ],
+ "first-icon": [
+  163,
+  343
+ ],
+ "after-longpress": {
+  "cls": "launcher ",
+  "wig": 0
+ },
+ "icons-after-reorder": [
+  "files",
+  "browser",
+  "search",
+  "world",
+  "identity",
+  "creator",
+  "market",
+  "tv"
+ ],
+ "reorder-changed": true,
+ "dock-rect": [
+  541,
+  1723,
+  true
+ ],
+ "dock-count": {
+  "before": 4,
+  "after": 4
+ },
+ "flip-0": {
+  "dots": null
+ },
+ "flip-1": {
+  "dots": null
+ },
+ "flip-2": {
+  "dots": null
+ },
+ "hist-len-before": 3,
+ "hist-len-open": 3,
+ "fg-after-back": "com.aethon.omniverse/.MainActivity",
+ "fg-after-back2-launcher-or-home": "com.aethon.omniverse/.MainActivity",
+ "reqAllFiles": true,
+ "fg-allfiles": "com.android.settings/.spa.SpaActivity",
+ "reqNotif": true,
+ "fg-notif": "com.android.settings/.Settings$NotificationAccessSettingsActivity",
+ "openHomeSettings": true,
+ "fg-home": "com.google.android.permissioncontroller/com.android.permissioncontroller.role.ui.DefaultAppActivity",
+ "hasAllFiles-after-grant": true,
+ "hasAllFiles-after-deny": false,
+ "cold-start-airplane-am": "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 1128 | WaitTime: 1133 | Complete",
+ "airplane-state": {
+  "url": "https://appassets.androidplatform.net/index.html",
+  "sys": 4,
+  "icons": 39,
+  "online": true,
+  "text": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI FILES\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nOMNI BROWSER\nConverter\nTasks\nWorld Clock\nMY APP"
+ }
+}
