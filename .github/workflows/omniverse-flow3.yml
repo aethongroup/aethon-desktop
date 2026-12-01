@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=1FnxW9hhjFXVtaRz5-7hZoZgf3penbpVv&export=download&confirm=t' -o OMNIVERSE-4.7.0.apk
-          echo '0b4865d8f984d0fbb8001d84eed857132b28200331de8fb6d99cf99afceecc75  OMNIVERSE-4.7.0.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=1ggfpXVMaclGCYagWMai0TUAiLYaTK8qo&export=download&confirm=t' -o OMNIVERSE-4.8.0.apk
+          echo '396d1998bf7cc58ed226dab1ecf9b0450482232d89a8778a0f2d99b63823f62d  OMNIVERSE-4.8.0.apk' | sha256sum -c -
           pip install websocket-client
           cat > flow.py <<'PYEOF'
           import json,subprocess,time,urllib.request,websocket,sys,os,re
@@ -163,9 +163,9 @@ jobs:
           launch(); time.sleep(2)
           log('open-settings-app',ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI SETTINGS/i.test(x.innerText));if(!e)return 'NOEL';e.click();return 'ok'})()")); time.sleep(2); shot('24-settings')
           log('perm-rows',ev("(()=>{const out=[];document.querySelectorAll('*').forEach(e=>{if(e.children.length==0&&/All files access|Notification|Home app|default home/i.test(e.textContent)){let p=e;for(let i=0;i<5&&p&&!p.querySelector('button');i++)p=p.parentElement;out.push({t:e.textContent.slice(0,40),btns:p?[...p.querySelectorAll('button')].map(b=>b.innerText):null,html:p?p.outerHTML.slice(0,300):null})}});return out.slice(0,6)})()"))
-          PBTN="(()=>{const l=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&/All files access/i.test(e.textContent));if(!l)return null;let p=l;for(let i=0;i<6&&p;i++){const m=[...p.querySelectorAll('button,a,[role=button],span,div')].filter(e=>/^(Allow|Open settings|Turn on|Enable)$/i.test(e.textContent.trim()));if(m.length)return m[m.length-1];p=p.parentElement}return null})()"
-          log('files-row-html',ev("(()=>{const l=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&/All files access/i.test(e.textContent));let p=l;for(let i=0;i<3&&p;i++)p=p.parentElement;return p?p.outerHTML.slice(0,700):null})()"))
-          def pstate(): return ev("(()=>{const l=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&/All files access/i.test(e.textContent));if(!l)return null;let p=l;for(let i=0;i<6&&p&&!p.querySelector('button');i++)p=p.parentElement;return p?p.innerText.replace(/\\n/g,' | ').slice(0,120):null})()")
+          PBTN="document.querySelector('#st-perms [data-pg=files]')"
+          log('files-row-html',ev("(document.querySelector('#st-perms [data-pg=files]')||{parentElement:null}).parentElement&&document.querySelector('#st-perms [data-pg=files]').parentElement.outerHTML"))
+          def pstate(): return ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(!b){const l=[...document.querySelectorAll('#st-perms .perm-row')].find(x=>/All files/.test(x.innerText));return l?l.innerText.replace(/\\n/g,' | '):null}return b.parentElement.innerText.replace(/\\n/g,' | ')})()")
           log('files-row-initial',pstate())
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny')
           # tap Allow for real, deny (just return), retry
@@ -248,7 +248,7 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p ev
-            adb install -r OMNIVERSE-4.7.0.apk
+            adb install -r OMNIVERSE-4.8.0.apk
             adb root
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
@@ -264,10 +264,10 @@ jobs:
         run: |
           git config user.name aethon-ci
           git config user.email ci@users.noreply.github.com
-          git checkout --orphan omni470-evidence
+          git checkout --orphan omni480-evidence
           git rm -rf . || true
           mkdir -p ev2 && cp -r ev/* ev2/ || true
           mv ev2 ev
           git add ev
-          git commit -m 'OMNIVERSE 4.7.0 Android evidence'
-          git push -f origin omni470-evidence
+          git commit -m 'OMNIVERSE 4.8.0 Android evidence'
+          git push -f origin omni480-evidence
