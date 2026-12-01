@@ -48,7 +48,7 @@ jobs:
           pid=subprocess.run(['adb','shell','pidof','com.aethon.lucid'],capture_output=True,text=True).stdout.split()[0]
           subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
           tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
-          ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'])
+          ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True)
           js=sys.argv[1]
           ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
           print(ws.recv())
