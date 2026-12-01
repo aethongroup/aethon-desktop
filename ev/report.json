@@ -1,0 +1,354 @@
+{
+ "cold-start-am": "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 4353 | WaitTime: 4367 | Complete",
+ "state1": {
+  "url": "https://appassets.androidplatform.net/index.html",
+  "title": "OMNIVERSE",
+  "sys": [
+   "phone",
+   "web",
+   "msg",
+   "camera"
+  ],
+  "dock": true,
+  "pages": 0,
+  "icons": 39,
+  "body": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI BROWSER\nOMNI FILES\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nConverter\nTasks\nWorld Clock\nMY APPS\n\nLong-press a phone app and choose Add to home. Then hold it and drag to reorder.\n\nPHONE APPS\nC\nCa",
+  "dpr": 2.625,
+  "w": 412,
+  "h": 708,
+  "bridge": "object",
+  "hasOSA": "function",
+  "imm": false
+ },
+ "window": "Physical size: 1080x1920 Physical density: 420",
+ "insets-status-bar-hidden-behind": "        InsetsSource id=d5f90000 type=statusBars frame=[0,0][1080,63] visible=false flags= insetsRoundedCornerFrame=false\n        InsetsSourceControl: {d5f90000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0}}\n",
+ "gate": [
+  "\u229e",
+  "\ud83d\udd14",
+  "A\u6587",
+  "OMNI BROWSER",
+  "OMNI FILES",
+  "OMNI SEARCH",
+  "OMNI WORLD",
+  "OMNI IDENTITY",
+  "OMNI CREATOR",
+  "OMNI MARKET",
+  "OMNI TV",
+  "OMNI STORE",
+  "OMNI SETTINGS",
+  "About OMNIVERSE",
+  "Calculator",
+  "Notes",
+  "Timer",
+  "Converter",
+  "Tasks",
+  "World Clock",
+  "C\nCalendar",
+  "C\nCamera",
+  "C\nChrome",
+  "C\nClock",
+  "C\nContacts",
+  "D\nDrive",
+  "F\nFiles",
+  "G\nGmail",
+  "M\nMaps",
+  "M\nMessages"
+ ],
+ "hasAllFiles": false,
+ "hasNotif": false,
+ "isLauncher": true,
+ "listApps-count": 18,
+ "openSystemApp-phone": {
+  "returned": true,
+  "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"
+ },
+ "dock-tap-phone": {
+  "tap": [
+   289,
+   1723,
+   true
+  ],
+  "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"
+ },
+ "openSystemApp-browser": {
+  "returned": true,
+  "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"
+ },
+ "dock-tap-browser": {
+  "tap": [
+   457,
+   1723,
+   true
+  ],
+  "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"
+ },
+ "openSystemApp-messages": {
+  "returned": true,
+  "foreground": "com.google.android.apps.messaging/.gaia.expresssignin.BugleExpressSignInActivity"
+ },
+ "dock-tap-messages": {
+  "tap": [
+   625,
+   1723,
+   true
+  ],
+  "foreground": "com.google.android.apps.messaging/.ui.ConversationListActivity"
+ },
+ "openSystemApp-camera": {
+  "returned": true,
+  "foreground": "com.android.camera2/com.android.camera.CameraActivity"
+ },
+ "dock-tap-camera": {
+  "tap": [
+   793,
+   1723,
+   true
+  ],
+  "foreground": "com.android.camera2/com.android.camera.CameraActivity"
+ },
+ "pages": {
+  "pg": 0
+ },
+ "layout-keys": [
+  "os-dock sys-dock",
+  "app-icon dock-icon",
+  "itile dock"
+ ],
+ "icons-before": [
+  "browser",
+  "files",
+  "search",
+  "world",
+  "identity",
+  "creator",
+  "market",
+  "tv"
+ ],
+ "first-icon": [
+  163,
+  343
+ ],
+ "after-longpress": {
+  "cls": "launcher ",
+  "wig": 0
+ },
+ "icons-after-reorder": [
+  "files",
+  "browser",
+  "search",
+  "world",
+  "identity",
+  "creator",
+  "market",
+  "tv"
+ ],
+ "reorder-changed": true,
+ "dock-rect": [
+  541,
+  1723,
+  true
+ ],
+ "dock-count": {
+  "before": 4,
+  "after": 5
+ },
+ "dock-start": {
+  "n": 5,
+  "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\",\"sys:camera\"]"
+ },
+ "drag-grid-to-dock": {
+  "before": 5,
+  "after": 5,
+  "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\",\"sys:camera\"]",
+  "grid-duplicates": 0
+ },
+ "drag-dock-out": {
+  "before": 5,
+  "after": 4,
+  "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\"]"
+ },
+ "dock-full-notice": {
+  "after_attempts": 1,
+  "dock_n": 5
+ },
+ "dock-persist": {
+  "before": "[\"sys:phone\",\"sys:web\",\"world\",\"browser\",\"sys:msg\"]",
+  "after": "[\"sys:phone\",\"sys:web\",\"world\",\"browser\",\"sys:msg\"]",
+  "n_before": 5,
+  "n_after": 5,
+  "same": true
+ },
+ "open-settings-app": "ok",
+ "perm-rows": [
+  {
+   "t": "Set OMNIVERSE as the default home app",
+   "btns": [
+    "A\u6587 Change language",
+    "Emerald Gold",
+    "Aurora Glass",
+    "Midnight Neon",
+    "Light Frost",
+    "Sunset",
+    "Forest",
+    "Ocean",
+    "AMOLED Black",
+    "Sakura",
+    "Crimson Arena",
+    "Royal Gold",
+    "Mint Fresh",
+    "Lavender",
+    "Graphite",
+    "Cyber Yellow",
+    "Desert Sand",
+    "Arctic Blue",
+    "Auto",
+    "Desktop",
+    "Phone",
+    "TV",
+    "Classic",
+    "Orbit",
+    "Lanes",
+    "Deck",
+    "Mosaic",
+    "Carousel",
+    "Panels",
+    "Set OMNIVERSE as the default home app",
+    "All apps on home",
+    "Only my picked apps",
+    "Drawer only",
+    "Bottom",
+    "Top",
+    "Vertical",
+    "Horizontal pages",
+    "Slide",
+    "Cube",
+    "Fade",
+    "Zoom",
+    "Cards",
+    "Wave",
+    "Small",
+    "Medium",
+    "Large",
+    "3",
+    "4",
+    "5",
+    "6",
+    "Auto (fill screen)",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "Off",
+    "Different on each page",
+    "My choice per page",
+    "Slideshow",
+    "8 sec",
+    "15 sec",
+    "30 sec",
+    "60 sec",
+    "Pick from gallery",
+    "Use link",
+    "Reset to default wallpaper",
+    "Pin",
+    "Import pasted links",
+    "Pill",
+    "Side bar",
+    "Ring",
+    "Preview",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Theme default",
+    "Sunrise mesh",
+    "Lagoon mesh",
+    "Orchid mesh",
+    "Ember mesh",
+    "Mint mesh",
+    "Night mesh",
+    "Low poly blue",
+    "Low poly rose",
+    "Low poly violet",
+    "Hex grid",
+    "Hex gold",
+    "Waves",
+    "Sunset waves",
+    "Mountains dusk",
+    "Mountains ice",
+    "Desert",
+    "City night",
+    "City neon",
+    "Match night pitch",
+    "Arena (red and white)",
+    "Victory rays",
+    "Blue rays",
+    "Nebula",
+    "Deep nebula",
+    "Galaxy",
+    "Synthwave",
+    "Diagonal stripes",
+    "Theme default",
+    "Circle",
+    "Squircle",
+    "Square",
+    "Leaf",
+    "Hexagon",
+    "Gradient",
+    "Match night pitch",
+    "Arena (red and white)",
+    "Victory rays",
+    "Nebula",
+    "City night",
+    "Mountains dusk",
+    "Install as an app",
+    "Allow",
+    "Allow",
+    "Erase all local OMNIVERSE data"
+   ],
+   "html": "<div class=\"pad\">\n      <h2>Settings</h2>\n      <h3>Language</h3>\n      <button class=\"ghost\" id=\"st-lang\"><b class=\"lang-glyph\">A<small>\u6587</small></b> Change language</button>\n      <h3>Home screen</h3>\n      <p class=\"muted small\">Choose the style of the home screen and which app opens first.</p>\n "
+  },
+  {
+   "t": "Notifications",
+   "btns": [
+    "Allow",
+    "Allow"
+   ],
+   "html": "<div id=\"st-perms\"><div class=\"perm-row\"><div class=\"perm-t\"><b>Notifications</b><span class=\"perm-b na\">NOT SUPPORTED</span></div><p class=\"muted small\">Show alerts from OMNIVERSE on this device.</p></div><div class=\"perm-row\"><div class=\"perm-t\"><b>Notification access</b><span class=\"perm-b off\">O"
+  },
+  {
+   "t": "Notification access",
+   "btns": [
+    "Allow"
+   ],
+   "html": "<div class=\"perm-row\"><div class=\"perm-t\"><b>Notification access</b><span class=\"perm-b off\">OFF</span></div><p class=\"muted small\">Read your phone notifications in the OMNIVERSE notification panel.</p><button class=\"cta small\" data-pg=\"nacc\">Allow</button> </div>"
+  },
+  {
+   "t": "Read your phone notifications in the OMN",
+   "btns": [
+    "Allow"
+   ],
+   "html": "<div class=\"perm-row\"><div class=\"perm-t\"><b>Notification access</b><span class=\"perm-b off\">OFF</span></div><p class=\"muted small\">Read your phone notifications in the OMNIVERSE notification panel.</p><button class=\"cta small\" data-pg=\"nacc\">Allow</button> </div>"
+  },
+  {
+   "t": "All files access",
+   "btns": [
+    "Allow"
+   ],
+   "html": "<div class=\"perm-row\"><div class=\"perm-t\"><b>All files access</b><span class=\"perm-b off\">OFF</span></div><p class=\"muted small\">Browse phone storage in OMNI FILES.</p><button class=\"cta small\" data-pg=\"files\">Allow</button> </div>"
+  },
+  {
+   "t": "Default home app",
+   "btns": [
+    "Allow",
+    "Allow"
+   ],
+   "html": "<div id=\"st-perms\"><div class=\"perm-row\"><div class=\"perm-t\"><b>Notifications</b><span class=\"perm-b na\">NOT SUPPORTED</span></div><p class=\"muted small\">Show alerts from OMNIVERSE on this device.</p></div><div class=\"perm-row\"><div class=\"perm-t\"><b>Notification access</b><span class=\"perm-b off\">O"
+  }
+ ],
+ "files-row-html": "<div class=\"perm-row\"><div class=\"perm-t\"><b>All files access</b><span class=\"perm-b off\">OFF</span></div><p class=\"muted small\">Browse phone storage in OMNI FILES.</p><button class=\"cta small\" data-pg=\"files\">Allow</button> </div>",
+ "files-row-initial": "All files access | OFF |  | Browse phone storage in OMNI FILES. |  | Allow",
+ "allow-btn-missing": 1
+}
