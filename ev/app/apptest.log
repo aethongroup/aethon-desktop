@@ -1,0 +1,39 @@
+pages: app://omniverse/index.html | file:///D:/a/_temp/inst3/resources/app/titlebar.html
+title bar text: OMNIVERSE
+buttons: [[46,36],[46,36],[46,36]]
+content: {"w":1024,"h":684,"sw":1024,"sh":684,"screen":true,"dock":4,"body":325}
+window bounds: {"windowState":"normal","left":0,"top":0,"width":1024,"height":720}
+after max: {"windowState":"maximized","left":-8,"top":-8,"width":1040,"height":736}
+node.exe: D:\a\_temp\d1e35997-be80-4a2c-b31a-121d67286988.ps1:74
+Line |
+  74 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+maximized content: {"w":1024,"h":682,"sh":682}
+after restore: normal
+node.exe: D:\a\_temp\d1e35997-be80-4a2c-b31a-121d67286988.ps1:74
+Line |
+  74 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+after minimize: minimized
+node.exe: D:\a\_temp\d1e35997-be80-4a2c-b31a-121d67286988.ps1:74
+Line |
+  74 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+node.exe: D:\a\_temp\d1e35997-be80-4a2c-b31a-121d67286988.ps1:74
+Line |
+  74 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+js errors: null
+APPTEST PASS
