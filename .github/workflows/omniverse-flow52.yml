@@ -1,0 +1,351 @@
+name: OMNIVERSE Android launcher test 4.7
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/omniverse-flow52.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get signed APK
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=199wARHeBeR0PM87ZWd2lt9pCZoGp5cY2&export=download&confirm=t' -o OMNIVERSE-5.2.0.apk
+          echo '17815645a76312487a9e4e4e762b2eefd01ea687503f869ef6337dae550ab47a  OMNIVERSE-5.2.0.apk' | sha256sum -c -
+          pip install websocket-client
+          cat > flow.py <<'PYEOF'
+          import json,subprocess,time,urllib.request,websocket,sys,os,re
+          PK='com.aethon.omniverse'
+          R={}
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True).stdout
+          def lp(x,y,hold=1.1):
+              sh('input','motionevent','DOWN',str(x),str(y)); time.sleep(hold); sh('input','motionevent','UP',str(x),str(y))
+          def shot(n): open('ev/%s.png'%n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+          ws=None;mid=[0]
+          def conn():
+              global ws
+              pid=sh('pidof',PK).split()[0]
+              subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+              tabs=[]
+              for _k in range(30):
+                  try: tabs=[t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json')) if t.get('type')=='page']
+                  except Exception: tabs=[]
+                  if tabs: break
+                  time.sleep(2)
+              ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
+          def call(m,p=None):
+              mid[0]+=1;i=mid[0]
+              ws.send(json.dumps({'id':i,'method':m,'params':p or {}}))
+              while True:
+                  r=json.loads(ws.recv())
+                  if r.get('id')==i: return r
+          def ev(js):
+              global ws
+              for k in range(3):
+                  try:
+                      if ws is None: conn()
+                      r=call('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+                      if 'exceptionDetails' in r.get('result',{}): return 'EXC '+json.dumps(r['result']['exceptionDetails'])[:200]
+                      return r['result']['result'].get('value')
+                  except Exception as e:
+                      ws=None; time.sleep(2)
+              return 'EVAL_FAILED'
+          def log(k,v):
+              R[k]=v; print(k,'=>',json.dumps(v)[:500],flush=True); json.dump(R,open('ev/report.json','w'),indent=1)
+          def focus(): return sh('dumpsys','activity','activities').split('topResumedActivity')[1].split('\n')[0][:160] if 'topResumedActivity' in sh('dumpsys','activity','activities') else sh('dumpsys','window','|','grep','mCurrentFocus')
+          def fg():
+              o=sh('dumpsys','activity','activities')
+              m=re.search(r'topResumedActivity=ActivityRecord\{[^ ]* [^ ]* ([^ ]+)',o)
+              return m.group(1) if m else o[:0]
+
+          def mtouch(x1,y1,x2,y2,hold=1.2,steps=10):
+              sh('input','motionevent','DOWN',str(x1),str(y1)); time.sleep(hold)
+              for i in range(1,steps+1):
+                  sh('input','motionevent','MOVE',str(int(x1+(x2-x1)*i/steps)),str(int(y1+(y2-y1)*i/steps))); time.sleep(0.08)
+              time.sleep(0.5); sh('input','motionevent','UP',str(x2),str(y2)); time.sleep(1.5)
+          GRID="[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock'))"
+          def center(js):
+              return ev("(()=>{const e=%s;if(!e)return null;const r=e.getBoundingClientRect(),d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d)]})()"%js)
+          def dockids(): return ev("localStorage.getItem('omni.dockItems')")
+          def dockn(): return ev("document.querySelectorAll('.os-dock .app-icon').length")
+          def launch():
+              sh('am','start','-W','-n',PK+'/.MainActivity'); time.sleep(3)
+          def rect(sel):
+              return ev("(()=>{const e=document.querySelector(%s);if(!e)return null;const r=e.getBoundingClientRect();const d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d),r.width>0]})()"%json.dumps(sel))
+          def tap(sel):
+              r=rect(sel)
+              if not r or r=='EVAL_FAILED': return 'NOEL'
+              sh('input','tap',str(r[0]),str(r[1])); return r
+          os.makedirs('ev',exist_ok=True)
+          sh('settings','put','global','hide_error_dialogs','1')
+          # cold start timing
+          sh('am','force-stop',PK)
+          out=sh('am','start','-W','-n',PK+'/.MainActivity')
+          log('cold-start-am',out.strip().replace('\n',' | '))
+          time.sleep(12); conn()
+          shot('01-cold'); 
+          log('state1',ev("({url:location.href,title:document.title,sys:[...document.querySelectorAll('[data-sys]')].map(e=>e.dataset.sys),dock:!!document.querySelector('.os-dock'),pages:document.querySelectorAll('.pg-page').length,icons:document.querySelectorAll('.app-icon').length,body:document.body.innerText.slice(0,300),dpr:devicePixelRatio,w:innerWidth,h:innerHeight,bridge:typeof OmniNative,hasOSA:typeof OmniNative!='undefined'&&typeof OmniNative.openSystemApp,imm:document.documentElement.scrollWidth>innerWidth+1})"))
+          log('window',sh('wm','size').strip()+' '+sh('wm','density').strip())
+          log('insets-status-bar-hidden-behind',sh('dumpsys','window','|','grep','-m2','statusBar'))
+          # if there is an auth/welcome gate, record and try to continue
+          log('gate',ev("(()=>{const b=[...document.querySelectorAll('button,a')].filter(e=>e.offsetParent).map(e=>(e.innerText||e.id||'').trim().slice(0,25)).filter(Boolean);return b.slice(0,30)})()"))
+          # native bridge calls
+          log('hasAllFiles',ev("OmniNative.hasAllFilesAccess()")); log('hasNotif',ev("OmniNative.hasNotificationAccess()")); log('isLauncher',ev("OmniNative.isLauncher()"))
+          log('listApps-count',ev("(()=>{try{return JSON.parse(OmniNative.listApps()).length}catch(e){return 'ERR '+e}})()"))
+          # openSystemApp x4
+          for kind in ['phone','browser','messages','camera']:
+              launch(); time.sleep(1)
+              res=ev("OmniNative.openSystemApp(%s)"%json.dumps(kind)); time.sleep(4)
+              f=fg(); shot('02-sys-'+kind); log('openSystemApp-'+kind,{'returned':res,'foreground':f})
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+              # dock button real tap
+              launch(); time.sleep(2)
+              hit=None
+              for key in {'phone':['phone'],'browser':['web'],'messages':['msg'],'camera':['camera']}[kind]:
+                  hit=tap('[data-sys=%s]'%key)
+              time.sleep(4); f2=fg(); shot('03-dock-'+kind); log('dock-tap-'+kind,{'tap':hit,'foreground':f2})
+              sh('am','force-stop','com.android.chrome'); 
+              sh('input','keyevent','KEYCODE_HOME'); time.sleep(1)
+          launch(); time.sleep(2)
+          # page flips / long press / drag
+          log('pages',ev("({pg:document.querySelectorAll('.pg-page').length,ac:(document.querySelector('.pg-track,.pg-pages,[class*=pg]')||{}).className})"))
+          log('layout-keys',ev("[...new Set([...document.querySelectorAll('[class]')].map(e=>e.className).filter(c=>typeof c=='string'&&/pg|dock|wig|edit|drag/.test(c)))].slice(0,40)"))
+          W=int(re.findall(r'(\d+)x(\d+)',sh('wm','size'))[-1][0]);H=int(re.findall(r'(\d+)x(\d+)',sh('wm','size'))[-1][1])
+          before=ev("(()=>{const g=document.querySelector('.os-grid');return [...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock')).slice(0,8).map(e=>(e.dataset.pkg||e.dataset.app||e.dataset.site||e.innerText).toString().slice(0,20))})()")
+          log('icons-before',before)
+          ic=ev("(()=>{const e=[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock'))[0];if(!e)return null;const r=e.getBoundingClientRect(),d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d)]})()")
+          log('first-icon',ic)
+          if isinstance(ic,list):
+              x,y=ic
+              lp(x,y,1.0); time.sleep(1); shot('04-longpress')
+              log('after-longpress',ev("({cls:document.body.className+' '+document.documentElement.className,wig:document.querySelectorAll('.wiggle,.editing,[class*=wig],[class*=edit]').length})"))
+              tx=min(W-60,x+int(W*0.4)); ty=y
+              sh('input','draganddrop',str(x),str(y),str(tx),str(ty),'700'); time.sleep(1.5); shot('05-after-drag')
+              after=ev("[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock')).slice(0,8).map(e=>(e.dataset.pkg||e.dataset.app||e.dataset.site||e.innerText).toString().slice(0,20))")
+              log('icons-after-reorder',after); log('reorder-changed',after!=before)
+              # drag to dock
+              dk=rect('.os-dock')
+              log('dock-rect',dk)
+              ic2=ev("(()=>{const e=[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock'))[1];if(!e)return null;const r=e.getBoundingClientRect(),d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d)]})()")
+              dock_before=ev("document.querySelectorAll('.os-dock .app-icon,.os-dock [data-sys]').length")
+              if isinstance(ic2,list) and isinstance(dk,list):
+                  sh('input','swipe',str(ic2[0]),str(ic2[1]),str(ic2[0]),str(ic2[1]),'900')
+                  sh('input','draganddrop',str(ic2[0]),str(ic2[1]),str(dk[0]),str(dk[1]),'900'); time.sleep(1.5); shot('06-after-dock-drag')
+              log('dock-count',{'before':dock_before,'after':ev("document.querySelectorAll('.os-dock .app-icon,.os-dock [data-sys]').length")})
+
+
+          # ===== dock drag tests (real touch) =====
+          launch(); time.sleep(2)
+          log('dock-start',{'n':dockn(),'ids':dockids()})
+          if dockn()>=5:
+              ld=center("[...document.querySelectorAll('.os-dock .app-icon')].slice(-1)[0]"); mtouch(ld[0],ld[1],540,700); log('predrag-remove-one',{'n':dockn()})
+          n0=dockn(); dk=center("document.querySelector('.os-dock')")
+          g=center(GRID+"[3]")
+          mtouch(g[0],g[1],dk[0],dk[1]); shot('20-drag-to-dock')
+          log('drag-grid-to-dock',{'before':n0,'after':dockn(),'ids':dockids(),'grid-duplicates':ev("(()=>{const ids=[...document.querySelectorAll('.app-icon')].map(e=>e.dataset.pkg||e.dataset.app||e.dataset.site||e.dataset.sys).filter(Boolean);return ids.length-new Set(ids).size})()")})
+          # drag out: last dock icon to grid centre
+          n1=dockn(); lastd=center("[...document.querySelectorAll('.os-dock .app-icon')].slice(-1)[0]")
+          mtouch(lastd[0],lastd[1],540,700); shot('21-drag-out-of-dock')
+          log('drag-dock-out',{'before':n1,'after':dockn(),'ids':dockids()})
+          # fill dock until full notice
+          full=None
+          for i in range(8):
+              g=center(GRID+"[%d]"%(i+2)); dk=center("document.querySelector('.os-dock')")
+              if not g or not dk: break
+              mtouch(g[0],g[1],dk[0],dk[1],hold=1.2,steps=6)
+              t=ev("document.body.innerText.includes('Dock is full')")
+              if t is True: full=i; shot('22-dock-full'); break
+          log('dock-full-notice',{'after_attempts':full,'dock_n':dockn()}); shot('22b-dock-end')
+          ids_before=dockids(); nb=dockn()
+          sh('am','force-stop',PK); launch(); time.sleep(4); ws=None
+          log('dock-persist',{'before':ids_before,'after':dockids(),'n_before':nb,'n_after':dockn(),'same':ids_before==dockids()}); shot('23-dock-after-restart')
+          # ===== settings permission rows =====
+          launch(); time.sleep(2)
+          log('open-settings-app',ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI SETTINGS/i.test(x.innerText));if(!e)return 'NOEL';e.click();return 'ok'})()")); time.sleep(2); shot('24-settings')
+          log('perm-rows',ev("(()=>{const out=[];document.querySelectorAll('*').forEach(e=>{if(e.children.length==0&&/All files access|Notification|Home app|default home/i.test(e.textContent)){let p=e;for(let i=0;i<5&&p&&!p.querySelector('button');i++)p=p.parentElement;out.push({t:e.textContent.slice(0,40),btns:p?[...p.querySelectorAll('button')].map(b=>b.innerText):null,html:p?p.outerHTML.slice(0,300):null})}});return out.slice(0,6)})()"))
+          PBTN="document.querySelector('#st-perms [data-pg=files]')"
+          log('files-row-html',ev("(document.querySelector('#st-perms [data-pg=files]')||{parentElement:null}).parentElement&&document.querySelector('#st-perms [data-pg=files]').parentElement.outerHTML"))
+          def opensettings():
+              global ws
+              ws=None; launch(); time.sleep(3)
+              ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI SETTINGS/i.test(x.innerText));if(e)e.click()})()"); time.sleep(2)
+          def pcenter():
+              ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(b)b.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
+              return center(PBTN)
+          def pstate(): return ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(!b){const l=[...document.querySelectorAll('#st-perms .perm-row')].find(x=>/All files/.test(x.innerText));return l?l.innerText.replace(/\\n/g,' | '):null}return b.parentElement.innerText.replace(/\\n/g,' | ')})()")
+          log('files-row-initial',pstate())
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); opensettings()
+          # tap Allow for real, deny (just return), retry
+          for attempt in (1,2):
+              c=pcenter()
+              if not c: log('allow-btn-missing',attempt); break
+              sh('input','tap',str(c[0]),str(c[1])); time.sleep(3); log('allow-tap-%d-fg'%attempt,fg()); shot('25-allow-tap-%d'%attempt)
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(2.5); log('row-after-deny-%d'%attempt,pstate()); shot('26-after-deny-%d'%attempt)
+          # grant then come back; immediate tap right after focus
+          c=pcenter()
+          sh('input','tap',str(c[0]),str(c[1])); time.sleep(3)
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','allow'); time.sleep(1); sh('am','start','-n',PK+'/.MainActivity'); time.sleep(3); ws=None; opensettings()
+          log('row-after-grant',pstate()); shot('27-after-grant')
+          # swallow check: after focus, tap the Allow(or other) button within 0.4s of returning
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1); opensettings()
+          sh('am','start','-n','com.android.settings/.Settings'); time.sleep(2)
+          sh('am','start','-n',PK+'/.MainActivity')
+          time.sleep(0.6); ws=None; c=pcenter()
+          if c:
+              sh('input','tap',str(c[0]),str(c[1])); time.sleep(3); log('swallow-test-fg-after-fast-tap',fg()); shot('28-fast-tap')
+          else: log('swallow-test','row not visible after return, button missing')
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch()
+          # add to dock via menu
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch(); time.sleep(2)
+          ic3=ev("(()=>{const e=[...document.querySelectorAll('.os-grid .app-icon')].filter(e=>!e.closest('.os-dock'))[2];const r=e.getBoundingClientRect(),d=devicePixelRatio;return [Math.round((r.x+r.width/2)*d),Math.round((r.y+r.height/2)*d)]})()")
+          db=ev("document.querySelectorAll('.os-dock .app-icon').length")
+          sh('input','swipe',str(ic3[0]),str(ic3[1]),str(ic3[0]),str(ic3[1]),'900'); time.sleep(1)
+          log('menu-tap',ev("(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()=='Add to dock');if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('06b-added-to-dock')
+          log('dock-after-add',{'before':db,'after':ev("document.querySelectorAll('.os-dock .app-icon').length")})
+          # pages mode
+          ev("localStorage.setItem('omni.homeScroll','\"pages\"');location.reload()"); time.sleep(6); ws=None
+          log('pages-mode',ev("({pg:document.querySelectorAll('.pg-page').length,dots:document.querySelectorAll('.pg-dots > *').length})")); shot('06c-pages-mode')
+          log('pages-native',ev("(()=>{const els=[...document.querySelectorAll('.pg-page .app-icon.native, .app-icon.native')];return {n:els.length,vis:els.filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.bottom<=innerHeight&&r.right>0}).length,glass:els.slice(0,6).map(e=>{const i=e.querySelector('.ic,.icon,img')||e;const c=getComputedStyle(i);return [c.backgroundColor,c.backdropFilter||c.webkitBackdropFilter||'none',c.boxShadow.slice(0,30)]})}})()"))
+          # flips
+          for i in range(3):
+              sh('input','swipe',str(int(W*0.85)),str(int(H*0.45)),str(int(W*0.15)),str(int(H*0.45)),'250'); time.sleep(1.2); shot('07-flip-%d'%i)
+              log('flip-%d'%i,ev("(()=>{const p=document.querySelector('.pg-dots');const w=document.querySelector('.pg-wrap');return {dots:p?[...p.children].map(c=>c.className):null,scrollLeft:w?Math.round(w.scrollLeft||0):null,first:(document.querySelector('.pg-page .app-icon')||{}).innerText}})()"))
+          # back stack
+          log('hist-len-before',ev("history.length"))
+          ev("localStorage.setItem('omni.homeScroll','\"vertical\"');location.reload()"); time.sleep(6); ws=None
+          log('open-app-click',ev("(()=>{const e=document.querySelector('.app-icon[data-app=settings],.os-grid .app-icon');e.click();return e.innerText})()")); time.sleep(1.5); shot('08-apps-open')
+          log('hist-len-open',ev("history.length"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); shot('09-after-back')
+          log('fg-after-back',fg())
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
+          log('fg-after-back2-launcher-or-home',fg())
+          launch()
+          # permissions
+          log('reqAllFiles',ev("OmniNative.requestAllFilesAccess()")); time.sleep(3); shot('10-allfiles-settings'); log('fg-allfiles',fg()); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch()
+          log('reqNotif',ev("OmniNative.requestNotificationAccess&&OmniNative.requestNotificationAccess()")); time.sleep(3); shot('11-notif-settings'); log('fg-notif',fg()); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch()
+          log('openHomeSettings',ev("OmniNative.openHomeSettings()")); time.sleep(3); shot('12-home-settings'); log('fg-home',fg()); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          # grant all files via appops, retry state
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','allow'); launch(); time.sleep(2)
+          log('hasAllFiles-after-grant',ev("OmniNative.hasAllFilesAccess()"))
+          sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1)
+          log('hasAllFiles-after-deny',ev("OmniNative.hasAllFilesAccess()"))
+          # ===== long-press app menu on a phone app tile =====
+          launch(); time.sleep(2); ws=None
+          log('native-tiles',ev("[...document.querySelectorAll('.app-icon.native')].slice(0,12).map(e=>e.dataset.pkg)"))
+          tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
+          log('native-tile-center',tc)
+          if isinstance(tc,list):
+              ev("(()=>{const e=[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''));e.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
+              tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
+              lp(tc[0],tc[1]); time.sleep(0.8); shot('33-longpress-phone-app')
+              log('phone-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
+              log('app-info-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(x=>/^app info$/i.test(x.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
+              log('app-info-text',ev("document.body.innerText.includes('Package')"))
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+              lp(tc[0],tc[1]); time.sleep(0.8)
+              log('uninstall-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
+          launch(); time.sleep(2); ws=None
+          # long-press a home (OMNI) icon and a pinned site if present
+          hc=center(GRID+"[0]")
+          lp(hc[0],hc[1]); time.sleep(0.8); shot('36-longpress-home-icon')
+          log('home-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()")
+          # OMNI FILES import / picker
+          ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI FILES/i.test(x.innerText));if(e)e.click()})()"); time.sleep(3); shot('37-omni-files')
+          log('files-buttons',ev("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.innerText||b.id||'').trim().slice(0,24)).filter(Boolean).slice(0,30)"))
+          log('files-import-click',ev("(()=>{const b=[...document.querySelectorAll('button,label')].find(b=>b.offsetParent&&/import|upload|choose|pick|open file|add file/i.test(b.innerText||b.title||''));if(!b)return 'NOBTN';b.click();return b.innerText})()")); time.sleep(3); shot('38-files-picker'); log('files-picker-fg',fg())
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch()
+          # ===== notification shade =====
+          launch(); time.sleep(2)
+          sh('cmd','notification','allow_listener',PK+'/'+PK+'.OmniNotifications'); time.sleep(3)
+          sh('am','force-stop',PK); launch(); time.sleep(5); ws=None
+          log('notif-access',ev("OmniNative.hasNotificationAccess()"))
+          log('notif-post-cmd',sh('cmd','notification','post','-t','OMNI Test Title','omnitag','Body text from adb').strip()); time.sleep(3)
+          log('notif-dumpsys',subprocess.run('adb shell dumpsys notification --noredact | grep -B2 -A12 omnitag | head -40',shell=True,capture_output=True,text=True).stdout)
+          raw=ev("OmniNative.listNotifications()")
+          log('notif-raw-list',raw)
+          try:
+              items=json.loads(raw); mine=[x for x in items if 'OMNI Test Title' in (x.get('title') or '')]
+              T='OMNI Test Title' if mine else 'Configure AT Translated'
+              log('notif-target',T); log('notif-our-object',(mine or [x for x in items if 'Configure AT' in (x.get('title') or '')])[:1])
+          except Exception as e:
+              log('notif-parse-error',repr(e)); mine=[]; T='Configure AT Translated'
+          sh('input','swipe',str(W//2),'4',str(W//2),str(int(H*0.6)),'500'); time.sleep(2); shot('30-shade-pulldown')
+          log('shade-open',ev("(()=>{const s=document.getElementById('shade');return {open:!!s&&s.classList.contains('open'),text:s?s.innerText.slice(0,300):null}})()"))
+          log('shade-has-title',ev("document.getElementById('shade')&&document.getElementById('shade').innerText.includes('OMNI Test Title')"))
+          c=center("[...document.querySelectorAll('#shade .nt-card')].find(e=>/Configure AT|OMNI Test Title/.test(e.innerText))")
+          log('notif-item-center',c)
+          if isinstance(c,list):
+              sh('input','swipe',str(int(W*0.15)),str(c[1]),str(int(W*0.95)),str(c[1]),'300'); time.sleep(2); shot('31-after-swipe-dismiss')
+              left=json.loads(ev("OmniNative.listNotifications()") or '[]')
+              log('swipe-dismiss',{'still_listed':any(('Configure AT' in (x.get('title') or '')) or ('OMNI Test Title' in (x.get('title') or '')) for x in left)})
+              if left and any(('Configure AT' in (x.get('title') or '')) for x in left):
+                  mtouch(c[0]-200,c[1],c[0]+380,c[1],hold=0.2,steps=14); shot('31b-after-touch-swipe')
+                  left2=json.loads(ev("OmniNative.listNotifications()") or '[]')
+                  log('swipe-dismiss-touch',{'still_listed':any('Configure AT' in (x.get('title') or '') for x in left2),'card_present':ev("[...document.querySelectorAll('#shade .nt-card')].length")})
+                  log('card-info',ev("(()=>{const e=document.querySelector('#shade .nt-card');if(!e)return null;const r=e.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],key:e.dataset.key,ta:getComputedStyle(e).touchAction,cls:e.className,tr:e.style.transform}})()"))
+                  k=[x['key'] for x in left2 if 'Configure AT' in (x.get('title') or '')]
+                  if k:
+                      log('bridge-dismiss',ev("OmniNative.dismissNotification(%s)"%json.dumps(k[0])))
+                      time.sleep(1.5); log('after-bridge-dismiss',any('Configure AT' in (x.get('title') or '') for x in json.loads(ev("OmniNative.listNotifications()") or '[]')))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          ev("localStorage.setItem('omni.uiMode','\"tv\"');location.reload()"); time.sleep(6); ws=None; shot('32-tv-mode')
+          log('tv-mode',ev("({ui:document.body.dataset.ui,text:document.body.innerText.slice(0,120),icons:document.querySelectorAll('.app-icon').length})"))
+          ev("localStorage.setItem('omni.uiMode','\"auto\"');location.reload()"); time.sleep(5); ws=None
+          # airplane mode cold start
+          sh('cmd','connectivity','airplane-mode','enable'); sh('svc','wifi','disable'); sh('svc','data','disable'); sh('ip','link','set','wlan0','down'); sh('ip','link','set','eth0','down'); time.sleep(5)
+          sh('am','force-stop',PK); out=sh('am','start','-W','-n',PK+'/.MainActivity'); log('cold-start-airplane-am',out.strip().replace('\n',' | '))
+          time.sleep(10); ws=None; shot('13-airplane-cold')
+          log('airplane-state',ev("({url:location.href,sys:document.querySelectorAll('[data-sys]').length,icons:document.querySelectorAll('.app-icon').length,online:navigator.onLine,text:document.body.innerText.slice(0,200)})"))
+          fatal=subprocess.run('adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|Uncaught|chromium.*ERROR" | tail -40',shell=True,capture_output=True,text=True).stdout
+          open('ev/logcat-errors.txt','w').write(fatal); print(fatal[-1500:])
+
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Permission and offline test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r OMNIVERSE-5.2.0.apk
+            adb root
+            adb shell settings put global hide_error_dialogs 1
+            adb logcat -c
+            python3 flow.py 2>&1 | tee ev/flow-out.txt
+            adb logcat -d | grep -E 'aethon|chromium|AndroidRuntime' | tail -300 > ev/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omni-flow
+          path: ev
+      - name: Preserve visual evidence
+        if: always()
+        run: |
+          git config user.name aethon-ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan omni520-evidence
+          git rm -rf . || true
+          mkdir -p ev2 && cp -r ev/* ev2/ || true
+          mv ev2 ev
+          git add ev
+          git commit -m 'OMNIVERSE 5.2.0 Android evidence'
+          git push -f origin omni520-evidence
