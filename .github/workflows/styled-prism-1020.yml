@@ -30,7 +30,7 @@ jobs:
           curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
           tar -xzf src.tgz -C work --strip-components=1
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
-          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          for a in 1 2 3; do ( (cd work && npm install --no-audit --no-fund && npx electron-builder --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
@@ -120,7 +120,9 @@ jobs:
             const until=async(expr,ms,what)=>{const t0=Date.now();while(Date.now()-t0<ms){try{if(await ev(expr))return;}catch(e){}await sleep(500);}fail('timeout: '+what);};
             await until('!!document.getElementById("lsel")&&typeof S!=="undefined"&&document.getElementById("lsel").options.length>50',60000,'app ui');
             console.log('online reported by page: '+await ev('navigator.onLine'));
-            await sleep(2500);
+            await sleep(1500);
+            await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Start');if(b){b.click();return true}return false})()`);
+            await sleep(1500);
             await shot('1-start-english');
             // sample clip
             const clickSample=`(()=>{const b=[...document.querySelectorAll('#tabBody button')].find(x=>x.textContent.trim()==='Add sample clip');if(!b)return false;b.click();return true;})()`;
@@ -230,7 +232,7 @@ jobs:
           curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
           tar -xzf src.tgz -C work --strip-components=1
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
-          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          for a in 1 2 3; do ( (cd work && npm install --no-audit --no-fund && npx electron-builder --linux --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           cp work/dist/*.AppImage work/dist/*.deb out/
           ls -l out
       - uses: actions/upload-artifact@v4
@@ -294,13 +296,20 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             adb shell cmd connectivity airplane-mode enable
+            adb root
+            sleep 3
+            adb shell ip link set wlan0 down
+            adb shell ip link set eth0 down
             sleep 3
             adb shell ping -c 1 -W 3 8.8.8.8 > ev/ping.txt 2>&1 || true
+            ! grep -q '1 received' ev/ping.txt
             adb logcat -c
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > ev/1-launch-offline.png
-            python3 ui.py tap 'Add sample clip' || true
+            python3 ui.py tap Start
+            sleep 2
+            python3 ui.py tap 'Add sample clip'
             sleep 6
             adb exec-out screencap -p > ev/2-sample-clip.png
             python3 ui.py tap More
