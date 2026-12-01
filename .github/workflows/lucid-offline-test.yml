@@ -1,0 +1,76 @@
+name: LUCID Android offline verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lucid-offline-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Get signed APK
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1xg46beKoi1_fzDyRog_Wy__PSjW-P1rY&export=download&confirm=t' -o LUCID-Android.apk
+          echo '600ce7c3dc078530380651d5fb042cc61a3675bde7fbfa72c7ec5b01406773b7  LUCID-Android.apk' | sha256sum -c -
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open offline and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p evidence
+            adb install -r LUCID-Android.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell settings put global airplane_mode_on 1
+            adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell dumpsys activity activities > evidence/activity.txt
+            adb shell dumpsys connectivity > evidence/connectivity.txt
+            adb shell screencap -p /sdcard/lucid-offline.png
+            adb pull /sdcard/lucid-offline.png evidence/lucid-offline.png
+            adb logcat -d > evidence/logcat.txt
+            adb shell am force-stop com.aethon.lucid
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb shell screencap -p /sdcard/lucid-restart.png
+            adb pull /sdcard/lucid-restart.png evidence/lucid-restart.png
+            adb shell pidof com.aethon.lucid
+            grep -E 'com.aethon.lucid|Capacitor|chromium|FATAL EXCEPTION' evidence/logcat.txt | tail -150 > evidence/relevant-logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-offline-test
+          path: |
+            evidence
+            LUCID-Android.apk
+      - name: Preserve visual evidence for review
+        if: always()
+        run: |
+          git config user.name aethon-ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan lucid-offline-evidence1
+          git rm -rf . || true
+          mkdir -p ev
+          cp -r evidence/* ev/ || true
+          git add ev
+          git commit -m 'Offline APK verification evidence'
+          git push origin lucid-offline-evidence1
