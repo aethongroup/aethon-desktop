@@ -40,7 +40,7 @@ jobs:
                   r=find(root,sys.argv[2])
                   if r:
                       if cmd=='has': print('found'); sys.exit(0)
-                      if r[1]>1860: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
+                      if len(sys.argv)<4 and r[1]>1000: sh('input','swipe','540','950','540','250','300'); time.sleep(1); continue
                       sh('input','tap',str(r[0]),str(r[1])); print('tapped',sys.argv[2]); sys.exit(0)
               time.sleep(2)
           print('MISSING',sys.argv[1:]); sys.exit(1)
@@ -68,25 +68,23 @@ jobs:
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > ev/0-launch.png
-            python3 ui.py tap Create
+            python3 ui.py tap Create nav
             sleep 2
             adb exec-out screencap -p > ev/1-create-form.png
             python3 ui.py edit 1 OfflineTest
             python3 ui.py edit 2 Worksoffline
-            adb shell input keyevent 4
-            sleep 1
             adb exec-out screencap -p > ev/2-form-filled.png
             python3 ui.py tap 'Create and validate'
             sleep 3
             adb exec-out screencap -p > ev/3-after-create.png
-            python3 ui.py tap Entities
+            python3 ui.py tap Entities nav
             sleep 2
             adb exec-out screencap -p > ev/4-entity-list.png
             adb shell am force-stop com.aethon.eon
             sleep 2
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 12
-            python3 ui.py tap Entities
+            python3 ui.py tap Entities nav
             sleep 2
             adb exec-out screencap -p > ev/5-entity-list-after-restart.png
             adb logcat -d > ev/logcat.txt
