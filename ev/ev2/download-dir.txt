@@ -1,0 +1,2 @@
+total 8
+-rwxrwx--- 1 u0_a170 media_rw 52 2026-12-01 13:39 lucid-test.html
