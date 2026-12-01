@@ -94,7 +94,7 @@ jobs:
             if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { throw "run $i failed" }
             $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
             if (-not $shots) { throw "run $i has no done screenshot" }
-            foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
+            foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
             $want = @("ar","ja","es")[$i-1]; $got = (Get-Content "$env:RUNNER_TEMP\inst$i\setup-language.txt" -ErrorAction SilentlyContinue)
             Write-Host "wizard language chosen: $got"
             if ($got -ne $want) { throw "wizard language not applied: wanted $want got $got" }
