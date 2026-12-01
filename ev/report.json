@@ -1,0 +1,3 @@
+{
+ "cold-start-am": "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 4326 | WaitTime: 4330 | Complete"
+}

@@ -1,0 +1,10 @@
+cold-start-am => "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 4326 | WaitTime: 4330 | Complete"
+9222
+Traceback (most recent call last):
+  File "/home/runner/work/aethon-desktop/aethon-desktop/flow.py", line 67, in <module>
+    time.sleep(12); conn()
+                    ~~~~^^
+  File "/home/runner/work/aethon-desktop/aethon-desktop/flow.py", line 17, in conn
+    ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
+                                   ~~~~^^^
+IndexError: list index out of range
