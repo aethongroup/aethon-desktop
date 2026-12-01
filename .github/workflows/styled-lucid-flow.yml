@@ -1,0 +1,221 @@
+name: LUCID Android full flow test
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/styled-lucid-flow.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get signed APK
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1k3SdHaCZGpYTozOtPmbr-LZcq6EVRgmG&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo '1a3978dbe77fbc1ca9948857cb6bfa7fc31fae0da29f648fba76edb7d161eb27  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          pip install websocket-client
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True)
+          def dump():
+              sh('uiautomator','dump','/sdcard/u.xml')
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def ctr(n):
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));return (x1+x2)//2,(y1+y2)//2
+          def find(root,t):
+              m=[]
+              for n in root.iter('node'):
+                  for k in ('text','content-desc'):
+                      v=(n.get(k) or '').strip()
+                      if v==t or v.lower()==t.lower(): m.append(ctr(n)); break
+              return m
+          cmd=sys.argv[1]; t=sys.argv[2]
+          for i in range(20):
+              root=dump(); m=find(root,t)
+              if m:
+                  if cmd=='has': print('found',t); sys.exit(0)
+                  x,y=m[0]
+                  sh('input','tap',str(x),str(y)); print('tapped',t); sys.exit(0)
+              time.sleep(1.5)
+          print('MISSING',sys.argv[1:]); sys.exit(1)
+          PYEOF
+          cat > flow.py <<'PYEOF'
+          import json,subprocess,time,urllib.request,websocket,sys,os
+          PK='com.aethon.lucid'
+          R={}
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True).stdout
+          def shot(n):
+              open('ev/%s.png'%n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+          ws=None;mid=[0]
+          INJ="""(function(){if(window.__zz)return;window.__zz=1;function add(k,m){try{var a=JSON.parse(localStorage.getItem('zz_errs')||'[]');a.push(k+': '+String(m).slice(0,300));localStorage.setItem('zz_errs',JSON.stringify(a.slice(-60)))}catch(e){}}
+          var ce=console.error,cw=console.warn;console.error=function(){add('console.error',[].slice.call(arguments).join(' '));ce.apply(console,arguments)};
+          window.addEventListener('error',function(e){add('error',(e.message||'')+' '+(e.filename||'')+':'+e.lineno)});
+          window.addEventListener('unhandledrejection',function(e){add('unhandledrejection',e.reason&&(e.reason.message||e.reason))})})();"""
+          def conn():
+              global ws
+              pid=sh('pidof',PK).split()[0]
+              subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+              tabs=[t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json')) if t.get('type')=='page']
+              ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=40)
+              call('Page.enable'); call('Page.addScriptToEvaluateOnNewDocument',{'source':INJ})
+          def call(m,p=None):
+              mid[0]+=1;i=mid[0]
+              ws.send(json.dumps({'id':i,'method':m,'params':p or {}}))
+              while True:
+                  r=json.loads(ws.recv())
+                  if r.get('id')==i: return r
+          def ev(js):
+              global ws
+              for k in range(4):
+                  try:
+                      if ws is None: conn()
+                      r=call('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+                      if 'exceptionDetails' in r.get('result',{}): return 'EXC '+json.dumps(r['result']['exceptionDetails'])[:300]
+                      return r['result']['result'].get('value')
+                  except Exception as e:
+                      ws=None; time.sleep(3)
+              return 'EVAL_FAILED'
+          def log(k,v):
+              R[k]=v; print(k,'=>',json.dumps(v)[:600],flush=True)
+              json.dump(R,open('ev/report.json','w'),indent=1)
+          MET="(()=>{const d=document.documentElement;return {w:innerWidth,h:innerHeight,sw:d.scrollWidth,sh:d.scrollHeight,dir:d.dir,theme:d.dataset.theme||document.body.className,hov:d.scrollWidth>innerWidth+1}})()"
+          def metrics(n): log('metrics-'+n,ev(MET))
+          def click(sel): return ev("(()=>{const e=document.querySelector(%s);if(!e)return 'NOEL';e.click();return 'ok'})()"%json.dumps(sel))
+          def hidden(sel): return ev("(()=>{const e=document.querySelector(%s);return !e||e.hidden||getComputedStyle(e).display=='none'})()"%json.dumps(sel))
+          def typ(txt):
+              ev("(()=>{const i=document.getElementById('input');i.focus();const s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')||Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');s.set.call(i,%s);i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()"%json.dumps(txt))
+          os.makedirs('ev',exist_ok=True)
+          sh('pm','grant',PK,'android.permission.RECORD_AUDIO'); sh('pm','grant',PK,'android.permission.POST_NOTIFICATIONS')
+          sh('settings','put','system','accelerometer_rotation','0'); sh('settings','put','system','user_rotation','0')
+          subprocess.run(['adb','shell','monkey','-p',PK,'-c','android.intent.category.LAUNCHER','1'],capture_output=True)
+          time.sleep(25); conn(); ev(INJ)
+          shot('01-welcome'); metrics('welcome')
+          log('suggest-count',ev("document.querySelectorAll('#suggest > *').length"))
+          # chat send + stream
+          typ('Say hello and write three short sentences about the moon.')
+          shot('02-typed'); log('send-click',click('#sendBtn'))
+          samples=[]
+          for i in range(30):
+              time.sleep(2)
+              s=ev("(()=>{const m=[...document.querySelectorAll('#messages > *')];const l=m[m.length-1];return {n:m.length,len:l?l.innerText.length:0,busy:document.getElementById('sendBtn').dataset.state||document.getElementById('sendBtn').className}})()")
+              samples.append(s)
+              if i==2: shot('03-streaming')
+              if isinstance(s,dict) and s['len']>30 and len(samples)>3 and samples[-1]==samples[-2]==samples[-3]: break
+          log('stream-samples',samples); shot('04-reply-done')
+          log('reply-text',ev("(()=>{const m=[...document.querySelectorAll('#messages > *')];return m.map(x=>x.innerText.slice(0,200))})()"))
+          metrics('chat')
+          # second message to make it scroll
+          for q in ['Now list ten fruits, one per line.','Write a long paragraph about the ocean.']:
+              typ(q); click('#sendBtn'); time.sleep(25)
+          shot('05-long-chat')
+          log('scroll',ev("(()=>{const s=document.getElementById('chatScroll');s.scrollTop=0;const a=s.scrollTop;s.scrollTop=s.scrollHeight;return {top:a,bottom:s.scrollTop,sh:s.scrollHeight,ch:s.clientHeight}})()"))
+          time.sleep(1); shot('06-scrolled-bottom')
+          # sidebar
+          log('menu',click('#menuBtn')); time.sleep(1); shot('07-sidebar'); log('chatlist',ev("document.querySelectorAll('#chatList > *').length"))
+          log('newchat',click('#newChat')); time.sleep(1); shot('08-newchat'); log('sidebar-closed-after-new',hidden('#sidebar') or ev("document.getElementById('app').className"))
+          # model
+          log('model',click('#modelChip')); time.sleep(1); shot('09-models')
+          log('models',ev("[...document.querySelectorAll('#modelList > *')].map(x=>x.innerText.replace(/\\n/g,' | ').slice(0,80))"))
+          ev("(()=>{const e=document.querySelector('#modelSheet [data-close],#modelSheet .close,#modelSheet');return 1})()")
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); log('models-closed-by-back',hidden('#modelSheet')); shot('10-after-back')
+          # theme, export
+          log('theme1',click('#themeBtn')); time.sleep(1); shot('11-theme-a'); metrics('theme-a')
+          log('theme2',click('#themeBtn')); time.sleep(1); shot('12-theme-b')
+          log('export',click('#exportBtn')); time.sleep(3); shot('13-export')
+          log('export-files',sh('ls','-la','/sdcard/Download/LUCID','/sdcard/Download'))
+          # plans
+          log('plans',click('#planBtn')); time.sleep(1); shot('14-plans')
+          log('plan-cards',ev("[...document.querySelectorAll('#planCards > *')].map(x=>x.innerText.replace(/\\n/g,' | ').slice(0,100))"))
+          log('plans-scroll',ev("(()=>{const p=document.getElementById('plans');return {sh:p.scrollHeight,ch:p.clientHeight}})()"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); log('plans-closed-by-back',hidden('#plans')); shot('15-after-plans-back')
+          if not hidden('#plans'): ev("document.getElementById('plans').hidden=true")
+          # settings tabs
+          log('settings',click('#settingsBtn')); time.sleep(2)
+          tabs=ev("[...document.querySelectorAll('#settingsTabs .tab')].map(b=>b.dataset.tab)")
+          log('tabs',tabs)
+          for t in (tabs if isinstance(tabs,list) else []):
+              ev("document.querySelector('#settingsTabs [data-tab=%s]').click()"%t); time.sleep(1.5)
+              shot('16-tab-'+t); metrics('tab-'+t)
+              log('links-'+t,ev("[...document.querySelectorAll('#settings a[href]')].filter(a=>a.offsetParent).map(a=>a.getAttribute('href')+' '+(a.target||''))"))
+              log('buttons-'+t,ev("[...document.querySelectorAll('#settings button')].filter(a=>a.offsetParent).map(a=>(a.id||a.innerText||'').slice(0,30))"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); log('settings-closed-by-back',hidden('#settings')); shot('17-after-settings-back')
+          if not hidden('#settings'): click('#closeSettings')
+          # call screen
+          log('mic',click('#micBtn')); time.sleep(5); shot('18-call'); log('call-state',ev("({hid:document.getElementById('voice').hidden,st:document.getElementById('voiceState').innerText,t:document.getElementById('vcTimer').innerText})"))
+          log('mute',click('#voiceMute')); time.sleep(1); shot('19-call-muted'); click('#voiceMute'); 
+          log('end',click('#voiceEnd')); time.sleep(2); shot('20-call-ended'); log('call-closed',hidden('#voice'))
+          # rotate
+          sh('settings','put','system','user_rotation','1'); time.sleep(4); shot('21-landscape'); metrics('landscape')
+          sh('settings','put','system','user_rotation','0'); time.sleep(4); shot('22-portrait-again'); metrics('portrait-again')
+          # file attach + web chip
+          log('webchip',click('#webChip')); time.sleep(1); shot('23-webchip')
+          # arabic
+          langs=ev("[...document.getElementById('setLang').options].map(o=>o.value)"); log('langs',langs)
+          click('#settingsBtn'); time.sleep(1)
+          ev("(()=>{const s=document.getElementById('setLang');s.value='ar';s.dispatchEvent(new Event('change',{bubbles:true}))})()"); time.sleep(10)
+          ws=None; shot('24-arabic'); metrics('arabic')
+          ev("document.getElementById('menuBtn').click()"); time.sleep(1); shot('25-arabic-sidebar')
+          ev("document.getElementById('sideClose').click()"); ev("document.getElementById('planBtn').click()"); time.sleep(1); shot('26-arabic-plans'); ev("document.getElementById('plans').hidden=true")
+          ev("document.getElementById('settingsBtn').click()"); time.sleep(1); shot('27-arabic-settings'); metrics('arabic-settings')
+          ev("(()=>{const s=document.getElementById('setLang');s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))})()"); time.sleep(10); ws=None
+          shot('28-english-again'); metrics('english-again')
+          # offline
+          sh('svc','wifi','disable'); sh('svc','data','disable'); sh('cmd','connectivity','airplane-mode','enable'); sh('ip','link','set','wlan0','down'); sh('ip','link','set','eth0','down'); time.sleep(8)
+          shot('29-offline'); log('banner',ev("(()=>{const b=document.getElementById('netBanner');return {hid:b.hidden,txt:b.innerText,disp:getComputedStyle(b).display}})()"))
+          typ('offline test message'); click('#sendBtn'); time.sleep(4); shot('30-offline-sent'); log('offline-msgs',ev("[...document.querySelectorAll('#messages > *')].slice(-2).map(x=>x.innerText.slice(0,120))"))
+          log('JS-ERRORS',ev("JSON.parse(localStorage.getItem('zz_errs')||'[]')"))
+          fatal=subprocess.run('adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|Uncaught|chromium.*ERROR" | tail -40',shell=True,capture_output=True,text=True).stdout
+          open('ev/logcat-errors.txt','w').write(fatal); print(fatal[-1500:])
+          PYEOF
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,urllib.request,websocket
+          pid=subprocess.run(['adb','shell','pidof','com.aethon.lucid'],capture_output=True,text=True).stdout.split()[0]
+          subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+          tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
+          ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True)
+          js=sys.argv[1]
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+          print(ws.recv())
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Permission and offline test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r LUCID-Android-1.4.1.apk
+            adb root
+            adb shell settings put global hide_error_dialogs 1
+            adb logcat -c
+            python3 flow.py 2>&1 | tee ev/flow-out.txt
+            adb logcat -d | grep -E 'com.aethon.lucid|chromium|Capacitor' | tail -300 > ev/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-flow
+          path: ev
+      - name: Preserve visual evidence
+        if: always()
+        run: |
+          git config user.name aethon-ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan lucidflow-evidence
+          git rm -rf . || true
+          mkdir -p ev2 && cp -r ev/* ev2/ || true
+          mv ev2 ev
+          git add ev
+          git commit -m 'LUCID 1.4.1 Android evidence'
+          git push -f origin lucidflow-evidence
