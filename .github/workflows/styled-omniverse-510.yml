@@ -126,6 +126,7 @@ jobs:
             const ct=pages.find(x=>x.url.startsWith('app:')), bt=pages.find(x=>x.url.startsWith('file:'));
             if(!ct)fail('content page (local app://) missing'); if(!bt)fail('title bar page missing');
             const C=await conn(ct), B=await conn(bt);
+            const bsend=await (async()=>{const v=JSON.parse(await get('http://127.0.0.1:9333/json/version'));const bw=new WebSocket(v.webSocketDebuggerUrl);await new Promise(r=>bw.on('open',r));let bid=0;const bp={};bw.on('message',m=>{m=JSON.parse(m);if(m.id&&bp[m.id]){bp[m.id](m);delete bp[m.id];}});return (method,params={})=>new Promise(r=>{const i=++bid;bp[i]=r;bw.send(JSON.stringify({id:i,method,params}));});})();
             await C.send('Page.enable');
             await C.ev('document.readyState==="complete"');
             await sleep(6000);
@@ -139,10 +140,10 @@ jobs:
             if(info.sw>info.w+2)fail('horizontal overflow'); if(info.sh>info.h+2)fail('page scrolls vertically (window fit)');
             await C.shot('1-omniverse-offline'); await B.shot('1b-titlebar');
             // window geometry via CDP
-            const wf=await B.send('Browser.getWindowForTarget',{targetId:bt.id}); console.log('window bounds: '+JSON.stringify(wf.result&&wf.result.bounds));
+            const wf=await bsend('Browser.getWindowForTarget',{targetId:bt.id}); console.log('window bounds: '+JSON.stringify(wf.result&&wf.result.bounds));
             // title bar buttons: maximize then restore, minimize not tested (headless focus)
             await B.ev('document.getElementById("z").click()');await sleep(1500);
-            const w2=await B.send('Browser.getWindowForTarget',{targetId:bt.id}); console.log('after max: '+JSON.stringify(w2.result&&w2.result.bounds));
+            const w2=await bsend('Browser.getWindowForTarget',{targetId:bt.id}); console.log('after max: '+JSON.stringify(w2.result&&w2.result.bounds));
             await C.shot('2-after-maximize');
             const ci=JSON.parse(await C.ev('JSON.stringify({w:innerWidth,h:innerHeight,sh:document.documentElement.scrollHeight})'));console.log('maximized content: '+JSON.stringify(ci)); if(ci.sh>ci.h+2)fail('scroll after maximize');
             await B.ev('document.getElementById("z").click()');await sleep(1200);
