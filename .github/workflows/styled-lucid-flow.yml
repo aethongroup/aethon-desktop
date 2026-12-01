@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=1k3SdHaCZGpYTozOtPmbr-LZcq6EVRgmG&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
-          echo '1a3978dbe77fbc1ca9948857cb6bfa7fc31fae0da29f648fba76edb7d161eb27  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=14HyZS0xuzM8yf_y941_4fNdPE2LHCB2p&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo 'edb335604e1ffd8dfd30338396af125d8d9b23de840dcd61f6c23feaf6277a8f  LUCID-Android-1.4.1.apk' | sha256sum -c -
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
@@ -81,6 +81,20 @@ jobs:
               FAILS[0]+=1
               if FAILS[0]==1:
                   shot('FAIL-1'); open('ev/fail1-logcat.txt','w').write(subprocess.run('adb logcat -d | tail -150',shell=True,capture_output=True,text=True).stdout+'\nERRS '+str(ERRS)+'\nPID '+sh('pidof',PK)+'\n'+sh('dumpsys','window','|','grep','mCurrentFocus'))
+              if FAILS[0]==1:
+                  try:
+                      pid=sh('pidof',PK).split()[0]
+                      subprocess.run(['adb','forward','tcp:9223','localabstract:webview_devtools_remote_'+pid],check=True)
+                      tb=[t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9223/json')) if t.get('type')=='page']
+                      w2=websocket.create_connection(tb[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=20)
+                      w2.send(json.dumps({'id':1,'method':'Debugger.enable'})); w2.send(json.dumps({'id':2,'method':'Debugger.pause'}))
+                      fr=[]
+                      for k in range(20):
+                          r=json.loads(w2.recv())
+                          if r.get('method')=='Debugger.paused':
+                              fr=[(f['functionName'],f['url'].split('/')[-1],f['location']['lineNumber']) for f in r['params']['callFrames'][:12]]; break
+                      open('ev/hang-stack.txt','w').write(json.dumps(fr))
+                  except Exception as e: open('ev/hang-stack.txt','w').write('ERR '+repr(e))
               if FAILS[0]>=4: print('too many failures, stop'); json.dump(R,open('ev/report.json','w')); sys.exit(0)
               return 'EVAL_FAILED'
           def log(k,v):
