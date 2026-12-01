@@ -106,6 +106,8 @@ jobs:
           def hidden(sel): return ev("(()=>{const e=document.querySelector(%s);return !e||e.hidden||getComputedStyle(e).display=='none'})()"%json.dumps(sel))
           def typ(txt):
               ev("(()=>{const i=document.getElementById('input');i.focus();const s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')||Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');s.set.call(i,%s);i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()"%json.dumps(txt))
+          def diag(sel):
+              return ev("(()=>{const e=document.querySelector(%s);if(!e)return 'NOEL';const r=e.getBoundingClientRect(),c=getComputedStyle(e);const p=document.elementFromPoint(206,342);return {hidden:e.hidden,disp:c.display,op:c.opacity,vis:c.visibility,z:c.zIndex,rect:[r.x,r.y,r.width,r.height],child:e.children.length,top:p?(p.id||p.className||p.tagName):null,html:e.outerHTML.slice(0,500)}})()"%json.dumps(sel))
           os.makedirs('ev',exist_ok=True)
           sh('pm','grant',PK,'android.permission.RECORD_AUDIO'); sh('pm','grant',PK,'android.permission.POST_NOTIFICATIONS')
           sh('settings','put','system','accelerometer_rotation','0'); sh('settings','put','system','user_rotation','0')
@@ -126,6 +128,7 @@ jobs:
           log('stream-samples',samples); shot('04-reply-done')
           log('reply-text',ev("(()=>{const m=[...document.querySelectorAll('#messages > *')];return m.map(x=>x.innerText.slice(0,200))})()"))
           metrics('chat')
+          log('msg-tools',ev("(()=>{const t=document.querySelector('.msg-tools');if(!t)return 'NOEL';const r=t.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],html:t.parentElement.outerHTML.slice(-700),kids:[...t.children].map(k=>{const q=k.getBoundingClientRect();return [k.className,k.innerText,q.width,q.height]})}})()"))
           # second message to make it scroll
           for q in ['Now list ten fruits, one per line.','Write a long paragraph about the ocean.']:
               typ(q); click('#sendBtn'); time.sleep(25)
@@ -136,7 +139,7 @@ jobs:
           log('menu',click('#menuBtn')); time.sleep(1); shot('07-sidebar'); log('chatlist',ev("document.querySelectorAll('#chatList > *').length"))
           log('newchat',click('#newChat')); time.sleep(1); shot('08-newchat'); log('sidebar-closed-after-new',hidden('#sidebar') or ev("document.getElementById('app').className"))
           # model
-          log('model',click('#modelChip')); time.sleep(1); shot('09-models')
+          log('model',click('#modelChip')); time.sleep(1.5); shot('09-models'); log('diag-modelSheet',diag('#modelSheet')); log('diag-modelList',diag('#modelList'))
           log('models',ev("[...document.querySelectorAll('#modelList > *')].map(x=>x.innerText.replace(/\\n/g,' | ').slice(0,80))"))
           ev("(()=>{const e=document.querySelector('#modelSheet [data-close],#modelSheet .close,#modelSheet');return 1})()")
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); log('models-closed-by-back',hidden('#modelSheet')); shot('10-after-back')
@@ -146,7 +149,7 @@ jobs:
           log('export',click('#exportBtn')); time.sleep(3); shot('13-export')
           log('export-files',sh('ls','-la','/sdcard/Download/LUCID','/sdcard/Download'))
           # plans
-          log('plans',click('#planBtn')); time.sleep(1); shot('14-plans')
+          log('plans',click('#planBtn')); time.sleep(1.5); shot('14-plans'); log('diag-plans',diag('#plans'))
           log('plan-cards',ev("[...document.querySelectorAll('#planCards > *')].map(x=>x.innerText.replace(/\\n/g,' | ').slice(0,100))"))
           log('plans-scroll',ev("(()=>{const p=document.getElementById('plans');return {sh:p.scrollHeight,ch:p.clientHeight}})()"))
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); log('plans-closed-by-back',hidden('#plans')); shot('15-after-plans-back')
@@ -167,8 +170,8 @@ jobs:
           log('mute',click('#voiceMute')); time.sleep(1); shot('19-call-muted'); click('#voiceMute'); 
           log('end',click('#voiceEnd')); time.sleep(2); shot('20-call-ended'); log('call-closed',hidden('#voice'))
           # rotate
-          sh('settings','put','system','user_rotation','1'); time.sleep(4); shot('21-landscape'); metrics('landscape')
-          sh('settings','put','system','user_rotation','0'); time.sleep(4); shot('22-portrait-again'); metrics('portrait-again')
+          sh('cmd','window','user-rotation','lock','1'); sh('settings','put','system','user_rotation','1'); time.sleep(5); shot('21-landscape'); metrics('landscape')
+          sh('cmd','window','user-rotation','lock','0'); sh('settings','put','system','user_rotation','0'); time.sleep(5); shot('22-portrait-again'); metrics('portrait-again')
           # file attach + web chip
           log('webchip',click('#webChip')); time.sleep(1); shot('23-webchip')
           # arabic
