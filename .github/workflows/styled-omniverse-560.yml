@@ -116,14 +116,14 @@ jobs:
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "OMNIVERSE*" } }
           $e0 = @(Entries)
-          $oldVer = "dv=" + (($e0 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash "$dir\resources\app.asar").Hash.Substring(0,12)
+          $oldVer = "dv=" + (($e0 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash $(if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\app\app.js" })).Hash.Substring(0,12)
           New-Item -ItemType Directory -Force "$env:APPDATA\OMNIVERSE" | Out-Null
           Set-Content "$env:APPDATA\OMNIVERSE\update-marker.txt" "keep-me"
           Remove-Item "$env:APPDATA\OMNIVERSE\Local Storage" -Recurse -Force -ErrorAction SilentlyContinue
           $env:AETHON_SETUP_AUTO = "es"
           $p = Start-Process -FilePath "$PWD\OMNIVERSE-Setup.exe" -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "new setup timed out" }
           $e1 = @(Entries)
-          $newVer = "dv=" + (($e1 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash "$dir\resources\app.asar").Hash.Substring(0,12)
+          $newVer = "dv=" + (($e1 | ForEach-Object { $_.DisplayVersion }) -join ",") + " asar=" + (Get-FileHash $(if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\app\app.js" })).Hash.Substring(0,12)
           $marker = Test-Path "$env:APPDATA\OMNIVERSE\update-marker.txt"
           Write-Host "old=$oldVer new=$newVer marker kept=$marker setup-language=$(Get-Content $dir\setup-language.txt)"
           $app = Start-Process -FilePath "$dir\OMNIVERSE.exe" -PassThru; Start-Sleep 15; Get-Process OMNIVERSE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
