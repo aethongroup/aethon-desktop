@@ -41,6 +41,7 @@ jobs:
           set -e
           curl -sL 'https://drive.google.com/uc?export=download&id=1xbHx8hqPyyn5GUk4J-Ndc6Euzur-_f4p' -o kit.tgz
           tar -xzf kit.tgz
+          python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
           mkdir -p res
