@@ -1,0 +1,54 @@
+name: EON macOS 1.1.1
+on:
+  push:
+    paths:
+      - '.github/workflows/eon-mac-111.yml'
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get source and build
+        run: |
+          set -e
+          mkdir work
+          curl -fL 'https://drive.usercontent.google.com/download?id=1oWIDjcCrzRNzhwnnLyE9XXOdNKLcAkSK&export=download&confirm=t' -o src.tgz
+          tar -xzf src.tgz -C work
+          cd work/eon-desktop
+          grep -n "loadFile" main.js
+          npm install
+          npm run dist:mac
+          ls -la dist
+      - name: Check the dmgs
+        run: |
+          set -e
+          cd work/eon-desktop/dist
+          ls *.dmg
+          for f in EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg; do
+            test -s "$f"
+            hdiutil attach "$f" -nobrowse -mountpoint /tmp/m-$f >/dev/null
+            ls /tmp/m-$f
+            test -d "/tmp/m-$f/EON.app/Contents/MacOS"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "/tmp/m-$f/EON.app/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "/tmp/m-$f/EON.app/Contents/Info.plist"
+            ls "/tmp/m-$f/EON.app/Contents/Resources" | head
+            hdiutil detach /tmp/m-$f >/dev/null
+          done
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work/eon-desktop/dist
+          shasum -a 256 EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg > EON-macOS-1.1.1.sha256
+          gh release create eon-desktop-v1.1.1 EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg EON-macOS-1.1.1.sha256 --repo ${{ github.repository }} --title "EON Desktop 1.1.1 (macOS)" --notes "EON for macOS, Apple silicon and Intel. A real app: the interface ships inside the app and your entities stay on your Mac. It is not notarized, so macOS may ask you to right-click and choose Open the first time. Model replies need internet."
+      - name: Verify asset URLs
+        run: |
+          for f in EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg EON-macOS-1.1.1.sha256; do
+            u="https://github.com/${{ github.repository }}/releases/download/eon-desktop-v1.1.1/$f"
+            code=$(curl -sL -o /dev/null -w '%{http_code}' "$u"); echo "$code $u"; [ "$code" = 200 ]
+          done
