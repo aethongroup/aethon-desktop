@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=14HyZS0xuzM8yf_y941_4fNdPE2LHCB2p&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
-          echo 'edb335604e1ffd8dfd30338396af125d8d9b23de840dcd61f6c23feaf6277a8f  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=1Bm8kgNWMO4q3ciHHMj-NDyAshSHqly21&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo 'bb00ab48c3673be344476eb36acb9f137d87a4abe812a2f700c5c34c9af81646  LUCID-Android-1.4.1.apk' | sha256sum -c -
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
