@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=1nrFmNmc3pyLczrtc35GAIhHAP_DrVcPL&export=download&confirm=t' -o OMNIVERSE-5.0.0.apk
-          echo '7c1d56549ec58efc44758ecfe50dd64b5a662de50bcb50563e0da7a69a122738  OMNIVERSE-5.0.0.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=1pDqPjBUKT-QBZJpmrYBZHX5AVR2-XWVe&export=download&confirm=t' -o OMNIVERSE-5.1.0.apk
+          echo 'f13d8d9e15536da473fd8044801a65e63ea172c0af193c1f79ae7de77242d149  OMNIVERSE-5.1.0.apk' | sha256sum -c -
           pip install websocket-client
           cat > flow.py <<'PYEOF'
           import json,subprocess,time,urllib.request,websocket,sys,os,re
@@ -234,6 +234,34 @@ jobs:
           log('hasAllFiles-after-grant',ev("OmniNative.hasAllFilesAccess()"))
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1)
           log('hasAllFiles-after-deny',ev("OmniNative.hasAllFilesAccess()"))
+          # ===== long-press app menu on a phone app tile =====
+          launch(); time.sleep(2); ws=None
+          log('native-tiles',ev("[...document.querySelectorAll('.app-icon.native')].slice(0,12).map(e=>e.dataset.pkg)"))
+          tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
+          log('native-tile-center',tc)
+          if isinstance(tc,list):
+              ev("(()=>{const e=[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''));e.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
+              tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
+              sh('input','swipe',str(tc[0]),str(tc[1]),str(tc[0]),str(tc[1]),'1000'); time.sleep(1.2); shot('33-longpress-phone-app')
+              log('phone-menu-buttons',ev("[...document.querySelectorAll('button[data-a]')].map(b=>b.dataset.a+':'+b.innerText)"))
+              log('app-info-click',ev("(()=>{const b=document.querySelector('button[data-a=info]');if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
+              log('app-info-text',ev("document.body.innerText.includes('Package')"))
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+              sh('input','swipe',str(tc[0]),str(tc[1]),str(tc[0]),str(tc[1]),'1000'); time.sleep(1.2)
+              log('uninstall-click',ev("(()=>{const b=document.querySelector('button[data-a=uninstall],button[data-a=un]')||[...document.querySelectorAll('button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
+              sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
+          launch(); time.sleep(2); ws=None
+          # long-press a home (OMNI) icon and a pinned site if present
+          hc=center(GRID+"[0]")
+          sh('input','swipe',str(hc[0]),str(hc[1]),str(hc[0]),str(hc[1]),'1000'); time.sleep(1.2); shot('36-longpress-home-icon')
+          log('home-menu-buttons',ev("[...document.querySelectorAll('button[data-a]')].map(b=>b.dataset.a+':'+b.innerText)"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); ev("document.querySelectorAll('button[data-a]').forEach(b=>{if(/close/i.test(b.innerText))b.click()})")
+          # OMNI FILES import / picker
+          ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI FILES/i.test(x.innerText));if(e)e.click()})()"); time.sleep(3); shot('37-omni-files')
+          log('files-buttons',ev("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.innerText||b.id||'').trim().slice(0,24)).filter(Boolean).slice(0,30)"))
+          log('files-import-click',ev("(()=>{const b=[...document.querySelectorAll('button,label')].find(b=>b.offsetParent&&/import|upload|choose|pick|open file|add file/i.test(b.innerText||b.title||''));if(!b)return 'NOBTN';b.click();return b.innerText})()")); time.sleep(3); shot('38-files-picker'); log('files-picker-fg',fg())
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          launch()
           # ===== notification shade =====
           launch(); time.sleep(2)
           sh('cmd','notification','allow_listener',PK+'/'+PK+'.OmniNotifications'); time.sleep(3)
@@ -252,7 +280,7 @@ jobs:
           sh('input','swipe',str(W//2),'4',str(W//2),str(int(H*0.6)),'500'); time.sleep(2); shot('30-shade-pulldown')
           log('shade-open',ev("(()=>{const s=document.getElementById('shade');return {open:!!s&&s.classList.contains('open'),text:s?s.innerText.slice(0,300):null}})()"))
           log('shade-has-title',ev("document.getElementById('shade')&&document.getElementById('shade').innerText.includes('OMNI Test Title')"))
-          c=center("(()=>{const s=document.getElementById('shade');if(!s)return null;const t=[...s.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('Configure AT')||e.textContent.includes('OMNI Test Title'));if(!t)return null;let p=t;for(let i=0;i<4&&p.parentElement&&p.parentElement!==s;i++)p=p.parentElement;return p})()")
+          c=center("[...document.querySelectorAll('#shade .nt-card')].find(e=>/Configure AT|OMNI Test Title/.test(e.innerText))")
           log('notif-item-center',c)
           if isinstance(c,list):
               sh('input','swipe',str(int(W*0.15)),str(c[1]),str(int(W*0.95)),str(c[1]),'300'); time.sleep(2); shot('31-after-swipe-dismiss')
@@ -294,7 +322,7 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p ev
-            adb install -r OMNIVERSE-5.0.0.apk
+            adb install -r OMNIVERSE-5.1.0.apk
             adb root
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
@@ -310,10 +338,10 @@ jobs:
         run: |
           git config user.name aethon-ci
           git config user.email ci@users.noreply.github.com
-          git checkout --orphan omni500-evidence
+          git checkout --orphan omni510-evidence
           git rm -rf . || true
           mkdir -p ev2 && cp -r ev/* ev2/ || true
           mv ev2 ev
           git add ev
-          git commit -m 'OMNIVERSE 5.0.0 Android evidence'
-          git push -f origin omni500-evidence
+          git commit -m 'OMNIVERSE 5.1.0 Android evidence'
+          git push -f origin omni510-evidence
