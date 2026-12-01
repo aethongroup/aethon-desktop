@@ -384,9 +384,7 @@ jobs:
             python3 ui.py tap 'Add sample clip'
             sleep 6
             adb exec-out screencap -p > ev/2-sample-clip.png
-            python3 ui.py tap More
-            sleep 1
-            python3 ui.py tap '⏺  Record'
+            python3 ui.py tap 'Record camera or screen'
             sleep 2
             python3 ui.py tap 'Camera + mic'
             sleep 3
@@ -396,6 +394,7 @@ jobs:
             python3 ui.py tap 'While using the app' || true
             sleep 6
             adb exec-out screencap -p > ev/2c-recorder-open.png
+            adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml ev/recorder-ui.xml
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'CAMERA: granted=true' > ev/perm-camera.txt
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'RECORD_AUDIO: granted=true' > ev/perm-mic.txt
             adb shell input keyevent 4
