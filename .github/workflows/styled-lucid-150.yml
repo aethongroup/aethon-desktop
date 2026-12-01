@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1sgoYeOGvfirFO4lCFjEdB-ki_CoDMljb
+            src: 1onzbIZijPQAZn6fa6TZbVqRMdSuBRIMz
             ver: 1.5.0
     runs-on: windows-latest
     timeout-minutes: 40
@@ -205,7 +205,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1sgoYeOGvfirFO4lCFjEdB-ki_CoDMljb
+            src: 1onzbIZijPQAZn6fa6TZbVqRMdSuBRIMz
             ver: 1.5.0
     runs-on: ubuntu-latest
     steps:
