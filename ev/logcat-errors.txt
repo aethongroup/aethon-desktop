@@ -1,0 +1,24 @@
+12-01 17:50:35.742  5266  5266 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 17:52:39.221  7305  7346 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.omniverse/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-01 17:52:39.221  7305  7346 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-01 17:52:59.908  7332  7332 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 17:57:02.147  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 1.401 s
+12-01 17:57:02.302  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:03.430  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:03.586  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:03.867  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:04.046  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:07.578  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:08.609  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.691 s for first_image_paint 1.401 s
+12-01 17:57:10.031  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 1.117 s
+12-01 17:57:10.203  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.238 s for first_image_paint 1.117 s
+12-01 17:57:10.204  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.238 s for first_image_paint 1.117 s
+12-01 17:57:10.757  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.238 s for first_image_paint 1.117 s
+12-01 17:57:10.757  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.238 s for first_image_paint 1.117 s
+12-01 17:57:10.906  8283  8283 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.238 s for first_image_paint 1.117 s
+12-01 17:57:15.773  1053  1053 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-01 17:57:25.826  8512  8512 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 0.775 s
+12-01 17:57:25.971  8512  8512 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 5.752 s for first_image_paint 0.775 s
+12-01 17:57:26.186  8512  8512 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 5.752 s for first_image_paint 0.775 s
+12-01 17:57:26.816  8512  8512 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 5.752 s for first_image_paint 0.775 s
+12-01 17:57:33.810  8512  8512 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 5.752 s for first_image_paint 0.775 s
