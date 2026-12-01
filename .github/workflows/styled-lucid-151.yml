@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1u0wS8YMTx8o4fnCPgLlkXeFLo_GYZHQn
+            src: 1pHjFtUE_D-6X2pQVWvJc2RHwexyipbJr
             ver: 1.5.1
     runs-on: windows-latest
     timeout-minutes: 40
@@ -126,6 +126,7 @@ jobs:
             const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result&&r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0,300));return r.result.result.value;};
             const shot=async n=>{const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/app/'+n+'.png',Buffer.from(r.result.data,'base64'));};
             const until=async(expr,ms,what)=>{const t0=Date.now();while(Date.now()-t0<ms){try{if(await ev(expr))return;}catch(e){}await sleep(500);}fail('timeout: '+what);};
+            await send('Page.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.addEventListener("error",e=>{try{localStorage.setItem("zz_errs",(localStorage.getItem("zz_errs")||"")+e.message+";")}catch(_){}})'});
             await until('document.readyState==="complete"&&!!document.getElementById("appbar")',60000,'title bar present');
             await sleep(3000);
             console.log('appbar: '+await ev('document.getElementById("appbar").innerText.trim()'));
@@ -143,6 +144,29 @@ jobs:
             console.log('mic status pill: '+pill);
             if(!pill)fail('permissions panel not shown');
             await shot('2-permissions-panel');
+            await ev('document.getElementById("closeSettings").click()');
+            await sleep(800);
+            await ev('(()=>{const i=document.getElementById("input");const s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");s.set.call(i,"Say hello and write three short sentences about the moon.");i.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("sendBtn").click();return 1})()');
+            let samples=[];
+            for(let k=0;k<40;k++){await sleep(2000);const s=await ev('(()=>{const m=[...document.querySelectorAll("#messages > *")];const l=m[m.length-1];return l?l.innerText.length:0})()');samples.push(s);if(k==1)await shot('3-streaming');if(samples.length>3&&s>30&&s===samples[samples.length-2]&&s===samples[samples.length-3])break;}
+            console.log('stream samples: '+JSON.stringify(samples));
+            await shot('4-reply');
+            if(Math.max(...samples)<40)fail('no chat reply streamed');
+            console.log('msg-tools: '+await ev('JSON.stringify([...document.querySelectorAll(".msg-tools")].slice(-1)[0].getBoundingClientRect().toJSON())'));
+            if(await ev('[...document.querySelectorAll(".msg-tools .tool-btn")].some(b=>b.getBoundingClientRect().width<28||b.getBoundingClientRect().height>40)'))fail('reply action buttons squashed');
+            await ev('document.getElementById("planBtn").click()');
+            await sleep(1500);
+            const pl=await ev('(()=>{const e=document.getElementById("plans");const c=e.querySelector(".modal-card").getBoundingClientRect();return JSON.stringify({hid:e.hidden,w:c.width,h:c.height,cards:document.querySelectorAll("#planCards > *").length})})()');
+            console.log('plans: '+pl); await shot('5-plans');
+            const P=JSON.parse(pl); if(P.hid||P.w<100||P.h<100||P.cards<3)fail('plans overlay not visible');
+            await ev('document.getElementById("plans").hidden=true');
+            await ev('document.getElementById("themeBtn").click()');await sleep(800);await shot('6-theme');
+            await ev('document.getElementById("themeBtn").click()');await sleep(500);
+            await ev('document.getElementById("settingsBtn").click()');await sleep(800);
+            for(const t of ["general","appearance","device","data","about"]){await ev('document.querySelector("#settingsTabs [data-tab='+t+']").click()');await sleep(700);await shot('7-tab-'+t);
+              if(await ev('document.documentElement.scrollWidth>innerWidth+2'))fail('overflow on tab '+t);}
+            await ev('document.getElementById("closeSettings").click()');
+            const errs=await ev('localStorage.getItem("zz_errs")');console.log('js errors: '+errs);
             console.log('APPTEST PASS');
             process.exit(0);
           })().catch(e=>fail(String(e)));
@@ -205,7 +229,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1u0wS8YMTx8o4fnCPgLlkXeFLo_GYZHQn
+            src: 1pHjFtUE_D-6X2pQVWvJc2RHwexyipbJr
             ver: 1.5.1
     runs-on: ubuntu-latest
     steps:
