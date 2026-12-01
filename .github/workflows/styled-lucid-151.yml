@@ -151,9 +151,9 @@ jobs:
             for(let k=0;k<40;k++){await sleep(2000);const s=await ev('(()=>{const m=[...document.querySelectorAll("#messages > *")];const l=m[m.length-1];return l?l.innerText.length:0})()');samples.push(s);if(k==1)await shot('3-streaming');if(samples.length>3&&s>30&&s===samples[samples.length-2]&&s===samples[samples.length-3])break;}
             console.log('stream samples: '+JSON.stringify(samples));
             await shot('4-reply');
-            if(Math.max(...samples)<40)fail('no chat reply streamed');
-            console.log('msg-tools: '+await ev('JSON.stringify([...document.querySelectorAll(".msg-tools")].slice(-1)[0].getBoundingClientRect().toJSON())'));
-            if(await ev('[...document.querySelectorAll(".msg-tools .tool-btn")].some(b=>b.getBoundingClientRect().width<28||b.getBoundingClientRect().height>40)'))fail('reply action buttons squashed');
+            const qd=await ev('(()=>{const b=document.getElementById("netBanner");const m=[...document.querySelectorAll("#messages > *")];return JSON.stringify({banner:b.innerText,last:m.length?m[m.length-1].innerText:""})})()');
+            console.log('offline chat state: '+qd);
+            if(!/Sends when online/.test(qd))fail('offline message was not queued with the Sends when online note');
             await ev('document.getElementById("planBtn").click()');
             await sleep(1500);
             const pl=await ev('(()=>{const e=document.getElementById("plans");const c=e.querySelector(".modal-card").getBoundingClientRect();return JSON.stringify({hid:e.hidden,w:c.width,h:c.height,cards:document.querySelectorAll("#planCards > *").length})})()');
@@ -203,6 +203,56 @@ jobs:
             $adapters | ForEach-Object { Enable-NetAdapter -Name $_.Name -Confirm:$false }
             Start-Sleep -Seconds 8
           }
+      - name: Online chat test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence\app | Out-Null
+          Set-Content -Path apptest-online.js -Encoding utf8 -Value @'
+          const http=require('http'),WebSocket=require('ws'),fs=require('fs');
+          const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          const fail=m=>{console.log('FAIL: '+m);process.exit(1);};
+          (async()=>{
+            let tgt;
+            for(let i=0;i<90;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9333/json'));tgt=l.find(x=>x.type==='page');if(tgt)break;}catch(e){}await sleep(1000);}
+            if(!tgt)fail('no app window');
+            console.log('page url: '+tgt.url);
+            if(!tgt.url.startsWith('file:'))fail('app did not load a local file');
+            const ws=new WebSocket(tgt.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
+            let id=0;const pend={};
+            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
+            const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
+            const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result&&r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0,300));return r.result.result.value;};
+            const shot=async n=>{const r=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/app/'+n+'.png',Buffer.from(r.result.data,'base64'));};
+            const until=async(expr,ms,what)=>{const t0=Date.now();while(Date.now()-t0<ms){try{if(await ev(expr))return;}catch(e){}await sleep(500);}fail('timeout: '+what);};
+            await send('Page.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.addEventListener("error",e=>{try{localStorage.setItem("zz_errs",(localStorage.getItem("zz_errs")||"")+e.message+";")}catch(_){}})'});
+            await until('document.readyState==="complete"&&!!document.getElementById("appbar")',60000,'title bar present');
+            await sleep(3000);
+            await ev('(()=>{const i=document.getElementById("input");const s=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");s.set.call(i,"Say hello and write three short sentences about the moon.");i.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("sendBtn").click();return 1})()');
+            let samples=[];
+            for(let k=0;k<45;k++){await sleep(2000);const s=await ev('(()=>{const m=[...document.querySelectorAll("#messages > *")];const l=m[m.length-1];return l?l.innerText.length:0})()');samples.push(s);if(k==1)await shot('o3-streaming');if(samples.length>4&&s>150&&s===samples[samples.length-2]&&s===samples[samples.length-3])break;}
+            console.log('online stream samples: '+JSON.stringify(samples));
+            await shot('o4-reply');
+            const banner=await ev('document.getElementById("netBanner").hidden||getComputedStyle(document.getElementById("netBanner")).display==="none"');
+            console.log('offline banner hidden while online: '+banner);
+            if(Math.max(...samples)<150)fail('no real chat reply streamed online');
+            const tl=await ev('JSON.stringify([...document.querySelectorAll(".msg-tools")].slice(-1)[0].innerText.split(/\s+/).filter(Boolean))');
+            console.log('reply actions: '+tl);
+            if(tl!=='["Copy","Regenerate","Quote"]'&&tl!=='["Copy","Regenerate","Listen","Quote"]')fail('unexpected reply action buttons '+tl);
+            if(await ev('[...document.querySelectorAll(".msg-tools .tool-btn")].some(b=>b.getBoundingClientRect().width<28||b.getBoundingClientRect().height>40)'))fail('reply action buttons squashed');
+            await ev('document.getElementById("newChat").click()');await sleep(800);
+            await ev('document.getElementById("menuBtn").click()');await sleep(1500);await shot('o5-sidebar');
+            console.log('APPTEST-ONLINE PASS');
+            process.exit(0);
+          })().catch(e=>fail(String(e)));
+          '@
+          $exe = "$env:RUNNER_TEMP\inst3\${{ matrix.p }}.exe"
+          $r = Invoke-WebRequest -Uri 'https://lucid-aethon.pages.dev/' -TimeoutSec 15 -UseBasicParsing; Write-Host ("network reachable: " + $r.StatusCode)
+          $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+          node apptest-online.js 2>&1 | Tee-Object -FilePath evidence\app\apptest-online.log
+          $code = $LASTEXITCODE
+          Get-Process | Where-Object { $_.ProcessName -eq 'LUCID' } | ForEach-Object { try { $_.Kill() } catch {} }
+          if ($code -ne 0) { throw "online app test failed" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
