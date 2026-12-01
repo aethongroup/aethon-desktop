@@ -1,0 +1,42 @@
+cold-start-am => "Starting: Intent { cmp=com.aethon.omniverse/.MainActivity } | Status: ok | LaunchState: COLD | Activity: com.aethon.omniverse/.MainActivity | TotalTime: 3550 | WaitTime: 3556 | Complete"
+9222
+state1 => {"url": "https://appassets.androidplatform.net/index.html", "title": "OMNIVERSE", "sys": ["phone", "web", "msg", "camera"], "dock": true, "pages": 0, "icons": 39, "body": "\u229e\n\ud83d\udd14\nA\u6587\nOMNI BROWSER\nOMNI FILES\nOMNI SEARCH\nOMNI WORLD\nOMNI IDENTITY\nOMNI CREATOR\nOMNI MARKET\nOMNI TV\nOMNI STORE\nOMNI SETTINGS\nAbout OMNIVERSE\nCalculator\nNotes\nTimer\nConverter\nTasks\nWorld Clock\nMY APPS\n\nLong-press a phone app and choose Add to home. Then hold it and drag to reorder.\n\
+window => "Physical size: 1080x1920 Physical density: 420"
+insets-status-bar-hidden-behind => "        InsetsSource id=ee040000 type=statusBars frame=[0,0][1080,63] visible=false flags= insetsRoundedCornerFrame=false\n        InsetsSourceControl: {ee040000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=63, right=0, bottom=0}}\n"
+gate => ["\u229e", "\ud83d\udd14", "A\u6587", "OMNI BROWSER", "OMNI FILES", "OMNI SEARCH", "OMNI WORLD", "OMNI IDENTITY", "OMNI CREATOR", "OMNI MARKET", "OMNI TV", "OMNI STORE", "OMNI SETTINGS", "About OMNIVERSE", "Calculator", "Notes", "Timer", "Converter", "Tasks", "World Clock", "C\nCalendar", "C\nCamera", "C\nChrome", "C\nClock", "C\nContacts", "D\nDrive", "F\nFiles", "G\nGmail", "M\nMaps", "M\nMessages"]
+hasAllFiles => false
+hasNotif => false
+isLauncher => true
+listApps-count => 18
+openSystemApp-phone => {"returned": true, "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"}
+dock-tap-phone => {"tap": [289, 1723, true], "foreground": "com.google.android.dialer/com.android.dialer.main.impl.MainActivity"}
+openSystemApp-browser => {"returned": true, "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"}
+dock-tap-browser => {"tap": [457, 1723, true], "foreground": "com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity"}
+openSystemApp-messages => {"returned": true, "foreground": "com.google.android.apps.messaging/.gaia.expresssignin.BugleExpressSignInActivity"}
+dock-tap-messages => {"tap": [625, 1723, true], "foreground": "com.google.android.apps.messaging/.ui.ConversationListActivity"}
+openSystemApp-camera => {"returned": true, "foreground": "com.android.camera2/com.android.camera.CameraActivity"}
+dock-tap-camera => {"tap": [793, 1723, true], "foreground": "com.android.camera2/com.android.camera.CameraActivity"}
+pages => {"pg": 0}
+layout-keys => ["os-dock sys-dock", "app-icon dock-icon", "itile dock"]
+icons-before => ["browser", "files", "search", "world", "identity", "creator", "market", "tv"]
+first-icon => [163, 343]
+after-longpress => {"cls": "launcher ", "wig": 0}
+icons-after-reorder => ["files", "browser", "search", "world", "identity", "creator", "market", "tv"]
+reorder-changed => true
+dock-rect => [541, 1723, true]
+dock-count => {"before": 4, "after": 5}
+dock-start => {"n": 5, "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\",\"sys:camera\"]"}
+drag-grid-to-dock => {"before": 5, "after": 5, "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\",\"sys:camera\"]", "grid-duplicates": 0}
+drag-dock-out => {"before": 5, "after": 4, "ids": "[\"sys:phone\",\"sys:web\",\"browser\",\"sys:msg\"]"}
+dock-full-notice => {"after_attempts": 1, "dock_n": 5}
+dock-persist => {"before": "[\"sys:phone\",\"sys:web\",\"world\",\"browser\",\"sys:msg\"]", "after": "[\"sys:phone\",\"sys:web\",\"world\",\"browser\",\"sys:msg\"]", "n_before": 5, "n_after": 5, "same": true}
+open-settings-app => "ok"
+perm-rows => [{"t": "Set OMNIVERSE as the default home app", "btns": ["A\u6587 Change language", "Emerald Gold", "Aurora Glass", "Midnight Neon", "Light Frost", "Sunset", "Forest", "Ocean", "AMOLED Black", "Sakura", "Crimson Arena", "Royal Gold", "Mint Fresh", "Lavender", "Graphite", "Cyber Yellow", "Desert Sand", "Arctic Blue", "Auto", "Desktop", "Phone", "TV", "Classic", "Orbit", "Lanes", "Deck", "Mosaic", "Carousel", "Panels", "Set OMNIVERSE as the default home app", "All apps on home", "Only my picked ap
+files-row-html => "<div id=\"st-perms\"><div class=\"perm-row\"><div class=\"perm-t\"><b>Notifications</b><span class=\"perm-b na\">NOT SUPPORTED</span></div><p class=\"muted small\">Show alerts from OMNIVERSE on this device.</p></div><div class=\"perm-row\"><div class=\"perm-t\"><b>Notification access</b><span class=\"perm-b off\">OFF</span></div><p class=\"muted small\">Read your phone notifications in the OMNIVERSE notification panel.</p><button class=\"cta small\" data-pg=\"nacc\">Allow</button> </div><div cl
+files-row-initial => "All files access | OFF |  | Browse phone storage in OMNI FILES. |  | Allow"
+allow-btn-missing => 1
+Traceback (most recent call last):
+  File "/home/runner/work/aethon-desktop/aethon-desktop/flow.py", line 159, in <module>
+    sh('input','tap',str(c[0]),str(c[1])); time.sleep(3)
+                         ~^^^
+TypeError: 'NoneType' object is not subscriptable
