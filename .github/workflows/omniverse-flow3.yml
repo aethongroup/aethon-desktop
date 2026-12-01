@@ -22,6 +22,8 @@ jobs:
           PK='com.aethon.omniverse'
           R={}
           def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True).stdout
+          def lp(x,y,hold=1.1):
+              sh('input','motionevent','DOWN',str(x),str(y)); time.sleep(hold); sh('input','motionevent','UP',str(x),str(y))
           def shot(n): open('ev/%s.png'%n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
           ws=None;mid=[0]
           def conn():
@@ -119,7 +121,7 @@ jobs:
           log('first-icon',ic)
           if isinstance(ic,list):
               x,y=ic
-              sh('input','swipe',str(x),str(y),str(x),str(y),'900'); time.sleep(1); shot('04-longpress')
+              lp(x,y,1.0); time.sleep(1); shot('04-longpress')
               log('after-longpress',ev("({cls:document.body.className+' '+document.documentElement.className,wig:document.querySelectorAll('.wiggle,.editing,[class*=wig],[class*=edit]').length})"))
               tx=min(W-60,x+int(W*0.4)); ty=y
               sh('input','draganddrop',str(x),str(y),str(tx),str(ty),'700'); time.sleep(1.5); shot('05-after-drag')
@@ -242,20 +244,20 @@ jobs:
           if isinstance(tc,list):
               ev("(()=>{const e=[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''));e.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
               tc=center("[...document.querySelectorAll('.app-icon.native')].find(e=>!/dialer|messaging|camera/.test(e.dataset.pkg||''))")
-              sh('input','swipe',str(tc[0]),str(tc[1]),str(tc[0]),str(tc[1]),'1000'); time.sleep(1.2); shot('33-longpress-phone-app')
-              log('phone-menu-buttons',ev("[...document.querySelectorAll('button[data-a]')].map(b=>b.dataset.a+':'+b.innerText)"))
-              log('app-info-click',ev("(()=>{const b=document.querySelector('button[data-a=info]');if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
+              lp(tc[0],tc[1]); time.sleep(0.8); shot('33-longpress-phone-app')
+              log('phone-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
+              log('app-info-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(x=>/^app info$/i.test(x.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('34-app-info')
               log('app-info-text',ev("document.body.innerText.includes('Package')"))
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
-              sh('input','swipe',str(tc[0]),str(tc[1]),str(tc[0]),str(tc[1]),'1000'); time.sleep(1.2)
-              log('uninstall-click',ev("(()=>{const b=document.querySelector('button[data-a=uninstall],button[data-a=un]')||[...document.querySelectorAll('button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
+              lp(tc[0],tc[1]); time.sleep(0.8)
+              log('uninstall-click',ev("(()=>{const b=[...document.querySelectorAll('.icon-menu button')].find(b=>/^uninstall$/i.test(b.innerText.trim()));if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(3); shot('35-uninstall-dialog'); log('uninstall-fg',fg())
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
           launch(); time.sleep(2); ws=None
           # long-press a home (OMNI) icon and a pinned site if present
           hc=center(GRID+"[0]")
-          sh('input','swipe',str(hc[0]),str(hc[1]),str(hc[0]),str(hc[1]),'1000'); time.sleep(1.2); shot('36-longpress-home-icon')
-          log('home-menu-buttons',ev("[...document.querySelectorAll('button[data-a]')].map(b=>b.dataset.a+':'+b.innerText)"))
-          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); ev("document.querySelectorAll('button[data-a]').forEach(b=>{if(/close/i.test(b.innerText))b.click()})")
+          lp(hc[0],hc[1]); time.sleep(0.8); shot('36-longpress-home-icon')
+          log('home-menu-buttons',ev("[...document.querySelectorAll('.icon-menu button')].map(b=>b.innerText.trim())"))
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1); ev("document.querySelector('.im-scrim')&&document.querySelector('.im-scrim').click()")
           # OMNI FILES import / picker
           ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI FILES/i.test(x.innerText));if(e)e.click()})()"); time.sleep(3); shot('37-omni-files')
           log('files-buttons',ev("[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>(b.innerText||b.id||'').trim().slice(0,24)).filter(Boolean).slice(0,30)"))
@@ -306,6 +308,7 @@ jobs:
           log('airplane-state',ev("({url:location.href,sys:document.querySelectorAll('[data-sys]').length,icons:document.querySelectorAll('.app-icon').length,online:navigator.onLine,text:document.body.innerText.slice(0,200)})"))
           fatal=subprocess.run('adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|Uncaught|chromium.*ERROR" | tail -40',shell=True,capture_output=True,text=True).stdout
           open('ev/logcat-errors.txt','w').write(fatal); print(fatal[-1500:])
+
           PYEOF
       - name: Enable KVM
         run: |
