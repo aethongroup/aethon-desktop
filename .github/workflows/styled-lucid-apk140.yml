@@ -154,4 +154,5 @@ jobs:
           curl -fL 'https://drive.usercontent.google.com/download?id=1914XhrYnY-iGULBqP7GDr7V-9KQij54l&export=download&confirm=t' -o LUCID-Android-1.4.0.apk
           echo 'bfdc0b2d8d2c2e6729cd7e55e05bfd7c2e36de62e256d92d099f29abc35ac9d7  LUCID-Android-1.4.0.apk' | sha256sum -c -
           sha256sum LUCID-Android-1.4.0.apk > LUCID-Android-1.4.0.apk.sha256
+          if [ "$(gh release view lucid-android-v1.4.0 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then gh release delete lucid-android-v1.4.0 --repo ${{ github.repository }} --yes; fi
           gh release create --draft lucid-android-v1.4.0 LUCID-Android-1.4.0.apk LUCID-Android-1.4.0.apk.sha256 --repo ${{ github.repository }} --title "LUCID Android v1.4.0" --notes "LUCID by AETHON for Android. Bundled app that opens and works offline. Microphone permission with real Android prompt, Try again and Open settings. Download HTML saves to Downloads/LUCID. Tested on an emulator in airplane mode. Allow install from unknown sources when asked."
