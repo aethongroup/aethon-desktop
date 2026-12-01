@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sL 'https://drive.google.com/uc?export=download&id=1GoR_Yu1NITiMzRXwLIekXe10bcVei-vZ' -o kit.tgz
+          curl -sL 'https://drive.google.com/uc?export=download&id=1xbHx8hqPyyn5GUk4J-Ndc6Euzur-_f4p' -o kit.tgz
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
