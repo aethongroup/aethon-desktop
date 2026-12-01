@@ -24,9 +24,11 @@ jobs:
           def ctr(n):
               x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));return (x1+x2)//2,(y1+y2)//2
           def find(root,t):
+              m=[]
               for n in root.iter('node'):
                   s=(n.get('text') or n.get('content-desc') or '').strip()
-                  if s==t: return ctr(n)
+                  if s==t: m.append(ctr(n))
+              return max(m,key=lambda c:c[1]) if m else None
           def edits(root): return [ctr(n) for n in root.iter('node') if n.get('class')=='android.widget.EditText']
           cmd=sys.argv[1]
           for i in range(12):
@@ -73,6 +75,8 @@ jobs:
             adb exec-out screencap -p > ev/1-create-form.png
             python3 ui.py edit 1 OfflineTest
             python3 ui.py edit 2 Worksoffline
+            adb shell input keyevent 111
+            sleep 2
             adb exec-out screencap -p > ev/2-form-filled.png
             adb shell input swipe 540 1200 540 300 300
             sleep 1
