@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=19yUqZU57FGVaoT_ZLyPNtp0Kfbq_I-3r&export=download&confirm=t' -o OMNIVERSE-4.9.0.apk
-          echo '4caa2291980fa62c21a97698b3bab55928e4d97c66c14100d5c2374ac43615d8  OMNIVERSE-4.9.0.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=1nrFmNmc3pyLczrtc35GAIhHAP_DrVcPL&export=download&confirm=t' -o OMNIVERSE-5.0.0.apk
+          echo '7c1d56549ec58efc44758ecfe50dd64b5a662de50bcb50563e0da7a69a122738  OMNIVERSE-5.0.0.apk' | sha256sum -c -
           pip install websocket-client
           cat > flow.py <<'PYEOF'
           import json,subprocess,time,urllib.request,websocket,sys,os,re
@@ -231,6 +231,32 @@ jobs:
           log('hasAllFiles-after-grant',ev("OmniNative.hasAllFilesAccess()"))
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1)
           log('hasAllFiles-after-deny',ev("OmniNative.hasAllFilesAccess()"))
+          # ===== notification shade =====
+          launch(); time.sleep(2)
+          sh('cmd','notification','allow_listener',PK+'/'+PK+'.OmniNotifications'); time.sleep(3)
+          sh('am','force-stop',PK); launch(); time.sleep(5); ws=None
+          log('notif-access',ev("OmniNative.hasNotificationAccess()"))
+          log('notif-post-cmd',sh('cmd','notification','post','-t','OMNI Test Title','omnitag','Body text from adb').strip()); time.sleep(3)
+          raw=ev("OmniNative.listNotifications()")
+          log('notif-raw-list',raw)
+          try:
+              items=json.loads(raw); mine=[x for x in items if 'OMNI Test Title' in (x.get('title') or '')]
+              log('notif-our-object',mine[:1])
+          except Exception as e:
+              log('notif-parse-error',repr(e)); mine=[]
+          sh('input','swipe',str(W//2),'4',str(W//2),str(int(H*0.6)),'500'); time.sleep(2); shot('30-shade-pulldown')
+          log('shade-open',ev("(()=>{const s=document.getElementById('shade');return {open:!!s&&s.classList.contains('open'),text:s?s.innerText.slice(0,300):null}})()"))
+          log('shade-has-title',ev("document.getElementById('shade')&&document.getElementById('shade').innerText.includes('OMNI Test Title')"))
+          c=center("(()=>{const s=document.getElementById('shade');if(!s)return null;const t=[...s.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('OMNI Test Title'));if(!t)return null;let p=t;for(let i=0;i<4&&p.parentElement&&p.parentElement!==s;i++)p=p.parentElement;return p})()")
+          log('notif-item-center',c)
+          if isinstance(c,list):
+              sh('input','swipe',str(int(W*0.15)),str(c[1]),str(int(W*0.95)),str(c[1]),'300'); time.sleep(2); shot('31-after-swipe-dismiss')
+              left=json.loads(ev("OmniNative.listNotifications()") or '[]')
+              log('swipe-dismiss',{'still_listed':any('OMNI Test Title' in (x.get('title') or '') for x in left),'shade_has_title':ev("document.getElementById('shade').innerText.includes('OMNI Test Title')")})
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
+          ev("localStorage.setItem('omni.uiMode','\"tv\"');location.reload()"); time.sleep(6); ws=None; shot('32-tv-mode')
+          log('tv-mode',ev("({ui:document.body.dataset.ui,text:document.body.innerText.slice(0,120),icons:document.querySelectorAll('.app-icon').length})"))
+          ev("localStorage.setItem('omni.uiMode','\"auto\"');location.reload()"); time.sleep(5); ws=None
           # airplane mode cold start
           sh('cmd','connectivity','airplane-mode','enable'); sh('svc','wifi','disable'); sh('svc','data','disable'); sh('ip','link','set','wlan0','down'); sh('ip','link','set','eth0','down'); time.sleep(5)
           sh('am','force-stop',PK); out=sh('am','start','-W','-n',PK+'/.MainActivity'); log('cold-start-airplane-am',out.strip().replace('\n',' | '))
@@ -254,7 +280,7 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p ev
-            adb install -r OMNIVERSE-4.9.0.apk
+            adb install -r OMNIVERSE-5.0.0.apk
             adb root
             adb shell settings put global hide_error_dialogs 1
             adb logcat -c
@@ -270,10 +296,10 @@ jobs:
         run: |
           git config user.name aethon-ci
           git config user.email ci@users.noreply.github.com
-          git checkout --orphan omni490-evidence
+          git checkout --orphan omni500-evidence
           git rm -rf . || true
           mkdir -p ev2 && cp -r ev/* ev2/ || true
           mv ev2 ev
           git add ev
-          git commit -m 'OMNIVERSE 4.9.0 Android evidence'
-          git push -f origin omni490-evidence
+          git commit -m 'OMNIVERSE 5.0.0 Android evidence'
+          git push -f origin omni500-evidence
