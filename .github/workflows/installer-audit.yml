@@ -16,7 +16,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sL 'https://drive.google.com/uc?export=download&id=1U75BuspaeeueRtSNS0FrBeVdigmgOS-m' -o kit.tgz
+          curl -sL 'https://drive.google.com/uc?export=download&id=1tiGxCHQ3PRUbIYiTcEvuQid1j3XE_k98' -o kit.tgz
           tar -xzf kit.tgz
           python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);assert sorted(os.listdir('ui/styles'))==sorted(k+['index.json']),os.listdir('ui/styles');json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
           mkdir payload && cd payload
