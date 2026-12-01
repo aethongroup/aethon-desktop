@@ -258,6 +258,15 @@ jobs:
               sh('input','swipe',str(int(W*0.15)),str(c[1]),str(int(W*0.95)),str(c[1]),'300'); time.sleep(2); shot('31-after-swipe-dismiss')
               left=json.loads(ev("OmniNative.listNotifications()") or '[]')
               log('swipe-dismiss',{'still_listed':any(('Configure AT' in (x.get('title') or '')) or ('OMNI Test Title' in (x.get('title') or '')) for x in left)})
+              if left and any(('Configure AT' in (x.get('title') or '')) for x in left):
+                  mtouch(c[0]-200,c[1],c[0]+380,c[1],hold=0.2,steps=14); shot('31b-after-touch-swipe')
+                  left2=json.loads(ev("OmniNative.listNotifications()") or '[]')
+                  log('swipe-dismiss-touch',{'still_listed':any('Configure AT' in (x.get('title') or '') for x in left2),'card_present':ev("[...document.querySelectorAll('#shade .nt-card')].length")})
+                  log('card-info',ev("(()=>{const e=document.querySelector('#shade .nt-card');if(!e)return null;const r=e.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],key:e.dataset.key,ta:getComputedStyle(e).touchAction,cls:e.className,tr:e.style.transform}})()"))
+                  k=[x['key'] for x in left2 if 'Configure AT' in (x.get('title') or '')]
+                  if k:
+                      log('bridge-dismiss',ev("OmniNative.dismissNotification(%s)"%json.dumps(k[0])))
+                      time.sleep(1.5); log('after-bridge-dismiss',any('Configure AT' in (x.get('title') or '') for x in json.loads(ev("OmniNative.listNotifications()") or '[]')))
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1)
           ev("localStorage.setItem('omni.uiMode','\"tv\"');location.reload()"); time.sleep(6); ws=None; shot('32-tv-mode')
           log('tv-mode',ev("({ui:document.body.dataset.ui,text:document.body.innerText.slice(0,120),icons:document.querySelectorAll('.app-icon').length})"))
