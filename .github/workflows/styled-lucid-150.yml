@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1dK-yDgRD7n-2ch9G4g0KEkxj104LJGom
+            src: 1SAo51RDl3qRv8bWeKHc614T1a_mY7eA4
             ver: 1.5.0
     runs-on: windows-latest
     timeout-minutes: 40
@@ -128,7 +128,7 @@ jobs:
             const until=async(expr,ms,what)=>{const t0=Date.now();while(Date.now()-t0<ms){try{if(await ev(expr))return;}catch(e){}await sleep(500);}fail('timeout: '+what);};
             await until('document.readyState==="complete"&&!!document.getElementById("appbar")',60000,'title bar present');
             await sleep(3000);
-            console.log('appbar: '+await ev('document.getElementById("appbar").innerText.replace(/\n/g," ")'));
+            console.log('appbar: '+await ev('document.getElementById("appbar").innerText.trim()'));
             console.log('desktop bridge: '+await ev('typeof window.LucidDevice+" desktop="+(window.LucidDevice&&window.LucidDevice.desktop)'));
             if(!await ev('!!window.LucidDevice&&window.LucidDevice.desktop===true'))fail('desktop bridge missing');
             console.log('page height: '+await ev('document.documentElement.scrollHeight+"/"+innerHeight'));
@@ -204,7 +204,7 @@ jobs:
       matrix:
         include:
           - p: LUCID
-            src: 1dK-yDgRD7n-2ch9G4g0KEkxj104LJGom
+            src: 1SAo51RDl3qRv8bWeKHc614T1a_mY7eA4
             ver: 1.5.0
     runs-on: ubuntu-latest
     steps:
