@@ -1,0 +1,2 @@
+minimal-light installerClosed=True appRunning=True installerExit=0 leftoverInstallerProcs=0
+terminal installerClosed=True appRunning=True installerExit=0 leftoverInstallerProcs=0

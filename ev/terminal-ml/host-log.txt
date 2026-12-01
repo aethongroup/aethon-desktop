@@ -1,0 +1,6 @@
+19:20:27.892 style terminal
+19:20:28.444 ui ready
+19:20:28.491 ui styled
+19:20:34.158 wizard lang ml dir D:\a\_temp\i-terminal-ml
+19:20:34.160 install start D:\a\_temp\i-terminal-ml
+19:20:41.662 payload exit 0 exe=True

@@ -1,0 +1,6 @@
+19:08:45.606 style dark-glass
+19:08:46.815 ui ready
+19:08:46.825 ui styled
+19:08:52.056 wizard lang ar dir D:\a\_temp\i-dark-glass-ar
+19:08:52.058 install start D:\a\_temp\i-dark-glass-ar
+19:08:59.607 payload exit 0 exe=True

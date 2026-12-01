@@ -1,0 +1,6 @@
+19:10:04.623 style dark-glass
+19:10:05.506 ui ready
+19:10:05.516 ui styled
+19:10:10.739 wizard lang ml dir D:\a\_temp\i-dark-glass-ml
+19:10:10.741 install start D:\a\_temp\i-dark-glass-ml
+19:10:18.301 payload exit 0 exe=True

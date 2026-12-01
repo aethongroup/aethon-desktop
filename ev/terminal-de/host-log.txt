@@ -1,0 +1,6 @@
+19:19:41.038 style terminal
+19:19:42.192 ui ready
+19:19:42.221 ui styled
+19:19:47.447 wizard lang de dir D:\a\_temp\i-terminal-de
+19:19:47.449 install start D:\a\_temp\i-terminal-de
+19:19:54.948 payload exit 0 exe=True

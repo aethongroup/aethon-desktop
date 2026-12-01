@@ -1,0 +1,6 @@
+19:19:56.657 style terminal
+19:19:57.769 ui ready
+19:19:57.778 ui styled
+19:20:03.021 wizard lang fi dir D:\a\_temp\i-terminal-fi
+19:20:03.023 install start D:\a\_temp\i-terminal-fi
+19:20:10.523 payload exit 0 exe=True

@@ -1,0 +1,6 @@
+19:17:51.483 style bold-type
+19:17:52.487 ui ready
+19:17:52.496 ui styled
+19:17:57.722 wizard lang ml dir D:\a\_temp\i-bold-type-ml
+19:17:57.724 install start D:\a\_temp\i-bold-type-ml
+19:18:05.226 payload exit 0 exe=True

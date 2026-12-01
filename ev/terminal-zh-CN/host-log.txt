@@ -1,0 +1,6 @@
+19:20:58.941 style terminal
+19:21:00.426 ui ready
+19:21:00.475 ui styled
+19:21:05.733 wizard lang zh-CN dir D:\a\_temp\i-terminal-zh-CN
+19:21:05.735 install start D:\a\_temp\i-terminal-zh-CN
+19:21:13.245 payload exit 0 exe=True

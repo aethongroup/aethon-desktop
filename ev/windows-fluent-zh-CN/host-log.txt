@@ -1,0 +1,6 @@
+19:15:47.381 style windows-fluent
+19:15:48.555 ui ready
+19:15:48.564 ui styled
+19:15:53.832 wizard lang zh-CN dir D:\a\_temp\i-windows-fluent-zh-CN
+19:15:53.834 install start D:\a\_temp\i-windows-fluent-zh-CN
+19:16:01.342 payload exit 0 exe=True

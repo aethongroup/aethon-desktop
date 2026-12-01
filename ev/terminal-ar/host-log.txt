@@ -1,0 +1,6 @@
+19:19:09.807 style terminal
+19:19:10.873 ui ready
+19:19:10.884 ui styled
+19:19:16.109 wizard lang ar dir D:\a\_temp\i-terminal-ar
+19:19:16.111 install start D:\a\_temp\i-terminal-ar
+19:19:23.619 payload exit 0 exe=True

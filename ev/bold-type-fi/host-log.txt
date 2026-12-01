@@ -1,0 +1,6 @@
+19:17:20.298 style bold-type
+19:17:21.334 ui ready
+19:17:21.342 ui styled
+19:17:26.575 wizard lang fi dir D:\a\_temp\i-bold-type-fi
+19:17:26.577 install start D:\a\_temp\i-bold-type-fi
+19:17:34.116 payload exit 0 exe=True

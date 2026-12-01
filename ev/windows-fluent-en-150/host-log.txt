@@ -1,0 +1,6 @@
+19:14:13.809 style windows-fluent
+19:14:14.889 ui ready
+19:14:14.899 ui styled
+19:14:20.123 wizard lang en dir D:\a\_temp\i-windows-fluent-en-150
+19:14:20.125 install start D:\a\_temp\i-windows-fluent-en-150
+19:14:27.665 payload exit 0 exe=True

@@ -1,0 +1,6 @@
+19:11:53.282 style neon-cyber
+19:11:54.435 ui ready
+19:11:54.482 ui styled
+19:11:59.727 wizard lang de dir D:\a\_temp\i-neon-cyber-de
+19:11:59.729 install start D:\a\_temp\i-neon-cyber-de
+19:12:07.233 payload exit 0 exe=True

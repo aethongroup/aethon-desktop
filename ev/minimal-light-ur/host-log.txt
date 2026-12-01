@@ -1,0 +1,6 @@
+19:08:13.921 style minimal-light
+19:08:15.145 ui ready
+19:08:15.154 ui styled
+19:08:20.376 wizard lang ur dir D:\a\_temp\i-minimal-light-ur
+19:08:20.378 install start D:\a\_temp\i-minimal-light-ur
+19:08:27.883 payload exit 0 exe=True

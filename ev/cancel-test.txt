@@ -1,0 +1,1 @@
+cancel: exited=True exit=2 installFolderRemoved=True

@@ -1,0 +1,6 @@
+19:07:58.159 style minimal-light
+19:07:59.370 ui ready
+19:07:59.379 ui styled
+19:08:04.666 wizard lang zh-CN dir D:\a\_temp\i-minimal-light-zh-CN
+19:08:04.668 install start D:\a\_temp\i-minimal-light-zh-CN
+19:08:12.177 payload exit 0 exe=True

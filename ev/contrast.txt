@@ -1,0 +1,71 @@
+minimal-light   text/page                17.15 PASS
+minimal-light   muted/page                6.08 PASS
+minimal-light   accent text/page          6.99 PASS
+minimal-light   error/page                6.36 PASS
+minimal-light   input text/input         17.73 PASS
+minimal-light   list text/list           17.73 PASS
+minimal-light   hint/list                 6.29 PASS
+minimal-light   selected text/selected    5.17 PASS
+minimal-light   button text/button        5.17 PASS
+minimal-light   list text/hover          15.30 PASS
+minimal-light   scrollbar/list            3.68 PASS (3:1 for graphics)
+dark-glass      text/page                15.22 PASS
+dark-glass      text/page                14.36 PASS
+dark-glass      muted/page                9.63 PASS
+dark-glass      muted/page                9.09 PASS
+dark-glass      accent text/page          9.01 PASS
+dark-glass      accent text/page          8.51 PASS
+dark-glass      error/page                8.95 PASS
+dark-glass      error/page                8.45 PASS
+dark-glass      input text/input         13.63 PASS
+dark-glass      list text/list           15.62 PASS
+dark-glass      hint/list                 9.88 PASS
+dark-glass      selected text/selected    5.87 PASS
+dark-glass      button text/button        5.87 PASS
+dark-glass      list text/hover          11.54 PASS
+dark-glass      scrollbar/list            5.43 PASS (3:1 for graphics)
+neon-cyber      text/page                18.40 PASS
+neon-cyber      muted/page               11.14 PASS
+neon-cyber      accent text/page         13.44 PASS
+neon-cyber      error/page                9.42 PASS
+neon-cyber      input text/input         17.08 PASS
+neon-cyber      list text/list           17.70 PASS
+neon-cyber      hint/list                10.72 PASS
+neon-cyber      selected text/selected    7.11 PASS
+neon-cyber      button text/button        7.11 PASS
+neon-cyber      list text/hover          14.33 PASS
+neon-cyber      scrollbar/list            6.92 PASS (3:1 for graphics)
+windows-fluent  text/page                15.52 PASS
+windows-fluent  muted/page                6.51 PASS
+windows-fluent  accent text/page          6.87 PASS
+windows-fluent  error/page                5.89 PASS
+windows-fluent  input text/input         17.22 PASS
+windows-fluent  list text/list           17.22 PASS
+windows-fluent  hint/list                 7.23 PASS
+windows-fluent  selected text/selected    5.99 PASS
+windows-fluent  button text/button        5.99 PASS
+windows-fluent  list text/hover          14.06 PASS
+windows-fluent  scrollbar/list            3.45 PASS (3:1 for graphics)
+bold-type       text/page                 5.61 PASS
+bold-type       muted/page                5.32 PASS
+bold-type       accent text/page          5.61 PASS
+bold-type       error/page                4.83 PASS
+bold-type       input text/input         15.62 PASS
+bold-type       list text/list           15.62 PASS
+bold-type       hint/list                14.80 PASS
+bold-type       selected text/selected   18.88 PASS
+bold-type       button text/button       18.88 PASS
+bold-type       list text/hover          12.82 PASS
+bold-type       scrollbar/list           15.62 PASS (3:1 for graphics)
+terminal        text/page                16.88 PASS
+terminal        muted/page                8.39 PASS
+terminal        accent text/page         15.45 PASS
+terminal        error/page                9.68 PASS
+terminal        input text/input         17.30 PASS
+terminal        list text/list           16.50 PASS
+terminal        hint/list                 8.21 PASS
+terminal        selected text/selected    8.78 PASS
+terminal        button text/button        8.78 PASS
+terminal        list text/hover          13.62 PASS
+terminal        scrollbar/list            5.65 PASS (3:1 for graphics)
+TOTAL FAILS 0

@@ -1,0 +1,6 @@
+19:17:05.186 style bold-type
+19:17:05.776 ui ready
+19:17:05.827 ui styled
+19:17:11.053 wizard lang de dir D:\a\_temp\i-bold-type-de
+19:17:11.055 install start D:\a\_temp\i-bold-type-de
+19:17:18.579 payload exit 0 exe=True

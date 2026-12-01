@@ -1,0 +1,6 @@
+19:15:16.191 style windows-fluent
+19:15:17.446 ui ready
+19:15:17.455 ui styled
+19:15:22.725 wizard lang ml dir D:\a\_temp\i-windows-fluent-ml
+19:15:22.727 install start D:\a\_temp\i-windows-fluent-ml
+19:15:30.232 payload exit 0 exe=True

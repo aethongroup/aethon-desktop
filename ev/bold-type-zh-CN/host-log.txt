@@ -1,0 +1,6 @@
+19:18:22.597 style bold-type
+19:18:23.972 ui ready
+19:18:23.982 ui styled
+19:18:29.220 wizard lang zh-CN dir D:\a\_temp\i-bold-type-zh-CN
+19:18:29.222 install start D:\a\_temp\i-bold-type-zh-CN
+19:18:36.732 payload exit 0 exe=True

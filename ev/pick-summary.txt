@@ -1,0 +1,2 @@
+runs=60
+bold-type 11 dark-glass 11 minimal-light 7 neon-cyber 10 terminal 8 windows-fluent 13
