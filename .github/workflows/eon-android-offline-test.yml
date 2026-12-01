@@ -34,13 +34,13 @@ jobs:
               if cmd=='edit':
                   e=edits(root); k=int(sys.argv[2])
                   if len(e)>k:
-                      if e[k][1]>1700: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
+                      if e[k][1]>1660: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
                       sh('input','tap',str(e[k][0]),str(e[k][1])); time.sleep(1); sh('input','text',sys.argv[3].replace(' ','%s')); print('typed',k); sys.exit(0)
               else:
                   r=find(root,sys.argv[2])
                   if r:
                       if cmd=='has': print('found'); sys.exit(0)
-                      if r[1]>1750: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
+                      if r[1]>1860: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
                       sh('input','tap',str(r[0]),str(r[1])); print('tapped',sys.argv[2]); sys.exit(0)
               time.sleep(2)
           print('MISSING',sys.argv[1:]); sys.exit(1)
