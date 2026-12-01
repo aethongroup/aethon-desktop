@@ -126,7 +126,14 @@ jobs:
             const ct=pages.find(x=>x.url.startsWith('app:')), bt=pages.find(x=>x.url.startsWith('file:'));
             if(!ct)fail('content page (local app://) missing'); if(!bt)fail('title bar page missing');
             const C=await conn(ct), B=await conn(bt);
-            const bsend=await (async()=>{const v=JSON.parse(await get('http://127.0.0.1:9333/json/version'));const bw=new WebSocket(v.webSocketDebuggerUrl);await new Promise(r=>bw.on('open',r));let bid=0;const bp={};bw.on('message',m=>{m=JSON.parse(m);if(m.id&&bp[m.id]){bp[m.id](m);delete bp[m.id];}});return (method,params={})=>new Promise(r=>{const i=++bid;bp[i]=r;bw.send(JSON.stringify({id:i,method,params}));});})();
+            const bsend=(()=>{const cpx=require('child_process');const PORT=9333;
+            const hdr=['Add-Type @"','using System;using System.Runtime.InteropServices;','public struct R2{public int L,T,Rt,B;}','public class W{[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);[DllImport("user32.dll")]public static extern bool IsIconic(IntPtr h);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int hh,bool r);[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,ref R2 r);}','"@','$op=(Get-NetTCPConnection -LocalPort '+PORT+' -State Listen -ErrorAction SilentlyContinue|Select-Object -First 1).OwningProcess','$h=(Get-Process -Id $op).MainWindowHandle'];
+            const run=(lines)=>cpx.execSync('powershell -NoProfile -EncodedCommand '+Buffer.from(hdr.concat(lines).join('\n'),'utf16le').toString('base64')).toString().trim();
+            const rd=()=>{const o=run(['$r=New-Object R2','[void][W]::GetWindowRect($h,[ref]$r)','$st="normal";if([W]::IsIconic($h)){$st="minimized"}elseif([W]::IsZoomed($h)){$st="maximized"}','Write-Output ("$st "+$r.L+" "+$r.T+" "+($r.Rt-$r.L)+" "+($r.B-$r.T))']).split(' ');return {windowState:o[0],left:+o[1],top:+o[2],width:+o[3],height:+o[4]};};
+            return async(method,params={})=>{if(method==='Browser.getWindowForTarget')return {id:0,result:{windowId:1,bounds:rd()}};
+            if(method==='Browser.setWindowBounds'){const b=params.bounds||{};const L=[];if(b.windowState==='maximized')L.push('[void][W]::ShowWindow($h,3)');else if(b.windowState==='minimized')L.push('[void][W]::ShowWindow($h,6)');else{L.push('[void][W]::ShowWindow($h,9)');if(b.width)L.push('[void][W]::MoveWindow($h,'+(b.left||0)+','+(b.top||0)+','+b.width+','+b.height+',$true)');}
+            run(L);await new Promise(r=>setTimeout(r,500));return {id:0,result:{}};}
+            return {id:0,error:{message:'unsupported '+method}};};})();
             await C.send('Page.enable');
             await C.ev('document.readyState==="complete"');
             await sleep(6000);
