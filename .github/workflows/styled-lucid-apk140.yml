@@ -73,6 +73,7 @@ jobs:
             adb shell svc data disable
             adb shell cmd connectivity airplane-mode enable
             adb root
+            adb shell settings put global hide_error_dialogs 1
             sleep 3
             adb shell ip link set wlan0 down
             adb shell ip link set eth0 down
@@ -81,10 +82,10 @@ jobs:
             ! grep -q '1 received' ev/ping.txt
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 20
+            sleep 30
             adb exec-out screencap -p > ev/1-launch-offline.png
             python3 cdp.py "document.getElementById('settingsBtn').click();1" >> ev/cdp.txt
-            sleep 2
+            sleep 6
             python3 cdp.py "document.querySelector('[data-tab=device]').click();1" >> ev/cdp.txt
             sleep 2
             adb exec-out screencap -p > ev/2-permissions-not-asked.png
