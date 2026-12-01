@@ -171,17 +171,20 @@ jobs:
               global ws
               ws=None; launch(); time.sleep(3)
               ev("(()=>{const e=[...document.querySelectorAll('.app-icon')].find(x=>/OMNI SETTINGS/i.test(x.innerText));if(e)e.click()})()"); time.sleep(2)
+          def pcenter():
+              ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(b)b.scrollIntoView({block:'center'})})()"); time.sleep(0.8)
+              return center(PBTN)
           def pstate(): return ev("(()=>{const b=document.querySelector('#st-perms [data-pg=files]');if(!b){const l=[...document.querySelectorAll('#st-perms .perm-row')].find(x=>/All files/.test(x.innerText));return l?l.innerText.replace(/\\n/g,' | '):null}return b.parentElement.innerText.replace(/\\n/g,' | ')})()")
           log('files-row-initial',pstate())
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); opensettings()
           # tap Allow for real, deny (just return), retry
           for attempt in (1,2):
-              c=center(PBTN)
+              c=pcenter()
               if not c: log('allow-btn-missing',attempt); break
               sh('input','tap',str(c[0]),str(c[1])); time.sleep(3); log('allow-tap-%d-fg'%attempt,fg()); shot('25-allow-tap-%d'%attempt)
               sh('input','keyevent','KEYCODE_BACK'); time.sleep(2.5); log('row-after-deny-%d'%attempt,pstate()); shot('26-after-deny-%d'%attempt)
           # grant then come back; immediate tap right after focus
-          c=center(PBTN)
+          c=pcenter()
           sh('input','tap',str(c[0]),str(c[1])); time.sleep(3)
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','allow'); time.sleep(1); sh('am','start','-n',PK+'/.MainActivity'); time.sleep(3); ws=None; opensettings()
           log('row-after-grant',pstate()); shot('27-after-grant')
@@ -189,7 +192,7 @@ jobs:
           sh('appops','set',PK,'MANAGE_EXTERNAL_STORAGE','deny'); time.sleep(1); opensettings()
           sh('am','start','-n','com.android.settings/.Settings'); time.sleep(2)
           sh('am','start','-n',PK+'/.MainActivity')
-          time.sleep(0.6); ws=None; c=center(PBTN)
+          time.sleep(0.6); ws=None; c=pcenter()
           if c:
               sh('input','tap',str(c[0]),str(c[1])); time.sleep(3); log('swallow-test-fg-after-fast-tap',fg()); shot('28-fast-tap')
           else: log('swallow-test','row not visible after return, button missing')
