@@ -198,7 +198,7 @@ jobs:
             await ev('document.getElementById("gGo").click()');await sleep(3000);
             console.log('url after create: '+await ev('location.hash')); if(!/\/e\//.test(await ev('location.hash')))fail('entity not created offline');
             await shot('5-entity-created');
-            await ev('[...document.querySelectorAll(".tab")].find(e=>/Governance/.test(e.textContent)).click()');await sleep(500);
+            await ev('[...document.querySelectorAll(".tab")].find(e=>e.dataset.tab==="gov").click()');await sleep(500);
             const s0=await ev('document.querySelector(".sw[data-perm=modify_data]").className');await ev('document.querySelector(".sw[data-perm=modify_data]").click()');await sleep(600);
             const s1=await ev('document.querySelector(".sw[data-perm=modify_data]").className'); console.log('permission switch: '+s0+' -> '+s1); if(s0===s1)fail('permission toggle did nothing');
             await ev('location.hash="#/about"');await sleep(1200);
@@ -219,6 +219,7 @@ jobs:
             $online = $false
             try { $r = Invoke-WebRequest -Uri 'https://example.com/' -TimeoutSec 5 -UseBasicParsing; $online = $true } catch {}
             Write-Host "network reachable while off: $online"
+            Set-Content "$env:APPDATA\EON\eon-store.json" '{"eon_lang":{"p":"en"}}' -NoNewline  # the checks below read English text; the es first-launch result was proven in the update step
             $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
             node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.log
             $code = $LASTEXITCODE
