@@ -72,7 +72,9 @@ jobs:
             sleep 2
             adb exec-out screencap -p > ev/1-create-form.png
             python3 ui.py edit 1 OfflineTest
-            python3 ui.py edit 2 Works%soffline
+            python3 ui.py edit 2 Worksoffline
+            adb shell input keyevent 4
+            sleep 1
             adb exec-out screencap -p > ev/2-form-filled.png
             python3 ui.py tap 'Create and validate'
             sleep 3
