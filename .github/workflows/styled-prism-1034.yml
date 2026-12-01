@@ -132,6 +132,7 @@ jobs:
           $r = "old=$oldVer new=$newVer entriesAfterOld=$($e0.Count) entriesAfterNew=$($e1.Count) markerKept=$marker langFromWizard=$lang"
           $r | Set-Content evidence\update\update-result.txt
           Remove-Item "$env:APPDATA\PRISM\Local Storage","$env:APPDATA\PRISM\Session Storage" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "$dir\setup-language.txt" -Force  # the offline test below reads English text
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
           if ($newVer -eq $oldVer) { throw "app was not updated: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
