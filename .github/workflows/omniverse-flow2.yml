@@ -128,7 +128,7 @@ jobs:
           log('menu-tap',ev("(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()=='Add to dock');if(!b)return 'NOBTN';b.click();return 'ok'})()")); time.sleep(1.5); shot('06b-added-to-dock')
           log('dock-after-add',{'before':db,'after':ev("document.querySelectorAll('.os-dock .app-icon').length")})
           # pages mode
-          ev("localStorage.setItem('omni.homeScroll','pages');location.reload()"); time.sleep(6); ws=None
+          ev("localStorage.setItem('omni.homeScroll','"pages"');location.reload()"); time.sleep(6); ws=None
           log('pages-mode',ev("({pg:document.querySelectorAll('.pg-page').length,dots:document.querySelectorAll('.pg-dots > *').length})")); shot('06c-pages-mode')
           # flips
           for i in range(3):
@@ -136,7 +136,7 @@ jobs:
               log('flip-%d'%i,ev("(()=>{const p=document.querySelector('.pg-dots');const w=document.querySelector('.pg-wrap');return {dots:p?[...p.children].map(c=>c.className):null,scrollLeft:w?Math.round(w.scrollLeft||0):null,first:(document.querySelector('.pg-page .app-icon')||{}).innerText}})()"))
           # back stack
           log('hist-len-before',ev("history.length"))
-          ev("localStorage.setItem('omni.homeScroll','vertical');location.reload()"); time.sleep(6); ws=None
+          ev("localStorage.setItem('omni.homeScroll','"vertical"');location.reload()"); time.sleep(6); ws=None
           log('open-app-click',ev("(()=>{const e=document.querySelector('.app-icon[data-app=settings],.os-grid .app-icon');e.click();return e.innerText})()")); time.sleep(1.5); shot('08-apps-open')
           log('hist-len-open',ev("history.length"))
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); shot('09-after-back')
