@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 40
     steps:
       - uses: actions/setup-node@v4
@@ -22,7 +22,13 @@ jobs:
           cd work/eon-desktop
           grep -n "loadFile" main.js
           npm install
-          npm run dist:mac
+          for a in 1 2 3; do
+            for v in /Volumes/EON*; do hdiutil detach -force "$v" 2>/dev/null || true; done
+            rm -rf dist
+            npm run dist:mac && break
+            echo retry $a
+            sleep 10
+          done
           ls -la dist
       - name: Check the dmgs
         run: |
