@@ -236,7 +236,7 @@ jobs:
             const banner=await ev('document.getElementById("netBanner").hidden||getComputedStyle(document.getElementById("netBanner")).display==="none"');
             console.log('offline banner hidden while online: '+banner);
             if(Math.max(...samples)<150)fail('no real chat reply streamed online');
-            const tl=await ev('JSON.stringify([...document.querySelectorAll(".msg-tools")].slice(-1)[0].innerText.split(/\s+/).filter(Boolean))');
+            const tl=await ev('JSON.stringify([...document.querySelectorAll(".msg-tools")].slice(-1)[0].querySelectorAll(".tool-btn") ? [...[...document.querySelectorAll(".msg-tools")].slice(-1)[0].querySelectorAll(".tool-btn")].map(b=>b.textContent.trim()) : [])');
             console.log('reply actions: '+tl);
             if(tl!=='["Copy","Regenerate","Quote"]'&&tl!=='["Copy","Regenerate","Listen","Quote"]')fail('unexpected reply action buttons '+tl);
             if(await ev('[...document.querySelectorAll(".msg-tools .tool-btn")].some(b=>b.getBoundingClientRect().width<28||b.getBoundingClientRect().height>40)'))fail('reply action buttons squashed');
