@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get signed APK
         run: |
-          curl -fL 'https://drive.usercontent.google.com/download?id=1Bm8kgNWMO4q3ciHHMj-NDyAshSHqly21&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
-          echo 'bb00ab48c3673be344476eb36acb9f137d87a4abe812a2f700c5c34c9af81646  LUCID-Android-1.4.1.apk' | sha256sum -c -
+          curl -fL 'https://drive.usercontent.google.com/download?id=1yEhQMCP4wgalqN33ixl0NpSYIoo_3-dt&export=download&confirm=t' -o LUCID-Android-1.4.1.apk
+          echo 'ab456c428879e76ab1ee01a76c0492f7b775070f6482799d8fa2bff84ae83896  LUCID-Android-1.4.1.apk' | sha256sum -c -
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
@@ -128,7 +128,7 @@ jobs:
           log('stream-samples',samples); shot('04-reply-done')
           log('reply-text',ev("(()=>{const m=[...document.querySelectorAll('#messages > *')];return m.map(x=>x.innerText.slice(0,200))})()"))
           metrics('chat')
-          log('msg-tools',ev("(()=>{const t=document.querySelector('.msg-tools');if(!t)return 'NOEL';const r=t.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],html:t.parentElement.outerHTML.slice(-700),kids:[...t.children].map(k=>{const q=k.getBoundingClientRect();return [k.className,k.innerText,q.width,q.height]})}})()"))
+          log('msg-tools',ev("(()=>{const t=[...document.querySelectorAll('.msg-tools')].slice(-1)[0];if(!t)return 'NOEL';const r=t.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],html:t.parentElement.outerHTML.slice(-700),kids:[...t.children].map(k=>{const q=k.getBoundingClientRect();return [k.className,k.innerText,q.width,q.height]})}})()"))
           # second message to make it scroll
           for q in ['Now list ten fruits, one per line.','Write a long paragraph about the ocean.']:
               typ(q); click('#sendBtn'); time.sleep(25)
