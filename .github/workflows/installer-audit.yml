@@ -16,7 +16,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sL 'https://drive.google.com/uc?export=download&id=1s51Bjr7OfVqEQCd3UvCU50NdW3-KKmhj' -o kit.tgz
+          curl -sL 'https://drive.google.com/uc?export=download&id=1U75BuspaeeueRtSNS0FrBeVdigmgOS-m' -o kit.tgz
           tar -xzf kit.tgz
           python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);assert sorted(os.listdir('ui/styles'))==sorted(k+['index.json']),os.listdir('ui/styles');json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
           mkdir payload && cd payload
@@ -116,8 +116,8 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $results = @()
           foreach ($st in "minimal-light","dark-glass","neon-cyber","windows-fluent","bold-type","terminal") {
-            foreach ($mode in "en","ar","en-150") {
-              $lang = $mode.Split("-")[0]
+            foreach ($mode in "en","ar","en-150","de","fi","hy","ml","he","zh-CN","ur") {
+              $lang = $(if ($mode -eq "en-150") { "en" } else { $mode })
               $dir = "evidence\$st-$mode"
               $env:AETHON_SETUP_STYLE = $st
               $env:AETHON_SETUP_SHOTS = "$PWD\$dir"
