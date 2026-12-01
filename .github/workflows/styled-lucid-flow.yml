@@ -136,7 +136,7 @@ jobs:
           log('scroll',ev("(()=>{const s=document.getElementById('chatScroll');s.scrollTop=0;const a=s.scrollTop;s.scrollTop=s.scrollHeight;return {top:a,bottom:s.scrollTop,sh:s.scrollHeight,ch:s.clientHeight}})()"))
           time.sleep(1); shot('06-scrolled-bottom')
           # sidebar
-          log('menu',click('#menuBtn')); time.sleep(1); shot('07-sidebar'); log('chatlist',ev("document.querySelectorAll('#chatList > *').length"))
+          log('menu',click('#menuBtn')); time.sleep(1); shot('07-sidebar-1s'); time.sleep(2.5); shot('07-sidebar'); log('diag-sidebar',ev("(()=>{const e=document.getElementById('sidebar');const r=e.getBoundingClientRect();const c=getComputedStyle(e);return {rect:[r.x,r.y,r.width,r.height],tf:c.transform,tr:c.transition,cls:e.className,app:document.getElementById('app').className}})()")); log('chatlist',ev("document.querySelectorAll('#chatList > *').length"))
           log('newchat',click('#newChat')); time.sleep(1); shot('08-newchat'); log('sidebar-closed-after-new',hidden('#sidebar') or ev("document.getElementById('app').className"))
           # model
           log('model',click('#modelChip')); time.sleep(1.5); shot('09-models'); log('diag-modelSheet',diag('#modelSheet')); log('diag-modelList',diag('#modelList'))
@@ -179,7 +179,7 @@ jobs:
           click('#settingsBtn'); time.sleep(1)
           ev("(()=>{const s=document.getElementById('setLang');s.value='ar';s.dispatchEvent(new Event('change',{bubbles:true}))})()"); time.sleep(10)
           ws=None; shot('24-arabic'); metrics('arabic')
-          ev("document.getElementById('menuBtn').click()"); time.sleep(1); shot('25-arabic-sidebar')
+          ev("document.getElementById('menuBtn').click()"); time.sleep(3.5); shot('25-arabic-sidebar'); log('diag-sidebar-ar',ev("(()=>{const e=document.getElementById('sidebar');const r=e.getBoundingClientRect();const c=getComputedStyle(e);return {rect:[r.x,r.y,r.width,r.height],tf:c.transform,cls:e.className,app:document.getElementById('app').className}})()"))
           ev("document.getElementById('sideClose').click()"); ev("document.getElementById('planBtn').click()"); time.sleep(1); shot('26-arabic-plans'); ev("document.getElementById('plans').hidden=true")
           ev("document.getElementById('settingsBtn').click()"); time.sleep(1); shot('27-arabic-settings'); metrics('arabic-settings')
           ev("(()=>{const s=document.getElementById('setLang');s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))})()"); time.sleep(10); ws=None
