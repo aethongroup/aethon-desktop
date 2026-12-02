@@ -34,14 +34,14 @@ setTimeout(()=>{console.log('FAIL: watchdog');process.exit(2)},1500000);
   })()`;
   await ev('('+SET+')("en")');await sleep(2500);
   const en=JSON.parse(await ev(probe));
-  const RTL='ar he fa ur ps sd yi'.split(' ');
+  const RTL='ar he fa ur ps sd yi ug'.split(' ');
   const rows=[];let bad=0;
   for(const c of codes){
     await ev('('+SET+')('+JSON.stringify(c)+')');await sleep(+(process.env.LSLEEP||2200));
     let r;try{r=JSON.parse(await ev(probe));}catch(e){r={dir:'?',lang:'?',ov:true,tofu:['probe-failed'],ntofu:1,raw:[],h:0,len:0};}
     await shot(c);
     const issues=[];
-    if((RTL.includes(c))!==(r.dir==='rtl'))issues.push('dir='+r.dir);
+    if((RTL.includes(c.split('-')[0]))!==(r.dir==='rtl'))issues.push('dir='+r.dir);
     if(r.lang!==c&&!(c==='en'))issues.push('lang attr='+r.lang);
     if(r.ov)issues.push('overflow');
     if(r.ntofu)issues.push('missing glyphs '+r.tofu.join(','));
