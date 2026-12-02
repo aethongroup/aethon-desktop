@@ -129,13 +129,7 @@ jobs:
             sleep 12
             python3 cdp.py "JSON.stringify({about:window.__omni.t('About CORTEX'),dir:document.documentElement.dir,lang:document.documentElement.lang})" > ev/about-ar.json
             cat ev/about-ar.json
-            python3 - <<'PYAR'
-            import json
-            d=json.load(open('ev/about-ar.json'))
-            assert d['about']=='حول CORTEX', d
-            assert 'OMNIVER' not in d['about'].upper(), d
-            print('AR-ABOUT-OK')
-            PYAR
+            python3 -c "import json; d=json.load(open('ev/about-ar.json')); assert d['about']=='\u062d\u0648\u0644 CORTEX', d; assert 'OMNIVER' not in d['about'].upper(), d; print('AR-ABOUT-OK')"
             python3 cdp.py "(()=>{localStorage.setItem('omni.lang','en');return 'en-set'})()" > /dev/null
             python3 cdp.py "location.reload();'reloading'" > /dev/null
             sleep 12
