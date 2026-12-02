@@ -252,7 +252,8 @@ var LNAME={es:"Spanish",fr:"French",de:"German",tr:"Turkish",pt:"Portuguese",it:
 
 var WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
 var RTLS=["ar","he","fa","ur","ps","ku","sd","yi"];
-function lname(c,inLang){try{var n=new Intl.DisplayNames([inLang||c],{type:"language"}).of(c);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return c}}
+var LNAMES={"af":"Afrikaans","am":"አማርኛ","az":"Azərbaycan","be":"беларуская","bg":"български","bn":"বাংলা","bs":"Bosanski","ca":"Català","ceb":"Cebuano","cs":"čeština","cy":"Cymraeg","da":"Dansk","de":"Deutsch","el":"Ελληνικά","eo":"Esperanto","es":"Español","et":"Eesti","eu":"Euskara","fa":"فارسی","fi":"Suomi","fr":"Français","fy":"Frysk","ga":"Gaeilge","gl":"Galego","gu":"ગુજરાતી","ha":"Hausa","haw":"ʻŌlelo Hawaiʻi","he":"עברית","hi":"हिन्दी","hr":"Hrvatski","ht":"Haitian Creole","hu":"Magyar","hy":"հայերեն","id":"Indonesia","ig":"Igbo","is":"íslenska","it":"Italiano","ja":"日本語","ka":"ქართული","kk":"қазақ тілі","km":"ខ្មែរ","kn":"ಕನ್ನಡ","ko":"한국어","ku":"Kurdî (kurmancî)","ky":"кыргызча","la":"Latin","lb":"Lëtzebuergesch","lo":"ລາວ","lt":"Lietuvių","lv":"Latviešu","mg":"Malagasy","mk":"македонски","ml":"മലയാളം","mn":"монгол","mr":"मराठी","ms":"Melayu","mt":"Malti","my":"မြန်မာ","ne":"नेपाली","nl":"Nederlands","no":"Norsk","ny":"Nyanja","pa":"ਪੰਜਾਬੀ","pl":"Polski","ps":"پښتو","pt":"Português","ro":"Română","ru":"русский","rw":"Ikinyarwanda","sd":"سنڌي","si":"සිංහල","sk":"Slovenčina","sl":"Slovenščina","sm":"Samoan","sn":"ChiShona","so":"Soomaali","sq":"Shqip","sr":"српски","sv":"Svenska","sw":"Kiswahili","ta":"தமிழ்","te":"తెలుగు","tg":"тоҷикӣ","th":"ไทย","tl":"Filipino","tr":"Türkçe","uk":"українська","ur":"اردو","uz":"O‘zbek","vi":"Tiếng Việt","xh":"IsiXhosa","yi":"ייִדיש","yo":"Èdè Yorùbá","zh-CN":"中文（中国）","zh-TW":"中文（台灣）","zu":"IsiZulu","en":"English","ar":"العربية"};
+function lname(c,inLang){if(!inLang&&LNAMES[c])return LNAMES[c];try{var n=new Intl.DisplayNames([inLang||c],{type:"language"}).of(c);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return c}}
 function langOpts(){return ["en","ar"].concat(WL.filter(function(c){return c!=="en"&&c!=="ar"}).map(function(c){return [c,lname(c)]}).sort(function(a,b){return a[1].localeCompare(b[1])}).map(function(x){return x[0]}))}
 RTL={};RTLS.forEach(function(c){RTL[c]=1});
 function gtCode(sel,pl,onDone){  }
@@ -1832,4 +1833,14 @@ window.editUi=function(){var b=ensureBtn();if(!b)return;var can=!!site&&(site.ki
  b.textContent="\u270f\ufe0f "+tx("Edit","تعديل");b.className="chip sm"+(editOn?" on":"")};
 })();
 
+/*FORGE-DOMTL*/
+(function(){var orig=new WeakMap(),ap=new WeakMap(),ao=new WeakMap(),mo=null,busy=false,ATTR=["placeholder","title","aria-label"];
+function lk(t){var D=window.TLD;if(!D)return null;var k=t.trim();return k&&D[k]?D[k]:null}
+function tx1(n){var p=n.parentNode;if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.nodeName))return;var v=n.nodeValue;if(orig.has(n)&&ap.get(n)!==v)orig.set(n,v);else if(!orig.has(n))orig.set(n,v);var o=orig.get(n),t=lk(o),nv=t?o.replace(o.trim(),t):o;if(n.nodeValue!==nv)n.nodeValue=nv;ap.set(n,nv)}
+function at1(el){if(!el.hasAttribute)return;ATTR.forEach(function(a){if(!el.hasAttribute(a))return;var m=ao.get(el)||{};var v=el.getAttribute(a);if(m[a]===undefined||m["_"+a]!==v)m[a]=v;var t=lk(m[a]);var nv=t||m[a];if(v!==nv)el.setAttribute(a,nv);m["_"+a]=nv;ao.set(el,m)})}
+function walk(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n,l=[];while(n=w.nextNode())l.push(n);l.forEach(tx1);if(r.querySelectorAll){at1(r);r.querySelectorAll("*").forEach(at1)}}
+function run(){if(busy)return;busy=true;if(mo)mo.disconnect();try{walk(document.body)}catch(e){}if(mo)mo.observe(document.body,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:ATTR});busy=false}
+var tm=null;mo=new MutationObserver(function(){if(busy)return;clearTimeout(tm);tm=setTimeout(run,30)});
+mo.observe(document.body,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:ATTR});
+setInterval(run,700);setTimeout(run,300);window.__domTL=run})();
 </script></body></html>
