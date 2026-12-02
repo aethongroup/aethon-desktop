@@ -255,10 +255,16 @@ jobs:
             const v=await ev('localStorage.getItem("omni.lang")');
             console.log('seeded omni.lang in old app:',v);
             if(v!=='es'){console.log('FAIL: could not seed user data in old app');process.exit(1);}
+            const ver=JSON.parse(await get('http://127.0.0.1:9333/json/version'));
+            const bws=new WebSocket(ver.webSocketDebuggerUrl);
+            await new Promise((r,j)=>{bws.on('open',r);bws.on('error',j);});
+            bws.send(JSON.stringify({id:1,method:'Browser.close'}));
+            await sleep(8000);
             process.exit(0);
           })();
           JSEOF
-          pkill -f omniverse || true; sleep 3
+          for i in $(seq 1 30); do pgrep -f omniverse-desktop > /dev/null 2>&1 || break; sleep 1; done; pkill -f omniverse || true; sleep 2
+          ls -d ~/.config/OMNIVERSE ~/.config/CORTEX 2>/dev/null; ls ~/.config/OMNIVERSE 2>/dev/null | head -5
           sudo apt-get install -y -qq ./lin/*.deb || (sudo dpkg -i lin/*.deb; sudo apt-get -f -y install)
           echo "updated package installed"; ls /opt
       - name: Drive real UI flows over CDP on the updated CORTEX install
@@ -334,6 +340,7 @@ jobs:
           for i in $(seq 1 20); do wmctrl -l > /dev/null 2>&1 && break; sleep 1; done
           EXE=$(ls /usr/bin/CORTEX /usr/bin/omniverse-desktop 2>/dev/null | head -1); [ -z "$EXE" ] && EXE=$(find /opt -maxdepth 2 -type f \( -iname '*cortex*' -o -iname '*omniverse*' \) | head -1)
           echo "exe: $EXE"
+          ls -d ~/.config/OMNIVERSE ~/.config/CORTEX 2>/dev/null || true
           export AETHON_NOGPU=1
           pkill -f omniverse || true; sleep 3
           ("$EXE" --remote-debugging-port=9334 --no-sandbox > evidence-linux/app.out 2>&1 &)
