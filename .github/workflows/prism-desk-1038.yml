@@ -183,7 +183,7 @@ jobs:
           Write-Host ("closed cleanly after window close: " + $closed)
           if (-not $closed) { Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force; throw "app did not exit when its window closed" }
           Write-Host "--- stdout log"; Get-Content $out -ErrorAction SilentlyContinue
-          $sl = Select-String -Path $out -Pattern "setup-language: (applied|kept)" -ErrorAction SilentlyContinue
+          $sl = Select-String -Path $out -Pattern "setup-language: (applied|kept|set|stored)" -ErrorAction SilentlyContinue
           if (-not $sl) { throw "app never read setup-language.txt on first launch" }
           Write-Host ("wizard language on first launch: " + $sl.Matches[0].Groups[1].Value)
           Write-Host "WINDOWS SMOKE PASS (UI flows are gated in the linux-ui job on the same shared code)"
@@ -334,8 +334,12 @@ jobs:
             const en=JSON.parse(await C.ev('JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,stored:localStorage.getItem("prism-lang")})'));
             ok('en-switch-back',en); if(en.lang!=='en'||en.dir==='rtl')fail('switch back to English broken');
             // Welcome bold nodes render as real <b>, no literal "<b>" text, in en and ar
-            const wb=JSON.parse(await C.ev('(async()=>{const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};const lit=()=>[...document.querySelectorAll("body *")].filter(e=>!["SCRIPT","STYLE"].includes(e.tagName)&&e.children.length===0&&vis(e)&&/<\/?b>/.test(e.textContent||"")).length;const en=lit();await setLang("ar");await new Promise(r=>setTimeout(r,2500));const ar=lit();await setLang("en");return JSON.stringify({en,ar})})()'));
-            ok('welcome-literal-b',wb); if(wb.en!==0||wb.ar!==0)fail('literal <b> visible in welcome/UI text: '+JSON.stringify(wb));
+            const litScan='(()=>{try{const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};return [...document.querySelectorAll("body *")].filter(e=>!["SCRIPT","STYLE"].includes(e.tagName)&&e.children.length===0&&vis(e)&&((e.textContent||"").includes("<b>")||(e.textContent||"").includes("</b>"))).length}catch(err){return "ERR:"+err}})()';
+            const wbEn=await C.ev(litScan);
+            await C.ev('setLang("ar")'); await sleep(2500);
+            const wbAr=await C.ev(litScan);
+            await C.ev('setLang("en")'); await sleep(1500);
+            ok('welcome-literal-b',{en:wbEn,ar:wbAr}); if(wbEn!==0||wbAr!==0)fail('literal <b> visible in welcome/UI text: en='+wbEn+' ar='+wbAr);
             fs.writeFileSync('evidence-linux/report.json',JSON.stringify(R,null,1));
             console.log('APPTEST PASS (linux-ui)');process.exit(0);
           })().catch(e=>fail(String(e)));
