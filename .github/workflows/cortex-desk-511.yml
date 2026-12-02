@@ -311,24 +311,27 @@ jobs:
             await T.ev('document.getElementById("m").click()'); await sleep(1500);
             const st=sh('xprop -id '+winId()+' WM_STATE'); ok('minimized-wm-state',st); if(!/Iconic/i.test(st))fail('minimize did not minimize');
             sh('xdotool windowactivate '+winId()); await sleep(1000);
-            // launcher UI: taskbar apps, open Calculator for real
-            const apps=await C.ev('document.querySelectorAll("#tb-apps > *").length');
-            ok('taskbar-apps',apps); if(!(apps>=4))fail('taskbar apps missing');
-            const names=await C.ev('document.getElementById("tb-apps").innerText.replace(/\\n/g,"|").slice(0,120)');
-            ok('taskbar-names',names);
-            const opened=await C.ev('(()=>{const els=[...document.querySelectorAll("*")].filter(e=>e.children.length===0&&e.textContent.trim()==="Calculator");if(!els.length)return "NO-CALC";els[0].click();return "CLICKED"})()');
-            ok('open-calculator',opened); if(opened!=='CLICKED')fail('Calculator icon not found');
+            // language modal: real list, switch to English for the rest of the gate
+            await C.ev('document.getElementById("tb-lang").click()'); await sleep(1200);
+            const lm=JSON.parse(await C.ev('JSON.stringify({open:!document.getElementById("lang-modal").hidden,opts:document.querySelectorAll("#lang-modal [data-lang]").length})'));
+            ok('lang-modal',lm); if(!lm.open||lm.opts<50)fail('language modal wrong');
+            await C.shot('03-lang-modal');
+            await C.ev('document.querySelector("#lang-modal [data-lang=en]").click()');
+            for(let i=0;i<30;i++){await sleep(1000);try{if((await C.ev('localStorage.getItem("omni.lang")'))==='en'&&(await C.ev('!!(window.__omni&&__omni.APPS)')))break;}catch(e){}}
+            ok('lang-now',await C.ev('localStorage.getItem("omni.lang")'));
+            // launcher UI: app registry, start menu via the real taskbar button, Calculator opens from it
+            const reg=await C.ev('Object.keys(window.__omni&&__omni.APPS||{}).length');
+            ok('app-registry',reg); if(!(reg>=12))fail('app registry too small');
+            await C.ev('document.getElementById("tb-apps").click()'); await sleep(1500);
+            const sm=JSON.parse(await C.ev('JSON.stringify({open:!document.getElementById("start-menu").hidden,items:document.querySelectorAll("#start-menu *").length})'));
+            ok('start-menu',sm); if(!sm.open||sm.items<10)fail('start menu did not open');
+            await C.shot('04-start-menu');
+            const opened=await C.ev('(()=>{const els=[...document.querySelectorAll("#start-menu *")].filter(e=>e.children.length===0&&e.textContent.trim()==="Calculator");if(!els.length)return "NO-CALC";els[0].click();return "CLICKED"})()');
+            ok('open-calculator',opened); if(opened!=='CLICKED')fail('Calculator not found in start menu');
             await sleep(4000);
             const scr=await C.ev('document.getElementById("screen").innerText.replace(/\\n/g," | ").slice(0,160)');
             ok('screen-after-calc',scr); if(!scr||scr.length<3)fail('no app screen after launching Calculator');
-            await C.shot('03-calculator');
-            // language modal exists (98 languages), switch en->ar and back
-            const langs=await C.ev('(()=>{const b=document.getElementById("tb-lang");if(!b)return "NO-LANG-BTN";b.click();return "OPENED"})()');
-            ok('lang-modal-open',langs);
-            await sleep(1500);
-            const lcount=await C.ev('document.querySelectorAll("#lang-modal [data-lang],#lang-modal button").length');
-            ok('lang-options',lcount); if(!(lcount>20))fail('language list too short');
-            await C.shot('04-lang-modal');
+            await C.shot('05-calculator');
             fs.writeFileSync('evidence-linux/report.json',JSON.stringify(R,null,1));
             console.log('APPTEST PASS (linux-ui)');process.exit(0);
           })().catch(e=>fail(String(e)));
