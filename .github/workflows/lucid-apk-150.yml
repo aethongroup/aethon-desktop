@@ -47,8 +47,11 @@ jobs:
           import json,subprocess,sys,time,urllib.request,websocket
           pid=''
           for _ in range(40):
-              pr=subprocess.run(['adb','shell','pidof','com.aethon.lucid'],capture_output=True,text=True).stdout.split()
-              if pr: pid=pr[0]; break
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  pts=ln.split()
+                  if len(pts)>=9 and pts[-1]=='com.aethon.lucid': pid=pts[1]; break
+              if pid: break
               time.sleep(3)
           if not pid:
               print('NO-PROCESS com.aethon.lucid'); sys.exit(1)
@@ -138,8 +141,8 @@ jobs:
             ! grep -q '1 received' ev/ping.txt
             adb shell am force-stop com.aethon.lucid
             adb logcat -c
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 25
+            for i in 1 2 3 4; do adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25; adb shell ps -A | tr -d '\r' | grep -q " com.aethon.lucid\$" && break; echo "relaunch attempt \$i"; done
+            adb shell ps -A | tr -d '\r' | grep -q " com.aethon.lucid\$"
             adb exec-out screencap -p > ev/1-launch-offline.png
             python3 cdp.py "JSON.stringify({title:document.title,welcome:(document.getElementById('welcomeH1')||{}).textContent||'',offlineShown:/Offline|أوفلاين/.test(document.body.innerText),body:document.body.innerText.slice(0,140)})" > ev/home.json || (adb logcat -d > ev/home-fail-logcat.txt 2>&1; adb exec-out screencap -p > ev/home-fail.png; exit 1)
             cat ev/home.json
@@ -202,8 +205,8 @@ jobs:
             grep -q 'versionName=1.5.0' ev/final.txt
             grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/final.txt
             adb shell am force-stop com.aethon.lucid
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 18
+            for i in 1 2 3 4; do adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 18; adb shell ps -A | tr -d '\r' | grep -q " com.aethon.lucid\$" && break; echo "relaunch attempt \$i"; done
+            adb shell ps -A | tr -d '\r' | grep -q " com.aethon.lucid\$"
             python3 ui.py has "GateChat42" > ev/persist.txt 2>&1
             cat ev/persist.txt
             adb exec-out screencap -p > ev/6-publish-build-chat-kept.png
