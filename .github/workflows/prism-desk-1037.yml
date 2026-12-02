@@ -396,5 +396,5 @@ jobs:
           ls -l
           R="--repo aethongroup/aethon-desktop"
           if ! gh release view prism-v1.0.37 $R > /dev/null 2>&1; then gh release create prism-v1.0.37 $R --draft --title "PRISM 1.0.37" --notes "PRISM 1.0.37. DRAFT until both gates pass."; fi
-          gh release upload prism-v1.0.37 $R PRISM-Setup-1.0.37.exe PRISM-Setup-1.0.37.exe.sha256 ./*.AppImage ./*.deb ./*.sha256
+          gh release upload prism-v1.0.37 $R PRISM-Setup-1.0.37.exe ./*.AppImage ./*.deb ./*.sha256
           gh release view prism-v1.0.37 $R

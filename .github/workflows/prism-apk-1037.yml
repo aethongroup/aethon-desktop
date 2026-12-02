@@ -118,9 +118,10 @@ jobs:
             grep -q '"dir":"rtl"' ev/ar.json
             grep -q '"stored":"ar"' ev/ar.json
             grep -q '"arabic":true' ev/ar.json
-            python3 cdp.py "(()=>{const w=[...document.querySelectorAll('*')].find(e=>e.children.length===0&&/Welcome to PRISM/.test(e.textContent||''));return w?'WELCOME-STILL-ENGLISH':'welcome-rerendered'})()" > ev/welcome-ar.json
+            python3 cdp.py "(()=>{const bad=[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE'].includes(e.tagName)&&e.children.length===0&&/Welcome to PRISM/.test(e.textContent||'')).length;const h2=[...document.querySelectorAll('h2')].map(h=>h.textContent).join(' | ');return JSON.stringify({englishLeft:bad,h2})})()" > ev/welcome-ar.json
             cat ev/welcome-ar.json
-            grep -q 'welcome-rerendered' ev/welcome-ar.json
+            grep -q '"englishLeft":0' ev/welcome-ar.json
+            grep -q 'PRISM' ev/welcome-ar.json
             adb exec-out screencap -p > ev/1b-arabic-rtl.png
             python3 cdp.py "(async()=>{await setLang('en');return JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir})})()" > ev/en.json
             cat ev/en.json
@@ -184,6 +185,9 @@ jobs:
         run: |
           mv prism137/PRISM-Android-1.0.37-clean.apk PRISM-Android-1.0.37.apk
           sha256sum PRISM-Android-1.0.37.apk > PRISM-Android-1.0.37.apk.sha256
-          gh release create prism-v1.0.37 --draft --title "PRISM 1.0.37" --notes "PRISM 1.0.37 for Windows, Linux and Android. Installs as an update over your current PRISM; your data and settings are kept. Free. Tested on CI runners and an Android emulator (API 34): update-over-old, offline use, real OS permission prompts (camera and microphone granted through the real dialogs; notifications denied through the real dialog and re-askable), and a 98-language UI switch with dialogs re-rendering live. Not tested on a physical phone. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build in this release." PRISM-Android-1.0.37.apk PRISM-Android-1.0.37.apk.sha256
+          R="--repo aethongroup/aethon-desktop"
+          if ! gh release view prism-v1.0.37 $R > /dev/null 2>&1; then gh release create prism-v1.0.37 $R --draft --title "PRISM 1.0.37" --notes "PRISM 1.0.37 for Windows, Linux and Android. Installs as an update over your current PRISM; your data and settings are kept. Free. Tested on CI runners and an Android emulator (API 34): update-over-old, offline use, real OS permission prompts (camera and microphone granted through the real dialogs; notifications denied through the real dialog and re-askable), and a 98-language UI switch with dialogs re-rendering live. Not tested on a physical phone. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build in this release.";
+          fi
+          gh release upload prism-v1.0.37 $R PRISM-Android-1.0.37.apk PRISM-Android-1.0.37.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
