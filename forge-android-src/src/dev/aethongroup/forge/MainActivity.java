@@ -270,6 +270,8 @@ public class MainActivity extends Activity {
     // page shows the real phone state (on/off/blocked) and Allow asks Android.
     + "if(window.ForgeNative){"
     + "var K2P={notifications:'notifications',camera:'camera',microphone:'microphone',location:'geolocation'};"
+    + "if(!navigator.permissions){try{Object.defineProperty(navigator,'permissions',{configurable:true,value:{query:function(){return Promise.reject(new Error('unsupported'))}}})}catch(e){}}"
+    + "if(!window.Notification){window.Notification=function(){};Notification.requestPermission=function(){return Promise.resolve('default')};}"
     + "if(navigator.permissions&&navigator.permissions.query){var oq=navigator.permissions.query.bind(navigator.permissions);"
     + "navigator.permissions.query=function(d){var n=d&&d.name;"
     + "for(var k in K2P){if(K2P[k]===n||(n==='geolocation'&&k==='location')){var st=ForgeNative.state(k);"

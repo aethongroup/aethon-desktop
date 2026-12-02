@@ -22,7 +22,8 @@ opensettings(){ cdp "(function(){var b=document.querySelector('#cxset');if(b)b.c
 rows(){ opensettings; cdp "[].slice.call(document.querySelectorAll('.drow')).map(function(r){return r.dataset.k+':'+r.dataset.s}).join(' ')"; }
 st(){ rows | tr ' ' '\n' | grep "^$1:" | cut -d: -f2; }
 clickrow(){ cdp "(function(){var b=document.querySelector('.drow[data-k=$1] button');if(!b)return 'NOBTN';b.click();return 'clicked '+b.textContent})()"; }
-focus(){ adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus' | head -1; }
+adb shell settings put global hide_error_dialogs 1 || true
+focus(){ adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus' | head -1; adb shell dumpsys activity activities | tr -d '\r' | grep -E 'topResumedActivity|ResumedActivity' | head -2; }
 rm -f old.apk; cp forge-gate/forge-1.0.2-public.apk old.apk
 
 echo '== 1. install public 1.0.2 and seed data'
