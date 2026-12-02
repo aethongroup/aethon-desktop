@@ -392,6 +392,7 @@ jobs:
           cd lin && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done; cd ..
           cp lin/*.AppImage lin/*.deb lin/*.sha256 .
           ls -l
-          if ! gh release view omniverse-v5.11.0 > /dev/null 2>&1; then gh release create omniverse-v5.11.0 --draft --title "CORTEX 5.11.0" --notes "CORTEX (formerly OMNIVERSE) 5.11.0. DRAFT - held from the public site until approved."; fi
-          gh release upload omniverse-v5.11.0 CORTEX-Setup-5.11.0.exe ./*.AppImage ./*.deb ./*.sha256
-          gh release view omniverse-v5.11.0
+          R=--repo\ aethongroup/aethon-desktop
+          if ! gh release view omniverse-v5.11.0 $R > /dev/null 2>&1; then gh release create omniverse-v5.11.0 $R --draft --title "CORTEX 5.11.0" --notes "CORTEX (formerly OMNIVERSE) 5.11.0. DRAFT - held from the public site until approved."; fi
+          gh release upload omniverse-v5.11.0 $R CORTEX-Setup-5.11.0.exe ./*.AppImage ./*.deb ./*.sha256
+          gh release view omniverse-v5.11.0 $R
