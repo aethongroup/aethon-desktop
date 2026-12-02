@@ -1,0 +1,8 @@
+app url: app://forge/index.html
+title bar: {"t":"FORGEby AETHON","btn":["mn","mx","x"],"h":35,"w":1024}
+window before: 1024x686
+after maximize: 1024x684
+after restore: 1024x686
+device rows: notifications:on camera:on microphone:on location:on clipboard:auto storage:on allfiles:app contacts:app notifaccess:app overlay:app battery:app usage:app home:app
+desktop shows App only for phone-only rows: true
+APPTEST-OFFLINE PASS
