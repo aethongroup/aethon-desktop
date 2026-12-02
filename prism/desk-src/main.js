@@ -63,7 +63,7 @@ function createWindow(){
     win.webContents.executeJavaScript(
       "(function(){try{if(localStorage.getItem('prism-lang'))return 'kept';var c=" + JSON.stringify(wizardLang) +
       ";if(typeof WL!=='undefined'&&WL.indexOf(c)<0)return 'unsupported';if(typeof setLang==='function'){setLang(c);return 'set';}localStorage.setItem('prism-lang',c);return 'stored';}catch(e){return 'err';}})()"
-    ).catch(() => {});
+    ).then(r => console.log('setup-language:', r)).catch(() => {});
   });
   return win;
 }
