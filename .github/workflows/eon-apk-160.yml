@@ -216,15 +216,8 @@ jobs:
             grep webview ev/unix-sockets.txt > ev/webview-sockets.txt || true
             cat ev/webview-sockets.txt
             adb shell ps -A | tr -d '\r' > ev/ps.txt
-            PIDP=''
-            while read -r a b rest; do case "$rest" in *" com.aethon.eon") PIDP=$b;; esac; done < ev/ps.txt
-            echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt
-            grep aethon ev/ps.txt || true
-            [ -n "$PIDP" ]
-            PUB=$(grep -c "devtools_remote_${PIDP}$" ev/webview-sockets.txt || true)
-            BASE=$(grep -c 'devtools_remote' ev/baseline-old-sockets.txt || true)
-            echo "publish-app-sockets=$PUB baseline-old-app-sockets=$BASE ro.debuggable=$(cat ev/ro-debuggable.txt)" | tee ev/debug-verdict.txt
-            [ "$PUB" = "$BASE" ]
+            PIDP=''; while read -r a b rest; do case "$rest" in *" com.aethon.eon") PIDP=$b;; esac; done < ev/ps.txt; echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt; grep aethon ev/ps.txt || true; [ -n "$PIDP" ]
+            PIDP=$(grep ' com.aethon.eon$' ev/ps.txt | head -1 | tr -s ' ' | cut -d' ' -f2); PUB=$(grep -c "devtools_remote_${PIDP}$" ev/webview-sockets.txt || true); BASE=$(grep -c 'devtools_remote' ev/baseline-old-sockets.txt || true); echo "publish-app-sockets=$PUB baseline-old-app-sockets=$BASE ro.debuggable=$(cat ev/ro-debuggable.txt)" | tee ev/debug-verdict.txt; [ "$PUB" = "$BASE" ]
             echo GATAPASS > ev/RESULT.txt
       - uses: actions/upload-artifact@v4
         if: always()
