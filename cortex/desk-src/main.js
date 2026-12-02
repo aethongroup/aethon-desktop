@@ -1,5 +1,9 @@
 const {app, BaseWindow, WebContentsView, Menu, protocol, net, shell, ipcMain, session, systemPreferences} = require('electron');
 const path = require('path');
+const fs = require('fs');
+// Upgrading from OMNIVERSE 5.x: keep the existing user data (sign-in, settings, library).
+const _oldData = path.join(app.getPath('appData'), 'OMNIVERSE');
+app.setPath('userData', fs.existsSync(_oldData) ? _oldData : path.join(app.getPath('appData'), 'CORTEX'));
 const {pathToFileURL} = require('url');
 protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true}}]);
 const ROOT = path.join(__dirname, 'app');
