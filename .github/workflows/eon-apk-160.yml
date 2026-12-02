@@ -189,9 +189,17 @@ jobs:
             python3 ui.py has "GateKeeper" > ev/persist.txt 2>&1
             cat ev/persist.txt
             adb exec-out screencap -p > ev/7-publish-build-entity-kept.png
-            adb shell cat /proc/net/unix | grep -c webview_devtools > ev/dbgcount.txt || echo 0 > ev/dbgcount.txt
-            cat ev/dbgcount.txt
-            [ "$(cat ev/dbgcount.txt)" = "0" ]
+            adb shell cat /proc/net/unix > ev/unix-sockets.txt
+            grep webview ev/unix-sockets.txt > ev/webview-sockets.txt || true
+            cat ev/webview-sockets.txt
+            PIDP=$(adb shell pidof com.aethon.eon | tr -d '\r ')
+            echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt
+            [ -n "$PIDP" ]
+            [ "$(grep -c "devtools_remote_${PIDP}" ev/webview-sockets.txt || true)" = "0" ]
+            adb forward --remove-all
+            adb forward tcp:9223 localabstract:webview_devtools_remote_${PIDP}
+            sleep 1
+            if curl -s --max-time 5 http://127.0.0.1:9223/json > ev/publish-cdp.json 2> ev/publish-cdp-err.txt; then echo 'CDP OPEN ON PUBLISH BUILD' | tee ev/publish-cdp.txt; exit 1; else echo 'CDP refused on publish build' | tee ev/publish-cdp.txt; fi
             echo GATAPASS > ev/RESULT.txt
       - uses: actions/upload-artifact@v4
         if: always()
