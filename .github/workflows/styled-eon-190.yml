@@ -112,12 +112,12 @@ jobs:
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
           Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
-      - name: Update over the previous version (1.9.0 then 1.9.0, same folder)
+      - name: Update over the previous version (1.7.0 then 1.9.0, same folder)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\EON-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/eon-desktop-v1.9.0/EON-Setup.exe" -OutFile $old
+          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/eon-desktop-v1.7.0/EON-Setup.exe" -OutFile $old
           $dir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""
           $env:AETHON_SETUP_AUTO = "en"

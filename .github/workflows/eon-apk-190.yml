@@ -14,7 +14,7 @@ jobs:
       - name: APKs and helpers
         run: |
           ls -l eon190/EON-Android-1.9.0-gate.apk eon190/EON-Android-1.9.0.apk
-          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.9.0/EON-Android-1.9.0.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.7.0/EON-Android-1.7.0.apk' -o old.apk
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET
