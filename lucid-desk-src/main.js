@@ -19,6 +19,14 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
+  win.webContents.once('did-finish-load', () => {
+    try {
+      let c = require('fs').readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim();
+      if (!/^[a-zA-Z-]{2,8}$/.test(c)) return;
+      win.webContents.executeJavaScript('(function(c){try{if(localStorage.getItem("lucid.v1"))return false;var o={};if(/^ar/i.test(c))o.lang="ar";var L=window.LUCID_LANGS||[];for(var i=0;i<L.length;i++){if(L[i][0].toLowerCase()===c.toLowerCase()||L[i][0].split("-")[0].toLowerCase()===c.split("-")[0].toLowerCase()){o.reply=L[i][0];break;}}if(!o.lang&&!o.reply)return false;localStorage.setItem("lucid.v1",JSON.stringify(o));return true}catch(e){return false}})' + '(' + JSON.stringify(c) + ')').then(ch => { if (ch) win.webContents.reload(); }).catch(() => {});
+    } catch (e) {}
+  });
   win.once('ready-to-show', () => win.show());
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('LUCID'); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
