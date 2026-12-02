@@ -215,6 +215,7 @@ jobs:
             // online: build, publish, open
             await A.ev('(function(){var t=document.getElementById("cxin");t.value="A todo app called GateTodo";document.getElementById("cxsend").click();return 1})()');
             await sleep(30000);await A.shot('o1-built');
+            console.log('probe: '+await A.ev('fetch("https://forge-publish.aethongroup.workers.dev/publish",{method:"POST",headers:{"content-type":"application/json"},body:"{}"}).then(function(r){return "status "+r.status+" acao="+r.headers.get("access-control-allow-origin")}).catch(function(e){return "ERR "+e})'));
             await A.ev('(function(){var t=document.getElementById("cxin");t.value="publish";document.getElementById("cxsend").click();return 1})()');
             await sleep(30000);await A.shot('o2-publish');
             const url=await A.ev('(function(){var u="";var ins=document.querySelectorAll("input");for(var i=0;i<ins.length;i++){if(/^https:\\/\\//.test(ins[i].value)&&/publish/i.test(ins[i].value))u=ins[i].value}return u})()');
