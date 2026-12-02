@@ -120,11 +120,13 @@ jobs:
             grep -qE 'apps:[0-9]+' ev/apps.json
             python3 cdp.py "(()=>{const rows=[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/permission|microphone/i.test(e.textContent||''));return 'rows:'+rows.length})()" > ev/permrows.json
             cat ev/permrows.json
-            python3 cdp.py "(async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());return 'MIC-ASKED'}catch(e){return 'MIC-ERR '+e.name}})()" > ev/mic1.json
+            python3 cdp.py "window.__mic=null;navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());window.__mic='MIC-GRANTED'}).catch(e=>window.__mic='MIC-ERR '+e.name);'MIC-ASKED'" > ev/mic1.json
             sleep 2
             adb exec-out screencap -p > ev/4-mic-os-prompt.png
             python3 ui.py tap "While using the app"
-            sleep 3
+            for i in $(seq 1 15); do R=$(python3 cdp.py "window.__mic||'PENDING'"); echo "$R"; [ "$R" != "PENDING" ] && break; sleep 2; done
+            echo "$R" > ev/mic1.json
+            grep -q 'MIC-GRANTED' ev/mic1.json
             python3 cdp.py "navigator.permissions?navigator.permissions.query({name:'microphone'}).then(r=>'mic-state:'+r.state):'na'" > ev/mic2.json || true
             cat ev/mic1.json ev/mic2.json
             adb shell dumpsys package com.aethon.omniverse | grep -A2 'RECORD_AUDIO' > ev/micperm.txt
