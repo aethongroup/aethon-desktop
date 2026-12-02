@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
   static final String HOST = "appassets.androidplatform.net";
   static final String HOME = "https://" + HOST + "/index.html";
   static final String BACKEND = "https://aethonforge.pages.dev";
-  static final boolean DBG = false; // build.sh flips to true only for the gate APK
+  static final boolean DBG = true; // build.sh flips to true only for the gate APK
   static final int PICK = 7;
   static final int PERMREQ = 21;
   WebView web;
@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
     + "return new Promise(function(res){ForgeNative.request('notifications');var n=0;var t=setInterval(function(){"
     + "var st=ForgeNative.state('notifications');if(st==='on'){clearInterval(t);res('granted')}else if(st==='blocked'||++n>40){clearInterval(t);res(st==='blocked'?'denied':'default')}},300)})};"
     + "try{Object.defineProperty(Notification,'permission',{get:function(){var st=ForgeNative.state('notifications');return st==='on'?'granted':st==='blocked'?'denied':'default'}})}catch(e){}}"
-    + "})();";
+    + "}})();";
 
   void openExternal(Uri u) {
     try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { }
