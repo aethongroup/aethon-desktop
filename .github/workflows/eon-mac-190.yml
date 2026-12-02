@@ -20,7 +20,7 @@ jobs:
           cp -r eon-mac-src work
           cd work
           npm install
-          node -e "const f='package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.homepage='https://github.com/aethongroup/aethon-desktop';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.9.0';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'AETHON Technology Group',email:'aethontechgroup@gmail.com'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never
           ls -l dist
           shasum -a 256 dist/*.dmg | tee ../EON-macOS.sha256
