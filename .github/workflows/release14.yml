@@ -1,0 +1,146 @@
+name: Build desktop apps
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release14.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all apps
+        run: |
+          set -e
+          V=37.10.3
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=1hunQvNA7JrJVTm5yLRBhXHbbRLa89L80' -o src.tgz
+          tar -xzf src.tgz -C work
+          cp work/Sentrix-Android.apk out/Sentrix-Android.apk
+          for p in win32-x64 darwin-x64 darwin-arm64 linux-x64; do
+            curl -sL -o el-$p.zip https://github.com/electron/electron/releases/download/v$V/electron-v$V-$p.zip
+          done
+          for n in sentrix aethon; do
+            if [ $n = sentrix ]; then T=Sentrix; else T=AETHON; fi
+            # Windows
+            d=$T-Windows; rm -rf $d; mkdir $d; unzip -q el-win32-x64.zip -d $d
+            mv $d/electron.exe $d/$T.exe; rm -f $d/resources/default_app.asar
+            mkdir -p $d/resources/app; cp -r work/$n/. $d/resources/app/
+            printf '%s for Windows (unsigned, portable)\n1. Unzip the whole folder.\n2. Double-click %s.exe.\nWindows SmartScreen may warn: More info, then Run anyway.\n' $T $T > $d/README.txt
+            zip -qry -1 out/$T-Windows.zip $d; rm -rf $d
+            # macOS
+            for arch in x64 arm64; do
+              d=mac; rm -rf $d; mkdir $d; unzip -q el-darwin-$arch.zip -d $d
+              mv $d/Electron.app "$d/$T.app"
+              python3 - "$d/$T.app/Contents/Info.plist" $T <<'PY'
+          import plistlib,sys
+          f,t=sys.argv[1:3]; p=plistlib.load(open(f,'rb')); p['CFBundleName']=t; p['CFBundleDisplayName']=t; p['CFBundleIdentifier']='group.aethon.'+t.lower(); plistlib.dump(p,open(f,'wb'))
+          PY
+              cp work/$n/icon.icns "$d/$T.app/Contents/Resources/electron.icns"
+              rm -f "$d/$T.app/Contents/Resources/default_app.asar"; mkdir -p "$d/$T.app/Contents/Resources/app"; cp -r work/$n/. "$d/$T.app/Contents/Resources/app/"
+              printf '%s for macOS %s (unsigned)\n1. Unzip, drag %s.app to Applications.\n2. First open: right-click the app, Open, Open. If macOS says it is damaged, run in Terminal: xattr -cr /Applications/%s.app\n' $T $arch $T $T > $d/README.txt
+              (cd $d && zip -qry -1 ../out/$T-macOS-$arch.zip .); rm -rf $d
+            done
+            # Linux
+            d=$T-Linux; rm -rf $d; mkdir $d; unzip -q el-linux-x64.zip -d $d
+            mv $d/electron $d/$T.bin; rm -f $d/resources/default_app.asar
+            mkdir -p $d/resources/app; cp -r work/$n/. $d/resources/app/
+            printf '#!/bin/sh\ncd "$(dirname "$(readlink -f "$0")")"\nexec ./%s.bin "$@"\n' $T > $d/$T; chmod +x $d/$T $d/$T.bin
+            printf '%s for Linux x64 (unsigned)\ntar -xzf %s-Linux-x64.tar.gz && cd %s-Linux && ./%s\nIf the window does not open on some distros: ./%s --no-sandbox\n' $T $T $T $T $T > $d/README.txt
+            tar -czf out/$T-Linux-x64.tar.gz $d; rm -rf $d
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/*
+          compression-level: 0
+  winicon:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - name: Put the app icon into the Windows exe files
+        shell: bash
+        run: |
+          set -e
+          npm install rcedit@4 --no-save
+          mkdir w
+          for T in Sentrix AETHON; do
+            7z x -y -ow out/$T-Windows.zip > /dev/null
+            node -e "const r=require('rcedit');(r.rcedit||r.default||r)('w/$T-Windows/$T.exe',{icon:'w/$T-Windows/resources/app/icon.ico','version-string':{ProductName:'$T',FileDescription:'$T'}}).then(()=>console.log('icon ok $T'))"
+            rm out/$T-Windows.zip
+            (cd w && 7z a -tzip -mx=1 ../out/$T-Windows.zip $T-Windows > /dev/null)
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win
+          path: out/*-Windows.zip
+          compression-level: 0
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            flag: --win
+            name: win
+          - os: macos-latest
+            flag: --mac
+            name: mac
+          - os: ubuntu-latest
+            flag: --linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build installers
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=1hunQvNA7JrJVTm5yLRBhXHbbRLa89L80' -o src.tgz
+          tar -xzf src.tgz -C work
+          for n in sentrix aethon; do
+            (cd work/$n && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+            cp work/$n/dist/*.exe work/$n/dist/*.dmg work/$n/dist/*.AppImage work/$n/dist/*.deb out/ 2>/dev/null || true
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inst-${{ matrix.name }}
+          path: out/*
+          compression-level: 0
+  publish:
+    needs: [winicon, installers]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: win
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: inst-*
+          merge-multiple: true
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          gh release create v1.8.5 out/* --repo ${{ github.repository }} --title "Desktop apps v1.8.5" --notes "Real installers: Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb, for Sentrix and AETHON. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time. The portable zip and tar.gz files are still included."

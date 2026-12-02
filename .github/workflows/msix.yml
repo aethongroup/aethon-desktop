@@ -1,0 +1,53 @@
+name: Build Microsoft Store packages (MSIX)
+on:
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: 'Package/Identity/Name from Partner Center (Product identity)'
+        default: 'AethonGroup.PLACEHOLDER'
+      publisher:
+        description: 'Package/Identity/Publisher from Partner Center, like CN=XXXXXXXX-XXXX-...'
+        default: 'CN=00000000-0000-0000-0000-000000000000'
+      publisher_display_name:
+        description: 'Package/Properties/PublisherDisplayName from Partner Center'
+        default: 'AETHON Group'
+      tag:
+        description: 'Release tag to attach the files to'
+        default: 'msix-test'
+permissions:
+  contents: write
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build appx for both apps
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=1hunQvNA7JrJVTm5yLRBhXHbbRLa89L80' -o src.tgz
+          tar -xzf src.tgz -C work
+          for n in sentrix aethon; do
+            if [ $n = sentrix ]; then SUF=Sentrix; DN=Sentrix; else SUF=AETHON; DN=AETHON; fi
+            (cd work/$n && npx --yes electron-builder@25.1.8 --win appx --publish never \
+              -c.appx.identityName="${{ inputs.identity_name }}.$SUF" \
+              -c.appx.publisher="${{ inputs.publisher }}" \
+              -c.appx.publisherDisplayName="${{ inputs.publisher_display_name }}" \
+              -c.appx.applicationId=$SUF -c.appx.displayName=$DN -c.appx.languages=en-US)
+            cp work/$n/dist/*.appx out/ || true
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix
+          path: out/*.appx
+          compression-level: 0
+      - name: Attach to a release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" out/*.appx --repo ${{ github.repository }} --title "Store packages ${{ inputs.tag }}" --notes "MSIX/appx packages for Microsoft Store submission." --prerelease || gh release upload "${{ inputs.tag }}" out/*.appx --clobber --repo ${{ github.repository }}
