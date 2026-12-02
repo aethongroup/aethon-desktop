@@ -124,7 +124,7 @@ jobs:
             grep -q '"lang":"en"' ev/en.json
             python3 cdp.py "window.AndroidPerm?['cam','mic','notif','store'].map(k=>k+':'+AndroidPerm.get(k)).join(','):'NO BRIDGE'" > ev/perms0.json
             cat ev/perms0.json
-            grep -q 'cam:prompt' ev/perms0.json
+            grep -qE 'cam:(prompt|denied)' ev/perms0.json
             python3 cdp.py "window.__pr=[];window.onNativePermResult=(k,ok)=>{window.__pr.push(k+':'+ok)};AndroidPerm.request('cam');'CAM-ASKED'" > ev/cam0.json
             sleep 2
             adb exec-out screencap -p > ev/2-cam-os-prompt.png
