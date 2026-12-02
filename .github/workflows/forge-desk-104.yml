@@ -148,7 +148,8 @@ jobs:
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
           if ($newVer -eq $oldVer) { throw "app was not updated: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
-          if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }      - name: Write the FORGE app test
+          if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }
+      - name: Write the FORGE app test
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\app | Out-Null
