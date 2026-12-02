@@ -57,6 +57,13 @@ ipcMain.on('forge:bar', (e, what) => {
 });
 app.whenReady().then(() => {
   // Publish server answers other origins only; let the app's own origin call it (Publish / Unpublish).
+  session.defaultSession.webRequest.onBeforeSendHeaders({urls: ['https://*/*']}, (d, cb) => {
+    let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}
+    const h = d.requestHeaders || {};
+    // The publish server only accepts browser origins; the desktop app presents Forge's own site origin.
+    if (/^\/(publish|unpublish|site)(\/|$)/.test(p) && h['Origin'] === 'app://forge') h['Origin'] = 'https://aethonforge.pages.dev';
+    cb({requestHeaders: h});
+  });
   session.defaultSession.webRequest.onHeadersReceived({urls: ['https://*/*']}, (d, cb) => {
     let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}
     const h = d.responseHeaders || {};
