@@ -13,6 +13,8 @@ shot(){ adb exec-out screencap -p > $OUT/$1.png; }
 cdp(){ python3 $G/cdp.py "$1"; }
 uitap(){ python3 $G/ui.py tap "$@"; }
 uihas(){ python3 $G/ui.py has "$@"; }
+osdialog(){ for i in 1 2 3 4 5 6; do adb shell dumpsys window | tr -d "\r" | grep mCurrentFocus | grep -q permissioncontroller && return 0; sleep 1.5; done; return 1; }
+denytap(){ uitap id permission_deny_and_dont_ask_again_button 2 || uitap id permission_deny_button 6; }
 alive(){ adb shell ps -A | tr -d '\r' | grep -q " $PKG\$"; }
 launch(){ for i in 1 2 3 4; do adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 12; alive && return 0; echo "launch retry $i"; done; return 1; }
 relaunch(){ adb shell am force-stop $PKG; launch; }
@@ -54,14 +56,14 @@ ALLOWID(){ case $1 in camera|microphone|location) echo permission_allow_foregrou
 for k in notifications camera location contacts; do
   S=$(st $k); chk "$k starts OFF (can ask)" "[ \"$S\" = off ]"
   clickrow $k; sleep 2
-  chk "$k: real OS permission dialog appears" "uihas id permission_deny_button 8"
+  chk "$k: real OS permission dialog appears" "osdialog"
   [ $k = camera ] && shot 02-camera-os-dialog
-  uitap id permission_deny_button; sleep 2
+  denytap; sleep 2
   relaunch
   S=$(st $k); chk "$k after deny: re-askable (OFF/Blocked row, not ON)" "[ \"$S\" = off ] || [ \"$S\" = blocked ]"
   if [ "$S" = off ]; then
     clickrow $k; sleep 2
-    chk "$k: dialog shows again after deny" "uihas id permission_deny_button 8"
+    chk "$k: dialog shows again after deny" "osdialog"
     uitap id $(ALLOWID $k); sleep 2
   else
     adb shell pm grant $PKG $(case $k in notifications) echo android.permission.POST_NOTIFICATIONS;; camera) echo android.permission.CAMERA;; location) echo android.permission.ACCESS_FINE_LOCATION;; contacts) echo android.permission.READ_CONTACTS;; esac); echo "$k blocked->granted via settings" >> $OUT/notes.txt
@@ -71,8 +73,8 @@ for k in notifications camera location contacts; do
 done
 
 echo '== 4b. microphone: deny twice -> Blocked -> Open settings -> real app settings screen'
-clickrow microphone; sleep 2; uitap id permission_deny_button; sleep 2; relaunch
-clickrow microphone; sleep 2; uitap id permission_deny_button; sleep 2; relaunch
+clickrow microphone; sleep 2; denytap; sleep 2; relaunch
+clickrow microphone; sleep 2; denytap; sleep 2; relaunch
 S=$(st microphone); chk "microphone after 2 denials: Blocked" "[ \"$S\" = blocked ]"
 cdp "(function(){var bs=document.querySelectorAll('.drow[data-k=microphone] button');for(var i=0;i<bs.length;i++)if(/open settings|فتح/i.test(bs[i].textContent)){bs[i].click();return 'opened'}return 'NOOPEN'})()" | tee $OUT/mic-open.txt
 sleep 3; shot 03-mic-app-settings; focus | tee $OUT/mic-focus.txt
@@ -97,7 +99,7 @@ sp allfiles "All files" "adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 sp battery "Battery optimisation" "adb shell dumpsys deviceidle whitelist +$PKG"
 sp notifaccess "Notification access" "adb shell cmd notification allow_listener $PKG/dev.aethongroup.forge.NlsService"
 # default home app: the real role dialog/screen must open (not granted here: would replace the emulator launcher)
-clickrow home; sleep 4; focus > $OUT/focus-home.txt; shot s-home
+clickrow home; for i in 1 2 3 4 5 6; do sleep 2; focus > $OUT/focus-home.txt; grep -qiE 'role|settings|permissioncontroller' $OUT/focus-home.txt && break; done; shot s-home
 chk "Default home app: Allow opens the real Android home-app chooser" "grep -qiE 'role|settings|permissioncontroller|home' $OUT/focus-home.txt"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 
@@ -116,7 +118,7 @@ sleep 20
 cdp "(function(){var t=document.getElementById('cxin');t.value='publish';document.getElementById('cxsend').click();return 'sent-publish'})()" | tee $OUT/pub1.txt
 sleep 25
 shot 05-publish-result
-cdp "(function(){var d=document.getElementById('pubdlg')||document.body;var t=d.innerText||'';var m=t.match(/https:\\/\\/[^\\s]+/);return JSON.stringify({live:/live/i.test(t),url:m?m[0]:'',err:/could not/i.test(t)})})()" | tee $OUT/publish.json
+cdp "(function(){var t=document.body.innerText||'';var u='';var ins=document.querySelectorAll('input');for(var i=0;i<ins.length;i++){if(/^https:\\/\\//.test(ins[i].value)&&/publish/i.test(ins[i].value)){u=ins[i].value}}return JSON.stringify({live:/live/i.test(t),url:u,err:/could not publish/i.test(t)})})()" | tee $OUT/publish.json
 chk "Publish works from the Android shell (internet reached, link returned)" "grep -q '\"live\":true' $OUT/publish.json && ! grep -q '\"url\":\"\"' $OUT/publish.json"
 cdp "(function(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(/^open$|^افتح$/i.test(bs[i].textContent.trim())){bs[i].click();return 'open-clicked'}}return 'NOOPEN'})()" | tee $OUT/pub-open.txt
 sleep 6; shot 06-after-open; focus | tee $OUT/open-focus.txt

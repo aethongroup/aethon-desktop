@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
     + "navigator.permissions.query=function(d){var n=d&&d.name;"
     + "for(var k in K2P){if(K2P[k]===n||(n==='geolocation'&&k==='location')){var st=ForgeNative.state(k);"
     + "return Promise.resolve({state:st==='on'?'granted':st==='blocked'?'denied':'prompt',onchange:null,addEventListener:function(){},removeEventListener:function(){}})}}"
-    + "return oq(d).catch(function(){return {state:'prompt',onchange:null,addEventListener:function(){},removeEventListener:function(){}})};}"
+    + "return oq(d).catch(function(){return {state:'prompt',onchange:null,addEventListener:function(){},removeEventListener:function(){}}})};}"
     + "if(window.Notification){Notification.requestPermission=function(){"
     + "return new Promise(function(res){ForgeNative.request('notifications');var n=0;var t=setInterval(function(){"
     + "var st=ForgeNative.state('notifications');if(st==='on'){clearInterval(t);res('granted')}else if(st==='blocked'||++n>40){clearInterval(t);res(st==='blocked'?'denied':'default')}},300)})};"
@@ -338,10 +338,10 @@ public class MainActivity extends Activity {
       @Override public boolean onCreateWindow(WebView v, boolean isDialog, boolean isUserGesture, Message resultMsg) {
         final WebView t = new WebView(MainActivity.this);
         t.setWebViewClient(new WebViewClient() {
-          @Override public void onPageStarted(WebView vv, String url, android.graphics.Bitmap f) {
-            openExternal(Uri.parse(url));
-            vv.stopLoading();
-          }
+          boolean done = false;
+          void go(String url) { if (done || url == null || !url.startsWith("http")) return; done = true; openExternal(Uri.parse(url)); }
+          @Override public boolean shouldOverrideUrlLoading(WebView vv, WebResourceRequest r) { go(r.getUrl().toString()); return true; }
+          @Override public void onPageStarted(WebView vv, String url, android.graphics.Bitmap f) { go(url); vv.stopLoading(); }
         });
         WebView.WebViewTransport tr = (WebView.WebViewTransport) resultMsg.obj;
         tr.setWebView(t);
