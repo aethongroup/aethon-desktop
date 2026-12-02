@@ -52,10 +52,26 @@ jobs:
               time.sleep(3)
           if not pid:
               print('NO-PROCESS com.aethon.lucid'); sys.exit(1)
-          subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
-          tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
-          page=[t for t in tabs if t.get('type')=='page'][0]
-          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
+          page=None
+          for attempt in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]
+                  break
+              except Exception as e:
+                  print('cdp connect retry',attempt,str(e)[:80]); time.sleep(4)
+          if page is None:
+              print('NO-CDP-PAGE'); sys.exit(1)
+          ws=None
+          for attempt in range(6):
+              try:
+                  ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
+                  break
+              except Exception as e:
+                  print('ws retry',attempt,str(e)[:80]); time.sleep(4)
+          if ws is None:
+              print('NO-WS'); sys.exit(1)
           js=sys.argv[1]
           ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
           while True:
