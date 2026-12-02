@@ -270,7 +270,7 @@ jobs:
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           const fail=m=>{console.log('FAIL: '+m);process.exit(1);};
           setTimeout(()=>{console.log('FAIL: global watchdog');process.exit(1);},300000);
-          const P=9333;
+          const P=9334;
           const sh=c=>{try{return cp.execSync(c,{stdio:['ignore','pipe','pipe']}).toString().trim();}catch(e){return '';}};
           const R={};const ok=(k,v)=>{R[k]=v;console.log('CHECK '+k+': '+(typeof v==='string'?v:JSON.stringify(v)));};
           const pages=async()=>JSON.parse(await get('http://127.0.0.1:'+P+'/json')).filter(x=>x.type==='page');
@@ -335,7 +335,8 @@ jobs:
           EXE=$(ls /usr/bin/CORTEX /usr/bin/omniverse-desktop 2>/dev/null | head -1); [ -z "$EXE" ] && EXE=$(find /opt -maxdepth 2 -type f \( -iname '*cortex*' -o -iname '*omniverse*' \) | head -1)
           echo "exe: $EXE"
           export AETHON_NOGPU=1
-          ("$EXE" --remote-debugging-port=9333 --no-sandbox > evidence-linux/app.out 2>&1 &)
+          pkill -f omniverse || true; sleep 3
+          ("$EXE" --remote-debugging-port=9334 --no-sandbox > evidence-linux/app.out 2>&1 &)
           node uitest.js
           code=$?
           tail -25 evidence-linux/app.out || true
