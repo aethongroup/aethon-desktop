@@ -192,10 +192,12 @@ jobs:
             adb shell cat /proc/net/unix > ev/unix-sockets.txt
             grep webview ev/unix-sockets.txt > ev/webview-sockets.txt || true
             cat ev/webview-sockets.txt
-            PIDP=$(adb shell pidof com.aethon.eon | tr -d '\r ')
+            adb shell ps -A > ev/ps.txt
+            PIDP=$(awk '$NF=="com.aethon.eon"{print $2}' ev/ps.txt | head -1 | tr -d '\r ')
             echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt
+            grep aethon ev/ps.txt || true
             [ -n "$PIDP" ]
-            [ "$(grep -c "devtools_remote_${PIDP}" ev/webview-sockets.txt || true)" = "0" ]
+            [ "$(grep -c "devtools_remote_${PIDP}$" ev/webview-sockets.txt || true)" = "0" ]
             adb forward --remove-all
             adb forward tcp:9223 localabstract:webview_devtools_remote_${PIDP}
             sleep 1
