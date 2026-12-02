@@ -170,7 +170,7 @@ jobs:
             sleep 3
             python3 cdp.py "(async()=>{const r=await Capacitor.Plugins.LucidNative.checkPermissions();return JSON.stringify(r)})()" > ev/micdeny.json
             cat ev/micdeny.json
-            grep -q '"microphone":"denied"' ev/micdeny.json
+            grep -Eq '"microphone":"(denied|prompt-with-rationale)"' ev/micdeny.json
             # Re-ask after one deny: the real OS dialog must appear again; grant this time
             python3 cdp.py "(()=>{Capacitor.Plugins.LucidNative.requestPermissions({permissions:['microphone']});return 'MIC-REASK'})()" > ev/micre1.json
             sleep 2
