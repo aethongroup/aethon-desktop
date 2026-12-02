@@ -41,8 +41,14 @@ jobs:
           print('MISSING',sys.argv[1:]); sys.exit(1)
           PYEOF
           cat > cdp.py <<'PYEOF'
-          import json,subprocess,sys,urllib.request,websocket
-          pid=subprocess.run(['adb','shell','pidof','dev.aethongroup.prism'],capture_output=True,text=True).stdout.split()[0]
+          import json,subprocess,sys,time,urllib.request,websocket
+          pid=''
+          for _ in range(40):
+              pr=subprocess.run(['adb','shell','pidof','dev.aethongroup.prism'],capture_output=True,text=True).stdout.split()
+              if pr: pid=pr[0]; break
+              time.sleep(3)
+          if not pid:
+              print('NO-PROCESS dev.aethongroup.prism'); sys.exit(1)
           subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
           tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
           page=[t for t in tabs if t.get('type')=='page'][0]
@@ -101,7 +107,7 @@ jobs:
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
             sleep 25
             adb exec-out screencap -p > ev/1-launch-offline.png
-            python3 cdp.py "JSON.stringify({title:document.title,wl:(typeof WL!=='undefined'&&WL.length)||0,setLang:(typeof setLang),body:document.body.innerText.slice(0,140)})" > ev/home.json
+            python3 cdp.py "JSON.stringify({title:document.title,wl:(typeof WL!=='undefined'&&WL.length)||0,setLang:(typeof setLang),body:document.body.innerText.slice(0,140)})" > ev/home.json || (adb logcat -d > ev/home-fail-logcat.txt 2>&1; adb exec-out screencap -p > ev/home-fail.png; exit 1)
             cat ev/home.json
             grep -q 'PRISM' ev/home.json
             grep -q '"setLang":"function"' ev/home.json
