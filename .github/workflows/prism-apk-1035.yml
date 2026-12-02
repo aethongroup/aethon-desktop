@@ -101,10 +101,21 @@ jobs:
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
             sleep 25
             adb exec-out screencap -p > ev/1-launch-offline.png
-            python3 cdp.py "JSON.stringify({title:document.title,body:document.body.innerText.slice(0,140),i18n:[...document.scripts].some(s=>s.src.includes('i18n/'))})" > ev/home.json
+            python3 cdp.py "JSON.stringify({title:document.title,wl:(typeof WL!=='undefined'&&WL.length)||0,setLang:(typeof setLang),body:document.body.innerText.slice(0,140)})" > ev/home.json
             cat ev/home.json
             grep -q 'PRISM' ev/home.json
-            grep -q '"i18n":true' ev/home.json
+            grep -q '"setLang":"function"' ev/home.json
+            python3 -c "import json;d=json.load(open('ev/home.json'));assert d['wl']>=90,d['wl'];print('language whitelist:',d['wl'])"
+            python3 cdp.py "(async()=>{await setLang('ar');return JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,stored:localStorage.getItem('prism-lang'),arabic:/[\u0600-\u06FF]/.test(document.body.innerText)})})()" > ev/ar.json
+            cat ev/ar.json
+            grep -q '"lang":"ar"' ev/ar.json
+            grep -q '"dir":"rtl"' ev/ar.json
+            grep -q '"stored":"ar"' ev/ar.json
+            grep -q '"arabic":true' ev/ar.json
+            adb exec-out screencap -p > ev/1b-arabic-rtl.png
+            python3 cdp.py "(async()=>{await setLang('en');return JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir})})()" > ev/en.json
+            cat ev/en.json
+            grep -q '"lang":"en"' ev/en.json
             python3 cdp.py "window.AndroidPerm?['cam','mic','notif','store'].map(k=>k+':'+AndroidPerm.get(k)).join(','):'NO BRIDGE'" > ev/perms0.json
             cat ev/perms0.json
             grep -q 'cam:prompt' ev/perms0.json
