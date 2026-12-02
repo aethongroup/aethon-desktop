@@ -1,6 +1,6 @@
 // CORTEX service worker. Cache name is stamped per build so a new deploy
 // replaces old caches and updates always reach the device.
-const CACHE = 'omniverse-202612020029';
+const CACHE = 'omniverse-202612020305';
 const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/aethon-splash.js', '/icon-splash.png', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png'];
 
 self.addEventListener('install', (e) => {
