@@ -29,7 +29,7 @@ jobs:
         run: |
           set -e
           cd work/dist
-          APP=$(ls -d mac*/FORGE.app | head -1); echo "app: $APP"
+          APP=$(ls -d mac/FORGE.app | head -1); echo "app: $APP"
           ( "$APP/Contents/MacOS/FORGE" --remote-debugging-port=9333 --no-sandbox > ../../app.log 2>&1 & )
           for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'app://forge' ../../targets.json && break; sleep 2; done
           cat ../../targets.json | head -c 600
