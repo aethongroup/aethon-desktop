@@ -213,7 +213,8 @@ jobs:
             adb shell getprop ro.debuggable | tr -d '\r' > ev/ro-debuggable.txt
             cat ev/ro-debuggable.txt
             adb shell ps -A | tr -d '\r' > ev/ps.txt
-            PIDP=$(awk '$NF=="com.aethon.lucid"{print $2}' ev/ps.txt | head -1)
+            PIDP=''
+            while read -r a b rest; do case "$rest" in *" com.aethon.lucid") PIDP=$b;; esac; done < ev/ps.txt
             echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt
             grep aethon ev/ps.txt || true
             [ -n "$PIDP" ]
