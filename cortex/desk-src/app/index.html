@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lWLNCVUC2/z6sW2InYdXLGbgbaU20IJXPtOKS/uPdFo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data:; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04100b">
+<title>CORTEX</title>
+<meta name="description" content="CORTEX — an integrated digital environment: OMNI OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="preload" as="image" href="/icon-splash.png?v=42">
+<style>
+html,body{margin:0;background:#04100b}
+</style>
+<link rel="stylesheet" href="/app.css?v=511">
+</head>
+<body>
+<script src="/aethon-splash.js?v=31"></script>
+<script src="/aethon-auth.js?v=5" defer></script>
+<script>(function(){var t='';try{t=JSON.parse(localStorage.getItem('omni.theme')||'""')}catch(e){}var L={frost:'#e9eef8',lavender:'#f1edff',arctic:'#e8f4ff'};var bg=L[t];var EM=!t||t==='emerald';if(window.AethonSplash)AethonSplash.play({speed:(/; wv\)/.test(navigator.userAgent)||matchMedia('(display-mode: standalone)').matches)?2:1,icon:'/icon-splash.png?v=42',bg:bg||(EM?'#04100b':'#070b16'),glow:bg?'rgba(91,140,255,.35)':(EM?'rgba(16,185,129,.5)':'rgba(91,140,255,.55)'),ring:EM?'rgba(245,197,66,.7)':undefined})})()</script>
+<div id="root" hidden>
+  <div id="topbar">
+    <button id="tb-home" class="tb-btn" title="OMNI HOME">◮</button>
+    <div id="tb-title">CORTEX</div>
+    <div id="tb-clock"></div>
+    <span id="tb-offline" class="badge local" hidden>OFFLINE</span>
+    <button id="tb-notif" class="tb-btn" title="Notifications">🔔<i id="notif-dot" hidden></i></button>
+    <button id="tb-apps" class="tb-btn" title="All apps">⊞</button>
+    <button id="tb-switch" class="tb-btn" title="Open apps">▢</button>
+    <button id="tb-full" class="tb-btn" title="Fullscreen">⛶</button>
+    <button id="tb-lang" class="tb-btn" title="Language"><b class="lang-glyph">A<small>文</small></b></button>
+  </div>
+  <div id="screen"></div>
+  <div id="taskbar" hidden></div>
+  <div id="lang-modal" hidden></div>
+  <div id="notif-panel" hidden></div>
+</div>
+<script src="/app.js?v=511" defer></script>
+</body>
+</html>

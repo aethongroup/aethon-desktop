@@ -1,0 +1,82 @@
+{
+  "name": "omniverse-desktop",
+  "productName": "CORTEX",
+  "version": "5.11.0",
+  "description": "CORTEX - the next digital civilization. A product of AETHON Technology Group.",
+  "author": {
+    "name": "AETHON Technology Group",
+    "email": "aethontechgroup@gmail.com"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win nsis --x64",
+    "pack:linux": "electron-builder --linux AppImage deb --x64",
+    "pack:mac": "electron-builder --mac zip --x64 --arm64"
+  },
+  "build": {
+    "appId": "com.aethon.omniverse",
+    "productName": "CORTEX",
+    "electronVersion": "37.10.3",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "icon.png",
+      "preload.js",
+      "auth-main.js",
+      "tb-preload.js",
+      "titlebar.html"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "OMNIVERSE-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "icon.icns",
+      "identity": null,
+      "category": "public.app-category.utilities",
+      "artifactName": "OMNIVERSE-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icon.png",
+      "category": "Utility;",
+      "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>",
+      "synopsis": "OMNIVERSE digital environment",
+      "artifactName": "OMNIVERSE-Linux-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {},
+  "homepage": "https://github.com/aethongroup/aethon-desktop"
+}

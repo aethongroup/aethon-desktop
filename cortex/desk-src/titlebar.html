@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><style>
+html,body{margin:0;height:100%;background:#070b16;overflow:hidden;font:13px system-ui,Segoe UI,sans-serif;color:#cfe3ff;user-select:none}
+#bar{display:flex;align-items:center;height:36px;background:linear-gradient(90deg,#070b16,#0b1530);border-bottom:1px solid #12306a;-webkit-app-region:drag}
+#logo{width:18px;height:18px;margin:0 10px 0 12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#00d4ff,#0a6cff 55%,#3a1a8a)}
+#t{letter-spacing:.18em;font-weight:700;font-size:12px}#s{margin-left:10px;opacity:.5;font-size:11px}
+#sp{flex:1}.b{-webkit-app-region:no-drag;width:46px;height:36px;border:0;background:transparent;color:#cfe3ff;font-size:14px;cursor:default}
+.b:hover{background:#12306a}#x:hover{background:#c42b3a}</style>
+<div id=bar><div id=logo></div><span id=t>CORTEX</span><span id=s>by AETHON</span><div id=sp></div>
+<button class=b id=m title=Minimize>&#8211;</button><button class=b id=z title=Maximize>&#9633;</button><button class=b id=x title=Close>&#10005;</button></div>
+<script>m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();</script>
