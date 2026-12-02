@@ -61,6 +61,17 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Warm up the payload installer (direct silent run)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $d = "$env:RUNNER_TEMP\direct"
+          $p = Start-Process -FilePath "$PWD\work\dist\EON-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru -Wait
+          Write-Host "direct payload exit: $($p.ExitCode)"
+          Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host $_.Name }
+          Get-ChildItem "$PWD\work\dist" | ForEach-Object { Write-Host "dist:" $_.Name $_.Length }
+          Get-ChildItem "$PWD\work\dist\win-unpacked" | Select-Object -First 30 | ForEach-Object { Write-Host "unp:" $_.Name $_.Length }
+          Get-ChildItem "$PWD\work\dist\win-unpacked\resources" | ForEach-Object { Write-Host "res:" $_.Name }
       - name: Run the setup three times
         shell: pwsh
         run: |
