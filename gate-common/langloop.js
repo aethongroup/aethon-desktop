@@ -39,6 +39,8 @@ setTimeout(()=>{console.log('FAIL: watchdog');process.exit(2)},1500000);
   for(const c of codes){
     await ev('('+SET+')('+JSON.stringify(c)+')');await sleep(+(process.env.LSLEEP||2200));
     let r;try{r=JSON.parse(await ev(probe));}catch(e){r={dir:'?',lang:'?',ov:true,tofu:['probe-failed'],ntofu:1,raw:[],h:0,len:0};}
+    await ev("[...document.querySelectorAll('body>div')].filter(e=>{const s=getComputedStyle(e);return s.position==='fixed'&&+s.zIndex>2147480000}).forEach(e=>e.remove());'ok'");
+    await sleep(150);
     await shot(c);
     const issues=[];
     if((RTL.includes(c.split('-')[0]))!==(r.dir==='rtl'))issues.push('dir='+r.dir);
