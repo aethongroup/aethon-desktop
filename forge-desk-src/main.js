@@ -1,4 +1,4 @@
-const {app, BaseWindow, WebContentsView, Menu, protocol, net, shell, ipcMain} = require('electron');
+const {app, BaseWindow, WebContentsView, Menu, protocol, net, shell, ipcMain, session} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const {pathToFileURL} = require('url');
@@ -56,6 +56,18 @@ ipcMain.on('forge:bar', (e, what) => {
   else if (what === 'close') win.close();
 });
 app.whenReady().then(() => {
+  // Publish server answers other origins only; let the app's own origin call it (Publish / Unpublish).
+  session.defaultSession.webRequest.onHeadersReceived({urls: ['https://*/*']}, (d, cb) => {
+    let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}
+    const h = d.responseHeaders || {};
+    if (/^\/(publish|unpublish|site)(\/|$)/.test(p)) {
+      for (const k of Object.keys(h)) if (/^access-control-/i.test(k)) delete h[k];
+      h['access-control-allow-origin'] = ['app://forge'];
+      h['access-control-allow-methods'] = ['GET, POST, OPTIONS'];
+      h['access-control-allow-headers'] = ['content-type'];
+    }
+    cb({responseHeaders: h});
+  });
   protocol.handle('app', async (req) => {
     let p = decodeURIComponent(new URL(req.url).pathname);
     if (p === '/' || p === '') p = '/index.html';
