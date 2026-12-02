@@ -1,0 +1,79 @@
+{
+  "name": "forge-desktop",
+  "productName": "FORGE",
+  "version": "1.0.4",
+  "description": "FORGE - describe it, get a website. A product of AETHON Technology Group.",
+  "author": {
+    "name": "AETHON Technology Group",
+    "email": "aethontechgroup@gmail.com"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win nsis --x64",
+    "pack:linux": "electron-builder --linux AppImage deb --x64",
+    "pack:mac": "electron-builder --mac dmg --x64 --arm64"
+  },
+  "build": {
+    "appId": "com.aethon.forge",
+    "productName": "FORGE",
+    "electronVersion": "37.10.3",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "barpreload.js",
+      "app/**/*",
+      "icon.png",
+      "preload.js"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "FORGE-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "identity": null,
+      "category": "public.app-category.productivity",
+      "artifactName": "FORGE-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icon.png",
+      "category": "Utility;",
+      "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>",
+      "synopsis": "FORGE website builder",
+      "artifactName": "FORGE-Linux-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://aethonforge.pages.dev"
+}
