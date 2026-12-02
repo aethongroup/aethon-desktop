@@ -30,6 +30,7 @@ echo '== 1. install public 1.0.2 and seed data'
 adb install -r old.apk >/dev/null || exit 1
 launch; shot 00-old-launch
 cdp "(function(){localStorage.setItem('gate-marker','GateKeep42');return 'seeded'})()" | tee $OUT/seed.txt
+sleep 8
 adb shell dumpsys package $PKG | grep -E 'versionName|firstInstallTime' > $OUT/before.txt; cat $OUT/before.txt
 grep -q 'versionName=1.0.2' $OUT/before.txt || echo old-version >> $PROB
 
