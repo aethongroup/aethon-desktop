@@ -59,7 +59,7 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
-      - name: Diagnose payload directly
+      - name: Warm up the payload installer (direct silent run)
         shell: pwsh
         continue-on-error: true
         run: |
@@ -217,7 +217,7 @@ jobs:
             await sleep(30000);await A.shot('o1-built');
             await A.ev('(function(){var t=document.getElementById("cxin");t.value="publish";document.getElementById("cxsend").click();return 1})()');
             await sleep(30000);await A.shot('o2-publish');
-            const url=await A.ev('(function(){var u="";var ins=document.querySelectorAll("input");for(var i=0;i<ins.length;i++){if(/^https:\/\//.test(ins[i].value)&&/publish/i.test(ins[i].value))u=ins[i].value}return u})()');
+            const url=await A.ev('(function(){var u="";var ins=document.querySelectorAll("input");for(var i=0;i<ins.length;i++){if(/^https:\\/\\//.test(ins[i].value)&&/publish/i.test(ins[i].value))u=ins[i].value}return u})()');
             console.log('published url: '+url);
             if(!url)fail('Publish returned no link (internet or worker)');
             const code=await new Promise(r=>https.get(url,s=>{s.resume();r(s.statusCode)}).on('error',e=>r(0)));
