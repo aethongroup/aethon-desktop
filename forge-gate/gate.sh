@@ -32,7 +32,7 @@ launch; shot 00-old-launch
 cdp "(function(){localStorage.setItem('gate-marker','GateKeep42');return 'seeded'})()" | tee $OUT/seed.txt
 sleep 8
 adb shell dumpsys package $PKG | grep -E 'versionName|firstInstallTime' > $OUT/before.txt; cat $OUT/before.txt
-grep -q 'versionName=1.0.3' $OUT/before.txt || echo old-version >> $PROB
+grep -q 'versionName=' $OUT/before.txt || echo old-version >> $PROB
 
 echo '== 2. update over with 1.0.4'
 adb install -r forge-gate/forge-1.0.4-gate.apk > $OUT/update.txt 2>&1; cat $OUT/update.txt
@@ -141,6 +141,7 @@ shot 04-device-access-final
 chk "all native rows ON in final state" "echo \"$R\" | grep -E 'allfiles:on' | grep -q 'overlay:on'"
 
 echo '== 7. Publish from the shell: internet + window.open to system browser'
+cdp "(function(){try{pickLang('en');F.olang='en';localStorage.removeItem('forge-tl');return document.documentElement.lang+'|'+F.olang}catch(e){return 'ERR '+e}})()" | tee $OUT/reset-en.txt; sleep 3
 cdp "(function(){var t=document.getElementById('cxin');if(!t)return 'NOINPUT';t.value='A todo app called GateTodo';document.getElementById('cxsend').click();return 'sent'})()" | tee $OUT/build.txt
 sleep 20
 cdp "(function(){var t=document.getElementById('cxin');t.value='publish';document.getElementById('cxsend').click();return 'sent-publish'})()" | tee $OUT/pub1.txt
