@@ -112,23 +112,19 @@ jobs:
           if ($left) { throw "could not clear wizard installs from the wizard-x3 step" }
           $old = "$PWD\PRISM-old-Setup.exe"
           Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.34/PRISM-Setup.exe" -OutFile $old
-          $p = Start-Process -FilePath $old -ArgumentList "/S" -PassThru
-          $deadline = (Get-Date).AddMinutes(6)
-          do {
-            Start-Sleep 5
-            $hit = Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^PRISM" }
-          } until ($hit -or (Get-Date) -gt $deadline)
-          if (-not $hit) { $p.Kill(); throw "old NSIS setup never registered PRISM (timed out)" }
-          Write-Host ("old installer registered; exit: " + $p.ExitCode + " hasExited: " + $p.HasExited)
-          Get-Process | Where-Object { $_.Name -match "PRISM-old|Au_" } | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep 5
+          $oldDir = "$env:RUNNER_TEMP\upd"
+          $env:AETHON_SETUP_DIR = $oldDir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "old setup timed out" }
+          Write-Host "old installer exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "old setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$oldDir\PRISM.exe")) { throw "old setup did not install PRISM.exe into $oldDir" }
+          Start-Sleep 3
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^PRISM" } }
           $e0 = @(Entries)
           Write-Host ("entries after old: " + (($e0 | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
-          if ($e0.Count -lt 1) { throw "old PRISM not registered after NSIS install" }
-          $icon = ($e0 | Select-Object -First 1).DisplayIcon
-          $dir = Split-Path ($icon -replace '"','')
+          if ($e0.Count -lt 1) { throw "old PRISM not registered after old setup" }
+          $dir = $oldDir
           Write-Host "old install dir: $dir"
           if (-not (Test-Path "$dir\PRISM.exe")) { throw "old PRISM.exe not found in $dir" }
           function Fp { $f = if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\main.js" }; (Get-FileHash $f).Hash.Substring(0,12) }
