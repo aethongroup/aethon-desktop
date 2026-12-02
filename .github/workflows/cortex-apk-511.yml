@@ -52,7 +52,8 @@ jobs:
           while True:
               m=json.loads(ws.recv())
               if m.get('id')==1:
-                  print(json.dumps(m)); break
+                  v=m.get('result',{}).get('result',{}).get('value')
+                  print(v if isinstance(v,str) else json.dumps(m)); break
           PYEOF
       - name: Enable KVM
         run: |
@@ -141,6 +142,14 @@ jobs:
             cat ev/selfinfo.json
             adb logcat -d | grep -E 'com.aethon.omniverse|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
             ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+            adb install -r cortex/CORTEX-Android-5.11.0-clean.apk > ev/clean-update.txt 2>&1
+            cat ev/clean-update.txt
+            grep -q Success ev/clean-update.txt
+            adb shell am force-stop com.aethon.omniverse
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell dumpsys package com.aethon.omniverse | grep 'versionName=5.11.0'
+            adb exec-out screencap -p > ev/6-clean-build-launches.png
             echo GATAPASS > ev/RESULT.txt
       - uses: actions/upload-artifact@v4
         if: always()
@@ -151,6 +160,8 @@ jobs:
       - name: Draft release (hold)
         if: success()
         run: |
-          gh release create omniverse-v5.11.0 --draft --title "CORTEX Android 5.11.0" --notes "CORTEX for Android 5.11.0. Emulator-tested (API 34), not on a physical phone. Installs as an update over OMNIVERSE Android 4.6.1; your data and settings are kept. DRAFT - held from the public site until approved." cortex/CORTEX-Android-5.11.0.apk
+          mv cortex/CORTEX-Android-5.11.0-clean.apk CORTEX-Android-5.11.0.apk
+          sha256sum CORTEX-Android-5.11.0.apk > CORTEX-Android-5.11.0.apk.sha256
+          gh release create omniverse-v5.11.0 --draft --title "CORTEX Android 5.11.0" --notes "CORTEX for Android 5.11.0. Emulator-tested (API 34), not on a physical phone. Installs as an update over OMNIVERSE Android 4.6.1; your data and settings are kept. DRAFT - held from the public site until approved." CORTEX-Android-5.11.0.apk CORTEX-Android-5.11.0.apk.sha256
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
