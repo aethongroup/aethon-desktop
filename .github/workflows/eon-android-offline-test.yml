@@ -1,0 +1,111 @@
+name: EON Android offline test
+on:
+  push:
+    paths:
+      - '.github/workflows/eon-android-offline-test.yml'
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get signed APK and helper
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1HedMqGJeDNmsL427iCkOXZtz2WNxVw43&export=download&confirm=t' -o EON-Android.apk
+          echo '1a8ff85382954375445d0ffe41fb04b5010caa0131142b92f7a977ede190c3ab  EON-Android.apk' | sha256sum -c -
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True)
+          def dump():
+              sh('uiautomator','dump','/sdcard/u.xml')
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def ctr(n):
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));return (x1+x2)//2,(y1+y2)//2
+          def find(root,t):
+              m=[]
+              for n in root.iter('node'):
+                  s=(n.get('text') or n.get('content-desc') or '').strip()
+                  if s==t: m.append(ctr(n))
+              return max(m,key=lambda c:c[1]) if m else None
+          def edits(root): return [ctr(n) for n in root.iter('node') if n.get('class')=='android.widget.EditText']
+          cmd=sys.argv[1]
+          for i in range(12):
+              root=dump()
+              if cmd=='edit':
+                  e=edits(root); k=int(sys.argv[2])
+                  if len(e)>k:
+                      if e[k][1]>1660: sh('input','swipe','540','1500','540','700','300'); time.sleep(1); continue
+                      sh('input','tap',str(e[k][0]),str(e[k][1])); time.sleep(1); sh('input','text',sys.argv[3].replace(' ','%s')); print('typed',k); sys.exit(0)
+              else:
+                  r=find(root,sys.argv[2])
+                  if r:
+                      if cmd=='has': print('found'); sys.exit(0)
+                      if len(sys.argv)<4 and r[1]>1000: sh('input','swipe','540','950','540','250','300'); time.sleep(1); continue
+                      sh('input','tap',str(r[0]),str(r[1])); print('tapped',sys.argv[2]); sys.exit(0)
+              time.sleep(2)
+          print('MISSING',sys.argv[1:]); sys.exit(1)
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Offline create entity and restart
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r EON-Android.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb logcat -c
+            adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/0-launch.png
+            python3 ui.py tap Create nav
+            sleep 2
+            adb exec-out screencap -p > ev/1-create-form.png
+            python3 ui.py edit 1 OfflineTest
+            python3 ui.py edit 2 Worksoffline
+            adb shell input keyevent 111
+            sleep 2
+            adb exec-out screencap -p > ev/2-form-filled.png
+            adb shell input swipe 540 1200 540 300 300
+            sleep 1
+            adb shell input swipe 540 1200 540 300 300
+            sleep 1
+            adb exec-out screencap -p > ev/2b-scrolled.png
+            python3 ui.py tap 'Create and validate' nav
+            sleep 3
+            adb exec-out screencap -p > ev/3-after-create.png
+            python3 ui.py tap Entities nav
+            sleep 2
+            adb exec-out screencap -p > ev/4-entity-list.png
+            adb shell am force-stop com.aethon.eon
+            sleep 2
+            adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
+            sleep 20
+            python3 ui.py tap Entities nav
+            sleep 3
+            adb exec-out screencap -p > ev/5-entity-list-after-restart.png
+            adb logcat -d > ev/logcat.txt
+            adb logcat -d -s chromium AndroidRuntime Capacitor > ev/relevant-logcat.txt
+            adb shell settings get global airplane_mode_on > ev/airplane.txt
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan eon-android-evidence1
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'EON Android offline evidence'
+          git push -f origin eon-android-evidence1

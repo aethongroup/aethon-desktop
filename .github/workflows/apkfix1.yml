@@ -1,0 +1,24 @@
+name: Replace Android APKs with sign-in fix
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apkfix1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload fixed APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL 'https://drive.usercontent.google.com/download?id=153N5Iaru5APGd9wmB7-KKwkkESYBXYbh&export=download&confirm=t' -o LUCID-Android.apk
+          curl -sL 'https://drive.usercontent.google.com/download?id=1SNUW9rlSFm0zFnBu0-ytKjPOB73f4VU7&export=download&confirm=t' -o OMNIVERSE-Android.apk
+          ls -l *.apk
+          test $(stat -c %s LUCID-Android.apk) -gt 100000
+          test $(stat -c %s OMNIVERSE-Android.apk) -gt 100000
+          md5sum *.apk
+          gh release upload lucid-v1.2 LUCID-Android.apk --clobber --repo ${{ github.repository }}
+          gh release upload omniverse-v3.1.1 OMNIVERSE-Android.apk --clobber --repo ${{ github.repository }}
