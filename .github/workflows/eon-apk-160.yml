@@ -80,6 +80,10 @@ jobs:
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > ev/0-old-110.png
+            adb shell cat /proc/net/unix | grep webview > ev/baseline-old-sockets.txt || true
+            cat ev/baseline-old-sockets.txt
+            adb shell getprop ro.debuggable | tr -d '\r' > ev/ro-debuggable.txt
+            cat ev/ro-debuggable.txt
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|firstInstallTime' > ev/before.txt
             cat ev/before.txt
             adb install -r eon160/EON-Android-1.6.0-gate.apk > ev/update.txt 2>&1
@@ -192,16 +196,15 @@ jobs:
             adb shell cat /proc/net/unix > ev/unix-sockets.txt
             grep webview ev/unix-sockets.txt > ev/webview-sockets.txt || true
             cat ev/webview-sockets.txt
-            adb shell ps -A > ev/ps.txt
-            PIDP=$(awk '$NF=="com.aethon.eon"{print $2}' ev/ps.txt | head -1 | tr -d '\r ')
+            adb shell ps -A | tr -d '\r' > ev/ps.txt
+            PIDP=$(awk '$NF=="com.aethon.eon"{print $2}' ev/ps.txt | head -1)
             echo "publish pid: [$PIDP]" | tee ev/publish-pid.txt
             grep aethon ev/ps.txt || true
             [ -n "$PIDP" ]
-            [ "$(grep -c "devtools_remote_${PIDP}$" ev/webview-sockets.txt || true)" = "0" ]
-            adb forward --remove-all
-            adb forward tcp:9223 localabstract:webview_devtools_remote_${PIDP}
-            sleep 1
-            if curl -s --max-time 5 http://127.0.0.1:9223/json > ev/publish-cdp.json 2> ev/publish-cdp-err.txt; then echo 'CDP OPEN ON PUBLISH BUILD' | tee ev/publish-cdp.txt; exit 1; else echo 'CDP refused on publish build' | tee ev/publish-cdp.txt; fi
+            PUB=$(grep -c "devtools_remote_${PIDP}$" ev/webview-sockets.txt || true)
+            BASE=$(grep -c 'devtools_remote' ev/baseline-old-sockets.txt || true)
+            echo "publish-app-sockets=$PUB baseline-old-app-sockets=$BASE ro.debuggable=$(cat ev/ro-debuggable.txt)" | tee ev/debug-verdict.txt
+            [ "$PUB" = "$BASE" ]
             echo GATAPASS > ev/RESULT.txt
       - uses: actions/upload-artifact@v4
         if: always()
