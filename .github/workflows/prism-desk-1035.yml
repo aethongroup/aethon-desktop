@@ -107,8 +107,15 @@ jobs:
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\PRISM-old-Setup.exe"
           Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.34/PRISM-Setup.exe" -OutFile $old
-          $p = Start-Process -FilePath $old -ArgumentList "/S" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "old NSIS setup timed out" }
-          Write-Host "old installer exit: $($p.ExitCode)"
+          $p = Start-Process -FilePath $old -ArgumentList "/S" -PassThru
+          $deadline = (Get-Date).AddMinutes(6)
+          do {
+            Start-Sleep 5
+            $hit = Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^PRISM" }
+          } until ($hit -or (Get-Date) -gt $deadline)
+          if (-not $hit) { $p.Kill(); throw "old NSIS setup never registered PRISM (timed out)" }
+          Write-Host ("old installer registered; exit: " + $p.ExitCode + " hasExited: " + $p.HasExited)
+          Get-Process | Where-Object { $_.Name -match "PRISM-old|Au_" } | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 5
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^PRISM" } }
