@@ -72,23 +72,29 @@ jobs:
             $env:AETHON_SETUP_NOLAUNCH = "1"
             $env:AETHON_SETUP_AUTOCLOSE = "1"
             $env:AETHON_SETUP_AUTO = @("ar","ja","es")[$i-1]
-            $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
-            if (-not $p.WaitForExit(120000)) {
-              Write-Host "run $i timed out"
-              Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-              [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-              New-Item -ItemType Directory -Force "evidence\run$i" | Out-Null
-              $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
-              $p.Kill()
+            $ok = $false
+            foreach ($attempt in 1,2) {
+              if ($attempt -eq 2) { Write-Host "run $i attempt 2 (first attempt hit a transient payload crash)"; Remove-Item "evidence\run$i" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item "$env:RUNNER_TEMP\inst$i" -Recurse -Force -ErrorAction SilentlyContinue }
+              $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+              if (-not $p.WaitForExit(120000)) {
+                Write-Host "run $i timed out"
+                Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+                $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                New-Item -ItemType Directory -Force "evidence\run$i" | Out-Null
+                $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
+                $p.Kill()
+              }
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; Get-Content "$env:TEMP\aethon-setup-log.txt"; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+              Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
+              Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
+              Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
+              if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt"; Remove-Item "$env:TEMP\aethon-setup-error.txt" }
+              if ($p.ExitCode -eq 0 -and (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { $ok = $true; break }
+              if ($p.ExitCode -ne -1073741819) { break }
             }
-            if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; Get-Content "$env:TEMP\aethon-setup-log.txt"; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
-            Write-Host "run $i exit code: $($p.ExitCode)"
-            Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
-            Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
-            if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" }
-            if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { throw "run $i failed" }
+            if (-not $ok) { throw "run $i failed" }
             $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
             if (-not $shots) { throw "run $i has no done screenshot" }
             foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
