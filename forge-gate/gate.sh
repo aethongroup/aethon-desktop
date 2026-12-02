@@ -124,9 +124,10 @@ sleep 25
 shot 05-publish-result
 cdp "(function(){var t=document.body.innerText||'';var u='';var ins=document.querySelectorAll('input');for(var i=0;i<ins.length;i++){if(/^https:\\/\\//.test(ins[i].value)&&/publish/i.test(ins[i].value)){u=ins[i].value}}return JSON.stringify({live:/live/i.test(t),url:u,err:/could not publish/i.test(t)})})()" | tee $OUT/publish.json
 chk "Publish works from the Android shell (internet reached, link returned)" "grep -q '\"live\":true' $OUT/publish.json && ! grep -q '\"url\":\"\"' $OUT/publish.json"
-cdp "(function(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(/^open$|^افتح$/i.test(bs[i].textContent.trim())){bs[i].click();return 'open-clicked'}}return 'NOOPEN'})()" | tee $OUT/pub-open.txt
+cdp "(function(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(/^open$|^افتح$/i.test(bs[i].textContent.trim())){bs[i].scrollIntoView({block:'center'});return 'open-visible'}}return 'NOOPEN'})()" | tee $OUT/pub-open.txt
+sleep 1; adb logcat -c; uitap text Open 3 | tee -a $OUT/pub-open.txt
 sleep 6; shot 06-after-open; focus | tee $OUT/open-focus.txt
-adb logcat -d > $OUT/lc-open.txt 2>&1; chk "Publish > Open (window.open) hands the link to the system browser" "grep -q 'open-clicked' $OUT/pub-open.txt && grep -q 'ForgeOpen: started' $OUT/lc-open.txt"
+adb logcat -d > $OUT/lc-open.txt 2>&1; chk "Publish > Open (window.open) hands the link to the system browser" "grep -q 'open-visible' $OUT/pub-open.txt && grep -q 'ForgeOpen: started' $OUT/lc-open.txt"
 adb shell input keyevent KEYCODE_BACK; sleep 1
 alive || launch
 
