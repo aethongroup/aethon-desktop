@@ -1,0 +1,11 @@
+page url: file:///D:/a/_temp/upd/resources/app.asar/www/index.html
+appbar: LUCID
+by AETHON
+desktop bridge: object desktop=true
+page height: 720/720
+mic status pill: denied
+stream samples: [88,88,88,88]
+offline chat state: {"banner":"Offline: you can read your chats, but replies need internet.","last":"Say hello and write three short sentences about the moon.\n⏳ Sends when online\n08:37\nEdit"}
+plans: {"hid":false,"w":760,"h":633.59375,"cards":4}
+js errors: null
+APPTEST PASS
