@@ -103,7 +103,7 @@ jobs:
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
           Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
-      - name: Update over the previous version (PRISM 1.0.42 then wizard PRISM 1.0.42, same folder, data kept)
+      - name: Update over the previous version (PRISM 1.0.40 then wizard PRISM 1.0.42, same folder, data kept)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
@@ -113,7 +113,7 @@ jobs:
           $left = Get-ChildItem $ukPre -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -match "^PRISM" }
           if ($left) { throw "could not clear wizard installs from the wizard-x3 step" }
           $old = "$PWD\PRISM-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.42/PRISM-Setup-1.0.42.exe" -OutFile $old
+          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.40/PRISM-Setup-1.0.40.exe" -OutFile $old
           $oldDir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $oldDir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
           $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "old setup timed out" }
@@ -265,12 +265,12 @@ jobs:
         with:
           name: linux-PRISM-140
           path: lin
-      - name: Install old PRISM 1.0.42, seed real user data, then update to PRISM 1.0.42
+      - name: Install old PRISM 1.0.40, seed real user data, then update to PRISM 1.0.42
         run: |
           set -e
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool x11-apps x11-utils imagemagick wmctrl openbox
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.42/PRISM-Linux-amd64.deb' -o old.deb
+          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.40/PRISM-Linux-amd64.deb' -o old.deb
           sudo apt-get install -y -qq ./old.deb || (sudo dpkg -i old.deb; sudo apt-get -f -y install)
           ls /opt; ls /usr/bin | grep -i prism || true
           Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
