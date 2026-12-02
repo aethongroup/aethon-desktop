@@ -133,10 +133,18 @@ jobs:
             cat ev/cam.json
             grep -q 'CAM-DENIED-GOOD' ev/cam.json
             adb exec-out screencap -p > ev/5-after-perms.png
-            python3 cdp.py "'bridge-methods:'+['begin','chunk','end','version','listApps','appInfo','setImmersive','isLauncher'].map(k=>k+':'+(typeof OmniNative[k])).join(',')" > ev/bridgeapi.json
+            python3 cdp.py "'native:'+['version','listApps','appInfo','setImmersive','isLauncher'].map(k=>k+':'+(typeof OmniNative[k])).join(',')" > ev/bridgeapi.json
             cat ev/bridgeapi.json
             grep -q 'version:function' ev/bridgeapi.json
-            grep -q 'begin:function' ev/bridgeapi.json
+            grep -q 'listApps:function' ev/bridgeapi.json
+            python3 cdp.py "'omniapp:'+['begin','chunk','end'].map(k=>k+':'+(typeof OmniApp[k])).join(',')" > ev/omniapp.json
+            cat ev/omniapp.json
+            grep -q 'begin:function' ev/omniapp.json
+            grep -q 'chunk:function' ev/omniapp.json
+            grep -q 'end:function' ev/omniapp.json
+            python3 cdp.py "(()=>{const b=new Blob(['hello-cortex-gate'],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cortex-gate-test.txt';document.body.appendChild(a);a.click();return 'DL-CLICKED'})()" > ev/dl.json
+            cat ev/dl.json
+            for i in $(seq 1 15); do adb shell ls /sdcard/Download/cortex-gate-test.txt > /dev/null 2>&1 && break; sleep 2; done; adb shell cat /sdcard/Download/cortex-gate-test.txt > ev/dl-content.txt; cat ev/dl-content.txt; grep -q 'hello-cortex-gate' ev/dl-content.txt; adb shell rm /sdcard/Download/cortex-gate-test.txt
             python3 cdp.py "OmniNative.appInfo('com.aethon.omniverse')" > ev/selfinfo.json
             cat ev/selfinfo.json
             adb logcat -d | grep -E 'com.aethon.omniverse|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
