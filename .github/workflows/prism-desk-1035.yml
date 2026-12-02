@@ -168,7 +168,7 @@ jobs:
           $out = "$PWD\evidence\app\stdout.log"
           $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput $out -RedirectStandardError "$PWD\evidence\app\stderr.log"
           $ok = $false
-          for ($i=0; $i -lt 60 -and -not $ok; $i++) { Start-Sleep 1; $p.Refresh(); if ($p.MainWindowTitle -eq 'PRISM') { $ok = $true } }
+          for ($i=0; $i -lt 60 -and -not $ok; $i++) { Start-Sleep 1; $p.Refresh(); if ($p.MainWindowTitle -match '^PRISM') { $ok = $true } }
           Write-Host ("main window title: [" + $p.MainWindowTitle + "]")
           if (-not $ok) { throw "main window never appeared on Windows" }
           Start-Sleep 12
