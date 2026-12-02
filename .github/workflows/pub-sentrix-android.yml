@@ -1,0 +1,39 @@
+name: Publish Sentrix Android 1.2.0
+on:
+  push:
+    paths:
+      - '.github/workflows/pub-sentrix-android.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: sentrix-android-v1.2.0
+    steps:
+      - name: Fetch APK and evidence
+        run: |
+          set -e
+          curl -fL 'https://drive.usercontent.google.com/download?id=10u90umhyUlE2tWXbD6FNq0RjTbYILg7A&export=download&confirm=t' -o Sentrix-Android-1.2.0.apk
+          echo '5156f22cb2a34c18efed0cf7fa54bec87c0c8091a23b60381e4913d1f7a73a96  Sentrix-Android-1.2.0.apk' | sha256sum -c -
+          sha256sum Sentrix-Android-1.2.0.apk > Sentrix-Android-1.2.0.apk.sha256
+          curl -fL "https://github.com/${{ github.repository }}/archive/refs/heads/sentrix-offline-evidence1.zip" -o ev.zip
+          unzip -q ev.zip
+          cp */ev/5-after-restart-runs.png Sentrix-offline-test.png
+      - name: Create release
+        run: |
+          cat > notes.md <<'NOTES'
+          Sentrix for Android 1.2.0. A local-first app with its interface bundled inside the APK. Workflows, run history and the approval queue are stored on your device. You can create and edit workflows, run them, and approve or reject steps with no connection.
+          
+          On-device steps: manual trigger, set values, text template, math, condition, delay, log and approval. HTTPS GET waits for a connection. Server-only connector steps are never reported as completed locally. Sync with your account is optional and only runs when you ask for it.
+          
+          Tested on an Android 14 emulator in airplane mode: created a workflow, ran it, approved the pending step, closed and reopened the app, and the workflow and finished run were still there.
+          NOTES
+          gh release create "$TAG" Sentrix-Android-1.2.0.apk Sentrix-Android-1.2.0.apk.sha256 Sentrix-offline-test.png --repo ${{ github.repository }} --title "Sentrix Android 1.2.0" --notes-file notes.md
+      - name: Verify asset URLs
+        run: |
+          for f in Sentrix-Android-1.2.0.apk Sentrix-Android-1.2.0.apk.sha256 Sentrix-offline-test.png; do
+            u="https://github.com/${{ github.repository }}/releases/download/$TAG/$f"
+            code=$(curl -sL -o /dev/null -w '%{http_code}' "$u"); echo "$code $u"; [ "$code" = 200 ]
+          done

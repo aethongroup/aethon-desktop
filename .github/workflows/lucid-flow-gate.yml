@@ -1,0 +1,130 @@
+name: LUCID Android flow gate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lucid-flow-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the published APK
+        run: |
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/lucid-android-v1.4.1/LUCID-Android-1.4.1.apk' -o LUCID.apk
+          pip install websocket-client
+          cat > flow.py <<'PYEOF'
+          import json,subprocess,time,urllib.request,websocket,sys
+          PK='com.aethon.lucid'
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True).stdout
+          def shot(n): open('ev/%s.png'%n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+          pid=sh('pidof',PK).split()[0]
+          subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+          tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
+          ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=20)
+          mid=[0]; ERR=[]
+          def send(m,p=None):
+              mid[0]+=1; ws.send(json.dumps({'id':mid[0],'method':m,'params':p or {}})); i=mid[0]
+              while True:
+                  r=json.loads(ws.recv())
+                  if r.get('id')==i: return r
+                  note(r)
+          def note(r):
+              m=r.get('method')
+              if m=='Runtime.exceptionThrown': ERR.append(('exception',json.dumps(r['params']['exceptionDetails'])[:300]))
+              elif m=='Runtime.consoleAPICalled' and r['params']['type'] in ('error','assert'): ERR.append(('console.error',json.dumps([a.get('value',a.get('description')) for a in r['params']['args']])[:300]))
+              elif m=='Log.entryAdded' and r['params']['entry']['level']=='error': ERR.append(('log',r['params']['entry']['text'][:300]))
+          def ev(js):
+              r=send('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r.get('result',{}).get('result',{}).get('value')
+          def pump(t=1.5):
+              ws.settimeout(0.3); end=time.time()+t
+              while time.time()<end:
+                  try: note(json.loads(ws.recv()))
+                  except Exception: pass
+              ws.settimeout(20)
+          R={}
+          def log(k,v): R[k]=v; print(k,'=>',json.dumps(v)[:300],flush=True); json.dump(R,open('ev/flow.json','w'),indent=1)
+          send('Runtime.enable'); send('Log.enable')
+          def click(sel): return ev("(()=>{const e=document.querySelector(%s);if(!e)return 'NOEL';e.click();return 'ok'})()"%json.dumps(sel))
+          def fg(): 
+              o=sh('dumpsys','activity','activities'); l=[x for x in o.split('\n') if 'topResumedActivity' in x]; return l[0].strip()[:160] if l else ''
+          log('boot',ev("({title:document.title,h:innerHeight,w:innerWidth,lang:document.documentElement.lang,online:navigator.onLine})"))
+          shot('01-boot')
+          log('sidebar-open',[click('#menuBtn'),ev("document.getElementById('sidebar').className")]); pump(); shot('02-sidebar'); click('#sideClose'); pump(0.5)
+          log('new-chat',click('#newChat')); pump(0.5)
+          log('suggest-count',ev("document.querySelectorAll('#suggest > *').length"))
+          log('type',ev("(()=>{const i=document.getElementById('input');i.focus();i.value='hello from the emulator test';i.dispatchEvent(new Event('input',{bubbles:true}));return i.value})()"))
+          log('send',click('#sendBtn')); pump(6); shot('03-after-send')
+          log('messages',ev("[...document.querySelectorAll('#messages > *')].map(e=>e.className+':'+e.innerText.slice(0,60))"))
+          log('netbanner',ev("(()=>{const e=document.getElementById('netBanner');return e?{hidden:e.hidden,text:e.innerText.slice(0,80)}:null})()"))
+          log('model-sheet',[click('#modelChip'),ev("document.getElementById('modelSheet').className")]); pump(1); shot('04-model-sheet'); sh('input','keyevent','KEYCODE_BACK'); pump(0.5)
+          log('theme',[click('#themeBtn'),ev("document.documentElement.dataset.theme||document.body.className")]); pump(0.5)
+          for tab in ['general','appearance','data','about']:
+              click('#settingsBtn'); pump(0.8)
+              log('settings-'+tab,[click('[data-tab=%s]'%tab),ev("document.querySelector('#settings').innerText.slice(0,100)")]); pump(0.6); shot('05-settings-'+tab)
+          for lang in ['ar','ja','es','en']:
+              log('lang-'+lang,ev("(()=>{const s=document.getElementById('setLang');if(!s)return 'NOSEL';s.value=%s;s.dispatchEvent(new Event('change',{bubbles:true}));return [document.documentElement.lang,document.documentElement.dir]})()"%json.dumps(lang))); pump(0.8)
+              if lang=='ar': shot('06-lang-ar')
+          log('export-all',click('#exportAll')); pump(1.5)
+          log('close-settings',click('#closeSettings')); pump(0.5)
+          # attach -> real system file picker
+          log('attach-click',click('#attachBtn')); time.sleep(3); log('attach-fg',fg()); shot('07-attach-picker')
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
+          # mic -> permission flow
+          log('mic-click',click('#micBtn')); time.sleep(3); log('mic-fg',fg()); shot('08-mic'); sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5)
+          # back button behaviour from home
+          sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); log('fg-after-back',fg())
+          log('js-errors',ERR)
+          fatal=subprocess.run("adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime|E chromium|E Capacitor|ANR in' | tail -60",shell=True,capture_output=True,text=True).stdout
+          open('ev/logcat-errors.txt','w').write(fatal); print(fatal[-1500:])
+          bad=[]
+          if ERR: bad.append('js-errors:%d'%len(ERR))
+          if 'FATAL EXCEPTION' in fatal or 'ANR in' in fatal: bad.append('native-crash')
+          for k in ('new-chat','attach-click'):
+              if R.get(k)!='ok': bad.append(k)
+          print('FLOW FAIL:',bad) if bad else print('FLOW PASS'); sys.exit(1 if bad else 0)
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Full flow on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r LUCID.apk
+            adb root
+            adb shell settings put global hide_error_dialogs 1
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 25
+            python3 flow.py 2>&1 | tee ev/flow-out.txt
+            adb logcat -d | grep -E 'aethon|chromium|AndroidRuntime|Capacitor' | tail -300 > ev/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-flow
+          path: ev
+      - name: Preserve visual evidence
+        if: always()
+        run: |
+          git config user.name aethon-ci
+          git config user.email ci@users.noreply.github.com
+          git checkout --orphan lucid-flow-evidence
+          git rm -rf . || true
+          mkdir -p ev2 && cp -r ev/* ev2/ || true
+          mv ev2 ev
+          git add ev
+          git commit -m 'LUCID flow evidence'
+          git push -f origin lucid-flow-evidence

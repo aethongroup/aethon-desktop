@@ -1,0 +1,20 @@
+name: Update OMNIVERSE Android APK 1.4.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/omniverse-apk3.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL 'https://drive.usercontent.google.com/download?id=1SNUW9rlSFm0zFnBu0-ytKjPOB73f4VU7&export=download&confirm=t' -o OMNIVERSE-Android.apk
+          ls -l OMNIVERSE-Android.apk
+          test $(stat -c %s OMNIVERSE-Android.apk) -gt 100000
+          gh release upload omniverse-v1.4 OMNIVERSE-Android.apk --clobber --repo ${{ github.repository }}

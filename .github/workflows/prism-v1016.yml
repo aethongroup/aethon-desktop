@@ -1,0 +1,60 @@
+name: Build PRISM 1.0.16 desktop and publish
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prism-v1016.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            flag: --win
+            name: win
+          - os: ubuntu-latest
+            flag: --linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build PRISM installers
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=1rWYZrs9I85aGEGAtRnff0ISfNqeMkkKB' -o src.tgz
+          tar -xzf src.tgz -C work
+          (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+          cp work/dist/*.exe work/dist/*.AppImage work/dist/*.deb out/ 2>/dev/null || true
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism16-${{ matrix.name }}
+          path: out/*
+          compression-level: 0
+  publish:
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prism16-*
+          merge-multiple: true
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL 'https://drive.usercontent.google.com/download?id=16PWjGCeCDK4jFnmOeivXocJ5dUwvvCog&export=download&confirm=t' -o out/PRISM-Android.apk
+          echo "983f0d35415e29ef757f8080f10d4b2b  out/PRISM-Android.apk" | md5sum -c -
+          ls -l out
+          test $(ls out | wc -l) -ge 4
+          gh release create prism-v1.0.16 out/* --repo ${{ github.repository }} --title "PRISM Desktop v1.0.16" --notes "PRISM 1.0.16 (unified app with one mode bar). Android APK (PRISM-Android.apk), Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."

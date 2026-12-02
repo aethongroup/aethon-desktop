@@ -1,0 +1,91 @@
+name: Build OMNIVERSE 3.9.0 desktop and publish
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/omniverse-v390.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish Android APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL 'https://drive.usercontent.google.com/download?id=1Q32jQ91VZ_7lQvw8q-5QonmK3JrlEKUY&export=download&confirm=t' -o OMNIVERSE-Android.apk
+          echo "3e8fa901582155545a17243552767401  OMNIVERSE-Android.apk" | md5sum -c -
+          gh release create omniverse-v3.9.0 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v3.9.0 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK), v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through; gallery picker and file chooser included). Download, open, and allow install from unknown sources when asked. Not tested on a real phone or TV."
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            flag: --win
+            name: win
+          - os: ubuntu-latest
+            flag: --linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build OMNIVERSE installers
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=13Cv0hIC8ptfRKbCmwzqJKiw8L0CsE9Bq' -o src.tgz
+          tar -xzf src.tgz -C work
+          (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+          cp work/dist/*.exe work/dist/*.AppImage work/dist/*.deb out/ 2>/dev/null || true
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omni39-${{ matrix.name }}
+          path: out/*
+          compression-level: 0
+  publish:
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: omni39-*
+          merge-multiple: true
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          test $(ls out | wc -l) -ge 3
+          gh release create omniverse-desktop-v3.9.0 out/* --repo ${{ github.repository }} --title "OMNIVERSE Desktop v3.9.0" --notes "OMNIVERSE desktop app v3.9.0 (web v3.9: home screen without the two large cards, wallpaper shows through). Windows Setup .exe, Linux .AppImage and .deb. The macOS .dmg files are not included yet because the macOS build is waiting for a runner; they will be added when it builds. Unsigned and not tested on real devices: Windows SmartScreen may warn (More info, Run anyway)."
+  mac:
+    needs: publish
+    runs-on: macos-13
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build OMNIVERSE macOS installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p work out
+          curl -sL 'https://drive.google.com/uc?export=download&id=13Cv0hIC8ptfRKbCmwzqJKiw8L0CsE9Bq' -o src.tgz
+          tar -xzf src.tgz -C work
+          (cd work && npx --yes electron-builder@25.1.8 --mac --publish never)
+          cp work/dist/*.dmg out/
+          test $(ls out/*.dmg | wc -l) -ge 2
+          gh release upload omniverse-desktop-v3.9.0 out/*.dmg --repo ${{ github.repository }} --clobber
+          gh release edit omniverse-desktop-v3.9.0 --repo ${{ github.repository }} --notes "OMNIVERSE desktop app v3.9.0. Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."

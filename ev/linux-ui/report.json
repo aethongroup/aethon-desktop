@@ -1,0 +1,26 @@
+{
+ "content-url": "file:///opt/PRISM/resources/app.asar/app/index.html",
+ "page-title": "PRISM | AETHON Technology Group",
+ "userdata-carried-prism-lang": "es",
+ "language-whitelist": 98,
+ "editor-ui": {
+  "topbar": true,
+  "body": "PRISM\nBY AETHON\n↶\n↷\nPROYECTOS\n⋯\nEXPORTAR\nArrastre en la vista previa para mover "
+ },
+ "ar-switch": {
+  "lang": "ar",
+  "dir": "rtl",
+  "stored": "ar",
+  "arabic": true
+ },
+ "es-switch": {
+  "lang": "es",
+  "stored": "es",
+  "sample": "PRISM\nBY AETHON\n↶\n↷\nPROYECTOS\n⋯\nEXPORTAR\nArrastre en la vista previa para mover "
+ },
+ "en-switch-back": {
+  "lang": "en",
+  "dir": "ltr",
+  "stored": "en"
+ }
+}
