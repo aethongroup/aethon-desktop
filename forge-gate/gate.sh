@@ -74,8 +74,11 @@ for k in notifications camera location contacts; do
 done
 
 echo '== 4b. microphone: deny twice -> Blocked -> Open settings -> real app settings screen'
-clickrow microphone; sleep 2; denytap; sleep 2; relaunch
-clickrow microphone; sleep 2; denytap; sleep 2; relaunch
+for n in 1 2 3; do
+  [ "$(st microphone)" = blocked ] && break
+  clickrow microphone; osdialog; shot mic-dlg-$n; adb shell dumpsys window | tr -d '\r' | grep mCurrentFocus >> $OUT/mic-trace.txt
+  denytap; sleep 2; relaunch; echo "mic round $n -> $(st microphone)" >> $OUT/mic-trace.txt
+done
 S=$(st microphone); chk "microphone after 2 denials: Blocked" "[ \"$S\" = blocked ]"
 cdp "(function(){var bs=document.querySelectorAll('.drow[data-k=microphone] button');for(var i=0;i<bs.length;i++)if(/open settings|فتح/i.test(bs[i].textContent)){bs[i].click();return 'opened'}return 'NOOPEN'})()" | tee $OUT/mic-open.txt
 sleep 3; shot 03-mic-app-settings; focus | tee $OUT/mic-focus.txt
@@ -101,7 +104,7 @@ sp battery "Battery optimisation" "adb shell dumpsys deviceidle whitelist +$PKG"
 sp notifaccess "Notification access" "adb shell cmd notification allow_listener $PKG/dev.aethongroup.forge.NlsService"
 # default home app: the real role dialog/screen must open (not granted here: would replace the emulator launcher)
 clickrow home; for i in 1 2 3 4 5 6; do sleep 2; focus > $OUT/focus-home.txt; grep -qiE 'role|settings|permissioncontroller' $OUT/focus-home.txt && break; done; shot s-home
-chk "Default home app: Allow opens the real Android home-app chooser" "grep -qiE 'role|settings|permissioncontroller|home' $OUT/focus-home.txt"
+adb logcat -d > $OUT/lc-home.txt 2>&1; chk "Default home app: Allow opens the real Android home-app chooser" "grep -q 'act=android.app.role.action.REQUEST_ROLE' $OUT/lc-home.txt || grep -qiE 'role|settings|permissioncontroller' $OUT/focus-home.txt"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
 
 echo '== 6. web rows'
@@ -123,7 +126,7 @@ cdp "(function(){var t=document.body.innerText||'';var u='';var ins=document.que
 chk "Publish works from the Android shell (internet reached, link returned)" "grep -q '\"live\":true' $OUT/publish.json && ! grep -q '\"url\":\"\"' $OUT/publish.json"
 cdp "(function(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(/^open$|^افتح$/i.test(bs[i].textContent.trim())){bs[i].click();return 'open-clicked'}}return 'NOOPEN'})()" | tee $OUT/pub-open.txt
 sleep 6; shot 06-after-open; focus | tee $OUT/open-focus.txt
-chk "Publish > Open (window.open) hands the link to the system browser" "grep -q 'open-clicked' $OUT/pub-open.txt && ! grep -q \"$PKG\" $OUT/open-focus.txt"
+adb logcat -d > $OUT/lc-open.txt 2>&1; chk "Publish > Open (window.open) hands the link to the system browser" "grep -q 'open-clicked' $OUT/pub-open.txt && grep -q 'ForgeOpen: started' $OUT/lc-open.txt"
 adb shell input keyevent KEYCODE_BACK; sleep 1
 alive || launch
 

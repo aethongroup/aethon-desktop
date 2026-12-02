@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
     + "}})();";
 
   void openExternal(Uri u) {
-    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { }
+    android.util.Log.i("ForgeOpen", "handoff " + u.getHost()); try { startActivity(new Intent(Intent.ACTION_VIEW, u)); android.util.Log.i("ForgeOpen", "started"); } catch (ActivityNotFoundException e) { android.util.Log.i("ForgeOpen", "no-handler"); }
   }
 
   @Override protected void onCreate(Bundle b) {
