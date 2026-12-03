@@ -144,13 +144,13 @@ jobs:
           $newVer = (Get-Item "$dir\EON.exe").VersionInfo.ProductVersion
           $marker = Test-Path "$env:APPDATA\EON\update-marker.txt"
           Write-Host "exe version old=$oldVer new=$newVer marker kept=$marker setup-language=$(Get-Content $dir\setup-language.txt)"
-          $app = Start-Process -FilePath "$dir\EON.exe" -PassThru; Start-Sleep 12; Get-Process EON -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Get-Process EON -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $app = Start-Process -FilePath "$dir\EON.exe" -PassThru; Start-Sleep 12; Get-Process EON -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           $store = Get-Content "$env:APPDATA\EON\eon-store.json" -Raw -ErrorAction SilentlyContinue
           Write-Host ("store has first-launch language es: " + ($store -match '"eon_lang":\{"p":"es"\}'))
           $r = "old=$oldVer new=$newVer entriesAfterOld=$($e0.Count) entriesAfterNew=$($e1.Count) markerKept=$marker langFromWizard=" + ($store -match '"eon_lang":\{"p":"es"\}')
           $r | Set-Content evidence\update\update-result.txt
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
-          if ($newVer -notlike "1.9.0*") { throw "version not updated: $newVer" }
+          if ($newVer -notlike "1.9.1*") { throw "version not updated: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
           if ($store -notmatch '"eon_lang":\{"p":"es"\}') { throw "language from the installer wizard was not applied on first launch" }
       - name: Launch the installed app with the network off
@@ -238,7 +238,7 @@ jobs:
             try { $r = Invoke-WebRequest -Uri 'https://example.com/' -TimeoutSec 5 -UseBasicParsing; $online = $true } catch {}
             Write-Host "network reachable while off: $online"
             Set-Content "$env:APPDATA\EON\eon-store.json" '{"eon_lang":{"p":"en"}}' -NoNewline  # the checks below read English text; the es first-launch result was proven in the update step
-            $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+            Get-Process EON -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
             node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.log
             $code = $LASTEXITCODE
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -285,7 +285,7 @@ jobs:
           process.exit(bad?1:0);})().catch(e=>{console.log('FAIL '+e);process.exit(1)});
           '@
           Set-Content "$env:APPDATA\EON\eon-store.json" '{"eon_lang":{"p":"en"}}' -NoNewline
-          $p = Start-Process -FilePath "$env:RUNNER_TEMP\upd\EON.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
+          Get-Process EON -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $p = Start-Process -FilePath "$env:RUNNER_TEMP\upd\EON.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
           node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'EON' } | ForEach-Object { try { $_.Kill() } catch {} }
