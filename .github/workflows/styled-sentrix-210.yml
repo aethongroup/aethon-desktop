@@ -289,7 +289,7 @@ jobs:
             if(c==='en'){await ev('localStorage.setItem("sx-lang","en");localStorage.removeItem("sx-tl");location.reload()');}
             else if(c==='ar'){await ev('localStorage.setItem("sx-lang","ar");localStorage.removeItem("sx-tl");location.reload()');}
             else{await ev('localStorage.setItem("sx-lang","en");localStorage.setItem("sx-tl",'+JSON.stringify('X')+');location.reload()'.replace('X',c));}
-            for(let w=0;w<60;w++){await sleep(500);let ok0=false;try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||""})'));ok0=st&&st.rs==='complete'&&st.lang==='+JSON.stringify('X')+'.replace('X',c)+'&&st.v==='+JSON.stringify('X')+'.replace('X',c)+';}catch(e){}if(ok0)break;}
+            for(let w=0;w<60;w++){await sleep(500);let ok=false;try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||""})'));ok=st&&st.rs==='complete'&&st.lang===c&&st.v===c;}catch(e){}if(ok)break;}
             await sleep(700);
             const r=JSON.parse(await ev('JSON.stringify({d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2})'));
             const same=c!=='en'&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
