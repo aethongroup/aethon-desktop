@@ -1,4 +1,4 @@
-const CACHE="prism-static-v80";
+const CACHE="prism-static-v81";
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["index.html","manifest.webmanifest","icon-512.png","aethon-splash.js","aethon-auth.js","fonts/NotoSansKannada.ttf","fonts/NotoSansMyanmar.ttf","fonts/NotoSansKhmer.ttf"])).then(()=>self.skipWaiting()));
 });

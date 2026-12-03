@@ -3893,9 +3893,9 @@ function finishExport(blob,ext,withAudio){
   a.appendChild(btn);done.appendChild(a);
   try{
     const shFile=new File([blob],(S.name||"PRISM")+"."+ext,{type:blob.type||"application/octet-stream"});
-    if(navigator.canShare&&navigator.canShare({files:[shFile]})){
+    if(window.__nativeSave||(navigator.canShare&&navigator.canShare({files:[shFile]}))){
       const sh=document.createElement("button");sh.textContent=T("share");sh.style.cssText="width:100%;margin-top:6px";
-      sh.onclick=async()=>{try{await navigator.share({files:[shFile],title:S.name||"PRISM"});}catch(e){}};
+      sh.onclick=async()=>{try{if(window.__nativeSave){await window.__nativeSave(shFile,shFile.name);return;}await navigator.share({files:[shFile],title:S.name||"PRISM"});}catch(e){}};
       done.appendChild(sh);
     }
   }catch(e){}
@@ -5030,6 +5030,24 @@ document.addEventListener("keydown",e=>{const el=e.target;if(!el||!el.matches||!
 (function(){const s=document.createElement("style");s.textContent="#toast{pointer-events:none}input[type=checkbox],input[type=radio]{min-width:24px;min-height:24px;width:24px;height:24px}@media (pointer:coarse){input[type=checkbox],input[type=radio]{min-width:28px;min-height:28px;width:28px;height:28px}}";document.head.appendChild(s);})();
 
 
+/* ---------- v51: save and share files inside the store apps (Capacitor); does nothing in a normal browser ---------- */
+(function(){
+const C=window.Capacitor;if(!C||!(C.isNativePlatform&&C.isNativePlatform()))return;
+const P=C.Plugins||{},FS=P.Filesystem,SH=P.Share;if(!FS||!SH)return;
+window.__nativeSave=async(blob,name)=>{
+  try{
+    const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]);fr.onerror=rej;fr.readAsDataURL(blob);});
+    const safe=(name||"prism").replace(/[^\w.\- ]+/g,"_");
+    const w=await FS.writeFile({path:safe,data:b64,directory:"CACHE"});
+    await SH.share({title:"PRISM",url:w.uri,dialogTitle:"Save or share"});
+  }catch(err){if(!(err&&/cancel/i.test(String(err.message||err))))try{toast("Could not save the file");}catch(_){}}
+};
+document.addEventListener("click",async e=>{
+  const a=e.target.closest&&e.target.closest("a[download]");if(!a||!a.href||a.href.indexOf("blob:")!==0)return;
+  e.preventDefault();e.stopPropagation();
+  window.__nativeSave(await (await fetch(a.href)).blob(),a.download);
+},true);
+})();
 </script>
 </body>
 </html>
