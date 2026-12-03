@@ -538,13 +538,12 @@ svg.ic{stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #appbar .ab-orb{width:18px;height:18px;border-radius:50%;background:center/cover url(icon-96.png);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 50%,transparent)}
 #appbar .ab-sp{flex:1}
 #appbar .ab-tick{width:3px;height:14px;border-radius:2px;background:var(--accent)}
-#appbar .ab-b{-webkit-app-region:no-drag;width:46px;height:40px;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s}
-#appbar .ab-b svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
-#appbar .ab-b{position:relative}
-#appbar .ab-b::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--accent);transform:scaleX(0);transition:transform .16s ease}
-#appbar .ab-b:hover{background:rgba(124,92,255,.18);color:var(--text,#fff)}
-#appbar .ab-b:hover::after{transform:scaleX(1)}
-#appbar .ab-b.ab-x:hover{background:var(--accent);color:#0b0b12}
+#appbar .ab-dots{display:flex;align-items:center;gap:8px;-webkit-app-region:no-drag}
+#appbar .ab-b{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}
+#appbar .ab-b svg{width:7px;height:7px;fill:none;stroke:rgba(0,0,0,.62);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .12s ease}
+#appbar .ab-dots:hover .ab-b svg{opacity:1}
+#appbar .ab-c{background:#ff5f57}#appbar .ab-m{background:#febc2e}#appbar .ab-x{background:#28c840}
+#appbar .ab-b:active{filter:brightness(.85)}
 #appbar .s-res{display:none}.win-max #appbar .s-res{display:block}.win-max #appbar .s-max{display:none}
 
 /* ===== LUCID v19: glass chat (frosted bubbles, blur, soft violet glow) ===== */
