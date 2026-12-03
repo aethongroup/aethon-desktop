@@ -97,7 +97,7 @@ ipcMain.on('notify', (ev, t, b) => { try { if (Notification.isSupported()) new N
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
 
 function create() {
-  win = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#030c1b', title: 'EON', frame: false, titleBarStyle: 'hidden', icon: path.join(__dirname, 'icon.png'),
+  win = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#030c1b', title: 'EON', frame: false, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false } });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // Never navigate away from the bundled app; links go to the system browser.
