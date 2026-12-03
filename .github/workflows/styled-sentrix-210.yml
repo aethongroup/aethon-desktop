@@ -10,7 +10,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 1JQYO3_R5bYhphzYx-HdH5sAeAJ0MvoiI
+            src: 824799682
             ver: 2.1.0
     runs-on: windows-latest
     timeout-minutes: 40
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -e
           mkdir -p work
-          curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/${{ matrix.src }}" -o src.tgz
           tar -xzf src.tgz -C work
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
@@ -289,7 +289,8 @@ jobs:
             if(c==='en'){await ev('localStorage.setItem("sx-lang","en");localStorage.removeItem("sx-tl");location.reload()');}
             else if(c==='ar'){await ev('localStorage.setItem("sx-lang","ar");localStorage.removeItem("sx-tl");location.reload()');}
             else{await ev('localStorage.setItem("sx-lang","en");localStorage.setItem("sx-tl",'+JSON.stringify('X')+');location.reload()'.replace('X',c));}
-            await sleep(2600);
+            for(let w=0;w<60;w++){await sleep(500);let ok0=false;try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||""})'));ok0=st&&st.rs==='complete'&&st.lang==='+JSON.stringify('X')+'.replace('X',c)+'&&st.v==='+JSON.stringify('X')+'.replace('X',c)+';}catch(e){}if(ok0)break;}
+            await sleep(700);
             const r=JSON.parse(await ev('JSON.stringify({d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2})'));
             const same=c!=='en'&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
             const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(shot.result.data,'base64'));
@@ -318,7 +319,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 1JQYO3_R5bYhphzYx-HdH5sAeAJ0MvoiI
+            src: 824799682
             ver: 2.1.0
     runs-on: ubuntu-latest
     steps:
@@ -330,7 +331,7 @@ jobs:
         run: |
           set -e
           mkdir -p work out
-          curl -sL 'https://drive.google.com/uc?export=download&id=${{ matrix.src }}' -o src.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/${{ matrix.src }}" -o src.tgz
           tar -xzf src.tgz -C work
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.AppImage work/dist/*.deb 2>/dev/null | head -1)"
