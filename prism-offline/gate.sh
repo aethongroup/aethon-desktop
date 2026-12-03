@@ -7,11 +7,19 @@ shot(){ adb shell screencap -p /sdcard/s.png && adb pull -q /sdcard/s.png $OUT/$
 adb install -r prism145/PRISM-Android-1.0.45.apk >/dev/null || { log "FAIL | install"; exit 1; }
 log "PASS | install gate APK 1.0.45"
 adb shell svc wifi disable; adb shell svc data disable
-adb shell settings put global airplane_mode_on 1
-adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
-sleep 4
+adb shell cmd connectivity airplane-mode enable
+adb root > /dev/null 2>&1
+sleep 3
+adb shell ip link set wlan0 down 2>/dev/null || true
+adb shell ip link set eth0 down 2>/dev/null || true
+sleep 3
 adb shell dumpsys connectivity > $OUT/connectivity.txt
-grep -qi 'airplaneMode=on' $OUT/connectivity.txt && log "PASS | airplane mode ON (no wifi, no data)" || log "FAIL | airplane mode ON"
+adb shell ping -c 1 -W 3 8.8.8.8 > $OUT/ping.txt 2>&1 || true
+if grep -qi 'airplaneMode=on' $OUT/connectivity.txt && ! grep -q '1 received' $OUT/ping.txt; then
+  log "PASS | airplane mode ON (no wifi, no data, ping blocked)"
+else
+  log "FAIL | airplane mode ON"
+fi
 adb logcat -c
 adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 20
