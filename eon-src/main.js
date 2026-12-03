@@ -9,14 +9,6 @@ let win, tray, store = {}, file, dirty = null;
 function load() {
   file = path.join(app.getPath('userData'), 'eon-store.json');
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { store = {}; }
-  // First launch after install: use the language picked in the installer wizard.
-  try {
-    if (!store.eon_lang) {
-      let c = fs.readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim();
-      if (c === 'zh-CN') c = 'zh';
-      if (/^[a-zA-Z-]{2,6}$/.test(c) && (c === 'en' || fs.existsSync(path.join(__dirname, 'renderer', 'i18n', c + '.js')))) { store.eon_lang = { p: c }; flush(); }
-    }
-  } catch (e) {}
 }
 function flush() {
   dirty = null;
@@ -97,7 +89,7 @@ ipcMain.on('notify', (ev, t, b) => { try { if (Notification.isSupported()) new N
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
 
 function create() {
-  win = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#030c1b', title: 'EON', frame: false, icon: path.join(__dirname, 'icon.png'),
+  win = new BrowserWindow({ width: 1280, height: 820, minWidth: 420, minHeight: 600, backgroundColor: '#030c1b', title: 'EON', frame: false, titleBarStyle: 'hidden', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false } });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // Never navigate away from the bundled app; links go to the system browser.

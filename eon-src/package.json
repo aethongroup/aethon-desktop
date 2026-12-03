@@ -1,7 +1,7 @@
 {
  "name": "eon",
  "productName": "EON",
- "version": "1.9.0",
+ "version": "1.10.0",
  "description": "EON by AETHON: local-first digital entities.",
  "main": "main.js",
  "author": "AETHON",
