@@ -10,7 +10,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 826590698
+            src: 826648278
             ver: 2.1.1
     runs-on: windows-latest
     timeout-minutes: 150
@@ -190,9 +190,9 @@ jobs:
             await B.shot('t-titlebar');
             const ver=await A.ev('fetch("/api/version").then(r=>r.json())');
             console.log('version: '+JSON.stringify(ver));
-            if(!ver||ver.version!=='2.1.0')fail('engine version wrong');
+            if(!ver||ver.version!=='2.1.1')fail('engine version wrong');
             const ch=await A.ev('fetch("/api/changelog").then(r=>r.json())');
-            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='2.1.0')fail('changelog missing 2.1.0');
+            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='2.1.1')fail('changelog missing 2.1.0');
             const fb=await A.ev('fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"idea",message:"gate probe message"})}).then(r=>r.status)');
             console.log('feedback endpoint status: '+fb);
             if(fb===404)fail('feedback endpoint missing');
@@ -203,9 +203,9 @@ jobs:
             if(body0<200)fail('console did not render');
             await A.ev('(function(){var as=document.querySelectorAll("a");for(var i=0;i<as.length;i++){if(as[i].textContent.indexOf("What")>=0){as[i].click();return 1}}return 0})()');
             await sleep(1500);
-            const wn=await A.ev('document.body.innerText.indexOf("Safe updates")>=0||document.body.innerText.indexOf("2.1.0")>=0');
+            const wn=await A.ev('document.body.innerText.indexOf("Safe updates")>=0||document.body.innerText.indexOf("2.1.1")>=0');
             await A.shot('a1-whatsnew');
-            if(!wn)fail('Whats new modal did not open with 2.1.0');
+            if(!wn)fail('Whats new modal did not open with 2.1.1');
             await A.ev('(function(){var bs=document.querySelectorAll("button");for(var i=0;i<bs.length;i++){if(bs[i].textContent.trim()==="Close"){bs[i].click();return 1}}return 0})()');
             const wf=await A.ev('fetch("/api/workflows",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"GateCheck",graph:{nodes:[{id:"t",type:"trigger.manual",ui:{x:20,y:20}},{id:"s",type:"logic.set",params:{values:{gate:"ok"}},ui:{x:220,y:20}}],edges:[{from:"t",to:"s"}]}})}).then(r=>r.json())');
             const wid=wf.id||(wf.workflow&&wf.workflow.id);
@@ -342,7 +342,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 826590698
+            src: 826648278
             ver: 2.1.1
     runs-on: ubuntu-latest
     steps:
@@ -394,4 +394,4 @@ jobs:
           ls -lR win lin | head -30
           test -f win/${{ matrix.p }}-Setup.exe
           if [ "$(gh release view sentrix-v2.1.0 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then gh release delete sentrix-v2.1.0 --repo ${{ github.repository }} --yes; fi
-          gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. New in 2.1.0: safe database updates with automatic backup, a What's new screen, feedback from Settings, and a server-wide switch for AI features. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."
+          gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. New in 2.1.1: Mac-style window controls in the AETHON title bar. 2.1.0 added safe database updates with automatic backup, a What's new screen, feedback from Settings, and a server-wide switch for AI features. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."
