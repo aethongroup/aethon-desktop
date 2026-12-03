@@ -1,0 +1,70 @@
+page url: file:///D:/a/_temp/upd/resources/app.asar/renderer/index.html
+bar text: EON BY AETHON
+start state: normal
+after max click: maximized
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+after restore click: normal
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+after minimize click: minimized
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+node.exe: D:\a\_temp\b84b2241-9e6b-4dc9-930a-45a59ae70d3d.ps1:85
+Line |
+  85 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+1280x820 #/ {"ok":true,"hid":false,"hx":false}
+1280x820 #/about {"ok":true,"hid":false,"hx":false}
+1280x820 #/entities {"ok":true,"hid":false,"hx":false}
+1280x820 #/new {"ok":true,"hid":false,"hx":false}
+1280x820 #/market {"ok":true,"hid":false,"hx":false}
+1280x820 #/dev {"ok":true,"hid":false,"hx":false}
+700x420 #/ {"ok":true,"hid":false,"hx":false}
+700x420 #/about {"ok":true,"hid":false,"hx":false}
+700x420 #/entities {"ok":true,"hid":false,"hx":false}
+700x420 #/new {"ok":true,"hid":false,"hx":false}
+700x420 #/market {"ok":true,"hid":false,"hx":false}
+700x420 #/dev {"ok":true,"hid":false,"hx":false}
+460x640 #/ {"ok":true,"hid":false,"hx":false}
+460x640 #/about {"ok":true,"hid":false,"hx":false}
+460x640 #/entities {"ok":true,"hid":false,"hx":false}
+460x640 #/new {"ok":true,"hid":false,"hx":false}
+460x640 #/market {"ok":true,"hid":false,"hx":false}
+460x640 #/dev {"ok":true,"hid":false,"hx":false}
+url after create: #/e/eon_8814e63180
+permission switch: sw -> sw on
+js errors: null
+APPTEST PASS
