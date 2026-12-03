@@ -10,7 +10,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 1MxtPbmhlxBqpnpw1b-Sp2xpm9jIT3aUX
+            src: 1n4l8KldU94pNOy7-u16MOpATw-6ptixD
             ver: 2.1.0
     runs-on: windows-latest
     timeout-minutes: 40
@@ -318,7 +318,7 @@ jobs:
       matrix:
         include:
           - p: Sentrix
-            src: 1MxtPbmhlxBqpnpw1b-Sp2xpm9jIT3aUX
+            src: 1n4l8KldU94pNOy7-u16MOpATw-6ptixD
             ver: 2.1.0
     runs-on: ubuntu-latest
     steps:
