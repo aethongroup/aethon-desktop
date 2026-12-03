@@ -84,7 +84,7 @@ public class LucidNativePlugin extends Plugin {
 
     private static final String[][] LLM_MODELS = {
         {"qwen3-1.7b", "Qwen3 1.7B", "https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen_Qwen3-1.7B-Q4_K_M.gguf", "1282439584", "72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb"},
-        {"qwen3-0.6b", "Qwen3 0.6B Lite", "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf", "484220320", "0552b0957f683d7cb507b4ce82b13e749c24954cff625a0a6c6bdedff8db9f75"}
+        {"qwen3-0.6b", "Qwen3 0.6B Lite", "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf", "484220320", "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"}
     };
     private static final java.util.concurrent.ExecutorService LLM_EXEC = java.util.concurrent.Executors.newSingleThreadExecutor();
     private volatile boolean llmLoaded = false;
