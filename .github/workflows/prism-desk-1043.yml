@@ -2,7 +2,7 @@ name: PRISM desktop 1.0.43 gate build
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-2022
@@ -140,6 +140,7 @@ jobs:
           if (-not (Test-Path "$dir\PRISM.exe")) { throw "old PRISM.exe not found in $dir" }
           function Fp { $f = if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\main.js" }; (Get-FileHash $f).Hash.Substring(0,12) }
           $oldVer = "dv=" + (($e0 | ForEach-Object { $_.DisplayVersion }) -join ",") + " fp=" + (Fp)
+          Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           $q = Start-Process -FilePath "$dir\PRISM.exe" -PassThru
           Start-Sleep 20
           $q.CloseMainWindow() | Out-Null
@@ -209,6 +210,7 @@ jobs:
           Copy-Item gate-common\langloop.js lg\
           Push-Location lg; npm init -y | Out-Null; npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1; Pop-Location
           $env:AETHON_NOGPU = "1"
+          Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           $p = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9340" -PassThru
           $env:LSLEEP = "1500"
           node lg\langloop.js 9340 "$PWD\evidence\lang" "WL" "setLang" 2>&1 | Tee-Object -FilePath evidence\lang\log.txt
