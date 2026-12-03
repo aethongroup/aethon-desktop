@@ -1,0 +1,134 @@
+name: Sentrix Android 2.1.0 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get signed APK and helper
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1zu9MnEppFHSpcXNaTzFQdq8eBFftBG9C&export=download&confirm=t' -o Sentrix-Android.apk
+          echo 'b190e680935396f561f011cff728512e205a638a16415c2a3c778df9ab6d5dd2  Sentrix-Android.apk' | sha256sum -c -
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def dump():
+              subprocess.run(['adb','shell','uiautomator','dump','/sdcard/u.xml'],capture_output=True)
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def find(root,t,exact=True):
+              for n in root.iter('node'):
+                  s=(n.get('text') or n.get('content-desc') or '').strip()
+                  if (s==t) if exact else (t.lower() in s.lower()):
+                      m=re.findall(r'\d+',n.get('bounds'))
+                      x1,y1,x2,y2=map(int,m)
+                      return (x1+x2)//2,(y1+y2)//2
+          cmd,t=sys.argv[1],sys.argv[2]
+          for i in range(10):
+              r=find(dump(),t)
+              if r:
+                  if cmd=='tap':
+                      subprocess.run(['adb','shell','input','tap',str(r[0]),str(r[1])]); print('tapped',t)
+                  else: print('found',t)
+                  sys.exit(0)
+              time.sleep(2)
+          print('MISSING',t); sys.exit(1)
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Offline workflow, run, approval, restart, RTL
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install -r Sentrix-Android.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb logcat -c
+            adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
+            sleep 10
+            python3 ui.py tap 'Create a starter workflow'
+            sleep 1
+            adb exec-out screencap -p > ev/1-workflow-created.png
+            python3 ui.py tap 'Run'
+            sleep 2
+            adb exec-out screencap -p > ev/2-run-waiting.png
+            python3 ui.py tap 'Approvals'
+            sleep 1
+            adb exec-out screencap -p > ev/3-approval-queue.png
+            python3 ui.py tap 'Approve and continue'
+            sleep 1
+            python3 ui.py tap 'Runs'
+            sleep 1
+            adb exec-out screencap -p > ev/4-run-completed.png
+            adb shell am force-stop app.sentrix
+            sleep 2
+            adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
+            sleep 8
+            python3 ui.py tap 'Runs'
+            sleep 1
+            adb exec-out screencap -p > ev/5-after-restart-runs.png
+            python3 ui.py tap 'Workflows'
+            sleep 1
+            adb exec-out screencap -p > ev/6-after-restart-workflows.png
+            python3 ui.py tap 'Automation, on your device' || python3 ui.py tap 'Sentrix'
+            sleep 1
+            adb shell input keyevent KEYCODE_BACK
+            python3 ui.py tap 'العربية' || true
+            adb logcat -d > ev/logcat.txt
+            adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt
+            adb shell settings get global airplane_mode_on > ev/airplane.txt
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan sentrix-android-210-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'Sentrix Android 2.1.0 offline evidence'
+          git push -f origin sentrix-android-210-evidence
+  dict:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify i18n dictionary completeness in the signed APK
+        run: |
+          curl -fL 'https://drive.usercontent.google.com/download?id=1zu9MnEppFHSpcXNaTzFQdq8eBFftBG9C&export=download&confirm=t' -o a.apk
+          echo 'b190e680935396f561f011cff728512e205a638a16415c2a3c778df9ab6d5dd2  a.apk' | sha256sum -c -
+          sudo apt-get install -y apktool >/dev/null 2>&1 || true
+          mkdir x && cd x && unzip -o -q ../a.apk assets/i18n.js assets/app.js 'assets/*'
+          ls assets
+          cat > chk.py <<'PYEOF'
+          import json,re,sys
+          s=open('assets/i18n.js',encoding='utf-8').read()
+          assert s.startswith('window.SXDICT=')
+          d=json.loads(s[len('window.SXDICT='):-1])
+          app=open('assets/app.js',encoding='utf-8').read()
+          keys=sorted(set(re.findall(r"T\('((?:[^'\\]|\\.)*)'",app)))
+          keys=[k.replace("\\'","'") for k in keys]
+          codes=re.search(r'CODES=(\[.*?\]);',app).group(1)
+          codes=json.loads(codes.replace("'",'"'))
+          bad=0
+          for l in codes:
+              if l=='en': continue
+              for k in keys:
+                  v=d.get(l,{}).get(k)
+                  if not v or not v.strip(): print('MISSING',l,k[:40]); bad+=1; continue
+                  for ph in re.findall(r'\{[^}]*\}',k):
+                      if ph not in v: print('PLACEHOLDER',l,k[:40]); bad+=1
+                  if ('Sentrix' in k) != ('Sentrix' in v): print('BRAND',l,k[:40]); bad+=1
+          print('LANGS',len(codes),'KEYS',len(keys),'FAILED',bad)
+          sys.exit(1 if bad else 0)
+          PYEOF
+          python3 chk.py
