@@ -1,0 +1,190 @@
+name: CORTEX Android 5.15.0 tested release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: APKs and helpers
+        run: |
+          ls -l cortex5150/CORTEX-Android-5.15.0.apk
+          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/omniverse-v4.6.1/OMNIVERSE-Android-4.6.1.apk' -o old.apk
+          pip install websocket-client
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def sh(*a): return subprocess.run(['adb','shell']+list(a),capture_output=True,text=True)
+          def dump():
+              sh('uiautomator','dump','/sdcard/u.xml')
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def ctr(n):
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));return (x1+x2)//2,(y1+y2)//2
+          def find(root,t):
+              m=[]
+              for n in root.iter('node'):
+                  for k in ('text','content-desc'):
+                      v=(n.get(k) or '').strip()
+                      if v==t or v.lower()==t.lower(): m.append(ctr(n)); break
+              return m
+          cmd=sys.argv[1]; t=sys.argv[2]
+          for i in range(20):
+              root=dump(); m=find(root,t)
+              if m:
+                  if cmd=='has': print('found',t); sys.exit(0)
+                  x,y=m[0]
+                  sh('input','tap',str(x),str(y)); print('tapped',t); sys.exit(0)
+              time.sleep(1.5)
+          print('MISSING',sys.argv[1:]); sys.exit(1)
+          PYEOF
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,urllib.request,websocket
+          pid=subprocess.run(['adb','shell','pidof','com.aethon.omniverse'],capture_output=True,text=True).stdout.split()[0]
+          subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True)
+          tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
+          page=[t for t in tabs if t.get('type')=='page'][0]
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
+          js=sys.argv[1]
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+          while True:
+              m=json.loads(ws.recv())
+              if m.get('id')==1:
+                  v=m.get('result',{}).get('result',{}).get('value')
+                  print(v if isinstance(v,str) else json.dumps(m)); break
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Update-over-old, offline, lock screen, mic and bridge gate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            adb install old.apk
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb exec-out screencap -p > ev/0-old-461.png
+            adb shell dumpsys package com.aethon.omniverse | grep -E 'versionName|firstInstallTime' > ev/before.txt
+            cat ev/before.txt
+            adb install -r cortex5150/CORTEX-Android-5.15.0.apk > ev/update.txt 2>&1
+            cat ev/update.txt
+            grep -q Success ev/update.txt
+            adb shell dumpsys package com.aethon.omniverse | grep -E 'versionName|firstInstallTime|lastUpdateTime' > ev/after.txt
+            cat ev/after.txt
+            grep -q 'versionName=5.15.0' ev/after.txt
+            grep firstInstallTime ev/before.txt | awk -F= '{print $2}' > ev/f0.txt; grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/after.txt
+            adb shell pm list packages | grep -c 'com.aethon.omniverse' > ev/pkgcount.txt
+            [ "$(cat ev/pkgcount.txt)" = "1" ]
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb root
+            adb shell settings put global hide_error_dialogs 1
+            sleep 3
+            adb shell ip link set wlan0 down
+            adb shell ip link set eth0 down
+            sleep 3
+            adb shell ping -c 1 -W 3 8.8.8.8 > ev/ping.txt 2>&1 || true
+            ! grep -q '1 received' ev/ping.txt
+            adb shell am force-stop com.aethon.omniverse
+            adb logcat -c
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb exec-out screencap -p > ev/1-launch-offline.png
+            python3 cdp.py "JSON.stringify({title:document.title,lock:!!document.getElementById('lockscreen'),body:document.body.innerText.slice(0,120)})" > ev/lock.json
+            cat ev/lock.json
+            grep -q '"lock":true' ev/lock.json
+            adb exec-out screencap -p > ev/2-lockscreen.png
+            python3 cdp.py "document.querySelector('.lk-btn').click();'clicked'" >> ev/lock.json
+            sleep 4
+            python3 cdp.py "JSON.stringify({lockGone:!document.getElementById('lockscreen'),body:document.body.innerText.slice(0,160)})" > ev/home.json
+            cat ev/home.json
+            grep -q '"lockGone":true' ev/home.json
+            adb exec-out screencap -p > ev/3-home-unlocked.png
+            python3 cdp.py "window.OmniNative?OmniNative.version():'NO BRIDGE'" > ev/bridge.json
+            cat ev/bridge.json
+            grep -q '5.15.0' ev/bridge.json
+            python3 cdp.py "'apps:'+JSON.parse(OmniNative.listApps()).length" > ev/apps.json
+            cat ev/apps.json
+            grep -qE 'apps:[0-9]+' ev/apps.json
+            python3 cdp.py "(()=>{localStorage.setItem('omni.lang','es');return 'es-set'})()" > ev/lang-es-set.json
+            python3 cdp.py "location.reload();'reloading'" > /dev/null
+            sleep 12
+            python3 cdp.py "JSON.stringify({about:window.__omni.t('About CORTEX'),welcome:window.__omni.t('Welcome to CORTEX')})" > ev/about-es.json
+            cat ev/about-es.json
+            grep -q 'Acerca de CORTEX' ev/about-es.json
+            ! grep -qi 'OMNIVER' ev/about-es.json
+            python3 cdp.py "(()=>{localStorage.setItem('omni.lang','ar');return 'ar-set'})()" > ev/lang-ar-set.json
+            python3 cdp.py "location.reload();'reloading'" > /dev/null
+            sleep 12
+            python3 cdp.py "JSON.stringify({about:window.__omni.t('About CORTEX'),dir:document.documentElement.dir,lang:document.documentElement.lang})" > ev/about-ar.json
+            cat ev/about-ar.json
+            python3 -c "import json; d=json.load(open('ev/about-ar.json')); assert d['about']=='\u062d\u0648\u0644 CORTEX', d; assert 'OMNIVER' not in d['about'].upper(), d; print('AR-ABOUT-OK')"
+            python3 cdp.py "(()=>{localStorage.setItem('omni.lang','en');return 'en-set'})()" > /dev/null
+            python3 cdp.py "location.reload();'reloading'" > /dev/null
+            sleep 12
+            python3 cdp.py "(()=>{const rows=[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/permission|microphone/i.test(e.textContent||''));return 'rows:'+rows.length})()" > ev/permrows.json
+            cat ev/permrows.json
+            python3 cdp.py "window.__mic=null;(async()=>{for(let i=0;i<3;i++){try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());window.__mic='MIC-GRANTED';return}catch(e){window.__mic='MIC-ERR '+e.name;if(e.name==='NotAllowedError')return;await new Promise(r=>setTimeout(r,3000))}}})();'MIC-ASKED'" > ev/mic1.json
+            sleep 2
+            adb exec-out screencap -p > ev/4-mic-os-prompt.png
+            python3 ui.py tap "While using the app"
+            for i in $(seq 1 20); do R=$(python3 cdp.py "window.__mic||'PENDING'"); echo "$R"; [ "$R" != "PENDING" ] && break; sleep 2; done; echo "$R" > ev/mic1.json; ! grep -q 'MIC-ERR NotAllowedError' ev/mic1.json; grep -qE 'MIC-GRANTED|NotReadableError' ev/mic1.json
+            python3 cdp.py "navigator.permissions?navigator.permissions.query({name:'microphone'}).then(r=>'mic-state:'+r.state):'na'" > ev/mic2.json || true
+            cat ev/mic1.json ev/mic2.json
+            adb shell dumpsys package com.aethon.omniverse | grep -A2 'RECORD_AUDIO' > ev/micperm.txt
+            cat ev/micperm.txt
+            grep -q 'granted=true' ev/micperm.txt
+            python3 cdp.py "(async()=>{try{const s=await navigator.mediaDevices.getUserMedia({video:true});s.getTracks().forEach(t=>t.stop());return 'CAM-GRANTED-BAD'}catch(e){return 'CAM-DENIED-GOOD '+e.name}})()" > ev/cam.json
+            cat ev/cam.json
+            grep -q 'CAM-DENIED-GOOD' ev/cam.json
+            adb exec-out screencap -p > ev/5-after-perms.png
+            python3 cdp.py "'native:'+['version','listApps','appInfo','setImmersive','isLauncher'].map(k=>k+':'+(typeof OmniNative[k])).join(',')" > ev/bridgeapi.json
+            cat ev/bridgeapi.json
+            grep -q 'version:function' ev/bridgeapi.json
+            grep -q 'listApps:function' ev/bridgeapi.json
+            python3 cdp.py "'omniapp:'+['begin','chunk','end'].map(k=>k+':'+(typeof OmniApp[k])).join(',')" > ev/omniapp.json
+            cat ev/omniapp.json
+            grep -q 'begin:function' ev/omniapp.json
+            grep -q 'chunk:function' ev/omniapp.json
+            grep -q 'end:function' ev/omniapp.json
+            python3 cdp.py "(()=>{const b=new Blob(['hello-cortex-gate'],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cortex-gate-test.txt';document.body.appendChild(a);a.click();return 'DL-CLICKED'})()" > ev/dl.json
+            cat ev/dl.json
+            for i in $(seq 1 15); do adb shell ls /sdcard/Download/cortex-gate-test.txt > /dev/null 2>&1 && break; sleep 2; done; adb shell cat /sdcard/Download/cortex-gate-test.txt > ev/dl-content.txt; cat ev/dl-content.txt; grep -q 'hello-cortex-gate' ev/dl-content.txt; adb shell rm /sdcard/Download/cortex-gate-test.txt
+            python3 cdp.py "OmniNative.appInfo('com.aethon.omniverse')" > ev/selfinfo.json
+            cat ev/selfinfo.json
+            adb logcat -d | grep -E 'com.aethon.omniverse|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
+            ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+            adb install -r cortex5150/CORTEX-Android-5.15.0-clean.apk > ev/clean-update.txt 2>&1
+            cat ev/clean-update.txt
+            grep -q Success ev/clean-update.txt
+            adb shell am force-stop com.aethon.omniverse
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell dumpsys package com.aethon.omniverse | grep 'versionName=5.15.0'
+            adb exec-out screencap -p > ev/6-clean-build-launches.png
+            echo GATAPASS > ev/RESULT.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cortex-apk-512-evidence
+          path: ev
+          compression-level: 0
+      - name: Draft release (hold)
+        if: success()
+        run: |
+          mv cortex5150/CORTEX-Android-5.15.0-clean.apk CORTEX-Android-5.15.0.apk
+          sha256sum CORTEX-Android-5.15.0.apk > CORTEX-Android-5.15.0.apk.sha256
+          gh release create omniverse-v5.15.0 --repo aethongroup/aethon-desktop --draft --title "CORTEX Android 5.15.0" --notes "CORTEX for Android 5.15.0. Emulator-tested (API 34), not on a physical phone. Installs as an update over OMNIVERSE Android 4.6.1; your data and settings are kept. DRAFT - held from the public site until approved." CORTEX-Android-5.15.0.apk CORTEX-Android-5.15.0.apk.sha256
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
