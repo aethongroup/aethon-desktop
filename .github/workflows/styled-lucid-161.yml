@@ -108,7 +108,7 @@ jobs:
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
           Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
-      - name: Update over the previous version (1.6.0 then 1.6.0, same folder)
+      - name: Update over the previous version (1.6.0 then 1.6.1, same folder)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
@@ -132,7 +132,7 @@ jobs:
           $newVer = "dv=" + (($e1 | ForEach-Object { $_.DisplayVersion }) -join ",") + " fp=" + (Fp)
           $marker = Test-Path "$env:APPDATA\LUCID\update-marker.txt"
           Write-Host "old=$oldVer new=$newVer marker kept=$marker setup-language=$(Get-Content $dir\setup-language.txt)"
-          $app = Start-Process -FilePath "$dir\LUCID.exe" -PassThru; Start-Sleep 15; Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $app = Start-Process -FilePath "$dir\LUCID.exe" -PassThru; Start-Sleep 15; Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           $ls = Get-ChildItem "$env:APPDATA\LUCID\Local Storage\leveldb" -ErrorAction SilentlyContinue | ForEach-Object { [System.IO.File]::ReadAllBytes($_.FullName) } | ForEach-Object { [System.Text.Encoding]::Latin1.GetString($_) }
           $lang = ($ls -join "") -match 'lang.{0,4}ar'
           Write-Host "first-launch UI language ar stored: $lang"
@@ -153,7 +153,7 @@ jobs:
           Copy-Item gate-common\langloop.js lg\
           Push-Location lg; npm init -y | Out-Null; npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1; Pop-Location
           $env:AETHON_NOGPU = "1"
-          $p = Start-Process -FilePath "$dir\LUCID.exe" -ArgumentList "--remote-debugging-port=9340" -PassThru
+          Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $p = Start-Process -FilePath "$dir\LUCID.exe" -ArgumentList "--remote-debugging-port=9340" -PassThru
           $env:LSLEEP = "2000"
           node lg\langloop.js 9340 "$PWD\evidence\lang" "LUCID_LANGS.map(l=>l[0]==='en-US'?'en':l[0]==='ar-EG'?'ar':l[0])" "(c)=>{const s=JSON.parse(localStorage.getItem('lucid.v1')||'{}');s.lang=c;localStorage.setItem('lucid.v1',JSON.stringify(s));location.reload();}" 2>&1 | Tee-Object -FilePath evidence\lang\log.txt
           $code = $LASTEXITCODE
@@ -241,7 +241,7 @@ jobs:
             $online = $false
             try { $r = Invoke-WebRequest -Uri 'https://lucid-aethon.pages.dev/' -TimeoutSec 5 -UseBasicParsing; $online = $true } catch {}
             Write-Host "network reachable while off: $online"
-            $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+            Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
             node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.log
             $code = $LASTEXITCODE
             Start-Sleep -Seconds 3
@@ -307,7 +307,7 @@ jobs:
           '@
           $exe = "$env:RUNNER_TEMP\upd\${{ matrix.p }}.exe"
           $r = Invoke-WebRequest -Uri 'https://lucid-aethon.pages.dev/' -TimeoutSec 15 -UseBasicParsing; Write-Host ("network reachable: " + $r.StatusCode)
-          $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
+          Get-Process LUCID -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9333' -PassThru
           node apptest-online.js 2>&1 | Tee-Object -FilePath evidence\app\apptest-online.log
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'LUCID' } | ForEach-Object { try { $_.Kill() } catch {} }
