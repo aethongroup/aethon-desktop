@@ -1,5 +1,5 @@
 #!/bin/bash
-# FORGE 1.0.4 Android gate. Single script file (the emulator runner gives each script line its own shell).
+# FORGE 1.0.5 Android gate. Single script file (the emulator runner gives each script line its own shell).
 PKG=dev.aethongroup.forge
 export PKG
 OUT=$PWD/ev; mkdir -p $OUT
@@ -24,9 +24,9 @@ st(){ rows | tr ' ' '\n' | grep "^$1:" | cut -d: -f2; }
 clickrow(){ cdp "(function(){var b=document.querySelector('.drow[data-k=$1] button');if(!b)return 'NOBTN';b.click();return 'clicked '+b.textContent})()"; }
 adb shell settings put global hide_error_dialogs 1 || true
 focus(){ adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus' | head -1; adb shell dumpsys activity activities | tr -d '\r' | grep -E 'topResumedActivity|ResumedActivity' | head -2; }
-rm -f old.apk; cp forge-gate/forge-1.0.3-public.apk old.apk
+rm -f old.apk; cp forge-gate/forge-1.0.4-public.apk old.apk
 
-echo '== 1. install public 1.0.2 and seed data'
+echo '== 1. install public 1.0.4 and seed data'
 adb install -r old.apk >/dev/null || exit 1
 launch; shot 00-old-launch
 cdp "(function(){localStorage.setItem('gate-marker','GateKeep42');return 'seeded'})()" | tee $OUT/seed.txt
@@ -34,10 +34,10 @@ sleep 8
 adb shell dumpsys package $PKG | grep -E 'versionName|firstInstallTime' > $OUT/before.txt; cat $OUT/before.txt
 grep -q 'versionName=' $OUT/before.txt || echo old-version >> $PROB
 
-echo '== 2. update over with 1.0.4'
-adb install -r forge-gate/forge-1.0.4-gate.apk > $OUT/update.txt 2>&1; cat $OUT/update.txt
+echo '== 2. update over with 1.0.5'
+adb install -r forge-gate/forge-1.0.5-gate.apk > $OUT/update.txt 2>&1; cat $OUT/update.txt
 adb shell dumpsys package $PKG | grep -E 'versionName|firstInstallTime' > $OUT/after.txt; cat $OUT/after.txt
-chk "update-over public 1.0.3: version 1.0.4" "grep -q 'versionName=1.0.4' $OUT/after.txt"
+chk "update-over public 1.0.4: version 1.0.5" "grep -q 'versionName=1.0.5' $OUT/after.txt"
 B=$(grep firstInstallTime $OUT/before.txt | head -1 | tr -d ' \r'); A=$(grep firstInstallTime $OUT/after.txt | head -1 | tr -d ' \r')
 chk "install identity kept (firstInstallTime same)" "[ \"$B\" = \"$A\" ]"
 chk "single app entry" "[ \$(adb shell pm list packages | tr -d '\r' | grep -c \"package:$PKG\\\$\") = 1 ]"
