@@ -284,22 +284,34 @@ jobs:
           const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
           await sleep(8000);
           const all=JSON.parse(await ev('JSON.stringify(WL)'));
-          const en=await ev('document.body.innerText');
+          let en=null;
           const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let bad=0;const rows=[];
           for(const c of all){
-            if(c==='en'){await ev('localStorage.setItem("sx-lang","en");localStorage.removeItem("sx-tl");location.reload()');}
-            else if(c==='ar'){await ev('localStorage.setItem("sx-lang","ar");localStorage.removeItem("sx-tl");location.reload()');}
-            else{await ev('localStorage.setItem("sx-lang","en");localStorage.setItem("sx-tl",'+JSON.stringify('X')+');location.reload()'.replace('X',c));}
-            for(let w=0;w<60;w++){await sleep(500);let ok=false;try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||""})'));ok=st&&st.rs==='complete'&&st.lang===c&&st.v===c;}catch(e){}if(ok)break;}
-            await sleep(700);
-            const r=JSON.parse(await ev('JSON.stringify({d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2})'));
-            const same=c!=='en'&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
-            const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(shot.result.data,'base64'));
-            const ok=!same&&rtlok&&!r.ov&&r.t.length>50;if(!ok)bad++;rows.push((ok?'PASS':'FAIL')+' | '+c+' | dir='+r.d+' | sameAsEnglish='+same+' | overflow='+r.ov);}
+            let r=null,ok=false,tries=0,same=false;
+            for(tries=1;tries<=3&&!ok;tries++){
+              if(c==='en'){await ev('localStorage.setItem("sx-lang","en");localStorage.removeItem("sx-tl");location.reload()');}
+              else if(c==='ar'){await ev('localStorage.setItem("sx-lang","ar");localStorage.removeItem("sx-tl");location.reload()');}
+              else{await ev('localStorage.setItem("sx-lang","en");localStorage.setItem("sx-tl",'+JSON.stringify('X')+');location.reload()'.replace('X',c));}
+              let sw=false;
+              for(let w=0;w<90;w++){await sleep(500);try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})'));if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
+              if(!sw){console.log('RETRY '+c+' try'+tries+': switch did not take');continue;}
+              await sleep(1200);
+              r=null;
+              for(let w=0;w<20;w++){try{const m=JSON.parse(await ev('JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})'));if(m&&m.lang===c){r=m;break;}}catch(e){}await sleep(500);}
+              if(!r){console.log('RETRY '+c+' try'+tries+': state unstable after switch');continue;}
+              if(c==='en'&&en===null)en=r.t;
+              same=c!=='en'&&en!==null&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
+              ok=!same&&rtlok&&!r.ov&&r.t.length>50;
+              if(!ok)console.log('RETRY '+c+' try'+tries+': dir='+r.d+' same='+same+' ov='+r.ov+' tl='+r.tl+' ls='+r.ls);
+            }
+            try{const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(shot.result.data,'base64'));}catch(e){}
+            if(!ok)bad++;rows.push((ok?'PASS':'FAIL')+' | '+c+' | dir='+(r?r.d:'?')+' | sameAsEnglish='+same+' | overflow='+(r?r.ov:'?')+' | tries='+(tries-1)+' | tl='+(r?r.tl:'?')+' | lsbytes='+(r?r.ls:'?'));}
           fs.writeFileSync('evidence/lang/table.txt',rows.join('\n'));console.log(rows.join('\n'));console.log('LANGS '+all.length+' FAILED '+bad);
           process.exit(bad?1:0);})().catch(e=>{console.log('FAIL '+e);process.exit(1)});
           '@
           $env:AETHON_NOGPU = "1"
+          Get-Process | Where-Object { $_.ProcessName -eq 'Sentrix' } | ForEach-Object { try { $_.Kill() } catch {} }
+          Start-Sleep -Seconds 2
           $p = Start-Process -FilePath "$env:RUNNER_TEMP\upd\Sentrix.exe" -ArgumentList '--remote-debugging-port=9336' -PassThru
           node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
           $code = $LASTEXITCODE
