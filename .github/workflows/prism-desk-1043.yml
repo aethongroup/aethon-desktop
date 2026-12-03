@@ -208,6 +208,7 @@ jobs:
           $exe = Join-Path (Split-Path ($e.DisplayIcon -replace '"','')) "PRISM.exe"
           New-Item -ItemType Directory -Force "$PWD\lg" | Out-Null
           Copy-Item gate-common\langloop.js lg\
+          Copy-Item gate-common\tbprobe.js lg\
           Push-Location lg; npm init -y | Out-Null; npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1; Pop-Location
           $env:AETHON_NOGPU = "1"
           Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
@@ -215,8 +216,11 @@ jobs:
           $env:LSLEEP = "1500"
           node lg\langloop.js 9340 "$PWD\evidence\lang" "WL" "setLang" 2>&1 | Tee-Object -FilePath evidence\lang\log.txt
           $code = $LASTEXITCODE
+          node lg\tbprobe.js 9340 pTb pbm,pbx,pbc
+          $tbcode = $LASTEXITCODE
           Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($code -ne 0) { throw "language check failed (exit $code)" }
+          if ($tbcode -ne 0) { throw "AETHON title bar (#pTb) missing or incomplete in the installed app" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
