@@ -14,10 +14,12 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 780, minWidth: 380, minHeight: 520,
     title: 'LUCID', backgroundColor: '#07070c', icon: icon(), show: false,
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 12 } } : { titleBarOverlay: { color: '#07070c', symbolColor: '#cfc6ff', height: 40 } }),
+    frame: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
+  ipcMain.on('win:cmd', (_e, c) => { if (!win || win.isDestroyed()) return; if (c === 'min') win.minimize(); else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); } else if (c === 'close') win.close(); });
+  win.on('maximize', () => { try { win.webContents.send('win:state', true); } catch (e) {} });
+  win.on('unmaximize', () => { try { win.webContents.send('win:state', false); } catch (e) {} });
   win.loadFile(path.join(__dirname, 'www', 'index.html'));
   // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
   win.webContents.once('did-finish-load', () => {
@@ -90,7 +92,7 @@ ipcMain.handle('aethon:beginAuth', () => new Promise((resolve) => {
 }));
 
 /* device layer: window theme + OS-level microphone access */
-ipcMain.handle('lucid:theme', (_e, th) => { try { if (process.platform !== 'darwin' && win && win.setTitleBarOverlay) win.setTitleBarOverlay(th === 'light' ? { color: '#F6F6FA', symbolColor: '#2a2350', height: 40 } : { color: '#07070c', symbolColor: '#cfc6ff', height: 40 }); } catch (e) {} return true; });
+ipcMain.handle('lucid:theme', (_e, th) => { return true; });
 ipcMain.handle('lucid:micStatus', () => { try { return systemPreferences.getMediaAccessStatus ? systemPreferences.getMediaAccessStatus('microphone') : 'granted'; } catch (e) { return 'granted'; } });
 ipcMain.handle('lucid:askMic', async () => {
   try {

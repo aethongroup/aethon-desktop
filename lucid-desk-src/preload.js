@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld('aethonDesktop', {
   micStatus: () => ipcRenderer.invoke('lucid:micStatus'),
   askMic: () => ipcRenderer.invoke('lucid:askMic'),
   openPrivacy: () => ipcRenderer.invoke('lucid:openPrivacy'),
-  platform: process.platform
+  platform: process.platform,
+  win: (c) => ipcRenderer.send('win:cmd', c),
+  onWinState: (fn) => ipcRenderer.on('win:state', (_e, m) => fn(m))
 });

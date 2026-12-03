@@ -110,8 +110,18 @@
   function mountAppbar() {
     if (!desk || document.getElementById('appbar')) return;
     var bar = document.createElement('div'); bar.id = 'appbar';
-    bar.innerHTML = '<span class="ab-orb"></span><b>LUCID</b><i>by AETHON</i>';
+    bar.innerHTML = '<span class="ab-orb"></span><b>LUCID</b><i>by AETHON</i><span class="ab-tick"></span><span class="ab-sp"></span>' +
+      '<button class="ab-b" id="abMin" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>' +
+      '<button class="ab-b" id="abMax" title="Maximize" aria-label="Maximize"><svg class="s-max" viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg><svg class="s-res" viewBox="0 0 12 12"><rect x="2" y="4" width="6" height="6" rx="1"/><path d="M4.5 4V2.5h5.5V8H8.5"/></svg></button>' +
+      '<button class="ab-b ab-x" id="abClose" title="Close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>';
     document.body.insertBefore(bar, document.body.firstChild);
+    if (desk.win) {
+      document.getElementById('abMin').onclick = function () { desk.win('min'); };
+      document.getElementById('abMax').onclick = function () { desk.win('max'); };
+      document.getElementById('abClose').onclick = function () { desk.win('close'); };
+      bar.ondblclick = function (e) { if (e.target === bar || e.target.closest('.ab-sp') || e.target.closest('b') || e.target.closest('i')) desk.win('max'); };
+      if (desk.onWinState) desk.onWinState(function (m) { document.documentElement.classList.toggle('win-max', !!m); });
+    }
     var push = function () { var th = root.dataset.theme; if (desk.setTheme) desk.setTheme(th === 'light' ? 'light' : 'dark'); };
     new MutationObserver(push).observe(root, { attributes: true, attributeFilter: ['data-theme'] }); push();
     
