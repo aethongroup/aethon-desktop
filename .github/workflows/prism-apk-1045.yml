@@ -1,4 +1,4 @@
-name: PRISM Android 1.0.44 tested release
+name: PRISM Android 1.0.45 tested release
 on:
   workflow_dispatch:
 permissions:
@@ -10,11 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-prism-1044
+          ref: gate-prism-1045
       - name: APKs and helpers
         run: |
-          ls -l prism144/PRISM-Android-1.0.44.apk
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.40/PRISM-Android-1.0.40.apk' -o old.apk
+          ls -l prism145/PRISM-Android-1.0.45.apk
+          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.44/PRISM-Android-1.0.44.apk' -o old.apk
           pip install websocket-client
           (cd gate-common && npm install ws@8 --no-audit --no-fund 2>&1 | tail -1)
           cat > ui.py <<'PYEOF'
@@ -85,12 +85,12 @@ jobs:
             adb exec-out screencap -p > ev/0-old-1019.png
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'versionName|firstInstallTime' > ev/before.txt
             cat ev/before.txt
-            adb install -r prism144/PRISM-Android-1.0.44.apk > ev/update.txt 2>&1
+            adb install -r prism145/PRISM-Android-1.0.45.apk > ev/update.txt 2>&1
             cat ev/update.txt
             grep -q Success ev/update.txt
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'versionName|firstInstallTime|lastUpdateTime' > ev/after.txt
             cat ev/after.txt
-            grep -q 'versionName=1.0.44' ev/after.txt
+            grep -q 'versionName=1.0.45' ev/after.txt
             grep firstInstallTime ev/before.txt | awk -F= '{print $2}' > ev/f0.txt; grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/after.txt
             adb shell pm list packages | grep -c 'dev.aethongroup.prism' > ev/pkgcount.txt
             [ "$(cat ev/pkgcount.txt)" = "1" ]
@@ -177,18 +177,18 @@ jobs:
             adb exec-out screencap -p > ev/5-after-perms.png
             adb logcat -d | grep -E 'dev.aethongroup.prism|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
             ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
-            adb install -r prism144/PRISM-Android-1.0.44-clean.apk > ev/clean-update.txt 2>&1
+            adb install -r prism145/PRISM-Android-1.0.45-clean.apk > ev/clean-update.txt 2>&1
             cat ev/clean-update.txt
             grep -q Success ev/clean-update.txt
             adb shell am force-stop dev.aethongroup.prism
             adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
             sleep 15
-            adb shell dumpsys package dev.aethongroup.prism | grep 'versionName=1.0.44'
+            adb shell dumpsys package dev.aethongroup.prism | grep 'versionName=1.0.45'
             adb exec-out screencap -p > ev/6-clean-build-launches.png
             echo GATAPASS > ev/RESULT.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: prism-apk-1044-evidence
+          name: prism-apk-1045-evidence
           path: ev
           compression-level: 0
