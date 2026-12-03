@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#06060D</color>
+    <color name="colorPrimaryDark">#06060D</color>
+    <color name="colorAccent">#7C5CFF</color>
+    <color name="lucidBg">#06060D</color>
+    <color name="lucidBgLight">#F3F2FA</color>
+</resources>
