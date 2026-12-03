@@ -112,13 +112,7 @@ jobs:
             # download the 0.6B lite model through the real plugin path (kick off, then poll)
             python3 cdp.py "(()=>{Capacitor.Plugins.LucidNative.llmDownload({id:'qwen3-0.6b'}).then(()=>{window.__dl='done'}).catch(e=>{window.__dl='err '+(e&&e.message||e)});return 'DL-STARTED'})()" > ev/dl0.json
             grep -q DL-STARTED ev/dl0.json
-            for i in $(seq 1 90); do
-              R=$(python3 cdp.py "JSON.stringify({dl:window.__dl||'',m:Capacitor.Plugins.LucidNative?undefined:null})" 2>/dev/null)
-              echo "$R" | tee ev/dl-last.json
-              echo "$R" | grep -q '"dl":"done"' && break
-              echo "$R" | grep -q '"dl":"err' && exit 1
-              sleep 10
-            done
+            for i in $(seq 1 90); do R=$(python3 cdp.py "JSON.stringify({dl:window.__dl||''})" 2>/dev/null); echo "$R" | tee ev/dl-last.json; echo "$R" | grep -q '"dl":"done"' && break; echo "$R" | grep -q '"dl":"err' && exit 1; sleep 10; done
             grep -q '"dl":"done"' ev/dl-last.json
             python3 cdp.py "(async()=>{const r=await Capacitor.Plugins.LucidNative.llmModels();const m=(r.models||[]).find(m=>m.id==='qwen3-0.6b');return JSON.stringify(m)})()" > ev/llm1.json
             cat ev/llm1.json
@@ -144,12 +138,7 @@ jobs:
             python3 cdp.py "(()=>{const i=document.getElementById('input');i.value='Reply with the single word: BLUE';i.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('composer').requestSubmit();return 'SENT'})()" > ev/send.json
             cat ev/send.json
             grep -q SENT ev/send.json
-            for i in $(seq 1 60); do
-              L=$(python3 cdp.py "(()=>{const b=[...document.querySelectorAll('.msg.ai .bubble')].pop();return b?String(b.innerText.trim().length):'0'})()" 2>/dev/null | tr -d '\r')
-              echo "poll $i len=$L"
-              [ "$L" -gt 3 ] 2>/dev/null && break
-              sleep 10
-            done
+            for i in $(seq 1 60); do L=$(python3 cdp.py "(()=>{const b=[...document.querySelectorAll('.msg.ai .bubble')].pop();return b?String(b.innerText.trim().length):'0'})()" 2>/dev/null | tr -d '\r'); echo "poll $i len=$L"; [ "$L" -gt 3 ] 2>/dev/null && break; sleep 10; done
             python3 cdp.py "(()=>{const b=[...document.querySelectorAll('.msg.ai .bubble')].pop();const meta=[...document.querySelectorAll('.msg.ai .msg-meta')].pop();return JSON.stringify({reply:b?b.innerText.trim().slice(0,200):'',meta:meta?meta.innerText:''})})()" > ev/offline-reply.json
             cat ev/offline-reply.json
             python3 -c "import json;d=json.load(open('ev/offline-reply.json'));assert len(d['reply'])>3,'empty reply';print('OFFLINE REPLY OK:',d['reply'][:80],'| provider:',d['meta'])"
