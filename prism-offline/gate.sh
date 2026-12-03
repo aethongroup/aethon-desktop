@@ -15,8 +15,10 @@ adb shell ip link set eth0 down 2>/dev/null || true
 sleep 3
 adb shell dumpsys connectivity > $OUT/connectivity.txt
 adb shell ping -c 1 -W 3 8.8.8.8 > $OUT/ping.txt 2>&1 || true
-if grep -qi 'airplaneMode=on' $OUT/connectivity.txt && ! grep -q '1 received' $OUT/ping.txt; then
-  log "PASS | airplane mode ON (no wifi, no data, ping blocked)"
+AM=$(adb shell settings get global airplane_mode_on | tr -d '\r')
+echo "airplane_mode_on=$AM" > $OUT/airplane.txt
+if [ "$AM" = "1" ] && ! grep -q '1 received' $OUT/ping.txt; then
+  log "PASS | airplane mode ON (setting=1, ping blocked)"
 else
   log "FAIL | airplane mode ON"
 fi
