@@ -1,4 +1,4 @@
-const {app, BrowserWindow, Menu, session, desktopCapturer, systemPreferences} = require('electron');
+const {app, BrowserWindow, Menu, session, desktopCapturer, systemPreferences, ipcMain} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ALLOWED = ['media','mediaKeySystem','display-capture','clipboard-read','clipboard-sanitized-write','fullscreen','notifications','persistent-storage'];
@@ -43,15 +43,11 @@ function createWindow(){
     show: false,
     webPreferences: {contextIsolation: true, nodeIntegration: false, webSecurity: false}
   };
-  // v52: custom title bar. The app draws the bar and keeps the OS window buttons.
-  if (process.platform === 'win32') {
-    opts.titleBarStyle = 'hidden';
-    opts.titleBarOverlay = {color: '#0b080d', symbolColor: '#ff8a3d', height: 38};
-  } else if (process.platform === 'darwin') {
-    opts.titleBarStyle = 'hiddenInset';
-    opts.trafficLightPosition = {x: 14, y: 14};
-  }
+  // v53: frameless window; the app draws the full AETHON title bar (no OS buttons, no mac dots).
+  opts.frame = false;
+  opts.webPreferences.preload = path.join(__dirname, 'preload.js');
   const win = new BrowserWindow(opts);
+  ipcMain.on('win:cmd', (ev, c) => { if (win.isDestroyed()) return; if (c === 'min') win.minimize(); else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); } else if (c === 'close') win.close(); });
   Menu.setApplicationMenu(null);
   if (win.setMenuBarVisibility) win.setMenuBarVisibility(false);
   win.once('ready-to-show', () => win.show());
