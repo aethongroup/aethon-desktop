@@ -150,7 +150,7 @@ jobs:
           $r = "old=$oldVer new=$newVer entriesAfterOld=$($e0.Count) entriesAfterNew=$($e1.Count) markerKept=$marker langFromWizard=" + ($store -match '"eon_lang":\{"p":"es"\}')
           $r | Set-Content evidence\update\update-result.txt
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
-          if ($newVer -notlike "1.9.1*") { throw "version not updated: $newVer" }
+          if ($newVer -notlike "1.9.2*") { throw "version not updated: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
           if ($store -notmatch '"eon_lang":\{"p":"es"\}') { throw "language from the installer wizard was not applied on first launch" }
       - name: Launch the installed app with the network off
