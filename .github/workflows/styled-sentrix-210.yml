@@ -274,57 +274,55 @@ jobs:
           New-Item -ItemType Directory -Force evidence\lang | Out-Null
           Set-Content -Path langall.js -Encoding utf8 -Value @'
           const http=require('http'),WebSocket=require('ws'),fs=require('fs');
+          const {spawn,execSync}=require('child_process');
           const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-          let ws=null,tid=null,id=0;const pend={};
-          const connect=async()=>{
-            const l=JSON.parse(await get('http://127.0.0.1:9336/json'));
-            const t=l.find(x=>x.type==='page'&&x.url.startsWith('http://127.0.0.1:'));
-            if(!t)return false;
-            if(t.id===tid&&ws&&ws.readyState===1)return true;
-            tid=t.id;try{if(ws)ws.close()}catch(e){}
-            ws=new WebSocket(t.webSocketDebuggerUrl);
-            ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
-            await new Promise((r,j)=>{ws.on('open',r);ws.on('error',j)});
-            return true;};
-          const send=(method,params={},ms=30000)=>new Promise((r,j)=>{const i=++id;pend[i]=r;const to=setTimeout(()=>{delete pend[i];j(new Error('cdp-timeout-'+method));},ms);pend[i]=m=>{clearTimeout(to);r(m)};try{ws.send(JSON.stringify({id:i,method,params}))}catch(e){clearTimeout(to);delete pend[i];j(e)}});
-          const ev=async e=>{for(let a=0;a<3;a++){try{await connect();const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;}catch(x){tid=null;await sleep(1000);}}return null;};
-          const shot=async c=>{for(let a=0;a<2;a++){try{await connect();const s=await send('Page.captureScreenshot',{format:'png'},45000);fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(s.result.data,'base64'));return;}catch(e){tid=null;await sleep(1000);}}};
+          const EXE=process.env.RUNNER_TEMP+'\\upd\\Sentrix.exe';
+          const LANGFILE=process.env.RUNNER_TEMP+'\\upd\\setup-language.txt';
+          const kill=()=>{try{execSync('taskkill /F /T /IM Sentrix.exe 1>nul 2>nul')}catch(e){}};
+          let ws=null,id=0;const pend={};
+          const attach=async()=>{const l=JSON.parse(await get('http://127.0.0.1:9336/json'));const t=l.find(x=>x.type==='page'&&x.url.startsWith('http://127.0.0.1:'));if(!t)return false;ws=new WebSocket(t.webSocketDebuggerUrl);ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});await new Promise((r,j)=>{ws.on('open',r);ws.on('error',j)});return true;};
+          const send=(method,params={},ms=30000)=>new Promise((r,j)=>{const i=++id;pend[i]=m=>r(m);const to=setTimeout(()=>{delete pend[i];j(new Error('cdp-timeout-'+method));},ms);pend[i]=m=>{clearTimeout(to);r(m)};try{ws.send(JSON.stringify({id:i,method,params}))}catch(e){clearTimeout(to);delete pend[i];j(e)}});
+          const ev=async e=>{try{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;}catch(x){return null;}};
           (async()=>{
-          let up=false;for(let i=0;i<120;i++){try{if(await connect()){up=true;break;}}catch(e){}await sleep(1000);}
-          if(!up){console.log('FAIL no page');process.exit(1);}
-          await sleep(8000);
-          const all=JSON.parse(await ev('JSON.stringify(WL)'));
-          let en=null;
-          const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let bad=0;const rows=[];
+          const all="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
+          const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let bad=0;const rows=[];let en=null;
+          kill();await sleep(1500);kill();
           for(const c of all){
-            let r=null,ok=false,tries=0,same=false;
-            for(tries=1;tries<=2&&!ok;tries++){
-              if(c==='en'){await ev('localStorage.setItem("sx-lang","en");localStorage.removeItem("sx-tl");location.reload()');}
-              else if(c==='ar'){await ev('localStorage.setItem("sx-lang","ar");localStorage.removeItem("sx-tl");location.reload()');}
-              else{await ev('localStorage.setItem("sx-lang","en");localStorage.setItem("sx-tl",'+JSON.stringify('X')+');location.reload()'.replace('X',c));}
-              let sw=false;
-              for(let w=0;w<60;w++){await sleep(500);try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})'));if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
-              if(!sw){console.log('RETRY '+c+' try'+tries+': switch did not take');continue;}
-              await sleep(1500);
-              r=null;
-              for(let w=0;w<20;w++){try{const m=JSON.parse(await ev('JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})'));if(m&&m.lang===c){r=m;break;}}catch(e){}await sleep(500);}
-              if(!r){console.log('RETRY '+c+' try'+tries+': state unstable after switch');continue;}
-              if(c==='en'&&en===null)en=r.t;
-              same=c!=='en'&&en!==null&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
-              ok=!same&&rtlok&&!r.ov&&r.t.length>50;
-              if(!ok)console.log('RETRY '+c+' try'+tries+': dir='+r.d+' same='+same+' ov='+r.ov+' tl='+r.tl+' ls='+r.ls);
-            }
-            await shot(c);
-            if(!ok)bad++;const row=(ok?'PASS':'FAIL')+' | '+c+' | dir='+(r?r.d:'?')+' | sameAsEnglish='+same+' | overflow='+(r?r.ov:'?')+' | tries='+(tries-1)+' | tl='+(r?r.tl:'?')+' | lsbytes='+(r?r.ls:'?');rows.push(row);console.log('ROW '+row);fs.appendFileSync('evidence/lang/table.txt',row+'\n');}
+            kill();await sleep(1200);
+            fs.writeFileSync(LANGFILE,c);
+            let r=null,ok=false,same=false,sw=false;
+            try{
+              spawn(EXE,['--remote-debugging-port=9336'],{stdio:'ignore'});
+              let up=false;
+              for(let i=0;i<90&&!up;i++){try{up=await attach();}catch(e){}if(!up)await sleep(1000);}
+              if(!up){console.log('ROW-FAIL '+c+': no page after 90s');}
+              else{
+                for(let w=0;w<90;w++){await sleep(1000);try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})'));if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
+                if(!sw)console.log('ROW-FAIL '+c+': language not applied in 90s');
+                else{
+                  await sleep(1500);
+                  try{r=JSON.parse(await ev('JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})'));}catch(e){}
+                  if(!r||r.lang!==c)console.log('ROW-FAIL '+c+': measure failed');
+                  else{
+                    if(c==='en'&&en===null)en=r.t;
+                    same=c!=='en'&&en!==null&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
+                    ok=!same&&rtlok&&!r.ov&&r.t.length>50;
+                  }
+                }
+                try{const s2=await send('Page.captureScreenshot',{format:'png'},45000);fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(s2.result.data,'base64'));}catch(e){}
+              }
+            }catch(e){console.log('ROW-FAIL '+c+': '+e.message);}
+            try{if(ws)ws.close()}catch(e){}ws=null;
+            try{fs.unlinkSync(LANGFILE)}catch(e){}
+            if(!ok)bad++;const row=(ok?'PASS':'FAIL')+' | '+c+' | dir='+(r?r.d:'?')+' | sameAsEnglish='+same+' | overflow='+(r?r.ov:'?')+' | tl='+(r?r.tl:'?')+' | lsbytes='+(r?r.ls:'?');rows.push(row);console.log('ROW '+row);fs.appendFileSync('evidence/lang/table.txt',row+'\n');}
+          kill();
           console.log(rows.join('\n'));console.log('LANGS '+all.length+' FAILED '+bad);
           process.exit(bad?1:0);})().catch(e=>{console.log('FAIL '+e);process.exit(1)});
           '@
 
+
           $env:AETHON_NOGPU = "1"
-          Get-Process | Where-Object { $_.ProcessName -eq 'Sentrix' } | ForEach-Object { try { $_.Kill() } catch {} }
-          Start-Sleep -Seconds 2
-          $p = Start-Process -FilePath "$env:RUNNER_TEMP\upd\Sentrix.exe" -ArgumentList '--remote-debugging-port=9336' -PassThru
           node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'Sentrix' } | ForEach-Object { try { $_.Kill() } catch {} }
