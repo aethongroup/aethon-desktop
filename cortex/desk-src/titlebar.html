@@ -1,10 +1,24 @@
 <!doctype html><meta charset=utf-8><style>
-html,body{margin:0;height:100%;background:#070b16;overflow:hidden;font:13px system-ui,Segoe UI,sans-serif;color:#cfe3ff;user-select:none}
-#bar{display:flex;align-items:center;height:36px;background:linear-gradient(90deg,#070b16,#0b1530);border-bottom:1px solid #12306a;-webkit-app-region:drag}
-#logo{width:18px;height:18px;margin:0 10px 0 12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#00d4ff,#0a6cff 55%,#3a1a8a)}
-#t{letter-spacing:.18em;font-weight:700;font-size:12px}#s{margin-left:10px;opacity:.5;font-size:11px}
-#sp{flex:1}.b{-webkit-app-region:no-drag;width:46px;height:36px;border:0;background:transparent;color:#cfe3ff;font-size:14px;cursor:default}
-.b:hover{background:#12306a}#x:hover{background:#c42b3a}</style>
-<div id=bar><div id=logo></div><span id=t>CORTEX</span><span id=s>by AETHON</span><div id=sp></div>
-<button class=b id=m title=Minimize>&#8211;</button><button class=b id=z title=Maximize>&#9633;</button><button class=b id=x title=Close>&#10005;</button></div>
-<script>m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();</script>
+html,body{margin:0;height:100%;background:#070b16;overflow:hidden;font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:#dbeeff;user-select:none}
+#bar{display:flex;align-items:stretch;height:36px;background:#070b16;border-bottom:1px solid rgba(0,212,255,.14);-webkit-app-region:drag;position:relative}
+#bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,212,255,.32) 18%,rgba(0,212,255,.32) 82%,transparent)}
+.t{flex:1;padding:0 13px;display:flex;align-items:center;gap:9px;min-width:0;letter-spacing:.3px}
+.t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px rgba(0,212,255,.40)}
+.t .b{font-weight:700;letter-spacing:.14em;white-space:nowrap}
+.t small{letter-spacing:.2em;color:#7fa8cc;font-size:9px;font-weight:400;white-space:nowrap}
+.t .tick{width:3px;height:14px;border-radius:2px;background:#00d4ff}
+button.b{-webkit-app-region:no-drag;width:46px;height:36px;border:0;padding:0;background:transparent;color:#7fa8cc;cursor:default;position:relative;display:grid;place-items:center;transition:background .14s ease,color .14s ease}
+button.b::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:#00d4ff;transform:scaleX(0);transition:transform .16s ease}
+button.b:hover{background:rgba(0,212,255,.12);color:#dbeeff}
+button.b:hover::after{transform:scaleX(1)}
+button.b:active{background:rgba(0,212,255,.22)}
+button.b.x:hover{background:#00d4ff;color:#04121a}
+.g{position:relative;display:block}
+.g-min{width:12px;height:2px;border-radius:1px;background:currentColor}
+.g-max{width:10px;height:10px;border:1.6px solid currentColor;border-radius:2px}
+.g-close{width:13px;height:13px}
+.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:5.6px;width:13px;height:1.7px;border-radius:1px;background:currentColor}
+.g-close::before{transform:rotate(45deg)}.g-close::after{transform:rotate(-45deg)}
+</style>
+<div id=bar><div class=t><img src="icon.png" alt=""><span class=b>CORTEX</span><small>BY AETHON</small><i class=tick></i></div><button class=b id=m title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button class=b id=z title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button><button class="b x" id=x title="Close" aria-label="Close"><span class="g g-close"></span></button></div>
+<script>m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();document.getElementById('bar').ondblclick=e=>{if(e.target.closest('.t')||e.target.id==='bar')tb.max()};</script>
