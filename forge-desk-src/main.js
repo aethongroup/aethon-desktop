@@ -18,29 +18,24 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   ':root{--bg:#0b0d12;--fg:#e5e7eb;--mut:#9ca3af;--bd:#1d2a14;--ac:#a3e635}' +
   '*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}' +
   'html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:var(--fg)}' +
-  '#appbar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative}' +
+  '#appbar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative;direction:ltr}' +
   '#appbar::after{content:"";position:absolute;inset-inline:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--bd) 18%,var(--bd) 82%,transparent)}' +
   '#t{display:flex;align-items:center;gap:9px;padding-inline-start:13px;min-width:0;flex:1;letter-spacing:.3px}' +
   '#t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}' +
   '#t b{font-weight:700;letter-spacing:.14em;color:var(--fg);white-space:nowrap}' +
   '#t span{opacity:.6;font-weight:400;letter-spacing:.04em;white-space:nowrap}' +
   '#t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}' +
-  '#wc{display:flex;-webkit-app-region:no-drag;z-index:2}' +
-  'button{width:46px;height:36px;border:0;padding:0;background:transparent;display:grid;place-items:center;cursor:default;color:var(--mut);position:relative;transition:background .14s ease,color .14s ease}' +
-  'button::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--ac);transform:scaleX(0);transition:transform .16s ease}' +
-  'button:hover{background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--fg)}' +
-  'button:hover::after{transform:scaleX(1)}' +
-  'button:active{background:color-mix(in srgb,var(--ac) 24%,transparent)}' +
-  '#x:hover{background:var(--ac);color:#0b0d12}' +
-  '#x:active{background:color-mix(in srgb,var(--ac) 78%,#000)}' +
-  '.g{position:relative;display:block}' +
-  '.g-min{width:12px;height:2px;border-radius:1px;background:currentColor}' +
-  '.g-max{width:10px;height:10px;border:1.6px solid currentColor;border-radius:2px}' +
-  '.g-close{width:13px;height:13px}' +
-  '.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:5.6px;width:13px;height:1.7px;border-radius:1px;background:currentColor}' +
-  '.g-close::before{transform:rotate(45deg)}.g-close::after{transform:rotate(-45deg)}' +
-  '</style><div id="appbar"><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by AETHON</span><i></i></div>' +
-  '<div id="wc"><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button></div></div>' +
+  '#wc{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}' +
+  '#wc button{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}' +
+  '#wc #x{background:#ff5f57}#wc #mn{background:#febc2e}#wc #mx{background:#28c840}' +
+  '#wc button:active{filter:brightness(.85)}' +
+  '#wc:hover .g{opacity:1}' +
+  '.g{position:relative;display:block;opacity:0;transition:opacity .12s ease;color:rgba(0,0,0,.62)}' +
+  '.g-min{width:8px;height:1.5px;border-radius:1px;background:currentColor}' +
+  '.g-max{width:7px;height:7px;border:1.2px solid currentColor;border-radius:1.5px}' +
+  '.g-close{width:8px;height:8px}' +
+  '.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:3.2px;width:8px;height:1.3px;border-radius:1px;background:currentColor}' +
+  '</style><div id="appbar"><div id="wc"><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by AETHON</span><i></i></div></div>' +
   '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
 function layout() {
   if (!win) return;
