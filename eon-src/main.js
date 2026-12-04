@@ -10,6 +10,14 @@ let win, tray, store = {}, file, dirty = null;
 function load() {
   file = path.join(app.getPath('userData'), 'eon-store.json');
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { store = {}; }
+  // First launch after install: use the language picked in the installer wizard.
+  try {
+    if (!store.eon_lang) {
+      let c = fs.readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim();
+      if (c === 'zh-CN') c = 'zh';
+      if (/^[a-zA-Z-]{2,6}$/.test(c) && (c === 'en' || fs.existsSync(path.join(__dirname, 'renderer', 'i18n', c + '.js')))) { store.eon_lang = { p: c }; flush(); }
+    }
+  } catch (e) {}
 }
 function flush() {
   dirty = null;
