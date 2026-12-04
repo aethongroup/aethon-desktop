@@ -1,7 +1,7 @@
 {
  "name": "eon",
  "productName": "EON",
- "version": "1.10.0",
+ "version": "1.11.0",
  "description": "EON by AETHON: local-first digital entities.",
  "main": "main.js",
  "author": "AETHON",
@@ -15,7 +15,8 @@
  },
  "devDependencies": {
   "electron": "^33.4.11",
-  "electron-builder": "^25.0.0"
+  "electron-builder": "^25.0.0",
+  "puppeteer-core": "^25.19.0"
  },
  "build": {
   "appId": "com.aethon.eon",
@@ -23,6 +24,7 @@
   "files": [
    "main.js",
    "preload.js",
+   "api-paths.js",
    "renderer/**",
    "icon.png",
    "tray.png",
@@ -75,8 +77,5 @@
    "installerHeaderIcon": "build/icon.ico",
    "shortcutName": "EON"
   }
- },
- "dependencies": {
-  "puppeteer-core": "^25.19.0"
  }
 }

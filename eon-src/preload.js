@@ -24,6 +24,11 @@ window.fetch = (u, o) => {
   }
   return nativeFetch(u, o);
 };
+window.aethonUpdater = {
+  check: () => ipcRenderer.invoke('update:check'),
+  apply: () => ipcRenderer.invoke('update:apply'),
+  onProgress: cb => ipcRenderer.on('update:progress', (e, p) => { try { cb(p); } catch (x) {} })
+};
 window.aethonDesktop = {
   openSettings: id => ipcRenderer.send('perm:settings', id),
   permStatus: () => ipcRenderer.invoke('perm:status'),
