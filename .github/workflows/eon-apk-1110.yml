@@ -169,6 +169,9 @@ jobs:
             python3 cdp.py "eonAndroid.request('camera');'CAM-ASKED'" > ev/cam0.json
             sleep 2
             adb exec-out screencap -p > ev/2-cam-os-prompt.png
+            python3 ui.py tap "Got it" || true
+            sleep 1
+            adb exec-out screencap -p > ev/2b-cam-prompt-after-fullscreen-hint.png
             python3 ui.py tap "While using the app"
             sleep 3
             python3 cdp.py "eonAndroid.status()" > ev/cam.json
