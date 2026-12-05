@@ -17,6 +17,7 @@ jobs:
       - name: Build the dmgs, launch the app and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAT: mac
         run: |
           set -e
           cp -r lucid-desk-src work
@@ -28,6 +29,8 @@ jobs:
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
           (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
+          grep -q "titleBarStyle: 'hiddenInset'" work/main.js || { echo 'FAIL: mac window does not ask for the native traffic lights'; exit 1; }
+          grep -q 'trafficLightPosition' work/main.js || { echo 'FAIL: mac traffic light position is not set'; exit 1; }
           cd work
           for a in 1 2 3; do for v in /Volumes/LUCID*; do hdiutil detach -force "$v" 2>/dev/null || true; done; rm -rf dist; CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break; echo retry $a; sleep 10; done
           ls -l dist
@@ -60,7 +63,9 @@ jobs:
             console.log('shell: '+shell);
             const SH=JSON.parse(shell);
             if(!SH.appbar){console.log('FAIL: no title bar in the desktop build');process.exit(1);}
-            if(SH.dots!==3){console.log('FAIL: expected 3 window dots, got '+SH.dots);process.exit(1);}
+            const IS_MAC = process.env.PLAT==='mac';
+            if(!IS_MAC&&SH.dots!==3){console.log('FAIL: expected 3 window dots, got '+SH.dots);process.exit(1);}
+            if(IS_MAC&&SH.dots!==0){console.log('FAIL: mac draws custom dots on top of the native traffic lights: '+SH.dots);process.exit(1);}
 
 
             const clear = async (scroll) => {

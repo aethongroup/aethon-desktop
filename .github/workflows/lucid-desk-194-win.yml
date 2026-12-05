@@ -18,6 +18,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAT: win
         run: |
           set -e
           cp -r lucid-desk-src work
@@ -59,7 +60,9 @@ jobs:
             console.log('shell: '+shell);
             const SH=JSON.parse(shell);
             if(!SH.appbar){console.log('FAIL: no title bar in the desktop build');process.exit(1);}
-            if(SH.dots!==3){console.log('FAIL: expected 3 window dots, got '+SH.dots);process.exit(1);}
+            const IS_MAC = process.env.PLAT==='mac';
+            if(!IS_MAC&&SH.dots!==3){console.log('FAIL: expected 3 window dots, got '+SH.dots);process.exit(1);}
+            if(IS_MAC&&SH.dots!==0){console.log('FAIL: mac draws custom dots on top of the native traffic lights: '+SH.dots);process.exit(1);}
 
 
             const clear = async (scroll) => {
