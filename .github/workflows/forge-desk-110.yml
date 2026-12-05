@@ -330,8 +330,9 @@ jobs:
             if(!Array.isArray(dots))bad.push('custom title bar view not found');
             else dots.forEach(d=>{if(d.missing)bad.push('title bar button missing '+d.id);else{
               if(d.w<10||d.w>14||d.h<10||d.h>14)bad.push('dot '+d.id+' is not 12px: '+d.w+'x'+d.h);
-              if(d.top>24)bad.push('dot '+d.id+' is not at the top: '+d.top);
-              if(d.left>40)bad.push('dot '+d.id+' is not at the left: '+d.left);}});
+              if(d.top>24)bad.push('dot '+d.id+' is not at the top: '+d.top);}});
+            if(dots[0].left>40)bad.push('dots are not at the left: '+dots[0].left);
+            if(!(dots[0].left<dots[1].left&&dots[1].left<dots[2].left))bad.push('dots are not in order close, minimize, maximize');
             if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
             console.log('OTA PASS');process.exit(0);
           })().catch(e=>{console.log('OTA FAIL '+e);process.exit(1);});
