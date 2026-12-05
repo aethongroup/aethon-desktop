@@ -1,4 +1,4 @@
-/* AETHON in-app update card for Sentrix. Talks to window.aethonUpdater (Electron preload).
+/* DATUM in-app update card for Sentrix. Talks to window.aethonUpdater (Electron preload).
    It renders its own card and calls the native side; no console code is touched. */
 (function () {
   if (window.__aethonOtaLoaded) return;

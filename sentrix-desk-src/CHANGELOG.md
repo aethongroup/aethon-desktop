@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.1.5 - 2026-12-05
+- The company behind Sentrix is now DATUM: the installer, the Windows publisher name and the in-app update address say DATUM // الشركة اللي ورا سينتريكس بقت DATUM: المثبّت واسم الناشر في ويندوز وعنوان التحديث جوه التطبيق بقوا DATUM
+- Downloads come from the new datum-dl address; every old aethon-dl link still works // التحميل بقى من عنوان datum-dl الجديد، وكل لينكات aethon-dl القديمة لسه شغالة
+
 ## 2.1.4 - 2026-12-05
 - New app icon, the same mark as the web app and the phone app: the installer, the desktop shortcut, the dock and the window all carry it // أيقونة جديدة للتطبيق، نفس العلامة اللي في الويب والموبايل: المثبّت واختصار سطح المكتب والأيقونة في الشريط كلهم بقوا عليها
 

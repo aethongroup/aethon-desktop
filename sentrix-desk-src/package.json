@@ -1,11 +1,11 @@
 {
  "name": "sentrix-desktop",
  "productName": "Sentrix",
- "version": "2.1.4",
+ "version": "2.1.5",
  "main": "main.js",
  "description": "Sentrix workflow automation, desktop edition",
  "author": {
-  "name": "AETHON Technology Group",
+  "name": "DATUM",
   "email": "aethontechgroup@gmail.com"
  },
  "homepage": "https://github.com/aethongroup/aethon-desktop",
@@ -63,7 +63,7 @@
    ],
    "icon": "icon.png",
    "category": "Utility",
-   "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>",
+   "maintainer": "DATUM <aethontechgroup@gmail.com>",
    "synopsis": "Sentrix workflow automation, desktop edition"
   },
   "appImage": {
