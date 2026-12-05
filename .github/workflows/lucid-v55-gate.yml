@@ -14,7 +14,7 @@ jobs:
       - name: Identity, packaged payload and pin
         run: |
           set -e
-          cp lv55/LUCID-Android-1.9.3-v53.apk LUCID-Android.apk
+          cp lv55/LUCID-Android-1.9.3-v55.apk LUCID-Android.apk
           echo '28b3e265058b4ce9e9009fa367f9d23a22c487f8c2ef2e856578a0330a30a236  LUCID-Android.apk' | sha256sum -c -
           BT=$ANDROID_HOME/build-tools/34.0.0
           $BT/aapt dump badging LUCID-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
