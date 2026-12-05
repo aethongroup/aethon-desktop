@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.1.4 - 2026-12-05
+- New app icon, the same mark as the web app and the phone app: the installer, the desktop shortcut, the dock and the window all carry it // أيقونة جديدة للتطبيق، نفس العلامة اللي في الويب والموبايل: المثبّت واختصار سطح المكتب والأيقونة في الشريط كلهم بقوا عليها
+
 ## 2.1.3 - 2026-12-05
 - Sentrix updates itself inside the app: it checks for a new version, shows an update card and installs over the old copy, so no new download from the site // سينتريكس بيحدّث نفسه جوه التطبيق: بيتأكد من إصدار جديد، ويطلّع كارت تحديث، ويثبّت فوق النسخة القديمة من غير تحميل جديد من الموقع
 
