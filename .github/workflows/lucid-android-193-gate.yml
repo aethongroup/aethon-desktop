@@ -49,6 +49,8 @@ jobs:
           profile: pixel_2
           cores: 4
           disable-animations: true
+          emulator-boot-timeout: 240
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
             set -e
             mkdir -p ev
