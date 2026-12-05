@@ -1,0 +1,109 @@
+name: Sentrix Android 2.2.2 gate (DATUM update host)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-android-222
+      - name: Take the built APK and check its identity
+        run: |
+          set -e
+          cp sxa222/Sentrix-Android-2.2.2.apk Sentrix-Android.apk
+          echo '9d7662df827c62864473fcda14f87b21e2e934b97a93e5e6863952a0ab49859b  Sentrix-Android.apk' | sha256sum -c -
+          sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-build-tools >/dev/null 2>&1 || true
+          unzip -o -q Sentrix-Android.apk classes.dex -d dex
+          strings dex/classes.dex | grep -q 'datum-dl.aethongroup.workers.dev'
+          ! strings dex/classes.dex | grep -q 'aethon-dl.aethongroup.workers.dev'
+          echo "dex carries the datum-dl host and no aethon-dl host"
+          cat > ui.py <<'PYEOF'
+          import subprocess,sys,time,re,xml.etree.ElementTree as ET
+          def dump():
+              subprocess.run(['adb','shell','uiautomator','dump','/sdcard/u.xml'],capture_output=True)
+              subprocess.run(['adb','pull','/sdcard/u.xml','u.xml'],capture_output=True)
+              return ET.parse('u.xml').getroot()
+          def find(root,t,exact=True):
+              for n in root.iter('node'):
+                  s=(n.get('text') or n.get('content-desc') or '').strip()
+                  if (s==t) if exact else (t.lower() in s.lower()):
+                      m=re.findall(r'\d+',n.get('bounds'))
+                      x1,y1,x2,y2=map(int,m)
+                      return (x1+x2)//2,(y1+y2)//2
+          cmd,t=sys.argv[1],sys.argv[2]
+          for i in range(10):
+              r=find(dump(),t)
+              if r:
+                  if cmd=='tap':
+                      subprocess.run(['adb','shell','input','tap',str(r[0]),str(r[1])]); print('tapped',t)
+                  else: print('found',t)
+                  sys.exit(0)
+              time.sleep(2)
+          print('MISSING',t); sys.exit(1)
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, launch and drive the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r Sentrix-Android.apk
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 versionName | tr -d ' \r' | cut -d= -f2)
+            echo "installed versionName: $V"
+            test "$V" = "2.2.2"
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb logcat -c
+            adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/1-launch.png
+            python3 ui.py tap 'Create a starter workflow'
+            sleep 1
+            adb exec-out screencap -p > ev/2-workflow-created.png
+            python3 ui.py tap 'Run'
+            sleep 2
+            adb exec-out screencap -p > ev/3-run-waiting.png
+            python3 ui.py tap 'Approvals'
+            sleep 1
+            adb exec-out screencap -p > ev/4-approval-queue.png
+            python3 ui.py tap 'Approve and continue'
+            sleep 1
+            python3 ui.py tap 'Runs'
+            sleep 1
+            adb exec-out screencap -p > ev/5-run-completed.png
+            adb shell am force-stop app.sentrix
+            sleep 2
+            adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
+            sleep 10
+            python3 ui.py tap 'Runs'
+            sleep 1
+            adb exec-out screencap -p > ev/6-after-restart-runs.png
+            python3 ui.py tap 'Workflows'
+            sleep 1
+            adb exec-out screencap -p > ev/7-after-restart-workflows.png
+            adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt || true
+            adb logcat -d > ev/logcat.txt || true
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan sentrix-android-222-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'Sentrix Android 2.2.2 gate evidence'
+          git push -f origin sentrix-android-222-evidence
