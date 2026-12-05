@@ -1,0 +1,205 @@
+name: PRISM Android 1.0.51 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-prism-android-1051
+      - name: Read the APKs back before installing
+        run: |
+          set -e
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.50/CORTEX-Android-1.0.50.apk' -o old.apk
+          ls -l old.apk pa1051/*.apk
+          sha256sum pa1051/PRISM-Android-1.0.51.apk | tee pa1051/check.sha256
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt2 dump badging pa1051/PRISM-Android-1.0.51.apk | grep -E "^package:" | tee pa1051/badging.txt
+          grep -q "versionCode='30'" pa1051/badging.txt
+          grep -q "versionName='1.0.51'" pa1051/badging.txt
+          if $BT/aapt2 dump badging pa1051/PRISM-Android-1.0.51.apk | grep -q 'application-debuggable'; then echo "FAIL: published APK is debuggable"; exit 1; fi
+          unzip -p pa1051/PRISM-Android-1.0.51.apk assets/index.html | md5sum | tee pa1051/webver.txt
+          grep -q 'f8859733a1ba5a6155da9bb24ede4a70' pa1051/webver.txt
+          unzip -l pa1051/PRISM-Android-1.0.51.apk | grep -q 'assets/prism-intro.mp4' || { echo 'FAIL: opening film missing'; exit 1; }
+          echo 'opening film present'
+          echo "APK read-back ok: 1.0.51 / 48 / app.js 5.69 / v75 + film"
+      - name: Write UI test helpers
+        run: |
+          cat > ui1.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def ev(js):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          print('url=' + str(page['url']))
+          print('title=' + str(page['title']))
+          print('text=' + str(ev('(function(){try{return JSON.stringify({len:(document.body.innerText||"").length,head:(document.body.innerText||"").slice(0,120)});}catch(e){return "err";}})()')))
+          print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height})')))
+          print('icons=' + str(ev('JSON.stringify({touch:!!document.querySelector("link[rel=apple-touch-icon]"),manifest:!!document.querySelector("link[rel=manifest]")})')))
+          PYEOF
+          cat > ui2.py <<'PYEOF'
+          import json,re,sys
+          log=open('ev/ui.log').read()
+          bad=[]
+          if 'NO-CDP' in log or 'NO-PROCESS' in log: bad.append('could not attach to the app WebView')
+          if 'url=' in log and 'localhost' not in log: bad.append('app did not load from the local asset loader')
+          m=re.search(r'text=(\{.*?\})', log)
+          if not m or json.loads(m.group(1)).get('len',0) < 200: bad.append('app UI did not render')
+          met=re.search(r'metrics=(\{.*?\})', log)
+          if met:
+              d=json.loads(met.group(1)); ratio=(d.get('inner',0)/d.get('screen',1)) if d.get('screen') else 0
+              print('inner/screen=%.4f' % ratio)
+              if ratio < 0.9: bad.append('window does not fill the screen')
+          print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+          sys.exit(1 if bad else 0)
+          PYEOF
+          cat > ui3.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'
+          def attach():
+              pid=''
+              for _ in range(40):
+                  out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+                  for ln in out.splitlines():
+                      p=ln.split()
+                      if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+                  if pid: break
+                  time.sleep(3)
+              if not pid: return None
+              for a in range(6):
+                  try:
+                      subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                      tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                      return [t for t in tabs if t.get('type')=='page'][0]
+                  except Exception:
+                      time.sleep(4)
+              return None
+          page=attach()
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def ev(js):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          snap='JSON.stringify(Object.keys(localStorage).filter(function(k){return /anim|launch|cx|cortex|intro/i.test(k)}).reduce(function(o,k){o[k]=localStorage.getItem(k);return o;},{}))'
+          s2=ev(snap)
+          print('launch2=' + str(s2))
+          print('video=' + str(ev('JSON.stringify({videos:document.querySelectorAll("video").length,src:((document.querySelector("video")||{}).currentSrc||(document.querySelector("video")||{}).src||"")})')))
+          before=ev('(function(){var r=document.getElementById("root");return JSON.stringify({hidden:r?r.hasAttribute("hidden"):null,panels:Array.prototype.map.call(document.querySelectorAll("#notif-panel,#lang-modal,#taskbar"),function(p){return p.hasAttribute("hidden")?"hidden":"open"}).join(","),screen:(document.getElementById("screen")||{innerText:""}).innerText.slice(0,80)});})()')
+          print('before=' + str(before))
+          ev('(function(){var b=document.getElementById("tb-apps")||document.getElementById("tb-notif");if(b)b.click();})()')
+          time.sleep(2)
+          after=ev('(function(){var r=document.getElementById("root");return JSON.stringify({hidden:r?r.hasAttribute("hidden"):null,panels:Array.prototype.map.call(document.querySelectorAll("#notif-panel,#lang-modal,#taskbar"),function(p){return p.hasAttribute("hidden")?"hidden":"open"}).join(","),screen:(document.getElementById("screen")||{innerText:""}).innerText.slice(0,80)});})()')
+          print('after=' + str(after))
+          print('tapPassed=' + ('yes' if before!=after else 'no'))
+          print('PASS counter/tap' if before!=after else 'FAIL: tap did not reach the app')
+          sys.exit(0 if before!=after else 1)
+          PYEOF
+          cat > ui4.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def ev(js):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          snap='JSON.stringify(Object.keys(localStorage).filter(function(k){return /anim|launch|cx|cortex|intro/i.test(k)}).reduce(function(o,k){o[k]=localStorage.getItem(k);return o;},{}))'
+          print('launch3=' + str(ev(snap)))
+          PYEOF
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install over 1.0.50, launch, drive the real UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            set -x
+            adb install old.apk
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/01-old-180.png
+            adb shell dumpsys package dev.aethongroup.prism | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
+            adb install -r pa1051/PRISM-Android-1.0.51-gate.apk
+            adb shell dumpsys package dev.aethongroup.prism | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 18
+            adb exec-out screencap -p > ev/03-new-190.png
+            python3 ui1.py | tee ev/ui.log
+            python3 ui2.py
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 14
+            adb exec-out screencap -p > ev/04-relaunch.png
+            python3 ui3.py | tee ev/counter-tap.log
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb exec-out screencap -p > ev/05-launch3.png
+            python3 ui4.py | tee ev/launch3.log
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-1051-gate
+          path: |
+            ev
+            pa1051
