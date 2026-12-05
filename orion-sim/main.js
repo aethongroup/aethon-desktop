@@ -3,12 +3,13 @@ const HOSTS=['orion-2t5.pages.dev','lucid-aethon.pages.dev','aethonforge.pages.d
 const okUrl=u=>{try{const x=new URL(u);return x.protocol==='https:'&&HOSTS.some(h=>x.hostname===h||x.hostname.endsWith('.'+h))}catch(e){return false}};const path=require('path');const fs=require('fs');
 const SHOT=process.env.ORION_SHOTDIR||'';
 // fresh data folder per exe version: a new exe always starts at the installer (earlier versions' installed state is not reused)
-app.setPath('userData',path.join(app.getPath('appData'),'ORION-0.3.3'));
+app.setPath('userData',path.join(app.getPath('appData'),'ORION-0.3.4'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function mk(){
- const w=new BrowserWindow({width:1280,height:800,minWidth:360,minHeight:520,backgroundColor:'#07090f',title:'ORION by DATUM',autoHideMenuBar:true,show:true,webPreferences:{contextIsolation:true,sandbox:true,backgroundThrottling:false}});
+ const w=new BrowserWindow({width:1280,height:800,minWidth:360,minHeight:520,backgroundColor:'#07090f',title:'ORION by DATUM',autoHideMenuBar:true,show:false,webPreferences:{contextIsolation:true,sandbox:true,backgroundThrottling:false}});
  Menu.setApplicationMenu(null);
  session.defaultSession.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!(/^(file|devtools|chrome-extension|data|blob):/.test(d.url)||okUrl(d.url))}));
+ w.once('ready-to-show',()=>w.show());
  w.loadFile(path.join(__dirname,'index.html'));
  w.webContents.setWindowOpenHandler(({url})=>{if(okUrl(url))shell.openExternal(url);return {action:'deny'}});
  if(SHOT)w.webContents.once('did-finish-load',()=>shots(w).catch(e=>{fs.writeFileSync(path.join(SHOT,'error.txt'),String(e&&e.stack||e));app.exit(2)}));
@@ -16,11 +17,22 @@ function mk(){
 async function ev(w,js){return w.webContents.executeJavaScript("(()=>{const __r=("+js+");return (typeof __r==='object'||typeof __r==='function')?null:__r})()",true)}
 async function snap(w,n){const img=await w.webContents.capturePage();fs.writeFileSync(path.join(SHOT,n+'.png'),img.toPNG())}
 async function waitFor(w,js,ms=60000){const t=Date.now();while(Date.now()-t<ms){if(await ev(w,"!!("+js+")"))return true;await sleep(200)}throw new Error('timeout: '+js)}
+const RUN2=process.env.ORION_RUN2==='1';
 async function shots(w){
  fs.mkdirSync(SHOT,{recursive:true});
+ if(RUN2){const log=[];const L2=s=>{log.push(s);fs.writeFileSync(path.join(SHOT,'log.txt'),log.join('\n'))};
+  await sleep(120);await snap(w,'0-boot');
+  L2('first frame data-pal '+await ev(w,"document.documentElement.getAttribute('data-pal')"));
+  L2('first frame light '+await ev(w,"document.documentElement.classList.contains('light')"));
+  L2('saved '+await ev(w,"localStorage.getItem('orion.v1')"));
+  await sleep(1500);await snap(w,'0-boot-late');
+  L2('late data-pal '+await ev(w,"document.documentElement.getAttribute('data-pal')"));
+  app.exit(0);return}
  const log=[];const L=s=>{log.push(s);fs.writeFileSync(path.join(SHOT,'log.txt'),log.join('\n'))};
  L('platform '+process.platform+' electron '+process.versions.electron+' exe '+process.execPath);
- await sleep(500);await snap(w,'0-boot');L('userData '+app.getPath('userData'));await waitFor(w,"!!document.querySelector('.icard')",60000);await sleep(600);await snap(w,'1-installer-welcome');L('installer shown');
+ await sleep(500);await snap(w,'0-boot');L('userData '+app.getPath('userData'));await ev(w,"(()=>{const j=JSON.parse(localStorage.getItem('orion.v1')||'{}');j.v=1;j.pal='sand';j.settings=Object.assign({},j.settings,{pal:'sand',theme:'light'});localStorage.setItem('orion.v1',JSON.stringify(j));return 1})()");
+ L('preset saved palette sand + light for the second run');
+ await waitFor(w,"!!document.querySelector('.icard')",60000);await sleep(600);await snap(w,'1-installer-welcome');L('installer shown');
  const click=s=>ev(w,"document.querySelector('"+s+"').click()");
  await click('#bNext');await sleep(400);await snap(w,'2-installer-license');await click('#lacc');await click('#bNext');await sleep(300);
  await click('[data-n="1"]');await sleep(600);await snap(w,'3-installer-network');await click('#bNext');await sleep(300);await snap(w,'4-installer-disk');await click('#bNext');await sleep(300);
@@ -44,6 +56,9 @@ async function shots(w){
  await ev(w,"document.querySelector('#updbox').scrollIntoView()");await sleep(300);await snap(w,'18-update-check');
  L('update box: '+await ev(w,"document.querySelector('#ust').innerText"));
  await ev(w,"(()=>{const b=document.querySelector('#srs');b.scrollIntoView();b.click()})()");await sleep(500);await snap(w,'19-confirm-gate');
- L('done');setTimeout(()=>app.exit(0),300)}
+ L('done');
+ await ev(w,"(()=>{const j=JSON.parse(localStorage.getItem('orion.v1')||'{}');j.v=1;j.installed=true;j.pal='sand';j.settings=Object.assign({},j.settings,{pal:'sand',theme:'light'});localStorage.setItem('orion.v1',JSON.stringify(j));return 1})()");
+ L('saved for the second run: palette sand, theme light, installed');
+ setTimeout(()=>app.exit(0),300)}
 app.whenReady().then(()=>{mk();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)mk()})});
 app.on('window-all-closed',()=>app.quit());
