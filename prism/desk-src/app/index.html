@@ -372,7 +372,6 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 <body>
 <script src="aethon-splash.js"></script>
 <script src="aethon-auth.js?v=5" defer></script>
-<script src="ota.js?v=1" defer></script>
 <script>window.AethonSplash&&AethonSplash.play({icon:"icon-512.png",bg:(localStorage.getItem("prism-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))==="light"?"#f6eef2":"#07040a",glow:"rgba(255,45,149,.6)"});</script>
 
 <div id="app">
@@ -1377,7 +1376,7 @@ ramp:"Speed ramp",ramp_off:"Off",ramp_in:"Slow to fast",ramp_out:"Fast to slow",
 voice:"Voice",search:"Search",v_chipmunk:"Chipmunk",v_deep:"Deep",v_robot:"Robot",v_echo:"Echo",
 tp_neon:"Neon",tp_minimal:"Minimal",tp_shadow:"Shadow",tp_outline:"Outline",tp_box:"Boxed",
 grid:"Grid",
-projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",close2:"Close"},
+projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",dlApp:"Download app",projectsEmpty:"No projects yet. Your work saves here on this device.",psSample:"Try a sample photo",srtExport:"Export .srt",srtImport:"Import subtitles",srtBad:"Could not read this subtitle file",srtNone:"No text clips to export",fullPrev:"Fullscreen preview",close2:"Close"},
 ar:{presents:"AETHON تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة AETHON التقنية",
 new:"جديد",export:"تصدير",split:"تقسيم",dup:"نسخ",del:"حذف",addTrack:"+ مسار",addText:"T نص",
 dragHint:"اسحب على المعاينة لتحريك الطبقة المحددة",preparing:"جاري التجهيز…",cancel:"إلغاء",
@@ -1435,7 +1434,7 @@ ramp:"تدرج السرعة",ramp_off:"بدون",ramp_in:"من بطيء لسري
 voice:"تغيير الصوت",search:"بحث",v_chipmunk:"سنجاب",v_deep:"عميق",v_robot:"روبوت",v_echo:"صدى",
 tp_neon:"نيون",tp_minimal:"بسيط",tp_shadow:"بظل",tp_outline:"محدد",tp_box:"في صندوق",
 grid:"شبكة",
-projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",close2:"إغلاق"}};
+projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",psSample:"جرّب صورة جاهزة",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق"}};
 /* 98 languages: Arabic + English written by hand; the other 96 are machine-translated dictionaries
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
 const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
@@ -4046,7 +4045,7 @@ async function restore(){
     }
   }catch(e){}
   const ok=await loadState();
-  if(ok)toast(T("t_restore"));
+  if(ok)window.__pendingRestore=true;
   ensureProjectFonts().then(()=>drawPreview());
 }
 function initDefault(){
@@ -4140,6 +4139,19 @@ function pmRender(){
     }
     list.appendChild(row);
   }
+  if(!ix.length){
+    const em=document.createElement("div");em.id="pmEmpty";em.className="muted";
+    em.style.cssText="padding:22px 10px;text-align:center;line-height:1.5";em.textContent=T("projectsEmpty");em.dataset.i="projectsEmpty";
+    list.appendChild(em);
+  }
+  if(ix.length<=1){
+    const card=document.createElement("div");card.id="pmStart";
+    card.style.cssText="margin:12px 0 4px;padding:14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.035)";
+    const pb=document.createElement("div");pb.className="muted";pb.textContent=T("projectsHint");pb.dataset.i="projectsHint";pb.style.cssText="font-size:12px;line-height:1.5";
+    const nb=document.createElement("button");nb.id="pmStartNew";nb.className="accent";nb.style.cssText="margin-top:12px";
+    nb.textContent=T("newProject");nb.dataset.i="newProject";nb.onclick=newProject;
+    card.appendChild(pb);card.appendChild(nb);list.appendChild(card);
+  }
 }
 $("btnProjects").onclick=()=>{pause();saveProjectNow();pmRender();$("pmod").classList.add("open");};
 $("btnPmNew").onclick=newProject;
@@ -4152,6 +4164,7 @@ $("btnRedo").onclick=redo;
 window.addEventListener("load",async()=>{
   await restore();
   await setLang(LANG);
+  if(window.__pendingRestore){window.__pendingRestore=false;try{toast(T("t_restore"));}catch(e){}}
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
   if("serviceWorker" in navigator){const hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadSW){try{toast("PRISM was updated");}catch(e){}}});}
@@ -4165,7 +4178,11 @@ const apply=t=>{root.dataset.theme=t;const m=document.querySelector('meta[name=t
 apply(th||(mq.matches?"light":"dark"));
 document.getElementById("btnTheme").onclick=()=>{const t=root.dataset.theme==="light"?"dark":"light";apply(t);try{localStorage.setItem("prism-theme",t);}catch(e){}};
 const lab=el=>{if(el.getAttribute("aria-label")||el.getAttribute("aria-labelledby"))return;
-  const t=(el.textContent||"").trim()||el.title||el.placeholder;
+  let t=(el.textContent||"").trim()||el.title||el.placeholder||"";
+  if(el.tagName==="SELECT"){
+    const row=el.closest(".row"),lb=row&&row.querySelector("label");
+    t=(lb&&lb.textContent.trim())||(el.options&&el.options[el.selectedIndex]?el.options[el.selectedIndex].textContent.trim():"")||"";
+  }
   if(t)el.setAttribute("aria-label",t);};
 const fix=()=>{document.querySelectorAll("button,input,select,textarea").forEach(lab);
   const tabs=document.getElementById("tabs");if(tabs){tabs.setAttribute("role","tablist");tabs.querySelectorAll("button").forEach(b=>{b.setAttribute("role","tab");b.setAttribute("aria-selected",b.classList.contains("on"));});}
@@ -4508,10 +4525,28 @@ async function finish(b,mime,toTl){if(!b){toast("Export failed");return;}
   S.sel=null;renderMediaGrid();renderTimeline();drawPreview();saveProject(true);try{window.__csLog&&window.__csLog("photo",f.name);}catch(e){}toast(T("psDone"));}
 function build(){ov=document.createElement("div");ov.id="photom";
   ov.innerHTML='<div id="psHead"><button id="psClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><div class="psSub" data-i="psTitle">Photo studio</div></div><button id="psUndo">↶</button><button id="psMenu" class="accent" data-i="psExport">Export</button></div>'
-  +'<div id="psStart"><div class="psName" style="font-size:34px">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><h2 data-i="psTitle">Photo studio</h2><p class="muted" data-i="psTag">Layers, masks, filters, text. Real photo editing on your device.</p><button id="psPick" class="accent" data-i="psPick">Choose photo</button><div class="muted" style="margin:12px 0 4px" data-i="psFromLib">Or from your media</div><div id="psLib" class="chips" style="justify-content:center"></div></div>'
+  +'<div id="psStart"><div class="psName" style="font-size:34px">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><h2 data-i="psTitle">Photo studio</h2><p class="muted" data-i="psTag">Layers, masks, filters, text. Real photo editing on your device.</p><button id="psPick" class="accent" data-i="psPick">Choose photo</button><div id="psSamples"></div><div class="muted" style="margin:12px 0 4px" data-i="psFromLib">Or from your media</div><div id="psLib" class="chips" style="justify-content:center"></div></div>'
   +'<div id="psEditor" style="display:none"><div id="psStage"><canvas id="psCv"></canvas></div><div id="psLayers"></div><div id="psCtrl"></div><div id="psAddM"></div></div>';
   document.body.appendChild(ov);
-  ov.querySelectorAll("[data-i]").forEach(el=>{el.textContent=T(el.dataset.i);});  const am=document.createElement("div");am.className="chips";am.style.cssText="justify-content:center;margin-top:4px";
+  ov.querySelectorAll("[data-i]").forEach(el=>{el.textContent=T(el.dataset.i);});
+  (function(){
+    const host=ov.querySelector("#psSamples");if(!host)return;
+    const lb=document.createElement("div");lb.className="muted";lb.style.cssText="margin:14px 0 6px";lb.textContent=T("psSample");lb.dataset.i="psSample";host.appendChild(lb);
+    const row=document.createElement("div");row.className="chips";row.style.justifyContent="center";host.appendChild(row);
+    const mk=i=>{const c=document.createElement("canvas");c.width=240;c.height=180;const x=c.getContext("2d");
+      if(i===0){const g=x.createLinearGradient(0,0,240,180);g.addColorStop(0,"#ff2e88");g.addColorStop(1,"#ff9a3d");x.fillStyle=g;x.fillRect(0,0,240,180);
+        x.fillStyle="rgba(255,255,255,.92)";x.beginPath();x.arc(120,88,42,0,7);x.fill();}
+      else if(i===1){x.fillStyle="#0b0d12";x.fillRect(0,0,240,180);
+        for(let k=0;k<46;k++){x.fillStyle="hsla("+(k*8)+",92%,62%,"+(0.18+0.6*((k*37)%100)/100)+")";x.fillRect((k*53)%232,(k*29)%168,12,12);}}
+      else{const g=x.createLinearGradient(0,0,0,180);g.addColorStop(0,"#0f1622");g.addColorStop(1,"#2a1140");x.fillStyle=g;x.fillRect(0,0,240,180);
+        x.fillStyle="#ffd166";x.beginPath();x.arc(182,52,24,0,7);x.fill();x.fillStyle="#7b2ff7";x.fillRect(0,132,240,48);}
+      return c;};
+    [0,1,2].forEach(i=>{const c=mk(i),b=document.createElement("button");b.className="psSample";
+      b.style.cssText="padding:0;overflow:hidden;border-radius:10px";
+      const im=document.createElement("img");im.src=c.toDataURL("image/png");im.width=86;im.height=64;im.style.display="block";
+      b.appendChild(im);b.onclick=()=>{const g=new Image();g.onload=()=>openWith(g,T("psBase"));g.src=c.toDataURL("image/png");};
+      row.appendChild(b);});
+  })();const am=document.createElement("div");am.className="chips";am.style.cssText="justify-content:center;margin-top:4px";
   [["psAddText",addTextLayer],["psAddImg",()=>pickFile(addImgLayer)],["psAddDraw",addDrawLayer]].forEach(a=>{const b=document.createElement("button");b.textContent=T(a[0]);b.dataset.i=a[0];b.onclick=()=>{am.style.display="none";a[1]();};am.appendChild(b);});
   am.style.display="none";ov.querySelector("#psEditor").appendChild(am);ov._addMenu=am;
   $("psClose").onclick=()=>{ov.classList.remove("open");};
@@ -5048,6 +5083,101 @@ document.addEventListener("click",async e=>{
   e.preventDefault();e.stopPropagation();
   window.__nativeSave(await (await fetch(a.href)).blob(),a.download);
 },true);
+})();
+
+/* ---------- v70: download the desktop / Android app (always the newest release) ---------- */
+(function(){
+const $=i=>document.getElementById(i);
+const pop=$("morePop");if(!pop)return;
+let nativeApp=false;
+try{nativeApp=document.body.classList.contains("is-desktop")||!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}catch(e){}
+if(nativeApp)return;
+const BASE="https://prism-axd.pages.dev/download";
+const OPTS=[["win","Windows","Setup .exe"],["mac-arm","macOS","Apple Silicon .dmg"],["mac-x64","macOS","Intel .dmg"],["linux","Linux","AppImage"],["deb","Linux",".deb"],["apk","Android","APK"]];
+function guess(){const ua=navigator.userAgent||"";
+  if(/Android/i.test(ua))return"apk";
+  if(/Windows/i.test(ua))return"win";
+  if(/Macintosh|Mac OS X/i.test(ua))return"mac-arm";
+  if(/Linux|X11|CrOS/i.test(ua))return"linux";
+  return"";}
+let ov=null;
+function close(){if(ov){ov.remove();ov=null;}}
+function open(){
+  close();
+  ov=document.createElement("div");ov.id="dlOv";
+  ov.style.cssText="position:fixed;inset:0;z-index:145;display:flex;align-items:center;justify-content:center;background:rgba(2,1,4,.82);padding:16px";
+  const b=document.createElement("div");
+  b.style.cssText="background:var(--panel2);border:1px solid var(--line);border-radius:12px;width:100%;max-width:380px;padding:16px;max-height:86vh;overflow:auto";
+  const h=document.createElement("div");h.style.cssText="font-size:16px;font-weight:800;margin-bottom:4px";
+  h.dataset.i="dlApp";h.textContent=T("dlApp");
+  const p=document.createElement("div");p.style.cssText="font-size:12px;color:var(--dim);margin-bottom:12px;line-height:1.45";
+  p.textContent="PRISM 1.0 · AETHON";
+  b.appendChild(h);b.appendChild(p);
+  const mine=guess();
+  const list=OPTS.slice().sort((a,c)=>(c[0]===mine)-(a[0]===mine));
+  list.forEach(o=>{
+    const a=document.createElement("a");
+    a.href=BASE+"?os="+o[0];a.rel="noopener";
+    a.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin-bottom:8px;border:1px solid "+(o[0]===mine?"var(--acc1)":"var(--line)")+";border-radius:10px;color:var(--txt);text-decoration:none;font-size:13.5px;font-weight:600;min-height:46px";
+    const l=document.createElement("span");l.textContent=o[1];
+    const r=document.createElement("span");r.textContent=o[2];r.style.cssText="font-size:11.5px;color:var(--dim);font-weight:500";
+    a.appendChild(l);a.appendChild(r);b.appendChild(a);
+  });
+  const c=document.createElement("button");c.style.cssText="width:100%;margin-top:2px;min-height:44px";
+  c.dataset.i="close2";c.textContent=T("close2");c.onclick=close;
+  b.appendChild(c);
+  ov.appendChild(b);document.body.appendChild(ov);
+  ov.addEventListener("click",e=>{if(e.target===ov)close();});
+  document.addEventListener("keydown",function esc(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc);}});
+}
+const dl=document.createElement("button");
+dl.id="btnDl";dl.dataset.i="dlApp";dl.textContent=T("dlApp");dl.onclick=open;
+pop.insertBefore(dl,pop.firstChild);
+const abx=document.getElementById("about");
+if(abx){
+  const cl=document.getElementById("btnAbClose");
+  const ab2=document.createElement("button");
+  ab2.id="btnDl2";ab2.dataset.i="dlApp";ab2.className="accent";ab2.textContent=T("dlApp");ab2.onclick=open;
+  ab2.style.marginBottom="8px";
+  if(cl&&cl.parentNode)cl.parentNode.insertBefore(ab2,cl);
+}
+})();
+
+/* ---------- v71: subtitle files (.srt / .vtt) and fullscreen preview ---------- */
+(function(){
+const $=i=>document.getElementById(i),tt=m=>{try{toast(m);}catch(e){}};
+const p2=n=>String(n).padStart(2,"0"),p3=n=>String(n).padStart(3,"0");
+const tc=t=>{const ms=Math.round(Math.max(0,t)*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return p2(h)+":"+p2(m)+":"+p2(s)+","+p3(ms%1000);};
+function srt(){const cues=S.tracks.flatMap(t=>t.clips).filter(c=>c.kind==="text"&&c.text&&String(c.text.str||"").trim()).sort((a,b)=>a.start-b.start);
+  return cues.map((c,i)=>(i+1)+"\n"+tc(c.start)+" --> "+tc(c.start+c.dur)+"\n"+String(c.text.str).trim()+"\n").join("\n");}
+function save(text,name){const bl=new Blob(["\uFEFF"+text],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(bl);a.download=name;a.style.display="none";document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},4000);}
+const fi=document.createElement("input");fi.type="file";fi.accept=".srt,.vtt,.txt";fi.hidden=true;
+fi.setAttribute("aria-label",T("srtImport"));document.body.appendChild(fi);
+fi.onchange=async()=>{const f=fi.files[0];fi.value="";if(!f)return;
+  try{const cues=parseCaptions((await f.text()).replace(/^\uFEFF/,""),2);
+    if(!cues.length){tt(T("srtNone"));return;}
+    const tr=newTrack("text");tr.label="CC";
+    for(const q of cues){const c=baseClip("text");c.name=q.str.slice(0,18);c.start=q.start;c.dur=q.dur;c.props.y=0.86;
+      c.text.str=q.str;c.text.size=46;c.text.bg="rgba(0,0,0,0.55)";c.text.align="center";tr.clips.push(c);}
+    sortTrack(tr);S.sel={clipId:tr.clips[0].id};tt(T("capAdded"));renderTimeline();buildTabs();drawPreview();saveProject(true);
+  }catch(e){console.error(e);tt(T("srtBad"));}};
+const _tc=window.tabCaptions;
+if(typeof _tc==="function")window.tabCaptions=function(body){_tc.apply(this,arguments);
+  const w=document.createElement("div");w.className="chips";w.style.marginTop="10px";
+  const ex=document.createElement("button");ex.id="btnSrtOut";ex.textContent=T("srtExport");
+  ex.onclick=()=>{const t=srt();if(!t){tt(T("srtNone"));return;}save(t,(S.name||"PRISM").replace(/[^\w.\- ]+/g,"_")+".srt");};
+  const im=document.createElement("button");im.id="btnSrtIn";im.textContent=T("srtImport");im.onclick=()=>fi.click();
+  w.appendChild(ex);w.appendChild(im);body.appendChild(w);};
+const st=$("stage"),pop=$("morePop"),rq=st&&(st.requestFullscreen||st.webkitRequestFullscreen);
+if(rq&&pop){const fb=document.createElement("button");fb.id="btnFull";fb.textContent="\u26F6  "+T("fullPrev");fb.setAttribute("aria-label",T("fullPrev"));
+  fb.onclick=()=>{try{rq.call(st);}catch(e){}};pop.appendChild(fb);}
+const _sl=window.setLang;
+if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.apply(this,arguments);
+  const fb=document.getElementById("btnFull");if(fb){fb.textContent="\u26F6  "+T("fullPrev");fb.setAttribute("aria-label",T("fullPrev"));}
+  const fi2=document.querySelector('input[accept=".srt,.vtt,.txt"]');if(fi2)fi2.setAttribute("aria-label",T("srtImport"));
+  return r;};
 })();
 </script>
 </body>

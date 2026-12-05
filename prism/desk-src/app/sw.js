@@ -1,4 +1,4 @@
-const CACHE="prism-static-v81";
+const CACHE="prism-static-v85";
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["index.html","manifest.webmanifest","icon-512.png","aethon-splash.js","aethon-auth.js","fonts/NotoSansKannada.ttf","fonts/NotoSansMyanmar.ttf","fonts/NotoSansKhmer.ttf"])).then(()=>self.skipWaiting()));
 });
@@ -9,6 +9,7 @@ self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET")return;
   const u=new URL(e.request.url);
   if(u.origin!==location.origin)return;
+  if(u.pathname.indexOf("/download")===0)return;
   if(e.request.mode==="navigate"){
     e.respondWith(
       fetch(e.request).then(r=>{
