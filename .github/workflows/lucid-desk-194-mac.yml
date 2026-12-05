@@ -85,8 +85,7 @@ jobs:
             if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card cannot be brought above the composer at the minimum size');process.exit(1);}
             if(cMinRaw!==null&&Number(cMinRaw)<0&&scroller==='no scroller'){console.log('FAIL: last card is cut off at the minimum size and the list cannot scroll');process.exit(1);}
 
-            const shot=await send('Page.captureScreenshot',{format:'png'});
-            fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));
+            try{fs.mkdirSync('ev',{recursive:true});const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));console.log('screenshot: ev/ui.png');}catch(e){console.log('screenshot skipped: '+e.message);}
             console.log('PASS desktop UI');process.exit(0);
           })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
