@@ -1,0 +1,140 @@
+'use strict';
+// AETHON in-app updates for Sentrix: check the shared version endpoint, download, verify, install over.
+const { app, ipcMain, shell } = require('electron');
+const path = require('path'), fs = require('fs'), https = require('https'), http = require('http');
+const { spawn } = require('child_process');
+
+const UPDATE_BASE = 'https://aethon-dl.aethongroup.workers.dev';
+
+function updateOs() {
+  if (process.platform === 'win32') return 'windows';
+  if (process.platform === 'linux') return process.env.APPIMAGE ? 'linux' : 'linux-deb';
+  return process.arch === 'arm64' ? 'mac' : 'mac-intel';
+}
+
+function cmpVer(a, b) {
+  const x = String(a || '0').split(/[.\-+]/), y = String(b || '0').split(/[.\-+]/);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const xi = parseInt((x[i] || '0').replace(/\D/g, ''), 10) || 0;
+    const yi = parseInt((y[i] || '0').replace(/\D/g, ''), 10) || 0;
+    if (xi !== yi) return xi < yi ? -1 : 1;
+  }
+  return 0;
+}
+
+function getText(url, depth) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('https:') ? https : http;
+    const req = mod.get(url, { headers: { 'user-agent': 'aethon-updater' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && (depth || 0) < 5) {
+        res.resume();
+        return resolve(getText(new URL(res.headers.location, url).toString(), (depth || 0) + 1));
+      }
+      if (res.statusCode >= 400) { res.resume(); return reject(new Error('http ' + res.statusCode)); }
+      let d = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { d += c; });
+      res.on('end', () => resolve(d));
+    });
+    req.on('error', reject);
+    req.setTimeout(20000, () => { req.destroy(new Error('timeout')); });
+  });
+}
+
+function downloadFile(url, dest, onPct, depth) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('https:') ? https : http;
+    const req = mod.get(url, { headers: { 'user-agent': 'aethon-updater' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && (depth || 0) < 5) {
+        res.resume();
+        return resolve(downloadFile(new URL(res.headers.location, url).toString(), dest, onPct, (depth || 0) + 1));
+      }
+      if (res.statusCode >= 400) { res.resume(); return reject(new Error('http ' + res.statusCode)); }
+      const total = parseInt(res.headers['content-length'] || '0', 10);
+      const out = fs.createWriteStream(dest);
+      let done = 0, lastPct = -1;
+      res.on('data', (c) => {
+        done += c.length;
+        if (total > 0) {
+          const pct = Math.min(99, Math.floor((done * 100) / total));
+          if (pct !== lastPct) { lastPct = pct; if (onPct) onPct(pct); }
+        }
+      });
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve(dest)));
+      out.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('timeout')));
+  });
+}
+
+function sha256File(file) {
+  const h = require('crypto').createHash('sha256');
+  h.update(fs.readFileSync(file));
+  return h.digest('hex');
+}
+
+function install({ product, getView }) {
+  async function updateCheck() {
+    try {
+      const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + product + '/' + updateOs()));
+      if (!j || !j.version) return { available: false, current: app.getVersion(), noRelease: true };
+      if (cmpVer(j.version, app.getVersion()) > 0) return { available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file };
+      return { available: false, current: app.getVersion(), latest: j.version };
+    } catch (e) {
+      const msg = String(e && e.message);
+      // A 404 means this OS has no published build on the newest release, not that the network failed.
+      if (/http 404/.test(msg)) return { available: false, current: app.getVersion(), noRelease: true };
+      return { available: false, offline: true, error: msg };
+    }
+  }
+
+  const send = (pct) => {
+    try {
+      const v = getView();
+      if (v && v.webContents && !v.webContents.isDestroyed()) v.webContents.send('update:progress', { pct });
+    } catch (e) {}
+  };
+
+  ipcMain.handle('update:check', () => updateCheck());
+
+  ipcMain.handle('update:apply', async () => {
+    const info = await updateCheck();
+    if (!info.available) return { ok: false, reason: 'none' };
+    const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
+    const dest = path.join(app.getPath('temp'), name);
+    try {
+      send(0);
+      await downloadFile(info.url, dest, send);
+      send(100);
+      if (info.sha256) {
+        let want = '';
+        try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
+        const got = sha256File(dest);
+        if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return { ok: false, reason: 'checksum' }; }
+      }
+      if (process.platform === 'win32') {
+        spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+        setTimeout(() => app.quit(), 1200);
+        return { ok: true, restarting: true };
+      }
+      if (process.platform === 'linux' && process.env.APPIMAGE) {
+        const cur = process.env.APPIMAGE;
+        const tmp = cur + '.new';
+        fs.copyFileSync(dest, tmp);
+        fs.chmodSync(tmp, 0o755);
+        fs.renameSync(tmp, cur);
+        spawn(cur, [], { detached: true, stdio: 'ignore' }).unref();
+        setTimeout(() => app.quit(), 800);
+        return { ok: true, restarting: true };
+      }
+      await shell.openPath(dest);
+      return { ok: true, manual: true };
+    } catch (e) {
+      return { ok: false, reason: String(e && e.message) };
+    }
+  });
+}
+
+module.exports = { install, updateOs, cmpVer };

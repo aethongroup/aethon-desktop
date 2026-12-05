@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark light">
+<style>
+:root{--bg:#0a0e19;--fg:#dfe6f5;--mut:#8b96b3;--bd:#1a2136;--ac:#5b8cff}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--fg:#232a3c;--mut:#6b7488;--bd:#dbe0ec;--ac:#3f6de0}}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 system-ui,-apple-system,'Segoe UI',Ubuntu,sans-serif;color:var(--fg)}
+#bar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative;direction:ltr}
+#bar::after{content:'';position:absolute;inset-inline:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--bd) 18%,var(--bd) 82%,transparent)}
+#t{display:flex;align-items:center;gap:9px;padding-inline-start:13px;min-width:0;flex:1;letter-spacing:.3px}
+#t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}
+#t span{opacity:.94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}
+#dots{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}
+.d{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}
+#c{background:#ff5f57}#m{background:#febc2e}#x{background:#28c840}
+.d:active{filter:brightness(.85)}
+#dots:hover .g{opacity:1}
+.g{position:relative;display:block;opacity:0;transition:opacity .12s ease;color:rgba(0,0,0,.62)}
+.g-min{width:8px;height:1.5px;border-radius:1px;background:currentColor}
+.g-max{width:8px;height:8px;border:1.2px solid currentColor;border-radius:1.5px}
+.g-close{width:8px;height:8px}
+.g-close::before,.g-close::after{content:'';position:absolute;left:0;top:3.2px;width:8px;height:1.3px;border-radius:1px;background:currentColor}
+.g-close::before{transform:rotate(45deg)}.g-close::after{transform:rotate(-45deg)}
+.max .g-max{width:6px;height:6px;box-shadow:2.2px -2.2px 0 -1px currentColor}
+.blur #t,.blur .d{opacity:.55}
+</style></head><body><div id="bar"><div id="dots"><button class="d" id="c" title="Close" aria-label="Close"><span class="g g-close"></span></button><button class="d" id="m" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button class="d" id="x" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" alt="" hidden><span id="tt"></span><i></i></div></div>
+<script>
+const $=id=>document.getElementById(id);
+$('c').onclick=()=>tb.close();$('m').onclick=()=>tb.minimize();$('x').onclick=()=>tb.toggleMaximize();
+tb.onInit(i=>{$('tt').textContent=i.title;document.title=i.title;if(i.icon){$('ic').src=i.icon;$('ic').hidden=false}});
+tb.onState(s=>{document.body.classList.toggle('blur',!s.focused);document.body.classList.toggle('max',!!s.maximized);$('x').title=s.maximized?'Restore':'Maximize'});
+</script></body></html>

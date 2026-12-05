@@ -1,0 +1,297 @@
+{
+ "trigger.manual": {},
+ "trigger.webhook": {
+  "path": "/hook"
+ },
+ "trigger.cron": {
+  "cron": "*/5 * * * *"
+ },
+ "logic.if": {
+  "left": "{{last.value}}",
+  "op": "eq",
+  "right": ""
+ },
+ "logic.switch": {
+  "value": "{{trigger.kind}}",
+  "cases": [
+   {
+    "value": "a",
+    "port": "A"
+   },
+   {
+    "value": "b",
+    "port": "B"
+   }
+  ],
+  "default": "other"
+ },
+ "logic.foreach": {
+  "items": "{{trigger.body.items}}",
+  "do": {
+   "type": "logic.set",
+   "params": {
+    "values": {
+     "item": "{{item}}"
+    }
+   }
+  }
+ },
+ "logic.set": {
+  "values": {}
+ },
+ "logic.delay": {
+  "ms": 1000
+ },
+ "logic.stop": {
+  "message": "stopped"
+ },
+ "logic.noop": {},
+ "flow.call": {
+  "workflow": "",
+  "payload": {}
+ },
+ "wait.webhook": {
+  "title": "Waiting for an event",
+  "message": "",
+  "timeoutMinutes": 60
+ },
+ "review.approval": {
+  "title": "Approve this?",
+  "message": "{{trigger}}",
+  "assignee": ""
+ },
+ "data.filter": {
+  "items": "{{trigger.items}}",
+  "condition": {
+   "left": "{{item.value}}",
+   "op": "gte",
+   "right": 10
+  }
+ },
+ "data.map": {
+  "items": "{{trigger.items}}",
+  "value": {
+   "label": "{{item.name}}"
+  }
+ },
+ "data.sort": {
+  "items": "{{trigger.items}}",
+  "by": "name",
+  "order": "asc"
+ },
+ "data.limit": {
+  "items": "{{trigger.items}}",
+  "max": 10
+ },
+ "data.unique": {
+  "items": "{{trigger.items}}",
+  "by": "id"
+ },
+ "data.aggregate": {
+  "items": "{{trigger.items}}",
+  "field": "value"
+ },
+ "data.pick": {
+  "from": "{{trigger}}",
+  "keys": "name,email"
+ },
+ "data.merge": {
+  "objects": [
+   "{{trigger}}",
+   {
+    "extra": 1
+   }
+  ]
+ },
+ "data.split": {
+  "items": "{{trigger.items}}",
+  "size": 10
+ },
+ "data.text": {
+  "op": "upper",
+  "text": "{{trigger.text}}"
+ },
+ "data.regex": {
+  "pattern": "(\\d+)",
+  "text": "{{trigger.text}}"
+ },
+ "data.math": {
+  "op": "add",
+  "a": 1,
+  "b": 2
+ },
+ "data.json": {
+  "op": "parse",
+  "text": "{{trigger.raw}}"
+ },
+ "data.datetime": {
+  "op": "now",
+  "format": "YYYY-MM-DD HH:mm"
+ },
+ "data.encode": {
+  "op": "base64",
+  "text": "{{trigger.text}}"
+ },
+ "data.random": {
+  "min": 1,
+  "max": 100
+ },
+ "data.htmlTable": {
+  "items": "{{trigger.items}}",
+  "columns": "name,total",
+  "title": "Report"
+ },
+ "data.csv": {
+  "op": "parse",
+  "text": "{{trigger.csv}}"
+ },
+ "data.lookup": {
+  "items": "{{trigger.items}}",
+  "key": "id",
+  "value": "",
+  "field": "",
+  "default": null
+ },
+ "data.template": {
+  "text": "Hello {{trigger.name}}"
+ },
+ "http.request": {
+  "method": "GET",
+  "url": "https://"
+ },
+ "graphql.request": {
+  "url": "https://",
+  "query": "{ __typename }"
+ },
+ "rss.read": {
+  "url": "https://",
+  "max": 10
+ },
+ "slack.webhook": {
+  "url": "{{secrets.SLACK_URL}}",
+  "text": "Hello"
+ },
+ "discord.webhook": {
+  "url": "{{secrets.DISCORD_URL}}",
+  "content": "Hello"
+ },
+ "teams.webhook": {
+  "url": "{{secrets.TEAMS_URL}}",
+  "text": "Hello"
+ },
+ "telegram.send": {
+  "token": "{{secrets.TELEGRAM_TOKEN}}",
+  "chatId": "",
+  "text": "Hello"
+ },
+ "whatsapp.cloud": {
+  "token": "{{secrets.WHATSAPP_TOKEN}}",
+  "phoneNumberId": "",
+  "to": "",
+  "text": "Hello"
+ },
+ "twilio.sms": {
+  "accountSid": "{{secrets.TWILIO_SID}}",
+  "authToken": "{{secrets.TWILIO_TOKEN}}",
+  "from": "",
+  "to": "",
+  "body": "Hello"
+ },
+ "ntfy.push": {
+  "topic": "my-topic",
+  "message": "Hello"
+ },
+ "email.smtp": {
+  "to": "",
+  "subject": "",
+  "text": ""
+ },
+ "sendgrid.email": {
+  "apiKey": "{{secrets.SENDGRID_KEY}}",
+  "from": "",
+  "to": "",
+  "subject": "",
+  "text": ""
+ },
+ "resend.email": {
+  "apiKey": "{{secrets.RESEND_KEY}}",
+  "from": "",
+  "to": "",
+  "subject": "",
+  "text": ""
+ },
+ "sheets.appendRow": {
+  "clientId": "{{secrets.GOOGLE_CLIENT_ID}}",
+  "clientSecret": "{{secrets.GOOGLE_CLIENT_SECRET}}",
+  "refreshToken": "{{secrets.GOOGLE_REFRESH_TOKEN}}",
+  "spreadsheetId": "",
+  "range": "Sheet1!A1",
+  "values": [
+   "{{trigger.name}}",
+   "{{trigger.email}}"
+  ]
+ },
+ "sheets.readRange": {
+  "clientId": "{{secrets.GOOGLE_CLIENT_ID}}",
+  "clientSecret": "{{secrets.GOOGLE_CLIENT_SECRET}}",
+  "refreshToken": "{{secrets.GOOGLE_REFRESH_TOKEN}}",
+  "spreadsheetId": "",
+  "range": "Sheet1!A1:D100"
+ },
+ "gmail.send": {
+  "clientId": "{{secrets.GOOGLE_CLIENT_ID}}",
+  "clientSecret": "{{secrets.GOOGLE_CLIENT_SECRET}}",
+  "refreshToken": "{{secrets.GOOGLE_REFRESH_TOKEN}}",
+  "to": "",
+  "subject": "",
+  "text": ""
+ },
+ "gmail.list": {
+  "clientId": "{{secrets.GOOGLE_CLIENT_ID}}",
+  "clientSecret": "{{secrets.GOOGLE_CLIENT_SECRET}}",
+  "refreshToken": "{{secrets.GOOGLE_REFRESH_TOKEN}}",
+  "query": "is:unread",
+  "max": 10
+ },
+ "airtable.create": {
+  "token": "{{secrets.AIRTABLE_TOKEN}}",
+  "baseId": "",
+  "table": "",
+  "fields": {}
+ },
+ "notion.createPage": {
+  "token": "{{secrets.NOTION_TOKEN}}",
+  "databaseId": "",
+  "properties": {}
+ },
+ "github.createIssue": {
+  "token": "{{secrets.GITHUB_TOKEN}}",
+  "repo": "owner/name",
+  "title": ""
+ },
+ "openai.chat": {
+  "apiKey": "{{secrets.OPENAI_KEY}}",
+  "prompt": "",
+  "system": ""
+ },
+ "anthropic.chat": {
+  "apiKey": "{{secrets.ANTHROPIC_KEY}}",
+  "prompt": "",
+  "system": ""
+ },
+ "ai.agent": {
+  "provider": "anthropic",
+  "apiKey": "{{secrets.ANTHROPIC_KEY}}",
+  "model": "claude-sonnet-5-5",
+  "system": "You are a careful assistant.",
+  "prompt": "{{trigger.body.task}}",
+  "tools": [
+   "search",
+   "db"
+  ],
+  "searchProvider": "brave",
+  "searchKey": "{{secrets.BRAVE_KEY}}",
+  "approval": "sensitive",
+  "maxSteps": 8
+ }
+}
