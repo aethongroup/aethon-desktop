@@ -1,8 +1,5 @@
 name: OMNIVERSE desktop v3.3.0 macOS (macos-13)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-desktop21.yml']
   workflow_dispatch:
 permissions:
   contents: write

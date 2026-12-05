@@ -1,8 +1,5 @@
 name: Publish OMNIVERSE Android APK 2.0
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-apk9.yml']
   workflow_dispatch:
 permissions:
   contents: write

@@ -1,8 +1,5 @@
 name: LUCID Android offline verification
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/lucid-offline-test.yml']
   workflow_dispatch:
 permissions:
   contents: write

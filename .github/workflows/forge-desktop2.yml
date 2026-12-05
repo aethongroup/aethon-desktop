@@ -1,8 +1,5 @@
 name: Build FORGE desktop (Windows and Linux)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/forge-desktop2.yml']
   workflow_dispatch:
 permissions:
   contents: write

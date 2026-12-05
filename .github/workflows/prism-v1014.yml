@@ -1,8 +1,5 @@
 name: Build PRISM 1.0.14 desktop and publish
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/prism-v1014.yml']
   workflow_dispatch:
 permissions:
   contents: write

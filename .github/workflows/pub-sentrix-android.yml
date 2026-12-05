@@ -1,8 +1,6 @@
 name: Publish Sentrix Android 1.2.0
 on:
-  push:
-    paths:
-      - '.github/workflows/pub-sentrix-android.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:

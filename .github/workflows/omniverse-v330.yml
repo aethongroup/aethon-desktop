@@ -1,8 +1,5 @@
 name: Build OMNIVERSE 3.3.0 desktop and publish
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-v330.yml']
   workflow_dispatch:
 permissions:
   contents: write

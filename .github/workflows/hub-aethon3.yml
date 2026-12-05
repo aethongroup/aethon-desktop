@@ -1,8 +1,5 @@
 name: AETHON Setup AETHON Hub release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/hub-aethon3.yml']
   workflow_dispatch:
 permissions:
   contents: write

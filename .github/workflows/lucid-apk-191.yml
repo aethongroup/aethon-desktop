@@ -1,10 +1,6 @@
 name: LUCID Android 1.9.1 gate
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/lucid-apk-191.yml'
 permissions:
   contents: read
 jobs:

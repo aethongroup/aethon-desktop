@@ -1,8 +1,5 @@
 name: AETHON Setup shell test (FORGE)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/installer-forge.yml']
   workflow_dispatch:
 permissions:
   contents: write

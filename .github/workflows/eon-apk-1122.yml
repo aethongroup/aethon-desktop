@@ -1,10 +1,6 @@
 name: EON Android 1.12.2 gate
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/eon-apk-1122.yml'
 permissions:
   contents: read
 jobs:

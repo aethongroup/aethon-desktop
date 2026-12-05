@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release OMNIVERSE desktop 5.6.0
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-omniverse-560.yml']
   workflow_dispatch:
 permissions:
   contents: write

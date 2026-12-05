@@ -1,8 +1,5 @@
 name: Publish OMNIVERSE Android 4.6.1
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-pub461.yml']
   workflow_dispatch:
 permissions:
   contents: write

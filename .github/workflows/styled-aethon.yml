@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release AETHON
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-aethon.yml']
   workflow_dispatch:
 permissions:
   contents: write

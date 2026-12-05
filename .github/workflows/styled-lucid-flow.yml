@@ -1,8 +1,5 @@
 name: LUCID Android full flow test
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-lucid-flow.yml']
   workflow_dispatch:
 permissions:
   contents: write

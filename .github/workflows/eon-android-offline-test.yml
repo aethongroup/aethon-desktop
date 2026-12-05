@@ -1,8 +1,6 @@
 name: EON Android offline test
 on:
-  push:
-    paths:
-      - '.github/workflows/eon-android-offline-test.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:

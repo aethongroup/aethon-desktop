@@ -1,8 +1,5 @@
 name: AETHON Setup shell test 2 (all apps)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/installer-all2.yml']
   workflow_dispatch:
 permissions:
   contents: write

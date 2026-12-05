@@ -1,8 +1,6 @@
 name: Publish EON Android 1.1.0
 on:
-  push:
-    paths:
-      - '.github/workflows/pub-eon-android.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:

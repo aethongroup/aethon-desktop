@@ -1,8 +1,5 @@
 name: LUCID Android flow gate
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/lucid-flow-gate.yml']
   workflow_dispatch:
 permissions:
   contents: write

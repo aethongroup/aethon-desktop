@@ -1,8 +1,5 @@
 name: Publish PRISM Android APK
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/prism-apk.yml']
   workflow_dispatch:
 permissions:
   contents: write

@@ -1,8 +1,5 @@
 name: Update OMNIVERSE Android APK 1.4.1
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-apk3.yml']
   workflow_dispatch:
 permissions:
   contents: write

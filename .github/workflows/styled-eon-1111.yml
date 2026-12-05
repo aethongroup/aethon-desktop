@@ -1,10 +1,6 @@
 name: EON desktop 1.11.1 gate build
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/styled-eon-1111.yml'
 permissions:
   contents: write
 jobs:

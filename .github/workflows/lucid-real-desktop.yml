@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release LUCID desktop
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/lucid-real-desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write

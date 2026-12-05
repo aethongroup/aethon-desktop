@@ -1,8 +1,5 @@
 name: Build PRISM desktop
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/prism11.yml']
   workflow_dispatch:
 permissions:
   contents: write

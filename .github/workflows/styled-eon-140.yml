@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release EON desktop 1.4.0
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-eon-140.yml']
   workflow_dispatch:
 permissions:
   contents: write

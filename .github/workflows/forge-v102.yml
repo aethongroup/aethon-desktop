@@ -1,8 +1,5 @@
 name: Build FORGE 1.0.2 desktop and publish
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/forge-v102.yml']
   workflow_dispatch:
 permissions:
   contents: write

@@ -1,8 +1,5 @@
 name: Build desktop apps
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/release10.yml']
   workflow_dispatch:
 permissions:
   contents: write

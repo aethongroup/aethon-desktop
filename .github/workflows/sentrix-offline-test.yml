@@ -1,8 +1,6 @@
 name: Sentrix Android offline test
 on:
-  push:
-    paths:
-      - '.github/workflows/sentrix-offline-test.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:

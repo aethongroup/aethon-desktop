@@ -1,8 +1,6 @@
 name: LUCID macOS 1.4.0
 on:
-  push:
-    paths:
-      - '.github/workflows/lucid-mac-140.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:

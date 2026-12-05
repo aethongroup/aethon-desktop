@@ -1,8 +1,5 @@
 name: Replace Android APKs with sign-in fix
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/apkfix1.yml']
   workflow_dispatch:
 permissions:
   contents: write

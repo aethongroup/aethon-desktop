@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release EON
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/eon-real-desktop2.yml']
   workflow_dispatch:
 permissions:
   contents: write

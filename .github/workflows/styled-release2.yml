@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release 2 (FORGE PRISM OMNIVERSE)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-release2.yml']
   workflow_dispatch:
 permissions:
   contents: write

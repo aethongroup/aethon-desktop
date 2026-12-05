@@ -1,8 +1,5 @@
 name: AETHON Setup Styled release PRISM 1.0.19
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-prism-1019.yml']
   workflow_dispatch:
 permissions:
   contents: write

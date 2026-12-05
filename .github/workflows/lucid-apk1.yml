@@ -1,8 +1,5 @@
 name: Publish LUCID Android APK 1.0
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/lucid-apk1.yml']
   workflow_dispatch:
 permissions:
   contents: write

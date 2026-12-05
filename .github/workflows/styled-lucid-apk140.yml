@@ -1,8 +1,5 @@
 name: LUCID Android 1.4.0 tested release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/styled-lucid-apk140.yml']
   workflow_dispatch:
 permissions:
   contents: write

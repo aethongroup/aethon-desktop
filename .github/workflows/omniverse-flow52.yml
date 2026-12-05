@@ -1,8 +1,5 @@
 name: OMNIVERSE Android launcher test 4.7
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/omniverse-flow52.yml']
   workflow_dispatch:
 permissions:
   contents: write

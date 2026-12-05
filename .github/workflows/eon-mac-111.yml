@@ -1,8 +1,6 @@
 name: EON macOS 1.1.1
 on:
-  push:
-    paths:
-      - '.github/workflows/eon-mac-111.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
