@@ -61,12 +61,18 @@ jobs:
           if page is None: print('NO-CDP'); sys.exit(1)
           ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
           n=[0]
+          def cmd(method,params=None):
+              n[0]+=1; ws.send(json.dumps({'id':n[0],'method':method,'params':params or {}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m
           def ev(js):
               n[0]+=1
               ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
               while True:
                   m=json.loads(ws.recv())
                   if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
           print('webver=' + str(ev('(function(){try{return String(window.VER||"?")+"|"+((document.body.innerText||"").trim().length);}catch(e){return "err";}})()')))
           print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
           print('pkg=' + str(ev('(function(){try{return String(document.querySelector("script[src*=eon.js]").getAttribute("src"));}catch(e){return "none";}})()')))
@@ -229,6 +235,7 @@ jobs:
           print('launchfilm=' + str(ev("(function(){try{return window.EONSplash?String(window.EONSplash.film()):'noapi'}catch(e){return 'err'}})()")))
           if mode=='film': sys.exit(0)
           print('api=' + str(ev("(function(){var s=window.EONSplash;return s?JSON.stringify({play:typeof s.play,film:typeof s.film,reduced:typeof s.reduced}):'missing'})()")))
+          cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
           ev("window.EONSplash.play({ms:20000})"); time.sleep(1)
           pick="var els=[].slice.call(document.querySelectorAll('div')).filter(function(d){try{return getComputedStyle(d).zIndex==='2147483000'}catch(e){return false}});"
           print('splash=' + str(ev("(function(){" + pick + "if(!els.length)return 'none';var d=els[0];return JSON.stringify({pe:getComputedStyle(d).pointerEvents,aria:d.getAttribute('aria-hidden'),videos:[].slice.call(d.querySelectorAll('video')).map(function(v){return v.currentSrc||v.getAttribute('src')||''})})})()")))
