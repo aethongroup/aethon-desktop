@@ -13,7 +13,7 @@ function mk(){
  return w}
 async function ev(w,js){return w.webContents.executeJavaScript("(()=>{const __r=("+js+");return (typeof __r==='object'||typeof __r==='function')?null:__r})()",true)}
 async function snap(w,n){const img=await w.webContents.capturePage();fs.writeFileSync(path.join(SHOT,n+'.png'),img.toPNG())}
-async function waitFor(w,js,ms=60000){const t=Date.now();while(Date.now()-t<ms){if(await ev(w,js))return true;await sleep(200)}throw new Error('timeout: '+js)}
+async function waitFor(w,js,ms=60000){const t=Date.now();while(Date.now()-t<ms){if(await ev(w,"!!("+js+")"))return true;await sleep(200)}throw new Error('timeout: '+js)}
 async function shots(w){
  fs.mkdirSync(SHOT,{recursive:true});
  const log=[];const L=s=>{log.push(s);fs.writeFileSync(path.join(SHOT,'log.txt'),log.join('\n'))};
