@@ -202,3 +202,18 @@ svg{stroke-width:1}
 .fop{position:fixed;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--c1),var(--c2));transform-origin:left;animation:fop 12s linear forwards;opacity:.45}
 @keyframes fop{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.fom,.fom::after,.fop,.fow b,.fow span,.fol,.foc,.fobt{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}}
+
+/* in-app update card */
+.ota{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:9997;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-top-color:var(--c1);border-radius:14px;background:color-mix(in srgb,var(--bg2) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 34px rgba(0,0,0,.42);animation:otain .34s cubic-bezier(.2,.9,.25,1) both}
+.ota.xc{animation:otaout .22s ease both}
+@keyframes otain{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes otaout{to{opacity:0;transform:translateY(10px)}}
+.otai{width:20px;height:20px;flex:0 0 20px;background:url(arcs-192.png) center/contain no-repeat;filter:drop-shadow(0 0 6px var(--glow));animation:otap 2.6s ease-in-out infinite}
+@keyframes otap{50%{transform:scale(1.12)}}
+.otat{flex:1;min-width:0}
+.otat b{font-weight:400;font-size:12.5px;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.otab{background:transparent;border:1px solid var(--c1);color:var(--c1);border-radius:10px;padding:7px 14px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.otab:hover{background:var(--c1);color:var(--on)}
+.otax{background:transparent;border:0;color:var(--mu);font-size:19px;line-height:1;padding:4px 6px;cursor:pointer}
+@media(min-width:700px){.ota{left:auto;right:18px;bottom:18px;max-width:420px}}
+@media(prefers-reduced-motion:reduce){.ota,.ota.xc,.otai{animation:none!important}}

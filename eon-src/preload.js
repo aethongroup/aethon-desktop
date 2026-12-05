@@ -26,6 +26,7 @@ window.fetch = (u, o) => {
 };
 window.aethonDesktop = {
   openSettings: id => ipcRenderer.send('perm:settings', id),
+  openExternal: u => ipcRenderer.invoke('app:open', u),
   permStatus: () => ipcRenderer.invoke('perm:status'),
   permRequest: id => ipcRenderer.invoke('perm:request', id),
   fetch: (url, method, auth, body) => ipcRenderer.invoke('auth:fetch', url, method, auth, body),

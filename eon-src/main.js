@@ -104,6 +104,7 @@ ipcMain.handle('perm:request', async (ev, id) => {
   return true;
 });
 ipcMain.on('notify', (ev, t, b) => { try { if (Notification.isSupported()) new Notification({ title: String(t).slice(0, 80), body: String(b).slice(0, 200) }).show(); } catch (e) {} });
+ipcMain.handle('app:open', (ev, u) => { if (typeof u === 'string' && /^https:\/\//.test(u) && u.length <= 2048) shell.openExternal(u); });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
 
 function create() {

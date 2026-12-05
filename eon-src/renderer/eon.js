@@ -19,7 +19,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.44';
+var VER='0.45';
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -763,6 +763,59 @@ function firstOpen(){
   o.tabIndex=-1;try{o.focus({preventScroll:true})}catch(e){}
 }
 
+/* ---------- in-app update card: web, Android, desktop ---------- */
+var OTAK='eon_ota_dismiss';
+var OTA={current:VER,latest:'',available:false,visible:false,dismissed:false,checking:false,checkedAt:0,platform:'web',url:''};
+function otaPlatform(){if(window.eonAndroid)return 'android';if(isDesk())return dlOS()||'windows';return 'web'}
+function otaNewer(cur,next){var a=String(cur||'').split('.'),b=String(next||'').split('.');for(var i=0;i<3;i++){var x=parseInt(a[i],10)||0,y=parseInt(b[i],10)||0;if(y!==x)return y>x}return false}
+function otaSync(){OTA.current=VER;var _c=document.getElementById('otac');OTA.visible=!!_c&&!_c.classList.contains('xc');var h=window.__aethonOtaState;
+  if(h){h.current=VER;h.latest=OTA.latest;h.available=OTA.available;h.visible=OTA.visible;h.dismissed=OTA.dismissed;h.checking=OTA.checking;h.checkedAt=OTA.checkedAt;h.platform=OTA.platform;h.url=OTA.url}
+  return OTA}
+function otaClose(){var c=document.getElementById('otac');if(c){c.classList.add('xc');setTimeout(function(){try{c.remove()}catch(e){}},240)}OTA.visible=false;return otaSync()}
+function otaDismiss(){OTA.dismissed=true;try{localStorage.setItem(OTAK,OTA.latest||'1')}catch(e){}return otaClose()}
+function otaAction(){
+  if(OTA.platform==='web'){location.reload();return}
+  var u=OTA.url||('/get?os='+OTA.platform);
+  if(window.aethonDesktop&&window.aethonDesktop.openExternal){window.aethonDesktop.openExternal(u);return}
+  var B=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Browser;
+  if(B){try{B.open({url:u});return}catch(e){}}
+  try{window.open(u,'_blank')}catch(e){}
+}
+function otaShow(latest,url){
+  latest=latest||OTA.latest||'9.9.9';url=url||OTA.url||'';
+  OTA.latest=latest;OTA.url=url;OTA.available=otaNewer(VER,latest);
+  if(!OTA.available)return otaSync();
+  var old=document.getElementById('otac');if(old)old.remove();
+  var d=document.createElement('div');d.id='otac';d.className='ota';d.setAttribute('role','status');
+  d.innerHTML='<i class="otai" aria-hidden="true"></i><div class="otat"><b>EON '+esc(VER)+' &rarr; '+esc(latest)+'</b></div>'+
+    '<button class="otab" type="button" id="otago">'+L('Refresh','تحديث')+'</button>'+
+    '<button class="otax" type="button" id="otano" aria-label="'+L('Close','إغلاق')+'">&times;</button>';
+  document.body.appendChild(d);
+  d.querySelector('#otago').onclick=function(e){e.stopPropagation();otaAction()};
+  d.querySelector('#otano').onclick=function(e){e.stopPropagation();otaDismiss()};
+  OTA.dismissed=false;return otaSync();
+}
+async function otaCheck(opts){
+  opts=opts||{};OTA.platform=otaPlatform();OTA.checking=true;otaSync();
+  var latest=opts.latest,url=opts.url;
+  if(!latest){
+    try{var r=await fetch('/api/version',{headers:{accept:'application/json'}});if(!r.ok)throw 0;var d=await r.json();
+      latest=d.version;url=(d.platforms&&d.platforms[OTA.platform])||''}catch(e){OTA.checking=false;return otaSync()}
+  }
+  OTA.checking=false;OTA.checkedAt=Date.now();OTA.latest=latest||'';OTA.url=url||'';
+  var seen='';try{seen=localStorage.getItem(OTAK)||''}catch(e){}
+  OTA.dismissed=!!seen&&seen===OTA.latest;
+  OTA.available=otaNewer(VER,OTA.latest);
+  if(OTA.available&&!OTA.dismissed)return otaShow(OTA.latest,OTA.url);
+  var c=document.getElementById('otac');if(c)c.remove();OTA.visible=false;return otaSync();
+}
+/* the one hook a release gate drives; name and shape are fixed for every EON build */
+window.__aethonOtaState={current:VER,latest:'',available:false,visible:false,dismissed:false,checking:false,checkedAt:0,platform:'web',url:'',
+  check:function(o){return otaCheck(o||{})},
+  show:function(l,u){return otaShow(l,u)},
+  dismiss:function(){return otaDismiss()},
+  snapshot:function(){return {current:OTA.current,latest:OTA.latest,available:OTA.available,visible:OTA.visible,dismissed:OTA.dismissed,checking:OTA.checking,checkedAt:OTA.checkedAt,platform:OTA.platform,url:OTA.url}}};
+
 /* ---------- router ---------- */
 function render(){
   applyTheme();var h=location.hash||'#/',app=$('#app'),inner,route=h,m;
@@ -785,7 +838,7 @@ window.addEventListener('aethon-auth',function(){sync(true);if(location.hash==='
 /* translate the shared sign-in popup text (its own file only knows EN/AR) */
 (function(){var busy=0;function fix(){if(busy||lang==='en')return;busy=1;try{document.querySelectorAll('[class*="aeth"]').forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){var v=n.textContent,k=v.trim();if(k){var t=T(k);if(t!==k)n.textContent=v.replace(k,t)}}r.querySelectorAll('[aria-label],[title]').forEach(function(e){['aria-label','title'].forEach(function(a){var v=e.getAttribute(a);if(v&&T(v)!==v)e.setAttribute(a,T(v))})})})}catch(e){}busy=0}
 new MutationObserver(function(){fix()}).observe(document.documentElement,{childList:true,subtree:true,characterData:false});window.addEventListener('eon-lang',fix);document.addEventListener('DOMContentLoaded',fix)})();
-loadLang(lang,function(){render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140)});
+loadLang(lang,function(){render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
 window.__EON={DB:function(){return DB},create:createEntity,sign:sign,verify:verify};
 /* offline support: web only (the Android and desktop apps already ship their files) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!window.eonAndroid&&!isDesk()){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
