@@ -19,13 +19,10 @@ jobs:
         run: |
           ls -l cx5161/CORTEX-Android-5.16.1.apk cx5161/CORTEX-Android-5.16.1-gate.apk
           sha256sum cx5161/CORTEX-Android-5.16.1.apk | tee cx5161/check.sha256
-          unzip -l cx5161/CORTEX-Android-5.16.1.apk | grep 'assets/cortex-firstopen.js'
-          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/index.html | grep -c 'cortex-firstopen.js' | tee cx5161/hook.txt
-          test "$(cat cx5161/hook.txt)" = "1"
-          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/cortex-firstopen.js | grep -q '#10b981'
-          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/cortex-firstopen.js | grep -q '#ffd86b'
-          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/cortex-firstopen.js | grep -q 'pointer-events:none'
-          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/cortex-firstopen.js | grep -q 'prefers-reduced-motion'
+          unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/app.js | grep -c 'omni.welcome' | tee cx5161/welcome.txt
+          test "$(cat cx5161/welcome.txt)" = "1"
+          if unzip -l cx5161/CORTEX-Android-5.16.1.apk | grep -q 'cortex-firstopen'; then echo "FAIL: the packaging layer still carries its own first-open screen"; exit 1; fi
+          if unzip -p cx5161/CORTEX-Android-5.16.1.apk assets/index.html | grep -q 'cortex-firstopen'; then echo "FAIL: index.html still loads a packaging first-open screen"; exit 1; fi
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5161/CORTEX-Android-5.16.1.apk | grep -q "versionCode='49'"
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5161/CORTEX-Android-5.16.1.apk | grep -q "versionName='5.16.1'"
           if $ANDROID_HOME/build-tools/34.0.0/aapt2 dump xmltree --file AndroidManifest.xml cx5161/CORTEX-Android-5.16.1.apk | grep -qi debuggable; then echo "public APK is debuggable"; exit 1; fi
@@ -66,75 +63,56 @@ jobs:
           def ev(js):
               r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
               return r.get('result',{}).get('result',{}).get('value')
-          print('variant=' + str(ev("(function(){try{return localStorage.getItem('cortex.firstopen.variant')||'none'}catch(e){return 'err'}})()")))
-          print('seen=' + str(ev("(function(){try{return localStorage.getItem('cortex.firstopen.v1')||'none'}catch(e){return 'err'}})()")))
+          WEL="(function(){var all=document.querySelectorAll('.welcome');var d=all[0];var k=null;try{k=localStorage.getItem('omni.welcome')}catch(e){k='err'}var out={count:all.length,key:k,dup:!!document.getElementById('cortexfirstopen'),body:(document.body.innerText||'').length};if(d){var img=d.querySelector('.wl-mark img');out.mark=img?(img.getAttribute('src')||''):'';out.name=(d.querySelector('.wl-name')||{}).textContent||'';out.line=(d.querySelector('.wl-line')||{}).textContent||'';out.go=(d.querySelector('.wl-go')||{}).textContent||''}return JSON.stringify(out)})()"
+          print('launch=' + str(ev(WEL)))
           if mode=='relaunch':
-              print('relaunch=' + str(ev("JSON.stringify({open:!!document.getElementById('cortexfirstopen')})")))
               sys.exit(0)
-          print('api=' + str(ev("(function(){return typeof window.__cortexFirstOpen})()")))
-          # a clean device shows it again; measure the real layer
-          ev("localStorage.removeItem('cortex.firstopen.v1')")
-          print('shown=' + str(ev("(function(){var v=window.__cortexFirstOpen({force:true,ms:60000});var d=document.getElementById('cortexfirstopen');if(!d)return 'none';var cs=getComputedStyle(d);var blades=[].slice.call(d.querySelectorAll('.cfo-b'));return JSON.stringify({variant:v,cls:d.className,pointerEvents:cs.pointerEvents,blades:blades.length,fills:blades.map(function(b){return b.getAttribute('fill')}),animated:blades.map(function(b){return getComputedStyle(b).animationName}),text:(d.innerText||'').replace(/\\n/g,' ').slice(0,120)})})()")))
-          print('hit=' + str(ev("(function(){var e=document.elementFromPoint(innerWidth/2,innerHeight/2);var d=document.getElementById('cortexfirstopen');return JSON.stringify({inOverlay:d?d.contains(e):false,top:(e?(e.id||e.tagName):'null')})})()")))
-          # the tap must reach the app underneath, not the screen
-          ev("(function(){window.__tap=null;document.addEventListener('pointerdown',function h(ev){window.__tap={t:(ev.target.id||ev.target.tagName),inOverlay:(function(){var d=document.getElementById('cortexfirstopen');return d?d.contains(ev.target):false})()};document.removeEventListener('pointerdown',h,true);},true);return 'armed'})()")
-          met=json.loads(ev('JSON.stringify({w:innerWidth,h:innerHeight})'))
-          x=int(met['w']//2); y=int(met['h']*0.55)
-          cmd('Input.dispatchMouseEvent',{'type':'mousePressed','x':x,'y':y,'button':'left','clickCount':1})
-          cmd('Input.dispatchMouseEvent',{'type':'mouseReleased','x':x,'y':y,'button':'left','clickCount':1})
-          time.sleep(0.8)
-          print('tap=' + str(ev("JSON.stringify(window.__tap)")))
-          # reduced motion: still mark, no animation
-          cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'reduce'}]})
-          ev("localStorage.removeItem('cortex.firstopen.v1')")
+          # a clean profile must show the app's own screen again, exactly once
+          ev("localStorage.removeItem('omni.welcome')")
           ev("location.reload()"); time.sleep(7)
-          print('still=' + str(ev("(function(){var d=document.getElementById('cortexfirstopen');if(!d)return 'none';var b=d.querySelector('.cfo-b');return JSON.stringify({cls:d.className,anim:b?getComputedStyle(b).animationName:'?',opacity:b?getComputedStyle(b).opacity:'?',text:(d.innerText||'').replace(/\\n/g,' ').slice(0,80)})})()")))
-          cmd('Emulation.setEmulatedMedia',{'features':[]})
+          print('clean=' + str(ev(WEL)))
+          ev("(function(){var d=document.querySelector('.welcome .wl-go')||document.querySelector('.welcome');if(d)d.click()})()"); time.sleep(2)
+          print('closed=' + str(ev(WEL)))
+          print('afterReload=' + str(ev("JSON.stringify({key:(function(){try{return localStorage.getItem('omni.welcome')}catch(e){return 'err'}})(),welcome:document.querySelectorAll('.welcome').length})")))
           PYEOF
           cat > check.py <<'PYEOF'
           import json,re,sys
           log=open('ev/cortex.log').read()
           bad=[]
-          if 'api=function' not in log: bad.append('window.__cortexFirstOpen is missing')
-          m=re.search(r'shown=(\{[^\n]*)', log)
-          if not m: bad.append('the first-open layer never appeared')
+          def grab(tag):
+              m=re.search(tag+r'=(\{[^\n]*)', log)
+              return json.loads(m.group(1)) if m else None
+          launch=grab('launch')
+          if not launch: bad.append('first launch result missing')
           else:
-              s=json.loads(m.group(1))
-              if s.get('pointerEvents')!='none': bad.append('the layer is not non-blocking (pointer-events %s)' % s.get('pointerEvents'))
-              if s.get('blades')!=3: bad.append('the mark is not CORTEX own three blades (%s found)' % s.get('blades'))
-              fills=' '.join(s.get('fills') or []).lower()
-              for c in ('#10b981','#ffd86b','#0f8f65'):
-                  if c not in fills: bad.append('blade colour %s missing' % c)
-              if not re.match(r'v[1-4]', str(s.get('cls'))): bad.append('no animation variant on the layer (%s)' % s.get('cls'))
-              anims=[a for a in (s.get('animated') or []) if a and a!='none']
-              if len(anims)!=3: bad.append('the blades are not all animating (%s)' % s.get('animated'))
-              if 'CORTEX is awake' not in (s.get('text') or ''): bad.append('the English line is missing')
-              if 'صاحي' not in (s.get('text') or ''): bad.append('the Arabic line is missing')
-          mh=re.search(r'hit=(\{[^\n]*)', log)
-          if not mh: bad.append('hit test missing')
-          elif json.loads(mh.group(1)).get('inOverlay'): bad.append('the layer swallows taps: the hit test landed inside it')
-          mt=re.search(r'tap=(\{[^\n]*)', log)
-          if not mt: bad.append('no tap recorded')
-          else:
-              t=json.loads(mt.group(1))
-              if t.get('inOverlay'): bad.append('the tap was captured by the first-open layer')
-              if not t.get('t'): bad.append('the tap reached nothing')
-          ms=re.search(r'still=(\{[^\n]*)', log)
-          if not ms: bad.append('reduced motion check missing')
-          else:
-              st=json.loads(ms.group(1))
-              if 'still' not in str(st.get('cls')): bad.append('reduced motion still animates (%s)' % st.get('cls'))
-              if str(st.get('anim')) not in ('none','?'): bad.append('reduced motion still runs %s' % st.get('anim'))
-              if str(st.get('opacity'))!='1': bad.append('the mark is invisible under reduced motion (opacity %s)' % st.get('opacity'))
+              if launch.get('body',0) < 200: bad.append('the app did not render (body text %s chars)' % launch.get('body'))
+              if launch.get('count') != 1: bad.append('the app welcome screen did not appear exactly once on first launch (%s found)' % launch.get('count'))
+              if launch.get('dup'): bad.append('a packaging-layer first-open screen is also on the page: two screens would stack')
+              if 'icon-512' not in str(launch.get('mark')): bad.append('the welcome screen is not showing CORTEX own mark (%r)' % launch.get('mark'))
+              if str(launch.get('name')).strip() != 'CORTEX': bad.append('the welcome screen does not name the app (%r)' % launch.get('name'))
+              if len(str(launch.get('line') or '')) < 10: bad.append('the welcome screen has no line of text')
+              if not str(launch.get('go') or '').strip(): bad.append('the welcome screen has no entry button')
+              if str(launch.get('key')) != '1': bad.append('the once-per-device key omni.welcome was not written (%r)' % launch.get('key'))
+          clean=grab('clean')
+          if not clean: bad.append('clean-profile result missing')
+          elif clean.get('count') != 1: bad.append('clearing the key did not bring the app screen back exactly once (%s)' % clean.get('count'))
+          closed=grab('closed')
+          if not closed: bad.append('dismiss result missing')
+          elif closed.get('count') != 0: bad.append('the welcome screen did not close when its button was used')
+          after=grab('afterReload')
+          if not after: bad.append('post-dismiss check missing')
+          elif after.get('welcome') != 0: bad.append('the welcome screen came back inside the same session')
           try:
               rl=open('ev/relaunch.log').read()
           except Exception:
               rl=''
-          v1=re.search(r'variant=(\w+)', log); v2=re.search(r'variant=(\w+)', rl)
-          if not v1 or not v2: bad.append('could not read the variant counter')
-          elif v1.group(1)==v2.group(1): bad.append('the variant did not rotate across launches (both %s)' % v1.group(1))
-          if '"open":true' in rl: bad.append('the first-open screen came back on relaunch')
-          if 'seen=1' not in log: bad.append('the one-time flag was not written')
+          m=re.search(r'launch=(\{[^\n]*)', rl)
+          if not m: bad.append('relaunch result missing')
+          else:
+              r=json.loads(m.group(1))
+              if r.get('count') != 0: bad.append('the welcome screen came back on relaunch: it is not once per device')
+              if str(r.get('key')) != '1': bad.append('the once-per-device key did not survive the relaunch')
+              if r.get('dup'): bad.append('a packaging-layer first-open screen appeared on relaunch')
           print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
           sys.exit(1 if bad else 0)
           PYEOF
@@ -144,7 +122,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: First-open screen, tap-through, variant rotation, reduced motion
+      - name: The app's own first-open screen, once per device, no duplicate layer
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -160,12 +138,13 @@ jobs:
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
             sleep 16
-            adb exec-out screencap -p > ev/02-first-open.png
+            adb exec-out screencap -p > ev/02-welcome.png
             python3 cdp.py full | tee ev/cortex.log
+            adb exec-out screencap -p > ev/03-after-dismiss.png
             adb shell am force-stop com.aethon.omniverse
             adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
             sleep 16
-            adb exec-out screencap -p > ev/03-relaunch.png
+            adb exec-out screencap -p > ev/04-relaunch.png
             python3 cdp.py relaunch | tee ev/relaunch.log
             python3 check.py
       - name: Upload evidence
@@ -175,5 +154,5 @@ jobs:
           name: cortex-5161-gate
           path: |
             ev
-            cx5161/hook.txt
+            cx5161/welcome.txt
             cx5161/check.sha256
