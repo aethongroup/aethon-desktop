@@ -55,15 +55,17 @@ jobs:
           print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
           print('pkg=' + str(ev('(function(){try{return String(document.querySelector("script[src*=eon.js]").getAttribute("src"));}catch(e){return "none";}})()')))
           print('bridge=' + str(ev('(function(){try{return typeof window.AethonUpdate;}catch(e){return "err";}})()')))
+          print('api=' + str(ev('(function(){var o=window.__aethonOtaState;if(!o)return "missing";return JSON.stringify({type:typeof o,keys:Object.keys(o).sort(),methods:["check","show","dismiss","snapshot"].filter(function(k){return typeof o[k]==="function";})});})()')))
+          ev('window.__aethonOtaState.check({latest:"9.9.9"})'); time.sleep(2)
+          print('cardShown=' + str(ev('JSON.stringify(window.__aethonOtaState.snapshot())')))
+          print('goBtn=' + str(ev('(function(){var b=document.getElementById("otago");return b?b.innerText:"missing";})()')))
+          ev('window.__aethonOtaState.dismiss()'); time.sleep(1)
+          print('afterDismiss=' + str(ev('JSON.stringify(window.__aethonOtaState.snapshot())')))
+          ev('window.__aethonOtaState.show("9.9.10","https://example.invalid/x.apk")'); time.sleep(1)
+          print('cardAgain=' + str(ev('JSON.stringify(window.__aethonOtaState.snapshot())')))
           print('firstopen=' + str(ev('(function(){var o=document.getElementById("fo");return JSON.stringify({present:!!o,text:o?o.innerText.replace(/\n/g," ").slice(0,120):"",flag:(function(){try{return localStorage.getItem("eon-first-open")||localStorage.getItem("eonFirstOpen")||"set";}catch(e){return "?"}})()});})()')))
           ev('(function(){var o=document.getElementById("fo");if(o)o.click();})()'); time.sleep(2)
           print('firstopenClosed=' + str(ev('(function(){return !!document.getElementById("fo")?"still":"closed";})()')))
-          ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
-          print('card=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return JSON.stringify({display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""});})()')))
-          ev('(function(){var b=document.querySelector("#aethonOtaCard [data-later]");if(b)b.click();})()'); time.sleep(1)
-          print('afterLater=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
-          ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
-          print('cardAgain=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
           PYEOF
           cat > check.py <<'PYEOF'
           import json,re,sys
@@ -73,9 +75,11 @@ jobs:
           if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
           if 'pkg=eon.js?v=21' not in log: bad.append('attached page is not the 0.44 build')
           if 'bridge=object' not in log: bad.append('update bridge missing')
-          if '"display":"block"' not in log or '9.9.9' not in log: bad.append('update card did not show the new version')
-          if 'afterLater=none' not in log: bad.append('Later did not dismiss the card')
-          if 'cardAgain=block' not in log: bad.append('card did not come back for a fresh check')
+          if 'api=' not in log or '"type":"object"' not in log or '"check","dismiss","show","snapshot"' not in log: bad.append('the documented update API is not on window')
+          if '"visible":true' not in log or '9.9.9' not in log: bad.append('update card did not show the simulated newer version')
+          if 'goBtn=' not in log or 'goBtn=missing' in log: bad.append('the card has no open/download action')
+          if '"visible":false' not in log: bad.append('dismiss did not hide the card')
+          if log.count('"visible":true') < 2 or '9.9.10' not in log: bad.append('a newer version did not reopen the card')
           m=re.search(r'metrics=(\{.*?\})', log)
           met=json.loads(m.group(1)) if m else {}
           ratio=(met.get('inner',0)/met.get('screen',1)) if met.get('screen') else 0
