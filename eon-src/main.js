@@ -11,6 +11,23 @@ function load() {
   file = path.join(app.getPath('userData'), 'eon-store.json');
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { store = {}; }
 }
+// First launch after install: honour the language chosen in the setup wizard (setup-language.txt),
+// but never override a language the user has already set.
+function applyWizardLang() {
+  try {
+    if (store['eon_lang']) return;
+    const dirs = [];
+    try { dirs.push(path.dirname(process.execPath)); } catch (e) {}
+    if (process.resourcesPath) dirs.push(process.resourcesPath);
+    dirs.push(__dirname);
+    for (const d of dirs) {
+      try {
+        const t = fs.readFileSync(path.join(d, 'setup-language.txt'), 'utf8').trim().split(/\s+/)[0];
+        if (/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(t)) { store['eon_lang'] = enc('eon_lang', t); flush(); console.log('setup-language:', t); return; }
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
 function flush() {
   dirty = null;
   try { const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(store)); fs.renameSync(t, file); } catch (e) {}
@@ -117,7 +134,7 @@ const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
-    load(); menu(); create();
+    load(); applyWizardLang(); menu(); create();
     if (process.platform === 'darwin' && app.dock) { try { app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'icon.png'))); } catch (e) {} }
     try { tray = new Tray((() => { const i = nativeImage.createFromPath(path.join(__dirname, 'tray.png')); i.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'tray@2x.png')) }); return i; })()); tray.setToolTip('EON'); tray.on('click', () => { win.show(); win.focus(); }); } catch (e) {}
   });
