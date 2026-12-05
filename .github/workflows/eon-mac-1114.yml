@@ -41,6 +41,10 @@ jobs:
             hdiutil attach "$f" -nobrowse -mountpoint /tmp/m-$f >/dev/null
             test -d "/tmp/m-$f/EON.app/Contents/MacOS"
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "/tmp/m-$f/EON.app/Contents/Info.plist"
+            rm -rf /tmp/asar-$f && npx --yes @electron/asar extract "/tmp/m-$f/EON.app/Contents/Resources/app.asar" /tmp/asar-$f
+            echo "READBACK $f app=$(node -p "require('/tmp/asar-$f/package.json').version") web=$(grep -o "VER='[0-9.]*'" /tmp/asar-$f/renderer/eon.js | head -1) datum_in_web=$(grep -c DATUM /tmp/asar-$f/renderer/eon.js) marks=$(ls /tmp/asar-$f/renderer | grep -c datum-mark)"
+            grep -q "VER='0.50'" /tmp/asar-$f/renderer/eon.js
+            grep -q DATUM /tmp/asar-$f/renderer/eon.js
             hdiutil detach /tmp/m-$f >/dev/null
           done
       - name: Publish
