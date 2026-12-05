@@ -115,20 +115,25 @@ jobs:
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
           Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
       - name: Read back the installed bundle from the styled setup (app version, web build, DATUM, update host)
-        shell: bash
+        shell: pwsh
         run: |
-          set -e
-          D="$(cygpath -u "$RUNNER_TEMP")/inst1"
-          ls -la "$D" | head -30
-          A=$(find "$D" -name app.asar | head -1)
-          echo "asar: $A"
-          test -n "$A"
-          npx --yes @electron/asar extract "$A" rb
-          echo "READBACK windows-installed app=$(node -p "require('./rb/package.json').version") web_index_md5=$(md5sum rb/app/index.html | cut -d' ' -f1) datum_files=$(grep -rl DATUM rb/app | wc -l) update_base=$(grep -o "UPDATE_BASE = '[^']*'" rb/main.js)"
-          python3 visible_check.py rb/app
-          test "$(node -p "require('./rb/package.json').version")" = "1.0.53"
-          grep -rq DATUM rb/app
-          grep -q "UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev'" rb/main.js
+          $d = "$env:RUNNER_TEMP\inst1"
+          Get-ChildItem $d | Select-Object -First 30 | ForEach-Object { Write-Host $_.FullName }
+          $a = Get-ChildItem $d -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $a) { Write-Host "no app.asar; listing:"; Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }; throw "no app.asar in the installed folder" }
+          Write-Host "asar: $($a.FullName)"
+          if (Test-Path rb) { Remove-Item rb -Recurse -Force }
+          npx --yes @electron/asar extract $a.FullName rb
+          $ver = node -p "require('./rb/package.json').version"
+          $md5 = (Get-FileHash rb\app\index.html -Algorithm MD5).Hash.ToLower()
+          $datum = (Get-ChildItem rb\app -Recurse -File | Select-String -Pattern DATUM -List | Measure-Object).Count
+          $ub = (Select-String -Path rb\main.js -Pattern "UPDATE_BASE = '[^']*'" | Select-Object -First 1).Matches.Value
+          Write-Host "READBACK windows-installed app=$ver web_index_md5=$md5 datum_files=$datum $ub"
+          python visible_check.py rb/app
+          if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
+          if ($ver -ne "1.0.53") { throw "installed app version is $ver" }
+          if ($datum -lt 1) { throw "installed web does not say DATUM" }
+          if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { throw "update host is not datum-dl: $ub" }
       - name: Update over the previous version (PRISM 1.0.44 then wizard PRISM 1.0.53, same folder, data kept)
         shell: pwsh
         run: |
