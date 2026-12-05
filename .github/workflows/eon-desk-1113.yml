@@ -23,6 +23,7 @@ jobs:
           cp icon.png build/icon.png
           cp ../../icon.ico build/icon.ico
           npm pkg set homepage=https://aethon-eon.pages.dev
+          npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
           grep -n '"version"' package.json
           npm install
           npx electron-builder --linux AppImage deb
