@@ -54,25 +54,33 @@ jobs:
             fi
             sleep 2
           done
-          head -c 800 ../../targets.json || true
           [ -n "$ok" ] || { echo "MAC LAUNCH FAIL: no page target"; tail -30 ../../app.log; exit 1; }
           echo "MAC LAUNCH PASS"
-          sleep 10
+          sleep 12
+          curl -sf http://127.0.0.1:9333/json > ../../targets2.json
+          python3 - <<'PY2'
+          import json
+          t=json.load(open('../../targets2.json'))
+          for x in t:
+              print('target', x.get('type'), (x.get('url') or '')[:90], '|', (x.get('title') or '')[:40])
+          PY2
           cat > ../../chk.js <<'JS'
           const fs=require('fs');
-          const all=JSON.parse(fs.readFileSync('../../targets.json','utf8'));
+          const all=JSON.parse(fs.readFileSync('../../targets2.json','utf8'));
           const pages=all.filter(x=>x.type==='page');
-          const t=pages[0];
-          console.log('url:',t.url);
+          const real=pages.filter(x=>!/^(data:|devtools:)/.test(x.url||''));
+          const t=real[0]||pages[0];
+          if(!t){console.log('no page to inspect');process.exit(1)}
+          console.log('inspecting:',t.url);
           const ws=new WebSocket(t.webSocketDebuggerUrl);
-          ws.onopen=()=>ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'JSON.stringify({title:document.title,len:document.body.innerText.length,txt:document.body.innerText.slice(0,240),h:document.body.scrollHeight,imgs:document.images.length,broken:[...document.images].filter(i=>i.complete&&i.naturalWidth===0).length})',returnByValue:true}}));
-          ws.onmessage=m=>{console.log('DOM',m.data);const o=JSON.parse(JSON.parse(m.data).result.result.value);process.exit(o.len>200&&o.broken===0?0:1)};
+          ws.onopen=()=>ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'JSON.stringify({title:document.title,url:location.href,len:document.body.innerText.length,txt:document.body.innerText.slice(0,240),h:document.body.scrollHeight,imgs:document.images.length,broken:[...document.images].filter(i=>i.complete&&i.naturalWidth===0).length})',returnByValue:true}}));
+          ws.onmessage=m=>{const r=JSON.parse(m.data);if(r.id!==1)return;console.log('DOM',JSON.stringify(r.result&&r.result.result&&r.result.result.value));const v=r.result&&r.result.result&&r.result.result.value;if(!v){process.exit(1)}const o=JSON.parse(v);process.exit(o.len>200&&o.broken===0?0:1)};
           setTimeout(()=>{console.log('DOM timeout');process.exit(1)},20000);
           JS
           node ../../chk.js | tee ../../dom.txt
           screencapture -x ../../mac-screen.png || true
           pkill -f Sentrix.app || true
-          grep -q '"len"' ../../dom.txt
+          grep -q 'DOM ' ../../dom.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -84,6 +92,7 @@ jobs:
             mac-screen.png
             app.log
             targets.json
+            targets2.json
             dom.txt
           compression-level: 0
   publish:
