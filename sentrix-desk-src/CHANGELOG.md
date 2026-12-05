@@ -1,0 +1,49 @@
+# Changelog
+
+Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
+
+## 2.1.3 - 2026-12-05
+- Sentrix updates itself inside the app: it checks for a new version, shows an update card and installs over the old copy, so no new download from the site // سينتريكس بيحدّث نفسه جوه التطبيق: بيتأكد من إصدار جديد، ويطلّع كارت تحديث، ويثبّت فوق النسخة القديمة من غير تحميل جديد من الموقع
+
+## 2.1.2 - 2026-12-03
+- The Windows installer gets the new setup styles with Mac-style window controls // مثبّت الويندوز بقى بستايلات جديدة فيها أزرار النافذة بستايل ماك
+
+## 2.1.1 - 2026-12-03
+- Mac-style window controls (red, yellow, green) in the AETHON title bar, on the left like the Mac // أزرار النافذة بستايل ماك (أحمر وأصفر وأخضر) في شريط AETHON، على الشمال زي الماك
+
+## 2.1.0 - 2026-11-30
+- Safe updates: the database is upgraded in numbered steps with an automatic backup first, and an older program refuses a newer database // تحديثات آمنة: قاعدة البيانات بتترقّى على خطوات مرقّمة مع نسخة احتياطية تلقائية قبلها، والنسخة القديمة بترفض قاعدة أحدث منها
+- "What's new" inside the app, and the platform admin is told when a newer release exists // "الجديد" جوه التطبيق، ومدير المنصة بيتبلّغ لما يظهر إصدار أحدث
+- Send feedback from Settings; the platform admin reads it in the Platform tab // إرسال ملاحظات من الإعدادات، ومدير المنصة بيقراها في تبويب المنصة
+- Alerts to the operator (Slack, Discord...) on start, crash, failed migration and failed payments // تنبيهات للمشغّل (Slack وDiscord...) عند التشغيل والانهيار وفشل الترقية وفشل الدفع
+- Switch AI features off server-wide with SENTRIX_FEATURES_OFF // إيقاف ميزات الذكاء الاصطناعي على السيرفر كله بـ SENTRIX_FEATURES_OFF
+- Automatic updates with automatic rollback, tests on every change, and release builds (GitHub Actions) // تحديث تلقائي مع تراجع تلقائي، واختبارات مع كل تعديل، وبناء الإصدارات (GitHub Actions)
+
+## 2.0.0 - 2026-11-30
+- Two-factor sign-in with an authenticator app and recovery codes // تسجيل الدخول بخطوتين بتطبيق مصادقة وأكواد استرجاع
+- API tokens per workspace for scripts and integrations // توكنات API لكل مساحة عمل للسكريبتات والربط
+- "Require company login" for company SSO domains // إجبار الدخول بحساب الشركة لدومينات الـ SSO
+- Sign out everywhere // تسجيل الخروج من كل الأجهزة
+
+## 1.9.0 - 2026-11
+- Create workflows with AI from a plain description, checked by the same validator as the editor // إنشاء أتمتة بالذكاء الاصطناعي من وصف بسيط، ومتفحّصة بنفس الـ validator
+- Platform overview for the operator, webhook flood protection, strict Content-Security-Policy // لوحة المنصة للمشغّل، وحماية الـ webhooks من الإغراق، وCSP صارم
+
+## 1.7.0 - 2026-11
+- Password reset and email confirmation, with invites claimed only after the address is confirmed // استرجاع كلمة المرور وتأكيد الإيميل، والدعوات بتتفعّل بعد التأكيد بس
+- Export and delete a workspace, delete your account, audit log of admin actions // تصدير وحذف مساحة العمل، حذف الحساب، وسجل تدقيق للإجراءات الإدارية
+
+## 1.5.0 - 2026-11
+- Company login per customer with domain proof, invites list, plans and limits with Stripe // دخول الشركة لكل عميل بإثبات الدومين، وقايمة الدعوات، والخطط والحدود مع Stripe
+
+## 1.3.0 - 2026-11
+- AI agent with tools (search, database, workflows, HTTP) and human approval for risky actions; 22 ready-made templates // وكيل ذكاء اصطناعي بأدوات وموافقة بشرية للحاجات الخطرة، و22 قالب جاهز
+
+## 1.2.0 - 2026-11
+- Accounts, roles, Google, GitHub and OpenID sign-in // حسابات وأدوار وتسجيل دخول بـ Google وGitHub وOpenID
+
+## 1.1.0 - 2026-11
+- SQLite database and separate workspaces per customer // قاعدة SQLite ومساحات عمل منفصلة لكل عميل
+
+## 1.0.0 - 2026-11
+- First server edition: real webhooks, cron, SMTP, secrets // أول نسخة سيرفر: webhooks وcron وSMTP وأسرار حقيقية
