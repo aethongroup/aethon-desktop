@@ -1,0 +1,118 @@
+name: CORTEX Android 5.16.0 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-cortex-android-516
+      - name: Read the APKs back before installing
+        run: |
+          set -e
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/cortex-android-v5.15.1/CORTEX-Android-5.15.1.apk' -o old.apk
+          ls -l old.apk ca516/*.apk
+          sha256sum ca516/CORTEX-Android-5.16.0.apk | tee ca516/check.sha256
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt2 dump badging ca516/CORTEX-Android-5.16.0.apk | grep -E "^package:" | tee ca516/badging.txt
+          grep -q "versionCode='48'" ca516/badging.txt
+          grep -q "versionName='5.16.0'" ca516/badging.txt
+          if $BT/aapt2 dump badging ca516/CORTEX-Android-5.16.0.apk | grep -q 'application-debuggable'; then echo "FAIL: published APK is debuggable"; exit 1; fi
+          unzip -p ca516/CORTEX-Android-5.16.0.apk assets/app.js | md5sum | tee ca516/webver.txt
+          grep -q 'bd60c4ec11d398ae60e00081c93fc71c' ca516/webver.txt
+          test "$(unzip -l ca516/CORTEX-Android-5.16.0.apk | grep -c 'assets/anim/cortex-')" = "8" || { echo "FAIL: expected 8 animation clips"; exit 1; }
+          echo "APK read-back ok: 5.16.0 / 48 / app.js 5.69 / 8 clips"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install over 5.15.1, launch, drive the real UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            set -x
+            adb install old.apk
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/01-old-180.png
+            adb shell dumpsys package com.aethon.omniverse | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
+            adb install -r ca516/CORTEX-Android-5.16.0-gate.apk
+            adb shell dumpsys package com.aethon.omniverse | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
+            adb shell am force-stop com.aethon.omniverse
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 18
+            adb exec-out screencap -p > ev/03-new-190.png
+            python3 - <<'PYEOF' | tee ev/ui.log
+            import json,subprocess,sys,time,urllib.request,websocket
+            pkg='com.aethon.omniverse'; pid=''
+            for _ in range(40):
+                out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+                for ln in out.splitlines():
+                    p=ln.split()
+                    if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+                if pid: break
+                time.sleep(3)
+            if not pid: print('NO-PROCESS'); sys.exit(1)
+            page=None
+            for a in range(6):
+                try:
+                    subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                    tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                    page=[t for t in tabs if t.get('type')=='page'][0]; break
+                except Exception:
+                    time.sleep(4)
+            if page is None: print('NO-CDP'); sys.exit(1)
+            ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+            n=[0]
+            def ev(js):
+                n[0]+=1
+                ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+                while True:
+                    m=json.loads(ws.recv())
+                    if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+            print('url=' + str(page['url']))
+            print('title=' + str(page['title']))
+            print('text=' + str(ev('(function(){try{return JSON.stringify({len:(document.body.innerText||"").length,head:(document.body.innerText||"").slice(0,120)});}catch(e){return "err";}})()')))
+            print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height})')))
+            print('icons=' + str(ev('JSON.stringify({touch:!!document.querySelector("link[rel=apple-touch-icon]"),manifest:!!document.querySelector("link[rel=manifest]")})')))
+            PYEOF
+            python3 - <<'PYEOF'
+            import json,re,sys
+            log=open('ev/ui.log').read()
+            bad=[]
+            if 'NO-CDP' in log or 'NO-PROCESS' in log: bad.append('could not attach to the app WebView')
+            if 'url=' in log and 'localhost' not in log: bad.append('app did not load from the local asset loader')
+            m=re.search(r'text=(\{.*?\})', log)
+            if not m or json.loads(m.group(1)).get('len',0) < 200: bad.append('app UI did not render')
+            met=re.search(r'metrics=(\{.*?\})', log)
+            if met:
+                d=json.loads(met.group(1)); ratio=(d.get('inner',0)/d.get('screen',1)) if d.get('screen') else 0
+                print('inner/screen=%.4f' % ratio)
+                if ratio < 0.9: bad.append('window does not fill the screen')
+            print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+            sys.exit(1 if bad else 0)
+            PYEOF
+            adb shell am force-stop com.aethon.omniverse
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 14
+            adb exec-out screencap -p > ev/04-relaunch.png
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-516-gate
+          path: |
+            ev
+            ca516
