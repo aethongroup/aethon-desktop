@@ -19,7 +19,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.45';
+var VER='0.47';
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -741,13 +741,22 @@ async function fedSendMessage(){var entity=DB.entities[fedState.entity],profile=
 function bindFederation(){if($('#fed-create-key'))$('#fed-create-key').onclick=async function(){var b=$('#fed-create-key');b.disabled=true;try{var result=await fedCreateEncryptionKey();toast(L('Encryption key created. Fingerprint: ','تم إنشاء مفتاح التشفير. البصمة: ')+result.fingerprint+' · '+result.sent+'/'+result.total);await fedLoad();render()}catch(e){toast(String(e.message||'key_creation_failed'));b.disabled=false}};if($('#fed-sign'))$('#fed-sign').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#fed-entity'))$('#fed-entity').onchange=async function(){fedState.entity=this.value;await fedLoad();render()};if($('#fed-refresh'))$('#fed-refresh').onclick=async function(){await fedLoad();render()};if($('#fed-publish'))$('#fed-publish').onclick=async function(){var b=$('#fed-publish');b.disabled=true;try{await fedPublishAndVerify(fedState.entity);await fedLoad();render();toast(L('Federation identity published and verified.','تم نشر الهوية والتحقق منها.'))}catch(e){toast(String(e.message||'publish_failed'));b.disabled=false}};if($('#fed-message-send'))$('#fed-message-send').onclick=async function(){var b=$('#fed-message-send');b.disabled=true;try{await fedSendMessage();await fedLoad();render();toast(L('Message signed and queued for delivery.','تم توقيع الرسالة وإضافتها لقائمة التسليم.'))}catch(e){toast(String(e.message||'message_send_failed'));b.disabled=false}};if($('#fed-request'))$('#fed-request').onclick=async function(){var b=$('#fed-request');b.disabled=true;try{await fedSendRequest();await fedLoad();render();toast(L('Signed connection request queued.','تم توقيع طلب الاتصال وإضافته لقائمة الإرسال.'))}catch(e){toast(String(e.message||'request_failed'));b.disabled=false}};document.querySelectorAll('[data-fed-decision]').forEach(function(b){b.onclick=async function(){var row=fedState.connections.find(function(x){return x.remote_connection_id===b.dataset.fedId});if(!row)return;if(!confirm(L('Sign and send this decision to the remote node?','توقيع وإرسال هذا القرار إلى الخادم الآخر؟')))return;b.disabled=true;try{await fedSendDecision(row,b.dataset.fedDecision);await fedLoad();render();toast(L('Signed response queued for delivery.','تم توقيع الرد وإضافته لقائمة التسليم.'))}catch(e){toast(String(e.message||'decision_failed'));b.disabled=false}}})}
 
 /* ---------- one-time first-open: once per device, survives app updates ---------- */
+var FILMK='eon_open_film';
+function filmStill(){try{return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}}
+function filmNext(){
+  var f=window.EONSplash&&window.EONSplash.film?window.EONSplash.film():'';
+  if(!f){var last='';try{last=localStorage.getItem(FILMK)||''}catch(e){}f=last==='a'?'b':'a';try{localStorage.setItem(FILMK,f)}catch(e){}}
+  return 'film-'+f+'-'+(window.innerWidth<=600?'360':'512')+'.mp4';
+}
+
 var FO='eon_open_v1';
 function firstOpen(){
   if(document.getElementById('fo'))return;
   try{if(localStorage.getItem(FO))return;localStorage.setItem(FO,'1')}catch(e){return}
+  var FILM_STILL=filmStill(),filmSrc=filmNext(),filmEl=null;
   var o=document.createElement('div');o.id='fo';o.className='fo';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','EON');
   o.innerHTML='<div class="fob">'
-   +'<div class="fom" aria-hidden="true"></div>'
+   +'<div class="fom'+(FILM_STILL?' still':' vid')+'" aria-hidden="true">'+(FILM_STILL?'':'<video class="fov" muted playsinline autoplay loop preload="auto" poster="arcs-512.png"><source src="'+filmSrc+'" type="video/mp4"></video>')+'</div>'
    +'<div class="fow"><b>EON</b><span>'+L('by AETHON','من AETHON')+'</span></div>'
    +'<p class="fol">'+L('Persistent entities with identity, memory and human governance.','كيانات مستمرة بهوية وذاكرة وحوكمة بشرية.')+'</p>'
    +'<p class="foc">'+L('permissions, audit, human approval','صلاحيات، تدقيق، موافقة بشرية')+'</p>'
@@ -755,6 +764,8 @@ function firstOpen(){
    +'<i class="fop" aria-hidden="true"></i>'
    +'</div>';
   document.body.appendChild(o);
+  filmEl=o.querySelector('.fov');
+  if(filmEl){try{filmEl.muted=true;filmEl.defaultMuted=true;var pr=filmEl.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}
   var closed=false,tm=setTimeout(done,12000);
   function done(){if(closed)return;closed=true;clearTimeout(tm);o.classList.add('xc');setTimeout(function(){try{o.remove()}catch(e){}},420);window.__EONFIRSTOPEN=null}
   window.__EONFIRSTOPEN=done;

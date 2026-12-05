@@ -188,6 +188,12 @@ svg{stroke-width:1}
 @keyframes fou{to{opacity:0}}
 .fob{width:100%;max-width:430px;text-align:center}
 .fom{width:132px;height:132px;position:relative;margin:0 auto 22px;background:url(arcs-512.png) center/contain no-repeat;filter:drop-shadow(0 0 14px var(--glow));animation:fobr 6s ease-in-out infinite}
+.fom.vid{width:176px;height:176px;background:none;animation:none;margin-bottom:24px}
+.fom.vid::after{inset:-16px}
+.fov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;mix-blend-mode:screen;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 76%)}
+[data-theme=light] .fov{display:none}
+[data-theme=light] .fom.vid{background:url(arcs-512.png) center/contain no-repeat;filter:drop-shadow(0 0 10px var(--glow)) saturate(1.6) brightness(.5)}
+.fom.still{animation:none}
 [data-theme=light] .fom{animation-name:folight}
 @keyframes folight{0%,100%{transform:scale(.97);filter:drop-shadow(0 0 8px var(--glow)) saturate(1.6) brightness(.5)}50%{transform:scale(1.04);filter:drop-shadow(0 0 16px var(--glow)) saturate(1.6) brightness(.56)}}
 .fom::after{content:"";position:absolute;inset:-22px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--c1) 30%,transparent);animation:rot 24s linear infinite}
