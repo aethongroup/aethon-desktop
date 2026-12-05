@@ -1,0 +1,170 @@
+# APKs rebuilt from the full live v577 pull
+name: CORTEX Android 5.16.2 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-cortex-android-5162
+      - name: The package carries today's live web
+        run: |
+          bash tools/live-web-guard.sh cortex 577
+          bash tools/pull-live-web.sh https://omniverse-6av.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
+          rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
+          unzip -q -o cx5162/CORTEX-Android-5.16.2.apk 'assets/*' -d /tmp/apk-assets
+          stale=0
+          while IFS= read -r p; do
+            [ -z "$p" ] && continue
+            cmp -s "/tmp/live-cortex/$p" "/tmp/apk-assets/assets/$p" || { echo "STALE $p"; stale=1; }
+          done < tools/live-web/cortex.list
+          test "$stale" = "0"
+          echo "APK assets match the live web byte for byte"
+      - name: Package checks
+        run: |
+          ls -l cx5162/CORTEX-Android-5.16.2.apk cx5162/CORTEX-Android-5.16.2-gate.apk
+          sha256sum cx5162/CORTEX-Android-5.16.2.apk | tee cx5162/check.sha256
+          unzip -p cx5162/CORTEX-Android-5.16.2.apk assets/app.js | grep -c 'omni.welcome' | tee cx5162/welcome.txt
+          test "$(cat cx5162/welcome.txt)" = "1"
+          if unzip -l cx5162/CORTEX-Android-5.16.2.apk | grep -q 'cortex-firstopen'; then echo "FAIL: the packaging layer still carries its own first-open screen"; exit 1; fi
+          if unzip -p cx5162/CORTEX-Android-5.16.2.apk assets/index.html | grep -q 'cortex-firstopen'; then echo "FAIL: index.html still loads a packaging first-open screen"; exit 1; fi
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5162/CORTEX-Android-5.16.2.apk | grep -q "versionCode='50'"
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5162/CORTEX-Android-5.16.2.apk | grep -q "versionName='5.16.2'"
+          if $ANDROID_HOME/build-tools/34.0.0/aapt2 dump xmltree --file AndroidManifest.xml cx5162/CORTEX-Android-5.16.2.apk | grep -qi debuggable; then echo "public APK is debuggable"; exit 1; fi
+          unzip -p cx5162/CORTEX-Android-5.16.2-gate.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled
+          if unzip -p cx5162/CORTEX-Android-5.16.2.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled; then echo "public APK carries the web debugging hook"; exit 1; fi
+          echo "public APK: not debuggable, no web debugging hook. gate APK: carries the hook for CDP."
+      - name: Test helpers
+        run: |
+          pip install websocket-client --quiet
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          mode=sys.argv[1] if len(sys.argv)>1 else 'full'
+          pkg='com.aethon.omniverse'
+          pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  print('retry',a,str(e)[:60]); time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def cmd(method,params=None):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':method,'params':params or {}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m
+          def ev(js):
+              r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r.get('result',{}).get('result',{}).get('value')
+          WEL="(function(){var all=document.querySelectorAll('.welcome');var d=all[0];var k=null;try{k=localStorage.getItem('omni.welcome')}catch(e){k='err'}var out={count:all.length,key:k,dup:!!document.getElementById('cortexfirstopen'),body:(document.body.innerText||'').length};if(d){var img=d.querySelector('.wl-mark img');out.mark=img?(img.getAttribute('src')||''):'';out.name=(d.querySelector('.wl-name')||{}).textContent||'';out.line=(d.querySelector('.wl-line')||{}).textContent||'';out.go=(d.querySelector('.wl-go')||{}).textContent||''}return JSON.stringify(out)})()"
+          print('launch=' + str(ev(WEL)))
+          if mode=='relaunch':
+              sys.exit(0)
+          # a clean profile must show the app's own screen again, exactly once
+          ev("localStorage.removeItem('omni.welcome')")
+          ev("location.reload()"); time.sleep(7)
+          print('clean=' + str(ev(WEL)))
+          ev("(function(){var d=document.querySelector('.welcome .wl-go')||document.querySelector('.welcome');if(d)d.click()})()"); time.sleep(2)
+          print('closed=' + str(ev(WEL)))
+          print('afterReload=' + str(ev("JSON.stringify({key:(function(){try{return localStorage.getItem('omni.welcome')}catch(e){return 'err'}})(),welcome:document.querySelectorAll('.welcome').length})")))
+          PYEOF
+          cat > check.py <<'PYEOF'
+          import json,re,sys
+          log=open('ev/cortex.log').read()
+          bad=[]
+          def grab(tag):
+              m=re.search(tag+r'=(\{[^\n]*)', log)
+              return json.loads(m.group(1)) if m else None
+          launch=grab('launch')
+          if not launch: bad.append('first launch result missing')
+          else:
+              if launch.get('body',0) < 200: bad.append('the app did not render (body text %s chars)' % launch.get('body'))
+              if launch.get('count') != 1: bad.append('the app welcome screen did not appear exactly once on first launch (%s found)' % launch.get('count'))
+              if launch.get('dup'): bad.append('a packaging-layer first-open screen is also on the page: two screens would stack')
+              if 'icon-512' not in str(launch.get('mark')): bad.append('the welcome screen is not showing CORTEX own mark (%r)' % launch.get('mark'))
+              if str(launch.get('name')).strip() != 'CORTEX': bad.append('the welcome screen does not name the app (%r)' % launch.get('name'))
+              if len(str(launch.get('line') or '')) < 10: bad.append('the welcome screen has no line of text')
+              if not str(launch.get('go') or '').strip(): bad.append('the welcome screen has no entry button')
+              if str(launch.get('key')) != '1': bad.append('the once-per-device key omni.welcome was not written (%r)' % launch.get('key'))
+          clean=grab('clean')
+          if not clean: bad.append('clean-profile result missing')
+          elif clean.get('count') != 1: bad.append('clearing the key did not bring the app screen back exactly once (%s)' % clean.get('count'))
+          closed=grab('closed')
+          if not closed: bad.append('dismiss result missing')
+          elif closed.get('count') != 0: bad.append('the welcome screen did not close when its button was used')
+          after=grab('afterReload')
+          if not after: bad.append('post-dismiss check missing')
+          elif after.get('welcome') != 0: bad.append('the welcome screen came back inside the same session')
+          try:
+              rl=open('ev/relaunch.log').read()
+          except Exception:
+              rl=''
+          m=re.search(r'launch=(\{[^\n]*)', rl)
+          if not m: bad.append('relaunch result missing')
+          else:
+              r=json.loads(m.group(1))
+              if r.get('count') != 0: bad.append('the welcome screen came back on relaunch: it is not once per device')
+              if str(r.get('key')) != '1': bad.append('the once-per-device key did not survive the relaunch')
+              if r.get('dup'): bad.append('a packaging-layer first-open screen appeared on relaunch')
+          print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+          sys.exit(1 if bad else 0)
+          PYEOF
+          python3 -c "import ast;ast.parse(open('cdp.py').read());ast.parse(open('check.py').read());print('helpers ok')"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The app's own first-open screen, once per device, no duplicate layer
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            set -x
+            adb install cx5162/CORTEX-Android-5.16.2-gate.apk
+            adb shell dumpsys package com.aethon.omniverse | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > ev/02-welcome.png
+            python3 cdp.py full | tee ev/cortex.log
+            adb exec-out screencap -p > ev/03-after-dismiss.png
+            adb shell am force-stop com.aethon.omniverse
+            adb shell monkey -p com.aethon.omniverse -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > ev/04-relaunch.png
+            python3 cdp.py relaunch | tee ev/relaunch.log
+            python3 check.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-5162-gate
+          path: |
+            ev
+            cx5162/welcome.txt
+            cx5162/check.sha256
