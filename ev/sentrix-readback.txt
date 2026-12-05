@@ -1,0 +1,1 @@
+product=sentrix tag=sentrix-v2.1.5 app=2.1.5 shape=unpacked app installer_sha256=59400bbcba6c991cd9d527d36350df6d2914a73099b397dddd060b3ca3e0aa22 web_index_md5=5f47ddd50348da3066a3b04a8ac49bc2 datum_files=1 datum_in_visible_index=0 visible_AETHON_files=0 update_host=datum-dl.aethongroup.workers.dev theme=inline head script reads sx-theme and sets html[data-theme] before paint
