@@ -56,6 +56,7 @@ jobs:
           ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
           print('card=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return JSON.stringify({display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""});})()')))
           subprocess.run('adb exec-out screencap -p > ev/04-card.png',shell=True)
+          print('rect=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");if(!c)return "none";var r=c.getBoundingClientRect();return JSON.stringify({top:Math.round(r.top),bottom:Math.round(r.bottom),width:Math.round(r.width),vh:window.innerHeight,pos:getComputedStyle(c).position});})()')))
           ev('(function(){var b=document.querySelector("#aethonOtaCard [data-later]");if(b)b.click();})()'); time.sleep(1)
           print('afterLater=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
           ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
@@ -74,6 +75,12 @@ jobs:
           if '"display":"block"' not in log or '9.9.9' not in log: bad.append('update card did not show the new version')
           if 'afterLater=none' not in log: bad.append('Later did not dismiss the card')
           if 'cardAgain=block' not in log: bad.append('card did not come back for a fresh check')
+          mr=re.search(r'rect=(\{.*?\})', log)
+          if not mr: bad.append('no card geometry')
+          else:
+              rc=json.loads(mr.group(1))
+              if rc.get('width',0) < 100 or rc.get('top',99999) >= rc.get('vh',0) or rc.get('bottom',0) <= 0:
+                  bad.append('update card is outside the visible screen')
           m=re.search(r'metrics=(\{.*?\})', log)
           met=json.loads(m.group(1)) if m else {}
           ratio=(met.get('inner',0)/met.get('screen',1)) if met.get('screen') else 0
