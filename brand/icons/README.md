@@ -19,6 +19,7 @@ wrong icon.
 | lucid | https://lucid-aethon.pages.dev/icon-512.png | manifest.webmanifest icons | the iridescent orb; the site also serves an icon.svg that nothing references and that still holds the old purple orb, so it is not a source |
 | prism | https://prism-axd.pages.dev/icon-512.png | manifest.webmanifest icons | already a bare mark |
 | forge | https://aethonforge.pages.dev/icons/forge.svg | link rel=icon type=image/svg+xml | the hexagon is the mark itself, not a plate |
+| sentrix | https://sentrix.aethongroup.workers.dev/icon-512.png | manifest.webmanifest icons | the iridescent infinity ribbon; the page also inlines a webp favicon of the same mark |
 
 LUCID keeps the live icon-32/180/192/512 and maskable files unchanged and only generates the extra
 sizes and the monochrome silhouette, because its own set is already the correct artwork.
