@@ -24,9 +24,13 @@ jobs:
           unzip -o -q LUCID-Android.apk 'assets/*' -d payload
           python3 lucid193/check.py payload/assets/public
           node lucid193/renameguard.mjs payload/assets/public
+          PIN=$(cat lucid193/web-pin.txt)
+          GOT=$(md5sum payload/assets/public/index.html | cut -d' ' -f1)
+          echo "pinned build input $PIN, packaged $GOT"
+          test "$GOT" = "$PIN" || { echo "FAIL: the packaged web is not the web this build was pinned to"; exit 1; }
           curl -fsS https://lucid-aethon.pages.dev/ -o /tmp/live-index.html
-          curl -fsS https://lucid-aethon.pages.dev/sw.js -o /tmp/live-sw.js
-          if cmp -s /tmp/live-index.html payload/assets/public/index.html; then live=same; else live=drifted; echo "note: the live index changed since this package was built (the web moves); packaged payload is what ships"; fi
+          LIVE=$(md5sum /tmp/live-index.html | cut -d' ' -f1)
+          if [ "$LIVE" = "$PIN" ]; then live=same; else live=drifted; echo "note: the live web has moved since this package was built (live $LIVE); the packaged payload is what ships and it matches its pin"; fi
           echo "READBACK android app=1.9.3 web_index_md5=$(md5sum payload/assets/public/index.html | cut -d' ' -f1) sw=$(grep -o "const C = '[^']*'" payload/assets/public/sw.js) datum_files=$(grep -rl DATUM payload/assets/public | wc -l) live_index=$live"
           echo "packaged payload clean: no uppercase AETHON, install name DATUM, rename guard passed"
       - name: Install, launch and drive the app on an emulator
