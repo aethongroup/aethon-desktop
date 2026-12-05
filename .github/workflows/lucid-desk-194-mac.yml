@@ -1,0 +1,60 @@
+name: LUCID desktop 1.9.4 mac build and publish
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-v58-desktop
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the dmgs, launch the app and publish
+        env:
+          GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
+        run: |
+          set -e
+          cp -r lucid-desk-src work
+          (cd work && npm install)
+          WEB=$(cat work/expected-web.txt)
+          grep -qE "const C = [\"']v$WEB[\"']" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
+          python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
+          grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
+          test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
+          grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
+          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev)
+          cd work
+          for a in 1 2 3; do for v in /Volumes/LUCID*; do hdiutil detach -force "$v" 2>/dev/null || true; done; rm -rf dist; CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break; echo retry $a; sleep 10; done
+          ls -l dist
+          shasum -a 256 dist/*.dmg | tee ../LUCID-macOS.sha256
+          cp dist/*.dmg ../
+          ("dist/mac/LUCID.app/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 &)
+          for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'index.html' ../../targets.json && break; sleep 2; done
+          grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || {{ echo "MAC LAUNCH FAIL"; tail -20 ../../app.log; exit 1; }}
+          sleep 8
+          screencapture -x ../../mac-screen.png || true
+          pkill -f LUCID.app || true
+          cd ../..
+          for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
+            rm -rf rb
+            npx --yes @electron/asar extract "$ASAR" rb
+            echo "READBACK mac app=$(node -p "require('./rb/package.json').version") web=$(grep -oE "const C = ["']v[0-9]*["']" rb/www/sw.js | head -1)"
+            grep -qE "const C = ["']v$WEB["']" rb/www/sw.js
+            grep -rq DATUM rb/www
+          done
+          gh release view lucid-mac-v1.9.4 --repo aethongroup/aethon-desktop >/dev/null 2>&1 || gh release create lucid-mac-v1.9.4 --repo aethongroup/aethon-desktop --title "LUCID macOS 1.9.4" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          gh release upload lucid-mac-v1.9.4 *.dmg LUCID-macOS.sha256 --repo aethongroup/aethon-desktop --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-194-mac
+          path: |
+            *.dmg
+            LUCID-macOS.sha256
+            mac-screen.png
+          compression-level: 0
