@@ -1,0 +1,56 @@
+name: PRISM macOS 1.0.53
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-prism-desk-1053
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build unsigned dmgs (x64 and arm64)
+        run: |
+          set -e
+          cp -r prism/desk-src work
+          cd work
+          npm install
+          for a in 1 2 3; do
+            for v in /Volumes/PRISM*; do hdiutil detach -force "$v" 2>/dev/null || true; done
+            rm -rf dist
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break
+            echo retry $a; sleep 10
+          done
+          ls -la dist
+      - name: Read back the dmgs
+        run: |
+          set -e
+          cd work/dist
+          for f in *.dmg; do
+            hdiutil attach "$f" -nobrowse -mountpoint /tmp/m-$f >/dev/null
+            test -d "/tmp/m-$f/PRISM.app/Contents/MacOS"
+            rm -rf /tmp/asar-$f && npx --yes @electron/asar extract "/tmp/m-$f/PRISM.app/Contents/Resources/app.asar" /tmp/asar-$f
+            echo "READBACK $f app=$(node -p "require('/tmp/asar-$f/package.json').version") web_index_md5=$(md5sum /tmp/asar-$f/app/index.html | cut -d' ' -f1) sw=$(grep -o 'prism-static-v[0-9]*' /tmp/asar-$f/app/sw.js | head -1) datum_files=$(grep -rl DATUM /tmp/asar-$f/app | wc -l) update_base=$(grep -o "UPDATE_BASE = '[^']*'" /tmp/asar-$f/main.js)"
+            test "$(node -p "require('/tmp/asar-$f/package.json').version")" = "1.0.53"
+            test "$(md5sum /tmp/asar-$f/app/index.html | cut -d' ' -f1)" = "d7d8effa606140080ad740d5b273e594"
+            grep -q 'prism-static-v93' /tmp/asar-$f/app/sw.js
+            grep -rq DATUM /tmp/asar-$f/app
+            grep -q "datum-dl.aethongroup.workers.dev" /tmp/asar-$f/main.js
+            python3 ../../visible_check.py /tmp/asar-$f/app
+            hdiutil detach /tmp/m-$f >/dev/null
+          done
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/dist
+          shasum -a 256 *.dmg > PRISM-macOS.sha256
+          cat PRISM-macOS.sha256
+          gh release view prism-mac-v1.0.53 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-mac-v1.0.53 --repo ${{ github.repository }} --title "PRISM macOS 1.0.53" --notes "PRISM for macOS, Apple silicon and Intel, with the current DATUM web app. CI-built and read back; unsigned, so macOS asks you to confirm on first open."
+          gh release upload prism-mac-v1.0.53 *.dmg PRISM-macOS.sha256 --repo ${{ github.repository }} --clobber
