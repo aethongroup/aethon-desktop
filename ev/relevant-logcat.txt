@@ -1,0 +1,60 @@
+--------- beginning of main
+12-05 18:22:41.805  2631  2631 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:22:41.809  2631  2631 I AndroidRuntime: Using default boot image
+12-05 18:22:41.809  2631  2631 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:22:42.028  2631  2631 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 18:22:42.365  2631  2631 I AndroidRuntime: VM exiting with result code 0.
+12-05 18:22:43.864  2664  2813 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 18:22:44.094  2664  2814 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/app.sentrix/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-05 18:22:44.094  2664  2814 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-05 18:22:44.094  2664  2813 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/app.sentrix/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-05 18:22:44.094  2664  2813 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-05 18:22:46.188  2664  2664 I SentrixLocal: Bundled local UI ready
+12-05 18:22:52.851  3745  3745 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:22:52.859  3745  3745 I AndroidRuntime: Using default boot image
+12-05 18:22:52.859  3745  3745 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:22:53.103  3745  3745 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:22:53.813  1027  1027 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 18:22:54.456  3745  3745 D AndroidRuntime: Shutting down VM
+12-05 18:22:57.637  4207  4207 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:22:57.649  4207  4207 I AndroidRuntime: Using default boot image
+12-05 18:22:57.649  4207  4207 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:22:57.924  4207  4207 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:22:59.002  4207  4207 D AndroidRuntime: Shutting down VM
+12-05 18:23:02.322  4312  4312 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:02.330  4312  4312 I AndroidRuntime: Using default boot image
+12-05 18:23:02.331  4312  4312 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:02.503  4312  4312 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:03.656  4312  4312 D AndroidRuntime: Shutting down VM
+12-05 18:23:06.100  4430  4430 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:06.104  4430  4430 I AndroidRuntime: Using default boot image
+12-05 18:23:06.105  4430  4430 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:06.200  4430  4430 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:07.266  4430  4430 D AndroidRuntime: Shutting down VM
+12-05 18:23:09.216  4480  4480 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:09.219  4480  4480 I AndroidRuntime: Using default boot image
+12-05 18:23:09.219  4480  4480 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:09.305  4480  4480 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:10.326  4480  4480 D AndroidRuntime: Shutting down VM
+12-05 18:23:14.816  4592  4592 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:14.820  4592  4592 I AndroidRuntime: Using default boot image
+12-05 18:23:14.820  4592  4592 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:14.911  4592  4592 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 18:23:15.011  4592  4592 I AndroidRuntime: VM exiting with result code 0.
+12-05 18:23:15.425  4606  4645 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 18:23:16.275  4606  4606 I SentrixLocal: Bundled local UI ready
+12-05 18:23:23.196  4725  4725 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:23.199  4725  4725 I AndroidRuntime: Using default boot image
+12-05 18:23:23.199  4725  4725 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:23.277  4725  4725 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:24.303  4725  4725 D AndroidRuntime: Shutting down VM
+12-05 18:23:27.195  4764  4764 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:27.198  4764  4764 I AndroidRuntime: Using default boot image
+12-05 18:23:27.198  4764  4764 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:27.277  4764  4764 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:28.293  4764  4764 D AndroidRuntime: Shutting down VM
+12-05 18:23:30.523  4794  4794 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:30.527  4794  4794 I AndroidRuntime: Using default boot image
+12-05 18:23:30.527  4794  4794 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:30.602  4794  4794 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:31.628  4794  4794 D AndroidRuntime: Shutting down VM
