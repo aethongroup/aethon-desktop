@@ -1,0 +1,207 @@
+name: LUCID Android 1.9.1 gate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lucid-apk-191.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-android-191
+      - name: Package checks
+        run: |
+          ls -l old.apk lu191/LUCID-Android-1.9.1.apk lu191/LUCID-Android-1.9.1-gate.apk
+          sha256sum lu191/LUCID-Android-1.9.1.apk | tee lu191/check.sha256
+          unzip -l lu191/LUCID-Android-1.9.1.apk | grep -E 'assets/public/lucid-open' | tee lu191/films.txt
+          test "$(grep -c 'lucid-open' lu191/films.txt)" = "2"
+          unzip -p lu191/LUCID-Android-1.9.1.apk assets/public/index.html | grep -c '__lucidOtaState' | tee lu191/hook.txt
+          test "$(cat lu191/hook.txt)" = "1"
+          unzip -p lu191/LUCID-Android-1.9.1.apk assets/public/index.html | grep -q "lucid-open-360.mp4"
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging lu191/LUCID-Android-1.9.1.apk | grep -q "versionCode='22'" && echo "public APK is 1.9.1 versionCode 22"
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging lu191/LUCID-Android-1.9.1.apk | grep -q "versionName='1.9.1'"
+          if $ANDROID_HOME/build-tools/34.0.0/aapt2 dump xmltree --file AndroidManifest.xml lu191/LUCID-Android-1.9.1.apk | grep -qi debuggable; then echo "public APK is debuggable"; exit 1; fi
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump xmltree --file AndroidManifest.xml lu191/LUCID-Android-1.9.1-gate.apk | grep -qi debuggable
+      - name: Test helpers
+        run: |
+          pip install websocket-client --quiet
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='com.aethon.lucid'
+          pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  print('retry',a,str(e)[:60]); time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def cmd(method,params=None):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':method,'params':params or {}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m
+          def ev(js):
+              r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r.get('result',{}).get('result',{}).get('value')
+          FO="(function(){var d=document.getElementById('firstopen');if(!d)return JSON.stringify({present:false});var v=d.querySelector('.fo-film');var b=d.querySelector('.fo-ball');return JSON.stringify({present:true,film:v?(v.getAttribute('src')||''):'',playing:v?!!v.currentTime:false,ball:!!b,text:(d.innerText||'').replace(/\n/g,' ').slice(0,90)})})()"
+          print('build=' + str(ev("(function(){try{return String(window.__lucidOtaState.build||'?')}catch(e){return 'err'}})()")))
+          print('api=' + str(ev("(function(){var o=window.__lucidOta;if(!o)return 'missing';return JSON.stringify({keys:Object.keys(o).sort(),state:typeof o.state,check:typeof o.check,show:typeof o.show,simulate:typeof o.simulate,dismiss:typeof o.dismiss,reset:typeof o.reset})})()")))
+          print('metrics=' + str(ev('JSON.stringify({w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio})')))
+          # 1. first-open screen with the film, on a clean device
+          ev("localStorage.removeItem('lucid.firstopen.v1')")
+          ev("location.reload()"); time.sleep(7)
+          print('firstopen=' + str(ev(FO)))
+          ev("(function(){var d=document.getElementById('firstopen');if(d)d.click()})()"); time.sleep(2)
+          print('firstopenClosed=' + str(ev("JSON.stringify({present:!!document.getElementById('firstopen')})")))
+          # 2. the in-app update card
+          ev("window.__lucidOta.reset()")
+          print('idle=' + str(ev("JSON.stringify(window.__lucidOta.state())")))
+          ev("window.__lucidOta.simulate('9.9.9')"); time.sleep(1)
+          print('cardShown=' + str(ev("JSON.stringify(window.__lucidOta.state())")))
+          print('cardNode=' + str(ev("(function(){var n=document.getElementById('otacard');return n?JSON.stringify({text:(n.innerText||'').replace(/\\n/g,' ').slice(0,80),go:!!n.querySelector('.ota-go'),x:!!n.querySelector('.ota-x')}):'missing'})()")))
+          ev("window.__lucidOta.dismiss()"); time.sleep(1)
+          print('afterDismiss=' + str(ev("JSON.stringify(window.__lucidOta.state())")))
+          print('cardNodeAfterDismiss=' + str(ev("(function(){var n=document.getElementById('otacard');return n?JSON.stringify({visible:getComputedStyle(n).display!=='none'&&n.offsetParent!==null}):'removed'})()")))
+          ev("window.__lucidOta.simulate('9.9.10')"); time.sleep(1)
+          print('cardAgain=' + str(ev("JSON.stringify(window.__lucidOta.state())")))
+          ev("window.__lucidOta.reset()")
+          # 3. reduced motion: no film, still orb instead
+          cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'reduce'}]})
+          ev("localStorage.removeItem('lucid.firstopen.v1')")
+          ev("location.reload()"); time.sleep(7)
+          print('reduced=' + str(ev("JSON.stringify({mq:(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)})")))
+          print('reducedFirstopen=' + str(ev(FO)))
+          cmd('Emulation.setEmulatedMedia',{'features':[]})
+          PYEOF
+          cat > ui1.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='com.aethon.lucid'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9223','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9223/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'JSON.stringify({fo:!!document.getElementById("firstopen"),build:String((window.__lucidOtaState||{}).build||"?")})','returnByValue':True}}))
+          while True:
+              m=json.loads(ws.recv())
+              if m.get('id')==1:
+                  print('relaunch=' + str(m.get('result',{}).get('result',{}).get('value'))); break
+          PYEOF
+          cat > check.py <<'PYEOF'
+          import json,re,sys
+          log=open('ev/lucid.log').read()
+          bad=[]
+          if 'build=v41' not in log: bad.append('embedded web build is not v41')
+          if 'api=' not in log or '"simulate":"function"' not in log or '"dismiss":"function"' not in log: bad.append('the documented update API is not on window')
+          m=re.search(r'firstopen=(\{[^\n]*)', log)
+          if not m: bad.append('first-open screen result missing')
+          else:
+              f=json.loads(m.group(1))
+              if not f.get('present'): bad.append('the one-time first-open screen did not appear on a clean device')
+              elif 'lucid-open-360.mp4' not in (f.get('film') or ''): bad.append('the first-open screen did not play the 360 film at phone width (got %r)' % f.get('film'))
+              if f.get('present') and not f.get('ball'): bad.append('the first-open screen lost the orb')
+          if 'firstopenClosed={"present":false}' not in log: bad.append('the first-open screen did not close on tap')
+          if '"visible":true' not in log or '9.9.9' not in log: bad.append('the update card did not show the simulated newer version')
+          if 'cardNode=' in log and 'cardNode=missing' in log: bad.append('the card element is not in the page')
+          if '"visible":false' not in log: bad.append('dismiss did not hide the card')
+          if log.count('"visible":true') < 2 or '9.9.10' not in log: bad.append('a newer version did not bring the card back')
+          if 'reduced={"mq":true}' not in log: bad.append('reduced motion was not in effect for the test')
+          r=re.search(r'reducedFirstopen=(\{[^\n]*)', log)
+          if not r: bad.append('reduced-motion first-open result missing')
+          else:
+              rf=json.loads(r.group(1))
+              if not rf.get('present'): bad.append('no first-open screen under reduced motion')
+              if rf.get('film'): bad.append('a film was still attached under reduced motion')
+              if not rf.get('ball'): bad.append('the still orb is missing under reduced motion')
+          mm=re.search(r'metrics=(\{[^\n]*)', log)
+          met=json.loads(mm.group(1)) if mm else {}
+          if met.get('w',0) > 520: bad.append('test device width %s is not phone width' % met.get('w'))
+          try:
+              rl=open('ev/relaunch.log').read()
+          except Exception:
+              rl=''
+          if '"fo":true' in rl: bad.append('the first-open screen came back on relaunch')
+          if '"build":"v41"' not in rl: bad.append('relaunch did not report v41')
+          print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+          sys.exit(1 if bad else 0)
+          PYEOF
+          python3 -c "import ast;ast.parse(open('cdp.py').read());ast.parse(open('ui1.py').read());ast.parse(open('check.py').read());print('helpers ok')"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install over 1.9.0, first-open film, update card, reduced motion
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            set -x
+            adb install old.apk
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/01-old-190.png
+            adb shell dumpsys package com.aethon.lucid | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
+            adb install -r lu191/LUCID-Android-1.9.1-gate.apk
+            adb shell dumpsys package com.aethon.lucid | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
+            adb shell am force-stop com.aethon.lucid
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > ev/03-new-191.png
+            python3 cdp.py | tee ev/lucid.log
+            adb exec-out screencap -p > ev/05-after.png
+            adb shell am force-stop com.aethon.lucid
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > ev/06-relaunch.png
+            python3 ui1.py | tee ev/relaunch.log
+            python3 check.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-191-gate
+          path: |
+            ev
+            lu191/films.txt
+            lu191/hook.txt
+            lu191/check.sha256
