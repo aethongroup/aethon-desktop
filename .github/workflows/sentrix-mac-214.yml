@@ -29,7 +29,7 @@ jobs:
         run: |
           set -e
           cd work
-          APP=$(ls -d dist/mac*/Sentrix.app | head -1)
+          APP=$(ls -d dist/mac/Sentrix.app 2>/dev/null || ls -d dist/mac*/Sentrix.app | head -1)
           echo "app: $APP"
           ls -l "$APP/Contents/Resources" | head -20
           ICNS=$(ls "$APP/Contents/Resources"/*.icns | head -1)
@@ -44,7 +44,7 @@ jobs:
         run: |
           set -e
           cd work
-          APP=$(ls -d dist/mac*/Sentrix.app | head -1); echo "app: $APP"
+          APP=$(ls -d dist/mac/Sentrix.app 2>/dev/null || ls -d dist/mac*/Sentrix.app | head -1); echo "app: $APP"
           BIN="$APP/Contents/MacOS/Sentrix"
           ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
           ok=""
