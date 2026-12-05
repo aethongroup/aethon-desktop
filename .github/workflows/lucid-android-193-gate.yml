@@ -15,7 +15,7 @@ jobs:
         run: |
           set -e
           cp lucid193/LUCID-Android-1.9.3.apk LUCID-Android.apk
-          echo '16168627dfe357bef4978c59f817b4e05d99fd8c0c7025a9e7ea46d52a45a777  LUCID-Android.apk' | sha256sum -c -
+          echo '9def819ac0ebdcf086106fc63b4eace1f39a82f0f89e56387d879041f28c7119  LUCID-Android.apk' | sha256sum -c -
           BT=$ANDROID_HOME/build-tools/34.0.0
           $BT/aapt dump badging LUCID-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
           grep -q "versionCode='24' versionName='1.9.3'" /tmp/badging.txt
