@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ORION">
+<title>ORION | DATUM Technology Group</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#07090f;--bg2:#0d1119;--glass:rgba(22,27,42,.62);--glass2:rgba(30,36,56,.78);--line:rgba(255,255,255,.10);--tx:#eaf0ff;--tx2:#9aa7c7;--ac:#7c8cff;--ac2:#4ee0ff;--ok:#3ddc97;--warn:#ffb454;--bad:#ff5f6d;--r:14px;--fs:16px;--topbar:34px;--dock:62px}
+html.light{--bg:#eef2fb;--bg2:#fff;--glass:rgba(255,255,255,.66);--glass2:rgba(255,255,255,.88);--line:rgba(10,20,50,.14);--tx:#0e1530;--tx2:#4b5878}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font:var(--fs)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic",sans-serif;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+input,textarea,button,select{font:inherit;color:inherit}
+input,textarea{-webkit-user-select:text;user-select:text}
+button{cursor:pointer}
+#os{position:fixed;inset:0;overflow:hidden;background:#000}
+.screen{position:absolute;inset:0;overflow:hidden}
+.hidden{display:none!important}
+svg{display:block}
+/* boot */
+#boot{background:#000;color:#cfd8ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:calc(14px + env(safe-area-inset-top)) 14px 14px}
+#boot .bios{display:flex;flex-direction:column;gap:6px}
+#boot pre{margin:0;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+#boot .ok{color:var(--ok)}
+#boot .splash{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 40%,#141a33 0,#07090f 70%);opacity:0;transition:opacity .6s}
+#boot .splash.on{opacity:1}
+.wordmark{font-weight:800;letter-spacing:.42em;font-size:28px;padding-inline-start:.42em;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bydatum{font-size:11px;letter-spacing:.3em;color:var(--tx2);text-transform:uppercase}
+.pbar{width:min(220px,60vw);height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));border-radius:4px;transition:width .25s}
+.skip{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));inset-inline:0;text-align:center;font-size:11px;color:#6b7694}
+/* wallpapers */
+.wall{position:absolute;inset:0;background-size:cover;background-position:center}
+.w0{background:radial-gradient(ellipse at 20% 15%,#3b2f8f 0,transparent 55%),radial-gradient(ellipse at 85% 80%,#0e6c9a 0,transparent 55%),radial-gradient(ellipse at 60% 40%,#1b2350 0,transparent 70%),#080b17}
+.w1{background:radial-gradient(ellipse at 80% 10%,#0f7a68 0,transparent 55%),radial-gradient(ellipse at 10% 85%,#1d4f9c 0,transparent 55%),#06100f}
+.w2{background:radial-gradient(ellipse at 15% 85%,#b3392f 0,transparent 55%),radial-gradient(ellipse at 90% 15%,#7a2a8c 0,transparent 55%),#14070d}
+.w3{background:radial-gradient(ellipse at 50% 120%,#1a2240 0,transparent 60%),#04050a}
+.wall svg.const{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
+html.light .w0{background:radial-gradient(ellipse at 20% 15%,#b9b3ff 0,transparent 55%),radial-gradient(ellipse at 85% 80%,#9fe3ff 0,transparent 55%),#e8edfb}
+html.light .w1{background:radial-gradient(ellipse at 80% 10%,#9ff0d8 0,transparent 55%),radial-gradient(ellipse at 10% 85%,#a8c8ff 0,transparent 55%),#e8f7f3}
+html.light .w2{background:radial-gradient(ellipse at 15% 85%,#ffb3a8 0,transparent 55%),radial-gradient(ellipse at 90% 15%,#e2b3ff 0,transparent 55%),#fbeef0}
+html.light .w3{background:radial-gradient(ellipse at 50% 120%,#c3cdf0 0,transparent 60%),#e9ecf6}
+/* glass */
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-radius:var(--r)}
+.btn{border:1px solid var(--line);background:var(--glass2);border-radius:10px;padding:9px 16px;min-height:40px}
+.btn.pri{background:linear-gradient(135deg,var(--ac),#5a6bff);border-color:transparent;color:#fff;font-weight:600}
+.btn.bad{background:var(--bad);border-color:transparent;color:#fff}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:.88em}
+.inp{width:100%;border:1px solid var(--line);background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;min-height:42px;outline:none}
+html.light .inp{background:rgba(255,255,255,.7)}
+.inp:focus{border-color:var(--ac)}
+.lbl{display:block;font-size:.8em;color:var(--tx2);margin:12px 0 5px}
+.err{color:var(--bad);font-size:.82em;margin-top:5px;min-height:1em}
+/* installer */
+#installer{background:#06080f}
+#installer .wall{opacity:.9}
+.inst{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+.icard{width:min(880px,100%);height:min(600px,100%);display:flex;overflow:hidden;background:var(--glass2)}
+.iside{width:210px;padding:22px 16px;border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.18)}
+.iside .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.iside .brand b{letter-spacing:.3em;font-size:15px}
+.istep{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--tx2);font-size:.9em}
+.istep i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:11px;flex:none}
+.istep.on{color:var(--tx);background:rgba(124,140,255,.16)}
+.istep.on i{background:var(--ac);border-color:var(--ac);color:#fff}
+.istep.done i{background:var(--ok);border-color:var(--ok);color:#04130c}
+.imain{flex:1;display:flex;flex-direction:column;min-width:0}
+.ibody{flex:1;overflow:auto;padding:24px 26px}
+.ibody h2{margin:0 0 4px;font-size:1.45em}
+.ibody p.sub{margin:0 0 16px;color:var(--tx2);font-size:.92em}
+.ifoot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line);align-items:center}
+.ifoot .sp{flex:1}
+.opt{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:9px;background:rgba(0,0,0,.14);width:100%;text-align:start}
+.opt.on{border-color:var(--ac);background:rgba(124,140,255,.15)}
+.opt .rd{width:18px;height:18px;border-radius:50%;border:2px solid var(--tx2);flex:none;position:relative}
+.opt.on .rd{border-color:var(--ac)}
+.opt.on .rd:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ac)}
+.opt small{display:block;color:var(--tx2)}
+.partbar{display:flex;height:26px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:10px 0 6px}
+.partbar i{display:grid;place-items:center;font-size:11px;font-style:normal;color:#fff}
+.istate{list-style:none;margin:14px 0;padding:0}
+.istate li{display:flex;gap:10px;align-items:center;padding:6px 0;color:var(--tx2);font-size:.92em}
+.istate li.on{color:var(--tx)}
+.istate li.done{color:var(--tx)}
+.istate .mk{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px}
+.istate li.on .mk{border-color:var(--ac);border-top-color:transparent;animation:spin .8s linear infinite}
+.istate li.done .mk{background:var(--ok);border-color:var(--ok);color:#04130c}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bigbar{height:10px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+.bigbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .2s}
+.logline{font:11px ui-monospace,Menlo,Consolas,monospace;color:var(--tx2);margin-top:8px;height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:ltr;text-align:start}
+.sumrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.93em}
+.sumrow span:first-child{color:var(--tx2)}
+@media(max-width:640px){
+ .icard{flex-direction:column;height:100%;border-radius:16px}
+ .iside{width:auto;flex-direction:row;padding:10px 12px;border-inline-end:0;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between}
+ .iside .brand{margin:0}.iside .brand b{display:none}
+ .iside .steps{display:flex;gap:6px;align-items:center}
+ .istep{padding:0;background:none!important}.istep span{display:none}
+ .ibody{padding:18px 16px}
+ .ifoot{padding:10px 12px}
+}
+.iside .steps{display:flex;flex-direction:column;gap:6px}
+@media(max-width:640px){.iside .steps{flex-direction:row}.iside .brand div{flex:none}}
+/* login */
+#login{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.lcard{width:min(320px,88vw);padding:26px 22px;text-align:center}
+.avatar{width:72px;height:72px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;font-size:30px;font-weight:700;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+/* desktop */
+#desktop{touch-action:none}
+.topbar{position:absolute;inset-inline:0;top:0;height:calc(var(--topbar) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:space-between;padding-inline:8px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line);z-index:9000;font-size:.82em}
+.topbar .l,.topbar .r{display:flex;align-items:center;gap:6px;min-width:0}
+.topbar .l .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;color:var(--tx2)}
+.tbtn{background:none;border:0;border-radius:8px;padding:4px 7px;min-height:28px;display:flex;align-items:center;gap:5px}
+.tbtn:active,.tbtn.on{background:rgba(255,255,255,.12)}
+.clock{font-variant-numeric:tabular-nums;font-weight:600}
+.widget{position:absolute;inset-inline-start:22px;top:calc(var(--topbar) + 34px + env(safe-area-inset-top));pointer-events:none;text-shadow:0 2px 20px rgba(0,0,0,.4)}
+.widget .big{font-size:56px;font-weight:200;letter-spacing:-.02em;line-height:1}
+.widget .dt{color:var(--tx2);margin-top:4px}
+.dock{position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100vw - 12px);display:flex;gap:6px;padding:7px 8px;z-index:9000;overflow-x:auto;scrollbar-width:none;border-radius:20px}
+.dock::-webkit-scrollbar{display:none}
+.dk{position:relative;flex:none;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.06);display:grid;place-items:center;padding:0}
+.dk:active{transform:scale(.92)}
+.dk.run:after{content:"";position:absolute;bottom:-4px;left:50%;width:5px;height:5px;border-radius:50%;background:var(--ac2);transform:translateX(-50%)}
+.dk.min{opacity:.6}
+.dk.sep{width:1px;height:30px;background:var(--line);align-self:center;border-radius:0;pointer-events:none}
+.ico{width:100%;height:100%;border-radius:12px;display:grid;place-items:center}
+.ico svg{width:60%;height:60%}
+.win{position:absolute;display:flex;flex-direction:column;overflow:hidden;background:var(--bg2);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);min-width:200px;min-height:140px}
+.win.focus{border-color:rgba(124,140,255,.55);box-shadow:0 22px 60px rgba(0,0,0,.6),0 0 0 1px rgba(124,140,255,.25)}
+.win.mini{display:none}
+.win.maxd{border-radius:0}
+.win.anim{transition:left .18s,top .18s,width .18s,height .18s}
+.tb{height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:rgba(0,0,0,.18);touch-action:none;direction:ltr;cursor:grab}
+.dots{display:flex;gap:8px}
+.dot{width:16px;height:16px;border-radius:50%;border:0;padding:0;position:relative}
+.dot:before{content:"";position:absolute;inset:-9px}
+.dot.c{background:#ff5f57}.dot.m{background:#febc2e}.dot.x{background:#28c840}
+.tb .tt{flex:1;text-align:center;font-size:.85em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;padding-inline-end:56px}
+.wb{flex:1;min-height:0;overflow:auto;position:relative;container-type:inline-size;-webkit-user-select:text}
+.rz{position:absolute;z-index:3;touch-action:none}
+.rz.r{top:38px;bottom:20px;right:-6px;width:16px;cursor:ew-resize}
+.rz.l{top:38px;bottom:20px;left:-6px;width:16px;cursor:ew-resize}
+.rz.b{left:20px;right:20px;bottom:-6px;height:16px;cursor:ns-resize}
+.rz.br{right:-4px;bottom:-4px;width:30px;height:30px;cursor:nwse-resize}
+.rz.bl{left:-4px;bottom:-4px;width:30px;height:30px;cursor:nesw-resize}
+.rz.br:after,.rz.bl:after{content:"";position:absolute;bottom:7px;width:12px;height:12px;border-bottom:2px solid var(--tx2);opacity:.7}
+.rz.br:after{right:7px;border-right:2px solid var(--tx2);border-radius:0 0 4px 0}
+.rz.bl:after{left:7px;border-left:2px solid var(--tx2);border-radius:0 0 0 4px}
+/* launcher */
+#launcher{position:absolute;inset:0;z-index:9500;background:rgba(5,7,14,.55);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);display:flex;flex-direction:column;align-items:center;padding:calc(var(--topbar) + 24px + env(safe-area-inset-top)) 16px 90px}
+#launcher .sb{width:min(420px,100%)}
+.lgrid{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:18px 8px;width:min(560px,100%);overflow:auto}
+.lapp{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:.78em;padding:4px}
+.lapp .ico{width:58px;height:58px;border-radius:16px}
+.lpow{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px}
+/* modal / toast */
+#modal{position:absolute;inset:0;z-index:9800;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{width:min(360px,100%);padding:20px;background:var(--glass2)}
+.mbox h3{margin:0 0 6px}.mbox p{margin:0 0 10px;color:var(--tx2);font-size:.92em}
+.mbox .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#toasts{position:absolute;inset-inline:0;top:calc(var(--topbar) + 8px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;z-index:9900;pointer-events:none}
+.toast{padding:8px 14px;border-radius:20px;font-size:.84em;animation:tin .25s}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#menu{position:absolute;z-index:9700;min-width:170px;padding:6px}
+#menu button{display:block;width:100%;text-align:start;background:none;border:0;padding:10px 12px;border-radius:8px}
+#menu button:active{background:rgba(255,255,255,.12)}
+/* apps */
+.apphdr{display:flex;gap:6px;align-items:center;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.fm{display:flex;flex-direction:column;height:100%}
+.fm .path{flex:1;min-width:80px;font-size:.84em;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+.frow{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line);min-height:50px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:start}
+.frow:active{background:rgba(255,255,255,.07)}
+.frow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow small{color:var(--tx2);display:block}
+.frow .more{flex:none;width:38px;height:38px;border-radius:8px;display:grid;place-items:center;background:none;border:0;font-size:20px;color:var(--tx2)}
+.fico{width:30px;height:30px;flex:none}
+.term{display:flex;flex-direction:column;height:100%;background:#05070d;color:#d7e0ff;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left}
+.term .out{flex:1;overflow:auto;padding:10px;white-space:pre-wrap;word-break:break-word}
+.term .inl{display:flex;align-items:center;gap:6px;padding:6px 10px 10px;border-top:1px solid #1b2236}
+.term .inl input{flex:1;background:none;border:0;outline:none;font:inherit;color:#fff;min-width:0}
+.term .pr{color:var(--ok)}.term .pd{color:var(--ac2)}.term .e{color:var(--bad)}
+.edit{display:flex;height:100%}
+.edit .side{width:170px;border-inline-end:1px solid var(--line);overflow:auto;flex:none}
+.edit .main{flex:1;display:flex;flex-direction:column;min-width:0}
+.edit textarea{flex:1;width:100%;border:0;outline:none;resize:none;background:transparent;padding:12px;font:inherit;line-height:1.55}
+.edit.mono textarea{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left}
+.edit .st{font-size:.76em;color:var(--tx2);padding:4px 10px;border-top:1px solid var(--line)}
+.edit.compact .side{display:none}
+.edit.compact.showside .side{display:block;position:absolute;z-index:2;inset-block:0;inset-inline-start:0;background:var(--glass2);width:min(220px,80%)}
+.nrow{display:block;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px;font-size:.9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow.on{background:rgba(124,140,255,.18)}
+.set{padding:14px}
+.set h4{margin:18px 0 8px;font-size:.78em;text-transform:uppercase;letter-spacing:.1em;color:var(--tx2)}
+.set h4:first-child{margin-top:0}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.swc{width:38px;height:38px;border-radius:50%;border:3px solid transparent;padding:0}
+.swc.on{border-color:var(--tx)}
+.wp{width:84px;height:56px;border-radius:10px;border:3px solid transparent;position:relative;overflow:hidden;padding:0}
+.wp.on{border-color:var(--ac)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 14px;min-height:38px}
+.seg button.on{background:var(--ac);color:#fff}
+.mon{padding:12px;display:grid;gap:10px}
+.mcard{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.12)}
+.mcard h5{margin:0 0 6px;font-size:.76em;color:var(--tx2);text-transform:uppercase;letter-spacing:.08em}
+.mcard canvas{width:100%;height:64px;display:block}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.88em}
+.kv span:first-child{color:var(--tx2)}
+.kv span:last-child{unicode-bidi:plaintext;text-align:end;overflow-wrap:anywhere}
+.bar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.calc{display:flex;flex-direction:column;height:100%;padding:10px;gap:8px;direction:ltr}
+.calc .scr{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 14px;text-align:right;min-height:68px;overflow:hidden}
+.calc .scr small{display:block;color:var(--tx2);min-height:1.2em}.calc .scr b{font-size:1.9em;font-weight:300}
+.calc .keys{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.calc .keys button{border:0;border-radius:12px;background:rgba(255,255,255,.08);font-size:1.15em;min-height:38px}
+.calc .keys button.op{background:rgba(124,140,255,.35)}.calc .keys button.eq{background:var(--ac);color:#fff}
+table.pt{width:100%;border-collapse:collapse;font-size:.84em}
+table.pt td,table.pt th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
+.about{padding:22px;text-align:center}
+.off{background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#6b7694}
+</style>
+</head>
+<body>
+<div id="os">
+  <div id="boot" class="screen hidden"></div>
+  <div id="installer" class="screen hidden"></div>
+  <div id="login" class="screen hidden"></div>
+  <div id="desktop" class="screen hidden"></div>
+  <div id="off" class="screen off hidden"></div>
+  <div id="modal" class="hidden"></div>
+  <div id="toasts"></div>
+</div>
+<script>
+'use strict';
+const VER='0.1.0', BUILD='orion-web-v1';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const FAST=/[?&]fast=1/.test(location.search);
+const D=ms=>FAST?0:ms;
+const SKEY='orion.v1';
+/* ---------- i18n ---------- */
+const L={en:{
+ lang_name:'English',bios_1:'DATUM firmware 1.0',bios_2:'ORION virtual machine, secure boot enabled',tap_skip:'Tap to skip',
+ boot_live:'Starting live session…',boot_sys:'Starting ORION…',
+ ins_welcome:'Language',ins_disk:'Disk',ins_user:'User',ins_review:'Review',ins_install:'Install',ins_done:'Done',
+ w_title:'Welcome to ORION',w_sub:'Choose your language. The whole system, including this installer, switches right away.',
+ d_title:'Where to install',d_sub:'Pick a disk. ORION will format the part you choose.',
+ d_erase:'Erase disk and install ORION',d_erase_s:'Recommended. All data on the disk is removed.',d_keep:'Install alongside current data',d_keep_s:'Keeps existing files in a separate partition.',
+ d_size:'System partition size',d_disk1:'ORION virtual disk',d_disk2:'Browser storage (this device)',d_free:'free',d_sys:'ORION',d_data:'Data',
+ u_title:'Create your account',u_sub:'This is the user that signs in to ORION.',
+ u_name:'Your name',u_uname:'Username',u_host:'Computer name',u_pass:'Password (optional)',u_pass2:'Confirm password',
+ u_e_name:'Enter your name.',u_e_uname:'Use 2 to 24 characters: letters, digits, - or _, starting with a letter.',u_e_host:'Computer name needs 2 to 24 letters, digits or -.',u_e_pass:'Passwords do not match.',
+ r_title:'Ready to install',r_sub:'Check the details. Nothing is written until you press Install.',
+ r_lang:'Language',r_disk:'Disk',r_mode:'Mode',r_user:'User',r_host:'Computer',r_pass:'Password',r_pass_y:'Set',r_pass_n:'None',
+ i_title:'Installing ORION',i_sub:'Please keep this page open. This takes a moment.',
+ s1:'Preparing the disk',s2:'Creating partitions',s3:'Formatting the system partition',s4:'Copying system files',s5:'Installing apps',s6:'Creating your account',s7:'Setting the language',s8:'Installing the boot loader',
+ f_title:'ORION is installed',f_sub:'Everything is ready. Restart to start ORION from the disk you just set up.',f_rs:'Restart now',
+ undo_title:'Undoing changes…',cancel:'Cancel',back:'Back',next:'Next',install:'Install',ok:'OK',save:'Save',delete:'Delete',rename:'Rename',open:'Open',close:'Close',create:'Create',
+ q_title:'Quit the installer?',q_body:'Nothing will be installed. You can start again at any time.',q_yes:'Quit',q_no:'Keep going',q_body2:'The install stops and the changes made so far are removed.',
+ cancelled:'Installation cancelled. Nothing was changed.',
+ lg_title:'Welcome back',lg_pass:'Password',lg_in:'Sign in',lg_bad:'Wrong password.',lg_hint:'No password is set. Just sign in.',
+ launcher:'Apps',search:'Search apps',lock:'Lock',restart:'Restart',shutdown:'Shut down',power_on:'Tap to power on',
+ a_files:'Files',a_term:'Terminal',a_notes:'Notes',a_set:'Settings',a_mon:'System Monitor',a_calc:'Calculator',a_about:'About ORION',a_edit:'Text Editor',
+ f_home:'Home',f_up:'Up',f_newf:'New folder',f_newt:'New file',f_import:'Import',f_empty:'This folder is empty.',f_name:'Name',f_items:'items',f_img:'Image',f_exists:'That name already exists.',f_cant:'Cannot do that:',f_del_q:'Delete this item? This cannot be undone.',f_imported:'Imported',f_toobig:'File is too big (limit 1 MB).',
+ n_new:'New note',n_title:'Untitled',n_saved:'Saved',n_saving:'Saving…',n_unsaved:'Unsaved changes',n_chars:'characters',n_del_q:'Delete this note?',n_list:'Notes',
+ t_welcome:'ORION terminal. Type help to see commands.',t_nf:'command not found',
+ st_look:'Appearance',st_theme:'Theme',st_dark:'Dark',st_light:'Light',st_accent:'Accent color',st_wall:'Wallpaper',st_size:'Text size',st_lang:'Language',st_acct:'Account',st_sys:'System',
+ st_namechg:'Display name',st_passchg:'New password (empty removes it)',st_apply:'Apply',st_saved:'Saved',st_reset:'Reset ORION',st_reset_q:'This erases the install, your files, notes and settings, and returns to the installer.',st_reset_s:'Erase everything and start over',
+ w_nebula:'Nebula',w_aurora:'Aurora',w_ember:'Ember',w_void:'Void',
+ m_cpu:'UI load (event loop delay)',m_mem:'Memory',m_disk:'Disk',m_net:'Network',m_proc:'Processes',m_sys:'System',m_cores:'CPU cores',m_ram:'Device memory',m_heap:'JS heap',m_batt:'Battery',m_up:'Uptime',m_boots:'Boots',m_disk_used:'Used by ORION',m_quota:'Browser quota',m_end:'End',m_na:'not available',m_online:'Online',m_offline:'Offline',m_charging:'charging',m_ver:'Version',m_host:'Host',m_pid:'PID',
+ ab_sub:'Video & Design Studio · A Product of DATUM Technology Group',ab_ver:'Version',ab_real:'A browser-based preview of the ORION desktop. It runs entirely on your device.',
+ c_clear:'C',
+ pw_title:'Power',on:'on',off:'off',
+ lang_toast:'Language changed',theme_toast:'Theme changed',saved_toast:'Saved',
+ sess:'Session'
+},ar:{
+ lang_name:'العربية',bios_1:'برنامج الإقلاع DATUM ‏1.0',bios_2:'جهاز ORION الافتراضي، الإقلاع الآمن مفعّل',tap_skip:'المس للتخطي',
+ boot_live:'جارٍ بدء الجلسة المباشرة…',boot_sys:'جارٍ تشغيل ORION…',
+ ins_welcome:'اللغة',ins_disk:'القرص',ins_user:'المستخدم',ins_review:'مراجعة',ins_install:'التثبيت',ins_done:'تم',
+ w_title:'مرحبًا بك في ORION',w_sub:'اختر لغتك. يتغيّر النظام كله، بما فيه هذا المثبّت، فورًا.',
+ d_title:'مكان التثبيت',d_sub:'اختر قرصًا. سيهيّئ ORION الجزء الذي تحدده.',
+ d_erase:'مسح القرص وتثبيت ORION',d_erase_s:'موصى به. تُحذف كل بيانات القرص.',d_keep:'التثبيت مع الإبقاء على البيانات',d_keep_s:'تبقى الملفات الحالية في قسم منفصل.',
+ d_size:'حجم قسم النظام',d_disk1:'قرص ORION الافتراضي',d_disk2:'تخزين المتصفح (هذا الجهاز)',d_free:'متاح',d_sys:'ORION',d_data:'بيانات',
+ u_title:'أنشئ حسابك',u_sub:'هذا هو المستخدم الذي يسجّل الدخول إلى ORION.',
+ u_name:'اسمك',u_uname:'اسم المستخدم',u_host:'اسم الجهاز',u_pass:'كلمة المرور (اختيارية)',u_pass2:'تأكيد كلمة المرور',
+ u_e_name:'اكتب اسمك.',u_e_uname:'من 2 إلى 24 حرفًا: حروف لاتينية وأرقام و - أو _ ويبدأ بحرف.',u_e_host:'اسم الجهاز من 2 إلى 24 حرفًا لاتينيًا أو رقمًا أو -.',u_e_pass:'كلمتا المرور غير متطابقتين.',
+ r_title:'جاهز للتثبيت',r_sub:'راجع التفاصيل. لن يُكتب شيء قبل أن تضغط تثبيت.',
+ r_lang:'اللغة',r_disk:'القرص',r_mode:'الوضع',r_user:'المستخدم',r_host:'الجهاز',r_pass:'كلمة المرور',r_pass_y:'مضبوطة',r_pass_n:'بدون',
+ i_title:'جارٍ تثبيت ORION',i_sub:'أبقِ هذه الصفحة مفتوحة. سيستغرق الأمر لحظات.',
+ s1:'تجهيز القرص',s2:'إنشاء الأقسام',s3:'تهيئة قسم النظام',s4:'نسخ ملفات النظام',s5:'تثبيت التطبيقات',s6:'إنشاء حسابك',s7:'ضبط اللغة',s8:'تثبيت محمّل الإقلاع',
+ f_title:'تم تثبيت ORION',f_sub:'كل شيء جاهز. أعد التشغيل لبدء ORION من القرص الذي جهّزته.',f_rs:'إعادة التشغيل الآن',
+ undo_title:'جارٍ التراجع عن التغييرات…',cancel:'إلغاء',back:'رجوع',next:'التالي',install:'تثبيت',ok:'حسنًا',save:'حفظ',delete:'حذف',rename:'إعادة تسمية',open:'فتح',close:'إغلاق',create:'إنشاء',
+ q_title:'الخروج من المثبّت؟',q_body:'لن يتم تثبيت شيء. يمكنك البدء من جديد في أي وقت.',q_yes:'خروج',q_no:'متابعة',q_body2:'يتوقف التثبيت وتُزال التغييرات التي تمت حتى الآن.',
+ cancelled:'أُلغي التثبيت. لم يتغيّر شيء.',
+ lg_title:'أهلًا بعودتك',lg_pass:'كلمة المرور',lg_in:'تسجيل الدخول',lg_bad:'كلمة المرور غير صحيحة.',lg_hint:'لا توجد كلمة مرور. سجّل الدخول مباشرة.',
+ launcher:'التطبيقات',search:'ابحث عن تطبيق',lock:'قفل',restart:'إعادة التشغيل',shutdown:'إيقاف التشغيل',power_on:'المس للتشغيل',
+ a_files:'الملفات',a_term:'الطرفية',a_notes:'الملاحظات',a_set:'الإعدادات',a_mon:'مراقب النظام',a_calc:'الآلة الحاسبة',a_about:'حول ORION',a_edit:'محرر النصوص',
+ f_home:'الرئيسية',f_up:'أعلى',f_newf:'مجلد جديد',f_newt:'ملف جديد',f_import:'استيراد',f_empty:'هذا المجلد فارغ.',f_name:'الاسم',f_items:'عنصر',f_img:'صورة',f_exists:'هذا الاسم موجود بالفعل.',f_cant:'لا يمكن تنفيذ ذلك:',f_del_q:'حذف هذا العنصر؟ لا يمكن التراجع.',f_imported:'تم الاستيراد',f_toobig:'الملف كبير جدًا (الحد 1 ميجابايت).',
+ n_new:'ملاحظة جديدة',n_title:'بدون عنوان',n_saved:'تم الحفظ',n_saving:'جارٍ الحفظ…',n_unsaved:'تغييرات غير محفوظة',n_chars:'حرف',n_del_q:'حذف هذه الملاحظة؟',n_list:'الملاحظات',
+ t_welcome:'طرفية ORION. اكتب help لعرض الأوامر.',t_nf:'الأمر غير موجود',
+ st_look:'المظهر',st_theme:'السمة',st_dark:'داكن',st_light:'فاتح',st_accent:'لون التمييز',st_wall:'الخلفية',st_size:'حجم النص',st_lang:'اللغة',st_acct:'الحساب',st_sys:'النظام',
+ st_namechg:'الاسم المعروض',st_passchg:'كلمة مرور جديدة (اتركها فارغة لإزالتها)',st_apply:'تطبيق',st_saved:'تم الحفظ',st_reset:'إعادة ضبط ORION',st_reset_q:'سيُمسح التثبيت وملفاتك وملاحظاتك وإعداداتك ويعود النظام إلى المثبّت.',st_reset_s:'مسح كل شيء والبدء من جديد',
+ w_nebula:'سديم',w_aurora:'شفق',w_ember:'جمر',w_void:'فراغ',
+ m_cpu:'حِمل الواجهة (تأخر حلقة الأحداث)',m_mem:'الذاكرة',m_disk:'القرص',m_net:'الشبكة',m_proc:'العمليات',m_sys:'النظام',m_cores:'أنوية المعالج',m_ram:'ذاكرة الجهاز',m_heap:'ذاكرة جافاسكربت',m_batt:'البطارية',m_up:'مدة التشغيل',m_boots:'مرات الإقلاع',m_disk_used:'المستخدم من ORION',m_quota:'حصة المتصفح',m_end:'إنهاء',m_na:'غير متاح',m_online:'متصل',m_offline:'غير متصل',m_charging:'قيد الشحن',m_ver:'الإصدار',m_host:'الجهاز',m_pid:'المعرّف',
+ ab_sub:'استوديو الفيديو والتصميم · منتج من مجموعة DATUM التقنية',ab_ver:'الإصدار',ab_real:'معاينة داخل المتصفح لسطح مكتب ORION. تعمل بالكامل على جهازك.',
+ c_clear:'C',
+ pw_title:'الطاقة',on:'يعمل',off:'متوقف',
+ lang_toast:'تم تغيير اللغة',theme_toast:'تم تغيير السمة',saved_toast:'تم الحفظ',
+ sess:'الجلسة'
+}};
+let S=null;
+const t=k=>(L[S&&S.lang||'en'][k]??L.en[k]??k);
+const isAr=()=>S.lang==='ar';
+function applyLang(){document.documentElement.lang=S.lang;document.documentElement.dir=isAr()?'rtl':'ltr'}
+function applyTheme(){const d=document.documentElement;d.classList.toggle('light',S.settings.theme==='light');d.style.setProperty('--ac',S.settings.accent);d.style.setProperty('--fs',S.settings.fs+'px')}
+/* ---------- state ---------- */
+const defState=()=>({v:1,installed:false,lang:'en',user:null,settings:{theme:'dark',accent:'#7c8cff',wall:0,fs:16},disk:null,boots:0,fs:null,installedAt:0});
+function load(){try{const j=JSON.parse(localStorage.getItem(SKEY));if(j&&j.v===1)return Object.assign(defState(),j,{settings:Object.assign(defState().settings,j.settings||{})})}catch(e){}return defState()}
+let saveT=0;
+function save(now){clearTimeout(saveT);const f=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){toast('Storage full')}};now?f():saveT=setTimeout(f,150)}
+/* ---------- fs ---------- */
+const dir=()=>({t:'d',c:{}});
+const file=(d,x)=>Object.assign({t:'f',d:d||'',m:Date.now()},x||{});
+function parts(p){const o=[];for(const s of p.split('/')){if(!s||s==='.')continue;if(s==='..')o.pop();else o.push(s)}return o}
+function norm(p,cwd){if(!p.startsWith('/'))p=(cwd||'/')+'/'+p;return '/'+parts(p).join('/')}
+function node(p,root){let n=(root||S.fs);for(const s of parts(p)){if(!n||n.t!=='d'||!(s in n.c))return null;n=n.c[s]}return n}
+function mkdirp(p,root){let n=root||S.fs;for(const s of parts(p)){if(!(s in n.c))n.c[s]=dir();n=n.c[s];if(n.t!=='d')throw new Error('not a directory')}return n}
+function writeFile(p,data,root,x){const a=parts(p),nm=a.pop();const d=mkdirp('/'+a.join('/'),root);d.c[nm]=Object.assign(file(data,x),d.c[nm]&&d.c[nm].t==='f'?{}:{});d.c[nm].d=data;d.c[nm].m=Date.now();return d.c[nm]}
+function readFile(n){if(n.gen)return genFile(n.gen);return n.d}
+function fsize(n){if(n.t==='d')return Object.keys(n.c).length;return n.gen?genFile(n.gen).length:(n.d||'').length}
+function fmtB(b){if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';if(b<1073741824)return (b/1048576).toFixed(1)+' MB';return (b/1073741824).toFixed(1)+' GB'}
+function bytesUsed(){return JSON.stringify(S.fs||{}).length}
+const T0=Date.now();let bootAt=Date.now();
+function upSec(){return Math.floor((Date.now()-bootAt)/1000)}
+function genFile(g){
+ if(g==='cpuinfo'){let s='';const n=navigator.hardwareConcurrency||2;for(let i=0;i<n;i++)s+='processor\t: '+i+'\nmodel name\t: '+(navigator.userAgentData&&navigator.userAgentData.platform||navigator.platform||'virtual')+' (host cpu, via browser)\n\n';return s}
+ if(g==='meminfo'){const m=(navigator.deviceMemory||4)*1024*1024;return 'MemTotal:    '+m+' kB\nMemAvailable:'+Math.round(m*.62)+' kB\n(note: browsers round device memory)\n'}
+ if(g==='uptime')return upSec()+'.00\n';
+ if(g==='version')return 'ORION '+VER+' ('+BUILD+') browser runtime\n';
+ return ''}
+/* ---------- helpers: toast, modal, menu ---------- */
+function toast(msg){const d=document.createElement('div');d.className='toast glass';d.textContent=msg;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2200)}
+function modal({title,body,input,val,ok,cancel,danger}){return new Promise(res=>{const m=$('#modal');m.classList.remove('hidden');
+ m.innerHTML='<div class="mbox glass" role="dialog"><h3></h3>'+(body?'<p></p>':'')+(input?'<input class="inp" id="mi">':'')+'<div class="acts"></div></div>';
+ $('h3',m).textContent=title||'';if(body)$('p',m).textContent=body;const inp=$('#mi',m);if(inp){inp.value=val||'';setTimeout(()=>inp.focus(),30)}
+ const acts=$('.acts',m);const done=v=>{m.classList.add('hidden');m.innerHTML='';res(v)};
+ if(cancel!==false){const c=document.createElement('button');c.className='btn';c.textContent=cancel||t('cancel');c.onclick=()=>done(null);acts.appendChild(c)}
+ const o=document.createElement('button');o.className='btn '+(danger?'bad':'pri');o.textContent=ok||t('ok');o.onclick=()=>done(inp?inp.value:true);acts.appendChild(o);
+ if(inp)inp.onkeydown=e=>{if(e.key==='Enter')o.click();if(e.key==='Escape')done(null)}})}
+function menu(x,y,items){closeMenu();const m=document.createElement('div');m.id='menu';m.className='glass';
+ for(const [lab,fn] of items){const b=document.createElement('button');b.textContent=lab;b.onclick=()=>{closeMenu();fn()};m.appendChild(b)}
+ $('#os').appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(6,Math.min(x,innerWidth-r.width-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-r.height-6))+'px';
+ setTimeout(()=>document.addEventListener('pointerdown',closeMenu,{once:true,capture:true}),0)}
+function closeMenu(){const m=$('#menu');if(m)m.remove()}
+function show(id){for(const s of ['boot','installer','login','desktop','off'])$('#'+s).classList.toggle('hidden',s!==id)}
+/* ---------- icons ---------- */
+const IC={
+ files:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ term:'<path d="M4 6l6 6-6 6M12 18h8"/>',
+ notes:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
+ set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ mon:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+ calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>',
+ about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+ launch:'<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
+ power:'<path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ doc:'<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>',
+ img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l6-5 4 3 3-2 3 3"/>',
+ up:'<path d="M12 19V5M6 11l6-6 6 6"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+ wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.01"/>',
+ batt:'<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M5 10v4"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ restart:'<path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+const svg=(n,s=22,sw=1.8)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+sw+'" stroke-linecap="round" stroke-linejoin="round">'+(IC[n]||'')+'</svg>';
+const APPCOL={files:['#3b82f6','#06b6d4'],term:['#1f2937','#4b5563'],notes:['#f59e0b','#fbbf24'],set:['#6366f1','#8b5cf6'],mon:['#10b981','#34d399'],calc:['#ec4899','#f43f5e'],about:['#0ea5e9','#6366f1'],edit:['#14b8a6','#22d3ee']};
+const appIcon=id=>'<div class="ico" style="background:linear-gradient(135deg,'+APPCOL[id][0]+','+APPCOL[id][1]+');color:#fff">'+svg(id,26,1.9)+'</div>';
+const LOGO='<svg viewBox="0 0 64 64" width="100%" height="100%"><defs><linearGradient id="ogr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c8cff"/><stop offset="1" stop-color="#4ee0ff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#0b0f1d"/><circle cx="22" cy="31" r="3.4" fill="url(#ogr)"/><circle cx="32" cy="32" r="3.4" fill="url(#ogr)"/><circle cx="42" cy="33" r="3.4" fill="url(#ogr)"/><circle cx="19" cy="14" r="5" fill="#ffb454"/><circle cx="45" cy="50" r="5" fill="#bfe6ff"/><path d="M19 14L22 31M45 50L42 33M22 31L42 33" stroke="url(#ogr)" stroke-width="1.4" opacity=".7"/></svg>';
+function wallEl(i){const w=document.createElement('div');w.className='wall w'+i;
+ w.innerHTML='<svg class="const" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"><g fill="#fff" opacity=".85"><circle cx="130" cy="110" r="3.2" fill="#ffb454"/><circle cx="270" cy="300" r="3.2" fill="#bfe6ff"/><circle cx="190" cy="205" r="2"/><circle cx="205" cy="210" r="2"/><circle cx="220" cy="215" r="2"/><circle cx="265" cy="120" r="1.6"/><circle cx="150" cy="290" r="1.6"/></g><path d="M130 110L190 205M270 300L220 215M190 205L220 215M265 120L220 215M150 290L190 205" stroke="#fff" stroke-opacity=".18" fill="none"/>'+Array.from({length:40},(_,k)=>'<circle cx="'+((k*97)%400)+'" cy="'+((k*173)%400)+'" r="'+(.4+(k%3)*.3)+'" fill="#fff" opacity="'+(.2+(k%4)*.15)+'"/>').join('')+'</svg>';return w}
+/* ---------- default system tree ---------- */
+const APPS=['files','term','notes','set','mon','calc','about','edit'];
+function baseOps(u,host){
+ const ops=[];const W=(p,d,x)=>ops.push([p,d,x]);const Dr=p=>ops.push([p,null]);
+ for(const d of ['/bin','/boot','/dev','/etc','/home','/mnt','/opt/datum','/proc','/root','/tmp','/usr/bin','/usr/lib/orion','/usr/share/applications','/usr/share/wallpapers','/usr/share/fonts','/usr/share/locale','/var/log','/var/lib/orion','/home/'+u.name+'/Documents','/home/'+u.name+'/Pictures','/home/'+u.name+'/Downloads','/home/'+u.name+'/Notes','/home/'+u.name+'/Desktop','/home/'+u.name+'/Music'])Dr(d);
+ W('/etc/os-release','NAME="ORION"\nVERSION="'+VER+'"\nID=orion\nPRETTY_NAME="ORION '+VER+' (browser runtime)"\nVENDOR="DATUM Technology Group"\n');
+ W('/etc/hostname',host+'\n');W('/etc/hosts','127.0.0.1 localhost\n127.0.1.1 '+host+'\n');
+ W('/etc/passwd','root:x:0:0:root:/root:/bin/orion-sh\n'+u.name+':x:1000:1000:'+u.full+':/home/'+u.name+':/bin/orion-sh\n');
+ W('/etc/fstab','# <file system> <mount> <type> <options>\n/dev/vda1 / orionfs defaults 0 1\n/dev/vda2 /boot orionfs defaults 0 2\n');
+ W('/etc/orion.conf','lang='+S.lang+'\ntheme=dark\nvendor=DATUM\n');
+ W('/boot/vmlinuz-orion','(placeholder, ORION web runtime has no real kernel image)\n');W('/boot/initramfs-orion.img','(placeholder)\n');W('/boot/orion-boot.cfg','default=orion\ntimeout=2\nentry orion { kernel /boot/vmlinuz-orion }\n');
+ for(const c of ['ls','cd','cat','echo','mkdir','rm','mv','cp','touch','grep','find','tree','ps','kill','free','df','uname','date','uptime','whoami','hostname','neofetch','clear','history','open','theme','lang','wallpaper','calc','reboot','poweroff','help','head','wc','pwd','apps'])W('/usr/bin/'+c,'#!orion-builtin '+c+'\n');
+ for(const a of APPS)W('/usr/share/applications/'+a+'.desktop','[Desktop Entry]\nName='+a+'\nExec=orion-app '+a+'\nType=Application\n');
+ for(let i=0;i<4;i++)W('/usr/share/wallpapers/wallpaper-'+(i+1)+'.txt','wallpaper '+(i+1)+'\n');
+ W('/usr/lib/orion/README','ORION system libraries (symbolic).\n');
+ for(let i=1;i<=24;i++)W('/usr/lib/orion/liborion-'+['core','ui','gfx','fs','net','audio','input','crypto','text','shell','theme','i18n','wm','ipc','log','sched','mem','pkg','boot','power','dev','sec','api','sdk'][i-1]+'.so','(symbolic) '+i+'\n');
+ for(let i=1;i<=12;i++)W('/usr/share/fonts/orion-sans-'+i+'.ttf','(symbolic font)\n');
+ W('/usr/share/locale/en.lang','English\n');W('/usr/share/locale/ar.lang','Arabic, right to left\n');
+ W('/opt/datum/README.txt','ORION is a product of DATUM Technology Group.\n');
+ W('/proc/cpuinfo','',{gen:'cpuinfo'});W('/proc/meminfo','',{gen:'meminfo'});W('/proc/uptime','',{gen:'uptime'});W('/proc/version','',{gen:'version'});
+ const H='/home/'+u.name;
+ W(H+'/Documents/welcome.txt','Welcome to ORION, '+u.full+'.\n\nThis is a real file in your ORION home folder. Open it from Files, edit it, and the change is kept after a reload.\n\nTry the Terminal: type help.\n');
+ W(H+'/Notes/First note.txt','Notes are stored as files in ~/Notes.\n');
+ W(H+'/Pictures/orion-nebula.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><radialGradient id="a" cx=".3" cy=".3"><stop offset="0" stop-color="#7c8cff"/><stop offset="1" stop-color="#080b17"/></radialGradient></defs><rect width="320" height="200" fill="url(#a)"/><circle cx="110" cy="100" r="3" fill="#fff"/><circle cx="130" cy="104" r="3" fill="#fff"/><circle cx="150" cy="108" r="3" fill="#fff"/></svg>');
+ W(H+'/Pictures/aurora.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#06100f"/><ellipse cx="220" cy="40" rx="140" ry="70" fill="#0f7a68" opacity=".7"/><ellipse cx="60" cy="170" rx="120" ry="60" fill="#1d4f9c" opacity=".7"/></svg>');
+ W(H+'/Music/readme.txt','Audio playback is not part of this build yet.\n');
+ return ops}
+function applyOp(root,o){if(o[1]===null)mkdirp(o[0],root);else writeFile(o[0],o[1],root,o[2])}
+/* ---------- boot ---------- */
+let bootToken=0;
+async function boot(){
+ const my=++bootToken;show('boot');const el=$('#boot');bootAt=Date.now();
+ el.innerHTML='<div class="bios"><pre id="bl"></pre></div><div class="splash" id="sp"><div style="width:84px;height:84px">'+LOGO+'</div><div class="wordmark">ORION</div><div class="pbar"><i id="pb"></i></div><div class="bydatum">by DATUM</div></div><div class="skip">'+esc(t('tap_skip'))+'</div>';
+ let skip=false;const sk=()=>{skip=true};el.addEventListener('pointerdown',sk,{once:true});
+ const bl=$('#bl');const line=s=>{bl.innerHTML+=s+'\n'};
+ const w=ms=>skip?0:sleep(D(ms));
+ line(esc(t('bios_1')));await w(350);line(esc(t('bios_2')));await w(400);
+ line('cpu: '+(navigator.hardwareConcurrency||'?')+' cores   mem: '+(navigator.deviceMemory?navigator.deviceMemory+' GB':'n/a')+'   disk: '+(S.installed?'vda ('+S.disk.name+')':'live'));await w(350);
+ const msgs=S.installed?['[ <span class=ok>OK</span> ] Mounted / (orionfs)','[ <span class=ok>OK</span> ] Loaded kernel modules','[ <span class=ok>OK</span> ] Started window manager','[ <span class=ok>OK</span> ] Started session services','[ <span class=ok>OK</span> ] Reached target graphical']:['[ <span class=ok>OK</span> ] Mounted live image','[ <span class=ok>OK</span> ] Loaded kernel modules','[ <span class=ok>OK</span> ] Started installer service'];
+ for(const m of msgs){if(my!==bootToken)return;line(m);await w(220)}
+ line(esc(S.installed?t('boot_sys'):t('boot_live')));await w(300);
+ if(my!==bootToken)return;
+ $('#sp').classList.add('on');const pb=$('#pb');let p=0;
+ while(p<100){if(my!==bootToken)return;p+=skip?100:(8+Math.random()*14);if(p>100)p=100;pb.style.width=p+'%';await sleep(skip?0:D(120))}
+ await sleep(D(350));if(my!==bootToken)return;
+ if(S.installed){S.boots++;save(true);login()}else installer(true)}
+/* ---------- installer ---------- */
+let inst=null;
+function newInst(){return {step:0,lang:S.lang,disk:0,mode:'erase',size:0,name:'',uname:'',unameEdited:false,host:'orion-pc',pass:'',pass2:'',err:{},running:false,cancelled:false}}
+async function diskInfo(){let q=0,u=0;try{const e=await navigator.storage.estimate();q=e.quota||0;u=e.usage||0}catch(e){}return q?{q,u}:{q:0,u:0}}
+async function installer(fresh){
+ if(fresh||!inst)inst=newInst();show('installer');
+ if(inst.size===0){inst.size=32}
+ inst.real=await diskInfo();renderInst()}
+const STEPS=['ins_welcome','ins_disk','ins_user','ins_review','ins_install','ins_done'];
+const DISKS=()=>[{id:0,name:t('d_disk1'),total:64},{id:1,name:t('d_disk2'),total:Math.max(8,Math.round((inst.real.q||0)/1073741824))||16}];
+function renderInst(){
+ const el=$('#installer');const st=inst.step;
+ const side='<div class="iside"><div class="brand"><div style="width:34px;height:34px">'+LOGO+'</div><b>ORION</b></div><div class="steps">'+STEPS.map((k,i)=>'<div class="istep '+(i===st?'on':i<st?'done':'')+'"><i>'+(i<st?'✓':i+1)+'</i><span>'+esc(t(k))+'</span></div>').join('')+'</div></div>';
+ el.innerHTML='<div class="wall w0" style="position:absolute"></div><div class="inst"><div class="icard glass">'+side+'<div class="imain"><div class="ibody" id="ib"></div><div class="ifoot" id="if"></div></div></div></div>';
+ el.firstChild.replaceWith(wallEl(S.settings.wall||0));
+ const ib=$('#ib'),ft=$('#if');const bk=st>0&&st<4,canc=st<5;
+ const foot=(nextLab,nextOk=true)=>{ft.innerHTML='<button class="btn" id="bBack" '+(bk?'':'style="visibility:hidden"')+'>'+esc(t('back'))+'</button><span class="sp"></span>'+(canc?'<button class="btn" id="bCancel">'+esc(t('cancel'))+'</button>':'')+'<button class="btn pri" id="bNext" '+(nextOk?'':'disabled')+'>'+esc(nextLab)+'</button>';
+  $('#bBack').onclick=()=>{inst.step--;renderInst()};const c=$('#bCancel');if(c)c.onclick=cancelInst;$('#bNext').onclick=nextInst};
+ if(st===0){
+  ib.innerHTML='<h2>'+esc(t('w_title'))+'</h2><p class="sub">'+esc(t('w_sub'))+'</p>'+['en','ar'].map(l=>'<button class="opt '+(inst.lang===l?'on':'')+'" data-l="'+l+'"><span class="rd"></span><span style="font-size:1.1em">'+esc(L[l].lang_name)+'</span></button>').join('');
+  ib.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{S.lang=inst.lang=b.dataset.l;save();applyLang();renderInst()});foot(t('next'))}
+ else if(st===1){
+  const ds=DISKS(),d=ds[inst.disk];if(inst.size>d.total)inst.size=Math.max(8,d.total);
+  ib.innerHTML='<h2>'+esc(t('d_title'))+'</h2><p class="sub">'+esc(t('d_sub'))+'</p>'+ds.map(x=>'<button class="opt '+(inst.disk===x.id?'on':'')+'" data-d="'+x.id+'"><span class="rd"></span><span>'+esc(x.name)+'<small>'+x.total+' GB</small></span></button>').join('')+
+  '<div style="margin-top:14px">'+['erase','keep'].map(m=>'<button class="opt '+(inst.mode===m?'on':'')+'" data-m="'+m+'"><span class="rd"></span><span>'+esc(t(m==='erase'?'d_erase':'d_keep'))+'<small>'+esc(t(m==='erase'?'d_erase_s':'d_keep_s'))+'</small></span></button>').join('')+'</div>'+
+  '<label class="lbl">'+esc(t('d_size'))+': <b id="szv">'+inst.size+' GB</b></label><input type="range" id="sz" min="8" max="'+d.total+'" value="'+inst.size+'" style="width:100%;accent-color:var(--ac)"><div class="partbar" id="pbar"></div>';
+  const bar=()=>{const p=Math.round(inst.size/d.total*100);$('#pbar').innerHTML='<i style="width:'+p+'%;background:var(--ac)">'+esc(t('d_sys'))+'</i><i style="width:'+(100-p)+'%;background:rgba(255,255,255,.12)">'+(p<100?esc(inst.mode==='keep'?t('d_data'):t('d_free')):'')+'</i>'};bar();
+  $('#sz').oninput=e=>{inst.size=+e.target.value;$('#szv').textContent=inst.size+' GB';bar()};
+  ib.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{inst.disk=+b.dataset.d;renderInst()});ib.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{inst.mode=b.dataset.m;renderInst()});foot(t('next'))}
+ else if(st===2){
+  ib.innerHTML='<h2>'+esc(t('u_title'))+'</h2><p class="sub">'+esc(t('u_sub'))+'</p>'+
+  '<label class="lbl">'+esc(t('u_name'))+'</label><input class="inp" id="un" autocomplete="off" value="'+esc(inst.name)+'"><div class="err" id="e1">'+esc(inst.err.name||'')+'</div>'+
+  '<label class="lbl">'+esc(t('u_uname'))+'</label><input class="inp" id="uu" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" value="'+esc(inst.uname)+'"><div class="err" id="e2">'+esc(inst.err.uname||'')+'</div>'+
+  '<label class="lbl">'+esc(t('u_host'))+'</label><input class="inp" id="uh" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" value="'+esc(inst.host)+'"><div class="err" id="e3">'+esc(inst.err.host||'')+'</div>'+
+  '<label class="lbl">'+esc(t('u_pass'))+'</label><input class="inp" id="up" type="password" autocomplete="new-password" value="'+esc(inst.pass)+'">'+
+  '<label class="lbl">'+esc(t('u_pass2'))+'</label><input class="inp" id="up2" type="password" autocomplete="new-password" value="'+esc(inst.pass2)+'"><div class="err" id="e4">'+esc(inst.err.pass||'')+'</div>';
+  $('#un').oninput=e=>{inst.name=e.target.value;if(!inst.unameEdited){inst.uname=e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'').replace(/^[^a-z]+/,'').slice(0,24);$('#uu').value=inst.uname}};
+  $('#uu').oninput=e=>{inst.unameEdited=true;inst.uname=e.target.value};$('#uh').oninput=e=>inst.host=e.target.value;$('#up').oninput=e=>inst.pass=e.target.value;$('#up2').oninput=e=>inst.pass2=e.target.value;
+  foot(t('next'))}
+ else if(st===3){
+  const d=DISKS()[inst.disk];
+  ib.innerHTML='<h2>'+esc(t('r_title'))+'</h2><p class="sub">'+esc(t('r_sub'))+'</p>'+[[t('r_lang'),L[inst.lang].lang_name],[t('r_disk'),d.name+' · '+inst.size+' GB'],[t('r_mode'),t(inst.mode==='erase'?'d_erase':'d_keep')],[t('r_user'),inst.name+' ('+inst.uname+')'],[t('r_host'),inst.host],[t('r_pass'),inst.pass?t('r_pass_y'):t('r_pass_n')]].map(r=>'<div class="sumrow"><span>'+esc(r[0])+'</span><span dir="auto">'+esc(r[1])+'</span></div>').join('');
+  foot(t('install'))}
+ else if(st===4){
+  ib.innerHTML='<h2>'+esc(t('i_title'))+'</h2><p class="sub">'+esc(t('i_sub'))+'</p><div class="bigbar"><i id="ip"></i></div><div style="display:flex;justify-content:space-between;font-size:.85em;color:var(--tx2);margin-top:6px"><span id="ipt">0%</span><span id="ips"></span></div><div class="logline" id="ilog"></div><ul class="istate" id="isl">'+[1,2,3,4,5,6,7,8].map(i=>'<li id="is'+i+'"><span class="mk"></span>'+esc(t('s'+i))+'</li>').join('')+'</ul>';
+  ft.innerHTML='<button class="btn" id="bBack" disabled style="visibility:hidden">'+esc(t('back'))+'</button><span class="sp"></span><button class="btn" id="bCancel">'+esc(t('cancel'))+'</button>';$('#bCancel').onclick=cancelInst;
+  runInstall()}
+ else{
+  ib.innerHTML='<div style="text-align:center;padding-top:30px"><div style="width:84px;height:84px;margin:0 auto 16px">'+LOGO+'</div><h2>'+esc(t('f_title'))+'</h2><p class="sub">'+esc(t('f_sub'))+'</p></div>';
+  ft.innerHTML='<span class="sp"></span><button class="btn pri" id="bNext">'+esc(t('f_rs'))+'</button>';$('#bNext').onclick=()=>{inst=null;boot()}}
+}
+function nextInst(){
+ if(inst.step===2){const e={};const n=inst.name.trim();if(!n)e.name=t('u_e_name');if(!/^[a-z][a-z0-9_-]{1,23}$/.test(inst.uname))e.uname=t('u_e_uname');if(!/^[A-Za-z0-9-]{2,24}$/.test(inst.host))e.host=t('u_e_host');if(inst.pass!==inst.pass2)e.pass=t('u_e_pass');inst.err=e;if(Object.keys(e).length){renderInst();return}inst.name=n}
+ inst.step++;renderInst()}
+async function cancelInst(){
+ const running=inst.step===4&&inst.running;
+ const ok=await modal({title:t('q_title'),body:running?t('q_body2'):t('q_body'),ok:t('q_yes'),cancel:t('q_no'),danger:true});if(!ok)return;
+ if(running){inst.cancelled=true;await sleep(D(150));inst.running=false}
+ const l=inst.lang;inst=newInst();inst.lang=l;inst.real=await diskInfo();renderInst();toast(t('cancelled'))}
+async function hashPw(p){if(!p)return '';try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('orion:'+p));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
+async function runInstall(){
+ inst.running=true;inst.cancelled=false;const myI=inst;
+ const root=dir();const log=[];const setLog=s=>{const e=$('#ilog');if(e)e.textContent=s;log.push(new Date().toISOString().slice(11,19)+' '+s)};
+ const pr=(f,sub)=>{if(myI.cancelled||inst!==myI)return;const p=Math.round(f*100);const a=$('#ip'),b=$('#ipt'),c=$('#ips');if(a){a.style.width=p+'%';b.textContent=p+'%';c.textContent=sub||''}};
+ const mark=(i,s)=>{const e=$('#is'+i);if(e){e.className=s;const m=$('.mk',e);m.textContent=s==='done'?'✓':''}};
+ const alive=()=>!myI.cancelled&&inst===myI;
+ const u={name:inst.uname,full:inst.name,pass:inst.pass};const ops=baseOps(u,inst.host);
+ const dsk=DISKS()[inst.disk];
+ const plan=[
+  [1,['probe /dev/vda','read partition table','wipe signatures'],700],
+  [2,['create gpt label','create /boot (512 MB)','create / ('+inst.size+' GB)'],700],
+  [3,['mkfs.orionfs /dev/vda2','mkfs.orionfs /dev/vda1','verify superblock'],800],
+  [4,ops,0],
+  [5,APPS.map(a=>'register app '+a),1400],
+  [6,['useradd '+u.name,'set password hash','create home directory'],600],
+  [7,['write /etc/orion.conf','compile locale '+inst.lang],500],
+  [8,['install boot loader to /dev/vda','write /boot/orion-boot.cfg','sync'],700]];
+ const total=plan.reduce((a,s)=>a+s[1].length,0);let done=0;
+ for(const [i,items,ms] of plan){
+  if(!alive())return;mark(i,'on');const each=i===4?Math.max(0,(FAST?0:5200)/items.length):ms/items.length;
+  for(const it of items){if(!alive())return;
+   if(i===4){applyOp(root,it);setLog('copy '+it[0])}else setLog(it);
+   done++;pr(done/total,t('s'+i));await sleep(D(each))}
+  mark(i,'done')}
+ if(!alive())return;
+ const ph=await hashPw(u.pass);if(!alive())return;
+ setLog('installation complete');writeFile('/var/log/install.log',log.join('\n')+'\n',root);
+ await sleep(D(500));if(!alive())return;
+ S.fs=root;S.installed=true;S.installedAt=Date.now();S.user={name:u.name,full:u.full,ph};S.disk={name:dsk.name,total:dsk.total,size:inst.size,mode:inst.mode,host:inst.host};S.boots=0;S.lang=inst.lang;
+ save(true);inst.running=false;inst.step=5;renderInst()}
+/* ---------- login / power ---------- */
+let loggedIn=false;
+function login(){
+ loggedIn=false;if(typeof deskBuilt!=='undefined'&&deskBuilt)closeLauncher();show('login');const el=$('#login');el.innerHTML='';el.appendChild(wallEl(S.settings.wall));
+ const c=document.createElement('div');c.className='lcard glass';c.style.position='relative';
+ const has=!!S.user.ph;
+ c.innerHTML='<div class="avatar">'+esc((S.user.full||'?').trim().charAt(0).toUpperCase())+'</div><h3 style="margin:0 0 4px" dir="auto">'+esc(S.user.full)+'</h3><div style="color:var(--tx2);font-size:.85em;margin-bottom:14px">'+esc(t('lg_title'))+'</div>'+(has?'<input class="inp" id="lp" type="password" placeholder="'+esc(t('lg_pass'))+'" autocomplete="current-password"><div class="err" id="le"></div>':'<div style="color:var(--tx2);font-size:.82em;margin-bottom:8px">'+esc(t('lg_hint'))+'</div>')+'<button class="btn pri" id="lb" style="width:100%">'+esc(t('lg_in'))+'</button>';
+ const clk=document.createElement('div');clk.className='widget';clk.style.cssText='position:relative;inset:auto;top:auto;text-align:center;margin-bottom:6px';clk.innerHTML='<div class="big" id="lc"></div><div class="dt" id="ld"></div>';
+ el.style.flexDirection='column';el.appendChild(clk);el.appendChild(c);
+ const tick=()=>{const d=new Date();const a=$('#lc');if(!a)return;a.textContent=d.toLocaleTimeString(S.lang==='ar'?'ar-EG-u-nu-latn':'en-GB',{hour:'2-digit',minute:'2-digit'});$('#ld').textContent=d.toLocaleDateString(S.lang==='ar'?'ar-EG-u-nu-latn':'en-GB',{weekday:'long',day:'numeric',month:'long'})};tick();
+ const go=async()=>{if(has){const h=await hashPw($('#lp').value);if(h!==S.user.ph){$('#le').textContent=t('lg_bad');return}}loggedIn=true;if(deskBuilt)show('desktop');else desktop()};
+ $('#lb').onclick=go;const lp=$('#lp');if(lp){lp.onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>lp.focus(),50)}}
+function powerOff(){loggedIn=false;stopDesktop();show('off');$('#off').innerHTML='<div style="width:64px;height:64px;opacity:.5">'+LOGO+'</div><button class="btn" id="pon">'+esc(t('power_on'))+'</button>';$('#pon').onclick=()=>{bootToken++;boot()}}
+function reboot(){stopDesktop();bootToken++;boot()}
+/* ---------- desktop / window manager ---------- */
+let WINS=[],zTop=10,pidN=100,dTimers=[],lagHist=[],lagStop=false;
+const APPDEF={
+ files:{k:'a_files',w:560,h:440,r:renderFiles},term:{k:'a_term',w:600,h:420,r:renderTerm},notes:{k:'a_notes',w:620,h:440,r:renderNotes,notes:true},
+ edit:{k:'a_edit',w:560,h:440,r:renderNotes},set:{k:'a_set',w:520,h:520,r:renderSettings,single:true},mon:{k:'a_mon',w:520,h:540,r:renderMon,single:true},
+ calc:{k:'a_calc',w:300,h:430,r:renderCalc,single:true},about:{k:'a_about',w:380,h:380,r:renderAbout,single:true}};
+const PIN=['files','term','notes','set','mon'];
+const dsk=()=>$('#desktop');
+const areaTop=()=>(dsk().querySelector('.topbar')||{offsetHeight:36}).offsetHeight;
+const areaBot=()=>dsk().clientHeight-(dsk().querySelector('.dock')?dsk().clientHeight-dsk().querySelector('.dock').offsetTop+0:72)-2;
+let deskBuilt=false;
+function desktop(){
+ deskBuilt=true;show('desktop');const el=dsk();el.innerHTML='';WINS=[];
+ const wall=wallEl(S.settings.wall);wall.id='wall';el.appendChild(wall);
+ el.insertAdjacentHTML('beforeend','<div class="widget"><div class="big" id="wc"></div><div class="dt" id="wd"></div></div><div id="wins"></div><div class="topbar" id="tbar"></div><div class="dock glass" id="dock"></div>');
+ buildChrome();startLag();
+ dTimers.push(setInterval(tickClock,10000));tickClock();
+ toast((isAr()?'أهلًا، ':'Welcome, ')+S.user.full);
+ window.addEventListener('resize',fitAll)}
+function stopDesktop(){deskBuilt=false;dTimers.forEach(clearInterval);dTimers=[];lagStop=true;for(const w of WINS.slice())closeWin(w,true);WINS=[];window.removeEventListener('resize',fitAll)}
+function startLag(){lagStop=false;lagHist=[];let exp=performance.now()+250;const f=()=>{if(lagStop)return;const n=performance.now();lagHist.push(Math.max(0,n-exp));if(lagHist.length>90)lagHist.shift();exp=n+250;setTimeout(f,250)};setTimeout(f,250)}
+function tickClock(){const d=new Date();const loc=isAr()?'ar-EG-u-nu-latn':'en-GB';const a=$('#tclk'),b=$('#wc'),c=$('#wd');
+ if(a)a.textContent=d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});if(b)b.textContent=d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});if(c)c.textContent=d.toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long'})}
+let battTxt='';
+function buildChrome(){
+ const tb=$('#tbar');
+ tb.innerHTML='<div class="l"><button class="tbtn" id="tl" aria-label="'+esc(t('launcher'))+'"><span style="width:20px;height:20px;display:block">'+LOGO+'</span></button><span class="ttl" id="tt"></span></div><div class="r"><span class="tbtn" style="padding:4px" title="network" id="tnet">'+svg('wifi',16)+'</span><span class="tbtn" id="tbat" style="padding:4px"></span><button class="tbtn" id="tlang">'+(isAr()?'EN':'ع')+'</button><span class="clock tbtn" id="tclk"></span><button class="tbtn" id="tpow" aria-label="'+esc(t('pw_title'))+'">'+svg('power',16)+'</button></div>';
+ $('#tl').onclick=toggleLauncher;
+ $('#tlang').onclick=()=>{S.lang=isAr()?'en':'ar';save();applyLang();relangAll();toast(t('lang_toast'))};
+ $('#tpow').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();menu(isAr()?r.left:r.right-170,r.bottom+6,[[t('lock'),()=>login()],[t('restart'),reboot],[t('shutdown'),powerOff]])};
+ netUpdate();battUpdate();tickClock();updTitle();buildDock()}
+function netUpdate(){const e=$('#tnet');if(e)e.style.opacity=navigator.onLine?1:.35}
+addEventListener('online',netUpdate);addEventListener('offline',netUpdate);
+async function battUpdate(){try{const b=await navigator.getBattery();const f=()=>{const e=$('#tbat');if(e)e.innerHTML=svg('batt',16)+'<span>'+Math.round(b.level*100)+'%</span>';battTxt=Math.round(b.level*100)+'%'+(b.charging?' ('+t('m_charging')+')':'')};f();b.onlevelchange=f;b.onchargingchange=f}catch(e){}}
+function buildDock(){
+ const d=$('#dock');if(!d)return;const run=[...new Set(WINS.map(w=>w.app))];const ids=[...PIN,...run.filter(x=>!PIN.includes(x))];
+ d.innerHTML='<button class="dk" id="dkl" aria-label="'+esc(t('launcher'))+'" style="background:rgba(124,140,255,.25)"><span style="width:26px;height:26px;color:var(--tx)">'+svg('launch',24,1.4)+'</span></button><span class="dk sep"></span>'+ids.map(id=>{const ws=WINS.filter(w=>w.app===id);return '<button class="dk '+(ws.length?'run':'')+(ws.length&&ws.every(w=>w.min)?' min':'')+'" data-a="'+id+'" aria-label="'+esc(t(APPDEF[id].k))+'">'+appIcon(id)+'</button>'}).join('');
+ $('#dkl').onclick=toggleLauncher;
+ d.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=b.dataset.a;const ws=WINS.filter(w=>w.app===id);closeLauncher();if(!ws.length)return openApp(id);const w=ws[ws.length-1];if(w.min)restore(w);else if(w===focused&&ws.length===1)minimize(w);else focus(w)})}
+function updTitle(){const e=$('#tt');if(e)e.textContent=focused&&!focused.min?focused.title():''}
+function relangAll(){
+ buildChrome();for(const w of WINS){w.el.querySelector('.tt').textContent=w.title();w.render()}
+ if($('#launcher'))buildLauncher()}
+/* launcher */
+function toggleLauncher(){if($('#launcher'))closeLauncher();else openLauncher()}
+function closeLauncher(){const l=$('#launcher');if(l)l.remove()}
+function openLauncher(){const l=document.createElement('div');l.id='launcher';dsk().appendChild(l);buildLauncher();l.onpointerdown=e=>{if(e.target===l)closeLauncher()}}
+function buildLauncher(){const l=$('#launcher');l.innerHTML='<input class="inp sb" id="lsb" placeholder="'+esc(t('search'))+'" autocomplete="off"><div class="lgrid" id="lgrid"></div><div class="lpow"><button class="btn sm" data-p="lock">'+esc(t('lock'))+'</button><button class="btn sm" data-p="rs">'+esc(t('restart'))+'</button><button class="btn sm" data-p="off">'+esc(t('shutdown'))+'</button></div>';
+ const draw=q=>{$('#lgrid').innerHTML=['files','term','notes','edit','set','mon','calc','about'].filter(id=>t(APPDEF[id].k).toLowerCase().includes(q.toLowerCase())).map(id=>'<button class="lapp" data-a="'+id+'">'+appIcon(id)+'<span>'+esc(t(APPDEF[id].k))+'</span></button>').join('');
+  l.querySelectorAll('.lapp').forEach(b=>b.onclick=()=>{closeLauncher();openApp(b.dataset.a)})};draw('');
+ $('#lsb').oninput=e=>draw(e.target.value);$('#lsb').onkeydown=e=>{if(e.key==='Escape')closeLauncher();if(e.key==='Enter'){const f=$('.lapp',l);if(f)f.click()}};
+ l.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=b.dataset.p;closeLauncher();if(p==='lock')login();else if(p==='rs')reboot();else powerOff()})}
+/* windows */
+let focused=null;
+function bounds(){const dd=dsk();return {W:dd.clientWidth,H:dd.clientHeight,top:areaTop()+4,bot:dd.clientHeight-78}}
+function openApp(id,opts){
+ const def=APPDEF[id];if(!def)return;
+ if(def.single){const ex=WINS.find(w=>w.app===id);if(ex){if(ex.min)restore(ex);else focus(ex);return ex}}
+ const B=bounds();const phone=B.W<700;const n=WINS.length;
+ let w=phone?Math.min(B.W-12,520):Math.min(def.w,B.W-60),h=phone?B.bot-B.top-4:Math.min(def.h,B.bot-B.top-20);
+ if(!phone&&id==='calc')w=Math.min(def.w,B.W-40);
+ if(phone&&(id==='calc'||id==='about')){h=Math.min(h,id==='calc'?440:400)}
+ let x=phone?(B.W-w)/2:Math.max(8,(B.W-w)/2-100+(n%6)*28),y=phone?B.top+2+(n%4)*8*(h<B.bot-B.top-40?2:0):B.top+10+(n%6)*28;
+ if(y+h>B.bot+20)y=Math.max(B.top,B.bot-h);
+ const win={id:++pidN,app:id,opts:opts||{},st:{},x,y,w,h,min:false,max:false,born:Date.now(),clean:[],
+  title(){const o=this.opts;return id==='edit'&&this.st.path?this.st.path.split('/').pop():t(def.k)},render(){def.r(this)}};
+ const el=document.createElement('div');el.className='win';el.innerHTML='<div class="tb"><div class="dots"><button class="dot c" aria-label="close"></button><button class="dot m" aria-label="minimise"></button><button class="dot x" aria-label="maximise"></button></div><div class="tt"></div></div><div class="wb"></div><div class="rz r"></div><div class="rz l"></div><div class="rz b"></div><div class="rz br"></div><div class="rz bl"></div>';
+ win.el=el;win.body=$('.wb',el);$('.tt',el).textContent=win.title();$('#wins').appendChild(el);WINS.push(win);place(win);
+ $('.dot.c',el).onclick=e=>{e.stopPropagation();closeWin(win)};$('.dot.m',el).onclick=e=>{e.stopPropagation();minimize(win)};$('.dot.x',el).onclick=e=>{e.stopPropagation();toggleMax(win)};
+ el.addEventListener('pointerdown',()=>{if(focused!==win)focus(win)},true);
+ dragInit(win);resizeInit(win);pinchInit(win);
+ $('.tb',el).addEventListener('dblclick',()=>toggleMax(win));
+ win.render();focus(win);buildDock();return win}
+function place(w){const s=w.el.style;s.left=w.x+'px';s.top=w.y+'px';s.width=w.w+'px';s.height=w.h+'px';s.zIndex=w.z||10}
+function focus(w){zTop++;w.z=zTop;WINS.forEach(o=>o.el.classList.toggle('focus',o===w));w.el.style.zIndex=zTop;focused=w;if(w.min){}updTitle();buildDockRun()}
+function buildDockRun(){buildDock()}
+function minimize(w){w.min=true;w.el.classList.add('mini');if(focused===w){const o=[...WINS].filter(x=>!x.min).sort((a,b)=>b.z-a.z)[0];focused=o||null;if(o)focus(o)}updTitle();buildDock()}
+function restore(w){w.min=false;w.el.classList.remove('mini');focus(w);buildDock()}
+function toggleMax(w){const B=bounds();w.el.classList.add('anim');
+ if(w.max){Object.assign(w,w.prev);w.max=false;w.el.classList.remove('maxd')}else{w.prev={x:w.x,y:w.y,w:w.w,h:w.h};w.x=0;w.y=B.top-4;w.w=B.W;w.h=B.bot-B.top+4;w.max=true;w.el.classList.add('maxd')}
+ place(w);setTimeout(()=>w.el.classList.remove('anim'),220)}
+function closeWin(w,silent){if(w.onClose)try{w.onClose()}catch(e){}w.clean.forEach(f=>{try{f()}catch(e){}});w.el.remove();WINS=WINS.filter(o=>o!==w);if(focused===w){focused=null;const o=[...WINS].filter(x=>!x.min).sort((a,b)=>b.z-a.z)[0];if(o&&!silent)focus(o)}if(!silent){updTitle();buildDock()}}
+function fitAll(){const B=bounds();for(const w of WINS){if(w.max){w.x=0;w.y=B.top-4;w.w=B.W;w.h=B.bot-B.top+4}else{w.w=Math.min(w.w,B.W);w.h=Math.min(w.h,Math.max(140,B.bot-B.top));w.x=Math.max(-w.w+80,Math.min(w.x,B.W-80));w.y=Math.max(B.top-4,Math.min(w.y,B.bot-30))}place(w)}}
+function dragInit(w){const tb=$('.tb',w.el);let s=null;
+ tb.addEventListener('pointerdown',e=>{if(e.target.closest('.dot'))return;if(e.pointerType==='touch'&&pinching)return;s={px:e.clientX,py:e.clientY,x:w.x,y:w.y};tb.setPointerCapture(e.pointerId);tb.style.cursor='grabbing'});
+ tb.addEventListener('pointermove',e=>{if(!s||pinching)return;const B=bounds();if(w.max){const rx=(e.clientX)/B.W;Object.assign(w,w.prev);w.max=false;w.el.classList.remove('maxd');w.x=e.clientX-w.w*rx;s={px:e.clientX,py:e.clientY,x:w.x,y:w.y}}
+  w.x=Math.max(-w.w+90,Math.min(B.W-90,s.x+e.clientX-s.px));w.y=Math.max(B.top-4,Math.min(Math.max(B.top-4,w.h<=B.bot-B.top+30?B.bot-w.h:B.bot-24),s.y+e.clientY-s.py));place(w)});
+ const up=()=>{s=null;tb.style.cursor=''};tb.addEventListener('pointerup',up);tb.addEventListener('pointercancel',up)}
+function resizeInit(w){w.el.querySelectorAll('.rz').forEach(h=>{let s=null;const k=h.className.replace('rz ','');
+ h.addEventListener('pointerdown',e=>{e.stopPropagation();s={px:e.clientX,py:e.clientY,x:w.x,y:w.y,w:w.w,h:w.h};h.setPointerCapture(e.pointerId);if(w.max){w.max=false;w.el.classList.remove('maxd')}focus(w)});
+ h.addEventListener('pointermove',e=>{if(!s)return;const B=bounds();const dx=e.clientX-s.px,dy=e.clientY-s.py;const mw=Math.min(220,B.W-10),mh=150;
+  if(k.includes('r')&&k!=='br'||k==='br'){w.w=Math.max(mw,Math.min(B.W-s.x+40,s.w+dx))}
+  if(k==='l'||k==='bl'){const nw=Math.max(mw,s.w-dx);w.x=s.x+(s.w-nw);w.w=nw}
+  if(k==='b'||k==='br'||k==='bl'){w.h=Math.max(mh,Math.min(B.bot+30-s.y,s.h+dy))}
+  place(w)});
+ const up=()=>{s=null};h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)})}
+let pinching=false;
+function pinchInit(w){let s=null;const el=w.el;
+ el.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;const a=e.touches[0],b=e.touches[1];s={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),w:w.w,h:w.h,cx:w.x+w.w/2,cy:w.y+w.h/2};if(w.max){w.max=false;w.el.classList.remove('maxd')}focus(w)}},{passive:true});
+ el.addEventListener('touchmove',e=>{if(!s||e.touches.length<2)return;e.preventDefault();const a=e.touches[0],b=e.touches[1];const k=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/s.d;const B=bounds();
+  w.w=Math.max(Math.min(220,B.W-10),Math.min(B.W,s.w*k));w.h=Math.max(150,Math.min(B.bot-B.top+30,s.h*k));w.x=Math.max(-w.w+90,Math.min(B.W-90,s.cx-w.w/2));w.y=Math.max(B.top-4,Math.min(B.bot-24,s.cy-w.h/2));place(w)},{passive:false});
+ const end=e=>{if(e.touches.length<2){s=null;setTimeout(()=>pinching=false,60)}};el.addEventListener('touchend',end);el.addEventListener('touchcancel',end)}
+/* ---------- Files ---------- */
+const home=()=>'/home/'+S.user.name;
+function isImg(n,name){return /\.(svg|png|jpe?g|gif|webp)$/i.test(name)}
+function imgSrc(n,name){if((n.d||'').startsWith('data:'))return n.d;return 'data:image/svg+xml;utf8,'+encodeURIComponent(n.d||'')}
+function renderFiles(w){
+ const st=w.st;if(!st.path)st.path=w.opts.path||home();const b=w.body;
+ let nd=node(st.path);if(!nd||nd.t!=='d'){st.path=home();nd=node(st.path)}
+ if(st.preview){const n=node(st.preview);b.innerHTML='<div class="fm"><div class="apphdr"><button class="btn sm" id="pvb">'+esc(t('back'))+'</button><span class="path">'+esc(st.preview)+'</span></div><div style="flex:1;display:grid;place-items:center;padding:12px;overflow:auto"><img style="max-width:100%;max-height:100%;border-radius:10px" src="'+esc(imgSrc(n,st.preview))+'"></div></div>';$('#pvb',b).onclick=()=>{st.preview=null;renderFiles(w)};return}
+ const names=Object.keys(nd.c).sort((a,c)=>(nd.c[a].t==='d'?0:1)-(nd.c[c].t==='d'?0:1)||a.localeCompare(c));
+ b.innerHTML='<div class="fm"><div class="apphdr"><button class="btn sm" id="fu" aria-label="'+esc(t('f_up'))+'">'+svg('up',16)+'</button><button class="btn sm" id="fh" aria-label="'+esc(t('f_home'))+'">'+svg('home',16)+'</button><span class="path">'+esc(st.path)+'</span><button class="btn sm" id="fnf">'+svg('folder',16)+'+</button><button class="btn sm" id="fnt">'+svg('doc',16)+'+</button><button class="btn sm" id="fim">'+esc(t('f_import'))+'</button><input type="file" id="fin" class="hidden" multiple></div><div style="flex:1;overflow:auto" id="fl">'+(names.length?names.map(nm=>{const c=nd.c[nm];const im=c.t==='f'&&isImg(c,nm);return '<button class="frow" data-n="'+esc(nm)+'"><span class="fico" style="color:'+(c.t==='d'?'var(--ac2)':im?'var(--ok)':'var(--tx2)')+'">'+svg(c.t==='d'?'folder':im?'img':'doc',30,1.5)+'</span><span class="nm" dir="auto">'+esc(nm)+'<small>'+(c.t==='d'?Object.keys(c.c).length+' '+esc(t('f_items')):fmtB(fsize(c)))+'</small></span><span class="more" data-m="1">⋯</span></button>'}).join(''):'<div style="padding:30px;text-align:center;color:var(--tx2)">'+esc(t('f_empty'))+'</div>')+'</div></div>';
+ $('#fu',b).onclick=()=>{st.path='/'+parts(st.path).slice(0,-1).join('/');renderFiles(w)};$('#fh',b).onclick=()=>{st.path=home();renderFiles(w)};
+ const mk=async(isDir)=>{const nm=await modal({title:t(isDir?'f_newf':'f_newt'),input:true,ok:t('create')});if(!nm||!nm.trim())return;const n=nm.trim().replace(/\//g,'-');if(nd.c[n]){toast(t('f_exists'));return}nd.c[n]=isDir?dir():file('');save();renderFiles(w)};
+ $('#fnf',b).onclick=()=>mk(true);$('#fnt',b).onclick=()=>mk(false);
+ $('#fim',b).onclick=()=>$('#fin',b).click();
+ $('#fin',b).onchange=e=>{for(const f of e.target.files){if(f.size>1048576){toast(t('f_toobig'));continue}const r=new FileReader();r.onload=()=>{let nm=f.name.replace(/\//g,'-');while(nd.c[nm])nm='copy-'+nm;nd.c[nm]=file(r.result);save();renderFiles(w);toast(t('f_imported')+': '+nm)};if(f.type.startsWith('image/'))r.readAsDataURL(f);else r.readAsText(f)}};
+ b.querySelectorAll('.frow').forEach(r=>{const nm=r.dataset.n;const c=nd.c[nm];
+  const act=()=>{if(c.t==='d'){st.path=norm(nm,st.path);renderFiles(w)}else if(isImg(c,nm)){st.preview=norm(nm,st.path);renderFiles(w)}else openApp('edit',{path:norm(nm,st.path)})};
+  r.onclick=e=>{if(e.target.closest('[data-m]')){const rc=e.target.getBoundingClientRect();menu(isAr()?rc.left:rc.right-170,rc.bottom,[[t('open'),act],[t('rename'),async()=>{if(c.gen)return;const n2=await modal({title:t('rename'),input:true,val:nm,ok:t('ok')});if(!n2||n2===nm)return;const k=n2.trim().replace(/\//g,'-');if(nd.c[k]){toast(t('f_exists'));return}nd.c[k]=c;delete nd.c[nm];save();renderFiles(w)}],[t('delete'),async()=>{if(c.gen)return toast(t('f_cant')+' '+nm);const ok=await modal({title:t('delete'),body:t('f_del_q'),ok:t('delete'),danger:true});if(!ok)return;delete nd.c[nm];save();renderFiles(w)}]])}else act()}})}
+/* ---------- Notes / Editor ---------- */
+function renderNotes(w){
+ const notes=!!APPDEF[w.app].notes;const st=w.st;const b=w.body;
+ const nd0=()=>mkdirp(home()+'/Notes');
+ if(!st.path){st.path=w.opts.path||null;if(notes&&!st.path){const nd=nd0();const k=Object.keys(nd.c).filter(k=>nd.c[k].t==='f').sort()[0];st.path=k?home()+'/Notes/'+k:null}}
+ if(w.app==='edit'&&!st.path){st.path=home()+'/Documents/untitled.txt';if(!node(st.path)){writeFile(st.path,'');save()}}
+ if(st.text===undefined){const n=st.path&&node(st.path);st.text=n&&n.t==='f'?(readFile(n)||''):''}
+ const ro=st.path&&node(st.path)&&node(st.path).gen;
+ const list=notes?Object.keys(nd0().c).filter(k=>nd0().c[k].t==='f').sort():[];
+ b.innerHTML='<div class="edit '+(notes?'':'mono')+'" id="ed" style="position:relative">'+(notes?'<div class="side"><div class="apphdr"><b style="flex:1">'+esc(t('n_list'))+'</b><button class="btn sm" id="nn">'+svg('plus',14)+'</button></div>'+list.map(k=>'<button class="nrow '+(home()+'/Notes/'+k===st.path?'on':'')+'" data-k="'+esc(k)+'" dir="auto">'+esc(k.replace(/\.txt$/,''))+'</button>').join('')+'</div>':'')+
+  '<div class="main"><div class="apphdr">'+(notes?'<button class="btn sm" id="ntg">'+svg('menu',14)+'</button>':'')+'<button class="btn sm" id="nt" style="flex:1;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="auto">'+esc(st.path?st.path.split('/').pop():t('n_title'))+'</button>'+(notes?'<button class="btn sm" id="nd">'+esc(t('delete'))+'</button>':'')+'<button class="btn sm pri" id="ns">'+esc(t('save'))+'</button></div><textarea id="ta" dir="auto" '+(ro||!st.path?'readonly':'')+' spellcheck="false"></textarea><div class="st" id="nst"></div></div></div>';
+ const ta=$('#ta',b),sts=$('#nst',b),ed=$('#ed',b);ta.value=st.text;
+ const stat=k=>{sts.textContent=t(k)+' · '+ta.value.length+' '+t('n_chars')};stat('n_saved');
+ const doSave=()=>{if(!st.path||ro)return;st.text=ta.value;writeFile(st.path,ta.value);save();stat('n_saved')};
+ let tm=0;ta.oninput=()=>{st.text=ta.value;stat('n_unsaved');clearTimeout(tm);tm=setTimeout(()=>{stat('n_saving');doSave()},700)};
+ ta.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();doSave()}};
+ $('#ns',b).onclick=()=>{doSave();toast(t('saved_toast'))};
+ w.onClose=()=>{clearTimeout(tm);if(st.path&&!ro&&node(st.path)&&ta.isConnected&&node(st.path).d!==ta.value)writeFile(st.path,ta.value),save()};
+ const ro2=new ResizeObserver(()=>ed.classList.toggle('compact',b.clientWidth<480));ro2.observe(b);w.clean.push(()=>ro2.disconnect());
+ if(notes){
+  $('#ntg',b).onclick=()=>ed.classList.toggle('showside');
+  b.querySelectorAll('.nrow').forEach(r=>r.onclick=()=>{doSave();st.path=home()+'/Notes/'+r.dataset.k;st.text=undefined;w.render()});
+  $('#nn',b).onclick=()=>{doSave();const d=new Date();let nm='Note '+d.toISOString().slice(0,10)+' '+d.toTimeString().slice(0,5).replace(':','.');let k=nm+'.txt',i=2;const nd=nd0();while(nd.c[k])k=nm+' ('+i++ +').txt';writeFile(home()+'/Notes/'+k,'');save();st.path=home()+'/Notes/'+k;st.text='';w.render();setTimeout(()=>{const x=$('#ta',w.body);x&&x.focus()},50)};
+  $('#nd',b).onclick=async()=>{if(!st.path)return;const ok=await modal({title:t('delete'),body:t('n_del_q'),ok:t('delete'),danger:true});if(!ok)return;const p=node(st.path);const nd=nd0();delete nd.c[st.path.split('/').pop()];save();st.path=null;st.text=undefined;w.render()}}
+ $('#nt',b).onclick=async()=>{if(!st.path||ro)return;const old=st.path.split('/').pop();const n2=await modal({title:t('rename'),input:true,val:old,ok:t('ok')});if(!n2||n2===old)return;const k=n2.trim().replace(/\//g,'-');const dp='/'+parts(st.path).slice(0,-1).join('/');const d=node(dp);if(d.c[k]){toast(t('f_exists'));return}doSave();d.c[k]=d.c[old];delete d.c[old];st.path=dp+'/'+k;save();w.el.querySelector('.tt').textContent=w.title();w.render()}}
+/* ---------- Terminal ---------- */
+function renderTerm(w){
+ const st=w.st,b=w.body;if(!st.lines){st.lines=[{c:'pd',s:t('t_welcome')}];st.cwd=home();st.hist=[];st.hi=0}
+ const pr=()=>S.user.name+'@'+S.disk.host+':'+(st.cwd===home()?'~':st.cwd)+'$ ';
+ b.innerHTML='<div class="term"><div class="out" id="to"></div><div class="inl"><span class="pr" id="tp"></span><input id="ti" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send"></div></div>';
+ const out=$('#to',b),ti=$('#ti',b);$('#tp',b).textContent=pr();
+ out.innerHTML=st.lines.map(l=>'<div class="'+(l.c||'')+'">'+esc(l.s)+'</div>').join('');out.scrollTop=out.scrollHeight;
+ b.querySelector('.term').onclick=e=>{if(!getSelection().toString())ti.focus()};
+ const push=(s,c)=>{st.lines.push({s,c});if(st.lines.length>600)st.lines.shift();const d=document.createElement('div');if(c)d.className=c;d.textContent=s;out.appendChild(d);out.scrollTop=out.scrollHeight};
+ ti.onkeydown=e=>{
+  if(e.key==='Enter'){const v=ti.value;ti.value='';push(pr()+v,'pr');if(v.trim()){st.hist.push(v);st.hi=st.hist.length;try{const r=termRun(v,w);if(r==='__clear'){st.lines=[];out.innerHTML=''}else if(r)push(r)}catch(er){push(er.message,'e')}}$('#tp',b).textContent=pr()}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(st.hi>0)ti.value=st.hist[--st.hi]||''}
+  else if(e.key==='ArrowDown'){e.preventDefault();if(st.hi<st.hist.length)ti.value=st.hist[++st.hi]||''}
+  else if(e.key==='Tab'){e.preventDefault();const v=ti.value;const sp=v.split(' ');const last=sp[sp.length-1];const pool=sp.length===1?Object.keys(CMDS):Object.keys((node(norm(last.includes('/')?last.replace(/[^/]*$/,''):'.',st.cwd))||{c:{}}).c||{});const pre=sp.length===1||!last.includes('/')?'':last.replace(/[^/]*$/,'');const stem=last.slice(pre.length);const m=pool.filter(x=>x.startsWith(stem));if(m.length===1){sp[sp.length-1]=pre+m[0];ti.value=sp.join(' ')+(sp.length===1?' ':'')}else if(m.length>1)push(m.join('  '))}};
+ w.termFocus=()=>ti.focus();
+ if(!FAST&&innerWidth>700)ti.focus()}
+function tokenize(s){const o=[];let cur='',q=null,has=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c===q)q=null;else cur+=c}else if(c==='"'||c==="'"){q=c;has=true}else if(c===' '){if(cur||has)o.push(cur);cur='';has=false}else if(c==='>'){if(cur||has)o.push(cur);cur='';has=false;if(s[i+1]==='>'){o.push('>>');i++}else o.push('>')}else if(c==='|'){if(cur||has)o.push(cur);cur='';has=false;o.push('|')}else cur+=c}if(cur||has)o.push(cur);return o}
+function termRun(line,w){
+ const tk=tokenize(line);const segs=[[]];for(const x of tk){if(x==='|')segs.push([]);else segs[segs.length-1].push(x)}
+ let inp=null,res='',redir=null;
+ for(let i=0;i<segs.length;i++){let a=segs[i];if(!a.length)throw new Error('syntax error near |');
+  const ri=a.findIndex(x=>x==='>'||x==='>>');if(ri>=0){if(i!==segs.length-1)throw new Error('redirect only at the end');redir=[a[ri],a[ri+1]];if(!redir[1])throw new Error('syntax error: missing file');a=a.slice(0,ri)}
+  const name=a[0];if(!name)continue;const f=CMDS[name];if(!f)throw new Error(name+': '+t('t_nf'));
+  res=f(a.slice(1),inp,w)||'';if(res==='__clear')return res;inp=res}
+ if(redir){const p=norm(redir[1],w.st.cwd);const ex=node(p);if(ex&&ex.t==='d')throw new Error(redir[1]+': is a directory');const par=node('/'+parts(p).slice(0,-1).join('/'));if(!par||par.t!=='d')throw new Error(redir[1]+': no such directory');writeFile(p,(redir[0]==='>>'&&ex?ex.d:'')+res+(res.endsWith('\n')||!res?'':'\n'));save();return ''}
+ return res.replace(/\n$/,'')}
+const fmtUp=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'h ':'')+m+'m '+(s%60)+'s'};
+function need(n,msg){if(!n)throw new Error(msg);return n}
+const CMDS={
+ help:()=>'help pwd ls cd cat echo mkdir touch rm mv cp grep wc head tail find tree\nclear whoami hostname uname date uptime free df ps kill neofetch history\nopen <app|file>  apps  theme dark|light  lang en|ar  wallpaper 1-4\ncalc <expr>  reboot  poweroff\nPipes (|) and > >> work: echo hi > a.txt ; ls | grep a',
+ pwd:(a,i,w)=>w.st.cwd,
+ whoami:()=>S.user.name,hostname:()=>S.disk.host,
+ echo:a=>a.join(' '),
+ clear:()=>'__clear',
+ date:()=>new Date().toString(),
+ uptime:()=>'up '+fmtUp(upSec())+', 1 user, boots: '+S.boots,
+ uname:a=>a.includes('-a')?'ORION '+S.disk.host+' '+VER+' '+BUILD+' web '+(navigator.platform||''):'ORION',
+ free:()=>{const m=navigator.deviceMemory?navigator.deviceMemory*1024:null;const h=performance.memory;return '              total        used\nDevice(MB)  '+(m||'n/a')+'\nJS heap(MB) '+(h?Math.round(h.jsHeapSizeLimit/1048576)+'        '+Math.round(h.usedJSHeapSize/1048576):'n/a')},
+ df:()=>{const u=bytesUsed();return 'Filesystem      Size     Used  Mounted on\n/dev/vda1     '+S.disk.size+' GB   '+fmtB(u)+'  /\n(used = real bytes your ORION files take in browser storage)'},
+ ps:()=>'  PID  NAME\n    1  orion-init\n'+WINS.map(x=>String(x.id).padStart(5)+'  '+x.app).join('\n'),
+ kill:a=>{const x=WINS.find(o=>String(o.id)===a[0]);if(!x)throw new Error('kill: no such process');closeWin(x);return 'killed '+a[0]},
+ history:(a,i,w)=>w.st.hist.map((h,k)=>String(k+1).padStart(4)+'  '+h).join('\n'),
+ apps:()=>Object.keys(APPDEF).join(' '),
+ open:(a,i,w)=>{const x=a[0];if(!x)throw new Error('open: usage: open <app|file>');if(APPDEF[x]){openApp(x);return 'opened '+x}const p=norm(x,w.st.cwd);const n=need(node(p),x+': no such file');if(n.t==='d')openApp('files',{path:p});else openApp('edit',{path:p});return 'opened '+p},
+ theme:a=>{if(!['dark','light'].includes(a[0]))throw new Error('usage: theme dark|light');S.settings.theme=a[0];save();applyTheme();return 'theme: '+a[0]},
+ accent:a=>{if(!/^#[0-9a-f]{6}$/i.test(a[0]||''))throw new Error('usage: accent #rrggbb');S.settings.accent=a[0];save();applyTheme();return 'accent: '+a[0]},
+ lang:a=>{if(!['en','ar'].includes(a[0]))throw new Error('usage: lang en|ar');S.lang=a[0];save();applyLang();setTimeout(relangAll,0);return 'lang: '+a[0]},
+ wallpaper:a=>{const n=+a[0];if(!(n>=1&&n<=4))throw new Error('usage: wallpaper 1-4');setWall(n-1);return 'wallpaper: '+n},
+ reboot:()=>{setTimeout(reboot,400);return 'rebooting…'},poweroff:()=>{setTimeout(powerOff,400);return 'powering off…'},
+ calc:a=>{const e=a.join(' ');if(!/^[0-9+\-*/().%^ ]+$/.test(e))throw new Error('calc: only numbers and + - * / % ^ ( )');try{const r=Function('"use strict";return ('+e.replace(/\^/g,'**')+')')();if(typeof r!=='number'||!isFinite(r))throw 0;return String(+r.toPrecision(12))}catch(x){throw new Error('calc: bad expression')}},
+ ls:(a,i,w)=>{const fl=a.filter(x=>x[0]==='-').join('');const p=a.find(x=>x[0]!=='-')||'.';const ap=norm(p,w.st.cwd);const n=need(node(ap),'ls: '+p+': no such file or directory');if(n.t==='f')return p;let ks=Object.keys(n.c).sort();if(!fl.includes('a'))ks=ks.filter(k=>k[0]!=='.');
+  if(fl.includes('l'))return ks.map(k=>{const c=n.c[k];return (c.t==='d'?'drwxr-xr-x':'-rw-r--r--')+' '+S.user.name+' '+String(fsize(c)).padStart(7)+' '+new Date(c.m||T0).toISOString().slice(0,16).replace('T',' ')+' '+k+(c.t==='d'?'/':'')}).join('\n');return ks.map(k=>k+(n.c[k].t==='d'?'/':'')).join('  ')},
+ cd:(a,i,w)=>{const x=a[0];const p=norm(!x?home():x.replace(/^~/,home()),w.st.cwd);const n=need(node(p),'cd: '+x+': no such directory');if(n.t!=='d')throw new Error('cd: '+x+': not a directory');w.st.cwd=p;return ''},
+ cat:(a,i,w)=>{if(!a.length&&i!==null)return i;return a.map(x=>{const n=need(node(norm(x,w.st.cwd)),'cat: '+x+': no such file');if(n.t==='d')throw new Error('cat: '+x+': is a directory');const d=readFile(n);return d.startsWith('data:')?'(binary or image data, '+d.length+' bytes)':d}).join('')},
+ mkdir:(a,i,w)=>{const p=a.filter(x=>x[0]!=='-');if(!p.length)throw new Error('mkdir: missing operand');for(const x of p){const ap=norm(x,w.st.cwd);if(node(ap)&&!a.includes('-p'))throw new Error('mkdir: '+x+': exists');if(a.includes('-p'))mkdirp(ap);else{const par=node('/'+parts(ap).slice(0,-1).join('/'));if(!par||par.t!=='d')throw new Error('mkdir: '+x+': no such parent');par.c[parts(ap).pop()]=dir()}}save();return ''},
+ touch:(a,i,w)=>{for(const x of a){const ap=norm(x,w.st.cwd);const n=node(ap);if(n)n.m=Date.now();else{const par=node('/'+parts(ap).slice(0,-1).join('/'));if(!par||par.t!=='d')throw new Error('touch: '+x+': no such directory');par.c[parts(ap).pop()]=file('')}}save();return ''},
+ rm:(a,i,w)=>{const p=a.filter(x=>x[0]!=='-');if(!p.length)throw new Error('rm: missing operand');for(const x of p){const ap=norm(x,w.st.cwd);const n=need(node(ap),'rm: '+x+': no such file');if(n.t==='d'&&!/r/.test(a.filter(y=>y[0]==='-').join('')))throw new Error('rm: '+x+': is a directory (use -r)');if(ap==='/'||ap===home()||n.gen)throw new Error('rm: refusing to remove '+x);const par=node('/'+parts(ap).slice(0,-1).join('/'));delete par.c[parts(ap).pop()]}save();return ''},
+ mv:(a,i,w)=>{if(a.length<2)throw new Error('mv: usage: mv src dst');const s=norm(a[0],w.st.cwd),n=need(node(s),'mv: '+a[0]+': no such file');let d=norm(a[1],w.st.cwd);const dn=node(d);if(dn&&dn.t==='d')d=d+'/'+parts(s).pop();const par=node('/'+parts(d).slice(0,-1).join('/'));if(!par||par.t!=='d')throw new Error('mv: bad destination');delete node('/'+parts(s).slice(0,-1).join('/')).c[parts(s).pop()];par.c[parts(d).pop()]=n;save();return ''},
+ cp:(a,i,w)=>{if(a.length<2)throw new Error('cp: usage: cp src dst');const s=norm(a[0],w.st.cwd),n=need(node(s),'cp: '+a[0]+': no such file');if(n.t==='d')throw new Error('cp: directories not supported');let d=norm(a[1],w.st.cwd);const dn=node(d);if(dn&&dn.t==='d')d=d+'/'+parts(s).pop();const par=node('/'+parts(d).slice(0,-1).join('/'));if(!par||par.t!=='d')throw new Error('cp: bad destination');par.c[parts(d).pop()]=file(readFile(n));save();return ''},
+ grep:(a,i,w)=>{const ic=a.includes('-i');const r=a.filter(x=>x[0]!=='-');const pat=r[0];if(!pat)throw new Error('grep: missing pattern');let text=i;if(r[1]){const n=need(node(norm(r[1],w.st.cwd)),'grep: '+r[1]+': no such file');text=readFile(n)}if(text===null)throw new Error('grep: no input');const re=new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),ic?'i':'');return text.split('\n').filter(l=>re.test(l)).join('\n')},
+ wc:(a,i,w)=>{let text=i;if(a[0]){text=readFile(need(node(norm(a[0],w.st.cwd)),'wc: no such file'))}if(text===null)text='';const lines=text.split('\n').length-(text.endsWith('\n')?1:0);return lines+' '+(text.trim()?text.trim().split(/\s+/).length:0)+' '+text.length},
+ head:(a,i,w)=>{let n=10;const r=[];for(let k=0;k<a.length;k++){if(a[k]==='-n')n=+a[++k]||10;else r.push(a[k])}let text=i;if(r[0])text=readFile(need(node(norm(r[0],w.st.cwd)),'head: no such file'));return (text||'').split('\n').slice(0,n).join('\n')},
+ tail:(a,i,w)=>{let n=10;const r=[];for(let k=0;k<a.length;k++){if(a[k]==='-n')n=+a[++k]||10;else r.push(a[k])}let text=i;if(r[0])text=readFile(need(node(norm(r[0],w.st.cwd)),'tail: no such file'));return (text||'').replace(/\n$/,'').split('\n').slice(-n).join('\n')},
+ find:(a,i,w)=>{const p=a.find(x=>x[0]!=='-')||'.';const ni=a.indexOf('-name');const pat=ni>=0?new RegExp('^'+a[ni+1].replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$'):null;const base=norm(p,w.st.cwd);const n=need(node(base),'find: '+p+': no such directory');const o=[];const walk=(x,pa)=>{if(!pat||pat.test(pa.split('/').pop()))o.push(pa);if(x.t==='d')for(const k of Object.keys(x.c).sort())walk(x.c[k],pa==='/'?'/'+k:pa+'/'+k)};walk(n,base);return o.slice(0,300).join('\n')},
+ tree:(a,i,w)=>{const base=norm(a[0]||'.',w.st.cwd);const n=need(node(base),'tree: no such directory');const o=[base];const walk=(x,pre,depth)=>{if(depth>3)return;const ks=Object.keys(x.c).sort();ks.forEach((k,j)=>{const last=j===ks.length-1;o.push(pre+(last?'└── ':'├── ')+k+(x.c[k].t==='d'?'/':''));if(x.c[k].t==='d')walk(x.c[k],pre+(last?'    ':'│   '),depth+1)})};if(n.t==='d')walk(n,'',1);return o.slice(0,300).join('\n')},
+ neofetch:()=>{const art=['   *     .  *','  .   ·   ★   ','    ★  ·  ·  ·','  ·   ·  ★    *','   *    .   .'];const info=[S.user.name+'@'+S.disk.host,'-----------------','OS: ORION '+VER,'Host: '+(navigator.platform||'web'),'Uptime: '+fmtUp(upSec()),'Shell: orion-sh','CPU: '+(navigator.hardwareConcurrency||'?')+' cores','Memory: '+(navigator.deviceMemory?navigator.deviceMemory+' GB':'n/a'),'Theme: '+S.settings.theme,'Language: '+S.lang,'by DATUM'];return info.map((l,k)=>(art[k]||'               ').padEnd(18)+l).join('\n')}
+};
+function setWall(i){S.settings.wall=i;save();const o=$('#wall');if(o){const n=wallEl(i);n.id='wall';o.replaceWith(n)}}
+/* ---------- Settings ---------- */
+function renderSettings(w){
+ const b=w.body,s=S.settings;
+ const ACC=['#7c8cff','#4ee0ff','#3ddc97','#ffb454','#ff5f6d','#d77bff'];
+ b.innerHTML='<div class="set"><h4>'+esc(t('st_look'))+'</h4><div class="lbl">'+esc(t('st_theme'))+'</div><div class="seg" id="sth"><button data-v="dark" class="'+(s.theme==='dark'?'on':'')+'">'+esc(t('st_dark'))+'</button><button data-v="light" class="'+(s.theme==='light'?'on':'')+'">'+esc(t('st_light'))+'</button></div>'+
+ '<div class="lbl">'+esc(t('st_accent'))+'</div><div class="sw" id="sac">'+ACC.map(c=>'<button class="swc '+(s.accent===c?'on':'')+'" data-v="'+c+'" style="background:'+c+'"></button>').join('')+'</div>'+
+ '<div class="lbl">'+esc(t('st_wall'))+'</div><div class="sw" id="swl">'+[0,1,2,3].map(i=>'<button class="wp '+(s.wall===i?'on':'')+'" data-v="'+i+'"><div class="wall w'+i+'" style="position:absolute;inset:0"></div></button>').join('')+'</div>'+
+ '<div class="lbl">'+esc(t('st_size'))+'</div><div class="seg" id="sfs">'+[14,16,18,20].map(v=>'<button data-v="'+v+'" class="'+(s.fs===v?'on':'')+'">'+v+'</button>').join('')+'</div>'+
+ '<h4>'+esc(t('st_lang'))+'</h4><div class="seg" id="sl"><button data-v="en" class="'+(S.lang==='en'?'on':'')+'">English</button><button data-v="ar" class="'+(S.lang==='ar'?'on':'')+'">العربية</button></div>'+
+ '<h4>'+esc(t('st_acct'))+'</h4><label class="lbl">'+esc(t('st_namechg'))+'</label><input class="inp" id="snm" dir="auto" value="'+esc(S.user.full)+'"><label class="lbl">'+esc(t('st_passchg'))+'</label><input class="inp" id="spw" type="password" autocomplete="new-password"><div style="margin-top:10px"><button class="btn pri" id="sap">'+esc(t('st_apply'))+'</button></div>'+
+ '<h4>'+esc(t('st_sys'))+'</h4><div class="kv"><span>ORION</span><span>'+VER+' ('+BUILD+')</span></div><div class="kv"><span>'+esc(t('m_host'))+'</span><span>'+esc(S.disk.host)+'</span></div><div class="kv"><span>'+esc(t('r_disk'))+'</span><span>'+esc(S.disk.name)+' · '+S.disk.size+' GB</span></div><div class="kv"><span>'+esc(t('r_user'))+'</span><span>'+esc(S.user.name)+'</span></div><div style="margin-top:12px"><button class="btn bad" id="srs">'+esc(t('st_reset_s'))+'</button></div></div>';
+ const seg=(id,fn)=>b.querySelectorAll('#'+id+' [data-v]').forEach(x=>x.onclick=()=>fn(x.dataset.v));
+ seg('sth',v=>{s.theme=v;save();applyTheme();w.render();toast(t('theme_toast'))});seg('sac',v=>{s.accent=v;save();applyTheme();w.render()});seg('swl',v=>{setWall(+v);w.render()});seg('sfs',v=>{s.fs=+v;save();applyTheme();w.render()});
+ seg('sl',v=>{S.lang=v;save();applyLang();relangAll();toast(t('lang_toast'))});
+ $('#sap',b).onclick=async()=>{const n=$('#snm',b).value.trim();if(n)S.user.full=n;const p=$('#spw',b).value;S.user.ph=await hashPw(p);save();$('#spw',b).value='';toast(t('st_saved'))};
+ $('#srs',b).onclick=async()=>{const ok=await modal({title:t('st_reset'),body:t('st_reset_q'),ok:t('st_reset'),danger:true});if(!ok)return;stopDesktop();const l=S.lang;const th=S.settings;localStorage.removeItem(SKEY);S=defState();S.lang=l;save(true);applyTheme();bootToken++;boot()}}
+/* ---------- Monitor ---------- */
+function renderMon(w){
+ const b=w.body;b.innerHTML='<div class="mon"><div class="mcard"><h5>'+esc(t('m_cpu'))+'</h5><canvas id="mc" height="64"></canvas><div class="kv"><span id="mcl"></span><span id="mcm"></span></div></div><div class="mcard"><h5>'+esc(t('m_mem'))+'</h5><div id="mm"></div></div><div class="mcard"><h5>'+esc(t('m_disk'))+'</h5><div id="md"></div></div><div class="mcard"><h5>'+esc(t('m_sys'))+'</h5><div id="ms"></div></div><div class="mcard"><h5>'+esc(t('m_proc'))+'</h5><table class="pt" id="mp"></table></div></div>';
+ const upd=async()=>{if(!b.isConnected)return;
+  const cv=$('#mc',b);if(!cv)return;const dpr=devicePixelRatio||1;const cw=cv.clientWidth;cv.width=cw*dpr;cv.height=64*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,cw,64);
+  g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ac').trim()||'#7c8cff';g.lineWidth=2;g.beginPath();const mx=Math.max(50,...lagHist);lagHist.forEach((v,i)=>{const x=i/89*cw,y=62-(v/mx)*58;i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+  const cur=lagHist.length?lagHist[lagHist.length-1]:0;$('#mcl').textContent=Math.round(cur)+' ms';$('#mcm').textContent='max '+Math.round(Math.max(0,...lagHist))+' ms';
+  const hp=performance.memory;const kv=(k,v)=>'<div class="kv"><span>'+esc(k)+'</span><span>'+esc(v)+'</span></div>';
+  $('#mm').innerHTML=kv(t('m_ram'),navigator.deviceMemory?'≥ '+navigator.deviceMemory+' GB':t('m_na'))+(hp?'<div class="bar"><i style="width:'+Math.round(hp.usedJSHeapSize/hp.jsHeapSizeLimit*100)+'%"></i></div>'+kv(t('m_heap'),fmtB(hp.usedJSHeapSize)+' / '+fmtB(hp.jsHeapSizeLimit)):kv(t('m_heap'),t('m_na')));
+  let est={usage:0,quota:0};try{est=await navigator.storage.estimate()}catch(e){}const used=bytesUsed();
+  $('#md').innerHTML=kv(t('m_disk_used'),fmtB(used)+' / '+S.disk.size+' GB')+'<div class="bar"><i style="width:'+Math.max(1,Math.min(100,used/(S.disk.size*1073741824)*100))+'%"></i></div>'+kv(t('m_quota'),est.quota?fmtB(est.usage)+' / '+fmtB(est.quota):t('m_na'));
+  const c=navigator.connection;
+  $('#ms').innerHTML=kv(t('m_ver'),'ORION '+VER)+kv(t('m_host'),S.disk.host)+kv(t('m_cores'),navigator.hardwareConcurrency||t('m_na'))+kv(t('m_up'),fmtUp(upSec()))+kv(t('m_boots'),S.boots)+kv(t('m_net'),(navigator.onLine?t('m_online'):t('m_offline'))+(c&&c.effectiveType?' · '+c.effectiveType:''))+kv(t('m_batt'),battTxt||t('m_na'));
+  $('#mp').innerHTML='<tr><th>'+esc(t('m_pid'))+'</th><th>'+esc(t('f_name'))+'</th><th>'+esc(t('m_up'))+'</th><th></th></tr><tr><td>1</td><td>orion-init</td><td>'+fmtUp(upSec())+'</td><td></td></tr>'+WINS.map(x=>'<tr><td>'+x.id+'</td><td>'+esc(t(APPDEF[x.app].k))+'</td><td>'+fmtUp(Math.floor((Date.now()-x.born)/1000))+'</td><td>'+(x===w?'':'<button class="btn sm" data-k="'+x.id+'">'+esc(t('m_end'))+'</button>')+'</td></tr>').join('');
+  b.querySelectorAll('[data-k]').forEach(k=>k.onclick=()=>{const x=WINS.find(o=>String(o.id)===k.dataset.k);if(x)closeWin(x);upd()})};
+ upd();const iv=setInterval(upd,1000);w.clean.push(()=>clearInterval(iv))}
+/* ---------- Calculator ---------- */
+function renderCalc(w){
+ const st=w.st;if(st.e===undefined){st.e='';st.r='0'}
+ const keys=['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','⌫','='];
+ w.body.innerHTML='<div class="calc"><div class="scr"><small id="ce"></small><b id="cr"></b></div><div class="keys">'+keys.map(k=>'<button class="'+('/*-+'.includes(k)?'op':k==='='?'eq':'')+'" data-k="'+k+'">'+(k==='*'?'×':k==='/'?'÷':k)+'</button>').join('')+'</div></div>';
+ const draw=()=>{$('#ce',w.body).textContent=st.e.replace(/\*/g,'×').replace(/\//g,'÷');$('#cr',w.body).textContent=st.r};draw();
+ w.body.querySelectorAll('[data-k]').forEach(bn=>bn.onclick=()=>{const k=bn.dataset.k;
+  if(k==='C'){st.e='';st.r='0'}else if(k==='⌫'){st.e=st.e.slice(0,-1);st.r=st.e||'0'}
+  else if(k==='='){try{const r=Function('"use strict";return ('+st.e+')')();st.r=String(+r.toPrecision(12));st.e=st.r==='Infinity'?'':st.r}catch(x){st.r='Error';st.e=''}}
+  else{st.e+=k;st.r=st.e}draw()})}
+/* ---------- About ---------- */
+function renderAbout(w){w.body.innerHTML='<div class="about"><div style="width:84px;height:84px;margin:0 auto 12px">'+LOGO+'</div><div class="wordmark" style="font-size:24px">ORION</div><div class="bydatum" style="margin:6px 0 14px">by DATUM</div><div style="color:var(--tx2);font-size:.9em">'+esc(t('ab_sub'))+'</div><div class="kv" style="margin-top:16px"><span>'+esc(t('ab_ver'))+'</span><span>'+VER+' · '+BUILD+'</span></div><p style="color:var(--tx2);font-size:.84em">'+esc(t('ab_real'))+'</p></div>'}
+/* ---------- start ---------- */
+function start(){S=load();applyLang();applyTheme();boot();
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLauncher()});
+ document.addEventListener('contextmenu',e=>{if(!e.target.closest('textarea,input'))e.preventDefault()});
+ window.__orion={get S(){return S},WINS:()=>WINS,openApp}}
+start();
+</script>
+</body>
+</html>

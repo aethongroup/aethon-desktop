@@ -1,0 +1,48 @@
+name: orion-sim
+on:
+  push:
+    branches: [orion-sim]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build portable exe
+        working-directory: orion-sim
+        shell: pwsh
+        run: |
+          npm ci
+          npx electron-builder --win portable --x64
+          Get-ChildItem dist
+      - name: Run the exe and capture screenshots from it
+        working-directory: orion-sim
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem dist -Filter *.exe | Select-Object -First 1).FullName
+          $env:ORION_SHOTDIR = "$PWD\shots"
+          $p = Start-Process -FilePath $exe -PassThru
+          $p.WaitForExit(240000) | Out-Null
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; Write-Host "exe did not exit" }
+          Get-Content shots\log.txt -ErrorAction SilentlyContinue
+          Get-Content shots\error.txt -ErrorAction SilentlyContinue
+          Get-ChildItem shots
+          $f = Get-Item $exe
+          "$($f.Name) $($f.Length) bytes sha256 $((Get-FileHash $exe -Algorithm SHA256).Hash)" | Tee-Object -FilePath shots\exe-info.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orion-sim
+          path: |
+            orion-sim/dist/*.exe
+            orion-sim/shots/*
+      - name: Release
+        working-directory: orion-sim
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = (Get-ChildItem dist -Filter *.exe | Select-Object -First 1).FullName
+          gh release create orion-sim-v0.1.0 $exe --repo ${{ github.repository }} --title "ORION simulator 0.1.0 (Windows, unsigned)" --notes "ORION OS simulator by DATUM. Runs offline, one file. Unsigned: Windows SmartScreen will warn." --prerelease
