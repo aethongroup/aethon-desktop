@@ -249,6 +249,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\offline | Out-Null
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
           $exe = "$env:RUNNER_TEMP\upd\FORGE.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
