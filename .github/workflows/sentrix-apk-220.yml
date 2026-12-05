@@ -16,6 +16,9 @@ jobs:
           curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/sentrix-android-v2.1.0/Sentrix-Android-2.1.0.apk' -o old.apk
           ls -l old.apk sxa220/Sentrix-Android-2.2.0.apk sxa220/Sentrix-Android-2.2.0-gate.apk
           sha256sum sxa220/Sentrix-Android-2.2.0.apk | tee sxa220/check.sha256
+          ~/../usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging sxa220/Sentrix-Android-2.2.0.apk | grep "versionCode='8' versionName='2.2.0'"
+          if ~/../usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging sxa220/Sentrix-Android-2.2.0.apk | grep -q application-debuggable; then echo 'public APK is debuggable'; exit 1; fi
+          ~/../usr/local/lib/android/sdk/build-tools/34.0.0/aapt dump badging sxa220/Sentrix-Android-2.2.0-gate.apk | grep -q application-debuggable
           ~/../usr/local/lib/android/sdk/build-tools/34.0.0/apksigner verify --print-certs sxa220/Sentrix-Android-2.2.0.apk | head -3 || true
       - name: Test helpers
         run: |
