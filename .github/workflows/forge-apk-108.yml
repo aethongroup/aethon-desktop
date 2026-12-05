@@ -25,11 +25,7 @@ jobs:
           unzip -p fa108/FORGE-Android-1.0.8-gate.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled
           rm -rf /tmp/pk && mkdir /tmp/pk && unzip -q -o fa108/FORGE-Android-1.0.8.apk 'assets/*' -d /tmp/pk
           curl -fsS https://aethonforge.pages.dev/ -o /tmp/live-index.html
-          python3 -c "
-s=open('/tmp/pk/assets/index.html',encoding='utf-8').read()
-t='<script src=\"ota.js\"></script></body></html>'
-assert s.endswith(t), 'update card script not injected'
-open('/tmp/pk-index-stripped.html','w',encoding='utf-8').write(s[:-len(t)]+'</body></html>')"
+          python3 -c "import sys;s=open('/tmp/pk/assets/index.html',encoding='utf-8').read();t='<script src=\"ota.js\"></script></body></html>';assert s.endswith(t),'update card script not injected';open('/tmp/pk-index-stripped.html','w',encoding='utf-8').write(s[:-len(t)]+'</body></html>')"
           cmp /tmp/live-index.html /tmp/pk-index-stripped.html && echo "packaged index.html equals the live site plus the update-card script tag"
           grep -c DATUM /tmp/pk/assets/index.html
           grep -q DATUM /tmp/pk/assets/index.html
