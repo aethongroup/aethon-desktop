@@ -46,18 +46,18 @@ jobs:
           cd work
           APP=$(ls -d dist/mac/Sentrix.app 2>/dev/null || ls -d dist/mac*/Sentrix.app | head -1); echo "app: $APP"
           BIN="$APP/Contents/MacOS/Sentrix"
-          ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
+          ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../app.log 2>&1 & )
           ok=""
           for i in $(seq 1 45); do
-            if curl -sf http://127.0.0.1:9333/json > ../../targets.json 2>/dev/null; then
-              if grep -q '"type": *"page"' ../../targets.json; then ok=1; break; fi
+            if curl -sf http://127.0.0.1:9333/json > ../targets.json 2>/dev/null; then
+              if grep -q '"type": *"page"' ../targets.json; then ok=1; break; fi
             fi
             sleep 2
           done
-          [ -n "$ok" ] || { echo "MAC LAUNCH FAIL: no page target"; tail -30 ../../app.log; exit 1; }
+          [ -n "$ok" ] || { echo "MAC LAUNCH FAIL: no page target"; tail -30 ../app.log; exit 1; }
           sleep 12
-          curl -sf http://127.0.0.1:9333/json > ../../targets2.json
-          cat > ../../chk.js <<'JS'
+          curl -sf http://127.0.0.1:9333/json > ../targets2.json
+          cat > ../chk.js <<'JS'
           const fs = require('fs');
           const BASE = 'http://127.0.0.1:9333';
           function rpc(wsUrl, calls) {
@@ -82,7 +82,7 @@ jobs:
             });
           }
           (async () => {
-            const list = JSON.parse(fs.readFileSync('../../targets2.json', 'utf8')).filter((t) => t.type === 'page');
+            const list = JSON.parse(fs.readFileSync('../targets2.json', 'utf8')).filter((t) => t.type === 'page');
             for (const t of list) console.log('target:', (t.url || '').slice(0, 110));
             const content = list.find((t) => /^http:\/\/127\.0\.0\.1/.test(t.url || ''));
             const bar = list.find((t) => /titlebar\.html$/.test(t.url || ''));
@@ -92,13 +92,14 @@ jobs:
             const barExpr = "JSON.stringify({dir:getComputedStyle(document.getElementById('bar')).direction,label:document.getElementById('tt').textContent,dots:['c','m','x'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id:id,w:Math.round(r.width),h:Math.round(r.height),x:Math.round(r.x),y:Math.round(r.y)}})})";
             const [appRes, barRes] = await Promise.all([
               rpc(content.webSocketDebuggerUrl, [{ id: 1, name: 'dom', method: 'Runtime.evaluate', params: { expression: appExpr, returnByValue: true } }, { id: 2, name: 'shot', method: 'Page.captureScreenshot', params: { format: 'png' } }]),
-              rpc(bar.webSocketDebuggerUrl, [{ id: 1, name: 'dom', method: 'Runtime.evaluate', params: { expression: barExpr, returnByValue: true } }]),
+              rpc(bar.webSocketDebuggerUrl, [{ id: 1, name: 'dom', method: 'Runtime.evaluate', params: { expression: barExpr, returnByValue: true } }, { id: 2, name: 'shot', method: 'Page.captureScreenshot', params: { format: 'png' } }]),
             ]);
             const app = JSON.parse(appRes.dom.result.value);
             const b = JSON.parse(barRes.dom.result.value);
             console.log('APP', JSON.stringify(app));
             console.log('BAR', JSON.stringify(b));
-            fs.writeFileSync('../../mac-screen.png', Buffer.from(appRes.shot.data, 'base64'));
+            fs.writeFileSync('../mac-screen.png', Buffer.from(appRes.shot.data, 'base64'));
+            fs.writeFileSync('../mac-bar.png', Buffer.from(barRes.shot.data, 'base64'));
             const problems = [];
             if (app.len < 200) problems.push('app text too short: ' + app.len);
             if (app.broken > 0) problems.push('broken images in app: ' + app.broken);
@@ -112,8 +113,8 @@ jobs:
             console.log('MAC APP GATE PASS');
           })().catch((e) => { console.log('FAIL: ' + e.message); process.exit(1); });
           JS
-          node ../../chk.js > ../../dom.txt 2>&1 || { cat ../../dom.txt; pkill -f Sentrix.app || true; exit 1; }
-          cat ../../dom.txt
+          node ../chk.js > ../dom.txt 2>&1 || { cat ../dom.txt; pkill -f Sentrix.app || true; exit 1; }
+          cat ../dom.txt
           pkill -f Sentrix.app || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -124,6 +125,7 @@ jobs:
             Sentrix-macOS.sha256
             icon-out/*
             mac-screen.png
+            mac-bar.png
             app.log
             targets.json
             targets2.json
