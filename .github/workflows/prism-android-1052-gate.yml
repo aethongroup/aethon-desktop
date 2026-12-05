@@ -1,0 +1,95 @@
+name: PRISM Android 1.0.52 gate (DATUM web payload, datum-dl update host)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-prism-android-1052
+      - name: Identity, packaged payload and update host
+        run: |
+          set -e
+          cp p1052/PRISM-Android-1.0.52.apk PRISM-Android.apk
+          echo '3e22650197660874ce0ee7f833a6e2cb2904d5d0ec689523f8754610c5a81c84  PRISM-Android.apk' | sha256sum -c -
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging PRISM-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
+          grep -q "versionCode='31' versionName='1.0.52'" /tmp/badging.txt
+          $BT/aapt dump badging PRISM-Android.apk | grep -q "application-label:'PRISM'"
+          $BT/apksigner verify --print-certs PRISM-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
+          unzip -o -q PRISM-Android.apk 'assets/*' -d payload
+          unzip -o -q PRISM-Android.apk 'classes*.dex' -d dex
+          python3 p1052/visible_check.py payload/assets
+          strings dex/classes*.dex | grep -q 'datum-dl.aethongroup.workers.dev'
+          if strings dex/classes*.dex | grep -q 'aethon-dl.aethongroup.workers.dev'; then echo 'old update host still in the app'; exit 1; fi
+          python3 - <<'PY'
+          import json
+          m = json.load(open('payload/assets/manifest.webmanifest'))
+          print('install name:', m['name'])
+          print('description:', m.get('description'))
+          assert 'DATUM' in (m.get('description') or ''), m
+          PY
+          echo "payload clean: no visible uppercase AETHON, update host is datum-dl"
+          curl -fsS https://prism-axd.pages.dev/ -o /tmp/live-index.html
+          cmp /tmp/live-index.html payload/assets/index.html
+          echo "READBACK android app=1.0.52 web_index_md5=$(md5sum payload/assets/index.html | cut -d' ' -f1) datum_files=$(grep -rl DATUM payload/assets | wc -l) equals_live=yes"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, launch and drive the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r PRISM-Android.apk
+            V=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.0.52"
+            adb logcat -c
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 20
+            python3 p1052/ui.py tap 'Got it' || true
+            sleep 1
+            adb exec-out screencap -p > ev/1-launch.png
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+            if grep -q 'AETHON' ev/1-launch-ui.xml; then echo 'uppercase AETHON on screen'; exit 1; fi
+            python3 p1052/ui.py found 'PRISM' contains
+            adb shell pidof dev.aethongroup.prism
+            echo "app rendered with the network on"
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb shell am force-stop dev.aethongroup.prism
+            sleep 2
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 15
+            python3 p1052/ui.py tap 'Got it' || true
+            sleep 1
+            adb exec-out screencap -p > ev/2-offline.png
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
+            python3 p1052/ui.py found 'PRISM' contains
+            adb shell pidof dev.aethongroup.prism
+            echo "app rendered with the network off"
+            adb logcat -d > ev/logcat.txt || true
+            if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION in logcat'; grep -A20 'FATAL EXCEPTION' ev/logcat.txt | head -40; exit 1; fi
+            echo "no fatal exception"
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan prism-android-1052-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'PRISM Android 1.0.52 gate evidence'
+          git push -f origin prism-android-1052-evidence
