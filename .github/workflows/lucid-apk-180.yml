@@ -1,0 +1,96 @@
+name: LUCID Android 1.8.0 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-android-180
+      - name: Old APK
+        run: |
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/lucid-android-v1.7.0/LUCID-Android-1.7.0.apk' -o old.apk
+          ls -l old.apk lucid180/LUCID-Android-1.8.0.apk
+          sha256sum lucid180/LUCID-Android-1.8.0.apk | tee new.sha256
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install over 1.7.0, immersive full screen, in-app update card
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            pip install websocket-client --quiet
+            set -x
+            adb install old.apk
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/01-old-170.png
+            adb shell dumpsys package com.aethon.lucid | grep -E 'versionName|versionCode' | head -2
+            adb install -r lucid180/LUCID-Android-1.8.0.apk
+            adb shell dumpsys package com.aethon.lucid | grep -E 'versionName|versionCode' | head -2
+            adb shell am force-stop com.aethon.lucid
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 14
+            adb exec-out screencap -p > ev/02-new-180.png
+            adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml ev/u.xml >/dev/null 2>&1
+            grep -c 'com.android.systemui:id/status_bar' ev/u.xml || true
+            adb shell wm size
+            adb shell dumpsys window | grep -iE 'mSystemUiVisibility|mLastSystemUiFlags|statusBarColor' | head -5
+            cat > cdp.py <<'PYEOF'
+            import json,subprocess,sys,time,urllib.request,websocket
+            pid=''
+            for _ in range(40):
+                out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+                for ln in out.splitlines():
+                    p=ln.split()
+                    if len(p)>=9 and p[-1]=='com.aethon.lucid': pid=p[1]; break
+                if pid: break
+                time.sleep(3)
+            if not pid: print('NO-PROCESS'); sys.exit(1)
+            page=None
+            for a in range(6):
+                try:
+                    subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                    tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                    page=[t for t in tabs if t.get('type')=='page'][0]; break
+                except Exception as e: print('retry',a,str(e)[:60]); time.sleep(4)
+            if page is None: print('NO-CDP'); sys.exit(1)
+            ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+            n=[0]
+            def ev(js):
+                n[0]+=1
+                ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+                while True:
+                    m=json.loads(ws.recv())
+                    if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+            print('bridge=' + str(ev('(function(){try{return typeof (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AethonUpdater);}catch(e){return "err";}})()')))
+            print('check=' + str(ev('window.Capacitor.Plugins.AethonUpdater.check().then(function(r){return JSON.stringify(r)})')))
+            ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
+            print('card=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return JSON.stringify({display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""});})()')))
+            ev('(function(){var b=document.querySelector("#aethonOtaCard [data-later]");if(b)b.click();})()'); time.sleep(1)
+            print('afterLater=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
+            ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
+            print('cardAgain=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
+            PYEOF
+            python3 cdp.py | tee ev/ota.log
+            adb exec-out screencap -p > ev/03-update-card.png
+            grep -q '"display":"block"' ev/ota.log && grep -q '9.9.9' ev/ota.log && echo 'OTA PASS' || (echo 'OTA FAIL'; exit 1)
+            ! grep -q 'com.android.systemui:id/status_bar' ev/u.xml && echo 'IMMERSIVE PASS' || (echo 'IMMERSIVE FAIL'; exit 1)
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-180-gate
+          path: ev
