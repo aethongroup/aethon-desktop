@@ -191,6 +191,7 @@ jobs:
             console.log('OTA PASS');process.exit(0);
           })().catch(e=>{console.log('OTA FAIL '+e);process.exit(1);});
           '@
+          npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
           $exe = "$env:RUNNER_TEMP\upd\${{ matrix.p }}.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
           $p = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9341" -PassThru
