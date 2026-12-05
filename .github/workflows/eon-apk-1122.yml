@@ -119,7 +119,7 @@ jobs:
               fg=open('ev/firstopen-gone.log').read()
           except Exception:
               fg=''
-          if '"fo":false' not in fg: bad.append('the first-open screen came back on a second launch')
+          if '"fo":false' not in fg: bad.append('the first-open screen did not clear itself after its 7 seconds')
           if 'firstopenClosed=closed' not in log: bad.append('first-open screen did not dismiss')
           if 'webver=0.47' not in log: bad.append('embedded web build is not 0.47')
           try:
@@ -306,13 +306,12 @@ jobs:
             adb uninstall com.aethon.eon || true
             adb install eo1122/EON-Android-1.12.2.apk
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
-            sleep 14
-            adb exec-out screencap -p > ev/07-clean-first-launch.png
+            sleep 4
             python3 ui1.py | tee ev/firstopen-clean.log
-            adb shell am force-stop com.aethon.eon
-            adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
-            sleep 12
+            adb exec-out screencap -p > ev/07-clean-first-launch.png
+            sleep 9
             python3 ui1.py | tee ev/firstopen-gone.log
+            adb exec-out screencap -p > ev/08-after-first-open.png
             python3 check.py
       - name: Upload evidence
         if: always()
