@@ -229,6 +229,19 @@ jobs:
             if(!await ev('/device access/i.test(document.body.innerText)&&/Network/.test(document.body.innerText)'))fail('device access card missing');
             await shot('6-about-device-access');
             const errs=await ev('localStorage.getItem("zz_errs")');console.log('js errors: '+errs); if(errs)fail('page errors');
+            console.log('otaApi: '+await ev('(function(){var o=window.__aethonOtaState;return o?JSON.stringify({type:typeof o,methods:["check","show","dismiss","snapshot"].filter(function(k){return typeof o[k]==="function";})}):"missing";})()'));
+            await ev('window.__aethonOtaState.check({latest:"9.9.9"})'); await sleep(2500);
+            const ota1=await ev('JSON.stringify(window.__aethonOtaState.snapshot())'); console.log('otaShown: '+ota1);
+            const goTxt=await ev('(function(){var b=document.getElementById("otago");return b?b.innerText:"missing";})()'); console.log('otaGo: '+goTxt);
+            await shot('7-update-card');
+            await ev('window.__aethonOtaState.dismiss()'); await sleep(900);
+            const ota2=await ev('JSON.stringify(window.__aethonOtaState.snapshot())'); console.log('otaDismissed: '+ota2);
+            await ev('window.__aethonOtaState.show("9.9.10","https://example.invalid/x.apk")'); await sleep(900);
+            const ota3=await ev('JSON.stringify(window.__aethonOtaState.snapshot())'); console.log('otaAgain: '+ota3);
+            if(!/"visible":true/.test(ota1))fail('update card did not show a newer version');
+            if(goTxt==='missing')fail('update card has no open action');
+            if(!/"visible":false/.test(ota2))fail('dismiss did not hide the update card');
+            if(!/"visible":true/.test(ota3))fail('a newer version did not reopen the update card');
             console.log('APPTEST PASS');process.exit(0);
           })().catch(e=>fail(String(e)));
           '@
