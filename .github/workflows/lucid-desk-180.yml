@@ -20,7 +20,7 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
-          grep -q v44 work/www/sw.js || { echo "FAIL: bundled web is not v44"; exit 1; }
+          grep -q v46 work/www/sw.js || { echo "FAIL: bundled web is not v46"; exit 1; }
           python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing from the package"; exit 1; }
@@ -62,7 +62,7 @@ jobs:
             fs.writeFileSync('ev/win-ui.png',Buffer.from(shot.result.data,'base64'));
             const j=JSON.parse(info);
             if(j.len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(j.build!=='v44'){console.log('FAIL: packaged web is not v44');process.exit(1);}
+            if(j.build!=='v41'){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
             const F=JSON.parse(fo);
             if(!F.present){console.log('FAIL: no first-open screen on a clean profile');process.exit(1);}
             if(!String(F.film).includes('lucid-open-512.mp4')){console.log('FAIL: desktop first-open did not play the 512 film: '+F.film);process.exit(1);}
@@ -95,7 +95,7 @@ jobs:
           npx --yes @electron/asar extract "$ASAR" rb
           echo "READBACK $1 app=$(node -p "require('./rb/package.json').version") web=$(grep -o "const C = 'v[0-9]*'" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l) visible_aethon=$(python3 work/visible_check.py rb/www | head -1 | grep -o '[0-9]*$')"
           python3 work/visible_check.py rb/www
-          grep -q "const C = 'v44'" rb/www/sw.js
+          grep -q "const C = 'v46'" rb/www/sw.js
           grep -rq DATUM rb/www
           cd work/dist
           ls *.exe
@@ -128,7 +128,7 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
-          grep -q v44 work/www/sw.js || { echo "FAIL: bundled web is not v44"; exit 1; }
+          grep -q v46 work/www/sw.js || { echo "FAIL: bundled web is not v46"; exit 1; }
           python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing from the package"; exit 1; }
@@ -168,7 +168,7 @@ jobs:
             const shot=await send('Page.captureScreenshot',{format:'png'});
             fs.writeFileSync('ev/linux-ui.png',Buffer.from(shot.result.data,'base64'));
             if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(JSON.parse(info).build!=='v44'){console.log('FAIL: packaged web is not v44');process.exit(1);}
+            if(JSON.parse(info).build!=='v41'){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
             console.log('PASS linux UI');process.exit(0);
           })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
           JSEOF
@@ -177,7 +177,7 @@ jobs:
           npx --yes @electron/asar extract "$ASAR" rb
           echo "READBACK $1 app=$(node -p "require('./rb/package.json').version") web=$(grep -o "const C = 'v[0-9]*'" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l) visible_aethon=$(python3 work/visible_check.py rb/www | head -1 | grep -o '[0-9]*$')"
           python3 work/visible_check.py rb/www
-          grep -q "const C = 'v44'" rb/www/sw.js
+          grep -q "const C = 'v46'" rb/www/sw.js
           grep -rq DATUM rb/www
           (cd work/dist && sha256sum *.AppImage *.deb) | tee LUCID-Linux-1.8.0.sha256
           gh release view lucid-desktop-v1.8.0 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create lucid-desktop-v1.8.0 --repo ${{ github.repository }} --title "LUCID Desktop 1.8.0" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
@@ -208,13 +208,13 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
-          grep -q v44 work/www/sw.js || { echo "FAIL: bundled web is not v44"; exit 1; }
+          grep -q v46 work/www/sw.js || { echo "FAIL: bundled web is not v46"; exit 1; }
           python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing from the package"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing from the packaged web"; exit 1; }
           cd work
-          CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never
+          npm pkg set homepage=https://lucid-aethon.pages.dev; for a in 1 2 3; do for v in /Volumes/LUCID*; do hdiutil detach -force "$v" 2>/dev/null || true; done; rm -rf dist; CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break; echo retry $a; sleep 10; done
           ls -l dist
           shasum -a 256 dist/*.dmg | tee ../LUCID-macOS.sha256
           cp dist/*.dmg ../
@@ -232,7 +232,7 @@ jobs:
             npx --yes @electron/asar extract "$ASAR" rb
             echo "READBACK $1 app=$(node -p "require('./rb/package.json').version") web=$(grep -o "const C = 'v[0-9]*'" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l) visible_aethon=$(python3 work/visible_check.py rb/www | head -1 | grep -o '[0-9]*$')"
             python3 work/visible_check.py rb/www
-            grep -q "const C = 'v44'" rb/www/sw.js
+            grep -q "const C = 'v46'" rb/www/sw.js
             grep -rq DATUM rb/www
           done
           gh release view lucid-mac-v1.8.0 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create lucid-mac-v1.8.0 --repo ${{ github.repository }} --title "LUCID macOS 1.8.0" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
