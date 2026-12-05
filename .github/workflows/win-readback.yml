@@ -1,0 +1,69 @@
+name: Windows installer read-back (Sentrix)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag
+        default: sentrix-v2.1.5
+      file:
+        description: installer asset name
+        default: Sentrix-Setup.exe
+      product:
+        description: product key (sentrix)
+        default: sentrix
+jobs:
+  readback:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download, carve the packed app out of the installer, read it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = '${{ inputs.product }}'; $tag = '${{ inputs.tag }}'; $f = '${{ inputs.file }}'
+          $exe = Join-Path $env:RUNNER_TEMP $f
+          $dl = "https://github.com/aethongroup/aethon-desktop/releases/download/$tag/$f"
+          for ($i=1; $i -le 4; $i++) { try { Invoke-WebRequest -Uri $dl -OutFile $exe -MaximumRedirection 5; if ((Get-Item $exe).Length -gt 1000000) { break } } catch { Write-Host "attempt $i failed: $_"; Start-Sleep 10 } }
+          if (-not (Test-Path $exe) -or (Get-Item $exe).Length -lt 1000000) { throw "could not download $f" }
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "installer $f bytes=$((Get-Item $exe).Length) sha256=$sha"
+          # the AETHON setup exe is a single-file .NET host with the app packed as a 7z stream inside it
+          python -c "import sys; d=open(sys.argv[1],'rb').read(); i=d.find(b'7z\xbc\xaf\x27\x1c'); assert i>0, 'no 7z stream'; open(sys.argv[2],'wb').write(d[i:]); print('7z stream at', i, 'bytes', len(d)-i)" "$exe" "$env:RUNNER_TEMP\payload.7z"
+          if ($LASTEXITCODE -ne 0) { throw "could not carve the packed payload" }
+          $out = Join-Path $env:RUNNER_TEMP 'un'
+          & 'C:\Program Files\7-Zip\7z.exe' x -y "-o$out" "$env:RUNNER_TEMP\payload.7z" | Out-Null
+          $asar = Get-ChildItem $out -Recurse -Filter 'app.asar' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $appdir = Get-ChildItem $out -Recurse -Directory -Filter 'app' -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'package.json') } | Select-Object -First 1
+          if ($asar) { $root = Join-Path $env:RUNNER_TEMP 'asarex'; npx --yes asar extract $asar.FullName $root; $shape = 'asar' }
+          elseif ($appdir) { $root = $appdir.FullName; $shape = 'unpacked app' }
+          else { throw "no app.asar and no unpacked app dir in the packed payload" }
+          $ver = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+          $idx = Get-ChildItem $root -Recurse -Filter 'index.html' -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } | Select-Object -First 1
+          if (-not $idx) { throw "no index.html in the app bundle" }
+          $web = $idx.Directory.FullName
+          $md5 = (Get-FileHash $idx.FullName -Algorithm MD5).Hash.ToLower()
+          $files = Get-ChildItem $web -Recurse -File -Include *.html,*.js,*.json,*.css -ErrorAction SilentlyContinue
+          $datum = ($files | Select-String -Pattern 'DATUM' -SimpleMatch -List | Measure-Object).Count
+          $aethon = ($files | Select-String -Pattern 'AETHON' -CaseSensitive -List | Measure-Object).Count
+          $idxDatum = (Select-String -Path $idx.FullName -Pattern 'DATUM' -SimpleMatch -AllMatches | Measure-Object).Count
+          $hosts = @(); Get-ChildItem $root -Recurse -File -Include *.js -ErrorAction SilentlyContinue | ForEach-Object { $t = Get-Content $_.FullName -Raw; [regex]::Matches($t, '[a-z0-9-]+\.aethongroup\.workers\.dev') | ForEach-Object { $hosts += $_.Value } }
+          $uhost = ($hosts | Sort-Object -Unique) -join ','
+          $theme = 'none'
+          $sx = Select-String -Path $idx.FullName -Pattern 'sx-theme' -SimpleMatch -List
+          if ($sx) { $theme = 'inline head script reads sx-theme and sets html[data-theme] before paint' }
+          Write-Host "READBACK product=$p tag=$tag app=$ver shape=$shape installer_bytes=$((Get-Item $exe).Length) installer_sha256=$sha web_index_md5=$md5 datum_files=$datum datum_in_visible_index=$idxDatum visible_AETHON_files=$aethon update_host=$uhost theme=$theme"
+          New-Item -ItemType Directory -Force ev | Out-Null
+          "product=$p tag=$tag app=$ver shape=$shape installer_sha256=$sha web_index_md5=$md5 datum_files=$datum datum_in_visible_index=$idxDatum visible_AETHON_files=$aethon update_host=$uhost theme=$theme" | Out-File -Encoding utf8 "ev/$p-readback.txt"
+          (Get-ChildItem $web -Recurse -File | Select-Object -First 40 | ForEach-Object { $_.FullName.Substring($web.Length) }) | Out-File -Encoding utf8 "ev/$p-web-listing.txt"
+      - name: Save evidence
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan "win-readback-${{ inputs.product }}-evidence"
+          git rm -rf -q --cached . 2>$null
+          if (Test-Path ev) { git add -f ev; git commit -m "Windows read-back ${{ inputs.product }}"; git push -f origin "win-readback-${{ inputs.product }}-evidence" }
