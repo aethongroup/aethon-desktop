@@ -1,0 +1,62 @@
+name: LUCID v50 runtime check (emulator, light and dark)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-v50
+      - name: Identity and packaged payload
+        run: |
+          set -e
+          cp lv50/LUCID-Android-1.9.3-v50.apk LUCID.apk
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging LUCID.apk | grep -E "^package:" | tee /tmp/b.txt
+          grep -q "versionCode='24' versionName='1.9.3'" /tmp/b.txt
+          $BT/apksigner verify --print-certs LUCID.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
+          unzip -o -q LUCID.apk 'assets/*' -d payload
+          GOT=$(md5sum payload/assets/public/index.html | cut -d' ' -f1); PIN=$(cat lv50/web-pin.txt)
+          echo "packaged web index $GOT pinned $PIN"; test "$GOT" = "$PIN"
+      - name: Install, launch, capture dark then light
+        timeout-minutes: 20
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r LUCID.apk
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 22
+            python3 lv50/ui.py tap 'Got it' || true
+            sleep 2
+            adb exec-out screencap -p > ev/1-dark.png
+            adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/u.xml ev/ui-dark.xml >/dev/null 2>&1 || true
+            echo "--- visible text nodes (dark) ---"
+            python3 lv50/dump.py || true
+            for L in Theme Settings Light; do
+              if python3 lv50/ui.py tap "$L" >/dev/null 2>&1; then echo "tapped $L"; sleep 2; break; fi
+            done
+            adb exec-out screencap -p > ev/2-light.png
+            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/u2.xml ev/ui-light.xml >/dev/null 2>&1 || true
+            adb shell pidof com.aethon.lucid
+            adb logcat -d > ev/logcat.txt || true
+            if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION'; exit 1; fi
+            echo "no fatal exception"
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan lucid-v50-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev || true
+          git commit -m 'LUCID v50 runtime evidence' || true
+          git push -f origin lucid-v50-evidence || true
