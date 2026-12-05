@@ -118,8 +118,11 @@ jobs:
         shell: bash
         run: |
           set -e
-          A="$(cygpath -u "$RUNNER_TEMP")/inst1/resources/app.asar"
-          ls -l "$A"
+          D="$(cygpath -u "$RUNNER_TEMP")/inst1"
+          ls -la "$D" | head -30
+          A=$(find "$D" -name app.asar | head -1)
+          echo "asar: $A"
+          test -n "$A"
           npx --yes @electron/asar extract "$A" rb
           echo "READBACK windows-installed app=$(node -p "require('./rb/package.json').version") web_index_md5=$(md5sum rb/app/index.html | cut -d' ' -f1) datum_files=$(grep -rl DATUM rb/app | wc -l) update_base=$(grep -o "UPDATE_BASE = '[^']*'" rb/main.js)"
           python3 visible_check.py rb/app
