@@ -1,0 +1,7 @@
+api=object
+check={"available":false,"current":"1.6.4","latest":"1.6.3"}
+card={"display":"block","text":"Update available\nVersion 9.9.9 is ready. It installs inside the app, no new download.\nLater\nUpdate now"}
+afterLater=none
+dots=[{"id":"abClose","w":12,"h":12,"top":14,"left":14,"bg":"rgb(255, 95, 87)","want":"rgb(255, 95, 87)"},{"id":"abMin","w":12,"h":12,"top":14,"left":34,"bg":"rgb(254, 188, 46)","want":"rgb(254, 188, 46)"},{"id":"abMax","w":12,"h":12,"top":14,"left":54,"bg":"rgb(40, 200, 64)","want":"rgb(40, 200, 64)"}]
+radius=["50%","50%","50%"]
+OTA PASS

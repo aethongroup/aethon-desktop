@@ -1,0 +1,43 @@
+page url: file:///D:/a/_temp/upd/resources/app.asar/www/index.html
+appbar: LUCID
+by AETHON
+desktop bridge: object desktop=true
+page height: 720/720
+start state: normal
+after max click: maximized
+node.exe: D:\a\_temp\09015ecc-6566-4da2-a673-36e5cb53633b.ps1:99
+Line |
+  99 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+after restore click: normal
+node.exe: D:\a\_temp\09015ecc-6566-4da2-a673-36e5cb53633b.ps1:99
+Line |
+  99 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+after minimize click: minimized
+node.exe: D:\a\_temp\09015ecc-6566-4da2-a673-36e5cb53633b.ps1:99
+Line |
+  99 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+node.exe: D:\a\_temp\09015ecc-6566-4da2-a673-36e5cb53633b.ps1:99
+Line |
+  99 |    node apptest.js 2>&1 | Tee-Object -FilePath evidence\app\apptest.lo …
+     |    ~~~~~~~~~~~~~~~~~~~~
+     | Cannot process the XML from the 'Error' stream of 'C:\hostedtoolcache\windows\node\22.23.5\x64\node.exe': Data
+     | at the root level is invalid. Line 1, position 830.
+
+mic status pill: denied
+stream samples: [88,88,88,88]
+offline chat state: {"banner":"Offline: you can read your chats, but replies need internet.","last":"Say hello and write three short sentences about the moon.\n⏳ Sends when online\n11:01\nEdit"}
+plans: {"hid":false,"w":760,"h":633.59375,"cards":4}
+js errors: null
+APPTEST PASS
