@@ -52,8 +52,8 @@ jobs:
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
                   pages=[t for t in tabs if t.get('type')=='page']
                   print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
-                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
-                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  page=next((t for t in pages if any(k in (t.get('url') or '') for k in ('localhost','index.html','file://'))), None)
+                  if page is None and pages: page=pages[0]
                   if page is None: time.sleep(4); continue
                   break
               except Exception as e:
@@ -177,8 +177,8 @@ jobs:
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
                   pages=[t for t in tabs if t.get('type')=='page']
                   print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
-                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
-                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  page=next((t for t in pages if any(k in (t.get('url') or '') for k in ('localhost','index.html','file://'))), None)
+                  if page is None and pages: page=pages[0]
                   if page is None: time.sleep(4); continue
                   break
               except Exception as e:
@@ -215,8 +215,8 @@ jobs:
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9223/json',timeout=10))
                   pages=[t for t in tabs if t.get('type')=='page']
                   print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
-                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
-                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  page=next((t for t in pages if any(k in (t.get('url') or '') for k in ('localhost','index.html','file://'))), None)
+                  if page is None and pages: page=pages[0]
                   if page is None: time.sleep(4); continue
                   break
               except Exception as e:
