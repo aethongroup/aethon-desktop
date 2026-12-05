@@ -55,7 +55,7 @@ jobs:
           for f in *.dmg; do mv "$f" "LUCID-1.4.0-macOS-$(echo $f | grep -q arm64 && echo arm64 || echo x64).dmg"; done
           shasum -a 256 LUCID-1.4.0-macOS-*.dmg > LUCID-macOS-1.4.0.sha256
           ls -la
-          gh release upload lucid-desktop-v1.4.0 LUCID-1.4.0-macOS-arm64.dmg LUCID-1.4.0-macOS-x64.dmg LUCID-macOS-1.4.0.sha256 --repo ${{ github.repository }}
+          gh release upload lucid-desktop-v1.4.0 LUCID-1.4.0-macOS-arm64.dmg LUCID-1.4.0-macOS-x64.dmg LUCID-macOS-1.4.0.sha256 --repo ${{ github.repository }} --clobber
       - name: Verify asset URLs
         run: |
           for f in LUCID-1.4.0-macOS-arm64.dmg LUCID-1.4.0-macOS-x64.dmg LUCID-macOS-1.4.0.sha256; do

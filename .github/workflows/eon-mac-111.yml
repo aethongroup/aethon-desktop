@@ -51,7 +51,8 @@ jobs:
         run: |
           cd work/eon-desktop/dist
           shasum -a 256 EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg > EON-macOS-1.1.1.sha256
-          gh release create eon-desktop-v1.1.1 EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg EON-macOS-1.1.1.sha256 --repo ${{ github.repository }} --title "EON Desktop 1.1.1 (macOS)" --notes "EON for macOS, Apple silicon and Intel. A real app: the interface ships inside the app and your entities stay on your Mac. It is not notarized, so macOS may ask you to right-click and choose Open the first time. Model replies need internet."
+          gh release view eon-desktop-v1.1.1 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-desktop-v1.1.1 --repo ${{ github.repository }} --title "EON Desktop 1.1.1 (macOS)" --notes "EON for macOS, Apple silicon and Intel. A real app: the interface ships inside the app and your entities stay on your Mac. It is not notarized, so macOS may ask you to right-click and choose Open the first time. Model replies need internet."
+          gh release upload eon-desktop-v1.1.1 EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg EON-macOS-1.1.1.sha256 --repo ${{ github.repository }} --clobber
       - name: Verify asset URLs
         run: |
           for f in EON-1.1.1-arm64.dmg EON-1.1.1-x64.dmg EON-macOS-1.1.1.sha256; do
