@@ -26,6 +26,58 @@ jobs:
           grep -q 'v39' la190/webver.txt
           if unzip -l la190/LUCID-Android-1.9.0.apk | grep -qE '_worker\.js|_headers|\.wrangler'; then echo "FAIL: web-root junk inside the APK"; exit 1; fi
           echo "APK read-back ok: 1.9.0 / 21 / web v39 / no web-root junk"
+      - name: Write UI test helpers
+        run: |
+          cat > ui1.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='com.aethon.lucid'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def ev(js):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          print('url=' + str(page['url']))
+          print('title=' + str(page['title']))
+          print('text=' + str(ev('(function(){try{return JSON.stringify({len:(document.body.innerText||"").length,head:(document.body.innerText||"").slice(0,120)});}catch(e){return "err";}})()')))
+          print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height})')))
+          print('icons=' + str(ev('JSON.stringify({touch:!!document.querySelector("link[rel=apple-touch-icon]"),manifest:!!document.querySelector("link[rel=manifest]")})')))
+          PYEOF
+          cat > ui2.py <<'PYEOF'
+          import json,re,sys
+          log=open('ev/ui.log').read()
+          bad=[]
+          if 'NO-CDP' in log or 'NO-PROCESS' in log: bad.append('could not attach to the app WebView')
+          if 'url=' in log and 'localhost' not in log: bad.append('app did not load from the local asset loader')
+          m=re.search(r'text=(\{.*?\})', log)
+          if not m or json.loads(m.group(1)).get('len',0) < 200: bad.append('app UI did not render')
+          met=re.search(r'metrics=(\{.*?\})', log)
+          if met:
+              d=json.loads(met.group(1)); ratio=(d.get('inner',0)/d.get('screen',1)) if d.get('screen') else 0
+              print('inner/screen=%.4f' % ratio)
+              if ratio < 0.9: bad.append('window does not fill the screen')
+          print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+          sys.exit(1 if bad else 0)
+          PYEOF
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,56 +106,8 @@ jobs:
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 18
             adb exec-out screencap -p > ev/03-new-190.png
-            python3 - <<'PYEOF' | tee ev/ui.log
-            import json,subprocess,sys,time,urllib.request,websocket
-            pkg='com.aethon.lucid'; pid=''
-            for _ in range(40):
-                out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
-                for ln in out.splitlines():
-                    p=ln.split()
-                    if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
-                if pid: break
-                time.sleep(3)
-            if not pid: print('NO-PROCESS'); sys.exit(1)
-            page=None
-            for a in range(6):
-                try:
-                    subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
-                    tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
-                    page=[t for t in tabs if t.get('type')=='page'][0]; break
-                except Exception:
-                    time.sleep(4)
-            if page is None: print('NO-CDP'); sys.exit(1)
-            ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
-            n=[0]
-            def ev(js):
-                n[0]+=1
-                ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
-                while True:
-                    m=json.loads(ws.recv())
-                    if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
-            print('url=' + str(page['url']))
-            print('title=' + str(page['title']))
-            print('text=' + str(ev('(function(){try{return JSON.stringify({len:(document.body.innerText||"").length,head:(document.body.innerText||"").slice(0,120)});}catch(e){return "err";}})()')))
-            print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height})')))
-            print('icons=' + str(ev('JSON.stringify({touch:!!document.querySelector("link[rel=apple-touch-icon]"),manifest:!!document.querySelector("link[rel=manifest]")})')))
-            PYEOF
-            python3 - <<'PYEOF'
-            import json,re,sys
-            log=open('ev/ui.log').read()
-            bad=[]
-            if 'NO-CDP' in log or 'NO-PROCESS' in log: bad.append('could not attach to the app WebView')
-            if 'url=' in log and 'localhost' not in log: bad.append('app did not load from the local asset loader')
-            m=re.search(r'text=(\{.*?\})', log)
-            if not m or json.loads(m.group(1)).get('len',0) < 200: bad.append('app UI did not render')
-            met=re.search(r'metrics=(\{.*?\})', log)
-            if met:
-                d=json.loads(met.group(1)); ratio=(d.get('inner',0)/d.get('screen',1)) if d.get('screen') else 0
-                print('inner/screen=%.4f' % ratio)
-                if ratio < 0.9: bad.append('window does not fill the screen')
-            print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
-            sys.exit(1 if bad else 0)
-            PYEOF
+            python3 ui1.py | tee ev/ui.log
+            python3 ui2.py
             adb shell am force-stop com.aethon.lucid
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 14

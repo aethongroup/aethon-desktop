@@ -92,6 +92,35 @@ jobs:
           sys.exit(1 if bad else 0)
           PYEOF
           python3 -c "import ast;ast.parse(open('cdp.py').read());ast.parse(open('check.py').read());print('helpers ok')"
+      - name: Write UI test helpers
+        run: |
+          cat > ui1.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='com.aethon.eon'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'JSON.stringify({fo:!!document.getElementById("fo"),ver:String(window.VER||"?")})','returnByValue':True}}))
+          while True:
+              m=json.loads(ws.recv())
+              if m.get('id')==1:
+                  print('relaunch=' + str(m.get('result',{}).get('result',{}).get('value'))); break
+          PYEOF
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -126,33 +155,7 @@ jobs:
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 16
             adb exec-out screencap -p > ev/06-relaunch.png
-            python3 - <<'PYEOF' | tee ev/firstopen-relaunch.log
-            import json,subprocess,sys,time,urllib.request,websocket
-            pkg='com.aethon.eon'; pid=''
-            for _ in range(40):
-                out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
-                for ln in out.splitlines():
-                    p=ln.split()
-                    if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
-                if pid: break
-                time.sleep(3)
-            if not pid: print('NO-PROCESS'); sys.exit(1)
-            page=None
-            for a in range(6):
-                try:
-                    subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
-                    tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
-                    page=[t for t in tabs if t.get('type')=='page'][0]; break
-                except Exception as e:
-                    time.sleep(4)
-            if page is None: print('NO-CDP'); sys.exit(1)
-            ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
-            ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'JSON.stringify({fo:!!document.getElementById("fo"),ver:String(window.VER||"?")})','returnByValue':True}}))
-            while True:
-                m=json.loads(ws.recv())
-                if m.get('id')==1:
-                    print('relaunch=' + str(m.get('result',{}).get('result',{}).get('value'))); break
-            PYEOF
+            python3 ui1.py | tee ev/firstopen-relaunch.log
             python3 check.py
       - name: Upload evidence
         if: always()
