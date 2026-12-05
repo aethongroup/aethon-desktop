@@ -35,11 +35,14 @@ jobs:
           pkg='com.aethon.eon'
           pid=''
           for _ in range(40):
+              r=subprocess.run(['adb','shell','pidof',pkg],capture_output=True,text=True).stdout.strip().split()
+              if r: pid=r[0]; break
               out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
               for ln in out.splitlines():
-                  p=ln.split()
-                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+                  q=ln.split()
+                  if len(q)>=2 and pkg in q: pid=q[1]; break
               if pid: break
+              time.sleep(3)
               time.sleep(3)
           if not pid: print('NO-PROCESS'); sys.exit(1)
           page=None
@@ -47,7 +50,12 @@ jobs:
               try:
                   subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
-                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+                  pages=[t for t in tabs if t.get('type')=='page']
+                  print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
+                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
+                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  if page is None: time.sleep(4); continue
+                  break
               except Exception as e:
                   print('retry',a,str(e)[:60]); time.sleep(4)
           if page is None: print('NO-CDP'); sys.exit(1)
@@ -146,11 +154,14 @@ jobs:
           import json,subprocess,sys,time,urllib.request,websocket
           pkg='com.aethon.eon'; pid=''
           for _ in range(40):
+              r=subprocess.run(['adb','shell','pidof',pkg],capture_output=True,text=True).stdout.strip().split()
+              if r: pid=r[0]; break
               out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
               for ln in out.splitlines():
-                  p=ln.split()
-                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+                  q=ln.split()
+                  if len(q)>=2 and pkg in q: pid=q[1]; break
               if pid: break
+              time.sleep(3)
               time.sleep(3)
           if not pid: print('NO-PROCESS'); sys.exit(1)
           page=None
@@ -158,7 +169,12 @@ jobs:
               try:
                   subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
-                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+                  pages=[t for t in tabs if t.get('type')=='page']
+                  print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
+                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
+                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  if page is None: time.sleep(4); continue
+                  break
               except Exception as e:
                   time.sleep(4)
           if page is None: print('NO-CDP'); sys.exit(1)
@@ -176,11 +192,14 @@ jobs:
           mode=sys.argv[1] if len(sys.argv)>1 else 'full'
           pkg='com.aethon.eon'; pid=''
           for _ in range(40):
+              r=subprocess.run(['adb','shell','pidof',pkg],capture_output=True,text=True).stdout.strip().split()
+              if r: pid=r[0]; break
               out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
               for ln in out.splitlines():
-                  p=ln.split()
-                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+                  q=ln.split()
+                  if len(q)>=2 and pkg in q: pid=q[1]; break
               if pid: break
+              time.sleep(3)
               time.sleep(3)
           if not pid: print('NO-PROCESS'); sys.exit(1)
           page=None
@@ -188,7 +207,12 @@ jobs:
               try:
                   subprocess.run(['adb','forward','tcp:9223','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
                   tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9223/json',timeout=10))
-                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+                  pages=[t for t in tabs if t.get('type')=='page']
+                  print('tabs=' + str([(t.get('url') or '')[:90] for t in pages]))
+                  page=next((t for t in pages if 'index.html' in (t.get('url') or '')), None)
+                  if page is None: page=next((t for t in pages if (t.get('url') or '').startswith('file://')), None)
+                  if page is None: time.sleep(4); continue
+                  break
               except Exception as e:
                   time.sleep(4)
           if page is None: print('NO-CDP'); sys.exit(1)
