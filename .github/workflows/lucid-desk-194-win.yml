@@ -28,10 +28,11 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev)
+          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
           cd work
           for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) && break; echo "retry $a"; sleep 15; done
           ls -l dist
+          ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
           cd ..
           mkdir -p ev
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
@@ -52,7 +53,7 @@ jobs:
             const info=await ev('JSON.stringify({len:(document.body.innerText||"").length,build:String((window.__lucidOtaState||{}).build||"")})');
             console.log('ui: '+info);
             if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(JSON.parse(info).build!=='v@WEB@'){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build);process.exit(1);}
+            if(JSON.parse(info).build!=='v58'){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build);process.exit(1);}
 
             const shell=await ev('(function(){var a=document.getElementById("appbar");var dots=a?a.querySelectorAll(".ab-dot"):[];var cs=getComputedStyle,arr=[];for(var i=0;i<dots.length;i++){arr.push(cs(dots[i]).backgroundColor)}return JSON.stringify({appbar:!!a,dots:dots.length,colors:arr})})()');
             console.log('shell: '+shell);
@@ -82,8 +83,8 @@ jobs:
 
           JSEOF
           ASAR=work/dist/win-unpacked/resources/app.asar
-          npx --yes @electron/asar extract "$ASAR" rb
-          echo "READBACK windows app=$(node -p "require('./rb/package.json').version") web=$(grep -o "const C = 'v[0-9]*'" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l)"
+          npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
+          echo "READBACK windows app=$(node -p "require('./rb/package.json').version") web=$(grep -oE "const C = ["']v[0-9]*["']" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l)"
           grep -qE "const C = ["']v$WEB["']" rb/www/sw.js
           grep -rq DATUM rb/www
           (cd work/dist && sha256sum *.exe) | tee LUCID-Windows-1.9.4.sha256
