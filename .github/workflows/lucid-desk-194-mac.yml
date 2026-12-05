@@ -23,7 +23,7 @@ jobs:
           cp -r lucid-desk-src work
           (cd work && npm install)
           WEB=$(cat work/expected-web.txt)
-          grep -qE "const C = [\"']v$WEB[\"']" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
+          grep -qE "const C = [\\"']v$WEB[\\"']" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
           python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
@@ -100,7 +100,7 @@ jobs:
             APPV=$(node -p "require('./rb/package.json').version")
             WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
             echo "READBACK mac app=$APPV web=$WEBV"
-            grep -qE "const C = ["']v$WEB["']" rb/www/sw.js
+            grep -qE "const C = [\"']v$WEB[\"']" rb/www/sw.js
             grep -rq DATUM rb/www
           done
           gh release view lucid-mac-v1.9.4 --repo aethongroup/aethon-desktop >/dev/null 2>&1 || gh release create lucid-mac-v1.9.4 --repo aethongroup/aethon-desktop --title "LUCID macOS 1.9.4" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
