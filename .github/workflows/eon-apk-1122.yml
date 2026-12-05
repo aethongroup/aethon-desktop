@@ -53,6 +53,7 @@ jobs:
                   if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
           print('webver=' + str(ev('(function(){try{return String(window.VER||"?")+"|"+((document.body.innerText||"").trim().length);}catch(e){return "err";}})()')))
           print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
+          print('pkg=' + str(ev('(function(){try{return String(document.querySelector("script[src*=eon.js]").getAttribute("src"));}catch(e){return "none";}})()')))
           print('bridge=' + str(ev('(function(){try{return typeof window.AethonUpdate;}catch(e){return "err";}})()')))
           print('firstopen=' + str(ev('(function(){var o=document.getElementById("fo");return JSON.stringify({present:!!o,text:o?o.innerText.replace(/\n/g," ").slice(0,120):"",flag:(function(){try{return localStorage.getItem("eon-first-open")||localStorage.getItem("eonFirstOpen")||"set";}catch(e){return "?"}})()});})()')))
           ev('(function(){var o=document.getElementById("fo");if(o)o.click();})()'); time.sleep(2)
@@ -70,6 +71,7 @@ jobs:
           bad=[]
           m0=re.search(r'webver=[^|]*\|(\d+)', log)
           if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
+          if 'pkg=eon.js?v=21' not in log: bad.append('attached page is not the 0.44 build')
           if 'bridge=object' not in log: bad.append('update bridge missing')
           if '"display":"block"' not in log or '9.9.9' not in log: bad.append('update card did not show the new version')
           if 'afterLater=none' not in log: bad.append('Later did not dismiss the card')
