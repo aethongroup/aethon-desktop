@@ -197,7 +197,7 @@ jobs:
                   time.sleep(4)
           if page is None: print('NO-CDP'); sys.exit(1)
           ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
-          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'(async function(){var v="?";try{var s=document.querySelector("script[src*=\'eon.js\']");if(s){var t=await (await fetch(s.src)).text();var m=t.match(/VER=.([0-9.]+)./);if(m)v=m[1];}}catch(e){}return JSON.stringify({fo:!!document.getElementById("fo"),ver:v});})()','returnByValue':True}}))
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'(async function(){var v="?";try{var s=document.querySelector("script[src*=\'eon.js\']");if(s){var t=await (await fetch(s.src)).text();var m=t.match(/VER=.([0-9.]+)./);if(m)v=m[1];}}catch(e){}return JSON.stringify({fo:!!document.getElementById("fo"),ver:v});})()','returnByValue':True,'awaitPromise':True}}))
           while True:
               m=json.loads(ws.recv())
               if m.get('id')==1:
