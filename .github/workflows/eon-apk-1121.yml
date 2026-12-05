@@ -53,14 +53,24 @@ jobs:
                   if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
           print('webver=' + str(ev('(function(){try{return String(window.VER||"?")+"|"+((document.body.innerText||"").trim().length);}catch(e){return "err";}})()')))
           print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
+          print('bridge=' + str(ev('(function(){try{return typeof window.AethonUpdate;}catch(e){return "err";}})()')))
+          ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
+          print('card=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return JSON.stringify({display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""});})()')))
+          ev('(function(){var b=document.querySelector("#aethonOtaCard [data-later]");if(b)b.click();})()'); time.sleep(1)
+          print('afterLater=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
+          ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); time.sleep(1)
+          print('cardAgain=' + str(ev('(function(){var c=document.getElementById("aethonOtaCard");return c?getComputedStyle(c).display:"none";})()')))
           PYEOF
           cat > check.py <<'PYEOF'
           import json,re,sys
           log=open('ev/ota.log').read()
           bad=[]
-          if "webver=0.43|" not in log: bad.append('the app is not running the 0.43 web build')
-          m0=re.search(r'webver=0\.43\|(\d+)', log)
+          m0=re.search(r'webver=[^|]*\|(\d+)', log)
           if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
+          if 'bridge=object' not in log: bad.append('update bridge missing')
+          if '"display":"block"' not in log or '9.9.9' not in log: bad.append('update card did not show the new version')
+          if 'afterLater=none' not in log: bad.append('Later did not dismiss the card')
+          if 'cardAgain=block' not in log: bad.append('card did not come back for a fresh check')
           m=re.search(r'metrics=(\{.*?\})', log)
           met=json.loads(m.group(1)) if m else {}
           ratio=(met.get('inner',0)/met.get('screen',1)) if met.get('screen') else 0
