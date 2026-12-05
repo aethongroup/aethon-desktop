@@ -1,4 +1,6 @@
 name: PRISM Android 1.0.51 gate (DATUM web payload, datum-dl update host)
+permissions:
+  contents: write
 on:
   workflow_dispatch:
 jobs:

@@ -1,4 +1,6 @@
 name: EON Android 1.12.3 gate (from the 1.12.3 source, web 0.49)
+permissions:
+  contents: write
 on:
   workflow_dispatch:
 jobs:

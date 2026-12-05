@@ -1,4 +1,6 @@
 name: LUCID Android 1.9.2 gate (DATUM web payload)
+permissions:
+  contents: write
 on:
   workflow_dispatch:
 jobs:

@@ -1,4 +1,6 @@
 name: EON Android 1.12.3 gate (DATUM web payload, datum-dl update host)
+permissions:
+  contents: write
 on:
   workflow_dispatch:
 jobs:
