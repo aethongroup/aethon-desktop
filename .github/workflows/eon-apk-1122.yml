@@ -267,6 +267,8 @@ jobs:
           script: |
             mkdir -p ev
             set -x
+            adb logcat -c || true
+            (adb logcat -v time > ev/logcat.txt 2>&1 &) || true
             adb install old.apk
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 12
