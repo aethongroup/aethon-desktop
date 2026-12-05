@@ -70,6 +70,9 @@ jobs:
             sleep 20
             adb exec-out screencap -p > ev/1-launch.png
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+            python3 ui.py tap 'Got it' || true
+            sleep 1
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/1b-after-hint.xml >/dev/null 2>&1 || true
             python3 ui.py tap 'Create a starter workflow'
             sleep 1
             adb exec-out screencap -p > ev/2-workflow-created.png
@@ -88,6 +91,7 @@ jobs:
             sleep 2
             adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
             sleep 10
+            python3 ui.py tap 'Got it' || true
             python3 ui.py tap 'Runs'
             sleep 1
             adb exec-out screencap -p > ev/6-after-restart-runs.png
