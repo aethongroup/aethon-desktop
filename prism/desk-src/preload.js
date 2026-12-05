@@ -16,7 +16,7 @@ window.addEventListener('DOMContentLoaded', () => {
 #pTb small{letter-spacing:.2em;color:#a393ab;font-size:9px;font-weight:400;white-space:nowrap}
 #pTb .tick{width:3px;height:14px;border-radius:2px;background:#ff8a3d}
 #pTb .wcs{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag}
-#pTb .wcs button{width:12px;height:12px;min-height:0;min-width:0;max-height:12px;max-width:12px;flex:0 0 12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}
+#pTb .wcs button{width:12px!important;height:12px!important;min-height:0!important;min-width:0!important;max-height:12px!important;max-width:12px!important;flex:0 0 12px!important;border-radius:50%!important;box-shadow:none!important;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}
 #pTb .wcs #pbc{background:#ff5f57}#pTb .wcs #pbm{background:#febc2e}#pTb .wcs #pbx{background:#28c840}
 #pTb .wcs button:active{filter:brightness(.85)}
 #pTb .wcs:hover .g{opacity:1}
