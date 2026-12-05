@@ -114,7 +114,12 @@ jobs:
               fc=open('ev/firstopen-clean.log').read()
           except Exception:
               fc=''
-          if '"fo":true' not in fc: bad.append('the first-open screen did not appear on the clean 1.12.1 install')
+          if '"fo":true' not in fc: bad.append('the first-open screen did not appear on a clean 1.12.2 install')
+          try:
+              fg=open('ev/firstopen-gone.log').read()
+          except Exception:
+              fg=''
+          if '"fo":false' not in fg: bad.append('the first-open screen came back on a second launch')
           if 'firstopenClosed=closed' not in log: bad.append('first-open screen did not dismiss')
           if 'webver=0.47' not in log: bad.append('embedded web build is not 0.47')
           try:
@@ -192,7 +197,7 @@ jobs:
                   time.sleep(4)
           if page is None: print('NO-CDP'); sys.exit(1)
           ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
-          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'JSON.stringify({fo:!!document.getElementById("fo"),ver:String(window.VER||"?")})','returnByValue':True}}))
+          ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'(async function(){var v="?";try{var s=document.querySelector("script[src*=\'eon.js\']");if(s){var t=await (await fetch(s.src)).text();var m=t.match(/VER=.([0-9.]+)./);if(m)v=m[1];}}catch(e){}return JSON.stringify({fo:!!document.getElementById("fo"),ver:v});})()','returnByValue':True}}))
           while True:
               m=json.loads(ws.recv())
               if m.get('id')==1:
@@ -281,7 +286,6 @@ jobs:
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > ev/01-old-1121.png
-            python3 ui1.py | tee ev/firstopen-clean.log
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
             adb install -r eo1122/EON-Android-1.12.2-gate.apk
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
@@ -299,6 +303,15 @@ jobs:
             adb exec-out screencap -p > ev/06-relaunch.png
             python3 ui1.py | tee ev/firstopen-relaunch.log
             python3 splash.py film | tee ev/splash-relaunch.log
+            adb uninstall com.aethon.eon || true
+            adb install eo1122/EON-Android-1.12.2.apk
+            adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
+            sleep 14
+            python3 ui1.py | tee ev/firstopen-clean.log
+            adb shell am force-stop com.aethon.eon
+            adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
+            sleep 12
+            python3 ui1.py | tee ev/firstopen-gone.log
             python3 check.py
       - name: Upload evidence
         if: always()
