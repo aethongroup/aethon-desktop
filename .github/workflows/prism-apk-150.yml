@@ -1,0 +1,116 @@
+name: PRISM Android 1.0.50 gate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-prism-android-150
+      - name: Check the packaged web build is v73
+        run: |
+          set -e
+          APK=pr150/PRISM-Android-1.0.50.apk
+          ls -l $APK pr150/PRISM-Android-1.0.50-gate.apk
+          sha256sum $APK | tee pr150/check.sha256
+          unzip -p $APK assets/index.html | md5sum | tee pr150/index.md5
+          grep -q '^e427470c11167a1f59129136474a138f ' pr150/index.md5
+          unzip -p $APK assets/sw.js | grep -o 'prism-static-v[0-9]*' | sort -u | tee pr150/sw.txt
+          grep -q 'prism-static-v85' pr150/sw.txt
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging $APK | grep -q "versionCode='29'" && echo "public APK is 1.0.50 versionCode 29"
+      - name: Test helpers
+        run: |
+          pip install websocket-client --quiet
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'
+          pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  print('retry',a,str(e)[:60]); time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def ev(js):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
+          print('content=' + str(ev('(function(){try{return (document.body.innerText||"").trim().length;}catch(e){return -1;}})()')))
+          print('v73marker=' + str(ev('(function(){try{var s=document.documentElement.innerHTML;return (s.indexOf("SRT")>=0||s.indexOf("srt")>=0)?1:0;}catch(e){return -1;}})()')))
+          print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
+          PYEOF
+          cat > check.py <<'PYEOF'
+          import json,re,sys
+          log=open('ev/ota.log').read()
+          bad=[]
+          m0=re.search(r'content=(\d+)', log)
+          if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
+          m=re.search(r'metrics=(\{.*?\})', log)
+          met=json.loads(m.group(1)) if m else {}
+          ratio=(met.get('inner',0)/met.get('screen',1)) if met.get('screen') else 0
+          print('inner/screen ratio=%.4f' % ratio)
+          if ratio < 0.97: bad.append('not immersive: window height is %.1f%% of the screen' % (ratio*100))
+          print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
+          sys.exit(1 if bad else 0)
+          PYEOF
+          python3 -c "import ast;ast.parse(open('cdp.py').read());ast.parse(open('check.py').read());print('helpers ok')"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install over 1.0.49 and open the v73 editor
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p ev
+            set -x
+            curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.49/PRISM-Android-1.0.49.apk' -o old.apk
+            adb install old.apk
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > ev/01-old-1049.png
+            adb install -r pr150/PRISM-Android-1.0.50-gate.apk
+            adb shell dumpsys package dev.aethongroup.prism | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 16
+            adb exec-out screencap -p > ev/03-new-1050.png
+            python3 cdp.py | tee ev/ota.log
+            adb exec-out screencap -p > ev/05-after.png
+            python3 check.py
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-1050-gate
+          path: |
+            ev
+            pr150/index.md5
+            pr150/sw.txt
+            pr150/check.sha256
