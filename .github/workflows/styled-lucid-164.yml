@@ -175,6 +175,9 @@ jobs:
             console.log('afterLater='+hidden);
             const dots=JSON.parse(await ev('JSON.stringify([["abClose","rgb(255, 95, 87)"],["abMin","rgb(254, 188, 46)"],["abMax","rgb(40, 200, 64)"]].map(function(a){var e=document.getElementById(a[0]);if(!e)return{id:a[0],missing:true};var r=e.getBoundingClientRect();return{id:a[0],w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),left:Math.round(r.left),bg:getComputedStyle(e).backgroundColor,want:a[1]};}))'));
             console.log('dots='+JSON.stringify(dots));
+            const rad=JSON.parse(await ev('JSON.stringify(["abClose","abMin","abMax"].map(function(i){var e=document.getElementById(i);return e?getComputedStyle(e).borderRadius:"none";}))'));
+            console.log('radius='+JSON.stringify(rad));
+            if(rad.some(r=>r!=='6px'))bad.push('title bar dots are not circles: '+JSON.stringify(rad));
             await shot('02-titlebar');
             fs.writeFileSync('evidence/ota/report.json',JSON.stringify({api:api,check:chk,card:card,afterLater:hidden,dots:dots},null,1));
             let bad=[];
