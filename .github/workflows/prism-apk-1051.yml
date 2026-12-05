@@ -14,7 +14,7 @@ jobs:
       - name: Read the APKs back before installing
         run: |
           set -e
-          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.50/CORTEX-Android-1.0.50.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.50/PRISM-Android-1.0.50.apk' -o old.apk
           ls -l old.apk pa1051/*.apk
           sha256sum pa1051/PRISM-Android-1.0.51.apk | tee pa1051/check.sha256
           BT=$ANDROID_HOME/build-tools/34.0.0
@@ -26,7 +26,7 @@ jobs:
           grep -q 'f8859733a1ba5a6155da9bb24ede4a70' pa1051/webver.txt
           unzip -l pa1051/PRISM-Android-1.0.51.apk | grep -q 'assets/prism-intro.mp4' || { echo 'FAIL: opening film missing'; exit 1; }
           echo 'opening film present'
-          echo "APK read-back ok: 1.0.51 / 48 / app.js 5.69 / v75 + film"
+          echo "APK read-back ok: 1.0.51 / 48 / index.html v75 / v75 + film"
       - name: Write UI test helpers
         run: |
           cat > ui1.py <<'PYEOF'

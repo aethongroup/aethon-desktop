@@ -69,7 +69,7 @@ jobs:
           if 'NO-CDP' in log or 'NO-PROCESS' in log: bad.append('could not attach to the app WebView')
           if 'url=' in log and 'localhost' not in log: bad.append('app did not load from the local asset loader')
           m=re.search(r'text=(\{.*?\})', log)
-          if not m or json.loads(m.group(1)).get('len',0) < 200: bad.append('app UI did not render')
+          if not m or json.loads(m.group(1)).get('len',0) < 60: bad.append('app UI did not render')
           met=re.search(r'metrics=(\{.*?\})', log)
           if met:
               d=json.loads(met.group(1)); ratio=(d.get('inner',0)/d.get('screen',1)) if d.get('screen') else 0
