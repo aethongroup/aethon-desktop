@@ -73,9 +73,9 @@ jobs:
                   m=json.loads(ws.recv())
                   if m.get('id')==n[0]: return m.get('result',{}).get('result',{}).get('value')
           cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
-          print('webver=' + str(ev('(function(){try{return String(window.VER||"?")+"|"+((document.body.innerText||"").trim().length);}catch(e){return "err";}})()')))
+          print('webver=' + str(ev('(async function(){try{var s=document.querySelector("script[src*=\'eon.js\']");var u=s?s.src:"";if(!u)return "?";var t=await (await fetch(u)).text();var m=t.match(/VER=.([0-9.]+)./);return (m?m[1]:"?")+"|"+((document.body.innerText||"").trim().length);}catch(e){return "err";}})()')))
           print('metrics=' + str(ev('JSON.stringify({inner:window.innerHeight,screen:screen.height,dpr:window.devicePixelRatio})')))
-          print('pkg=' + str(ev('(function(){try{return String(document.querySelector("script[src*=eon.js]").getAttribute("src"));}catch(e){return "none";}})()')))
+          print('pkg=' + str(ev('(function(){try{var s=document.querySelector("script[src*=\'eon.js\']");return s?String(s.getAttribute("src")):"none";}catch(e){return "none";}})()')))
           print('bridge=' + str(ev('(function(){try{return typeof window.AethonUpdate;}catch(e){return "err";}})()')))
           print('api=' + str(ev('(function(){var o=window.__aethonOtaState;if(!o)return "missing";return JSON.stringify({type:typeof o,keys:Object.keys(o).sort(),methods:["check","show","dismiss","snapshot"].filter(function(k){return typeof o[k]==="function";})});})()')))
           ev('window.__aethonOtaState.check({latest:"9.9.9"})'); time.sleep(2)
@@ -97,7 +97,9 @@ jobs:
           if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
           if 'pkg=eon.js' not in log: bad.append('attached page is not the EON app page')
           if 'bridge=object' not in log: bad.append('update bridge missing')
-          if 'api=' not in log or '"type":"object"' not in log or '"check","dismiss","show","snapshot"' not in log: bad.append('the documented update API is not on window')
+          apil=[l for l in log.splitlines() if l.startswith('api=')]
+          need=['check','show','dismiss','snapshot']
+          if not apil or '"type":"object"' not in apil[0] or any(('"%s"'%k) not in apil[0] for k in need): bad.append('the documented update API is not on window')
           if '"visible":true' not in log or '9.9.9' not in log: bad.append('update card did not show the simulated newer version')
           if 'goBtn=' not in log or 'goBtn=missing' in log: bad.append('the card has no open/download action')
           if '"visible":false' not in log: bad.append('dismiss did not hide the card')
@@ -107,7 +109,12 @@ jobs:
           ratio=(met.get('inner',0)/met.get('screen',1)) if met.get('screen') else 0
           print('inner/screen ratio=%.4f' % ratio)
           if ratio < 0.97: bad.append('not immersive: window height is %.1f%% of the screen' % (ratio*100))
-          if 'firstopen=' not in log or '"present":true' not in log: bad.append('one-time first-open screen did not appear on first launch')
+          if 'firstopen=' not in log or '"present":false' not in log or '"flag":"set"' not in log: bad.append('the first-open screen reappeared, or its flag is missing, on the update launch')
+          try:
+              fc=open('ev/firstopen-clean.log').read()
+          except Exception:
+              fc=''
+          if '"fo":true' not in fc: bad.append('the first-open screen did not appear on the clean 1.12.1 install')
           if 'firstopenClosed=closed' not in log: bad.append('first-open screen did not dismiss')
           if 'webver=0.47' not in log: bad.append('embedded web build is not 0.47')
           try:
@@ -236,8 +243,9 @@ jobs:
           if mode=='film': sys.exit(0)
           print('api=' + str(ev("(function(){var s=window.EONSplash;return s?JSON.stringify({play:typeof s.play,film:typeof s.film,reduced:typeof s.reduced}):'missing'})()")))
           cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
+          ev("(function(){try{if(window.__aethonOtaState&&window.__aethonOtaState.dismiss)window.__aethonOtaState.dismiss()}catch(e){}return 1})()"); time.sleep(0.5)
           ev("window.EONSplash.play({ms:1500})"); time.sleep(1)
-          pick="var els=[].slice.call(document.querySelectorAll('div')).filter(function(d){try{return getComputedStyle(d).zIndex==='2147483000'}catch(e){return false}});"
+          pick="var els=[].slice.call(document.querySelectorAll('div')).filter(function(d){try{return getComputedStyle(d).zIndex==='2147483000'&&d.querySelector('video')}catch(e){return false}});"
           print('splash=' + str(ev("(function(){" + pick + "if(!els.length)return 'none';var d=els[0];return JSON.stringify({pe:getComputedStyle(d).pointerEvents,aria:d.getAttribute('aria-hidden'),videos:[].slice.call(d.querySelectorAll('video')).map(function(v){return v.currentSrc||v.getAttribute('src')||''})})})()")))
           print('hit=' + str(ev("(function(){" + pick + "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);if(!e)return 'null';return JSON.stringify({top:(e.id||e.tagName),inSplash:els.length?els[0].contains(e):false})})()")))
           ev("(function(){" + pick + "window.__tap=null;document.addEventListener('pointerdown',function h(ev){window.__tap={t:(ev.target.id||ev.target.tagName),inSplash:els.length?els[0].contains(ev.target):false};document.removeEventListener('pointerdown',h,true);},true);return 'armed'})()")
@@ -273,6 +281,7 @@ jobs:
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > ev/01-old-1121.png
+            python3 ui1.py | tee ev/firstopen-clean.log
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|versionCode' | head -2 | tee ev/01-version.txt
             adb install -r eo1122/EON-Android-1.12.2-gate.apk
             adb shell dumpsys package com.aethon.eon | grep -E 'versionName|versionCode' | head -2 | tee ev/02-version.txt
