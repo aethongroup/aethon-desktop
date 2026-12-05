@@ -13,7 +13,7 @@ jobs:
           ref: gate-eon-android-1122
       - name: Old APK
         run: |
-          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.1/EON-Android-1.12.0.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.1/EON-Android-1.12.1.apk' -o old.apk
           ls -l old.apk eo1122/EON-Android-1.12.2.apk eo1122/EON-Android-1.12.2-gate.apk
           sha256sum eo1122/EON-Android-1.12.2.apk | tee eo1122/check.sha256
           unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon.js | grep -o "VER='[0-9.]*'" | tee eo1122/webver.txt
