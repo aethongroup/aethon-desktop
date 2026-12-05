@@ -365,7 +365,8 @@ jobs:
             if(dots.some(d=>d.missing))fail('window control buttons missing: '+JSON.stringify(dots));
             if(dots.some(d=>d.w<10||d.w>14||d.h<10||d.h>14))fail('window control dots are not 12px circles: '+JSON.stringify(dots));
             if(dots.some(d=>d.top>24))fail('window control dots are not at the top: '+JSON.stringify(dots));
-            if(dots.some(d=>d.left>40))fail('window control dots are not at the left: '+JSON.stringify(dots));
+            if(dots[0].left>40)fail('window control dots are not at the left: '+JSON.stringify(dots[0]));
+            if(!(dots[0].left<dots[1].left&&dots[1].left<dots[2].left))fail('window control dots are not in order close, minimize, maximize: '+JSON.stringify(dots));
             if(dots.some(d=>d.bg!==d.want))fail('window control dot colours wrong (close red, minimize yellow, maximize green): '+JSON.stringify(dots));
             await C.shot('05-titlebar');
             const otaLoaded = JSON.parse(await C.ev('JSON.stringify({card:!!window.__aethonOtaLoaded,api:typeof window.aethonUpdater})'));
