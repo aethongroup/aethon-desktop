@@ -63,7 +63,7 @@ jobs:
           def ev(js):
               r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
               return r.get('result',{}).get('result',{}).get('value')
-          FO="(function(){var d=document.getElementById('firstopen');if(!d)return JSON.stringify({present:false});var v=d.querySelector('.fo-film');var b=d.querySelector('.fo-ball');return JSON.stringify({present:true,film:v?(v.getAttribute('src')||''):'',playing:v?!!v.currentTime:false,ball:!!b,text:(d.innerText||'').replace(/\n/g,' ').slice(0,90)})})()"
+          FO="(function(){var d=document.getElementById('firstopen');if(!d)return JSON.stringify({present:false});var v=d.querySelector('.fo-film');var b=d.querySelector('.fo-ball');return JSON.stringify({present:true,film:v?(v.getAttribute('src')||''):'',playing:v?!!v.currentTime:false,ball:!!b,text:(d.innerText||'').replace(/\\n/g,' ').slice(0,90)})})()"
           print('build=' + str(ev("(function(){try{return String(window.__lucidOtaState.build||'?')}catch(e){return 'err'}})()")))
           print('api=' + str(ev("(function(){var o=window.__lucidOta;if(!o)return 'missing';return JSON.stringify({keys:Object.keys(o).sort(),state:typeof o.state,check:typeof o.check,show:typeof o.show,simulate:typeof o.simulate,dismiss:typeof o.dismiss,reset:typeof o.reset})})()")))
           print('metrics=' + str(ev('JSON.stringify({w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio})')))
