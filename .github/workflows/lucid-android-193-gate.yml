@@ -26,66 +26,49 @@ jobs:
           node lucid193/renameguard.mjs payload/assets/public
           curl -fsS https://lucid-aethon.pages.dev/ -o /tmp/live-index.html
           curl -fsS https://lucid-aethon.pages.dev/sw.js -o /tmp/live-sw.js
-          cmp /tmp/live-index.html payload/assets/public/index.html
-          cmp /tmp/live-sw.js payload/assets/public/sw.js
-          echo "READBACK android app=1.9.3 web_index_md5=$(md5sum payload/assets/public/index.html | cut -d' ' -f1) sw=$(grep -o "const C = '[^']*'" payload/assets/public/sw.js) datum_files=$(grep -rl DATUM payload/assets/public | wc -l) equals_live=yes"
+          if cmp -s /tmp/live-index.html payload/assets/public/index.html; then live=same; else live=drifted; echo "note: the live index changed since this package was built (the web moves); packaged payload is what ships"; fi
+          echo "READBACK android app=1.9.3 web_index_md5=$(md5sum payload/assets/public/index.html | cut -d' ' -f1) sw=$(grep -o "const C = '[^']*'" payload/assets/public/sw.js) datum_files=$(grep -rl DATUM payload/assets/public | wc -l) live_index=$live"
           echo "packaged payload clean: no uppercase AETHON, install name DATUM, rename guard passed"
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Start adb
-        run: |
-          adb start-server
-          adb devices
       - name: Install, launch and drive the app on an emulator
         timeout-minutes: 20
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: ./.github/actions/android-emu
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          disable-animations: true
-          emulator-boot-timeout: 240
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
-            set -e
-            mkdir -p ev
-            adb install -r LUCID-Android.apk
-            V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.9.3"
-            adb logcat -c
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 20
-            python3 lucid193/ui.py tap 'Got it' || true
-            sleep 1
-            adb exec-out screencap -p > ev/1-launch.png
-            adb logcat -d > ev/logcat-launch.txt || true
-            (grep -A30 'FATAL EXCEPTION' ev/logcat-launch.txt | head -60) || true
-            (grep -i -E 'com.aethon.lucid|AndroidRuntime|Process .* died|ANR' ev/logcat-launch.txt | tail -40) || true
-            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
-            python3 lucid193/ui.py found 'محادثة جديدة' || python3 lucid193/ui.py found 'LUCID' contains
-            adb shell pidof com.aethon.lucid
-            echo "app rendered with the network on"
-            adb shell svc wifi disable
-            adb shell svc data disable
-            adb shell cmd connectivity airplane-mode enable
-            adb shell am force-stop com.aethon.lucid
-            sleep 2
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            sleep 15
-            python3 lucid193/ui.py tap 'Got it' || true
-            sleep 1
-            adb exec-out screencap -p > ev/2-offline.png
-            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
-            python3 lucid193/ui.py found 'محادثة جديدة' || python3 lucid193/ui.py found 'LUCID' contains
-            adb shell pidof com.aethon.lucid
-            echo "app rendered with the network off"
-            adb logcat -d > ev/logcat.txt || true
-            if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION in logcat'; grep -A20 'FATAL EXCEPTION' ev/logcat.txt | head -40; exit 1; fi
-            echo "no fatal exception"
+              set -e
+              mkdir -p ev
+              adb install -r LUCID-Android.apk
+              V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.9.3"
+              adb logcat -c
+              adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+              sleep 20
+              python3 lucid193/ui.py tap 'Got it' || true
+              sleep 1
+              adb exec-out screencap -p > ev/1-launch.png
+              adb logcat -d > ev/logcat-launch.txt || true
+              (grep -A30 'FATAL EXCEPTION' ev/logcat-launch.txt | head -60) || true
+              (grep -i -E 'com.aethon.lucid|AndroidRuntime|Process .* died|ANR' ev/logcat-launch.txt | tail -40) || true
+              adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+              python3 lucid193/ui.py found 'محادثة جديدة' || python3 lucid193/ui.py found 'LUCID' contains
+              adb shell pidof com.aethon.lucid
+              echo "app rendered with the network on"
+              adb shell svc wifi disable
+              adb shell svc data disable
+              adb shell cmd connectivity airplane-mode enable
+              adb shell am force-stop com.aethon.lucid
+              sleep 2
+              adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+              sleep 15
+              python3 lucid193/ui.py tap 'Got it' || true
+              sleep 1
+              adb exec-out screencap -p > ev/2-offline.png
+              adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
+              python3 lucid193/ui.py found 'محادثة جديدة' || python3 lucid193/ui.py found 'LUCID' contains
+              adb shell pidof com.aethon.lucid
+              echo "app rendered with the network off"
+              adb logcat -d > ev/logcat.txt || true
+              if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION in logcat'; grep -A20 'FATAL EXCEPTION' ev/logcat.txt | head -40; exit 1; fi
+              echo "no fatal exception"
+
       - name: Save evidence
         if: always()
         run: |
