@@ -30,7 +30,7 @@ jobs:
           set -e
           cd work/dist
           APP=$(ls -d mac/LUCID.app | head -1); echo "app: $APP"
-          ( "$APP/Contents/MacOS/FORGE" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
+          ( "$APP/Contents/MacOS/LUCID" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
           for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'app://lucid' ../../targets.json && break; sleep 2; done
           cat ../../targets.json | head -c 600
           grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || { echo "MAC LAUNCH FAIL"; tail -20 ../../app.log; exit 1; }
