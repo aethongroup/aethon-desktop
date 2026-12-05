@@ -75,6 +75,25 @@
   }
   function hide() { if (card) card.style.display = 'none'; }
 
+  function place() {
+    if (!card) return;
+    var vv = window.visualViewport || null;
+    var vh = vv ? vv.height : window.innerHeight;
+    card.style.position = 'fixed';
+    card.style.top = 'auto';
+    card.style.bottom = '18px';
+    var r = card.getBoundingClientRect();
+    if (r.width === 0 || r.top >= vh || r.bottom <= 0) {
+      card.style.position = 'absolute';
+      card.style.top = (window.scrollY + (vv ? vv.offsetTop : 0) + 12) + 'px';
+      card.style.bottom = 'auto';
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', place);
+    window.visualViewport.addEventListener('scroll', place);
+  }
+
   function show(v) {
     build();
     setMsg(T.body.replace('{v}', v || ''));
@@ -82,6 +101,7 @@
     card.querySelector('[data-now]').style.display = '';
     card.querySelector('[data-later]').style.display = '';
     card.style.display = 'block';
+    place();
   }
 
   function retry() {
