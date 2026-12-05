@@ -19,6 +19,10 @@ jobs:
           set -e
           mkdir -p work && tar -xzf eon-desktop-1.11.3.tgz -C work
           cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          cp ../../icon.ico build/icon.ico
+          npm pkg set homepage=https://aethon-eon.pages.dev
           grep -n '"version"' package.json
           npm install
           npx electron-builder --linux AppImage deb
@@ -49,6 +53,10 @@ jobs:
           set -e
           mkdir -p work && tar -xzf eon-desktop-1.11.3.tgz -C work
           cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          cp ../../icon.ico build/icon.ico
+          npm pkg set homepage=https://aethon-eon.pages.dev
           npm install
           npx electron-builder --win
           ls -la dist

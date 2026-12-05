@@ -19,6 +19,9 @@ jobs:
           set -e
           mkdir -p work && tar -xzf eon-desktop-1.11.3.tgz -C work
           cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          npm pkg set homepage=https://aethon-eon.pages.dev
           npm install
           for a in 1 2 3; do
             for v in /Volumes/EON*; do hdiutil detach -force "$v" 2>/dev/null || true; done
