@@ -34,7 +34,7 @@ jobs:
                       x1,y1,x2,y2=map(int,m)
                       return (x1+x2)//2,(y1+y2)//2
           cmd,t=sys.argv[1],sys.argv[2]
-          for i in range(10):
+          for i in range(30):
               r=find(dump(),t)
               if r:
                   if cmd=='tap':
@@ -67,8 +67,9 @@ jobs:
             adb shell cmd connectivity airplane-mode enable
             adb logcat -c
             adb shell monkey -p app.sentrix -c android.intent.category.LAUNCHER 1
-            sleep 12
+            sleep 20
             adb exec-out screencap -p > ev/1-launch.png
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
             python3 ui.py tap 'Create a starter workflow'
             sleep 1
             adb exec-out screencap -p > ev/2-workflow-created.png
