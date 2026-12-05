@@ -70,7 +70,7 @@
       ],
       "icon": "icon.png",
       "category": "Utility;",
-      "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>",
+      "maintainer": "DATUM <hello@aethongroup.pages.dev>",
       "synopsis": "FORGE website builder",
       "artifactName": "FORGE-Linux-${arch}.${ext}"
     }

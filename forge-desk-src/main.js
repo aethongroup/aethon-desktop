@@ -38,7 +38,7 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '.g-max{width:7px;height:7px;border:1.2px solid currentColor;border-radius:1.5px}' +
   '.g-close{width:8px;height:8px}' +
   '.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:3.2px;width:8px;height:1.3px;border-radius:1px;background:currentColor}' +
-  '</style><div id="appbar"><div id="wc"><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by AETHON</span><i></i></div></div>' +
+  '</style><div id="appbar"><div id="wc"><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
   '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
 function layout() {
   if (!win) return;
