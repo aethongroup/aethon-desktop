@@ -1,0 +1,29 @@
+package app.sentrix;
+import android.app.Activity;
+import android.view.View;
+import android.os.Bundle;
+import android.webkit.*;
+import android.net.Uri;
+import android.content.Intent;
+import android.util.Log;
+import java.io.*;
+import java.net.*;
+import org.json.*;
+public class MainActivity extends Activity {
+ WebView web;
+ private void immersive(){try{View v=getWindow().getDecorView();v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}catch(Exception e){}}
+ @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();}
+ static final String HOME="https://appassets.androidplatform.net/index.html";
+ @Override public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
+ public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
+ public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
+ public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
+ });web.loadUrl(HOME);immersive();}
+ class Store {
+ @JavascriptInterface public synchronized String load(){try{File f=new File(getFilesDir(),"sentrix-local.json");byte[] b=new byte[(int)f.length()];try(FileInputStream in=new FileInputStream(f)){int n=0,x;while(n<b.length&&(x=in.read(b,n,b.length-n))>0)n+=x;}return new String(b,"UTF-8");}catch(Exception e){return "null";}}
+ @JavascriptInterface public synchronized void save(String data){try{if(data.length()>20000000)return;new JSONObject(data);File f=new File(getFilesDir(),"sentrix-local.json"),t=new File(getFilesDir(),"sentrix-local.tmp");try(FileOutputStream out=new FileOutputStream(t)){out.write(data.getBytes("UTF-8"));out.getFD().sync();}if(!t.renameTo(f))throw new IOException();}catch(Exception e){Log.e("SentrixLocal","Local save failed");}}
+ @JavascriptInterface public void sync(String token,String data){new Thread(new Runnable(){ public void run(){JSONObject out=new JSONObject();try{JSONArray local=new JSONArray(data),mappings=new JSONArray();for(int i=0;i<local.length();i++){JSONObject w=local.getJSONObject(i);String rid=w.optString("remoteId","");if("null".equals(rid))rid="";JSONObject body=new JSONObject();body.put("name",w.getString("name"));body.put("graph",w.getJSONObject("graph"));JSONObject reply=request(token,rid.isEmpty()?"POST":"PUT","/api/workflows"+(rid.isEmpty()?"":"/"+URLEncoder.encode(rid,"UTF-8")),body);JSONObject m=new JSONObject();m.put("localId",w.getString("id"));m.put("remoteId",reply.getString("id"));mappings.put(m);}JSONObject list=request(token,"GET","/api/workflows",null);JSONArray downloaded=new JSONArray(),items=list.getJSONArray("workflows");for(int i=0;i<items.length();i++){String rid=items.getJSONObject(i).getString("id");boolean known=false;for(int k=0;k<mappings.length();k++)if(mappings.getJSONObject(k).getString("remoteId").equals(rid))known=true;if(!known)downloaded.put(request(token,"GET","/api/workflows/"+URLEncoder.encode(rid,"UTF-8"),null));}out.put("mappings",mappings);out.put("downloaded",downloaded);}catch(Exception e){try{out.put("error","Sync could not finish. Check your connection and existing account token. Local data was kept.");}catch(Exception ignored){}}final String js="window.syncDone&&window.syncDone("+JSONObject.quote(out.toString())+")";runOnUiThread(new Runnable(){public void run(){web.evaluateJavascript(js,null);}});}}).start();}
+ }
+ JSONObject request(String token,String method,String route,JSONObject body)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL("https://sentrix.aethongroup.workers.dev"+route).openConnection();c.setRequestMethod(method);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("Authorization","Bearer "+token);if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("API error");ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0){b.write(buf,0,n);if(b.size()>10000000)throw new IOException();}}c.disconnect();return new JSONObject(b.toString("UTF-8"));}
+ @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+}
