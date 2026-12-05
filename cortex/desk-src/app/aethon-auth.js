@@ -1,5 +1,5 @@
-/* AETHON account sign-in (optional). One small script shared by PRISM, LUCID and OMNIVERSE.
-   Flow: send the user to the AETHON sign-in page, get a one-time code back, exchange it for a token, keep it in app storage.
+/* DATUM account sign-in (optional). One small script shared by PRISM, LUCID and OMNIVERSE.
+   Flow: send the user to the DATUM sign-in page, get a one-time code back, exchange it for a token, keep it in app storage.
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
@@ -17,8 +17,8 @@
   }
   function json(r) { try { return JSON.parse(r.text); } catch (e) { return {}; } }
   var ar = /^ar/i.test(document.documentElement.lang || navigator.language || '');
-  var T = ar ? { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات AETHON. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة AETHON الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب AETHON', close: 'إغلاق' }
-    : { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every AETHON app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure AETHON page, never inside this app.', out: 'Sign out', acct: 'AETHON account', close: 'Close' };
+  var T = ar ? { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' }
+    : { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
   var ui = {};
   function paint() {
     if (!ui.btn) return;

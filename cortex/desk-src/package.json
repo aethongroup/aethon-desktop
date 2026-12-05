@@ -1,10 +1,10 @@
 {
   "name": "omniverse-desktop",
   "productName": "CORTEX",
-  "version": "5.11.0",
-  "description": "CORTEX - the next digital civilization. A product of AETHON Technology Group.",
+  "version": "5.78.0",
+  "description": "CORTEX - the next digital civilization. A product of DATUM.",
   "author": {
-    "name": "AETHON Technology Group",
+    "name": "DATUM",
     "email": "aethontechgroup@gmail.com"
   },
   "license": "UNLICENSED",
@@ -72,7 +72,7 @@
       ],
       "icon": "icon.png",
       "category": "Utility;",
-      "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>",
+      "maintainer": "DATUM <aethontechgroup@gmail.com>",
       "synopsis": "OMNIVERSE digital environment",
       "artifactName": "OMNIVERSE-Linux-${arch}.${ext}"
     }

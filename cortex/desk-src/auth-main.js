@@ -22,7 +22,7 @@ function setup() {
       const u = new URL(req.url, 'http://127.0.0.1');
       const code = u.pathname === '/auth' ? u.searchParams.get('code') : null;
       res.writeHead(200, {'content-type': 'text/html; charset=utf-8'});
-      res.end('<!doctype html><meta charset="utf-8"><title>AETHON</title><body style="font-family:system-ui;background:#07080f;color:#eef1fa;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2>' + (code ? 'You are signed in' : 'Sign-in did not finish') + '</h2><p style="color:#9aa4bd">You can close this tab and go back to the app.</p></div>');
+      res.end('<!doctype html><meta charset="utf-8"><title>DATUM</title><body style="font-family:system-ui;background:#07080f;color:#eef1fa;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2>' + (code ? 'You are signed in' : 'Sign-in did not finish') + '</h2><p style="color:#9aa4bd">You can close this tab and go back to the app.</p></div>');
       if (code && /^[0-9a-f]{64}$/.test(code)) finish(code);
     });
     pending = srv;
