@@ -1,0 +1,190 @@
+package com.aethon.eon;
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/**
+ * In-app updates for EON on Android.
+ *  check()   -> asks the AETHON update service whether a newer Sentrix APK exists
+ *  apply()   -> downloads it with the system DownloadManager, verifies the sha256,
+ *               then hands the file to the Android installer
+ *  progress()-> download percentage while apply() is running
+ */
+public class AethonUpdate {
+
+    private static final String BASE = "https://aethon-dl.aethongroup.workers.dev";
+    private static final String PRODUCT = "eon";
+
+    private final Activity act;
+    private volatile int pct = -1;
+    private volatile String note = "";
+
+    AethonUpdate(Activity a) { this.act = a; }
+
+    private static String readAll(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("user-agent", "aethon-updater");
+        c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        if (code >= 400) { c.disconnect(); throw new Exception("http " + code); }
+        InputStream in = c.getInputStream();
+        StringBuilder sb = new StringBuilder();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) sb.append(new String(b, 0, n, "UTF-8"));
+        in.close();
+        c.disconnect();
+        return sb.toString();
+    }
+
+    private static int[] ver(String v) {
+        String[] p = String.valueOf(v == null ? "0" : v).split("[.\\-+]");
+        int[] out = new int[4];
+        for (int i = 0; i < 4 && i < p.length; i++) {
+            String d = p[i].replaceAll("\\D", "");
+            out[i] = d.isEmpty() ? 0 : Integer.parseInt(d);
+        }
+        return out;
+    }
+
+    private static int cmp(String a, String b) {
+        int[] x = ver(a), y = ver(b);
+        for (int i = 0; i < 4; i++) if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
+        return 0;
+    }
+
+    @JavascriptInterface
+    public String installed() {
+        try { return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; }
+        catch (Exception e) { return "0"; }
+    }
+
+    @JavascriptInterface
+    public int progress() { return pct; }
+
+    @JavascriptInterface
+    public String status() { return note; }
+
+    @JavascriptInterface
+    public String check() {
+        JSONObject r = new JSONObject();
+        try {
+            JSONObject j = new JSONObject(readAll(BASE + "/version/" + PRODUCT + "/android"));
+            String latest = j.optString("version", "");
+            r.put("current", installed());
+            r.put("latest", latest);
+            if (latest.isEmpty()) { r.put("available", false); r.put("noRelease", true); }
+            else if (cmp(latest, installed()) > 0) {
+                r.put("available", true);
+                r.put("version", latest);
+                r.put("url", j.optString("url", ""));
+                r.put("sha256", j.optString("sha256", ""));
+            } else r.put("available", false);
+        } catch (Exception e) {
+            try {
+                r.put("available", false);
+                r.put("current", installed());
+                String m = String.valueOf(e.getMessage());
+                if (m.contains("http 404")) r.put("noRelease", true); else { r.put("offline", true); r.put("error", m); }
+            } catch (Exception x) {}
+        }
+        return r.toString();
+    }
+
+    @JavascriptInterface
+    public String apply() {
+        final JSONObject r = new JSONObject();
+        try {
+            JSONObject j = new JSONObject(readAll(BASE + "/version/" + PRODUCT + "/android"));
+            final String latest = j.optString("version", "");
+            final String url = j.optString("url", "");
+            final String shaUrl = j.optString("sha256", "");
+            if (latest.isEmpty() || url.isEmpty() || cmp(latest, installed()) <= 0) {
+                r.put("ok", false); r.put("reason", "none"); return r.toString();
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
+                final Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.runOnUiThread(new Runnable() { public void run() { try { act.startActivity(s); } catch (Exception e) {} } });
+                r.put("ok", false); r.put("reason", "permission"); return r.toString();
+            }
+            pct = 0;
+            final DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            req.setTitle("EON " + latest);
+            req.setDescription("Downloading the update");
+            req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, "EON-Android-" + latest + ".apk");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
+            final long id = dm.enqueue(req);
+
+            final Handler h = new Handler(Looper.getMainLooper());
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        String want = "";
+                        if (!shaUrl.isEmpty()) { try { want = readAll(shaUrl).trim().split("\\s+")[0].toLowerCase(); } catch (Exception e) {} }
+                        DownloadManager.Query q = new DownloadManager.Query().setFilterById(id);
+                        android.database.Cursor c = null;
+                        int guard = 0;
+                        while (guard++ < 600) {
+                            c = dm.query(q);
+                            if (c != null && c.moveToFirst()) {
+                                int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                                long so = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                                long tot = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                                if (tot > 0) pct = (int) Math.min(99, so * 100 / tot);
+                                if (st == DownloadManager.STATUS_SUCCESSFUL) break;
+                                if (st == DownloadManager.STATUS_FAILED) { pct = -1; note = "download failed"; return; }
+                            }
+                            if (c != null) c.close();
+                            Thread.sleep(500);
+                        }
+                        if (c != null) c.close();
+                        Uri file = dm.getUriForDownloadedFile(id);
+                        if (file == null) { pct = -1; note = "no file"; return; }
+                        if (!want.isEmpty()) {
+                            MessageDigest md = MessageDigest.getInstance("SHA-256");
+                            InputStream in = act.getContentResolver().openInputStream(file);
+                            byte[] b = new byte[65536];
+                            int n;
+                            while ((n = in.read(b)) > 0) md.update(b, 0, n);
+                            in.close();
+                            StringBuilder hex = new StringBuilder();
+                            for (byte x : md.digest()) hex.append(String.format("%02x", x));
+                            if (!hex.toString().equals(want)) { pct = -1; note = "checksum"; return; }
+                        }
+                        pct = 100;
+                        final Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(file, "application/vnd.android.package-archive");
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        h.post(new Runnable() { public void run() { try { act.startActivity(i); } catch (Exception e) { note = String.valueOf(e.getMessage()); } } });
+                    } catch (Exception e) { pct = -1; note = String.valueOf(e.getMessage()); }
+                }
+            }).start();
+            r.put("ok", true);
+            r.put("installing", true);
+            r.put("version", latest);
+        } catch (Exception e) {
+            pct = -1;
+            try { r.put("ok", false); r.put("reason", String.valueOf(e.getMessage())); } catch (Exception x) {}
+        }
+        return r.toString();
+    }
+}
