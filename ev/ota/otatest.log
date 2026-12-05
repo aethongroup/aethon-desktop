@@ -1,0 +1,6 @@
+api=object
+check={"available":false,"current":"1.0.11","latest":"1.0.10"}
+card={"display":"block","text":"Update available\nVersion 9.9.9 is ready. It installs inside the app, no new download.\nLater\nUpdate now"}
+afterLater=none
+dots=[{"id":"x","w":12,"h":12,"top":12,"left":12,"bg":"rgb(255, 95, 87)"},{"id":"mn","w":12,"h":12,"top":12,"left":32,"bg":"rgb(254, 188, 46)"},{"id":"mx","w":12,"h":12,"top":12,"left":52,"bg":"rgb(40, 200, 64)"}]
+OTA PASS

@@ -1,0 +1,7 @@
+app url: app://forge/index.html
+title bar: {"t":"FORGE\nby DATUM","btn":["x","mn","mx"],"h":36,"w":1024}
+probe: status 400 acao=null
+published url: https://forge-publish.aethongroup.workers.dev/s/bf43de653f/
+published page status: 200
+open log: openExternal forge-publish.aethongroup.workers.dev
+APPTEST-ONLINE PASS

@@ -1,0 +1,8 @@
+app url: app://forge/index.html
+title bar: {"t":"FORGE\nby DATUM","btn":["x","mn","mx"],"h":36,"w":1024}
+window before: 1024x684
+after maximize: 1024x682
+after restore: 1024x684
+device rows: notifications:on camera:on microphone:on location:on clipboard:auto storage:on allfiles:app contacts:app notifaccess:app overlay:app battery:app usage:app home:app
+desktop shows App only for phone-only rows: true
+APPTEST-OFFLINE PASS
