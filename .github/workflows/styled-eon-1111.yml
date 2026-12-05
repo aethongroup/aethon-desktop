@@ -1,6 +1,10 @@
 name: EON desktop 1.11.1 gate build
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/styled-eon-1111.yml'
 permissions:
   contents: write
 jobs:
@@ -28,7 +32,10 @@ jobs:
           mkdir -p work
           cp -r eon-src/. work/
           echo "embedded eon.js: $(grep -o "VER='[0-9.]*'" work/renderer/eon.js | head -1)"
-          grep -q "VER='0.44'" work/renderer/eon.js || { echo "FAIL: renderer is not 0.44"; exit 1; }
+          grep -q "VER='0.47'" work/renderer/eon.js || { echo "FAIL: renderer is not 0.47"; exit 1; }
+          ls work/renderer/film-a-360.mp4 work/renderer/film-a-512.mp4 work/renderer/film-b-360.mp4 work/renderer/film-b-512.mp4 >/dev/null || { echo "FAIL: the opening films are missing"; exit 1; }
+          test -f work/renderer/eon-splash.js || { echo "FAIL: the launch splash is missing"; exit 1; }
+          grep -q 'pointer-events:none' work/renderer/eon-splash.js && grep -q 'prefers-reduced-motion' work/renderer/eon-splash.js || { echo "FAIL: the splash lost its tap-through or reduced-motion guard"; exit 1; }
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'AETHON Technology Group',email:'aethontechgroup@gmail.com'};j.build.linux.maintainer='AETHON Technology Group <aethontechgroup@gmail.com>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
@@ -351,7 +358,10 @@ jobs:
           mkdir -p work out
           cp -r eon-src/. work/
           echo "embedded eon.js: $(grep -o "VER='[0-9.]*'" work/renderer/eon.js | head -1)"
-          grep -q "VER='0.44'" work/renderer/eon.js || { echo "FAIL: renderer is not 0.44"; exit 1; }
+          grep -q "VER='0.47'" work/renderer/eon.js || { echo "FAIL: renderer is not 0.47"; exit 1; }
+          ls work/renderer/film-a-360.mp4 work/renderer/film-a-512.mp4 work/renderer/film-b-360.mp4 work/renderer/film-b-512.mp4 >/dev/null || { echo "FAIL: the opening films are missing"; exit 1; }
+          test -f work/renderer/eon-splash.js || { echo "FAIL: the launch splash is missing"; exit 1; }
+          grep -q 'pointer-events:none' work/renderer/eon-splash.js && grep -q 'prefers-reduced-motion' work/renderer/eon-splash.js || { echo "FAIL: the splash lost its tap-through or reduced-motion guard"; exit 1; }
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'AETHON Technology Group',email:'aethontechgroup@gmail.com'};j.build.linux.maintainer='AETHON Technology Group <aethontechgroup@gmail.com>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
