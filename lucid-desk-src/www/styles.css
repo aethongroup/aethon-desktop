@@ -769,3 +769,10 @@ html[data-theme="light"] .cv-code{background:#f7f6ff;color:#1c1740}
 #cvProj option{background:#14122b;color:#fff}
 html[data-theme="light"] #cvProj option{background:#fff;color:#14122b}
 @media(max-width:480px){.cv-card .sheet-head h2{width:100%}.cv-modes{margin-inline-start:0}}
+
+/* DATUM parent mark: drawn as a mask so it takes the text colour in every theme and look.
+   No mark at all where masks are unsupported, rather than a solid square. */
+.credit-mark::before{content:none}
+@supports ((-webkit-mask-image:url("datum-mark-glyph.svg")) or (mask-image:url("datum-mark-glyph.svg"))){
+  .credit-mark::before{content:"";display:inline-block;width:1.12em;height:1.12em;margin-inline-end:.38em;vertical-align:-.2em;background:currentColor;opacity:.8;-webkit-mask:url("datum-mark-glyph.svg") no-repeat center/contain;mask:url("datum-mark-glyph.svg") no-repeat center/contain}
+}

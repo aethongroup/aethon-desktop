@@ -1,5 +1,5 @@
-const C = 'v44';
-const FILES = ['./', 'index.html','lucid-open-512.mp4','lucid-open-360.mp4','aethon-splash.js', 'styles.css', 'lucid-device.js','lucid-extras.js', 'app.js','i18n.js', 'icon-192.png','icon-512.png', 'manifest.webmanifest'];
+const C = 'v46';
+const FILES = ['./', 'index.html','lucid-open-512.mp4','lucid-open-360.mp4','aethon-splash.js', 'styles.css', 'lucid-device.js','lucid-extras.js', 'app.js','i18n.js', 'icon-192.png','icon-512.png', 'manifest.webmanifest','datum-mark-glyph.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -110,7 +110,7 @@
   function mountAppbar() {
     if (!desk || document.getElementById('appbar')) return;
     var bar = document.createElement('div'); bar.id = 'appbar';
-    bar.innerHTML = '<span class="ab-orb"></span><b>LUCID</b><i>by DATUM</i>';
+    bar.innerHTML = '<span class="ab-orb"></span><b>LUCID</b><i class="credit-mark">by DATUM</i>';
     document.body.insertBefore(bar, document.body.firstChild);
     var push = function () { var th = root.dataset.theme; if (desk.setTheme) desk.setTheme(th === 'light' ? 'light' : 'dark'); };
     new MutationObserver(push).observe(root, { attributes: true, attributeFilter: ['data-theme'] }); push();

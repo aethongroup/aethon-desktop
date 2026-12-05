@@ -52,7 +52,7 @@ html[data-theme="light"] #otacard .ota-go{background:rgba(124,92,255,.12);color:
 @keyframes ota-ring{0%{opacity:.85;-webkit-transform:scale(1);transform:scale(1)}70%{opacity:0;-webkit-transform:scale(1.65);transform:scale(1.65)}100%{opacity:0;-webkit-transform:scale(1.65);transform:scale(1.65)}}
 @media (prefers-reduced-motion: reduce){#otacard.up{animation:none}#otacard .ota-mark b{animation:none;opacity:.5}}
 </style>
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=46">
 <link rel="stylesheet" href="looks.css?v=36">
 </head>
 <body>
@@ -62,7 +62,7 @@ html[data-theme="light"] #otacard .ota-go{background:rgba(124,92,255,.12);color:
 var L=th==='light';AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F3F2FA':'#06060d',glow:L?'rgba(124,92,255,.35)':'rgba(124,92,255,.55)',onDone:function(){if(window.__lucidFirstOpen)window.__lucidFirstOpen()}})})()</script>
 <script src="aethon-auth.js?v=5" defer></script>
 <script src="looks.js?v=36"></script>
-<script src="lucid-device.js?v=37"></script>
+<script src="lucid-device.js?v=45"></script>
 <script src="lucid-extras.js?v=34"></script>
 <script src="lucid-union.js?v=37" defer></script>
 <div class="app" id="app">
@@ -72,7 +72,7 @@ var L=th==='light';AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F3F2FA'
     <div class="side-top">
       <a class="brand" href="#" onclick="return false">
         <span class="orb orb-sm" aria-hidden="true"></span>
-        <span class="brand-txt"><b>LUCID</b><small>من DATUM</small></span>
+        <span class="brand-txt"><b>LUCID</b><small class="credit-mark">من DATUM</small></span>
       </a>
       <button class="icon-btn" id="sideClose" title="إغلاق" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
@@ -152,7 +152,7 @@ var L=th==='light';AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F3F2FA'
         <span class="sep">·</span>
         <span id="routeNote">توجيه تلقائي</span>
         <span class="grow"></span>
-        <span class="brand-mini">LUCID من DATUM</span>
+        <span class="brand-mini">LUCID <span class="credit-mark">من DATUM</span></span>
       </div>
     </div>
   </main>
@@ -228,7 +228,7 @@ var L=th==='light';AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F3F2FA'
       <div class="about">
         <div class="orb orb-md"></div>
         <h3>LUCID</h3>
-        <p>من DATUM. نسخة الويب 1.0 — مبنية من الأول بعيد عن Lovable.</p>
+        <p class="credit-mark">من DATUM. نسخة الويب 1.0 — مبنية من الأول بعيد عن Lovable.</p>
         <ul class="truth">
           <li>الشات والستريمنج والكود: شغالين فعلاً.</li>
           <li>الصوت: مكالمة حية. صوتك بيروح لخدمة الكلام المجانية بتاعتنا والرد بيتنطق. مش مكالمة تليفون.</li>
@@ -389,7 +389,7 @@ var L=th==='light';AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F3F2FA'
     if(theme()==='light'){d.className='fo-light'}
     var calm=false;try{calm=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
     var film=calm?'':'<video class="fo-film" muted playsinline autoplay loop preload="auto" aria-hidden="true" src="'+(window.innerWidth<=520?'lucid-open-360.mp4?v=41':'lucid-open-512.mp4?v=41')+'"></video>';
-    d.innerHTML='<div class="fo-glow"></div><div class="fo-stage"><img class="fo-ball" src="lucid-ball.webp?v=29" alt="" aria-hidden="true">'+film+'</div><h2 class="fo-title"></h2><p class="fo-body"></p><div class="fo-foot"><span class="fo-brand">LUCID <i>من DATUM</i></span><span class="fo-line"><i></i></span></div>';
+    d.innerHTML='<div class="fo-glow"></div><div class="fo-stage"><img class="fo-ball" src="lucid-ball.webp?v=29" alt="" aria-hidden="true">'+film+'</div><h2 class="fo-title"></h2><p class="fo-body"></p><div class="fo-foot"><span class="fo-brand">LUCID <i class="credit-mark">من DATUM</i></span><span class="fo-line"><i></i></span></div>';
     d.querySelector('.fo-title').textContent=x.t;d.querySelector('.fo-body').textContent=x.b;
     var v=d.querySelector('.fo-film');
     if(v){v.addEventListener('playing',function(){v.className='fo-film on'});try{v.play().catch(function(){})}catch(e){}}
