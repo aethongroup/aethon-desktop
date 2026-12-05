@@ -11,7 +11,7 @@ function mk(){
  w.webContents.setWindowOpenHandler(({url})=>{if(okUrl(url))shell.openExternal(url);return {action:'deny'}});
  if(SHOT)w.webContents.once('did-finish-load',()=>shots(w).catch(e=>{fs.writeFileSync(path.join(SHOT,'error.txt'),String(e&&e.stack||e));app.exit(2)}));
  return w}
-async function ev(w,js){return w.webContents.executeJavaScript(js,true)}
+async function ev(w,js){return w.webContents.executeJavaScript("(()=>{const __r=("+js+");return (typeof __r==='object'||typeof __r==='function')?null:__r})()",true)}
 async function snap(w,n){const img=await w.webContents.capturePage();fs.writeFileSync(path.join(SHOT,n+'.png'),img.toPNG())}
 async function waitFor(w,js,ms=60000){const t=Date.now();while(Date.now()-t<ms){if(await ev(w,js))return true;await sleep(200)}throw new Error('timeout: '+js)}
 async function shots(w){
