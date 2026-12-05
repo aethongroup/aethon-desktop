@@ -155,7 +155,7 @@ jobs:
           const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));
           ws.on('message',m=>{m=JSON.parse(m);if(m.id===1){console.log('LANG '+m.result.result.value);process.exit(0);}});
           await sleep(4000);
-          ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'(JSON.parse(localStorage.getItem("forge-ui")||"{}").lang||"")+"|"+document.documentElement.dir',returnByValue:true}}));})();
+          ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'(async()=>{for(var i=0;i<25;i++){var l=JSON.parse(localStorage.getItem("forge-ui")||"{}").lang||"";var d=document.documentElement.dir;if(l==="ar"&&d==="rtl")return l+"|"+d;await new Promise(function(r){setTimeout(r,1000)})}return (JSON.parse(localStorage.getItem("forge-ui")||"{}").lang||"")+"|"+document.documentElement.dir})()',awaitPromise:true,returnByValue:true}}));})();
           '@
           $o = node langtest.js
           Write-Host $o
