@@ -633,6 +633,8 @@ body:has(#vbadge) #installer[data-v="10"] .ibbar{padding-left:120px}
  #installer[data-v="10"] .ihead{position:static}
 }
 @media(max-width:520px){
+ #installer[data-v="10"] .ibody{flex-direction:column;align-items:stretch;gap:14px}
+ #installer[data-v="10"] .ibody>*{max-width:100%;min-width:0}
  #installer[data-v="10"] .lgrid{grid-template-columns:1fr 1fr}
  #installer[data-v="10"] .lgrid .lopt{padding:10px 10px;gap:8px}
  #installer[data-v="10"] .lgrid .lopt small{display:none}
@@ -671,7 +673,7 @@ html.light .lic{background:rgba(10,30,45,.05)}
 <script>
 
 'use strict';
-const VER='0.3.3', BUILD='orion-web-v6';
+const VER='0.3.4', BUILD='orion-web-v7';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
