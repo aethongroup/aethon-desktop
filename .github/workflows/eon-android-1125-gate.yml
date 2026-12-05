@@ -1,0 +1,60 @@
+name: EON Android 1.12.5 gate (web 0.51, DATUM credit)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-eon-android-1125
+      - name: Identity and packaged payload
+        run: |
+          set -e
+          cp eo1125/EON-Android-1.12.5.apk EON-Android.apk
+          echo 'd835263c5d7bba9b6be5a57d6076c185e133209fe751726525afcb0adcc22610  EON-Android.apk' | sha256sum -c -
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging EON-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
+          grep -q "versionCode='11205' versionName='1.12.5'" /tmp/badging.txt
+          $BT/aapt dump badging EON-Android.apk | grep -q "application-label:'EON'"
+          $BT/apksigner verify --print-certs EON-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
+          unzip -o -q EON-Android.apk 'assets/*' -d payload
+          python3 eo1125/visible_check.py payload/assets/public
+          WEBV=$(grep -o "VER='[0-9.]*'" payload/assets/public/eon.js | head -1)
+          echo "READBACK android app=1.12.5 web=$WEBV datum_files=$(grep -rl DATUM payload/assets/public | wc -l)"
+          test "$WEBV" = "VER='0.51'" || { echo "FAIL: packaged web is not 0.51"; exit 1; }
+          grep -q DATUM payload/assets/public/eon.js
+          python3 - <<'PYEOF'
+          import json
+          m = json.load(open('payload/assets/public/manifest.webmanifest'))
+          print('install name:', m['name'])
+          print('description:', m.get('description'))
+          assert m['name'] == 'EON', m['name']
+          assert 'DATUM' in (m.get('description') or ''), m
+          PYEOF
+      - name: Install, launch and drive the app on an emulator
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash eo1125/runtime.sh
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout -B eon-android-1125-evidence
+          git add -f ev 2>/dev/null || true
+          git commit -m "EON 1.12.5 evidence" || echo "no evidence to commit"
+          git push -f origin eon-android-1125-evidence || true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          sha256sum EON-Android.apk > EON-Android-1.12.5.sha256
+          cat EON-Android-1.12.5.sha256
+          gh release view eon-android-v1.12.5 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-android-v1.12.5 --repo ${{ github.repository }} --title "EON Android 1.12.5" --notes "EON for Android, carrying the current DATUM web app (0.51). Built and signed with the DATUM release key."
+          gh release upload eon-android-v1.12.5 EON-Android-1.12.5.apk EON-Android-1.12.5.sha256 --repo ${{ github.repository }} --clobber
