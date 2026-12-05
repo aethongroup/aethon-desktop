@@ -93,7 +93,7 @@ jobs:
           sleep 8
           screencapture -x ../../mac-screen.png || true
           pkill -f LUCID.app || true
-          cd ../..
+          cd ..
           for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
             rm -rf rb
             npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
