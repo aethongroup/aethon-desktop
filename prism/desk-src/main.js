@@ -54,6 +54,13 @@ function createWindow(){
   if (win.setMenuBarVisibility) win.setMenuBarVisibility(false);
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  // In-app update card: injected from app/ota.js so the shipped index.html stays byte-identical to the web build.
+  win.webContents.once('did-finish-load', () => {
+    try {
+      const otaPath = path.join(__dirname, 'app', 'ota.js');
+      if (fs.existsSync(otaPath)) win.webContents.executeJavaScript(fs.readFileSync(otaPath, 'utf8')).catch(() => {});
+    } catch (e) {}
+  });
   // First launch: use the language chosen in the installer (setup-language.txt), only if the user has no language saved yet.
   win.webContents.once('did-finish-load', () => {
     const wizardLang = readWizardLang();
