@@ -1,0 +1,2 @@
+# Keep shipped web assets byte-identical to the web build (no CRLF conversion on checkout)
+* -text
