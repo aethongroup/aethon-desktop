@@ -1,0 +1,62 @@
+--------- beginning of main
+12-05 16:39:35.006  2974  2974 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:39:35.011  2974  2974 I AndroidRuntime: Using default boot image
+12-05 16:39:35.011  2974  2974 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:39:35.226  2974  2974 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 16:39:35.404  2974  2974 I AndroidRuntime: VM exiting with result code 0.
+12-05 16:39:36.440  3091  3262 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 16:39:36.553  3091  3091 D Capacitor: Starting BridgeActivity
+12-05 16:39:41.560  1020  1020 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 16:39:50.177  4303  4303 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:39:50.193  4303  4303 I AndroidRuntime: Using default boot image
+12-05 16:39:50.193  4303  4303 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:39:50.663  4303  4303 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:39:52.483  4303  4303 D AndroidRuntime: Shutting down VM
+12-05 16:40:00.712  4472  4472 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:00.785  4472  4472 I AndroidRuntime: Using default boot image
+12-05 16:40:00.785  4472  4472 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:01.139  4472  4472 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:04.898  4472  4472 D AndroidRuntime: Shutting down VM
+12-05 16:40:08.458  4622  4622 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:08.461  4622  4622 I AndroidRuntime: Using default boot image
+12-05 16:40:08.461  4622  4622 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:08.517  4622  4622 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:09.560  4622  4622 D AndroidRuntime: Shutting down VM
+12-05 16:40:13.363  4674  4674 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:13.421  4674  4674 I AndroidRuntime: Using default boot image
+12-05 16:40:13.421  4674  4674 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:13.508  4674  4674 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:14.523  4674  4674 D AndroidRuntime: Shutting down VM
+12-05 16:40:22.120  4787  4787 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:22.122  4787  4787 I AndroidRuntime: Using default boot image
+12-05 16:40:22.122  4787  4787 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:22.175  4787  4787 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:23.196  4787  4787 D AndroidRuntime: Shutting down VM
+12-05 16:40:27.398  4815  4815 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:27.401  4815  4815 I AndroidRuntime: Using default boot image
+12-05 16:40:27.401  4815  4815 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:27.451  4815  4815 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:28.475  4815  4815 D AndroidRuntime: Shutting down VM
+12-05 16:40:33.757  4884  4884 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:33.759  4884  4884 I AndroidRuntime: Using default boot image
+12-05 16:40:33.759  4884  4884 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:33.810  4884  4884 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 16:40:33.877  4884  4884 I AndroidRuntime: VM exiting with result code 0.
+12-05 16:40:34.135  4898  4948 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 16:40:34.153  4898  4929 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.eon/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-05 16:40:34.153  4898  4929 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-05 16:40:34.153  4898  4935 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.aethon.eon/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-05 16:40:34.153  4898  4935 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-05 16:40:34.184  4898  4898 D Capacitor: Starting BridgeActivity
+12-05 16:40:36.108  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 0.367 s
+12-05 16:40:36.108  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint (unset) for first_image_paint 0.367 s
+12-05 16:40:36.474  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.812 s for first_image_paint 0.367 s
+12-05 16:40:36.760  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.812 s for first_image_paint 0.367 s
+12-05 16:40:44.627  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.812 s for first_image_paint 0.367 s
+12-05 16:40:54.105  5000  5000 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 16:40:54.109  5000  5000 I AndroidRuntime: Using default boot image
+12-05 16:40:54.109  5000  5000 I AndroidRuntime: Leaving lock profiling enabled
+12-05 16:40:54.267  5000  5000 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 16:40:57.962  5000  5000 D AndroidRuntime: Shutting down VM
+12-05 16:40:59.077  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.812 s for first_image_paint 0.367 s
+12-05 16:40:59.218  4898  4898 E chromium: [ERROR:page_load_metrics_update_dispatcher.cc(178)] Invalid first_paint 1.812 s for first_image_paint 0.367 s
