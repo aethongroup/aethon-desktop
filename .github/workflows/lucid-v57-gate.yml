@@ -1,0 +1,45 @@
+name: LUCID v57 gate (Android 1.9.3, emulator)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-v57
+      - name: Identity, packaged payload and pin
+        run: |
+          set -e
+          cp lv57/LUCID-Android-1.9.3-v57.apk LUCID-Android.apk
+          echo '443b21cb0893e9accfa05b9872f3aac05fa7c67880c6bef8b4af8bf43d47f3db  LUCID-Android.apk' | sha256sum -c -
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging LUCID-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
+          grep -q "versionCode='24' versionName='1.9.3'" /tmp/badging.txt
+          $BT/aapt dump badging LUCID-Android.apk | grep -q "application-label:'LUCID'"
+          $BT/apksigner verify --print-certs LUCID-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
+          unzip -o -q LUCID-Android.apk 'assets/*' -d payload
+          PIN=$(cat lv57/web-pin.txt)
+          GOT=$(md5sum payload/assets/public/index.html | cut -d' ' -f1)
+          echo "pinned build input $PIN, packaged $GOT"
+          test "$GOT" = "$PIN" || { echo "FAIL: packaged web is not the pinned build input"; exit 1; }
+          if grep -rl "AETHON" payload/assets/public >/tmp/aethon.txt; then echo "FAIL: uppercase AETHON in the packaged payload"; cat /tmp/aethon.txt; exit 1; fi
+          echo "READBACK android app=1.9.3 web_index_md5=$GOT datum_files=$(grep -rl DATUM payload/assets/public | wc -l)"
+      - name: Install, launch and drive the app on an emulator
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash lv57/runtime.sh
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan lucid-v57-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev || true
+          git commit -m 'LUCID v57 gate evidence' || true
+          git push -f origin lucid-v57-evidence || true
