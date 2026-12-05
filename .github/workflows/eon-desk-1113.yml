@@ -1,0 +1,65 @@
+name: EON desktop 1.11.3 (Windows and Linux)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1113
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Linux packages
+        run: |
+          set -e
+          mkdir -p work && tar -xzf eon-desktop-1.11.3.tgz -C work
+          cd work/desktop
+          grep -n '"version"' package.json
+          npm install
+          npx electron-builder --linux AppImage deb
+          ls -la dist
+      - name: Publish Linux
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/desktop/dist
+          sha256sum *.AppImage *.deb > EON-1.11.3-linux.sha256 || true
+          cat EON-1.11.3-linux.sha256
+          gh release view eon-desktop-v1.11.3 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-desktop-v1.11.3 --repo ${{ github.repository }} --title "EON Desktop 1.11.3" --notes "EON desktop for Windows and Linux, built from the 1.11.3 source and carrying the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload eon-desktop-v1.11.3 *.AppImage *.deb EON-1.11.3-linux.sha256 --repo ${{ github.repository }} --clobber
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1113
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Windows installer
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work && tar -xzf eon-desktop-1.11.3.tgz -C work
+          cd work/desktop
+          npm install
+          npx electron-builder --win
+          ls -la dist
+      - name: Publish Windows
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/desktop/dist
+          sha256sum *.exe > EON-1.11.3-windows.sha256
+          cat EON-1.11.3-windows.sha256
+          gh release view eon-desktop-v1.11.3 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-desktop-v1.11.3 --repo ${{ github.repository }} --title "EON Desktop 1.11.3" --notes "EON desktop for Windows and Linux, built from the 1.11.3 source and carrying the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload eon-desktop-v1.11.3 *.exe EON-1.11.3-windows.sha256 --repo ${{ github.repository }} --clobber
