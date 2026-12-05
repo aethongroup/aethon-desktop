@@ -67,6 +67,7 @@ jobs:
           print('build=' + str(ev("(function(){try{return String(window.__lucidOtaState.build||'?')}catch(e){return 'err'}})()")))
           print('api=' + str(ev("(function(){var o=window.__lucidOta;if(!o)return 'missing';return JSON.stringify({keys:Object.keys(o).sort(),state:typeof o.state,check:typeof o.check,show:typeof o.show,simulate:typeof o.simulate,dismiss:typeof o.dismiss,reset:typeof o.reset})})()")))
           print('metrics=' + str(ev('JSON.stringify({w:innerWidth,h:innerHeight,dpr:window.devicePixelRatio})')))
+          cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
           # 1. first-open screen with the film, on a clean device
           ev("localStorage.removeItem('lucid.firstopen.v1')")
           ev("location.reload()"); time.sleep(7)
