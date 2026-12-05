@@ -97,6 +97,26 @@ function install({ product, getView }) {
     } catch (e) {}
   };
 
+  // The console page runs under a strict CSP (nonce + strict-dynamic), so the update card is
+  // injected from the main process rather than loaded with a <script> tag in the page.
+  const cardJs = (() => { try { return fs.readFileSync(path.join(__dirname, 'public', 'ota.js'), 'utf8'); } catch (e) { return ''; } })();
+  const injectCard = () => {
+    try {
+      const v = getView();
+      if (!v || !v.webContents || v.webContents.isDestroyed() || !cardJs) return;
+      v.webContents.executeJavaScript(cardJs, true).catch(() => {});
+    } catch (e) {}
+  };
+  const watchCard = () => {
+    try {
+      const v = getView();
+      if (!v || !v.webContents) return;
+      v.webContents.on('did-finish-load', injectCard);
+      if (!v.webContents.isLoading()) injectCard();
+    } catch (e) {}
+  };
+  if (app.isReady()) watchCard(); else app.whenReady().then(watchCard);
+
   ipcMain.handle('update:check', () => updateCheck());
 
   ipcMain.handle('update:apply', async () => {
