@@ -19,8 +19,13 @@ runs:
     - name: Start adb
       shell: bash
       run: |
-        adb start-server
-        adb devices
+        # adb is not on PATH until the emulator action installs platform-tools
+        ADB="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
+        [ -x "$ADB" ] || ADB="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/platform-tools/adb"
+        [ -x "$ADB" ] || ADB=adb
+        echo "using $ADB"
+        "$ADB" start-server || true
+        "$ADB" devices || true
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
