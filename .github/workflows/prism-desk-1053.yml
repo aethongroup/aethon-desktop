@@ -1,4 +1,4 @@
-name: PRISM desktop 1.0.52 gate build
+name: PRISM desktop 1.0.53 gate build
 on:
   workflow_dispatch:
 permissions:
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-prism-desk-1052
+          ref: gate-prism-desk-1053
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,7 +25,7 @@ jobs:
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.52';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.53';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -123,10 +123,10 @@ jobs:
           npx --yes @electron/asar extract "$A" rb
           echo "READBACK windows-installed app=$(node -p "require('./rb/package.json').version") web_index_md5=$(md5sum rb/app/index.html | cut -d' ' -f1) datum_files=$(grep -rl DATUM rb/app | wc -l) update_base=$(grep -o "UPDATE_BASE = '[^']*'" rb/main.js)"
           python3 visible_check.py rb/app
-          test "$(node -p "require('./rb/package.json').version")" = "1.0.52"
+          test "$(node -p "require('./rb/package.json').version")" = "1.0.53"
           grep -rq DATUM rb/app
           grep -q "UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev'" rb/main.js
-      - name: Update over the previous version (PRISM 1.0.44 then wizard PRISM 1.0.52, same folder, data kept)
+      - name: Update over the previous version (PRISM 1.0.44 then wizard PRISM 1.0.53, same folder, data kept)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
@@ -251,19 +251,19 @@ jobs:
         run: |
           set -e
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
-          git checkout --orphan prism1052-evidence-PRISM
+          git checkout --orphan prism1053-evidence-PRISM
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p ev && cp -r evidence/* ev/ 2>/dev/null || true
           git add ev
           git commit -m "installer evidence" || exit 0
-          git push -f origin prism1052-evidence-PRISM
+          git push -f origin prism1053-evidence-PRISM
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-prism-desk-1052
+          ref: gate-prism-desk-1053
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -276,7 +276,7 @@ jobs:
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.52';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.53';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.AppImage 2>/dev/null | head -1)"
           cp work/dist/*.AppImage work/dist/*.deb out/
           ls -l out
@@ -296,7 +296,7 @@ jobs:
         with:
           name: linux-PRISM-141
           path: lin
-      - name: Install old PRISM 1.0.44, seed real user data, then update to PRISM 1.0.52
+      - name: Install old PRISM 1.0.44, seed real user data, then update to PRISM 1.0.53
         run: |
           set -e
           sudo apt-get update -qq
@@ -391,7 +391,7 @@ jobs:
             ok('ota-check',otaChk);
             if(otaChk.offline)fail('update check could not reach the version endpoint');
             if(otaChk.available)fail('update check reports a newer version than the installed 1.0.48');
-            if(otaChk.current!=='1.0.52')fail('installed app version is not 1.0.52: '+JSON.stringify(otaChk));
+            if(otaChk.current!=='1.0.53')fail('installed app version is not 1.0.53: '+JSON.stringify(otaChk));
             await C.ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(800);
             const cardShown = JSON.parse(await C.ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             ok('ota-card',cardShown); if(cardShown.display!=='block'||cardShown.text.indexOf('9.9.9')<0)fail('update card did not show the new version');
@@ -450,11 +450,11 @@ jobs:
           git config --global user.name "aethon-ci"; git config --global user.email "ci@users.noreply.github.com"
           git clone --depth 1 https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/aethongroup/aethon-desktop.git repo || exit 0
           cd repo
-          git fetch origin prism1052-evidence-PRISM && git checkout prism1052-evidence-PRISM || git checkout --orphan prism1052-evidence-PRISM
+          git fetch origin prism1053-evidence-PRISM && git checkout prism1053-evidence-PRISM || git checkout --orphan prism1053-evidence-PRISM
           mkdir -p ev/linux-ui && cp -r ../evidence-linux/* ev/linux-ui/ 2>/dev/null || true
           git add ev
           git commit -m "linux ui flows evidence" || exit 0
-          git push origin prism1052-evidence-PRISM || git push -f origin prism1052-evidence-PRISM
+          git push origin prism1053-evidence-PRISM || git push -f origin prism1053-evidence-PRISM
   publish:
     needs: [build, linux, linux-ui]
     runs-on: ubuntu-latest
@@ -469,7 +469,7 @@ jobs:
         with:
           name: linux-PRISM-141
           path: lin
-      - name: Publish prism-v1.0.52
+      - name: Publish prism-v1.0.53
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -479,5 +479,5 @@ jobs:
           cp lin/*.AppImage PRISM-Linux-x86_64.AppImage
           cp lin/*.deb PRISM-Linux-amd64.deb
           for f in PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb; do sha256sum $f > $f.sha256; cat $f.sha256; done
-          gh release view prism-v1.0.52 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.52 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.52" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
-          gh release upload prism-v1.0.52 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
+          gh release view prism-v1.0.53 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.53 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.53" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload prism-v1.0.53 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
