@@ -49,6 +49,9 @@ jobs:
             python3 lucid192/ui.py tap 'Got it' || true
             sleep 1
             adb exec-out screencap -p > ev/1-launch.png
+            adb logcat -d > ev/logcat-launch.txt || true
+            (grep -A30 'FATAL EXCEPTION' ev/logcat-launch.txt | head -60) || true
+            (grep -i -E 'com.aethon.lucid|AndroidRuntime|Process .* died|ANR' ev/logcat-launch.txt | tail -40) || true
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
             python3 lucid192/ui.py found 'محادثة جديدة' || python3 lucid192/ui.py found 'LUCID' contains
             adb shell pidof com.aethon.lucid
