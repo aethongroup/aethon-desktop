@@ -62,19 +62,22 @@ jobs:
             if(SH.dots!==3){console.log('FAIL: expected 3 window dots, got '+SH.dots);process.exit(1);}
 
 
-            const clear = async () => {
-              const r = await ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;var comp=document.querySelector(".composer")||document.querySelector("form");if(!last||!comp)return "null";return String(Math.round(comp.getBoundingClientRect().top-last.getBoundingClientRect().bottom))})()');
+            const clear = async (scroll) => {
+              const r = await ev('(function(scroll){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;var comp=document.querySelector(".composer")||document.querySelector("form");if(!last||!comp)return "null";var el=last.parentElement,sc=null;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){sc=el;break;}el=el.parentElement;}if(scroll&&sc){sc.scrollTop=sc.scrollHeight;}var c=comp.getBoundingClientRect(),l=last.getBoundingClientRect();return String(Math.round(c.top-l.bottom))})('+scroll+')');
               return r;
             };
-            const cDefault = await clear();
+            const scroller = await ev('(function(){var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;if(!last)return "none";var el=last.parentElement,sc=null;while(el&&el!==document.body){var st=getComputedStyle(el);if((st.overflowY==="auto"||st.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+2){sc=el;break;}el=el.parentElement;}return sc?("scrollable "+sc.clientHeight+"/"+sc.scrollHeight):"no scroller"})()');
+            const cDefault = await clear(false);
             await send('Emulation.setDeviceMetricsOverride',{width:380,height:520,deviceScaleFactor:1,mobile:false});
             await sleep(1500);
-            const cMin = await clear();
+            const cMinRaw = await clear(false);
+            const cMin = await clear(true);
             await send('Emulation.clearDeviceMetricsOverride',{});
             await sleep(800);
-            console.log('composer clearance: default='+cDefault+'px min-window='+cMin+'px');
+            console.log('composer clearance: default='+cDefault+'px min-window-unscrolled='+cMinRaw+'px min-window-scrolled='+cMin+'px list='+scroller);
             if(cDefault!==null&&Number(cDefault)<0){console.log('FAIL: last card under the composer at the default size');process.exit(1);}
-            if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card under the composer at the minimum size');process.exit(1);}
+            if(cMin!==null&&Number(cMin)<0){console.log('FAIL: last card cannot be brought above the composer at the minimum size');process.exit(1);}
+            if(cMinRaw!==null&&Number(cMinRaw)<0&&scroller==='no scroller'){console.log('FAIL: last card is cut off at the minimum size and the list cannot scroll');process.exit(1);}
 
             const shot=await send('Page.captureScreenshot',{format:'png'});
             fs.writeFileSync('ev/ui.png',Buffer.from(shot.result.data,'base64'));
