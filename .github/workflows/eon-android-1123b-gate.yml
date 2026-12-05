@@ -1,6 +1,4 @@
 name: EON Android 1.12.3 gate (from the 1.12.3 source, web 0.49)
-permissions:
-  contents: write
 on:
   workflow_dispatch:
 jobs:
@@ -56,6 +54,9 @@ jobs:
             python3 eonb/ui.py tap 'Got it' || true
             sleep 1
             adb exec-out screencap -p > ev/1-launch.png
+            adb logcat -d > ev/logcat-launch.txt || true
+            (grep -A30 'FATAL EXCEPTION' ev/logcat-launch.txt | head -60) || true
+            (grep -i -E 'com.aethon.eon|chromium|Capacitor|AndroidRuntime|Process .* died' ev/logcat-launch.txt | tail -40) || true
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
             if grep -q 'AETHON' ev/1-launch-ui.xml; then echo 'uppercase AETHON on screen'; exit 1; fi
             python3 eonb/ui.py found 'EON' contains
