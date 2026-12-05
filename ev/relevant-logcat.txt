@@ -1,0 +1,51 @@
+--------- beginning of main
+12-05 18:22:46.288  2580  2580 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:22:46.292  2580  2580 I AndroidRuntime: Using default boot image
+12-05 18:22:46.293  2580  2580 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:22:46.727  2580  2580 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 18:22:48.329  2580  2580 I AndroidRuntime: VM exiting with result code 0.
+12-05 18:22:50.254  2772  3026 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 18:22:50.971  2772  2772 D Capacitor: Starting BridgeActivity
+12-05 18:22:58.340  1018  1018 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 18:23:04.104  3830  3830 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:04.157  3830  3830 I AndroidRuntime: Using default boot image
+12-05 18:23:04.157  3830  3830 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:04.774  3830  3830 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:13.184  3830  3830 D AndroidRuntime: Shutting down VM
+12-05 18:23:17.693  4401  4401 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:17.700  4401  4401 I AndroidRuntime: Using default boot image
+12-05 18:23:17.700  4401  4401 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:17.869  4401  4401 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:18.940  4401  4401 D AndroidRuntime: Shutting down VM
+12-05 18:23:21.983  4459  4459 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:21.994  4459  4459 I AndroidRuntime: Using default boot image
+12-05 18:23:21.994  4459  4459 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:22.492  4459  4459 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:23.885  4459  4459 D AndroidRuntime: Shutting down VM
+12-05 18:23:32.421  4666  4666 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:32.425  4666  4666 I AndroidRuntime: Using default boot image
+12-05 18:23:32.425  4666  4666 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:32.567  4666  4666 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:33.601  4666  4666 D AndroidRuntime: Shutting down VM
+12-05 18:23:37.890  4738  4738 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:37.893  4738  4738 I AndroidRuntime: Using default boot image
+12-05 18:23:37.893  4738  4738 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:37.963  4738  4738 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:23:38.980  4738  4738 D AndroidRuntime: Shutting down VM
+12-05 18:23:44.458  4800  4800 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:23:44.460  4800  4800 I AndroidRuntime: Using default boot image
+12-05 18:23:44.460  4800  4800 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:23:44.522  4800  4800 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 18:23:44.613  4800  4800 I AndroidRuntime: VM exiting with result code 0.
+12-05 18:23:44.999  4813  4844 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-05 18:23:45.050  4813  4813 D Capacitor: Starting BridgeActivity
+12-05 18:24:04.834  4921  4921 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:24:04.839  4921  4921 I AndroidRuntime: Using default boot image
+12-05 18:24:04.839  4921  4921 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:24:05.172  4921  4921 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:24:06.437  4921  4921 D AndroidRuntime: Shutting down VM
+12-05 18:24:14.769  4939  4939 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 18:24:14.793  4939  4939 I AndroidRuntime: Using default boot image
+12-05 18:24:14.796  4939  4939 I AndroidRuntime: Leaving lock profiling enabled
+12-05 18:24:15.011  4939  4939 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-05 18:24:19.082  4939  4939 D AndroidRuntime: Shutting down VM
