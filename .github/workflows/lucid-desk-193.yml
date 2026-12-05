@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v56-desktop
+          ref: gate-lucid-v57-desktop
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,7 +62,7 @@ jobs:
             fs.writeFileSync('ev/win-ui.png',Buffer.from(shot.result.data,'base64'));
             const j=JSON.parse(info);
             if(j.len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(j.build!=='v'+(process.env.WEB||'56')){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
+            if(j.build!=='v'+"57"){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
             const F=JSON.parse(fo);
             if(!F.present){console.log('FAIL: no first-open screen on a clean profile');process.exit(1);}
             if(!String(F.film).includes('lucid-open-512.mp4')){console.log('FAIL: desktop first-open did not play the 512 film: '+F.film);process.exit(1);}
@@ -125,7 +125,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v56-desktop
+          ref: gate-lucid-v57-desktop
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -213,7 +213,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-lucid-v56-desktop
+          ref: gate-lucid-v57-desktop
       - uses: actions/setup-node@v4
         with:
           node-version: 22
