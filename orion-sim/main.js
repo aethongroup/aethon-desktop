@@ -3,7 +3,7 @@ const HOSTS=['orion-2t5.pages.dev','lucid-aethon.pages.dev','aethonforge.pages.d
 const okUrl=u=>{try{const x=new URL(u);return x.protocol==='https:'&&HOSTS.some(h=>x.hostname===h||x.hostname.endsWith('.'+h))}catch(e){return false}};const path=require('path');const fs=require('fs');
 const SHOT=process.env.ORION_SHOTDIR||'';
 // fresh data folder per exe version: a new exe always starts at the installer (earlier versions' installed state is not reused)
-app.setPath('userData',path.join(app.getPath('appData'),'ORION-0.3.0'));
+app.setPath('userData',path.join(app.getPath('appData'),'ORION-0.3.2'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function mk(){
  const w=new BrowserWindow({width:1280,height:800,minWidth:360,minHeight:520,backgroundColor:'#07090f',title:'ORION by DATUM',autoHideMenuBar:true,show:true,webPreferences:{contextIsolation:true,sandbox:true,backgroundThrottling:false}});

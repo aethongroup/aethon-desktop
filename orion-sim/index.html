@@ -354,6 +354,196 @@ html.light .bub{background:rgba(10,20,50,.07)}html.light .lm.u .bub{background:v
 .greet{font-size:1.25em;font-weight:600;text-align:center;margin-bottom:2px;position:relative}
 .qs{display:flex;gap:8px;margin-top:14px;position:relative}.qb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:68px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);color:var(--tx)}.qb span{height:18px;display:flex;align-items:center}.qb small{font-size:.7em;color:var(--tx2);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.istep i{width:17px;height:17px;font-size:9px}.iside .steps{gap:3px}.iside{padding:10px 8px}.lic{max-height:170px}}
+/* ===== 0.3.1 pill + approval ===== */
+#lpill{position:absolute;top:3px;left:50%;transform:translateX(-50%);z-index:9650;display:flex;align-items:center;gap:7px;padding:3px 12px 3px 6px;border-radius:18px;font-size:.88em;animation:shin .28s var(--spring);background:var(--glass2);white-space:nowrap}
+#lpill.out{opacity:0;transition:opacity .2s}
+#lpill img{width:20px;height:20px;border-radius:6px}#lpill .pd{width:8px;height:8px;border-radius:4px;background:var(--ac2);animation:pulse2 1s infinite}
+#lpill[data-k=listen] .pd{background:var(--bad)}#lpill[data-k=wait] .pd{background:var(--warn)}#lpill[data-k=speak] .pd{background:var(--ok)}
+#lpill .tm{color:var(--tx2);font-variant-numeric:tabular-nums;font-size:.85em}
+@keyframes pulse2{50%{transform:scale(1.5);opacity:.5}}
+#appr{position:absolute;inset:0;z-index:9700;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px 12px calc(76px + env(safe-area-inset-bottom))}
+#appr.out{opacity:0;transition:opacity .16s}
+.acard{width:min(400px,100%);padding:16px;background:var(--glass2);animation:mpop .26s var(--spring);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.acard.gate{border-color:rgba(255,95,109,.5)}
+.ahd{display:flex;gap:10px;align-items:center}.ahd img{width:38px;height:38px;border-radius:10px}.ahd div{display:flex;flex-direction:column}.ahd small{color:var(--tx2);letter-spacing:.1em}
+.adesc{margin:12px 0 4px;font-size:1.05em;font-weight:600;background:rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;word-break:break-word}
+.anote{display:block;color:var(--tx2);margin:8px 0}
+.aacts{display:flex;gap:8px;margin-top:6px}.aacts .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 5px;opacity:.7}
+@media(pointer:coarse){kbd{display:none}}
+/* ===== setup variants ===== */
+#vbadge{position:fixed;z-index:99999;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#fff;color:#000;font:700 13px/1 system-ui;letter-spacing:.12em;padding:6px 12px;border-radius:14px;pointer-events:none;opacity:.92}
+.ictr,.iprog{display:none}
+@keyframes sIn{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+html[dir=rtl] .imain.stepin .ibody{animation-name:sInR}
+@keyframes sInR{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+@keyframes sUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes sScale{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes sFade{from{opacity:0}to{opacity:1}}
+/* 1 glass wizard (default) */
+#installer[data-v="1"] .imain.stepin .ibody{animation:sUp .32s var(--ease) both}
+/* 2 full-screen steps */
+#installer[data-v="2"] .inst{padding:0}
+#installer[data-v="2"] .icard{width:100%;height:100%;border-radius:0;border:0;background:rgba(5,8,16,.55);flex-direction:column}
+#installer[data-v="2"] .iside{width:auto;flex-direction:row;background:none;border:0;padding:calc(26px + env(safe-area-inset-top)) 18px 0;justify-content:flex-start}
+#installer[data-v="2"] .iside .brand{display:none}
+#installer[data-v="2"] .iside .steps{display:flex;flex-direction:row;gap:4px;width:100%}
+#installer[data-v="2"] .istep{flex:1;padding:0;height:4px;border-radius:2px;background:rgba(255,255,255,.14)!important;overflow:hidden}
+#installer[data-v="2"] .istep i,#installer[data-v="2"] .istep span{display:none}
+#installer[data-v="2"] .istep.done,#installer[data-v="2"] .istep.on{background:var(--ac)!important}
+#installer[data-v="2"] .istep.on{background:linear-gradient(90deg,var(--ac),var(--ac2))!important}
+#installer[data-v="2"] .ibody{padding:34px 22px 10px}
+#installer[data-v="2"] .ibody h2{font-size:2em;line-height:1.15;margin:0 0 8px}
+#installer[data-v="2"] .imain.stepin .ibody{animation:sIn .36s var(--ease) both}
+#installer[data-v="2"] .ifoot{padding:12px 18px calc(18px + env(safe-area-inset-bottom))}
+#installer[data-v="2"] .ifoot .btn.pri{flex:1;min-height:48px;border-radius:14px}
+#installer[data-v="2"] #bCancel,#installer[data-v="2"] #bBack{border:0;background:none}
+/* 3 left rail */
+#installer[data-v="3"] .inst{padding:0}
+#installer[data-v="3"] .icard{width:100%;height:100%;border-radius:0;border:0;flex-direction:row;background:rgba(5,8,16,.6)}
+#installer[data-v="3"] .iside{width:58px;padding:calc(18px + env(safe-area-inset-top)) 0 18px;align-items:center;background:rgba(0,0,0,.35);border-inline-end:1px solid var(--line);gap:0}
+#installer[data-v="3"] .iside .brand{margin-bottom:14px}.iside .brand b{display:none}
+#installer[data-v="3"] .iside .steps{flex-direction:column;gap:0;align-items:center}
+#installer[data-v="3"] .istep{padding:0;flex-direction:column;background:none!important;position:relative;height:36px;width:28px;align-items:center}
+#installer[data-v="3"] .istep span{display:none}
+#installer[data-v="3"] .istep::after{content:"";position:absolute;top:26px;bottom:-4px;width:2px;background:var(--line)}
+#installer[data-v="3"] .istep:last-child::after{display:none}
+#installer[data-v="3"] .istep.done::after{background:var(--ok)}
+#installer[data-v="3"] .istep i{width:24px;height:24px;font-size:11px;z-index:1}
+#installer[data-v="3"] .istep.on i{box-shadow:0 0 0 5px rgba(124,140,255,.25)}
+#installer[data-v="3"] .ictr{display:block;padding:calc(18px + env(safe-area-inset-top)) 18px 0;font:600 12px ui-monospace,monospace;color:var(--tx2);letter-spacing:.15em}
+#installer[data-v="3"] .ictr span{color:var(--ac2)}
+#installer[data-v="3"] .imain.stepin .ibody{animation:sUp .34s var(--ease) both}
+#installer[data-v="3"] .ibody{padding:10px 16px}
+@media(min-width:641px){#installer[data-v="3"] .iside{width:260px;align-items:stretch;padding:28px 22px}#installer[data-v="3"] .istep{flex-direction:row;width:auto;height:40px;gap:12px}#installer[data-v="3"] .istep span{display:inline}#installer[data-v="3"] .istep::after{inset-inline-start:11px}}
+/* 4 centered card */
+#installer[data-v="4"] .iside{display:none}
+#installer[data-v="4"] .icard{width:min(440px,100%);height:auto;max-height:100%;min-height:62%;border-radius:26px;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+#installer[data-v="4"] .ictr{display:block;text-align:center;padding:16px 0 0;font:600 12px ui-monospace,monospace;color:var(--tx2);letter-spacing:.2em}
+#installer[data-v="4"] .ictr span{color:var(--tx);font-size:15px}
+#installer[data-v="4"] .imain{flex:1;display:flex;flex-direction:column}
+#installer[data-v="4"] .imain.stepin .ibody{animation:sScale .3s var(--spring) both}
+#installer[data-v="4"] .ibody h2{text-align:center}#installer[data-v="4"] .ibody .sub{text-align:center}
+/* 5 progress first */
+#installer[data-v="5"] .iside{display:none}
+#installer[data-v="5"] .inst{padding:0}
+#installer[data-v="5"] .icard{width:100%;height:100%;border-radius:0;border:0;flex-direction:column;background:rgba(5,8,16,.5)}
+#installer[data-v="5"] .iprog{display:block;padding:calc(34px + env(safe-area-inset-top)) 22px 14px}
+#installer[data-v="5"] .iprog b{display:block;font-size:4.2em;line-height:1;font-weight:800;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.03em}
+#installer[data-v="5"] .ipb{height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin:10px 0 6px;overflow:hidden}
+#installer[data-v="5"] .ipb i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .5s var(--ease)}
+#installer[data-v="5"] .iprog small{color:var(--tx2);letter-spacing:.12em;text-transform:uppercase}
+#installer[data-v="5"] .imain{flex:1;display:flex;flex-direction:column;min-height:0}
+#installer[data-v="5"] .imain.stepin .ibody{animation:sUp .3s var(--ease) both}
+#installer[data-v="5"] .ibody{padding:6px 22px}
+/* 6 minimal */
+#installer[data-v="6"]{background:#000}#installer[data-v="6"] .wall{display:none}
+#installer[data-v="6"] .iside{display:none}
+#installer[data-v="6"] .inst{padding:0}
+#installer[data-v="6"] .icard{width:100%;height:100%;border-radius:0;border:0;background:#000;backdrop-filter:none;flex-direction:column}
+#installer[data-v="6"] .ictr{display:block;padding:calc(40px + env(safe-area-inset-top)) 26px 0;font:400 13px ui-monospace,monospace;color:#777;letter-spacing:.2em}
+#installer[data-v="6"] .ibody{padding:22px 26px}
+#installer[data-v="6"] .ibody h2{font-size:2.3em;font-weight:300;letter-spacing:-.02em;margin:0 0 6px}
+#installer[data-v="6"] .opt,#installer[data-v="6"] .net,#installer[data-v="6"] .int{background:none;border:0;border-bottom:1px solid #222;border-radius:0}
+#installer[data-v="6"] .opt.on,#installer[data-v="6"] .net.sel,#installer[data-v="6"] .net.on{background:none;border-bottom-color:#fff}
+#installer[data-v="6"] .btn{background:none;border:0;border-bottom:1px solid #444;border-radius:0}
+#installer[data-v="6"] .btn.pri{background:#fff;color:#000;border:0;border-radius:2px}
+#installer[data-v="6"] .ifoot{padding:12px 26px calc(22px + env(safe-area-inset-bottom))}
+#installer[data-v="6"] .imain{flex:1;display:flex;flex-direction:column;min-height:0}
+#installer[data-v="6"] .imain.stepin .ibody{animation:sFade .5s both}
+#installer[data-v="6"] .bigbar{height:2px;border-radius:0}.imain .ibody{flex:1;overflow:auto}
+/* no sidebar, any variant */
+#installer .iside{display:none!important}
+#installer .ictr{display:block!important;padding:calc(14px + env(safe-area-inset-top)) 22px 0;font:600 12px system-ui;color:var(--tx2);letter-spacing:.06em;text-align:start}
+#installer .ictr i{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+#installer .ictr i b{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .4s}
+#installer .icard{flex-direction:column!important}
+#installer[data-v="1"] .icard{width:min(720px,100%)}
+#installer[data-v="3"] .ictr{font-size:34px;font-weight:200;letter-spacing:-.02em;color:var(--tx);padding-top:calc(30px + env(safe-area-inset-top))}
+#installer[data-v="3"] .ictr i{height:1px;background:var(--line)}
+#installer[data-v="4"] .ictr{text-align:center}
+#installer[data-v="4"] .ictr i{width:60%;margin:8px auto 0}
+#installer[data-v="5"] .ictr{display:none!important}
+#installer[data-v="2"] .ictr{padding-top:calc(26px + env(safe-area-inset-top))}
+.dm{display:inline-block;width:14px;height:14px;vertical-align:-3px;margin-inline-end:6px}.dm svg{width:100%;height:100%}
+/* variants 7-10 */
+@keyframes aur{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes stag{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(124,140,255,.5)}50%{box-shadow:0 0 22px 4px rgba(124,140,255,.45)}}
+@keyframes sheet{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+#installer[data-v="7"] .inst,#installer[data-v="8"] .inst,#installer[data-v="9"] .inst,#installer[data-v="10"] .inst{padding:0}
+#installer[data-v="7"] .icard{width:100%;height:100%;border-radius:0;border:0;background:linear-gradient(120deg,rgba(20,24,60,.85),rgba(60,20,70,.8),rgba(10,50,70,.85));background-size:300% 300%;animation:aur 14s ease infinite}
+#installer[data-v="7"] .imain.stepin .ibody>*{animation:stag .45s var(--ease) both}
+#installer[data-v="7"] .imain.stepin .ibody>*:nth-child(2){animation-delay:.07s}#installer[data-v="7"] .imain.stepin .ibody>*:nth-child(3){animation-delay:.14s}#installer[data-v="7"] .imain.stepin .ibody>*:nth-child(n+4){animation-delay:.21s}
+#installer[data-v="7"] .ibody h2{font-size:1.9em}
+#installer[data-v="8"] .icard{width:100%;height:100%;border-radius:0;border:0;background:transparent;backdrop-filter:none;justify-content:flex-end}
+#installer[data-v="8"] .ictr{position:absolute;top:0;left:0;right:0;text-shadow:0 1px 8px #000}
+#installer[data-v="8"] .imain{position:relative;margin-top:auto;max-height:78%;display:flex;flex-direction:column;background:var(--glass2);backdrop-filter:blur(26px) saturate(1.4);border-radius:26px 26px 0 0;border-top:1px solid var(--line);box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+#installer[data-v="8"] .imain .ictr{position:static;text-shadow:none;padding-top:16px}
+#installer[data-v="8"] .imain::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:8px auto 0}
+#installer[data-v="8"] .imain.stepin{animation:sheet .4s var(--spring) both}
+#installer[data-v="8"] .ibody{overflow:auto;flex:1}
+#installer[data-v="9"] .icard{width:100%;height:100%;border-radius:0;border:0;background:transparent;backdrop-filter:none}
+#installer[data-v="9"] .imain{display:flex;flex-direction:column;height:100%}
+#installer[data-v="9"] .ictr{background:radial-gradient(120% 140% at 50% 0%,rgba(124,140,255,.45),transparent 70%);padding:calc(36px + env(safe-area-inset-top)) 22px 26px;font-size:40px;font-weight:800;letter-spacing:-.03em;color:#fff}
+#installer[data-v="9"] .ictr i{height:5px;margin-top:14px}
+#installer[data-v="9"] .ibody{flex:1;overflow:auto;background:var(--glass2);backdrop-filter:blur(24px);border-radius:28px 28px 0 0;padding:22px;margin-top:-14px;border-top:1px solid var(--line)}
+#installer[data-v="9"] .ifoot{background:var(--glass2);backdrop-filter:blur(24px);padding:10px 18px calc(16px + env(safe-area-inset-bottom))}
+#installer[data-v="9"] .imain.stepin .ictr{animation:sFade .5s both}#installer[data-v="9"] .imain.stepin .ibody{animation:sheet .4s var(--spring) both}
+#installer[data-v="10"]{background:#05060d}
+#installer[data-v="10"] .wall{filter:blur(30px) saturate(1.6);transform:scale(1.3);animation:aur 18s ease infinite}
+#installer[data-v="10"] .icard{width:min(560px,100%);height:100%;border-radius:0;border:0;background:rgba(6,8,18,.35);backdrop-filter:blur(8px);margin:0 auto}
+#installer[data-v="10"] .imain{display:flex;flex-direction:column;height:100%}
+#installer[data-v="10"] .ictr{padding-top:calc(30px + env(safe-area-inset-top))}
+#installer[data-v="10"] .ictr i{height:2px;overflow:visible;position:relative}
+#installer[data-v="10"] .ictr i b{box-shadow:0 0 14px var(--ac2);position:relative}
+#installer[data-v="10"] .ictr i b::after{content:"";position:absolute;right:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 14px 4px var(--ac2)}
+#installer[data-v="10"] .ibody{flex:1;overflow:auto;padding:26px 24px}
+#installer[data-v="10"] .ibody h2{font-size:2.5em;line-height:1.05;letter-spacing:-.035em;background:linear-gradient(180deg,#fff,#9aa6ff);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 10px}
+#installer[data-v="10"] .imain.stepin .ibody>*{animation:stag .55s var(--spring) both}
+#installer[data-v="10"] .imain.stepin .ibody>*:nth-child(2){animation-delay:.08s}#installer[data-v="10"] .imain.stepin .ibody>*:nth-child(3){animation-delay:.16s}#installer[data-v="10"] .imain.stepin .ibody>*:nth-child(n+4){animation-delay:.24s}
+#installer[data-v="10"] .opt,#installer[data-v="10"] .net,#installer[data-v="10"] .int{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;backdrop-filter:blur(10px)}
+#installer[data-v="10"] .btn.pri{border-radius:999px;animation:glow 2.4s ease infinite;min-height:46px}
+#installer[data-v="10"] .ifoot{padding:12px 22px calc(20px + env(safe-area-inset-bottom))}
+#installer[data-v="7"] .ifoot,#installer[data-v="8"] .ifoot{padding:12px 18px calc(18px + env(safe-area-inset-bottom))}
+#installer[data-v="7"] .imain,#installer[data-v="7"] .icard{display:flex;flex-direction:column}#installer[data-v="7"] .imain{flex:1;min-height:0}#installer[data-v="7"] .ibody{flex:1;overflow:auto;padding:22px}
+
+/* ===== polish pass: light theme, badge, desktop measures, v6 editorial ===== */
+#vbadge{position:fixed;z-index:99999;top:calc(3px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#000;font:800 10px/1 system-ui;letter-spacing:.16em;padding:4px 9px;border-radius:8px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+body:has(#vbadge) #installer[data-v] .ictr{padding-top:calc(42px + env(safe-area-inset-top))!important}
+html.light #installer[data-v="2"] .icard{background:rgba(255,255,255,.74)}
+html.light #installer[data-v="3"] .icard{background:rgba(255,255,255,.84)}
+html.light #installer[data-v="5"] .icard{background:rgba(255,255,255,.72)}
+html.light #installer[data-v="6"]{background:#f7f8fb}
+html.light #installer[data-v="6"] .icard{background:#f7f8fb}
+html.light #installer[data-v="6"] .ictr{color:#8a90a3}
+html.light #installer[data-v="6"] .opt,html.light #installer[data-v="6"] .net,html.light #installer[data-v="6"] .int{border-bottom-color:#d6dae5}
+html.light #installer[data-v="6"] .opt.on,html.light #installer[data-v="6"] .net.sel,html.light #installer[data-v="6"] .net.on{border-bottom-color:#0e1530}
+html.light #installer[data-v="6"] .btn{border-bottom-color:#c2c8d7}
+html.light #installer[data-v="6"] .btn.pri{background:#0e1530;color:#fff}
+html.light #installer[data-v="7"] .icard{background:linear-gradient(120deg,rgba(255,255,255,.94),rgba(238,234,255,.94),rgba(228,246,255,.94));background-size:300% 300%}
+html.light #installer[data-v="9"] .ictr{background:radial-gradient(120% 140% at 50% 0%,rgba(124,140,255,.30),transparent 70%);color:var(--tx)}
+html.light #installer[data-v="10"]{background:#eef1f8}
+html.light #installer[data-v="10"] .icard{background:rgba(255,255,255,.58)}
+html.light #installer[data-v="10"] .ibody h2{background:linear-gradient(180deg,#0b1024,#41507f);-webkit-background-clip:text;background-clip:text;color:transparent}
+html.light #installer[data-v="10"] .opt,html.light #installer[data-v="10"] .net,html.light #installer[data-v="10"] .int{background:rgba(255,255,255,.72);border-color:rgba(10,20,50,.14)}
+html.light #installer[data-v="10"] .ictr i{background:rgba(10,20,50,.12)}
+#installer[data-v="2"] .ibody,#installer[data-v="2"] .ifoot{max-width:760px;margin-inline:auto;width:100%}
+#installer[data-v="3"] .ictr{font-size:clamp(30px,5vw,64px)}
+#installer[data-v="4"] .ictr span{font:200 15px/1.2 ui-monospace,monospace;letter-spacing:.22em}
+#installer[data-v="4"] .ictr span b{color:var(--ac2);font-weight:700}
+#installer[data-v="4"] .icard{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),var(--glass2);border:1px solid var(--line);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 1px rgba(124,140,255,.14),0 0 90px rgba(124,140,255,.18)}
+html.light #installer[data-v="4"] .icard{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.9));box-shadow:0 30px 90px rgba(20,30,70,.18),0 0 70px rgba(124,140,255,.22)}
+#installer[data-v="4"] .ictr i{height:2px;background:linear-gradient(90deg,var(--ac),var(--ac2));width:60%;margin:12px auto 0}
+#installer[data-v="5"] .iprog small{display:block;margin-top:4px}
+#installer[data-v="6"] .ictr{max-width:640px;margin-inline:auto;width:100%;font:500 11px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase}
+#installer[data-v="6"] .ibody,#installer[data-v="6"] .ifoot{max-width:640px;margin-inline:auto;width:100%}
+#installer[data-v="6"] .ibody h2{font-family:ui-serif,Georgia,"Times New Roman",serif;font-size:2.5em;font-weight:600;letter-spacing:-.015em;line-height:1.06;margin:0 0 4px}
+#installer[data-v="6"] .ibody h2::after{content:"";display:block;width:40px;height:2px;background:currentColor;opacity:.45;margin:18px 0 0}
+#installer[data-v="6"] .ibody .sub{font-size:.95em;max-width:46ch}
+#installer[data-v="6"] .istate li{font-size:.92em}
+@media(min-width:641px){#installer[data-v="8"] .imain{max-width:840px;margin-inline:auto}}
+#installer[data-v="9"] .ictr{font-size:clamp(34px,5vw,58px)}
 </style>
 </head>
 <body>
@@ -369,12 +559,13 @@ html.light .bub{background:rgba(10,20,50,.07)}html.light .lm.u .bub{background:v
 <script>
 
 'use strict';
-const VER='0.3.0', BUILD='orion-web-v3';
+const VER='0.3.2', BUILD='orion-web-v4';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const FAST=/[?&]fast=1/.test(location.search);
 const D=ms=>FAST?0:ms;
+const DMARK='<span class="dm">'+'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="dma" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmb" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dma)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmb)"/><circle cx="30" cy="70" r="16" fill="url(#c)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dma)"/></svg>'+'</span>';
 const SKEY='orion.v1';
 /* ---------- i18n ---------- */
 const L={en:{
@@ -550,7 +741,7 @@ function applyOp(root,o){if(o[1]===null)mkdirp(o[0],root);else writeFile(o[0],o[
 let bootToken=0;
 async function boot(){
  const my=++bootToken;show('boot');const el=$('#boot');bootAt=Date.now();
- el.innerHTML='<div class="bios"><pre id="bl"></pre></div><div class="splash" id="sp"><div style="width:84px;height:84px">'+LOGO+'</div><div class="wordmark">ORION</div><div class="pbar"><i id="pb"></i></div><div class="bydatum">by DATUM</div></div><div class="skip">'+esc(t('tap_skip'))+'</div>';
+ el.innerHTML='<div class="bios"><pre id="bl"></pre></div><div class="splash" id="sp"><div style="width:84px;height:84px">'+LOGO+'</div><div class="wordmark">ORION</div><div class="pbar"><i id="pb"></i></div><div class="bydatum">'+DMARK+'by DATUM</div></div><div class="skip">'+esc(t('tap_skip'))+'</div>';
  let skip=false;const sk=()=>{skip=true};el.addEventListener('pointerdown',sk,{once:true});
  const bl=$('#bl');const line=s=>{bl.innerHTML+=s+'\n'};
  const w=ms=>skip?0:sleep(D(ms));
@@ -631,7 +822,7 @@ async function runInstall(){
  inst.running=true;inst.cancelled=false;const myI=inst;
  const root=dir();const log=[];const setLog=s=>{const e=$('#ilog');if(e)e.textContent=s;log.push(new Date().toISOString().slice(11,19)+' '+s)};
  const pr=(f,sub)=>{if(myI.cancelled||inst!==myI)return;const p=Math.round(f*100);const a=$('#ip'),b=$('#ipt'),c=$('#ips');if(a){a.style.width=p+'%';b.textContent=p+'%';c.textContent=sub||''}};
- const mark=(i,s)=>{if(s==='on'){const n=$('#istepn');if(n)n.textContent=t('step_of').replace('{n}',[1,1,1,2,3,4,5,5][i-1]).replace('{m}',5)+' · '+t('s'+i)}const e=$('#is'+i);if(e){e.className=s;const m=$('.mk',e);m.textContent=s==='done'?'✓':''}};
+ const mark=(i,s)=>{if(s==='on'){const n=$('#istepn');if(n)n.textContent=t('phase_of').replace('{n}',[1,1,1,2,3,4,5,5][i-1]).replace('{m}',5)+' · '+t('s'+i)}const e=$('#is'+i);if(e){e.className=s;const m=$('.mk',e);m.textContent=s==='done'?'✓':''}};
  const alive=()=>!myI.cancelled&&inst===myI;
  const u={name:inst.uname,full:inst.name,pass:inst.pass};const ops=baseOps(u,inst.host);
  const dsk=DISKS()[inst.disk];
@@ -671,6 +862,7 @@ function login(){
  $('#lb').onclick=go;const lp=$('#lp');if(lp){lp.onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>lp.focus(),50)}}
 function powerOff(){loggedIn=false;stopDesktop();show('off');$('#off').innerHTML='<div style="width:64px;height:64px;opacity:.5">'+LOGO+'</div><button class="btn" id="pon">'+esc(t('power_on'))+'</button>';$('#pon').onclick=()=>{bootToken++;boot()}}
 function reboot(){stopDesktop();bootToken++;boot()}
+
 
 /* ---------- desktop / window manager ---------- */
 let WINS=[],zTop=10,pidN=100,dTimers=[],lagHist=[],lagStop=false;
@@ -928,7 +1120,7 @@ function renderCalc(w){
   else if(k==='='){try{const r=Function('"use strict";return ('+st.e+')')();st.r=String(+r.toPrecision(12));st.e=st.r==='Infinity'?'':st.r}catch(x){st.r='Error';st.e=''}}
   else{st.e+=k;st.r=st.e}draw()})}
 /* ---------- About ---------- */
-function renderAbout(w){w.body.innerHTML='<div class="about"><div style="width:84px;height:84px;margin:0 auto 12px">'+LOGO+'</div><div class="wordmark" style="font-size:24px">ORION</div><div class="bydatum" style="margin:6px 0 14px">by DATUM</div><div style="color:var(--tx2);font-size:.9em">'+esc(t('ab_sub'))+'</div><div class="kv" style="margin-top:16px"><span>'+esc(t('ab_ver'))+'</span><span>'+VER+' · '+BUILD+'</span></div><p style="color:var(--tx2);font-size:.84em">'+esc(t('ab_real'))+'</p></div>'}
+function renderAbout(w){w.body.innerHTML='<div class="about"><div style="width:84px;height:84px;margin:0 auto 12px">'+LOGO+'</div><div class="wordmark" style="font-size:24px">ORION</div><div class="bydatum" style="margin:6px 0 14px">'+DMARK+'by DATUM</div><div style="color:var(--tx2);font-size:.9em">'+esc(t('ab_sub'))+'</div><div class="kv" style="margin-top:16px"><span>'+esc(t('ab_ver'))+'</span><span>'+VER+' · '+BUILD+'</span></div><p style="color:var(--tx2);font-size:.84em">'+esc(t('ab_real'))+'</p></div>'}
 
 /* =====================  ORION 0.2  =====================
    command surface, entities, LUCID, company products, updates, motion  */
@@ -971,8 +1163,8 @@ function modal({title,body,lines,input,val,ok,cancel,danger,irreversible}){retur
 /* ---------- task card ---------- */
 async function taskCard(title,steps,fn){
  const c=document.createElement('div');c.className='tcard glass';c.innerHTML='<b></b><ul>'+steps.map((s,i)=>'<li id="tk'+i+'"><span class="mk"></span>'+esc(s)+'</li>').join('')+'</ul>';$('b',c).textContent=title;
- dsk().appendChild(c);const mark=(i,st)=>{const e=c.querySelector('#tk'+i);if(!e)return;e.className=st;const m=$('.mk',e);m.textContent=st==='done'?'✓':st==='fail'?'×':''};
- let r;try{r=await fn(i=>mark(i,'on'),i=>mark(i,'done'),i=>mark(i,'fail'))}catch(e){c.classList.add('bad');throw e}finally{setTimeout(()=>{c.classList.add('out');setTimeout(()=>c.remove(),300)},1600)}return r}
+ dsk().appendChild(c);pill.on('work');const mark=(i,st)=>{const e=c.querySelector('#tk'+i);if(!e)return;e.className=st;const m=$('.mk',e);m.textContent=st==='done'?'✓':st==='fail'?'×':''};
+ let r;try{r=await fn(i=>mark(i,'on'),i=>mark(i,'done'),i=>mark(i,'fail'))}catch(e){c.classList.add('bad');throw e}finally{pill.off('work');setTimeout(()=>{c.classList.add('out');setTimeout(()=>c.remove(),300)},1600)}return r}
 /* ---------- window motion ---------- */
 function barTarget(){const b=$('#bs');if(!b)return {x:innerWidth/2,y:innerHeight-30};const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
 function fly(w,rev){const el=w.el,r=el.getBoundingClientRect(),tg=barTarget();const dx=tg.x-(r.left+r.width/2),dy=tg.y-(r.top+r.height/2);
@@ -1159,7 +1351,7 @@ function describeCtx(c){
  default:return tr('"'+c.title+'" is selected.','"'+c.title+'" محدد.')}}
 function findEntities(q,n){const ents=allEntities().filter(e=>['file','note','img','folder','product','app','setting'].includes(e.kind));return ents.map(e=>{let s=scoreE(e.title,q);if(!s&&e.node&&e.node.t==='f'&&!e.node.gen&&!(e.node.d||'').startsWith('data:')&&snippet(e.node.d||'',q))s=15;return {e,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,n||5).map(x=>x.e)}
 function lucidAnswer(raw){
- const q=norm2(raw.trim());const c=ctxNow();const R=(text,chips,act)=>({text,chips:chips||[],act});const A=tr;let m;
+ const q=norm2(raw.trim());const c=ctxNow();const R=(text,chips,act,desc,irr)=>({text,chips:chips||[],act,desc,irr});const A=tr;let m;
  if(/^(hi|hello|hey|salam|مرحبا|اهلا|السلام|هاي)/.test(q))return R(A('Hi. I am LUCID in ORION. '+describeCtx(c),'أهلًا. أنا LUCID داخل ORION. '+describeCtx(c)));
  if(/(^|\s)(help|what can you|ما تقدر|تقدر تعمل|ايه اللي تقدر|مساعده|ساعدني)/.test(q)||q==='?')return R(A('I read the window in front of you and answer from it. Try: summarize this, how many words, what is on screen, find <name>, open <app>, dark mode, 12*7, note: <text>, check for updates. I am a rule engine, not a language model: I match patterns, so I will say so when I do not understand.','أقرأ النافذة التي أمامك وأجيب منها. جرّب: لخّص هذا، كم كلمة، ماذا على الشاشة، دوّر على <اسم>، افتح <تطبيق>، الوضع الداكن، 12*7، ملاحظة: <نص>، تحقق من التحديثات. أنا محرك قواعد وليس نموذجًا لغويًا: أطابق أنماطًا، وسأقول ذلك عندما لا أفهم.'));
  if(/summar|tl.?dr|لخص|ملخص|اختصر/.test(q)){if(c.text===null||c.text===undefined||!c.text.trim())return R(A('There is no text in front of me to summarize. Open a note or file first.','لا يوجد نص أمامي لأُلخّصه. افتح ملاحظة أو ملفًا أولًا.'));const s=summarize(c.text);return R(A('"'+c.title+'": '+s.words+' words, '+s.lines+' lines. Main points: '+s.pick.join(' ')+(s.top.length?' Most used words: '+s.top.join(', ')+'.':''),'"'+c.title+'": '+s.words+' كلمة، '+s.lines+' سطر. أهم ما فيه: '+s.pick.join(' ')+(s.top.length?' أكثر الكلمات تكرارًا: '+s.top.join('، ')+'.':'')))}
@@ -1168,11 +1360,11 @@ function lucidAnswer(raw){
  if(/(biggest|largest|اكبر)/.test(q)&&c.items&&c.items.length){const b=[...c.items].filter(i=>!i.dir).sort((a,b)=>b.size-a.size)[0];return R(b?A('The largest file here is '+b.name+' ('+fmtB(b.size)+').','أكبر ملف هنا هو '+b.name+' ('+fmtB(b.size)+').'):A('There are no files here, only folders.','لا توجد ملفات هنا، فقط مجلدات.'))}
  if(/(explain|what happened|why|error|failed|wrong|fix|ليه|ايه اللي حصل|خطا|فشل|مشكله|اصلح)/.test(q)&&c.kind==='term'){const errs=c.lines.filter(l=>l.c==='e');const e=errs[errs.length-1];if(!e)return R(A('The last output in the terminal has no error. Last command: '+(c.hist[c.hist.length-1]||'none')+'.','آخر ناتج في الطرفية بلا أخطاء. آخر أمر: '+(c.hist[c.hist.length-1]||'لا يوجد')+'.'));const nf=/^([^:]+): /.exec(e.s);let sug='';if(nf&&/not found|غير موجود/.test(e.s)){const best=Object.keys(CMDS).map(k=>[k,lev(k,nf[1])]).sort((a,b)=>a[1]-b[1])[0];if(best&&best[1]<=2)sug=A(' Did you mean "'+best[0]+'"?',' هل تقصد "'+best[0]+'"؟')}return R(A('The last error was: "'+e.s+'".'+sug,'آخر خطأ كان: "'+e.s+'".'+sug))}
  if((m=/(?:^|\s)(?:find|search for|search|locate|where is|where s|look for|دور على|ابحث عن|فين|لاقي)\s+(.+)$/.exec(q))){const r=findEntities(m[1].replace(/^(my|the|a)\s+/,''),5);if(!r.length)return R(A('I found nothing matching "'+m[1]+'" in your files, notes or apps.','لم أجد شيئًا يطابق "'+m[1]+'" في ملفاتك أو ملاحظاتك أو تطبيقاتك.'));return R(A('Found '+r.length+': '+r.map(e=>e.title+(e.path?' ('+e.sub+')':'')).join('; ')+'.','وجدت '+r.length+': '+r.map(e=>e.title+(e.path?' ('+e.sub+')':'')).join('؛ ')+'.'),r.slice(0,3).map(e=>[tr('Open ','فتح ')+e.title,()=>openEntity(e)]))}
- if((m=/^(?:open|launch|start|show|افتح|شغل|وريني)\s+(.+)$/.exec(q))){const r=findEntities(m[1],1)[0];if(!r)return R(A('I could not find "'+m[1]+'" to open.','لم أجد "'+m[1]+'" لأفتحه.'));return R(A('Opening '+r.title+'.','أفتح '+r.title+'.'),[],()=>openEntity(r))}
- if(/(dark|night|ليلي|داكن|مظلم)/.test(q)&&/(mode|theme|وضع|سمه|مظهر|dark|داكن)/.test(q)||/^dark/.test(q))return R(A('Switched to dark mode.','تم التبديل إلى الوضع الداكن.'),[],()=>setMode('dark'));
- if(/(light|day|نهاري|فاتح)/.test(q)&&/(mode|theme|وضع|سمه|مظهر|light|فاتح)/.test(q)||/^light/.test(q))return R(A('Switched to light mode.','تم التبديل إلى الوضع الفاتح.'),[],()=>setMode('light'));
- if((m=/(aurora|ember|void|orion|شفق|جمر|فراغ|اوريون)/.exec(q))&&/(look|theme|مظهر|سمه|wallpaper|خلفيه|switch|change|حول|غير)/.test(q)){const l=LOOKS.find(x=>x.en.toLowerCase()===m[1]||norm2(x.ar)===m[1]);if(l)return R(A('Applied the '+l.en+' look.','طبّقت مظهر '+l.ar+'.'),[],()=>setLook(l.id))}
- if(/(arabic|عربي|العربيه|english|انجليزي|الانجليزيه|انكليزي)/.test(q)&&/(switch|change|speak|to|في|الى|حول|غير|تكلم)/.test(q)){const ar=/(arabic|عربي|العربيه)/.test(q);return R(ar?'تم التبديل إلى العربية.':'Switched to English.',[],()=>{S.lang=ar?'ar':'en';save();applyLang();relangAll();buildBar();setTimeout(()=>{SF.kind='lucid';if(SF.mode==='pill')surfMode('card');else renderBody()},30)})}
+ if((m=/^(?:open|launch|start|show|افتح|شغل|وريني)\s+(.+)$/.exec(q))){const r=findEntities(m[1],1)[0];if(!r)return R(A('I could not find "'+m[1]+'" to open.','لم أجد "'+m[1]+'" لأفتحه.'));return R(A('Opening '+r.title+'.','أفتح '+r.title+'.'),[],()=>openEntity(r),A('Open '+r.title,'فتح '+r.title))}
+ if(/(dark|night|ليلي|داكن|مظلم)/.test(q)&&/(mode|theme|وضع|سمه|مظهر|dark|داكن)/.test(q)||/^dark/.test(q))return R(A('Switching to dark mode.','أبدّل إلى الوضع الداكن.'),[],()=>setMode('dark'),A('Switch ORION to dark mode','تبديل ORION إلى الوضع الداكن'));
+ if(/(light|day|نهاري|فاتح)/.test(q)&&/(mode|theme|وضع|سمه|مظهر|light|فاتح)/.test(q)||/^light/.test(q))return R(A('Switching to light mode.','أبدّل إلى الوضع الفاتح.'),[],()=>setMode('light'),A('Switch ORION to light mode','تبديل ORION إلى الوضع الفاتح'));
+ if((m=/(aurora|ember|void|orion|شفق|جمر|فراغ|اوريون)/.exec(q))&&/(look|theme|مظهر|سمه|wallpaper|خلفيه|switch|change|حول|غير)/.test(q)){const l=LOOKS.find(x=>x.en.toLowerCase()===m[1]||norm2(x.ar)===m[1]);if(l)return R(A('Applying the '+l.en+' look.','أطبّق مظهر '+l.ar+'.'),[],()=>setLook(l.id),A('Change the look to '+l.en,'تغيير المظهر إلى '+l.ar))}
+ if(/(arabic|عربي|العربيه|english|انجليزي|الانجليزيه|انكليزي)/.test(q)&&/(switch|change|speak|to|في|الى|حول|غير|تكلم)/.test(q)){const ar=/(arabic|عربي|العربيه)/.test(q);return R(ar?'أبدّل إلى العربية.':'Switching to English.',[],()=>{S.lang=ar?'ar':'en';save();applyLang();relangAll();buildBar();setTimeout(()=>{SF.kind='lucid';if(SF.mode==='pill')surfMode('card');else renderBody()},30)},ar?'تغيير لغة النظام إلى العربية':'Change the system language to English')}
  if(/(time|clock|الساعه|الوقت|كام الساعه)/.test(q)&&!/(times|timeline)/.test(q))return R(A('It is '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'.','الساعة الآن '+new Date().toLocaleTimeString('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit'})+'.'));
  if(/(date|day is it|today|التاريخ|النهارده|اليوم)/.test(q))return R(A('Today is '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.','اليوم '+new Date().toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.'));
  if(/(battery|بطاريه|الشحن)/.test(q))return R(battTxt?A('Battery is '+battTxt+'.','البطارية '+battTxt+'.'):A('This browser does not report battery.','هذا المتصفح لا يعرض حالة البطارية.'));
@@ -1181,13 +1373,14 @@ function lucidAnswer(raw){
  if(/(memory|ram|storage|disk|space|ذاكره|مساحه|تخزين)/.test(q))return R(A('ORION files use '+fmtB(bytesUsed())+' of browser storage. Device memory: '+(navigator.deviceMemory?'at least '+navigator.deviceMemory+' GB':'not reported')+'.','ملفات ORION تستخدم '+fmtB(bytesUsed())+' من تخزين المتصفح. ذاكرة الجهاز: '+(navigator.deviceMemory?'لا تقل عن '+navigator.deviceMemory+' جيجابايت':'غير معروضة')+'.'));
  if(/(online|network|internet|wifi|انترنت|شبكه|متصل)/.test(q))return R(navigator.onLine?A('You are online.','أنت متصل بالإنترنت.'):A('You are offline. ORION itself still works.','أنت غير متصل. ORION نفسه ما زال يعمل.'));
  if(/(what.*(on|is).*(screen|window|here|open)|what am i|ايه.*(الشاشه|المفتوح|قدامي)|ماذا.*الشاشه|وصف|اقرا)/.test(q)||/^(read|describe|اقرا)/.test(q))return R(describeCtx(c));
- if(/(update|upgrade|تحديث|حدث)/.test(q))return R(A('Checking the deployed version now.','أتحقق من النسخة المنشورة الآن.'),[],()=>{checkUpdate(true).then(()=>lucidSay(updText()))});
+ if(/(update|upgrade|تحديث|حدث)/.test(q))return R(A('Checking the deployed version.','أتحقق من النسخة المنشورة.'),[],async()=>{await checkUpdate(true);return updText()},A('Contact the update server to check the latest version','الاتصال بخادم التحديث لمعرفة آخر نسخة'));
  const mt=mathTry(raw.replace(/^(what is|what s|whats|calculate|كم يساوي|احسب|كم)\s*/i,''));if(mt!==null)return R(A('That is '+mt+'.','الناتج '+mt+'.'));
- if((m=/^(note|write a note|take a note|add a note|اكتب ملاحظة|اكتب ملاحظه|ملاحظة|ملاحظه|سجل)\s*(?:saying|that|:|-|عن)?\s*(.+)$/i.exec(raw.trim()))){const body=m[2];const d=new Date();const k='LUCID note '+d.toISOString().slice(0,10)+' '+d.toTimeString().slice(0,5).replace(':','.');let fn=k+'.txt',i=2;const nd=mkdirp(home()+'/Notes');while(nd.c[fn])fn=k+' ('+i++ +').txt';return R(A('Saved a note: '+fn+'.','حفظت ملاحظة: '+fn+'.'),[[tr('Open it','افتحها'),()=>openApp('notes',{path:home()+'/Notes/'+fn})]],()=>{writeFile(home()+'/Notes/'+fn,body);save()})}
- if((m=/(?:delete|remove|احذف|امسح)\s+(.+)$/.exec(q))){const r=findEntities(m[1],1).filter(e=>['file','note','img'].includes(e.kind))[0];if(!r)return R(A('I could not find a file named "'+m[1]+'" to delete.','لم أجد ملفًا باسم "'+m[1]+'" لأحذفه.'));return R(A('That deletes "'+r.title+'". I need your confirmation.','هذا يحذف "'+r.title+'". أحتاج تأكيدك.'),[],async()=>{const ok=await modal({title:tr('Delete "','حذف "')+r.title+'"?',lines:[tr('LUCID will remove this file from ORION storage.','سيحذف LUCID هذا الملف من تخزين ORION.')],ok:tr('Delete file','احذف الملف'),danger:true});if(!ok){lucidSay(tr('Cancelled. Nothing was deleted.','أُلغي. لم يُحذف شيء.'));return}await taskCard(tr('Deleting','حذف'),[tr('Remove '+r.title,'إزالة '+r.title),tr('Update recents','تحديث الأحدث')],async(on,done)=>{on(0);await sleep(300);delete node('/'+parts(r.path).slice(0,-1).join('/')).c[r.title];save();done(0);on(1);S.recents=(S.recents||[]).filter(x=>x!==r.id);save();await sleep(250);done(1)});lucidSay(tr('Deleted '+r.title+'.','حذفت '+r.title+'.'))})}
+ if((m=/^(note|write a note|take a note|add a note|اكتب ملاحظة|اكتب ملاحظه|ملاحظة|ملاحظه|سجل)\s*(?:saying|that|:|-|عن)?\s*(.+)$/i.exec(raw.trim()))){const body=m[2];const d=new Date();const k='LUCID note '+d.toISOString().slice(0,10)+' '+d.toTimeString().slice(0,5).replace(':','.');let fn=k+'.txt',i=2;const nd=mkdirp(home()+'/Notes');while(nd.c[fn])fn=k+' ('+i++ +').txt';return R(A('Saving a note: '+fn+'.','أحفظ ملاحظة: '+fn+'.'),[],()=>{writeFile(home()+'/Notes/'+fn,body);save();return tr('Saved '+fn+'.','تم حفظ '+fn+'.')},A('Create the note "'+fn+'" in ~/Notes','إنشاء الملاحظة "'+fn+'" في ~/Notes'))}
+ if((m=/(?:delete|remove|احذف|امسح)\s+(.+)$/.exec(q))){const r=findEntities(m[1],1).filter(e=>['file','note','img'].includes(e.kind))[0];if(!r)return R(A('I could not find a file named "'+m[1]+'" to delete.','لم أجد ملفًا باسم "'+m[1]+'" لأحذفه.'));return R(A('That deletes "'+r.title+'". I need your approval.','هذا يحذف "'+r.title+'". أحتاج موافقتك.'),[],async()=>{await taskCard(tr('Deleting','حذف'),[tr('Remove '+r.title,'إزالة '+r.title),tr('Update recents','تحديث الأحدث')],async(on,done)=>{on(0);await sleep(300);delete node('/'+parts(r.path).slice(0,-1).join('/')).c[r.title];save();done(0);on(1);S.recents=(S.recents||[]).filter(x=>x!==r.id);save();await sleep(250);done(1)});return tr('Deleted '+r.title+'.','حذفت '+r.title+'.')},A('Delete the file "'+r.title+'" from ORION storage','حذف الملف "'+r.title+'" من تخزين ORION'),true)}
  return R(A('I do not understand that. I am a rule engine that matches patterns, not a language model. I can summarize or count the open note, describe the screen, find or open things, change theme or language, do arithmetic, save a note, and check updates. Say help for examples.','لم أفهم ذلك. أنا محرك قواعد يطابق الأنماط وليس نموذجًا لغويًا. أستطيع تلخيص الملاحظة المفتوحة أو عدّها، ووصف الشاشة، والبحث عن الأشياء وفتحها، وتغيير السمة أو اللغة، والحساب، وحفظ ملاحظة، والتحقق من التحديثات. قل مساعدة لأمثلة.'))}
 function lucidSay(text,chips){SF.lmsgs.push({r:'l',t:text,chips:chips||[]});if(SF.kind==='lucid'&&SF.mode!=='pill')renderLucid();speak(text)}
-function lucidAsk(q,fromMic){SF.fromMic=!!fromMic;SF.lmsgs.push({r:'u',t:q});const a=lucidAnswer(q);SF.lmsgs.push({r:'l',t:a.text,chips:a.chips||[]});if(SF.kind==='lucid')renderLucid();if(a.act){try{a.act()}catch(e){}}speak(a.text,fromMic)}
+function lucidAsk(q,fromMic){SF.fromMic=!!fromMic;SF.lmsgs.push({r:'u',t:q});const a=lucidAnswer(q);SF.lmsgs.push({r:'l',t:a.text,chips:a.chips||[]});if(SF.kind==='lucid')renderLucid();speak(a.text,fromMic);if(a.act)runApproved(a)}
+async function runApproved(a){const ok=await approve({desc:a.desc||tr('Do what you asked','نفّذ ما طلبته'),irr:a.irr});if(!ok){lucidSay(tr('Denied. Nothing was changed.','تم الرفض. لم يتغير شيء.'));return}let r;try{r=await a.act()}catch(e){r=tr('That failed: ','فشل ذلك: ')+e.message}lucidSay(typeof r==='string'&&r?r:tr('Done.','تم.'))}
 function ctxChips(c){const k=c.kind;const A=[];if(k==='note'||k==='file')A.push(tr('Summarize this','لخّص هذا'),tr('How many words?','كم كلمة؟'));if(k==='files'||k==='folder')A.push(tr('How many files?','كم ملفًا؟'),tr('Biggest file?','أكبر ملف؟'));if(k==='term')A.push(tr('Explain the last error','اشرح آخر خطأ'));A.push(tr('What is on screen?','ماذا على الشاشة؟'),tr('Dark mode','الوضع الداكن'));return A}
 function renderLucid(){
  if(SF.mode==='pill')return;const b=$('#sbody'),f=$('#sfoot'),c=ctxNow();
@@ -1206,14 +1399,14 @@ function setLst(s){SF.lstat=s;const e=$('#lst');if(e)e.textContent=s}
 function listen(){
  if(!SR){setLst(tr('Speech recognition is not available in this browser. Type instead.','التعرّف على الكلام غير متاح في هذا المتصفح. اكتب بدلًا من ذلك.'));return}
  try{rec=new SR();rec.lang=isAr()?'ar-EG':'en-US';rec.interimResults=true;rec.continuous=false;let final='';SF.interim='';
-  rec.onstart=()=>{SF.listening=true;setLst(tr('Listening… (this browser sends audio to an online speech service)','أستمع… (هذا المتصفح يرسل الصوت إلى خدمة كلام عبر الإنترنت)'));renderLucid()};
+  rec.onstart=()=>{SF.listening=true;pill.on('listen');setLst(tr('Listening… (this browser sends audio to an online speech service)','أستمع… (هذا المتصفح يرسل الصوت إلى خدمة كلام عبر الإنترنت)'));renderLucid()};
   rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else it+=e.results[i][0].transcript}SF.interim=final+it;renderLucid()};
-  rec.onerror=e=>{SF.listening=false;SF.interim='';const m={network:tr('Speech recognition could not reach its online service, so it cannot work offline here. Type your question instead.','لم يستطع التعرّف على الكلام الوصول إلى خدمته عبر الإنترنت، لذلك لا يعمل دون اتصال هنا. اكتب سؤالك بدلًا من ذلك.'),'not-allowed':tr('Microphone permission was denied.','تم رفض إذن الميكروفون.'),'service-not-allowed':tr('Speech recognition is blocked in this browser.','التعرّف على الكلام محظور في هذا المتصفح.'),'no-speech':tr('I heard nothing. Try again.','لم أسمع شيئًا. حاول مرة أخرى.')};setLst(m[e.error]||tr('Speech recognition error: ','خطأ في التعرّف على الكلام: ')+e.error);renderLucid()};
-  rec.onend=()=>{SF.listening=false;const t0=(SF.interim||'').trim();SF.interim='';if(t0){setLst('');lucidAsk(t0,true)}else renderLucid()};
+  rec.onerror=e=>{SF.listening=false;pill.off('listen');SF.interim='';const m={network:tr('Speech recognition could not reach its online service, so it cannot work offline here. Type your question instead.','لم يستطع التعرّف على الكلام الوصول إلى خدمته عبر الإنترنت، لذلك لا يعمل دون اتصال هنا. اكتب سؤالك بدلًا من ذلك.'),'not-allowed':tr('Microphone permission was denied.','تم رفض إذن الميكروفون.'),'service-not-allowed':tr('Speech recognition is blocked in this browser.','التعرّف على الكلام محظور في هذا المتصفح.'),'no-speech':tr('I heard nothing. Try again.','لم أسمع شيئًا. حاول مرة أخرى.')};setLst(m[e.error]||tr('Speech recognition error: ','خطأ في التعرّف على الكلام: ')+e.error);renderLucid()};
+  rec.onend=()=>{SF.listening=false;pill.off('listen');const t0=(SF.interim||'').trim();SF.interim='';if(t0){setLst('');lucidAsk(t0,true)}else renderLucid()};
   rec.start()}catch(e){setLst(tr('Could not start the microphone: ','تعذّر تشغيل الميكروفون: ')+e.message)}}
 function stopListen(){try{rec&&rec.stop()}catch(e){}SF.listening=false}
 function speak(text,force){if(!(force||SF.fromMic||S.settings.speak))return;if(!('speechSynthesis' in window)){setLst(tr('This browser has no speech output.','هذا المتصفح بلا خرج صوتي.'));return}
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const ar=isAr();u.lang=ar?'ar-SA':'en-US';const vs=speechSynthesis.getVoices();const v=vs.find(x=>x.lang.toLowerCase().startsWith(ar?'ar':'en'));if(v)u.voice=v;else if(!vs.length)setLst(tr('No voice is installed on this device.','لا يوجد صوت مثبّت على هذا الجهاز.'));speechSynthesis.speak(u)}catch(e){}}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const ar=isAr();u.lang=ar?'ar-SA':'en-US';const vs=speechSynthesis.getVoices();const v=vs.find(x=>x.lang.toLowerCase().startsWith(ar?'ar':'en'));if(v)u.voice=v;else if(!vs.length)setLst(tr('No voice is installed on this device.','لا يوجد صوت مثبّت على هذا الجهاز.'));u.onstart=()=>pill.on('speak');u.onend=u.onerror=()=>pill.off('speak');speechSynthesis.speak(u)}catch(e){}}
 /* ---------- updates ---------- */
 const IS_EXE=location.protocol==='file:';
 const REMOTE=IS_EXE?'https://orion-2t5.pages.dev/':new URL('./',location.href).href;
@@ -1224,10 +1417,10 @@ function updText(){if(UP.state==='checking')return tr('Checking…','جارٍ ا
  if(UP.state==='available'){const r=UP.remote;return IS_EXE?tr('A newer ORION exe exists: '+r.exe.version+'. This exe cannot replace itself; download the new one.','يوجد إصدار أحدث من ORION exe: '+r.exe.version+'. لا يستطيع هذا الملف استبدال نفسه؛ نزّل الجديد.'):tr('Update available: '+r.version+' ('+r.build+'). Installed: '+VER+'.','تحديث متاح: '+r.version+' ('+r.build+'). المثبّت: '+VER+'.')}
  if(UP.state==='current')return IS_EXE?tr('This exe ('+VER+') is the latest published exe. Checked '+hms(UP.at)+'.','هذا الملف ('+VER+') هو أحدث exe منشور. تم التحقق '+hms(UP.at)+'.'):tr('Up to date: '+VER+' ('+BUILD+') matches the server ('+UP.remote.version+', '+UP.remote.build+'). Checked '+hms(UP.at)+'.','محدّث: '+VER+' ('+BUILD+') يطابق الخادم ('+UP.remote.version+'، '+UP.remote.build+'). تم التحقق '+hms(UP.at)+'.');
  return tr('Not checked yet. ORION '+VER+'.','لم يتم التحقق بعد. ORION '+VER+'.')}
-async function checkUpdate(manual){UP.state='checking';updUI();
+async function checkUpdate(manual){UP.state='checking';updUI();if(manual)pill.on('work');
  try{const r=await fetch(REMOTE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();UP.remote=j;UP.at=Date.now();
   const newer=IS_EXE?(j.exe&&cmpV(j.exe.version,VER)>0):(cmpV(j.version,VER)>0||(j.version===VER&&j.build!==BUILD));UP.state=newer?'available':'current'}
- catch(e){UP.state='error';UP.err=e.message||String(e)}updUI();return UP}
+ catch(e){UP.state='error';UP.err=e.message||String(e)}pill.off('work');updUI();return UP}
 function updUI(){const e=$('#updbox');if(e)renderUpdBox(e);const b=$('#tupd');if(b)b.style.display=UP.state==='available'?'flex':'none'}
 function renderUpdBox(e){e.innerHTML='<div class="kv"><span>'+esc(tr('Installed','المثبّت'))+'</span><span>ORION '+VER+' · '+BUILD+(IS_EXE?' (exe)':'')+'</span></div><div class="kv"><span>'+esc(tr('On the server','على الخادم'))+'</span><span>'+(UP.remote?esc(IS_EXE?'exe '+(UP.remote.exe&&UP.remote.exe.version):UP.remote.version+' · '+UP.remote.build):esc(tr('not checked','لم يُتحقق')))+'</span></div><div class="ust '+UP.state+'" id="ust">'+esc(updText())+'</div>'+(UP.state==='available'&&UP.remote.notes?'<ul class="ml">'+UP.remote.notes.map(n=>'<li>'+esc(typeof n==='string'?n:tr(n.en,n.ar))+'</li>').join('')+'</ul>':'')+'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ubc" '+(UP.state==='checking'?'disabled':'')+'>'+esc(tr('Check now','تحقق الآن'))+'</button>'+(UP.state==='available'?(IS_EXE?'<button class="btn pri" id="ubd">'+esc(tr('Download new exe','تنزيل الملف الجديد'))+'</button>':'<button class="btn pri" id="uba">'+esc(tr('Update now','حدّث الآن'))+'</button>'):'')+'</div>';
  $('#ubc',e).onclick=()=>checkUpdate(true);const d=$('#ubd',e);if(d)d.onclick=()=>openExternal(UP.remote.exe.url);const a=$('#uba',e);if(a)a.onclick=applyUpdate}
@@ -1275,7 +1468,7 @@ desktop=function(){_desktop0();buildBar();SF.lmsgs=[];SF.mode='pill';if(!IS_EXE)
 const _applyTheme0=applyTheme;applyTheme=function(){_applyTheme0();document.documentElement.dataset.look=(S&&S.settings&&S.settings.look)||'orion'};
 
 /* ===== ORION 0.3: setup flow, greeting lock screen ===== */
-Object.assign(L.en,{skip:'Skip',ins_license:'License',ins_network:'Network',ins_personal:'Make it yours',ins_lucid:'LUCID',step_of:'Step {n} of {m}',
+Object.assign(L.en,{skip:'Skip',ins_license:'License',ins_network:'Network',ins_personal:'Make it yours',ins_lucid:'LUCID',step_of:'Step {n} of {m}',phase_of:'Phase {n} of {m}',
  lic_title:'License agreement',lic_sub:'Read this before you continue.',lic_accept:'I accept the terms',
  net_title:'Connect to a network',net_sub:'ORION lists sample networks. This step is a simulation: it does not change your real device Wi-Fi.',net_skip:'You can skip this step.',net_connect:'Connect',net_ok:'Connected (simulated)',net_pass:'Network password (not stored)',net_sec:'Secured',net_open:'Open',
  per_title:'Make it yours',per_sub:'Pick a look and what you use ORION for. This changes the shelf and the theme right now.',per_look:'Look',per_int:'Interests (optional)',
@@ -1283,7 +1476,7 @@ Object.assign(L.en,{skip:'Skip',ins_license:'License',ins_network:'Network',ins_
  luc_b1:'It reads the window in front of you and answers from it.',luc_b2:'It is a rule engine that matches patterns. It is not a language model and says so when it does not understand.',luc_b3:'Before it does anything beyond answering, it asks you with a card: Deny or Allow.',luc_b4:'The microphone uses your browser speech service, which needs the internet. Typing always works.',
  luc_sug:'Let LUCID offer suggestions (it never acts without asking)',luc_spk:'Speak replies aloud',
  gr_m:'Good morning',gr_a:'Good afternoon',gr_e:'Good evening',qs_net:'Network',qs_off:'Not connected',qs_theme:'Theme',foryou:'For you'});
-Object.assign(L.ar,{skip:'تخطي',ins_license:'الترخيص',ins_network:'الشبكة',ins_personal:'خصّصه',ins_lucid:'LUCID',step_of:'الخطوة {n} من {m}',
+Object.assign(L.ar,{skip:'تخطي',ins_license:'الترخيص',ins_network:'الشبكة',ins_personal:'خصّصه',ins_lucid:'LUCID',step_of:'الخطوة {n} من {m}',phase_of:'المرحلة {n} من {m}',
  lic_title:'اتفاقية الترخيص',lic_sub:'اقرأ هذا قبل أن تتابع.',lic_accept:'أوافق على الشروط',
  net_title:'الاتصال بشبكة',net_sub:'يعرض ORION شبكات تجريبية. هذه الخطوة محاكاة: لا تغيّر شبكة الواي فاي الحقيقية في جهازك.',net_skip:'يمكنك تخطي هذه الخطوة.',net_connect:'اتصال',net_ok:'متصل (محاكاة)',net_pass:'كلمة مرور الشبكة (لا تُحفظ)',net_sec:'مؤمّنة',net_open:'مفتوحة',
  per_title:'خصّصه لك',per_sub:'اختر مظهرًا وما تستخدم ORION من أجله. هذا يغيّر الرف والسمة الآن.',per_look:'المظهر',per_int:'الاهتمامات (اختياري)',
@@ -1333,6 +1526,39 @@ login=function(){_login0();const el=$('#login');if(!el)return;const h=new Date()
  $('#ql').onclick=()=>{S.lang=isAr()?'en':'ar';save();applyLang();login()};
  $('#qt').onclick=()=>{setMode(S.settings.theme==='dark'?'light':'dark');login()};
  $('#qn').onclick=()=>toast(tr('Simulated network. ORION does not control your real Wi-Fi.','شبكة محاكاة. ORION لا يتحكم في الواي فاي الحقيقي.'))};
+
+/* ===== ORION 0.3.1: status pill with timer, approval card ===== */
+const pill={st:{},tm:null,
+ label(k){return {wait:tr('Waiting for you','بانتظارك'),listen:tr('Listening','أستمع'),speak:tr('Speaking','أتحدث'),work:tr('Working','أعمل')}[k]},
+ on(k){if(!this.st[k])this.st[k]=Date.now();this.draw();if(!this.tm)this.tm=setInterval(()=>this.draw(),500)},
+ off(k){delete this.st[k];this.draw();if(!Object.keys(this.st).length){clearInterval(this.tm);this.tm=null}},
+ cur(){for(const k of ['wait','listen','speak','work'])if(this.st[k])return k;return null},
+ draw(){const d=document.querySelector('#desktop');if(!d)return;let e=document.querySelector('#lpill');const k=this.cur();
+  if(!k){if(e){e.classList.add('out');setTimeout(()=>{const x=document.querySelector('#lpill');if(x&&!this.cur())x.remove()},220)}return}
+  if(!e){e=document.createElement('div');e.id='lpill';e.className='glass';e.setAttribute('role','status');e.setAttribute('aria-live','polite');d.appendChild(e)}
+  e.classList.remove('out');const s=Math.floor((Date.now()-this.st[k])/1000);e.dataset.k=k;
+  e.innerHTML='<img src="'+MARKS.lucid+'" alt=""><i class="pd"></i><b>'+esc(this.label(k))+'</b><span class="tm">'+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'</span>'}};
+/* approval card: "LUCID wants to ..." Deny / Allow, Esc and Enter */
+function approve({desc,irr,who}){return new Promise(res=>{
+ const old=document.querySelector('#appr');if(old)old.remove();
+ const bg=document.createElement('div');bg.id='appr';bg.innerHTML='<div class="acard glass'+(irr?' gate':'')+'" role="alertdialog" aria-modal="true" aria-labelledby="atit"><div class="ahd"><img src="'+MARKS.lucid+'" alt=""><div><small>'+esc(who||'LUCID')+'</small><b id="atit">'+esc(tr('wants to do this','يريد أن يفعل هذا'))+'</b></div></div><div class="adesc" dir="auto"></div>'+(irr?'<div class="irr">'+esc(tr('This cannot be undone.','لا يمكن التراجع عن هذا.'))+'</div>':'')+'<small class="anote">'+esc(tr('Nothing happens until you choose. LUCID is rule-based: it does only what is written above.','لن يحدث شيء حتى تختار. LUCID يعمل بقواعد: يفعل فقط ما هو مكتوب أعلاه.'))+'</small><div class="aacts"><button class="btn" id="adeny">'+esc(tr('Deny','رفض'))+'<kbd>Esc</kbd></button><button class="btn '+(irr?'bad':'pri')+'" id="aallow">'+esc(tr('Allow','سماح'))+'<kbd>Enter</kbd></button></div></div>';
+ bg.querySelector('.adesc').textContent=desc;(document.querySelector('#desktop')||document.body).appendChild(bg);pill.on('wait');
+ let done=false;const fin=v=>{if(done)return;done=true;document.removeEventListener('keydown',kd,true);pill.off('wait');bg.classList.add('out');setTimeout(()=>bg.remove(),160);res(v)};
+ const kd=e=>{if(e.repeat)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false)}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();fin(true)}};
+ document.addEventListener('keydown',kd,true);
+ bg.querySelector('#adeny').onclick=()=>fin(false);bg.querySelector('#aallow').onclick=()=>fin(true);
+ setTimeout(()=>{const b=bg.querySelector('#aallow');b&&b.blur()},0)})}
+
+/* ===== setup variants (?setup=1..6) ===== */
+const VARIANT=(/[?&]setup=(10|[1-9])/.exec(location.search)||[0,'1'])[1];
+if(/[?&]setup=/.test(location.search)){const b=document.createElement('div');b.id='vbadge';b.textContent='SETUP '+VARIANT;document.body.appendChild(b)}
+const _ri0=renderInst;
+renderInst=function(){const ch=window.__ls!==inst.step;window.__ls=inst.step;_ri0();const el=$('#installer');if(!el)return;el.dataset.v=VARIANT;
+ const im=el.querySelector('.imain');if(!im)return;const n=STEPS.length,st=inst.step;
+ im.insertAdjacentHTML('afterbegin','<div class="ictr"><span>'+(S.lang==='ar'?'الخطوة '+(st+1)+' من '+n:'Step '+(st+1)+' of '+n)+'</span><i><b style="width:'+((st+1)/n*100)+'%"></b></i></div><div class="iprog"><b dir="ltr">'+Math.round(st/(n-1)*100)+'%</b><div class="ipb"><i style="width:'+(st/(n-1)*100)+'%"></i></div><small>'+esc(t(STEPS[st]))+'</small></div>');
+ if(ch){im.classList.remove('stepin');void im.offsetWidth;im.classList.add('stepin')}
+ if(SK(st)==='install'){clearInterval(window.__v5p);window.__v5p=setInterval(()=>{const bar=$('#ip'),o=document.querySelector('#installer .iprog b');if(!bar||!o)return;const v=parseInt(bar.style.width)||0;o.textContent=v+'%'},250)}
+ else if(window.__v5p){clearInterval(window.__v5p);window.__v5p=null}};
 
 /* ---------- start ---------- */
 function start(){S=load();applyLang();applyTheme();boot();
