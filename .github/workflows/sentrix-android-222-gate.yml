@@ -61,9 +61,7 @@ jobs:
             set -e
             mkdir -p ev
             adb install -r Sentrix-Android.apk
-            V=$(adb shell dumpsys package app.sentrix | grep -m1 versionName | tr -d ' \r' | cut -d= -f2)
-            echo "installed versionName: $V"
-            test "$V" = "2.2.2"
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "2.2.2"
             adb shell svc wifi disable
             adb shell svc data disable
             adb shell cmd connectivity airplane-mode enable
