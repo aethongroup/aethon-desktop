@@ -18,10 +18,26 @@ CFG = {
 }
 
 
+def already_boots(html, product):
+    """True when the page already applies the saved theme before paint (web-side fix).
+    Then the package must not add a second script: the web source owns it."""
+    low = html.lower()
+    body = low.find('<body')
+    head = html[:body] if body > 0 else html[:6000]
+    for sc in re.findall(r'<script[^>]*>(.*?)</script>', head, re.S):
+        if not re.search(r'localStorage|matchMedia', sc):
+            continue
+        if re.search(r'data-theme|data-th|dataset\.theme|setProperty\(\s*["\']--accent', sc):
+            return True
+    return False
+
+
 def patch(product, html):
     where, code = CFG[product]
     if MARK in html:
         return html, 'already'
+    if already_boots(html, product):
+        return html, 'web-side-fix-present'
     script = '<script id="%s">%s</script>' % (MARK, code)
     if where == 'head':
         m = re.search(r'<head[^>]*>', html, re.I)
