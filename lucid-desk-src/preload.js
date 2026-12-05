@@ -1,4 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('aethonUpdater', {
+  check: () => ipcRenderer.invoke('update:check'),
+  apply: () => ipcRenderer.invoke('update:apply'),
+  onProgress: cb => ipcRenderer.on('update:progress', (_e, p) => { try { cb(p); } catch (x) {} })
+});
 contextBridge.exposeInMainWorld('aethonDesktop', {
   fetch: (url, method, auth, body) => ipcRenderer.invoke('aethon:fetch', { url, method, auth, body }),
   beginAuth: () => ipcRenderer.invoke('aethon:beginAuth'),
