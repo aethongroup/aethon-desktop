@@ -17,7 +17,11 @@ jobs:
           ls -l old.apk eo1122/EON-Android-1.12.2.apk eo1122/EON-Android-1.12.2-gate.apk
           sha256sum eo1122/EON-Android-1.12.2.apk | tee eo1122/check.sha256
           unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon.js | grep -o "VER='[0-9.]*'" | tee eo1122/webver.txt
-          grep -q "VER='0.44'" eo1122/webver.txt
+          grep -q "VER='0.47'" eo1122/webver.txt
+          unzip -l eo1122/EON-Android-1.12.2.apk | grep -c 'assets/public/film-' | tee eo1122/films.txt
+          test "$(cat eo1122/films.txt)" = "4"
+          unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon-splash.js | grep -q 'pointer-events:none'
+          unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon-splash.js | grep -q 'prefers-reduced-motion'
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging eo1122/EON-Android-1.12.2.apk | grep -q "versionCode='11202'" && echo "public APK is 1.12.2 versionCode 11202"
       - name: Test helpers
         run: |
@@ -73,7 +77,7 @@ jobs:
           bad=[]
           m0=re.search(r'webver=[^|]*\|(\d+)', log)
           if not m0 or int(m0.group(1)) < 200: bad.append('app content did not render')
-          if 'pkg=eon.js?v=21' not in log: bad.append('attached page is not the 0.44 build')
+          if 'pkg=eon.js' not in log: bad.append('attached page is not the EON app page')
           if 'bridge=object' not in log: bad.append('update bridge missing')
           if 'api=' not in log or '"type":"object"' not in log or '"check","dismiss","show","snapshot"' not in log: bad.append('the documented update API is not on window')
           if '"visible":true' not in log or '9.9.9' not in log: bad.append('update card did not show the simulated newer version')
@@ -87,13 +91,47 @@ jobs:
           if ratio < 0.97: bad.append('not immersive: window height is %.1f%% of the screen' % (ratio*100))
           if 'firstopen=' not in log or '"present":true' not in log: bad.append('one-time first-open screen did not appear on first launch')
           if 'firstopenClosed=closed' not in log: bad.append('first-open screen did not dismiss')
-          if 'webver=0.44' not in log: bad.append('embedded web build is not 0.44')
+          if 'webver=0.47' not in log: bad.append('embedded web build is not 0.47')
           try:
               rl=open('ev/firstopen-relaunch.log').read()
           except Exception:
               rl=''
           if '"fo":true' in rl: bad.append('first-open screen came back on relaunch')
-          if '"ver":"0.44"' not in rl: bad.append('relaunch did not report 0.44')
+          if '"ver":"0.47"' not in rl: bad.append('relaunch did not report 0.47')
+          try:
+              sp=open('ev/splash.log').read()
+          except Exception:
+              sp=''
+          if 'api=' not in sp or '"play":"function"' not in sp: bad.append('the EONSplash API is missing')
+          ms=re.search(r'splash=(\{[^\n]*)', sp)
+          if not ms: bad.append('no splash layer appeared when asked to play')
+          else:
+              sj=json.loads(ms.group(1))
+              if sj.get('pe')!='none': bad.append('splash layer is not pointer-events none (got %s)' % sj.get('pe'))
+              if sj.get('aria')!='true': bad.append('splash layer is not aria-hidden')
+              if not any('film-' in (v or '') for v in (sj.get('videos') or [])): bad.append('the splash played no film')
+          mh=re.search(r'hit=(\{[^\n]*)', sp)
+          if not mh: bad.append('hit test missing')
+          elif json.loads(mh.group(1)).get('inSplash'): bad.append('the splash layer covers the app: the hit test landed inside it')
+          mt=re.search(r'tap=(\{[^\n]*)', sp)
+          if not mt: bad.append('no tap was recorded through the splash')
+          else:
+              tj=json.loads(mt.group(1))
+              if tj.get('inSplash'): bad.append('the tap was captured by the splash layer')
+              if not tj.get('t'): bad.append('the tap reached nothing')
+          mr=re.search(r'reducedEmu=(\{[^\n]*)', sp)
+          if not mr: bad.append('reduced motion check missing')
+          else:
+              rj=json.loads(mr.group(1))
+              if rj.get('reduced') is not True: bad.append('reduced motion was not detected')
+              if rj.get('splashEls')!=0: bad.append('a splash was still drawn under reduced motion')
+          try:
+              s2=open('ev/splash-relaunch.log').read()
+          except Exception:
+              s2=''
+          f1=re.search(r'launchfilm=(\w+)', sp); f2=re.search(r'launchfilm=(\w+)', s2)
+          if not f1 or not f2: bad.append('could not read the launch film')
+          elif f1.group(1)==f2.group(1): bad.append('the film did not alternate across two launches (both %s)' % f1.group(1))
           print('FAIL ' + ' | '.join(bad) if bad else 'GATE PASS')
           sys.exit(1 if bad else 0)
           PYEOF
@@ -127,6 +165,56 @@ jobs:
               if m.get('id')==1:
                   print('relaunch=' + str(m.get('result',{}).get('result',{}).get('value'))); break
           PYEOF
+      - name: Write splash and film helpers
+        run: |
+          cat > splash.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          mode=sys.argv[1] if len(sys.argv)>1 else 'full'
+          pkg='com.aethon.eon'; pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9223','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9223/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def cmd(method,params=None):
+              n[0]+=1; ws.send(json.dumps({'id':n[0],'method':method,'params':params or {}}))
+              while True:
+                  m=json.loads(ws.recv())
+                  if m.get('id')==n[0]: return m
+          def ev(js):
+              r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r.get('result',{}).get('result',{}).get('value')
+          print('launchfilm=' + str(ev("(function(){try{return window.EONSplash?String(window.EONSplash.film()):'noapi'}catch(e){return 'err'}})()")))
+          if mode=='film': sys.exit(0)
+          print('api=' + str(ev("(function(){var s=window.EONSplash;return s?JSON.stringify({play:typeof s.play,film:typeof s.film,reduced:typeof s.reduced}):'missing'})()")))
+          ev("window.EONSplash.play({ms:20000})"); time.sleep(1)
+          pick="var els=[].slice.call(document.querySelectorAll('div')).filter(function(d){try{return getComputedStyle(d).zIndex==='2147483000'}catch(e){return false}});"
+          print('splash=' + str(ev("(function(){" + pick + "if(!els.length)return 'none';var d=els[0];return JSON.stringify({pe:getComputedStyle(d).pointerEvents,aria:d.getAttribute('aria-hidden'),videos:[].slice.call(d.querySelectorAll('video')).map(function(v){return v.currentSrc||v.getAttribute('src')||''})})})()")))
+          print('hit=' + str(ev("(function(){" + pick + "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);if(!e)return 'null';return JSON.stringify({top:(e.id||e.tagName),inSplash:els.length?els[0].contains(e):false})})()")))
+          ev("(function(){" + pick + "window.__tap=null;document.addEventListener('pointerdown',function h(ev){window.__tap={t:(ev.target.id||ev.target.tagName),inSplash:els.length?els[0].contains(ev.target):false};document.removeEventListener('pointerdown',h,true);},true);return 'armed'})()")
+          met=json.loads(ev('JSON.stringify({w:innerWidth,h:innerHeight})'))
+          x=int(met['w']//2); y=int(met['h']*0.5)
+          cmd('Input.dispatchMouseEvent',{'type':'mousePressed','x':x,'y':y,'button':'left','clickCount':1})
+          cmd('Input.dispatchMouseEvent',{'type':'mouseReleased','x':x,'y':y,'button':'left','clickCount':1})
+          time.sleep(0.8)
+          print('tap=' + str(ev("JSON.stringify(window.__tap)")))
+          print('reducedEmu=' + str(ev("(function(){var o=window.matchMedia;window.matchMedia=function(q){return {matches:/reduced-motion/.test(q),media:q,addEventListener:function(){},removeEventListener:function(){},addListener:function(){},removeListener:function(){}}};" + pick + "els.forEach(function(d){d.remove()});window.EONSplash.play({ms:20000});" + pick + "var out=JSON.stringify({reduced:window.EONSplash.reduced(),splashEls:els.length});window.matchMedia=o;return out})()")))
+          PYEOF
+          python3 -c "import ast;ast.parse(open('splash.py').read());print('splash helper ok')"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -156,12 +244,14 @@ jobs:
             sleep 16
             adb exec-out screencap -p > ev/03-new-1122.png
             python3 cdp.py | tee ev/ota.log
+            python3 splash.py full | tee ev/splash.log
             adb exec-out screencap -p > ev/05-after.png
             adb shell am force-stop com.aethon.eon
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 16
             adb exec-out screencap -p > ev/06-relaunch.png
             python3 ui1.py | tee ev/firstopen-relaunch.log
+            python3 splash.py film | tee ev/splash-relaunch.log
             python3 check.py
       - name: Upload evidence
         if: always()
