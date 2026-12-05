@@ -1,4 +1,4 @@
-name: CORTEX desktop 5.78.0 DATUM release (Windows)
+name: CORTEX desktop 5.79.0 DATUM release (Windows)
 on:
   workflow_dispatch:
 permissions:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Web payload is the live v5.78 build (no stale or trailing web)
+      - name: Web payload is the live v5.79 build (no stale or trailing web)
         shell: bash
         run: |
           set -e
@@ -26,7 +26,7 @@ jobs:
           here=$(md5sum $W/app.js | cut -d' ' -f1)
           echo "live app.js md5 $live, packaged $here"
           test "$live" = "$here"
-          grep -q 'app.js?v=578' $W/index.html
+          grep -q 'app.js?v=579' $W/index.html
           grep -q 'MutationObserver' $W/index.html
           test "$(grep -o "sha256-" $W/index.html | wc -l)" -ge 2
           grep -q 'by DATUM' $W/app.js
@@ -41,7 +41,7 @@ jobs:
           mv ci-guard.js work/main.js
           head -3 work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='5.78.0';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='5.79.0';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -203,8 +203,8 @@ jobs:
           $tb = Get-Content (Join-Path $root 'titlebar.html') -Raw
           $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
           Write-Host "installed version $($pkg.version) web $web"
-          if ($pkg.version -ne '5.78.0') { throw "wrong version $($pkg.version)" }
-          if ($html -notmatch 'app.js\?v=578') { throw "index.html is not v578" }
+          if ($pkg.version -ne '5.79.0') { throw "wrong version $($pkg.version)" }
+          if ($html -notmatch 'app.js\?v=579') { throw "index.html is not v579" }
           if ($html -notmatch 'MutationObserver') { throw "pre-paint theme script missing" }
           if ($js -notmatch 'by DATUM') { throw "DATUM byline missing" }
           if ($tb -notmatch 'BY DATUM') { throw "title bar still names the old company" }
@@ -249,6 +249,6 @@ jobs:
           set -e
           ls -l win
           test -f win/CORTEX-Setup.exe
-          cp win/CORTEX-Setup.exe CORTEX-Setup-5.78.0.exe
-          sha256sum CORTEX-Setup-5.78.0.exe | tee CORTEX-Setup-5.78.0.exe.sha256
-          gh release create cortex-desktop-v5.78.0 CORTEX-Setup-5.78.0.exe CORTEX-Setup-5.78.0.exe.sha256 --repo ${{ github.repository }} --title "CORTEX Desktop 5.78.0 for Windows" --notes "CORTEX 5.78.0 for Windows, by DATUM. The installer, the title bar and the in-app byline now say DATUM. The app shows your saved theme, colour and wallpaper from the very first frame, with no flash of the default theme. Each system app has its own mark. Update over an earlier OMNIVERSE or CORTEX install keeps your data. One-time note: after this update a custom built-in wallpaper can show the default for the first launch only, and a My Photos wallpaper shows a plain dark layer for a moment before the photo loads."
+          cp win/CORTEX-Setup.exe CORTEX-Setup-5.79.0.exe
+          sha256sum CORTEX-Setup-5.79.0.exe | tee CORTEX-Setup-5.79.0.exe.sha256
+          gh release create cortex-desktop-v5.79.0 CORTEX-Setup-5.79.0.exe CORTEX-Setup-5.79.0.exe.sha256 --repo ${{ github.repository }} --title "CORTEX Desktop 5.79.0 for Windows" --notes "CORTEX 5.79.0 for Windows, by DATUM. The installer, the title bar and the in-app byline now say DATUM. The app shows your saved theme, colour and wallpaper from the very first frame, with no flash of the default theme. Each system app has its own mark. Update over an earlier OMNIVERSE or CORTEX install keeps your data. One-time note: after this update a custom built-in wallpaper can show the default for the first launch only, and a My Photos wallpaper shows a plain dark layer for a moment before the photo loads."
