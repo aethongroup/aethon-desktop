@@ -1,4 +1,4 @@
-# gate branch now carries the v570-web APKs (release 4fb4bd44, gate 5b9b6132)
+# APKs rebuilt from the full live v570 pull (release 06f89dba, gate 3d5f125e)
 name: CORTEX Android 5.16.1 gate
 on:
   workflow_dispatch:
