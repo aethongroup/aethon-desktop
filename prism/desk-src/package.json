@@ -1,0 +1,64 @@
+{
+  "name": "prism-desktop",
+  "productName": "PRISM",
+  "version": "1.0.51",
+  "description": "PRISM - video and design editor. A product of AETHON Technology Group.",
+  "author": {
+    "name": "AETHON Technology Group",
+    "email": "aethontechgroup@gmail.com"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win nsis --x64",
+    "pack:linux": "electron-builder --linux AppImage deb --x64",
+    "pack:mac": "electron-builder --mac zip --x64 --arm64"
+  },
+  "build": {
+    "appId": "dev.aethongroup.prism",
+    "productName": "PRISM",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "PRISM",
+      "artifactName": "PRISM-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "category": "AudioVideo;Video",
+      "artifactName": "PRISM-Linux-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.video",
+      "artifactName": "PRISM-macOS-${arch}.${ext}"
+    },
+    "artifactName": "PRISM-${os}-${arch}.${ext}"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "homepage": "https://prism-axd.pages.dev"
+}
