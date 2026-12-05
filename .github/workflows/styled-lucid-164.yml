@@ -177,7 +177,7 @@ jobs:
             console.log('dots='+JSON.stringify(dots));
             const rad=JSON.parse(await ev('JSON.stringify(["abClose","abMin","abMax"].map(function(i){var e=document.getElementById(i);return e?getComputedStyle(e).borderRadius:"none";}))'));
             console.log('radius='+JSON.stringify(rad));
-            if(rad.some(r=>r!=='6px'))bad.push('title bar dots are not circles: '+JSON.stringify(rad));
+            if(rad.some(r=>r!=='6px'&&r!=='50%'))bad.push('title bar dots are not circles: '+JSON.stringify(rad));
             await shot('02-titlebar');
             fs.writeFileSync('evidence/ota/report.json',JSON.stringify({api:api,check:chk,card:card,afterLater:hidden,dots:dots},null,1));
             let bad=[];
@@ -188,8 +188,9 @@ jobs:
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             dots.forEach(d=>{if(d.missing)bad.push('title bar button missing '+d.id);else{
               if(d.w<10||d.w>14||d.h<10||d.h>14)bad.push('dot '+d.id+' is not 12px: '+d.w+'x'+d.h);
-              if(d.top>24)bad.push('dot '+d.id+' is not at the top: '+d.top);
-              if(d.left>40)bad.push('dot '+d.id+' is not at the left: '+d.left);}});
+              if(d.top>24)bad.push('dot '+d.id+' is not at the top: '+d.top);}});
+            if(dots[0].left>40)bad.push('dots are not at the left: '+dots[0].left);
+            if(!(dots[0].left<dots[1].left&&dots[1].left<dots[2].left))bad.push('dots are not in order close, minimize, maximize');
             if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
             console.log('OTA PASS');process.exit(0);
           })().catch(e=>{console.log('OTA FAIL '+e);process.exit(1);});
