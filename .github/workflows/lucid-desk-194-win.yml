@@ -17,7 +17,7 @@ jobs:
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
         env:
-          GH_TOKEN: $${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           cp -r lucid-desk-src work

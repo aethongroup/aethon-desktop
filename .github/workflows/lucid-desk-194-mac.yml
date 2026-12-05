@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - name: Build the dmgs, launch the app and publish
         env:
-          GH_TOKEN: $${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           cp -r lucid-desk-src work

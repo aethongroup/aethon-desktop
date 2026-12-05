@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - name: Build Linux packages, read the real UI and publish
         env:
-          GH_TOKEN: $${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           cp -r lucid-desk-src work
