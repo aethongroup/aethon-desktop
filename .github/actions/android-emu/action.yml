@@ -26,6 +26,17 @@ runs:
         echo "using $ADB"
         "$ADB" start-server || true
         "$ADB" devices || true
+    - name: Stage the driving script
+      shell: bash
+      env:
+        GATE_SCRIPT: ${{ inputs.script }}
+      run: |
+        # The emulator runner executes its `script` input one line at a time through sh,
+        # so multi-line shell (if/fi, for/done) breaks. Write the input to a file once and
+        # run that file as a single command instead.
+        printf '%s\n' "$GATE_SCRIPT" > "$RUNNER_TEMP/emu-gate.sh"
+        chmod +x "$RUNNER_TEMP/emu-gate.sh"
+        echo "staged $(wc -l < "$RUNNER_TEMP/emu-gate.sh") lines for the emulator"
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
@@ -37,4 +48,4 @@ runs:
         disable-animations: true
         emulator-boot-timeout: 240
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-        script: ${{ inputs.script }}
+        script: bash "$RUNNER_TEMP/emu-gate.sh"
