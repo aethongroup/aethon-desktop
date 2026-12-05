@@ -53,7 +53,8 @@ jobs:
           for f in *.dmg; do
             hdiutil attach "$f" -nobrowse -mountpoint /tmp/m-$f >/dev/null
             test -d "/tmp/m-$f/FORGE.app/Contents/MacOS"
-            rm -rf /tmp/asar-$f && npx --yes @electron/asar extract "/tmp/m-$f/FORGE.app/Contents/Resources/app.asar" /tmp/asar-$f
+            rm -rf /tmp/asar-$f
+            if [ -f "/tmp/m-$f/FORGE.app/Contents/Resources/app.asar" ]; then npx --yes @electron/asar extract "/tmp/m-$f/FORGE.app/Contents/Resources/app.asar" /tmp/asar-$f; else test -f "/tmp/m-$f/FORGE.app/Contents/Resources/app/package.json"; cp -R "/tmp/m-$f/FORGE.app/Contents/Resources/app" /tmp/asar-$f; fi
             echo "READBACK $f app=$(node -p "require('/tmp/asar-$f/package.json').version") web_index_md5=$(md5 -q /tmp/asar-$f/app/index.html) datum_files=$(grep -rl DATUM /tmp/asar-$f/app | wc -l) update_base=$(grep -o "UPDATE_BASE = '[^']*'" /tmp/asar-$f/main.js)"
             test "$(node -p "require('/tmp/asar-$f/package.json').version")" = "1.0.11"
             test "$(md5 -q /tmp/asar-$f/app/index.html)" = "225bb31e23503854a3a30aca43003e3b"
