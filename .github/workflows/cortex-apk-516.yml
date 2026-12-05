@@ -28,6 +28,7 @@ jobs:
           echo "APK read-back ok: 5.16.0 / 48 / app.js 5.69 / 8 clips"
       - name: Write UI test helpers
         run: |
+          pip install websocket-client --quiet
           cat > ui1.py <<'PYEOF'
           import json,subprocess,sys,time,urllib.request,websocket
           pkg='com.aethon.omniverse'; pid=''

@@ -29,6 +29,7 @@ jobs:
           echo "APK read-back ok: 1.0.51 / 48 / index.html v75 / v75 + film"
       - name: Write UI test helpers
         run: |
+          pip install websocket-client --quiet
           cat > ui1.py <<'PYEOF'
           import json,subprocess,sys,time,urllib.request,websocket
           pkg='dev.aethongroup.prism'; pid=''
