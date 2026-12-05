@@ -1,11 +1,11 @@
 {
   "name": "forge-desktop",
   "productName": "FORGE",
-  "version": "1.0.10",
-  "description": "FORGE - describe it, get a website. A product of AETHON Technology Group.",
+  "version": "1.0.11",
+  "description": "FORGE - describe it, get a website. A product of DATUM.",
   "author": {
-    "name": "AETHON Technology Group",
-    "email": "aethontechgroup@gmail.com"
+    "name": "DATUM",
+    "email": "hello@aethongroup.pages.dev"
   },
   "license": "UNLICENSED",
   "main": "main.js",
