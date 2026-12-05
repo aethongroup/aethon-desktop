@@ -79,7 +79,7 @@ jobs:
           print('afterDismiss=' + str(ev('JSON.stringify(window.__aethonOtaState.snapshot())')))
           ev('window.__aethonOtaState.show("9.9.10","https://example.invalid/x.apk")'); time.sleep(1)
           print('cardAgain=' + str(ev('JSON.stringify(window.__aethonOtaState.snapshot())')))
-          print('firstopen=' + str(ev('(function(){var o=document.getElementById("fo");return JSON.stringify({present:!!o,text:o?o.innerText.replace(/\n/g," ").slice(0,120):"",flag:(function(){try{return localStorage.getItem("eon-first-open")||localStorage.getItem("eonFirstOpen")||"set";}catch(e){return "?"}})()});})()')))
+          print('firstopen=' + str(ev('(function(){var o=document.getElementById("fo");return JSON.stringify({present:!!o,text:o?o.innerText.replace(/\\n/g," ").slice(0,120):"",flag:(function(){try{return localStorage.getItem("eon-first-open")||localStorage.getItem("eonFirstOpen")||"set";}catch(e){return "?"}})()});})()')))
           ev('(function(){var o=document.getElementById("fo");if(o)o.click();})()'); time.sleep(2)
           print('firstopenClosed=' + str(ev('(function(){return !!document.getElementById("fo")?"still":"closed";})()')))
           PYEOF
