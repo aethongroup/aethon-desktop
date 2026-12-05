@@ -1,6 +1,11 @@
 'use strict';
 // Custom AETHON title bar for the frameless window: drag area, minimize, maximize, close.
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, contextBridge } = require('electron');
+contextBridge.exposeInMainWorld('aethonUpdater', {
+  check: () => ipcRenderer.invoke('update:check'),
+  apply: () => ipcRenderer.invoke('update:apply'),
+  onProgress: cb => ipcRenderer.on('update:progress', (e, p) => { try { cb(p); } catch (x) {} })
+});
 window.addEventListener('DOMContentLoaded', () => {
   const st = document.createElement('style');
   st.textContent = `#pTb{position:fixed;top:0;left:0;right:0;height:36px;direction:ltr;z-index:2147483600;display:flex;align-items:stretch;background:#0b080d;-webkit-app-region:drag;user-select:none;font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:#f5e9dd}
