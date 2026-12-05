@@ -1,11 +1,11 @@
 {
   "name": "prism-desktop",
   "productName": "PRISM",
-  "version": "1.0.51",
-  "description": "PRISM - video and design editor. A product of AETHON Technology Group.",
+  "version": "1.0.52",
+  "description": "PRISM - video and design editor. A product of DATUM.",
   "author": {
-    "name": "AETHON Technology Group",
-    "email": "aethontechgroup@gmail.com"
+    "name": "DATUM",
+    "email": "hello@aethongroup.pages.dev"
   },
   "license": "UNLICENSED",
   "main": "main.js",

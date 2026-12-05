@@ -11,7 +11,7 @@
 <link rel="shortcut icon" href="favicon.ico">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>PRISM | AETHON Technology Group</title>
+<title>PRISM | DATUM Technology Group</title>
 <style>
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansKannada.ttf") format("truetype");unicode-range:U+0C80-0CFF;font-display:swap}
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansMyanmar.ttf") format("truetype");unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F;font-display:swap}
@@ -53,6 +53,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 #topbar .logo{font-size:19px;font-weight:800;letter-spacing:.16em;
   background:linear-gradient(120deg,#fff,var(--acc1) 60%,var(--acc2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #topbar .sub{font-size:9px;letter-spacing:.2em;color:var(--dim);margin-top:1px}
+.dmk,.dmkl{width:12px;height:12px;vertical-align:-2px;margin-inline-end:5px;opacity:.95}
+.abdmk,.abdmkl{width:26px;height:26px;vertical-align:-6px;margin-inline-end:8px}
+.dmkl,.abdmkl{display:none}
+html[data-theme=dark] .dmk,html[data-theme=dark] .abdmk{display:none}
+html[data-theme=dark] .dmkl{display:inline-block}
+html[data-theme=dark] .abdmkl{display:inline-block}
 #topbar .sp{flex:1}
 #topbar button{padding:7px 12px;min-height:36px;font-size:13px}
 #topbar select{background:#1a0f18;color:#e8e9f4;border:1px solid #4a2440;border-radius:10px;padding:7px 8px;min-height:36px;font-size:13px;max-width:110px}
@@ -378,7 +384,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
   <header id="topbar">
     <div>
       <div class="logo">PRISM</div>
-      <div class="sub">by AETHON</div>
+      <div class="sub"><svg class="dmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmH" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmI" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmJ" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmH)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmI)"/><circle cx="30" cy="70" r="16" fill="url(#dmJ)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmH)"/></svg><svg class="dmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span>by DATUM</span></div>
     </div>
     <div class="sp"></div>
     <button id="btnUndo" title="Undo">↶</button>
@@ -467,7 +473,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 
 <div id="toast"></div>
 
-<div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><span class="ab-t">Video &amp; Design Studio</span> · <span class="ab-t">A Product of AETHON Technology Group</span></p>
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><svg class="abdmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmA" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmB" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmC" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmA)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmB)"/><circle cx="30" cy="70" r="16" fill="url(#dmC)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmA)"/></svg><svg class="abdmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span class="ab-t">Video &amp; Design Studio</span> · <span class="ab-t">A Product of DATUM Technology Group</span></p>
 <table><tr><td><kbd>Space</kbd></td><td><span class="ab-t">Play / Pause</span></td></tr><tr><td><kbd>S</kbd></td><td><span class="ab-t">Split</span></td></tr><tr><td><kbd>Del</kbd></td><td><span class="ab-t">Delete clip</span></td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td><span class="ab-t">Undo / Redo</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td><span class="ab-t">Nudge clip (Shift 1 s, Ctrl shorten / lengthen)</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td><span class="ab-t">Move clip to another track</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>[</kbd> <kbd>]</kbd></td><td><span class="ab-t">Trim the start (Shift 1 s)</span></td></tr><tr><td><kbd>M</kbd></td><td><span class="ab-t">Marker</span></td></tr><tr><td><kbd>L</kbd></td><td><span class="ab-t">Loop</span></td></tr><tr><td><kbd>?</kbd></td><td><span class="ab-t">This panel</span></td></tr></table>
 <div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button></div></div>
 <script>
@@ -1311,7 +1317,7 @@ var src_default = GIFEncoder;
 </script>
 <script>
 "use strict";
-/* ============ PRISM - AETHON Technology Group ============ */
+/* ============ PRISM - DATUM Technology Group ============ */
 const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1319,7 +1325,7 @@ const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+":"+s.
 
 /* ---------- i18n ---------- */
 const I18N={
-en:{presents:"AETHON PRESENTS",tagline:"Video & Design Studio",productOf:"A PRODUCT OF AETHON TECHNOLOGY GROUP",
+en:{presents:"DATUM PRESENTS",tagline:"Video & Design Studio",productOf:"A PRODUCT OF DATUM TECHNOLOGY GROUP",
 new:"New",export:"Export",split:"Split",dup:"Copy",del:"Delete",addTrack:"+ Track",addText:"T Text",
 dragHint:"Drag on preview to move the selected layer",preparing:"Preparing…",cancel:"Cancel",
 media:"Media",edit:"Edit",fx:"Effects",anim:"Animate",xfm:"Transform",text:"Text",audio:"Audio",
@@ -1377,7 +1383,7 @@ voice:"Voice",search:"Search",v_chipmunk:"Chipmunk",v_deep:"Deep",v_robot:"Robot
 tp_neon:"Neon",tp_minimal:"Minimal",tp_shadow:"Shadow",tp_outline:"Outline",tp_box:"Boxed",
 grid:"Grid",
 projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",dlApp:"Download app",projectsEmpty:"No projects yet. Your work saves here on this device.",psSample:"Try a sample photo",introLead:"Cut video, add text and shapes, export. All on this device.",introOnce:"Shown once per device.",introGo:"Start",srtExport:"Export .srt",srtImport:"Import subtitles",srtBad:"Could not read this subtitle file",srtNone:"No text clips to export",fullPrev:"Fullscreen preview",close2:"Close"},
-ar:{presents:"AETHON تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة AETHON التقنية",
+ar:{presents:"DATUM تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة DATUM التقنية",
 new:"جديد",export:"تصدير",split:"تقسيم",dup:"نسخ",del:"حذف",addTrack:"+ مسار",addText:"T نص",
 dragHint:"اسحب على المعاينة لتحريك الطبقة المحددة",preparing:"جاري التجهيز…",cancel:"إلغاء",
 media:"الوسائط",edit:"تعديل",fx:"التأثيرات",anim:"التحريك",xfm:"التحويل",text:"النص",audio:"الصوت",
@@ -3334,7 +3340,7 @@ async function addSampleClip(){
         x.globalAlpha=clamp(el*2,0,1);
         x.fillText("PRISM",480,270+Math.sin(el*2)*14);
         x.font="400 26px Inter, system-ui, sans-serif";x.fillStyle="#9aa2c8";
-        x.fillText("AETHON TECHNOLOGY GROUP",480,330);
+        x.fillText("DATUM TECHNOLOGY GROUP",480,330);
         x.globalAlpha=1;
         if(performance.now()-t0<dur)requestAnimationFrame(draw);else res();
       };
@@ -4197,7 +4203,7 @@ const $=i=>document.getElementById(i),ab=$("about");let ret=null;
 const open=()=>{ret=document.activeElement;ab.classList.add("open");$("btnAbClose").focus();};
 const close=()=>{ab.classList.remove("open");if(ret&&ret.focus)ret.focus();};
 $("btnAbout").onclick=open;$("btnAbClose").onclick=close;ab.addEventListener("click",e=>{if(e.target===ab)close();});
-const AB_AR={"Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of AETHON Technology Group":"منتج من مجموعة AETHON للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
+const AB_AR={"Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of DATUM Technology Group":"منتج من مجموعة DATUM للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
 const abT=s=>{if(LANG==="en")return s;if(LANG==="ar")return AB_AR[s]||s;if(XT){const v=XT[s];if(typeof v==="string"&&v)return v;}return s;};
 const net=()=>{$("abNet").textContent=abT(navigator.onLine?"Online":"Offline: your work stays saved on this device");};net();
 const abFill=()=>{document.querySelectorAll("#about .ab-t").forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;el.textContent=abT(el.dataset.en);});net();};abFill();
@@ -4524,8 +4530,8 @@ async function finish(b,mime,toTl){if(!b){toast("Export failed");return;}
   const tr=S.tracks.find(x=>x.kind!=="audio"&&trackRoom(x,fc.start,4))||newTrack("media");tr.clips.push(fc);sortTrack(tr);
   S.sel=null;renderMediaGrid();renderTimeline();drawPreview();saveProject(true);try{window.__csLog&&window.__csLog("photo",f.name);}catch(e){}toast(T("psDone"));}
 function build(){ov=document.createElement("div");ov.id="photom";
-  ov.innerHTML='<div id="psHead"><button id="psClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><div class="psSub" data-i="psTitle">Photo studio</div></div><button id="psUndo">↶</button><button id="psMenu" class="accent" data-i="psExport">Export</button></div>'
-  +'<div id="psStart"><div class="psName" style="font-size:34px">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><h2 data-i="psTitle">Photo studio</h2><p class="muted" data-i="psTag">Layers, masks, filters, text. Real photo editing on your device.</p><button id="psPick" class="accent" data-i="psPick">Choose photo</button><div id="psSamples"></div><div class="muted" style="margin:12px 0 4px" data-i="psFromLib">Or from your media</div><div id="psLib" class="chips" style="justify-content:center"></div></div>'
+  ov.innerHTML='<div id="psHead"><button id="psClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">DATUM TECHNOLOGY GROUP</div><div class="psSub" data-i="psTitle">Photo studio</div></div><button id="psUndo">↶</button><button id="psMenu" class="accent" data-i="psExport">Export</button></div>'
+  +'<div id="psStart"><div class="psName" style="font-size:34px">PRISM</div><div class="psAe">DATUM TECHNOLOGY GROUP</div><h2 data-i="psTitle">Photo studio</h2><p class="muted" data-i="psTag">Layers, masks, filters, text. Real photo editing on your device.</p><button id="psPick" class="accent" data-i="psPick">Choose photo</button><div id="psSamples"></div><div class="muted" style="margin:12px 0 4px" data-i="psFromLib">Or from your media</div><div id="psLib" class="chips" style="justify-content:center"></div></div>'
   +'<div id="psEditor" style="display:none"><div id="psStage"><canvas id="psCv"></canvas></div><div id="psLayers"></div><div id="psCtrl"></div><div id="psAddM"></div></div>';
   document.body.appendChild(ov);
   ov.querySelectorAll("[data-i]").forEach(el=>{el.textContent=T(el.dataset.i);});
@@ -4601,7 +4607,7 @@ function card(title,sub){const d=document.createElement("div");d.style.cssText="
   const h=document.createElement("div");h.style.cssText="font-weight:700;margin-bottom:2px";h.textContent=title;d.appendChild(h);
   if(sub){const s=document.createElement("div");s.className="muted";s.style.fontSize="12px";s.textContent=sub;d.appendChild(s);}return d;}
 function build(){ov=document.createElement("div");ov.id="csm";
-  ov.innerHTML='<div id="psHead"><button id="csClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><div class="psSub" data-i="csTitle">Creator studio</div></div><span style="width:36px"></span></div><div id="csTabs" class="chips" style="justify-content:center;padding:8px 8px 0"></div><div id="csBody" style="flex:1;overflow-y:auto;padding:8px 14px 20px"></div>';
+  ov.innerHTML='<div id="psHead"><button id="csClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">DATUM TECHNOLOGY GROUP</div><div class="psSub" data-i="csTitle">Creator studio</div></div><span style="width:36px"></span></div><div id="csTabs" class="chips" style="justify-content:center;padding:8px 8px 0"></div><div id="csBody" style="flex:1;overflow-y:auto;padding:8px 14px 20px"></div>';
   document.body.appendChild(ov);
   ov.querySelectorAll("[data-i]").forEach(el=>{el.textContent=T(el.dataset.i);});
   $("csClose").onclick=()=>ov.classList.remove("open");}
@@ -4767,7 +4773,7 @@ async function recordMix(){if(BC.rec)return;
       $("bcSt").textContent=T("bcSaved");try{window.__csLog&&window.__csLog("rec",f.name);}catch(e){}}catch(e2){$("bcSt").textContent="Could not add";}};
   rec.start(1000);$("bcRec").textContent="■ "+T("bcRecStop");$("bcRec").classList.add("danger");$("bcSt").textContent=T("rcRecording");}
 function build(){ov=document.createElement("div");ov.id="bcm";
-  ov.innerHTML='<div id="psHead"><button id="bcClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">AETHON TECHNOLOGY GROUP</div><div class="psSub" data-i="bcTitle">Broadcast</div></div><button id="bcLive" class="accent" data-i="bcGoLive">Start preview</button><button id="bcRec" data-i="bcRec">Record mix</button></div>'
+  ov.innerHTML='<div id="psHead"><button id="bcClose" class="danger">✕</button><div id="psBrand"><div class="psName">PRISM</div><div class="psAe">DATUM TECHNOLOGY GROUP</div><div class="psSub" data-i="bcTitle">Broadcast</div></div><button id="bcLive" class="accent" data-i="bcGoLive">Start preview</button><button id="bcRec" data-i="bcRec">Record mix</button></div>'
   +'<div id="psEditor" style="display:flex"><div id="psStage"><canvas id="bcCv"></canvas></div><div id="bcScenes" style="display:flex;gap:6px;overflow-x:auto;padding:6px 8px;border-top:1px solid var(--line)"></div><div id="bcSrcs" style="display:flex;gap:6px;overflow-x:auto;padding:6px 8px;border-top:1px solid var(--line)"></div><div id="bcCtrl"></div><div id="bcSt" role="status" style="font-size:12px;color:var(--dim);padding:0 12px 10px;min-height:16px"></div></div>';
   document.body.appendChild(ov);
   ov.querySelectorAll("[data-i]").forEach(el=>{el.textContent=T(el.dataset.i);});
@@ -5111,7 +5117,7 @@ function open(){
   const h=document.createElement("div");h.style.cssText="font-size:16px;font-weight:800;margin-bottom:4px";
   h.dataset.i="dlApp";h.textContent=T("dlApp");
   const p=document.createElement("div");p.style.cssText="font-size:12px;color:var(--dim);margin-bottom:12px;line-height:1.45";
-  p.textContent="PRISM 1.0 · AETHON";
+  p.textContent="PRISM 1.0 · DATUM";
   b.appendChild(h);b.appendChild(p);
   const mine=guess();
   const list=OPTS.slice().sort((a,c)=>(c[0]===mine)-(a[0]===mine));

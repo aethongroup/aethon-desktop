@@ -1,7 +1,7 @@
 {
  "name": "PRISM - Video & Design Editor",
  "short_name": "PRISM",
- "description": "Phone-first video and design editor by AETHON Technology Group. Timeline editing, effects, keyframes, captions, music and on-device MP4 export.",
+ "description": "Phone-first video and design editor by DATUM Technology Group. Timeline editing, effects, keyframes, captions, music and on-device MP4 export.",
  "id": "./",
  "start_url": "./",
  "scope": "./",

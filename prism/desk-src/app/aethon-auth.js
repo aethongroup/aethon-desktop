@@ -1,5 +1,5 @@
-/* AETHON account sign-in (optional). One small script shared by PRISM, LUCID and OMNIVERSE.
-   Flow: send the user to the AETHON sign-in page, get a one-time code back, exchange it for a token, keep it in app storage.
+/* DATUM account sign-in (optional). One small script shared by PRISM, LUCID and OMNIVERSE.
+   Flow: send the user to the DATUM sign-in page, get a one-time code back, exchange it for a token, keep it in app storage.
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
@@ -16,9 +16,12 @@
     return fetch(url, { method: method, headers: h, body: b || undefined }).then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); });
   }
   function json(r) { try { return JSON.parse(r.text); } catch (e) { return {}; } }
-  var ar = /^ar/i.test(document.documentElement.lang || navigator.language || '');
-  var T = ar ? { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات AETHON. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة AETHON الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب AETHON', close: 'إغلاق' }
-    : { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every AETHON app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure AETHON page, never inside this app.', out: 'Sign out', acct: 'AETHON account', close: 'Close' };
+  function isAr() { return /^ar/i.test(document.documentElement.lang || navigator.language || ''); }
+  var ar = isAr();
+  var TAR = { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' }
+  var TEN = { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
+  var T = ar ? TAR : TEN;
+  function syncLang() { ar = isAr(); T = ar ? TAR : TEN; }
   var ui = {};
   function paint() {
     if (!ui.btn) return;
@@ -44,7 +47,7 @@
         st = { token: d.token, email: d.email || '' }; save(); fire(); return true;
       }).catch(function () { return false; });
     },
-    open: function () { build(); if (ui.modal) { ui.modal.classList.toggle('lt', isLight()); ui.modal.classList.add('o'); } },
+    open: function () { build(); buildModal(); if (ui.modal) { ui.modal.classList.toggle('lt', isLight()); ui.modal.classList.add('o'); } },
     signOut: function () { st = { token: '', email: '' }; save(); fire(); },
     check: function () {
       if (!st.token) return Promise.resolve(false);
@@ -68,6 +71,7 @@
     } catch (e) { return false; }
   }
   function build() {
+    syncLang();
     if (ui.btn || !document.body) return;
     var s = document.createElement('style');
     s.textContent = '.aeth-auth{position:fixed;left:3px;bottom:3px;z-index:2147483000;font:600 12px system-ui,sans-serif}' +
@@ -93,17 +97,24 @@
     ui.btn = document.createElement('button'); ui.pop = document.createElement('div'); ui.pop.className = 'p';
     ui.mail = document.createElement('div'); var out = document.createElement('button'); out.textContent = T.out;
     ui.pop.appendChild(ui.mail); ui.pop.appendChild(out); w.appendChild(ui.pop); w.appendChild(ui.btn); document.body.appendChild(w);
+    ui.btn.onclick = function () { ui.btn.parentNode.classList.toggle('lt', isLight()); if (st.token) ui.pop.style.display = ui.pop.style.display === 'block' ? 'none' : 'block'; else A.open(); };
+    out.onclick = function () { A.signOut(); };
+    paint();
+  }
+  function buildModal() {
+    syncLang();
+    if (!document.body) return;
+    if (ui.modal && ui.modal.parentNode) ui.modal.parentNode.removeChild(ui.modal);
+    ui.modal = null;
     var m = document.createElement('div'); m.className = 'aeth-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); if (ar) m.dir = 'rtl';
     m.innerHTML = '<div class="c"><button class="x" aria-label="' + T.close + '">\u00d7</button><h2>' + T.title + '</h2><p>' + T.sub + '</p>' +
       '<button class="b pri" data-go="1">' + T.e + '</button><div class="or">' + T.or + '</div>' +
       '<button class="b" data-go="1">' + G + '<span>' + T.g + '</span></button><button class="b" data-go="1">' + H + '<span>' + T.h + '</span></button><small>' + T.note + '</small></div>';
     document.body.appendChild(m); ui.modal = m;
     m.addEventListener('click', function (e) { var t = e.target; if (t === m || (t.closest && t.closest('.x'))) { m.classList.remove('o'); return; } if (t.closest && t.closest('[data-go]')) { m.classList.remove('o'); A.signIn(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.classList.remove('o'); });
-    ui.btn.onclick = function () { ui.btn.parentNode.classList.toggle('lt', isLight()); if (st.token) ui.pop.style.display = ui.pop.style.display === 'block' ? 'none' : 'block'; else A.open(); };
-    out.onclick = function () { A.signOut(); };
-    paint();
   }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.modal) ui.modal.classList.remove('o'); });
+
   function boot() {
     build();
     var m = /[?&]code=([0-9a-f]{64})(?:&|$)/.exec(location.search);

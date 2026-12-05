@@ -1,4 +1,4 @@
-/* AETHON shared splash. Icon only, no text. 3 styles (assemble, bloom, flip), rotated on every launch.
+/* DATUM shared splash. Icon only, no text. 3 styles (assemble, bloom, flip), rotated on every launch.
    Usage: <script src="aethon-splash.js"></script> then AethonSplash.play({icon:'icon-512.png'});
    or auto: <script src="aethon-splash.js" data-icon="icon-512.png" data-bg="#05060a" data-glow="rgba(130,140,255,.55)"></script>
    Plays ~1.5s then fades out (total ~2.1s). Tap/click skips. It keeps moving under prefers-reduced-motion
