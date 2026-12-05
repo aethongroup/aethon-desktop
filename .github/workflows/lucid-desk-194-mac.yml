@@ -97,7 +97,9 @@ jobs:
           for ASAR in $(find work/dist -name app.asar -path '*LUCID.app*'); do
             rm -rf rb
             npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
-            echo "READBACK mac app=$(node -p "require('./rb/package.json').version") web=$(grep -oE "const C = ["']v[0-9]*["']" rb/www/sw.js | head -1)"
+            APPV=$(node -p "require('./rb/package.json').version")
+            WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
+            echo "READBACK mac app=$APPV web=$WEBV"
             grep -qE "const C = ["']v$WEB["']" rb/www/sw.js
             grep -rq DATUM rb/www
           done
