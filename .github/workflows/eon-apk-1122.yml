@@ -236,7 +236,7 @@ jobs:
           if mode=='film': sys.exit(0)
           print('api=' + str(ev("(function(){var s=window.EONSplash;return s?JSON.stringify({play:typeof s.play,film:typeof s.film,reduced:typeof s.reduced}):'missing'})()")))
           cmd('Emulation.setEmulatedMedia',{'features':[{'name':'prefers-reduced-motion','value':'no-preference'}]})
-          ev("window.EONSplash.play({ms:20000})"); time.sleep(1)
+          ev("window.EONSplash.play({ms:1500})"); time.sleep(1)
           pick="var els=[].slice.call(document.querySelectorAll('div')).filter(function(d){try{return getComputedStyle(d).zIndex==='2147483000'}catch(e){return false}});"
           print('splash=' + str(ev("(function(){" + pick + "if(!els.length)return 'none';var d=els[0];return JSON.stringify({pe:getComputedStyle(d).pointerEvents,aria:d.getAttribute('aria-hidden'),videos:[].slice.call(d.querySelectorAll('video')).map(function(v){return v.currentSrc||v.getAttribute('src')||''})})})()")))
           print('hit=' + str(ev("(function(){" + pick + "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);if(!e)return 'null';return JSON.stringify({top:(e.id||e.tagName),inSplash:els.length?els[0].contains(e):false})})()")))
@@ -247,7 +247,7 @@ jobs:
           cmd('Input.dispatchMouseEvent',{'type':'mouseReleased','x':x,'y':y,'button':'left','clickCount':1})
           time.sleep(0.8)
           print('tap=' + str(ev("JSON.stringify(window.__tap)")))
-          print('reducedEmu=' + str(ev("(function(){var o=window.matchMedia;window.matchMedia=function(q){return {matches:/reduced-motion/.test(q),media:q,addEventListener:function(){},removeEventListener:function(){},addListener:function(){},removeListener:function(){}}};" + pick + "els.forEach(function(d){d.remove()});window.EONSplash.play({ms:20000});" + pick + "var out=JSON.stringify({reduced:window.EONSplash.reduced(),splashEls:els.length});window.matchMedia=o;return out})()")))
+          print('reducedEmu=' + str(ev("(function(){var o=window.matchMedia;window.matchMedia=function(q){return {matches:/reduced-motion/.test(q),media:q,addEventListener:function(){},removeEventListener:function(){},addListener:function(){},removeListener:function(){}}};" + pick + "els.forEach(function(d){d.remove()});window.EONSplash.play({ms:1500});" + pick + "var out=JSON.stringify({reduced:window.EONSplash.reduced(),splashEls:els.length});window.matchMedia=o;return out})()")))
           PYEOF
           python3 -c "import ast;ast.parse(open('splash.py').read());print('splash helper ok')"
       - name: Enable KVM
@@ -263,6 +263,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072
           script: |
             mkdir -p ev
             set -x
