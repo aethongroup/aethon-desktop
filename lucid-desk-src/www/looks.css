@@ -1,0 +1,418 @@
+/* LUCID — look system (v35 preview). Additive only: nothing in styles.css is removed.
+   Four complete looks, each covering palette, layout, type and components. */
+
+/* ---------- shared: link styling is part of every look ---------- */
+.bubble a{transition:color .15s,background .15s}
+.link-chip{border-radius:999px}
+
+/* =====================================================================
+   1) AURORA — deep violet glass, soft light, airy
+   ===================================================================== */
+html[data-look="aurora"]{
+  --accent:#7C5CFF; --accent2:#B79BFF; --accent3:#5B3CE0;
+  --bg:#05030f; --bg2:#0b0620;
+  --panel:rgba(255,255,255,.055); --panel2:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --txt:#F2F0FA; --muted:#A6A1BF;
+  --radius:22px;
+  --shadow:0 26px 70px rgba(6,0,30,.65);
+}
+html[data-look="aurora"] body{
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(124,92,255,.30), transparent 62%),
+    radial-gradient(760px 460px at 92% 4%, rgba(70,140,255,.18), transparent 60%),
+    radial-gradient(700px 520px at 60% 108%, rgba(180,110,255,.20), transparent 62%),
+    #05030f;
+  background-attachment:fixed;
+}
+html[data-look="aurora"] .sidebar{
+  background:linear-gradient(180deg,rgba(18,10,42,.72),rgba(8,4,22,.72));
+  border-inline-end:1px solid rgba(255,255,255,.07);
+  backdrop-filter:blur(26px) saturate(1.2);
+}
+html[data-look="aurora"] .topbar{
+  background:transparent;border-bottom:1px solid rgba(255,255,255,.05);
+  backdrop-filter:blur(16px);
+}
+html[data-look="aurora"] .brand-txt b{letter-spacing:.14em;font-weight:800}
+html[data-look="aurora"] .new-chat{
+  border-radius:999px;
+  background:linear-gradient(120deg,#7C5CFF,#B79BFF 60%,#7C5CFF);
+  box-shadow:0 14px 34px rgba(124,92,255,.42);
+}
+html[data-look="aurora"] .chat-item{border-radius:14px}
+html[data-look="aurora"] .chat-item.active{
+  background:linear-gradient(90deg,rgba(124,92,255,.24),rgba(124,92,255,.06));
+  border-color:rgba(124,92,255,.34);
+}
+html[data-look="aurora"] .welcome h1{font-weight:800;letter-spacing:-.02em}
+html[data-look="aurora"] .sug{
+  border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+  border-color:rgba(255,255,255,.09);
+}
+html[data-look="aurora"] .sug:hover{transform:translateY(-2px);border-color:rgba(183,155,255,.45)}
+html[data-look="aurora"] .bubble{
+  border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  border-color:rgba(255,255,255,.09);
+  box-shadow:0 12px 34px rgba(4,0,24,.35);
+}
+html[data-look="aurora"] .msg.user .bubble{
+  background:linear-gradient(135deg,rgba(124,92,255,.92),rgba(160,110,255,.72));
+  border-color:rgba(183,155,255,.45);color:#fff;
+  box-shadow:0 14px 34px rgba(124,92,255,.32);
+}
+html[data-look="aurora"] .composer{
+  border-radius:26px;background:rgba(12,6,32,.78);
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:0 22px 60px rgba(3,0,20,.6),0 0 0 1px rgba(124,92,255,.12) inset;
+}
+html[data-look="aurora"] .composer:focus-within{
+  border-color:rgba(183,155,255,.55);
+  box-shadow:0 22px 60px rgba(3,0,20,.6),0 0 0 4px rgba(124,92,255,.16);
+}
+html[data-look="aurora"] .send-btn{border-radius:16px}
+html[data-look="aurora"] .bubble a{
+  color:#CDBBFF;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;
+}
+html[data-look="aurora"] .bubble a:hover{color:#fff;background:rgba(124,92,255,.18);border-radius:6px}
+html[data-look="aurora"] .link-chip{background:rgba(124,92,255,.14);border-color:rgba(183,155,255,.35)}
+
+/* =====================================================================
+   2) PAPER — light editorial, flat, hairlines, no glass
+   ===================================================================== */
+html[data-look="paper"]{
+  --accent:#6A4BE8; --accent2:#9B7BFF; --accent3:#4B31C4;
+  --bg:#F6F4EF; --bg2:#FFFFFF;
+  --panel:#FFFFFF; --panel2:#F1EEE7;
+  --line:#E4DFD4; --line2:#D5CFC0;
+  --txt:#15141B; --muted:#6D6876;
+  --radius:14px;
+  --shadow:0 1px 0 rgba(20,18,26,.04);
+}
+html[data-look="paper"] body{background:#F6F4EF;color:#15141B}
+html[data-look="paper"] .sidebar{
+  background:#FBF9F5;border-inline-end:1px solid #E4DFD4;backdrop-filter:none;
+}
+html[data-look="paper"] .topbar{background:#F6F4EF;border-bottom:1px solid #E4DFD4;backdrop-filter:none}
+html[data-look="paper"] .brand-txt b{letter-spacing:.02em;font-weight:800;color:#15141B}
+html[data-look="paper"] .new-chat{
+  border-radius:12px;background:#15141B;color:#fff;box-shadow:none;font-weight:700;
+}
+html[data-look="paper"] .chat-item{border-radius:10px;color:#3A3743}
+html[data-look="paper"] .chat-item.active{background:#EFEBFF;border-color:#DCD2FF;color:#2A1D6B}
+html[data-look="paper"] .welcome h1{
+  font-weight:800;letter-spacing:-.03em;color:#15141B;
+}
+html[data-look="paper"] .welcome p{color:#5C5768}
+html[data-look="paper"] .sug{
+  background:#fff;border:1px solid #E4DFD4;border-radius:12px;box-shadow:none;
+}
+html[data-look="paper"] .sug:hover{border-color:#6A4BE8;background:#FCFBFF}
+html[data-look="paper"] .bubble{
+  background:#fff;border:1px solid #E6E2D9;border-radius:14px;box-shadow:none;
+  font-size:15px;line-height:1.8;
+}
+html[data-look="paper"] .msg.user .bubble{
+  background:#6A4BE8;border-color:#6A4BE8;color:#fff;border-bottom-right-radius:4px;
+}
+html[data-look="paper"] .msg:not(.user) .bubble{border-bottom-left-radius:4px}
+html[data-look="paper"] .msg.user .bubble a{color:#EFE9FF}
+html[data-look="paper"] .composer{
+  border-radius:14px;background:#fff;border:1px solid #DDD7C9;box-shadow:none;
+}
+html[data-look="paper"] .composer:focus-within{border-color:#6A4BE8;box-shadow:0 0 0 3px rgba(106,75,232,.12)}
+html[data-look="paper"] .send-btn{border-radius:10px;background:#15141B;box-shadow:none}
+html[data-look="paper"] .composer-wrap{background:linear-gradient(180deg,rgba(246,244,239,0),#F6F4EF 45%)}
+html[data-look="paper"] .bubble a{
+  color:#4B31C4;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
+  text-decoration-color:#B9A9F5;
+}
+html[data-look="paper"] .bubble a:hover{text-decoration-color:#4B31C4;background:#F3EFFF}
+html[data-look="paper"] .link-chip{background:#F3EFFF;border-color:#DCD2FF;border-radius:8px}
+html[data-look="paper"] .modal-card{background:#fff;border-color:#E4DFD4}
+html[data-look="paper"] .main::before,html[data-look="paper"] .main::after{display:none}
+
+/* =====================================================================
+   3) NEON — bold, high contrast, thick borders, uppercase micro labels
+   ===================================================================== */
+html[data-look="neon"]{
+  --accent:#8B5CF6; --accent2:#C6FF4D; --accent3:#6D28D9;
+  --bg:#05040A; --bg2:#0B0912;
+  --panel:#0E0B18; --panel2:#151022;
+  --line:rgba(255,255,255,.16); --line2:rgba(255,255,255,.28);
+  --txt:#F7F5FF; --muted:#9B93B8;
+  --radius:26px;
+  --shadow:6px 6px 0 rgba(139,92,246,.28);
+}
+html[data-look="neon"] body{
+  background:
+    radial-gradient(600px 300px at 100% 0%,rgba(198,255,77,.10),transparent 60%),
+    radial-gradient(700px 420px at 0% 100%,rgba(139,92,246,.22),transparent 62%),
+    #05040A;
+}
+html[data-look="neon"] .sidebar{
+  background:#080611;border-inline-end:2px solid rgba(139,92,246,.45);backdrop-filter:none;
+}
+html[data-look="neon"] .topbar{background:transparent;border-bottom:2px solid rgba(139,92,246,.35);backdrop-filter:none}
+html[data-look="neon"] .brand-txt b{letter-spacing:.24em;font-weight:900}
+html[data-look="neon"] .brand-txt small{color:#C6FF4D;letter-spacing:.12em}
+html[data-look="neon"] .new-chat{
+  border-radius:999px;background:#C6FF4D;color:#08060F;
+  border:2px solid #C6FF4D;box-shadow:4px 4px 0 rgba(139,92,246,.55);font-weight:800;
+}
+html[data-look="neon"] .chat-item{border-radius:999px;border:1.5px solid transparent;font-weight:600}
+html[data-look="neon"] .chat-item.active{
+  background:rgba(139,92,246,.18);border-color:#8B5CF6;color:#fff;
+}
+html[data-look="neon"] .group-label,html[data-look="neon"] .composer-foot,
+html[data-look="neon"] .tool-btn,html[data-look="neon"] .side-foot .plan-pill{
+  text-transform:uppercase;letter-spacing:.12em;font-size:10.5px;font-weight:800;
+}
+html[data-look="neon"] .welcome h1{
+  font-weight:900;letter-spacing:-.04em;text-transform:none;
+  background:linear-gradient(92deg,#fff,#C6FF4D);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+html[data-look="neon"] .sug{
+  background:#0E0B18;border:2px solid rgba(139,92,246,.45);border-radius:20px;box-shadow:5px 5px 0 rgba(139,92,246,.22);
+}
+html[data-look="neon"] .sug:hover{border-color:#C6FF4D;box-shadow:5px 5px 0 rgba(198,255,77,.25)}
+html[data-look="neon"] .bubble{
+  background:#0E0B18;border:2px solid rgba(255,255,255,.16);border-radius:24px;
+}
+html[data-look="neon"] .msg.user .bubble{
+  background:#8B5CF6;border-color:#C6FF4D;color:#fff;border-bottom-right-radius:8px;
+}
+html[data-look="neon"] .msg:not(.user) .bubble{border-bottom-left-radius:8px}
+html[data-look="neon"] .composer{
+  border-radius:999px;background:#0B0912;border:2px solid rgba(139,92,246,.55);box-shadow:0 0 0 4px rgba(139,92,246,.10);
+}
+html[data-look="neon"] .composer:focus-within{border-color:#C6FF4D;box-shadow:0 0 0 4px rgba(198,255,77,.16)}
+html[data-look="neon"] .send-btn{border-radius:16px;background:#C6FF4D;color:#08060F;box-shadow:3px 3px 0 rgba(139,92,246,.5)}
+html[data-look="neon"] .bubble a{
+  color:#C6FF4D;text-decoration:none;background:rgba(198,255,77,.12);
+  padding:1px 6px;border-radius:999px;border:1px solid rgba(198,255,77,.35);
+}
+html[data-look="neon"] .bubble a:hover{background:rgba(198,255,77,.22)}
+html[data-look="neon"] .link-chip{background:rgba(139,92,246,.18);border-color:#8B5CF6}
+html[data-look="neon"] .modal-card{border:2px solid rgba(139,92,246,.5);border-radius:26px}
+
+/* =====================================================================
+   4) SLATE — compact pro tool, graphite, small radius, violet used rarely
+   ===================================================================== */
+html[data-look="slate"]{
+  --accent:#7C5CFF; --accent2:#8E7BFF; --accent3:#5B3CE0;
+  --bg:#0E0F12; --bg2:#14161A;
+  --panel:#171A1F; --panel2:#1D2026;
+  --line:#24272E; --line2:#31353D;
+  --txt:#E7E8EB; --muted:#8B9099;
+  --radius:10px;
+  --shadow:none;
+}
+html[data-look="slate"] body{background:#0E0F12;font-size:14px}
+@media (min-width:761px){html[data-look="slate"] .app{grid-template-columns:264px 1fr}}
+html[data-look="slate"] .sidebar{background:#121317;border-inline-end:1px solid #24272E;backdrop-filter:none;gap:8px;padding:10px 8px}
+html[data-look="slate"] .topbar{background:#0E0F12;border-bottom:1px solid #24272E;backdrop-filter:none;padding:6px 10px}
+html[data-look="slate"] .brand-txt b{letter-spacing:.06em;font-weight:700;font-size:14px}
+html[data-look="slate"] .new-chat{
+  border-radius:8px;background:#1D2026;color:#E7E8EB;border:1px solid #31353D;box-shadow:none;
+  padding:9px;font-size:13px;font-weight:600;
+}
+html[data-look="slate"] .new-chat:hover{border-color:#7C5CFF}
+html[data-look="slate"] .chat-item{border-radius:7px;font-size:13px;padding:7px 8px}
+html[data-look="slate"] .chat-item.active{background:#1D2026;border-color:#31353D;color:#fff;box-shadow:inset 2px 0 0 #7C5CFF}
+html[data-look="slate"] .messages{max-width:880px;gap:12px;padding-top:12px}
+html[data-look="slate"] .welcome h1{font-size:clamp(20px,4vw,26px);font-weight:700;letter-spacing:-.01em}
+html[data-look="slate"] .sug{background:#14161A;border:1px solid #24272E;border-radius:8px;padding:10px 12px}
+html[data-look="slate"] .sug:hover{border-color:#7C5CFF;background:#171A1F}
+html[data-look="slate"] .bubble{
+  background:#14161A;border:1px solid #24272E;border-radius:10px;
+  font-size:13.6px;line-height:1.72;padding:10px 12px;
+}
+html[data-look="slate"] .msg.user .bubble{background:#1D2026;border-color:#31353D;color:#F2F3F5}
+html[data-look="slate"] .composer{
+  border-radius:10px;background:#14161A;border:1px solid #2A2E36;box-shadow:none;
+}
+html[data-look="slate"] .composer:focus-within{border-color:#7C5CFF;box-shadow:0 0 0 2px rgba(124,92,255,.18)}
+html[data-look="slate"] .send-btn{border-radius:8px;background:#7C5CFF;box-shadow:none;width:34px;height:34px}
+html[data-look="slate"] .composer-wrap{background:#0E0F12;padding-top:4px}
+html[data-look="slate"] .bubble a{
+  color:#A99BFF;text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:1px;
+  text-underline-offset:2px;
+}
+html[data-look="slate"] .bubble a:hover{color:#fff;text-decoration-style:solid}
+html[data-look="slate"] .link-chip{background:#1D2026;border-color:#31353D;border-radius:6px}
+html[data-look="slate"] .modal-card{background:#14161A;border-color:#24272E;border-radius:12px}
+html[data-look="slate"] .main::before,html[data-look="slate"] .main::after{display:none}
+html[data-look="slate"] .orb{filter:saturate(.75)}
+
+/* ---------- look switcher (preview only) ---------- */
+.lookbar{
+  position:fixed;inset-inline:0;bottom:calc(86px + env(safe-area-inset-bottom));
+  display:flex;justify-content:center;z-index:9999;pointer-events:none;
+}
+.lookbar .lb{
+  pointer-events:auto;display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:999px;
+  background:rgba(10,10,16,.86);border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 18px 40px rgba(0,0,0,.5);backdrop-filter:blur(14px);
+  font:600 12px/1 var(--ls);color:#EDEBF7;
+}
+.lookbar .lb b{font-size:11px;color:#A79FC7;font-weight:700;margin-inline-end:2px}
+.lookbar .lb button{
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#EDEBF7;
+  border-radius:999px;padding:6px 10px;font:600 11.5px/1 var(--ls);cursor:pointer;
+}
+.lookbar .lb button.on{background:#7C5CFF;border-color:#7C5CFF;color:#fff}
+@media (max-width:520px){.lookbar .lb{gap:4px;padding:6px}.lookbar .lb b{display:none}.lookbar .lb button{padding:6px 8px;font-size:11px}}
+
+/* =====================================================================
+   Sources / links under a reply — redesigned in every look
+   (this is the "شكل الروابط" he disliked: the pills at the end of a reply)
+   ===================================================================== */
+html[data-look="aurora"] .sources{gap:8px;margin-top:10px;flex-direction:column;align-items:flex-start}
+html[data-look="aurora"] .sources a{text-decoration:none!important;
+  display:flex;align-items:center;gap:8px;max-width:100%;padding:7px 12px 7px 9px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.12);color:#DCD3FF;font-size:12.5px;letter-spacing:.01em;
+  box-shadow:0 8px 20px rgba(4,0,24,.35);transition:transform .16s,border-color .16s,color .16s;
+}
+html[data-look="aurora"] .sources a::before{
+  content:"";width:7px;height:7px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 35% 30%,#E7DEFF,#7C5CFF 70%);
+  box-shadow:0 0 10px rgba(167,139,255,.75);
+}
+html[data-look="aurora"] .sources a:hover{transform:translateY(-1px);border-color:rgba(183,155,255,.55);color:#fff}
+
+html[data-look="paper"] .sources{gap:0;margin-top:10px;flex-direction:column;align-items:stretch;counter-reset:src}
+html[data-look="paper"] .sources a{
+  counter-increment:src;display:flex;align-items:baseline;gap:9px;max-width:100%;
+  padding:7px 2px;border-radius:0;background:none;border:0;border-bottom:1px solid #E6E2D9;
+  color:#2A2440;font-size:12.8px;white-space:normal;
+}
+html[data-look="paper"] .sources a::before{
+  content:counter(src);flex:none;min-width:17px;height:17px;border-radius:50%;background:#EFEBFF;color:#4B31C4;
+  font-size:10.5px;font-weight:800;display:grid;place-items:center;align-self:center;
+}
+html[data-look="paper"] .sources a::after{content:"↗";margin-inline-start:auto;color:#9A93AE;font-size:12px}
+html[data-look="paper"] .sources a:hover{color:#4B31C4;background:#FBFAFF}
+
+html[data-look="neon"] .sources{gap:6px;margin-top:10px;flex-direction:row;align-items:center}
+html[data-look="neon"] .sources a{
+  display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 11px;border-radius:8px;
+  background:rgba(198,255,77,.10);border:1.5px solid rgba(198,255,77,.45);color:#D8FF8A;
+  font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+}
+html[data-look="neon"] .sources a::before{content:"//";color:#C6FF4D;font-weight:900;opacity:.9}
+html[data-look="neon"] .sources a:hover{background:rgba(198,255,77,.2);border-color:#C6FF4D;color:#fff}
+
+html[data-look="slate"] .sources{gap:0;margin-top:8px;flex-direction:column;align-items:stretch}
+html[data-look="slate"] .sources a{
+  display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 8px;border-radius:6px;
+  background:#14161A;border:1px solid #24272E;color:#B9B2FF;font-size:12px;white-space:normal;
+  font-variant-numeric:tabular-nums;
+}
+html[data-look="slate"] .sources a::before{content:"↳";color:#5C6270;flex:none}
+html[data-look="slate"] .sources a::after{content:"↗";margin-inline-start:auto;color:#5C6270;font-size:11px}
+html[data-look="slate"] .sources a:hover{border-color:#7C5CFF;color:#fff}
+
+/* link chip under a reply, tuned per look */
+html[data-look="paper"] .link-chip{box-shadow:none;background:#fff;border:1px solid #E4DFD4}
+html[data-look="paper"] .link-chip .lc-dot{background:#EFEBFF;color:#4B31C4}
+html[data-look="paper"] .link-chip .lc-text b{color:#15141B}
+html[data-look="neon"] .link-chip{background:#0E0B18;border:2px solid rgba(139,92,246,.5);border-radius:12px;box-shadow:none}
+html[data-look="slate"] .link-chip{background:#14161A;border:1px solid #24272E;border-radius:8px;box-shadow:none}
+html[data-look="slate"] .link-chip .lc-dot{background:#24272E;color:#B9B2FF}
+
+/* look picker inside Settings > الشكل */
+.look-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.look-pick button{
+  border:1px solid var(--line2);background:var(--panel);color:var(--txt);border-radius:10px;
+  padding:8px 12px;font:600 12.5px/1 var(--ls);cursor:pointer;
+}
+.look-pick button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent)}
+
+/* contrast for the small tools inside a user bubble (edit/copy) */
+html[data-look="paper"] .msg.user .bubble .tool-btn{background:rgba(255,255,255,.22);color:#fff}
+html[data-look="neon"] .msg.user .bubble .tool-btn{background:rgba(0,0,0,.28);color:#fff}
+html[data-look="aurora"] .msg.user .bubble .tool-btn{background:rgba(0,0,0,.18);color:#fff}
+html[data-look="slate"] .msg.user .bubble .tool-btn{background:#24272E;color:#DCDDE2}
+
+/* the sources block sits inside .bubble: keep it from inheriting prose link styling */
+.bubble .sources a{text-decoration:none;border-bottom:0}
+html[data-look="paper"] .bubble .sources a{border-bottom:1px solid #E6E2D9}
+
+/* final: the sources list is a list, never prose links (all looks) */
+.bubble .sources a,html[data-look] .bubble .sources a{text-decoration:none!important;border-bottom:0}
+html[data-look="paper"] .bubble .sources a{border-bottom:1px solid #E6E2D9!important}
+
+/* tool buttons (sidebar tools row + per-message tools) stay compact in every look,
+   including the desktop shell where the base rules let them stretch */
+.tool-row .tool-btn,.msg-tools .tool-btn{
+  display:inline-flex;align-items:center;gap:6px;width:auto;max-width:100%;
+  background:none;border:0;box-shadow:none;color:var(--muted);
+  font:500 12.5px/1.2 var(--ls);padding:6px 8px;border-radius:8px;text-align:start;
+}
+.tool-row .tool-btn{width:100%;justify-content:flex-start}
+.tool-row .tool-btn:hover,.msg-tools .tool-btn:hover{background:var(--panel2);color:var(--txt)}
+.msg-tools{display:flex;flex-wrap:wrap;gap:4px}
+.shell-desktop .tool-row .tool-btn,.shell-desktop .msg-tools .tool-btn{
+  width:auto;font-size:12.5px;padding:6px 8px;background:none;border:0;
+}
+.shell-desktop .tool-row .tool-btn{width:100%}
+
+/* ---------- tools sheet + icon buttons ---------- */
+.un-tool{
+  display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;
+  background:var(--panel);border:1px solid var(--line2);border-radius:12px;cursor:pointer;
+  color:var(--txt);font:600 12.5px/1.35 var(--ls);text-align:start;transition:transform .15s,border-color .15s,background .15s;
+}
+.un-tool:hover{transform:translateY(-1px);border-color:var(--accent);background:var(--panel2)}
+.un-tool-i{font-size:18px;line-height:1}
+.un-tool-t{opacity:.92}
+.msg-tools .tool-btn.icon-tool{
+  width:30px;height:30px;padding:0;display:inline-grid;place-items:center;
+  font-size:14px;line-height:1;border-radius:9px;color:var(--muted);
+}
+.msg-tools .tool-btn.icon-tool:hover{color:var(--txt);background:var(--panel2)}
+
+/* ---------- a new waiting indicator, one per look ---------- */
+html[data-look="aurora"] .wait{display:inline-flex;align-items:center;gap:4px;height:16px}
+html[data-look="aurora"] .wait i{
+  width:8px;height:8px;border-radius:50%;
+  background:linear-gradient(180deg,#C9B6FF,#7C5CFF);
+  box-shadow:0 0 12px rgba(167,139,255,.85);
+  animation:unAurora 1.25s ease-in-out infinite;
+}
+html[data-look="aurora"] .wait i:nth-child(2){animation-delay:.16s}
+html[data-look="aurora"] .wait i:nth-child(3){animation-delay:.32s}
+@keyframes unAurora{0%,100%{transform:translateY(0) scale(.82);opacity:.5}45%{transform:translateY(-5px) scale(1.12);opacity:1}}
+
+html[data-look="neon"] .wait{
+  display:inline-block;position:relative;width:52px;height:8px;border-radius:3px;
+  background:rgba(198,255,77,.14);border:1px solid rgba(198,255,77,.35);overflow:hidden;
+}
+html[data-look="neon"] .wait i{display:none}
+html[data-look="neon"] .wait::after{
+  content:"";position:absolute;top:0;bottom:0;width:45%;
+  background:linear-gradient(90deg,transparent,#C6FF4D,transparent);
+  animation:unScan 1.05s linear infinite;
+}
+@keyframes unScan{from{left:-45%}to{left:100%}}
+
+html[data-look="slate"] .wait{display:inline-flex;align-items:center;gap:3px;height:12px}
+html[data-look="slate"] .wait i{
+  width:4px;height:4px;border-radius:1px;background:var(--muted);
+  animation:unSlate 1s steps(2,end) infinite;
+}
+html[data-look="slate"] .wait i:nth-child(2){animation-delay:.2s}
+html[data-look="slate"] .wait i:nth-child(3){animation-delay:.4s}
+@keyframes unSlate{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+
+/* ---------- small polish across the three looks ---------- */
+.bubble{transition:box-shadow .2s,border-color .2s}
+.icon-btn,.send-btn,.new-chat,.sug{transition:transform .14s,background .16s,border-color .16s,box-shadow .16s,color .16s}
+.icon-btn:active,.send-btn:active{transform:scale(.96)}
+*:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.chat-scroll{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.chat-scroll::-webkit-scrollbar{width:8px}
+.chat-scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:99px}
