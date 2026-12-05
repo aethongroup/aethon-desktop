@@ -89,7 +89,10 @@ jobs:
           JSEOF
           ASAR=work/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
-          echo "READBACK windows app=$(node -p "require('./rb/package.json').version") web=$(grep -oE "const C = ["']v[0-9]*["']" rb/www/sw.js | head -1) datum_files=$(grep -rl DATUM rb/www | wc -l)"
+          APPV=$(node -p "require('./rb/package.json').version")
+          WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
+          DAT=$(grep -rl DATUM rb/www | wc -l)
+          echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
           grep -qE "const C = ["']v$WEB["']" rb/www/sw.js
           grep -rq DATUM rb/www
           (cd work/dist && sha256sum *.exe) | tee LUCID-Windows-1.9.4.sha256
