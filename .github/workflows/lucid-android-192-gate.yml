@@ -1,0 +1,80 @@
+name: LUCID Android 1.9.2 gate (DATUM web payload)
+on:
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-lucid-android-192
+      - name: Identity, packaged payload and rename guard
+        run: |
+          set -e
+          cp lucid192/LUCID-Android-1.9.2.apk LUCID-Android.apk
+          echo '8e116a3623e52c17ad20ec451696c51751d9d30d881166adb3c7c0cb2ca50a8a  LUCID-Android.apk' | sha256sum -c -
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging LUCID-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
+          grep -q "versionCode='23' versionName='1.9.2'" /tmp/badging.txt
+          $BT/aapt dump badging LUCID-Android.apk | grep -q "application-label:'LUCID'"
+          $BT/apksigner verify --print-certs LUCID-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
+          unzip -o -q LUCID-Android.apk 'assets/*' -d payload
+          python3 lucid192/check.py payload/assets/public
+          node lucid192/renameguard.mjs payload/assets/public
+          echo "packaged payload clean: no uppercase AETHON, install name DATUM, rename guard passed"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, launch and drive the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r LUCID-Android.apk
+            V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.9.2"
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 20
+            python3 lucid192/ui.py tap 'Got it' || true
+            sleep 1
+            adb exec-out screencap -p > ev/1-launch.png
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+            python3 lucid192/ui.py found 'محادثة جديدة' || python3 lucid192/ui.py found 'LUCID' contains
+            adb shell pidof com.aethon.lucid
+            echo "app rendered with the network on"
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            adb shell am force-stop com.aethon.lucid
+            sleep 2
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 15
+            python3 lucid192/ui.py tap 'Got it' || true
+            sleep 1
+            adb exec-out screencap -p > ev/2-offline.png
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
+            python3 lucid192/ui.py found 'محادثة جديدة' || python3 lucid192/ui.py found 'LUCID' contains
+            adb shell pidof com.aethon.lucid
+            echo "app rendered with the network off"
+            adb logcat -d > ev/logcat.txt || true
+            if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION in logcat'; grep -A20 'FATAL EXCEPTION' ev/logcat.txt | head -40; exit 1; fi
+            echo "no fatal exception"
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan lucid-android-192-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'LUCID Android 1.9.2 gate evidence'
+          git push -f origin lucid-android-192-evidence
