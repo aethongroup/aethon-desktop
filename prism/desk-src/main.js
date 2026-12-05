@@ -130,7 +130,10 @@ async function updateCheck() {
     }
     return { available: false, current: app.getVersion(), latest: j.version };
   } catch (e) {
-    return { available: false, offline: true, error: String(e && e.message) };
+    const msg = String(e && e.message);
+    // A 404 means this OS has no published build on the newest release, not that the network failed.
+    if (/http 404/.test(msg)) return { available: false, current: app.getVersion(), noRelease: true };
+    return { available: false, offline: true, error: msg };
   }
 }
 
