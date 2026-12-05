@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+android {
+def ksPass = new File('/home/sandbox/.sx-ks-pass').text.trim()
+    namespace 'com.aethon.omniverse'
+    compileSdk 34
+    defaultConfig {
+        buildConfigField "boolean", "GATE_DEBUG", (project.findProperty("GATE") ?: "false").toString()
+        applicationId 'com.aethon.omniverse'
+        minSdk 23
+        targetSdk 34
+        versionCode 47
+        versionName '5.15.1'
+    }
+    signingConfigs {
+        release {
+            storeFile file('/home/sandbox/sentrix-release.jks')
+            storePassword ksPass
+            keyAlias 'sentrix'
+            keyPassword ksPass
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
