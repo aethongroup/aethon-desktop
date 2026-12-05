@@ -307,6 +307,7 @@ jobs:
             adb install eo1122/EON-Android-1.12.2.apk
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 14
+            adb exec-out screencap -p > ev/07-clean-first-launch.png
             python3 ui1.py | tee ev/firstopen-clean.log
             adb shell am force-stop com.aethon.eon
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
