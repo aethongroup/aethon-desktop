@@ -73,7 +73,9 @@
       "target": [
         "AppImage"
       ],
-      "category": "Utility"
+      "category": "Utility",
+      "maintainer": "AETHON Technology Group <aethontechgroup@gmail.com>"
     }
-  }
+  },
+  "homepage": "https://github.com/aethongroup/aethon-desktop"
 }
