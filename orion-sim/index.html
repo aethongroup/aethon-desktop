@@ -338,6 +338,22 @@ html.light .bub{background:rgba(10,20,50,.07)}html.light .lm.u .bub{background:v
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .clock,#tclk{white-space:nowrap}
 #tbar .r{gap:0}
+/* ===== 0.3 setup ===== */
+.stepn{font-size:.85em;color:var(--ac2);margin:-4px 0 8px;font-weight:600}
+.lic{max-height:210px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:rgba(0,0,0,.2);font-size:.88em;line-height:1.55}.lic h4{margin:0 0 6px}.lic p{margin:0 0 8px;color:var(--tx2)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:.92em}.chk input{width:20px;height:20px;accent-color:var(--ac);flex:none;margin:0}
+.nets{display:flex;flex-direction:column;gap:6px}
+.net{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px;text-align:start;min-height:52px}
+.net.sel,.net.on{border-color:var(--ac);background:rgba(124,140,255,.12)}
+.net .nn{flex:1;display:flex;flex-direction:column}.net .nn small{color:var(--tx2)}.nst{color:var(--ok);font-size:.8em}
+.bars{display:flex;gap:2px;align-items:flex-end;height:16px}.bars i{width:4px;background:var(--tx2);opacity:.35;border-radius:1px}.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:11px}.bars i:nth-child(3){height:16px}
+.bars.b1 i:nth-child(1),.bars.b2 i:nth-child(-n+2),.bars.b3 i{opacity:1;background:var(--ac)}
+.ints{display:flex;gap:8px;flex-wrap:wrap}.int{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:18px;padding:8px 14px}.int.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.lucrow{display:flex;gap:14px;align-items:center;margin-bottom:8px}.lucrow img{width:54px;height:54px;border-radius:14px}
+.lucb{margin:8px 0;padding-inline-start:20px;color:var(--tx2);font-size:.92em;line-height:1.5}
+.greet{font-size:1.25em;font-weight:600;text-align:center;margin-bottom:2px;position:relative}
+.qs{display:flex;gap:8px;margin-top:14px;position:relative}.qb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:68px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);color:var(--tx)}.qb span{height:18px;display:flex;align-items:center}.qb small{font-size:.7em;color:var(--tx2);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.istep i{width:17px;height:17px;font-size:9px}.iside .steps{gap:3px}.iside{padding:10px 8px}.lic{max-height:170px}}
 </style>
 </head>
 <body>
@@ -353,7 +369,7 @@ html.light .bub{background:rgba(10,20,50,.07)}html.light .lm.u .bub{background:v
 <script>
 
 'use strict';
-const VER='0.2.1', BUILD='orion-web-v2.1';
+const VER='0.3.0', BUILD='orion-web-v3';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -556,20 +572,22 @@ async function installer(fresh){
  if(fresh||!inst)inst=newInst();show('installer');
  if(inst.size===0){inst.size=32}
  inst.real=await diskInfo();renderInst()}
-const STEPS=['ins_welcome','ins_disk','ins_user','ins_review','ins_install','ins_done'];
+const STEPS=['ins_welcome','ins_license','ins_network','ins_disk','ins_user','ins_personal','ins_lucid','ins_review','ins_install','ins_done'];
+const SK=i=>STEPS[i].slice(4);
 const DISKS=()=>[{id:0,name:t('d_disk1'),total:64},{id:1,name:t('d_disk2'),total:Math.max(8,Math.round((inst.real.q||0)/1073741824))||16}];
 function renderInst(){
  const el=$('#installer');const st=inst.step;
  const side='<div class="iside"><div class="brand"><div style="width:34px;height:34px">'+LOGO+'</div><b>ORION</b></div><div class="steps">'+STEPS.map((k,i)=>'<div class="istep '+(i===st?'on':i<st?'done':'')+'"><i>'+(i<st?'✓':i+1)+'</i><span>'+esc(t(k))+'</span></div>').join('')+'</div></div>';
  el.innerHTML='<div class="wall w0" style="position:absolute"></div><div class="inst"><div class="icard glass">'+side+'<div class="imain"><div class="ibody" id="ib"></div><div class="ifoot" id="if"></div></div></div></div>';
  el.firstChild.replaceWith(wallEl(S.settings.wall||0));
- const ib=$('#ib'),ft=$('#if');const bk=st>0&&st<4,canc=st<5;
+ const ib=$('#ib'),ft=$('#if');const K=SK(st);const bk=st>0&&K!=='install'&&K!=='done',canc=K!=='done';
  const foot=(nextLab,nextOk=true)=>{ft.innerHTML='<button class="btn" id="bBack" '+(bk?'':'style="visibility:hidden"')+'>'+esc(t('back'))+'</button><span class="sp"></span>'+(canc?'<button class="btn" id="bCancel">'+esc(t('cancel'))+'</button>':'')+'<button class="btn pri" id="bNext" '+(nextOk?'':'disabled')+'>'+esc(nextLab)+'</button>';
   $('#bBack').onclick=()=>{inst.step--;renderInst()};const c=$('#bCancel');if(c)c.onclick=cancelInst;$('#bNext').onclick=nextInst};
- if(st===0){
+ if(K==='welcome'){
   ib.innerHTML='<h2>'+esc(t('w_title'))+'</h2><p class="sub">'+esc(t('w_sub'))+'</p>'+['en','ar'].map(l=>'<button class="opt '+(inst.lang===l?'on':'')+'" data-l="'+l+'"><span class="rd"></span><span style="font-size:1.1em">'+esc(L[l].lang_name)+'</span></button>').join('');
   ib.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{S.lang=inst.lang=b.dataset.l;save();applyLang();renderInst()});foot(t('next'))}
- else if(st===1){
+ else if(instExtra(K,ib,foot)){}
+ else if(K==='disk'){
   const ds=DISKS(),d=ds[inst.disk];if(inst.size>d.total)inst.size=Math.max(8,d.total);
   ib.innerHTML='<h2>'+esc(t('d_title'))+'</h2><p class="sub">'+esc(t('d_sub'))+'</p>'+ds.map(x=>'<button class="opt '+(inst.disk===x.id?'on':'')+'" data-d="'+x.id+'"><span class="rd"></span><span>'+esc(x.name)+'<small>'+x.total+' GB</small></span></button>').join('')+
   '<div style="margin-top:14px">'+['erase','keep'].map(m=>'<button class="opt '+(inst.mode===m?'on':'')+'" data-m="'+m+'"><span class="rd"></span><span>'+esc(t(m==='erase'?'d_erase':'d_keep'))+'<small>'+esc(t(m==='erase'?'d_erase_s':'d_keep_s'))+'</small></span></button>').join('')+'</div>'+
@@ -577,7 +595,7 @@ function renderInst(){
   const bar=()=>{const p=Math.round(inst.size/d.total*100);$('#pbar').innerHTML='<i style="width:'+p+'%;background:var(--ac)">'+esc(t('d_sys'))+'</i><i style="width:'+(100-p)+'%;background:rgba(255,255,255,.12)">'+(p<100?esc(inst.mode==='keep'?t('d_data'):t('d_free')):'')+'</i>'};bar();
   $('#sz').oninput=e=>{inst.size=+e.target.value;$('#szv').textContent=inst.size+' GB';bar()};
   ib.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{inst.disk=+b.dataset.d;renderInst()});ib.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{inst.mode=b.dataset.m;renderInst()});foot(t('next'))}
- else if(st===2){
+ else if(K==='user'){
   ib.innerHTML='<h2>'+esc(t('u_title'))+'</h2><p class="sub">'+esc(t('u_sub'))+'</p>'+
   '<label class="lbl">'+esc(t('u_name'))+'</label><input class="inp" id="un" autocomplete="off" value="'+esc(inst.name)+'"><div class="err" id="e1">'+esc(inst.err.name||'')+'</div>'+
   '<label class="lbl">'+esc(t('u_uname'))+'</label><input class="inp" id="uu" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr" value="'+esc(inst.uname)+'"><div class="err" id="e2">'+esc(inst.err.uname||'')+'</div>'+
@@ -587,12 +605,12 @@ function renderInst(){
   $('#un').oninput=e=>{inst.name=e.target.value;if(!inst.unameEdited){inst.uname=e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'').replace(/^[^a-z]+/,'').slice(0,24);$('#uu').value=inst.uname}};
   $('#uu').oninput=e=>{inst.unameEdited=true;inst.uname=e.target.value};$('#uh').oninput=e=>inst.host=e.target.value;$('#up').oninput=e=>inst.pass=e.target.value;$('#up2').oninput=e=>inst.pass2=e.target.value;
   foot(t('next'))}
- else if(st===3){
+ else if(K==='review'){
   const d=DISKS()[inst.disk];
   ib.innerHTML='<h2>'+esc(t('r_title'))+'</h2><p class="sub">'+esc(t('r_sub'))+'</p>'+[[t('r_lang'),L[inst.lang].lang_name],[t('r_disk'),d.name+' · '+inst.size+' GB'],[t('r_mode'),t(inst.mode==='erase'?'d_erase':'d_keep')],[t('r_user'),inst.name+' ('+inst.uname+')'],[t('r_host'),inst.host],[t('r_pass'),inst.pass?t('r_pass_y'):t('r_pass_n')]].map(r=>'<div class="sumrow"><span>'+esc(r[0])+'</span><span dir="auto">'+esc(r[1])+'</span></div>').join('');
   foot(t('install'))}
- else if(st===4){
-  ib.innerHTML='<h2>'+esc(t('i_title'))+'</h2><p class="sub">'+esc(t('i_sub'))+'</p><div class="bigbar"><i id="ip"></i></div><div style="display:flex;justify-content:space-between;font-size:.85em;color:var(--tx2);margin-top:6px"><span id="ipt">0%</span><span id="ips"></span></div><div class="logline" id="ilog"></div><ul class="istate" id="isl">'+[1,2,3,4,5,6,7,8].map(i=>'<li id="is'+i+'"><span class="mk"></span>'+esc(t('s'+i))+'</li>').join('')+'</ul>';
+ else if(K==='install'){
+  ib.innerHTML='<h2>'+esc(t('i_title'))+'</h2><p class="sub">'+esc(t('i_sub'))+'</p><div class="stepn" id="istepn"></div><div class="bigbar"><i id="ip"></i></div><div style="display:flex;justify-content:space-between;font-size:.85em;color:var(--tx2);margin-top:6px"><span id="ipt">0%</span><span id="ips"></span></div><div class="logline" id="ilog"></div><ul class="istate" id="isl">'+[1,2,3,4,5,6,7,8].map(i=>'<li id="is'+i+'"><span class="mk"></span>'+esc(t('s'+i))+'</li>').join('')+'</ul>';
   ft.innerHTML='<button class="btn" id="bBack" disabled style="visibility:hidden">'+esc(t('back'))+'</button><span class="sp"></span><button class="btn" id="bCancel">'+esc(t('cancel'))+'</button>';$('#bCancel').onclick=cancelInst;
   runInstall()}
  else{
@@ -600,10 +618,11 @@ function renderInst(){
   ft.innerHTML='<span class="sp"></span><button class="btn pri" id="bNext">'+esc(t('f_rs'))+'</button>';$('#bNext').onclick=()=>{inst=null;boot()}}
 }
 function nextInst(){
- if(inst.step===2){const e={};const n=inst.name.trim();if(!n)e.name=t('u_e_name');if(!/^[a-z][a-z0-9_-]{1,23}$/.test(inst.uname))e.uname=t('u_e_uname');if(!/^[A-Za-z0-9-]{2,24}$/.test(inst.host))e.host=t('u_e_host');if(inst.pass!==inst.pass2)e.pass=t('u_e_pass');inst.err=e;if(Object.keys(e).length){renderInst();return}inst.name=n}
+ if(SK(inst.step)==='license'&&!inst.lic){return}
+ if(SK(inst.step)==='user'){const e={};const n=inst.name.trim();if(!n)e.name=t('u_e_name');if(!/^[a-z][a-z0-9_-]{1,23}$/.test(inst.uname))e.uname=t('u_e_uname');if(!/^[A-Za-z0-9-]{2,24}$/.test(inst.host))e.host=t('u_e_host');if(inst.pass!==inst.pass2)e.pass=t('u_e_pass');inst.err=e;if(Object.keys(e).length){renderInst();return}inst.name=n}
  inst.step++;renderInst()}
 async function cancelInst(){
- const running=inst.step===4&&inst.running;
+ const running=SK(inst.step)==='install'&&inst.running;
  const ok=await modal({title:t('q_title'),body:running?t('q_body2'):t('q_body'),ok:t('q_yes'),cancel:t('q_no'),danger:true});if(!ok)return;
  if(running){inst.cancelled=true;await sleep(D(150));inst.running=false}
  const l=inst.lang;inst=newInst();inst.lang=l;inst.real=await diskInfo();renderInst();toast(t('cancelled'))}
@@ -612,7 +631,7 @@ async function runInstall(){
  inst.running=true;inst.cancelled=false;const myI=inst;
  const root=dir();const log=[];const setLog=s=>{const e=$('#ilog');if(e)e.textContent=s;log.push(new Date().toISOString().slice(11,19)+' '+s)};
  const pr=(f,sub)=>{if(myI.cancelled||inst!==myI)return;const p=Math.round(f*100);const a=$('#ip'),b=$('#ipt'),c=$('#ips');if(a){a.style.width=p+'%';b.textContent=p+'%';c.textContent=sub||''}};
- const mark=(i,s)=>{const e=$('#is'+i);if(e){e.className=s;const m=$('.mk',e);m.textContent=s==='done'?'✓':''}};
+ const mark=(i,s)=>{if(s==='on'){const n=$('#istepn');if(n)n.textContent=t('step_of').replace('{n}',[1,1,1,2,3,4,5,5][i-1]).replace('{m}',5)+' · '+t('s'+i)}const e=$('#is'+i);if(e){e.className=s;const m=$('.mk',e);m.textContent=s==='done'?'✓':''}};
  const alive=()=>!myI.cancelled&&inst===myI;
  const u={name:inst.uname,full:inst.name,pass:inst.pass};const ops=baseOps(u,inst.host);
  const dsk=DISKS()[inst.disk];
@@ -636,8 +655,8 @@ async function runInstall(){
  const ph=await hashPw(u.pass);if(!alive())return;
  setLog('installation complete');writeFile('/var/log/install.log',log.join('\n')+'\n',root);
  await sleep(D(500));if(!alive())return;
- S.fs=root;S.installed=true;S.installedAt=Date.now();S.user={name:u.name,full:u.full,ph};S.disk={name:dsk.name,total:dsk.total,size:inst.size,mode:inst.mode,host:inst.host};S.boots=0;S.lang=inst.lang;
- save(true);inst.running=false;inst.step=5;renderInst()}
+ S.fs=root;S.installed=true;S.installedAt=Date.now();S.user={name:u.name,full:u.full,ph};S.disk={name:dsk.name,total:dsk.total,size:inst.size,mode:inst.mode,host:inst.host};S.boots=0;S.lang=inst.lang;S.interests=inst.interests||[];S.net=inst.net||null;S.settings.suggest=inst.suggest!==false;S.settings.speak=!!inst.speak;S.settings.look=inst.look||S.settings.look;
+ save(true);inst.running=false;inst.step=STEPS.length-1;renderInst()}
 /* ---------- login / power ---------- */
 let loggedIn=false;
 function login(){
@@ -1090,7 +1109,7 @@ function openShelf(){if($('#shelf'))return;if(SF.mode!=='pill')surfMode('pill');
  const tile=e=>'<button class="lapp" data-e="'+esc(e.id)+'">'+entIcon(e).replace('class="eic','class="eic lg')+'<span dir="auto">'+esc(e.title)+'</span></button>';
  const ents=allEntities();
  s.innerHTML='<div class="grabber" id="sgrab"></div><div class="sbox">'+(run?'<div class="gl">'+esc(tr('Running','قيد التشغيل'))+'</div><div class="hrow">'+run+'</div>':'')+(rec.length?'<div class="gl">'+esc(tr('Recent things','أشياء حديثة'))+'</div><div class="lgrid2">'+rec.map(tile).join('')+'</div>':'')+
-  '<div class="gl">'+esc(tr('Company','الشركة'))+'</div><div class="lgrid2">'+ents.filter(e=>e.kind==='product').map(tile).join('')+'</div><div class="gl">'+esc(tr('Apps','التطبيقات'))+'</div><div class="lgrid2">'+ents.filter(e=>e.kind==='app').map(tile).join('')+'</div><div class="gl">'+esc(tr('System','النظام'))+'</div><div class="hrow"><button class="btn sm" data-p="lock">'+esc(t('lock'))+'</button><button class="btn sm" data-p="rs">'+esc(t('restart'))+'</button><button class="btn sm" data-p="off">'+esc(t('shutdown'))+'</button></div></div>';
+  forYou(tile)+'<div class="gl">'+esc(tr('Company','الشركة'))+'</div><div class="lgrid2">'+ents.filter(e=>e.kind==='product').map(tile).join('')+'</div><div class="gl">'+esc(tr('Apps','التطبيقات'))+'</div><div class="lgrid2">'+ents.filter(e=>e.kind==='app').map(tile).join('')+'</div><div class="gl">'+esc(tr('System','النظام'))+'</div><div class="hrow"><button class="btn sm" data-p="lock">'+esc(t('lock'))+'</button><button class="btn sm" data-p="rs">'+esc(t('restart'))+'</button><button class="btn sm" data-p="off">'+esc(t('shutdown'))+'</button></div></div>';
  s.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const w=WINS.find(x=>String(x.id)===b.dataset.w);closeShelf();if(w){if(w.min)restore(w);else focus(w)}});
  s.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=entById(b.dataset.e);closeShelf();if(e)openEntity(e)});
  s.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=b.dataset.p;closeShelf();if(p==='lock')login();else if(p==='rs')reboot();else powerOff()});
@@ -1254,6 +1273,66 @@ const _desktop0=desktop;
 desktop=function(){_desktop0();buildBar();SF.lmsgs=[];SF.mode='pill';if(!IS_EXE)setTimeout(()=>{checkUpdate(false)},2500);const u=sessionStorage.getItem('orion.updated');if(u){sessionStorage.removeItem('orion.updated');toast(tr('Updated to ORION '+u,'تم التحديث إلى ORION '+u))}window.addEventListener('resize',()=>{const s=$('#surf');if(s){const g=geom(SF.mode);s.style.width=g.w+'px';s.style.height=g.h+'px'}})};
 
 const _applyTheme0=applyTheme;applyTheme=function(){_applyTheme0();document.documentElement.dataset.look=(S&&S.settings&&S.settings.look)||'orion'};
+
+/* ===== ORION 0.3: setup flow, greeting lock screen ===== */
+Object.assign(L.en,{skip:'Skip',ins_license:'License',ins_network:'Network',ins_personal:'Make it yours',ins_lucid:'LUCID',step_of:'Step {n} of {m}',
+ lic_title:'License agreement',lic_sub:'Read this before you continue.',lic_accept:'I accept the terms',
+ net_title:'Connect to a network',net_sub:'ORION lists sample networks. This step is a simulation: it does not change your real device Wi-Fi.',net_skip:'You can skip this step.',net_connect:'Connect',net_ok:'Connected (simulated)',net_pass:'Network password (not stored)',net_sec:'Secured',net_open:'Open',
+ per_title:'Make it yours',per_sub:'Pick a look and what you use ORION for. This changes the shelf and the theme right now.',per_look:'Look',per_int:'Interests (optional)',
+ luc_title:'Meet LUCID',luc_sub:'Your assistant inside ORION. Here is exactly what it is.',
+ luc_b1:'It reads the window in front of you and answers from it.',luc_b2:'It is a rule engine that matches patterns. It is not a language model and says so when it does not understand.',luc_b3:'Before it does anything beyond answering, it asks you with a card: Deny or Allow.',luc_b4:'The microphone uses your browser speech service, which needs the internet. Typing always works.',
+ luc_sug:'Let LUCID offer suggestions (it never acts without asking)',luc_spk:'Speak replies aloud',
+ gr_m:'Good morning',gr_a:'Good afternoon',gr_e:'Good evening',qs_net:'Network',qs_off:'Not connected',qs_theme:'Theme',foryou:'For you'});
+Object.assign(L.ar,{skip:'تخطي',ins_license:'الترخيص',ins_network:'الشبكة',ins_personal:'خصّصه',ins_lucid:'LUCID',step_of:'الخطوة {n} من {m}',
+ lic_title:'اتفاقية الترخيص',lic_sub:'اقرأ هذا قبل أن تتابع.',lic_accept:'أوافق على الشروط',
+ net_title:'الاتصال بشبكة',net_sub:'يعرض ORION شبكات تجريبية. هذه الخطوة محاكاة: لا تغيّر شبكة الواي فاي الحقيقية في جهازك.',net_skip:'يمكنك تخطي هذه الخطوة.',net_connect:'اتصال',net_ok:'متصل (محاكاة)',net_pass:'كلمة مرور الشبكة (لا تُحفظ)',net_sec:'مؤمّنة',net_open:'مفتوحة',
+ per_title:'خصّصه لك',per_sub:'اختر مظهرًا وما تستخدم ORION من أجله. هذا يغيّر الرف والسمة الآن.',per_look:'المظهر',per_int:'الاهتمامات (اختياري)',
+ luc_title:'تعرّف على LUCID',luc_sub:'مساعدك داخل ORION. هذا ما هو عليه بالضبط.',
+ luc_b1:'يقرأ النافذة التي أمامك ويجيب منها.',luc_b2:'هو محرك قواعد يطابق الأنماط. ليس نموذجًا لغويًا ويقول ذلك عندما لا يفهم.',luc_b3:'قبل أي شيء غير الإجابة يسألك ببطاقة: رفض أو سماح.',luc_b4:'الميكروفون يستخدم خدمة الكلام في متصفحك وتحتاج إنترنت. الكتابة تعمل دائمًا.',
+ luc_sug:'اسمح لـ LUCID بتقديم اقتراحات (لا يتصرف أبدًا دون سؤالك)',luc_spk:'انطق الردود بصوت عالٍ',
+ gr_m:'صباح الخير',gr_a:'طاب يومك',gr_e:'مساء الخير',qs_net:'الشبكة',qs_off:'غير متصل',qs_theme:'السمة',foryou:'لك'});
+const LICENSE=()=>tr(
+ ['ORION simulator licence, version 1','1. ORION is a simulated operating system made by DATUM Technology Group. It runs inside your browser or the Windows app. It is not a real kernel and cannot run Linux or Windows programs.','2. Everything you create (files, notes, settings) is stored only on this device, in this browser or app profile. DATUM does not receive it.','3. ORION contacts the internet only when you open a company app, check for updates, or use a browser speech service. It does not track you.','4. The software is provided as it is, without warranty. The Windows app is not code-signed, so Windows may warn you before it runs.','5. You can erase everything at any time from Settings, Reset ORION.'],
+ ['ترخيص محاكي ORION، الإصدار 1','1. ORION نظام تشغيل محاكى من صنع DATUM Technology Group. يعمل داخل متصفحك أو تطبيق ويندوز. ليس نواة حقيقية ولا يشغّل برامج لينكس أو ويندوز.','2. كل ما تنشئه (ملفات وملاحظات وإعدادات) يُخزَّن على هذا الجهاز فقط داخل ملف المتصفح أو التطبيق. لا تصل إلى DATUM.','3. يتصل ORION بالإنترنت فقط عندما تفتح تطبيقًا للشركة أو تتحقق من التحديثات أو تستخدم خدمة كلام المتصفح. لا يتتبعك.','4. البرنامج مقدَّم كما هو دون ضمان. تطبيق ويندوز غير موقّع رقميًا، لذلك قد تحذّرك ويندوز قبل تشغيله.','5. يمكنك مسح كل شيء في أي وقت من الإعدادات، إعادة ضبط ORION.']);
+const NETS=[['ORION-Home',3,true],['Cafe Guest',2,false],['Office 5G',3,true],['Neighbour-77',1,true]];
+const INTERESTS=[['write','Writing','الكتابة',['notes','edit']],['files','Files','الملفات',['files']],['code','Terminal and code','الطرفية والبرمجة',['term','edit']],['numbers','Numbers and system','الأرقام والنظام',['calc','mon']],['company','Company apps','تطبيقات الشركة',['prod:lucid','prod:forge']]];
+function forYou(tile){const ids=[];for(const k of (S.interests||[])){const x=INTERESTS.find(i=>i[0]===k);if(x)for(const a of x[3])if(!ids.includes(a))ids.push(a)}if(!ids.length)return '';
+ const ents=allEntities();const es=ids.map(a=>a.startsWith('prod:')?ents.find(e=>e.id===a):ents.find(e=>e.id==='app:'+a)).filter(Boolean);
+ return '<div class="gl">'+esc(t('foryou'))+'</div><div class="lgrid2">'+es.map(tile).join('')+'</div>'}
+function instExtra(K,ib,foot){
+ if(K==='license'){
+  ib.innerHTML='<h2>'+esc(t('lic_title'))+'</h2><p class="sub">'+esc(t('lic_sub'))+'</p><div class="lic" tabindex="0" dir="auto">'+LICENSE().map((x,i)=>i?'<p>'+esc(x)+'</p>':'<h4>'+esc(x)+'</h4>').join('')+'</div><label class="chk"><input type="checkbox" id="lacc" '+(inst.lic?'checked':'')+'><span>'+esc(t('lic_accept'))+'</span></label>';
+  foot(t('next'),!!inst.lic);$('#lacc').onchange=e=>{inst.lic=e.target.checked;$('#bNext').disabled=!inst.lic};return true}
+ if(K==='network'){
+  ib.innerHTML='<h2>'+esc(t('net_title'))+'</h2><p class="sub">'+esc(t('net_sub'))+'</p><div class="nets">'+NETS.map((n,i)=>'<button class="net '+(inst.net&&inst.net.ssid===n[0]?'on':'')+(inst.netSel===i?' sel':'')+'" data-n="'+i+'"><span class="bars b'+n[1]+'"><i></i><i></i><i></i></span><span class="nn" dir="ltr">'+esc(n[0])+'<small>'+esc(t(n[2]?'net_sec':'net_open'))+'</small></span><span class="nst">'+(inst.net&&inst.net.ssid===n[0]?esc(t('net_ok')):'')+'</span></button>').join('')+'</div><div id="npw"></div><p class="sub" style="margin-top:10px">'+esc(t('net_skip'))+'</p>';
+  ib.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const i=+b.dataset.n,n=NETS[i];inst.netSel=i;
+   const conn=()=>{inst.net={ssid:n[0],simulated:true};renderInst()};
+   if(!n[2]){conn();return}
+   ib.querySelectorAll('.net').forEach((x,j)=>x.classList.toggle('sel',j===i));
+   $('#npw').innerHTML='<label class="lbl">'+esc(t('net_pass'))+'</label><div style="display:flex;gap:8px"><input class="inp" id="npi" type="password" autocomplete="off"><button class="btn pri" id="npc">'+esc(t('net_connect'))+'</button></div>';
+   $('#npc').onclick=()=>{const b2=$('#npc');b2.disabled=true;b2.textContent='…';setTimeout(conn,FAST?50:900)};setTimeout(()=>{const e=$('#npi');e&&e.focus()},30)});
+  foot(inst.net?t('next'):t('skip'));return true}
+ if(K==='personal'){
+  ib.innerHTML='<h2>'+esc(t('per_title'))+'</h2><p class="sub">'+esc(t('per_sub'))+'</p><div class="lbl">'+esc(t('per_look'))+'</div><div class="looks" id="plk">'+LOOKS.map(l=>'<button class="look '+((inst.look||S.settings.look)===l.id?'on':'')+'" data-v="'+l.id+'"><div class="wall w'+l.wall+'" style="position:absolute;inset:0"></div><span>'+esc(tr(l.en,l.ar))+'</span></button>').join('')+'</div><div class="seg" id="pth" style="margin-top:10px"><button data-v="dark" class="'+(S.settings.theme==='dark'?'on':'')+'">'+esc(t('st_dark'))+'</button><button data-v="light" class="'+(S.settings.theme==='light'?'on':'')+'">'+esc(t('st_light'))+'</button></div><div class="lbl">'+esc(t('per_int'))+'</div><div class="ints" id="pin">'+INTERESTS.map(i=>'<button class="int '+((inst.interests||[]).includes(i[0])?'on':'')+'" data-i="'+i[0]+'">'+esc(tr(i[1],i[2]))+'</button>').join('')+'</div>';
+  ib.querySelectorAll('#plk [data-v]').forEach(b=>b.onclick=()=>{inst.look=b.dataset.v;setLook(b.dataset.v);renderInst()});
+  ib.querySelectorAll('#pth [data-v]').forEach(b=>b.onclick=()=>{setMode(b.dataset.v);renderInst()});
+  ib.querySelectorAll('#pin [data-i]').forEach(b=>b.onclick=()=>{const a=inst.interests=inst.interests||[];const k=b.dataset.i;const j=a.indexOf(k);j<0?a.push(k):a.splice(j,1);b.classList.toggle('on',j<0)});
+  foot(t('next'));return true}
+ if(K==='lucid'){
+  if(inst.suggest===undefined)inst.suggest=true;
+  ib.innerHTML='<div class="lucrow"><img src="'+MARKS.lucid+'" alt=""><div><h2 style="margin:0">'+esc(t('luc_title'))+'</h2><p class="sub" style="margin:2px 0 0">'+esc(t('luc_sub'))+'</p></div></div><ul class="lucb">'+[1,2,3,4].map(i=>'<li>'+esc(t('luc_b'+i))+'</li>').join('')+'</ul><label class="chk"><input type="checkbox" id="lsg" '+(inst.suggest?'checked':'')+'><span>'+esc(t('luc_sug'))+'</span></label><label class="chk"><input type="checkbox" id="lsp" '+(inst.speak?'checked':'')+'><span>'+esc(t('luc_spk'))+'</span></label>';
+  $('#lsg').onchange=e=>inst.suggest=e.target.checked;$('#lsp').onchange=e=>inst.speak=e.target.checked;foot(t('next'));return true}
+ return false}
+/* greeting lock screen with quick settings */
+const _login0=login;
+login=function(){_login0();const el=$('#login');if(!el)return;const h=new Date().getHours();const g=t(h<12?'gr_m':h<18?'gr_a':'gr_e');
+ const gr=document.createElement('div');gr.className='greet';gr.dir='auto';gr.textContent=g+(isAr()?'، ':', ')+(S.user.full||'');const clk=el.querySelector('.widget');if(clk)el.insertBefore(gr,clk);
+ const q=document.createElement('div');q.className='qs';q.id='qs';
+ const draw=()=>{q.innerHTML='<button class="qb" id="qn"><span>'+svg('wifi',16)+'</span><small dir="auto">'+esc(S.net?S.net.ssid:t('qs_off'))+'</small></button><button class="qb" id="ql"><span>'+(isAr()?'EN':'ع')+'</span><small>'+esc(t('st_lang'))+'</small></button><button class="qb" id="qt"><span>'+(S.settings.theme==='dark'?'☾':'☀')+'</span><small>'+esc(t('qs_theme'))+'</small></button><div class="qb" id="qbt"><span>▮</span><small>'+esc(battTxt||'')+'</small></div>'};
+ draw();el.appendChild(q);
+ $('#ql').onclick=()=>{S.lang=isAr()?'en':'ar';save();applyLang();login()};
+ $('#qt').onclick=()=>{setMode(S.settings.theme==='dark'?'light':'dark');login()};
+ $('#qn').onclick=()=>toast(tr('Simulated network. ORION does not control your real Wi-Fi.','شبكة محاكاة. ORION لا يتحكم في الواي فاي الحقيقي.'))};
 
 /* ---------- start ---------- */
 function start(){S=load();applyLang();applyTheme();boot();

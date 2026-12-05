@@ -45,5 +45,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $exe = (Get-ChildItem dist -Filter *.exe | Select-Object -First 1).FullName
-          gh release delete orion-sim-v0.2.1 --repo ${{ github.repository }} --yes --cleanup-tag 2>$null
-          gh release create orion-sim-v0.2.1 $exe --repo ${{ github.repository }} --title "ORION 0.2.1 (Windows, unsigned)" --notes "ORION OS simulator by DATUM. One file, no network at install or first launch (only when you open a company app or check for updates). Unsigned: Windows SmartScreen will warn." --prerelease
+          gh release delete orion-sim-v0.3.0 --repo ${{ github.repository }} --yes --cleanup-tag 2>$null
+          gh release create orion-sim-v0.3.0 $exe --repo ${{ github.repository }} --title "ORION 0.3.0 (Windows, unsigned)" --notes "ORION OS simulator by DATUM. One file, no network at install or first launch (only when you open a company app or check for updates). Unsigned: Windows SmartScreen will warn." --prerelease
