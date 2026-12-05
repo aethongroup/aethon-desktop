@@ -1,12 +1,14 @@
-const {app,BrowserWindow,Menu,session}=require('electron');const path=require('path');const fs=require('fs');
+const {app,BrowserWindow,Menu,session,shell}=require('electron');
+const HOSTS=['orion-2t5.pages.dev','lucid-aethon.pages.dev','aethonforge.pages.dev','redline-monitor.pages.dev','prism-axd.pages.dev','aethon-eon.pages.dev','aethongroup.pages.dev','github.com'];
+const okUrl=u=>{try{const x=new URL(u);return x.protocol==='https:'&&HOSTS.some(h=>x.hostname===h||x.hostname.endsWith('.'+h))}catch(e){return false}};const path=require('path');const fs=require('fs');
 const SHOT=process.env.ORION_SHOTDIR||'';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function mk(){
  const w=new BrowserWindow({width:1280,height:800,minWidth:360,minHeight:520,backgroundColor:'#07090f',title:'ORION by DATUM',autoHideMenuBar:true,show:true,webPreferences:{contextIsolation:true,sandbox:true,backgroundThrottling:false}});
  Menu.setApplicationMenu(null);
- session.defaultSession.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!/^(file|devtools|chrome-extension):/.test(d.url)}));
+ session.defaultSession.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!(/^(file|devtools|chrome-extension|data|blob):/.test(d.url)||okUrl(d.url))}));
  w.loadFile(path.join(__dirname,'index.html'));
- w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+ w.webContents.setWindowOpenHandler(({url})=>{if(okUrl(url))shell.openExternal(url);return {action:'deny'}});
  if(SHOT)w.webContents.once('did-finish-load',()=>shots(w).catch(e=>{fs.writeFileSync(path.join(SHOT,'error.txt'),String(e&&e.stack||e));app.exit(2)}));
  return w}
 async function ev(w,js){return w.webContents.executeJavaScript(js,true)}
@@ -20,18 +22,25 @@ async function shots(w){
  const click=s=>ev(w,"document.querySelector('"+s+"').click()");
  await click('#bNext');await sleep(300);await click('#bNext');await sleep(300);
  await ev(w,"(()=>{const n=document.querySelector('#un');n.value='Boda';n.dispatchEvent(new Event('input'));const p=document.querySelector('#up');p.value='orion';p.dispatchEvent(new Event('input'));const q=document.querySelector('#up2');q.value='orion';q.dispatchEvent(new Event('input'))})()");
- await snap(w,'2-installer-user');
- await click('#bNext');await sleep(300);await click('#bNext');await sleep(3500);await snap(w,'3-installing');L('installing');
- await waitFor(w,"!document.querySelector('#ip')&&!!document.querySelector('#bNext')",90000);await sleep(400);await snap(w,'4-installer-done');L('install done');
+ await click('#bNext');await sleep(300);await click('#bNext');
+ await waitFor(w,"!document.querySelector('#ip')&&!!document.querySelector('#bNext')&&JSON.parse(localStorage.getItem('orion.v1')||'{}').installed",90000);await sleep(400);L('install done');
  await click('#bNext');
- await waitFor(w,"!!document.querySelector('#lb')&&document.querySelector('#login:not(.hidden)')",60000);await sleep(500);await snap(w,'5-first-run-login');L('first run login');
+ await waitFor(w,"!!document.querySelector('#lb')&&document.querySelector('#login:not(.hidden)')",60000);await sleep(500);
  await ev(w,"(()=>{const p=document.querySelector('#lp');p.value='orion'})()");await click('#lb');
- await waitFor(w,"!!document.querySelector('#dock')",20000);await sleep(800);
- await click('[data-a=files]');await sleep(500);await click('[data-a=term]');await sleep(500);
- await ev(w,"(()=>{const i=document.querySelector('.win:last-of-type #ti');i.value='neofetch';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))})()");
- await ev(w,"(()=>{const ws=__orion.WINS();ws[0].x=120;ws[0].y=80;ws[0].el.style.left='120px';ws[0].el.style.top='80px';ws[1].x=420;ws[1].y=150;ws[1].el.style.left='420px';ws[1].el.style.top='150px'})()");
- await sleep(500);await snap(w,'6-desktop-two-windows');
- L('desktop windows: '+await ev(w,"__orion.WINS().map(x=>x.app).join(',')"));
+ await waitFor(w,"!!document.querySelector('#bar #surf')",20000);await sleep(800);await snap(w,'1-desktop-pill');L('desktop, no dock: '+await ev(w,"!document.querySelector('.dock')"));
+ await ev(w,"__orion.openApp('notes')");await sleep(500);
+ await ev(w,"(()=>{const t=document.querySelector('.win textarea');t.value='Meeting on Thursday with the DATUM team. We review the ORION launch plan. We must prepare the demo before the meeting.';t.dispatchEvent(new Event('input',{bubbles:true}))})()");
+ await click('.win .dot.x');await sleep(500);
+ await click('#blu');await sleep(500);
+ await ev(w,"lucidAsk('summarize this')");await ev(w,"lucidAsk('how many words?')");await sleep(300);await snap(w,'2-lucid-over-maximised-note');
+ L('lucid answers: '+await ev(w,"[...document.querySelectorAll('#sbody .lm.l .bub')].map(x=>x.innerText).slice(-2).join(' || ')"));
+ await click('#sc');await sleep(500);await click('#cin');await sleep(500);await snap(w,'3-morph-card');await click('#sx');await sleep(500);await snap(w,'4-morph-panel');
+ await ev(w,"(()=>{const c=document.querySelector('#cin');c.value='note';c.dispatchEvent(new Event('input'))})()");await sleep(300);await snap(w,'5-command-surface');
+ await click('#sc');await sleep(400);await click('#bs');await sleep(500);await snap(w,'6-shelf');await click('#shelfbg');await sleep(300);
+ await ev(w,"__orion.openApp('set')");await sleep(500);await ev(w,"document.querySelector('#ubc').click()");await sleep(2500);
+ await ev(w,"document.querySelector('#updbox').scrollIntoView()");await sleep(300);await snap(w,'7-update-check');
+ L('update box: '+await ev(w,"document.querySelector('#ust').innerText"));
+ await ev(w,"(()=>{const b=document.querySelector('#srs');b.scrollIntoView();b.click()})()");await sleep(500);await snap(w,'8-confirm-gate');
  L('done');setTimeout(()=>app.exit(0),300)}
 app.whenReady().then(()=>{mk();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)mk()})});
 app.on('window-all-closed',()=>app.quit());

@@ -45,4 +45,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $exe = (Get-ChildItem dist -Filter *.exe | Select-Object -First 1).FullName
-          gh release create orion-sim-v0.1.0 $exe --repo ${{ github.repository }} --title "ORION simulator 0.1.0 (Windows, unsigned)" --notes "ORION OS simulator by DATUM. Runs offline, one file. Unsigned: Windows SmartScreen will warn." --prerelease
+          gh release create orion-sim-v0.2.0 $exe --repo ${{ github.repository }} --title "ORION 0.2.0 (Windows, unsigned)" --notes "ORION OS simulator by DATUM. One file, no network at install or first launch (only when you open a company app or check for updates). Unsigned: Windows SmartScreen will warn." --prerelease
