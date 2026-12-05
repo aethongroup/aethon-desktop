@@ -16,6 +16,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: gate-cortex-android-5161
+      - name: The package carries today's live web
+        run: |
+          bash tools/live-web-guard.sh cortex 570
+          bash tools/pull-live-web.sh https://omniverse-6av.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
+          rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
+          unzip -q -o cx5161/CORTEX-Android-5.16.1.apk 'assets/*' -d /tmp/apk-assets
+          stale=0
+          while IFS= read -r p; do
+            [ -z "$p" ] && continue
+            cmp -s "/tmp/live-cortex/$p" "/tmp/apk-assets/assets/$p" || { echo "STALE $p"; stale=1; }
+          done < tools/live-web/cortex.list
+          test "$stale" = "0"
+          echo "APK assets match the live web byte for byte"
       - name: Package checks
         run: |
           ls -l cx5161/CORTEX-Android-5.16.1.apk cx5161/CORTEX-Android-5.16.1-gate.apk
