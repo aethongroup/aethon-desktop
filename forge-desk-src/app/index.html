@@ -1843,4 +1843,4 @@ function run(){if(busy)return;busy=true;if(mo)mo.disconnect();try{walk(document.
 var tm=null;mo=new MutationObserver(function(){if(busy)return;clearTimeout(tm);tm=setTimeout(run,30)});
 mo.observe(document.body,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:ATTR});
 setInterval(run,700);setTimeout(run,300);window.__domTL=run})();
-</script></body></html>
+</script><script src="ota.js?v=1" defer></script></body></html>
