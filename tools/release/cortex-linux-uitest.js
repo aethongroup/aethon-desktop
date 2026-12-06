@@ -126,14 +126,20 @@ const conn = async (page) => {
   if (!m0.open) {
     const has = await C.ev('!!' + trig);
     if (!has) fail('no language control in the title bar or the shell (looked for #tb-lang and a title matching /language/i)');
-    await C.ev(trig + '.click()'); await sleep(1500);
+    await C.ev(trig + '.click()');
+  }
+  /* The list is rendered by the shell, not written into index.html, so the options appear a beat
+     after the modal does. Count them until they stop arriving rather than after a fixed sleep. */
+  for (let i = 0; i < 20; i++) {
+    await sleep(1000);
     m0 = JSON.parse(await C.ev(modal));
+    if (m0.open && m0.opts >= 50) break;
   }
   ok('language-modal', m0);
   if (!m0.open) fail('the language list did not open');
   if (m0.opts < 50) fail('the language list has ' + m0.opts + ' entries; the real catalogue is larger than 50');
   await C.shot('03-language-list');
-  await C.ev(`(document.querySelector('#lang-modal [data-lang=en]')||{click(){}}).click()`);
+  await C.ev(`(()=>{const m=document.getElementById('lang-modal');if(!m)return;const o=m.querySelector('[data-lang="en"]')||m.querySelector('[data-lang^="en"]');if(o){o.click();return;}const byText=[...m.querySelectorAll('[data-lang]')].find(e=>/^english/i.test(e.textContent.trim()));if(byText)byText.click();})()`);
   let langOk = false;
   for (let i = 0; i < 30; i++) {
     await sleep(1000);
@@ -153,13 +159,19 @@ const conn = async (page) => {
   const apps = `(()=>{const a=document.getElementById('tb-apps');if(a)return a;return [...document.querySelectorAll('[title]')].find(e=>/apps|start/i.test(e.title))||null})()`;
   const hasApps = await C.ev('!!' + apps);
   if (!hasApps) fail('no start-menu control in the title bar or the taskbar (looked for #tb-apps and a title matching /apps|start/i)');
-  await C.ev(apps + '.click()'); await sleep(1800);
-  const sm = JSON.parse(await C.ev(`JSON.stringify({open:!((document.getElementById('start-menu')||{}).hidden),items:document.querySelectorAll('#start-menu *').length})`));
+  await C.ev(apps + '.click()');
+  /* The start menu is built on first open, so it does not exist until it is asked for. */
+  let sm = { open: false, items: 0 };
+  for (let i = 0; i < 20; i++) {
+    await sleep(1000);
+    sm = JSON.parse(await C.ev(`(()=>{const e=document.getElementById('start-menu');return JSON.stringify({open:!!e&&!e.hidden,items:e?e.querySelectorAll('*').length:0})})()`));
+    if (sm.open && sm.items >= 10) break;
+  }
   ok('start-menu', sm);
-  if (!sm.open) fail('the start menu did not open');
+  if (!sm.open) fail('the start menu did not open (no visible #start-menu after clicking the apps control)');
   if (sm.items < 10) fail('the start menu opened with ' + sm.items + ' nodes, which is not a populated menu');
   await C.shot('04-start-menu');
-  const clicked = await C.ev(`(()=>{const els=[...document.querySelectorAll('#start-menu *')].filter(e=>!e.children.length&&/^Calculator$/i.test(e.textContent.trim()));if(!els.length)return 'NO-CALC';els[0].click();return 'CLICKED'})()`);
+  const clicked = await C.ev(`(()=>{const all=[...document.querySelectorAll('#start-menu *')];const els=all.filter(e=>!e.children.length&&/calculator/i.test(e.textContent.trim()));if(!els.length)return 'NO-CALC';els[0].click();return 'CLICKED'})()`);
   ok('open-calculator', clicked);
   if (clicked !== 'CLICKED') fail('Calculator is not in the start menu, so no app could be started');
   await sleep(5000);
