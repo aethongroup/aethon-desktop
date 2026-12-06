@@ -574,7 +574,9 @@ jobs:
             // The bridge from preload is read-only, so the packaged ota.js (extracted from the installed asar) is run
             // against a stand-in window whose check reports 9.9.9: same code, forced answer.
             const otaSrc = require('fs').readFileSync('/tmp/pkv/app/ota.js','utf8');
-            await C.ev('(function(){var f=new Function("window",'+JSON.stringify(JSON.stringify(otaSrc))+');f({__otaCard:0,aethonUpdater:{check:function(){return Promise.resolve({available:true,version:"9.9.9"})},apply:function(){return Promise.resolve({})},onProgress:function(){}}});return 1})()'); await sleep(5200);
+            // Wrapped as source, not passed to Function(): the page's CSP refuses eval.
+            const wrapped = '(function(window){' + otaSrc + '\n})({__otaCard:0,aethonUpdater:{check:function(){return Promise.resolve({available:true,version:"9.9.9"})},apply:function(){return Promise.resolve({})},onProgress:function(){}}});1';
+            ok('ota-stand-in-ran', String(await C.ev(wrapped))); await sleep(5200);
             const cardShown = JSON.parse(await C.ev('JSON.stringify((function(){var c=document.getElementById("otaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             ok('ota-card',cardShown); if(cardShown.display!=='block'||cardShown.text.indexOf('9.9.9')<0)fail('update card did not show the new version');
             await C.shot('04-update-card');
