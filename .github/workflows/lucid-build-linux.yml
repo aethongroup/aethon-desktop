@@ -56,8 +56,6 @@ jobs:
         run: |
           set -e
           cp -r lucid-desk-src work
-          (cd work && npm install)
-          (cd work && npm pkg set version="${{ inputs.version }}")
           # Take the verified v73 payload from its own release and prove the bytes before packaging.
           MANIFEST="${{ inputs.payload_tag }}"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
@@ -71,7 +69,9 @@ jobs:
           # The package.json comes from the payload too: it carries the builder config this release was
           # cut with, and its own version is checked against the version input. The branch supplies only the icons.
           cp /tmp/p/package.json work/package.json
+          test "$(sha256sum work/package.json | cut -d' ' -f1)" = "$(jq -r '.desktop_files["package.json"]' /tmp/manifest.json)" || { echo "FAIL: work/package.json is not the payload's package.json"; exit 1; }
           test "$(node -p "require('./work/package.json').version")" = "${{ inputs.version }}" || { echo "FAIL: the payload's package.json is not ${{ inputs.version }}"; exit 1; }
+          (cd work && npm install)
           # The shell must come from the same payload as the web tree. The gate on the updater's test
           # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
@@ -105,7 +105,8 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
+          # No homepage or repository rewrite here: the payload's package.json carries both, and
+          # electron-builder reads repository from the file it ships.
           (cd work && for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) && break; echo "retry $a"; sleep 15; done)
           ls -l work/dist
           ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }

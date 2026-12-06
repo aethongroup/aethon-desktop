@@ -54,8 +54,6 @@ jobs:
         run: |
           set -e
           cp -r lucid-desk-src work
-          (cd work && npm install)
-          (cd work && npm pkg set version="${{ inputs.version }}")
           # Take the verified v73 payload from its own release and prove the bytes before packaging.
           MANIFEST="${{ inputs.payload_tag }}"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
@@ -66,10 +64,20 @@ jobs:
           echo "payload: $DESK_NAME expected sha256 $DESK_SHA"
           test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$DESK_SHA" || { echo "FAIL: the payload tarball is not the one the manifest names"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
+          # The payload's package.json is the only copy of what ships, checked by hash the way main.js
+          # and preload.js already are. The build no longer writes the version or the homepage and
+          # repository into it: a second copy inside lucid-desk-src used to win, so the packaged file
+          # was never the payload's file and its author drifted from the payload's.
+          test "$(jq -r .version /tmp/manifest.json)" = "${{ inputs.version }}" || { echo "FAIL: the payload carries version $(jq -r .version /tmp/manifest.json), not ${{ inputs.version }}"; exit 1; }
+          cp /tmp/p/package.json work/package.json
+          test "$(shasum -a 256 work/package.json | cut -d' ' -f1)" = "$(jq -r '.desktop_files["package.json"]' /tmp/manifest.json)" || { echo "FAIL: work/package.json is not the payload's package.json"; exit 1; }
+          (cd work && npm install)
+
           # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater
           # hooks lives in main.js and only the payload carries it.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
           test "$(shasum -a 256 work/main.js | cut -d' ' -f1)" = "$(jq -r '.desktop_files["main.js"]' /tmp/manifest.json)" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          test "$(shasum -a 256 work/preload.js | cut -d' ' -f1)" = "$(jq -r '.desktop_files["preload.js"]' /tmp/manifest.json)" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           test "$(shasum -a 256 work/www/index.html | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json)" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(shasum -a 256 work/www/app.js | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json)" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
@@ -84,7 +92,8 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
+          # No homepage or repository rewrite here: the payload's package.json carries both, and
+          # electron-builder reads repository from the file it ships.
           grep -q "titleBarStyle: 'hiddenInset'" work/main.js || { echo 'FAIL: mac window does not ask for the native traffic lights'; exit 1; }
           grep -q 'trafficLightPosition' work/main.js || { echo 'FAIL: mac traffic light position is not set'; exit 1; }
           cd work
