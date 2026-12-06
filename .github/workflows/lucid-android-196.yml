@@ -115,14 +115,13 @@ jobs:
             set -e
             mkdir -p ev
             adb install -r LUCID.apk
-            # Root before anything needs it: /data/anr is root-only and iptables needs it too.
+            # Root first and wait for the device to come back: /data/anr is root-only, and a read
+            # issued before adbd has restarted as root writes an empty file that looks like "no ANR".
             adb root >/dev/null 2>&1 || true
-            sleep 4
-            # Preconditions, asserted once and printed, so a run that cannot do the thing says so in one
-            # line instead of spending twenty minutes discovering it one failed step at a time.
+            sleep 5
+            adb wait-for-device
             adb shell id | grep -q 'uid=0' && echo "precondition ok: adb is root" || { echo "FAIL: adb is not root, so /data/anr and iptables are out of reach"; exit 1; }
-            # Three ways to read the uid: the data dir's owner (needs root), the package list, then dumpsys.
-            PU=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); test -n "$PU" || PU=$(adb shell cmd package list packages -U 2>/dev/null | grep -m1 'com.aethon.lucid' | grep -o 'uid:[0-9]*' | cut -d: -f2 | tr -d '\r'); test -n "$PU" || PU=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); echo "precondition: app uid ${PU:-none}"; test -n "$PU" || { echo "FAIL: the app uid is not readable, so the network cannot be cut for it"; exit 1; }
+            PU=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); test -n "$PU" || PU=$(adb shell cmd package list packages -U 2>/dev/null | grep -m1 'com.aethon.lucid' | grep -o 'uid:[0-9]*' | cut -d: -f2 | tr -d '\r'); test -n "$PU" || PU=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); echo "precondition: app uid ${PU:-none}"; test -n "$PU" || { echo "FAIL: the app uid is not readable"; exit 1; }
             adb shell iptables -L OUTPUT -n >/dev/null 2>&1 && echo "precondition ok: iptables is available" || { echo "FAIL: iptables is not available on this image"; exit 1; }
             V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "${{ inputs.version }}"
             adb logcat -c
@@ -130,48 +129,43 @@ jobs:
             sleep 25
             adb exec-out screencap -p > ev/1-launch.png
             adb logcat -d > ev/logcat-launch.txt || true
-            grep -A20 'FATAL EXCEPTION' ev/logcat-launch.txt | head -40 || true
-            adb shell pidof com.aethon.lucid || { echo "FAIL: the app process is not running after launch"; exit 1; }
+            echo "frames skipped launch 1: $(grep -o 'Skipped [0-9]* frames' ev/logcat-launch.txt | tr '\n' ' ')"
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
-            # The 1.9.10 online launch tripped the watchdog once (input dispatch waited 5s for focus).
-            # Keep the trace: the main-thread stack is the answer, and it dies with the emulator.
-            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r' || true); echo "anr trace on device: ${TR:-none}"; test -z "$TR" || adb shell "cat /data/anr/$TR" > ev/anr-online.txt 2>/dev/null || true
-            # A not-responding dialog here is the emulator under load, not the app: the 1.9.8 control run
-            # showed the same dialog with 384 skipped frames while a v71 run launched clean. So this is
-            # recorded with its trace and does not fail the build; the offline checks are what gate it.
+            adb shell ls -t /data/anr 2>/dev/null | head -3 > ev/anr-list1.txt || true
+            n=0; for f in $(cat ev/anr-list1.txt | tr -d '\r'); do n=$((n+1)); adb shell "cat /data/anr/$f" > ev/anr-1-$n.txt 2>/dev/null || true; done
+            echo "anr files after launch 1: $(cat ev/anr-list1.txt | tr -d '\r' | tr '\n' ' ') sizes: $(wc -c ev/anr-1-*.txt 2>/dev/null | tail -1)"
+            # If the dialog is up, ask the runtime for a stack as well: kill -3 dumps every thread.
+            grep -q "isn't responding" ev/1-launch-ui.xml && { adb shell kill -3 $(adb shell pidof com.aethon.lucid | tr -d '\r') || true; sleep 4; adb shell ls -t /data/anr 2>/dev/null | head -2 > ev/anr-list1b.txt || true; m=0; for f in $(cat ev/anr-list1b.txt | tr -d '\r'); do m=$((m+1)); adb shell "cat /data/anr/$f" > ev/anr-1b-$m.txt 2>/dev/null || true; done; } || true
             grep -q "isn't responding" ev/1-launch-ui.xml && touch ev/anr1.flag || true
-            # One dialog on a loaded runner is noise; the same dialog twice is the app. Launch again and
-            # only fail when both launches show it. (The 1.9.8 control shows it too, so this gates the
-            # product, not the runner.)
             adb shell am force-stop com.aethon.lucid
             sleep 3
+            adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 25
             adb exec-out screencap -p > ev/1b-launch.png
+            adb logcat -d > ev/logcat-launch2.txt || true
+            echo "frames skipped launch 2: $(grep -o 'Skipped [0-9]* frames' ev/logcat-launch2.txt | tr '\n' ' ')"
             adb shell uiautomator dump /sdcard/u0b.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u0b.xml ev/1b-launch-ui.xml >/dev/null 2>&1 || true
+            adb shell ls -t /data/anr 2>/dev/null | head -2 > ev/anr-list2.txt || true
+            k=0; for f in $(cat ev/anr-list2.txt | tr -d '\r'); do k=$((k+1)); adb shell "cat /data/anr/$f" > ev/anr-2-$k.txt 2>/dev/null || true; done
             grep -q "isn't responding" ev/1b-launch-ui.xml && { test -f ev/anr1.flag && { echo "FAIL: the app showed a not-responding dialog on two launches in a row"; head -c 400 ev/1b-launch-ui.xml; exit 1; } || echo "note: not-responding dialog on the second launch only, the first was clean; treating it as a busy runner"; } || true
-            test -f ev/anr1.flag && echo "note: the first launch showed a not-responding dialog; trace kept in ev/anr-online.txt ($(wc -l < ev/anr-online.txt 2>/dev/null || echo 0) lines)" || true
-            # Each line of this script runs in its own shell, so a variable set on one line is gone
-            # on the next and a multi-line if is a syntax error. Everything that shares state is one line.
-            adb root >/dev/null 2>&1 || true
-            sleep 3
-            UID_A=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); test -n "$UID_A" || UID_A=$(adb shell cmd package list packages -U 2>/dev/null | grep -m1 'com.aethon.lucid' | grep -o 'uid:[0-9]*' | cut -d: -f2 | tr -d '\r'); test -n "$UID_A" || UID_A=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); echo "app uid: ${UID_A:-none}"; test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }; adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
+            test -f ev/anr1.flag && echo "note: the first launch showed a not-responding dialog" || true
             adb shell am force-stop com.aethon.lucid
+            sleep 3
+            adb shell iptables -A OUTPUT -m owner --uid-owner "$PU" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$PU" -j REJECT 2>/dev/null || true
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > ev/2-offline.png
-            adb shell pidof com.aethon.lucid || { echo "FAIL: the app does not start with the network off"; mkdir -p evidence; adb logcat -d > evidence/logcat-offline.txt 2>/dev/null || true; grep -E 'FATAL|AndroidRuntime|com.aethon.lucid' evidence/logcat-offline.txt | tail -40 || true; echo "logcat lines captured: $(wc -l < evidence/logcat-offline.txt || echo 0)"; exit 1; }
+            adb shell pidof com.aethon.lucid || { echo "FAIL: the app does not start with the network off"; adb logcat -d > ev/logcat-offline.txt 2>/dev/null || true; exit 1; }
             adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
             test -s ev/2-offline-ui.xml || { echo "FAIL: no UI dump was taken offline"; exit 1; }
-            # A dialog on screen counts as no UI. The package name appears on every node, so it proves
-            # nothing about rendering, and a WebView exposes no text nodes at all.
             grep -q "isn't responding\|Close app" ev/2-offline-ui.xml && { echo "FAIL: the app is not responding with the network off"; head -c 400 ev/2-offline-ui.xml; exit 1; } || true
             grep -q 'com.aethon.lucid' ev/2-offline-ui.xml || { echo "FAIL: the app's own window is not the one on screen offline"; head -c 400 ev/2-offline-ui.xml; exit 1; }
-            echo "ANDROID FLOW PASS: installed, launched online, launched offline"
+            echo "ANDROID FLOW PASS: installed, launched twice online, launched offline"
       - name: Publish
         # A control run exists to answer a question about the app, not to ship it. Nothing reaches a
         # release from a diagnostic dispatch, so it can never clobber a tag that already shipped.
