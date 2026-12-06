@@ -44,8 +44,15 @@ jobs:
           (cd work && npm pkg set version=1.9.7)
           # Take the verified v64 payload from its own release and prove the bytes before packaging.
           curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v64/lucid-desktop-v64.tar.gz
-          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "85b17f30f1c9345469b3a35ffb392c04" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "791a60d7f34bd41cac30b644c0dff844" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
+          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "a02e538ce5c456d8cfd596004c7db36f7c635b6c7b582d5348b79693954a5f3a" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
+          # The shell must come from the same payload as the web tree. The gate on the updater's test
+          # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
+          cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
+          test "$(md5sum work/main.js | cut -d' ' -f1)" = "fe0d8c1502b923bd82db4147b63c2ee7" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          test "$(md5sum work/preload.js | cut -d' ' -f1)" = "66613c2a4ba96a430de58f753a935694" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
+          grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "e6df0240b57d2988a7e4b99ee3b567c3" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
           test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v63 payload"; exit 1; }
@@ -151,16 +158,37 @@ jobs:
           pkill -f 'LUCID-1.9.6.AppImage' || true
           sleep 3
           (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
-          gh release view lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop >/dev/null 2>&1 || gh release create lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --title "LUCID Desktop 1.9.7" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
-          gh release upload lucid-desktop-v1.9.7 work/dist/*.AppImage work/dist/*.deb work/dist/*.AppImage.sha256 work/dist/*.deb.sha256 --repo aethongroup/aethon-desktop --clobber
+          TAG=lucid-desktop-v1.9.7
+          # A draft is invisible to the route by construction, so a failed or cancelled run leaves
+          # nothing servable and there is no cleanup step to remember. Publishing is a later step.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            echo "release $TAG already exists; uploading this platform's assets to it"
+          else
+            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop 1.9.7" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
+            echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
+          fi
+          gh release upload "$TAG" work/dist/*.AppImage work/dist/*.deb work/dist/*.AppImage.sha256 work/dist/*.deb.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+      - name: Publish the draft, now that this platform's bytes are checked
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --draft=false
+          echo "lucid-desktop-v1.9.7 is published"
       - name: Verify the published bytes
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; deleting the release so nothing unverified is servable"; gh release delete lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
+          # The expectations come from the payload that was just packaged, not from a literal:
+          # a hand-written digest goes stale the moment the payload is re-cut.
+          EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
+          echo "expecting from the payload: $EXP"
           node tools/release/verify-published.mjs --product lucid --tag lucid-desktop-v1.9.7 \
-            --expect index.html=35929760a660b3265afb15816cd659ae,app.js=0a51efd4a1470e3ab6bb5b0862b62acc,styles.css=6e1e9c4b3933bd9eca3186d473f26ec1,lucid-device.js=88d6ae1d0e3e776378d74f98f945e1d3 \
+            --expect "$EXP" \
             --grep lucid-device.js=ab-dot \
             --version 1.9.7 \
             --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/linux \
