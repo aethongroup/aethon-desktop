@@ -75,6 +75,23 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
   || fail "the app never reported the store page's first paint"
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
+# The cold-start probe presses back. On a slow load that press lands before the
+# page has any history, so it walks out of the app and leaves the launcher on
+# screen: the run then fails looking for a dialog that was never going to appear.
+# Put the app back first, and say so, instead of blaming the dialog.
+if ! in_front; then
+  echo "NOTE: the app was not in front after the cold-start probe; bringing it back"
+  adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
+  grep -m2 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-window.txt || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  for i in $(seq 1 20); do
+    if in_front; then break; fi
+    sleep 3
+  done
+  in_front || fail "the app could not be brought back to the front after the cold-start probe"
+  sleep 3
+fi
+
 echo "--- first-launch permission proof"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
