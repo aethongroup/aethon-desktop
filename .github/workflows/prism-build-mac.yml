@@ -79,7 +79,17 @@ jobs:
           cd work
           npm install --no-audit --no-fund --loglevel=error
           npm pkg set version="$VERSION"
-          CSC_IDENTITY_AUTO_DISCOVERY=false npx --no-install electron-builder --mac dmg --x64 --arm64 --publish never
+          # electron-builder 26 crashes in its own publish cleanup ("Cannot read properties of null
+          # (reading 'channel')") when package.json names no repository, which is how this payload
+          # ships. 25.1.8 is the version the 1.0.53 dmg and the LUCID mac job were built with.
+          npm pkg set homepage=https://prism-aethon.pages.dev repository.type=git repository.url=https://github.com/$GITHUB_REPOSITORY.git
+          for a in 1 2 3; do
+            for v in /Volumes/PRISM*; do hdiutil detach -force "$v" 2>/dev/null || true; done
+            rm -rf dist
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break
+            echo "electron-builder attempt $a failed, retrying"; sleep 10
+          done
+          test -f dist/PRISM-macOS-x64.dmg && test -f dist/PRISM-macOS-arm64.dmg
           ls -l dist
           ( cd dist && shasum -a 256 *.dmg ) | tee "$GITHUB_WORKSPACE/PRISM-macOS.sha256"
 
