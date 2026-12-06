@@ -1,0 +1,58 @@
+name: Sentrix installer vs icon variant (controlled test)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [pil, pil-planes1, im]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-desk-221
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the variant icons from main
+        shell: bash
+        run: |
+          set -e
+          git fetch --depth=1 origin main
+          git checkout origin/main -- tools/release/icon-test
+          cp tools/release/icon-test/${{ matrix.variant }}.ico sentrix-desk-src/icon.ico
+          md5sum sentrix-desk-src/icon.ico
+      - name: Build the payload installer
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work && cp -r sentrix-desk-src/. work/
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=Payload.exe) ) && break; echo "retry $a"; sleep 15; done
+          ls -l work/dist/Payload.exe
+      - name: Run the payload installer three times and read the crash module
+        shell: pwsh
+        run: |
+          $exe = "$PWD\work\dist\Payload.exe"
+          $res = @()
+          foreach ($i in 1,2,3) {
+            $dir = "$env:RUNTIME_TEMP\x$i"; if (-not $env:RUNTIME_TEMP) { $dir = "$env:RUNNER_TEMP\x$i" }
+            $start = Get-Date
+            $p = Start-Process -FilePath $exe -ArgumentList "/S","/D=$dir" -PassThru
+            if (-not $p.WaitForExit(240000)) { $p.Kill(); $res += "attempt $i : TIMEOUT"; continue }
+            Start-Sleep -Seconds 3
+            $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$start} -ErrorAction SilentlyContinue | Select-Object -First 1
+            $mod = if ($ev) { ($ev.Message -split "`n" | Where-Object { $_ -match 'Faulting (module|application) name' }) -join ' ; ' } else { 'no crash event' }
+            $has = Test-Path "$dir\Sentrix.exe"
+            $res += "attempt $i : exit=$($p.ExitCode) installed=$has | $mod"
+          }
+          $res | ForEach-Object { Write-Host "RESULT ${{ matrix.variant }} $_" }
+          $res | Out-File result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ico-test-${{ matrix.variant }}
+          path: result.txt
