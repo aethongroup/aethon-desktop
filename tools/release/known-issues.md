@@ -15,9 +15,20 @@ image and showed the same dialog with 384 skipped frames, so the shipped build b
 new one. The dialog appears on some runs and not others for both versions, which is consistent with a
 runner under load making an existing startup cost cross the watchdog threshold.
 
-Unknown: which call blocks. The ANR trace lands in /data/anr, which is root-only; the capture added to
-the workflow now runs after `adb root`, so the next run that trips the dialog will carry the
-main-thread stack in `ev/anr-online.txt`.
+Named (run 47618505504, trace `anr-2-1.txt`): the main thread is parked in
+`android.graphics.HardwareRenderer.nSyncAndDrawFrame` - native
+`android::android_view_ThreadedRenderer_syncAndDrawFrame` in libhwui, waiting on a condition variable
+for the render thread to finish a frame. The Java frames above it are the ordinary draw path
+(`ThreadedRenderer.draw` -> `ViewRootImpl.performTraversals` -> `Choreographer`). The thread is
+`state=S` with low CPU, so it is waiting, not spinning. The same launch logged `Skipped 514 frames`
+(about 8.5s at 60Hz), so the wait is seconds long on an emulator with software GL.
+
+Layer: the Android native shell's rendering pipeline. Not main-process JS and not the renderer's pack
+load, which is why the desktop builds do not show it (median time to first body text over CDP:
+1.9.8 1697ms, 1.9.10 1747ms, three warm runs each).
+
+Still unknown: whether this is only software-GL emulation or whether the first screen draws something
+heavy enough to stall a real phone. Answering it needs a hardware-accelerated device.
 
 Gate: the workflow fails only when two consecutive launches both show the dialog, so a busy runner
 cannot block a release and a build that reliably blocks its main thread still cannot ship.
