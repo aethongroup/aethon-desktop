@@ -219,7 +219,9 @@ jobs:
           # image on every start, and on a cold runner that took longer than the dots tool's 60-second
           # search window, so the gate reported "no page" when the window simply had not opened yet.
           (cd /tmp && "$APP" --appimage-extract > /dev/null 2>&1)
-          (cd /tmp/squashfs-root && ./AppRun --remote-debugging-port=9355 --no-sandbox > /tmp/lucid-dots.log 2>&1 &)
+          # AppRun resolves the binary from APPDIR; launched through a relative path it looked for /lucid-desktop
+          # and died with "No such file or directory", which read as "no window" at the gate.
+          (cd /tmp/squashfs-root && APPDIR=/tmp/squashfs-root ./AppRun --remote-debugging-port=9355 --no-sandbox > /tmp/lucid-dots.log 2>&1 &)
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:9355/json > /dev/null 2>&1 && { echo "devtools up after ${i}s"; break; }; sleep 1; done
           # A red from this step has to say why. Without the app's own output a "no page found" reads
           # as a missing window when it was a window that never opened.
