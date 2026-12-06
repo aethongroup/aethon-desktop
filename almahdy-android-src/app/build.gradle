@@ -18,6 +18,10 @@ android {
 
     buildTypes {
         release {
+            // The launcher icon is the old app's own PNG, byte for byte: keep
+            // AGP's PNG crunching from re-encoding it so the file in the APK
+            // is provably the same artwork.
+            isCrunchPngs false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

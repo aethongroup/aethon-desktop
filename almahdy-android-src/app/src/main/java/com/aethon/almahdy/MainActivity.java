@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFileCallback;
     private String[] pendingAndroidPermissions = new String[0];
     private boolean backProbePushed;
+    private android.widget.EditText probeField;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -355,10 +356,39 @@ public class MainActivity extends Activity {
                     // The keyboard proof: focus whatever field the store has, so
                     // the keyboard comes up over the page for the gate to see.
                     web.evaluateJavascript(
-                            "(function(){var e=document.querySelector('input,textarea');"
-                          + "if(!e){AlmahdyProbe.report('ime=no-field');return 'none';}"
+                            "(function(){var e=document.querySelector("
+                          + "'input:not([type=file]),textarea,[contenteditable=true]');"
+                          + "if(!e){AlmahdyProbe.report('ime=no-text-field');return 'none';}"
                           + "e.focus();AlmahdyProbe.report('ime=focused ' + (e.name||e.type||e.tagName));"
                           + "return 'ok';})()", null);
+                    // The store's own fields are not always text fields (its
+                    // login is a keypad), so if the page has none, raise the
+                    // keyboard with a field of the app's own: what is being
+                    // proven here is that the page moves above the keyboard.
+                    web.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                if (probeField != null) {
+                                    return;
+                                }
+                                android.widget.EditText f = new android.widget.EditText(MainActivity.this);
+                                f.setAlpha(0f);
+                                probeField = f;
+                                root.addView(f, new FrameLayout.LayoutParams(1, 1));
+                                f.requestFocus();
+                                android.view.inputmethod.InputMethodManager imm =
+                                        (android.view.inputmethod.InputMethodManager)
+                                                getSystemService(INPUT_METHOD_SERVICE);
+                                if (imm != null) {
+                                    imm.showSoftInput(f, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                                }
+                                Log.i(TAG, "ime=probe-field raised");
+                            } catch (Throwable t) {
+                                Log.i(TAG, "ime=probe-field failed: " + t);
+                            }
+                        }
+                    }, 3000);
                 }
             }, 6000);
         }

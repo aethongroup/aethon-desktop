@@ -200,15 +200,49 @@ fi
 adb shell uiautomator dump /sdcard/page.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | head -60 || true
 
+# The launcher icon in the APK itself: the old app's artwork, byte for byte,
+# at every density, with no adaptive layer on top of it.
+echo "--- launcher icon inside the APK"
+python3 - "$APK" <<'PYICON'
+import hashlib, struct, sys, zipfile
+want_xxx = '0da441317204d718e8fb5b13037c0152'
+want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+z = zipfile.ZipFile(sys.argv[1])
+seen = {}
+for n in z.namelist():
+    if n.startswith('res/') and n.endswith('.png'):
+        b = z.read(n)
+        w, h = struct.unpack('>II', b[16:24])
+        seen[(n, w, h)] = hashlib.md5(b).hexdigest()
+xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
+if want_xxx not in xxx:
+    raise SystemExit('FAIL: no 192x192 icon in the APK matches the old app artwork %s (found %s)'
+                     % (want_xxx, xxx))
+for d, px in want.items():
+    if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
+        raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
+if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
+    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
+print('icon: 192x192 in the APK is the old artwork %s, all five densities present, no adaptive layer' % want_xxx)
+for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
+    print('  %-34s %dx%d %s' % (n, w, h, v))
+PYICON
+
 # The launcher icon, as the phone draws it, plus the home screen.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
 sleep 14
 adb shell screencap -p /sdcard/almahdy-icon.png || true
 adb pull /sdcard/almahdy-icon.png ev/almahdy-2-icon.png || true
+# A fresh install's icon shows up in the app drawer, so the screenshot after
+# HOME is the drawer with المهدي's icon in it.
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-sleep 5
+sleep 6
+adb shell input swipe 540 1900 540 700 220 >/dev/null 2>&1 || true
+sleep 6
 adb shell screencap -p /sdcard/almahdy-home.png || true
 adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
 
 echo "--- anr sweep for the whole session"
 adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || true

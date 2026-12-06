@@ -56,25 +56,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Take the store's own icon and build the launcher set from it
+      - name: Check the launcher icon is the old app's own artwork
         shell: bash
         run: |
           set -e
-          mkdir -p /tmp/site
-          code=$(curl -sSL --retry 4 --retry-all-errors -o /tmp/site/icon-512.png -w '%{http_code}' "$SITE/icon-512.png")
-          test "$code" = "200" || { echo "FAIL: the site served no icon-512.png ($code)"; exit 1; }
+          RES=almahdy-android-src/app/src/main/res
+          # The icon is the one com.almahdy.yard shipped, committed as-is.
+          # Nothing is redrawn, recoloured or upscaled: xxxhdpi is the old
+          # APK's 192px file byte for byte, the rest are downscales of it.
+          want=0da441317204d718e8fb5b13037c0152
+          got=$(md5sum "$RES/mipmap-xxxhdpi/ic_launcher.png" | cut -d' ' -f1)
+          test "$got" = "$want" || { echo "FAIL: xxxhdpi icon $got is not the old app's artwork $want"; exit 1; }
+          test ! -d "$RES/mipmap-anydpi-v26" || { echo "FAIL: an adaptive icon is present; the old app had none"; exit 1; }
           python3 - <<'PY'
-          import sys
-          head = open('/tmp/site/icon-512.png','rb').read(8)
-          if not head.startswith(b'\x89PNG'):
-              raise SystemExit('FAIL: the icon the site served is not a PNG')
-          print('site icon is a real PNG')
+          import struct, glob, os
+          want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for d,px in want.items():
+              f = f'almahdy-android-src/app/src/main/res/mipmap-{d}/ic_launcher.png'
+              h = open(f,'rb').read(33)
+              w,ht = struct.unpack('>II', h[16:24])
+              assert (w,ht) == (px,px), f'FAIL: {d} icon is {w}x{ht}, expected {px}x{px}'
+              assert h.startswith(b'\x89PNG'), f'FAIL: {d} icon is not a PNG'
+              print(f'{d}: {w}x{ht} {os.path.getsize(f)} bytes')
+          print('launcher icon: old artwork at every density, no adaptive layer')
           PY
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          fi
-          bash almahdy-android-src/gate/make-icons.sh /tmp/site/icon-512.png almahdy-android-src/app/src/main/res
-          ls -l almahdy-android-src/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Stamp the version the APK must carry
         shell: bash
