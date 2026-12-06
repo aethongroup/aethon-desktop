@@ -31,9 +31,9 @@ jobs:
           set -e
           mkdir -p work
           cp -r forge-desk-src/. work/
-          curl -fsS https://aethonforge.pages.dev/ -o /tmp/live-index.html
+          curl -fsS https://aethonforge.pages.dev/ -o live-index.html
           curl -fsS https://aethonforge.pages.dev/sw.js -o work/app/sw.js
-          node -e "const fs=require('fs');let s=fs.readFileSync('/tmp/live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
+          node -e "const fs=require('fs');let s=fs.readFileSync('live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
           echo "live web taken: $(grep -o 'forge-v[0-9]*' work/app/sw.js | head -1)"
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
@@ -490,9 +490,9 @@ jobs:
           set -e
           mkdir -p work out
           cp -r forge-desk-src/. work/
-          curl -fsS https://aethonforge.pages.dev/ -o /tmp/live-index.html
+          curl -fsS https://aethonforge.pages.dev/ -o live-index.html
           curl -fsS https://aethonforge.pages.dev/sw.js -o work/app/sw.js
-          node -e "const fs=require('fs');let s=fs.readFileSync('/tmp/live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
+          node -e "const fs=require('fs');let s=fs.readFileSync('live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
           echo "live web taken: $(grep -o 'forge-v[0-9]*' work/app/sw.js | head -1)"
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
