@@ -169,14 +169,18 @@ jobs:
           test -n "$ASAR" || { echo "FAIL: no app.asar inside the produced artifact"; exit 1; }
           npx --yes @electron/asar list "$ASAR" > /tmp/asar-list.txt
           head -20 /tmp/asar-list.txt
-          grep -qE '^/app/index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
-          grep -qE '^/main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
-          if grep -qE '^/node_modules' /tmp/asar-list.txt || grep -qE '^/dist/' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
+          # asar writes / separators on Linux and macOS and backslash on Windows, so both are
+          # accepted: the question is what is inside the package, not which separator the tool chose.
+          grep -qE '^[/\\]app[/\\]index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
+          grep -qE '^[/\\]main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
+          if grep -qE '^[/\\]node_modules' /tmp/asar-list.txt || grep -qE '^[/\\]dist[/\\]' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
           rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
           grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }
           test "$(node -e 'console.log(require("/tmp/x/package.json").version)')" = "${{ inputs.version }}" || { echo "FAIL: the packaged app does not report ${{ inputs.version }}"; exit 1; }
           # The web bytes inside the package must be the payload's, file for file.
-          ( cd /tmp/x/app && find . -type f -exec sha256sum {} + | sed 's#\./##' | sort -k2 | sha256sum | cut -d' ' -f1 ) > /tmp/pkg-web.sha
+          # macOS leaves .DS_Store in the bundle and Windows can leave Thumbs.db; neither is web
+          # content, and hashing them would fail a package that is otherwise identical to the payload.
+          ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | sort -k2 | sha256sum | cut -d' ' -f1 ) > /tmp/pkg-web.sha
           echo "packaged web sha ${{ needs.prepare.outputs.web_sha }} vs payload ${{ needs.prepare.outputs.web_sha }}"
           test "$(cat /tmp/pkg-web.sha)" = "${{ needs.prepare.outputs.web_sha }}" || { echo "FAIL: the packaged web bytes are not the payload's web bytes"; exit 1; }
           echo "readback ok: version ${{ inputs.version }}, updater present, web build ${{ needs.prepare.outputs.build }} inside the package"
