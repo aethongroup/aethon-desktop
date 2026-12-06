@@ -1,0 +1,287 @@
+const {app, BaseWindow, WebContentsView, Menu, protocol, net, shell, ipcMain, session} = require('electron');
+const path = require('path');
+const fs = require('fs');
+const https = require('https');
+const http = require('http');
+const {spawn} = require('child_process');
+const {pathToFileURL} = require('url');
+if (process.env.AETHON_NOGPU === '1') { app.commandLine.appendSwitch('disable-gpu'); app.commandLine.appendSwitch('disable-gpu-compositing'); app.commandLine.appendSwitch('in-process-gpu'); app.disableHardwareAcceleration(); }
+// ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
+// A machine with no GPU, a VM, a remote-desktop session or a broken driver can stop the compositor
+// from starting, or kill it mid-run. Either way, restart once in software rendering instead of
+// showing an empty frame. The marker file stops it from looping if software rendering fails too.
+const AETHON_BOOT = Date.now();
+let aethonFirstFrame = false;
+function aethonNote(line) {
+  try {
+    const p = path.join(app.getPath('userData'), 'gpu-rescue.log');
+    fs.mkdirSync(path.dirname(p), {recursive: true});
+    fs.appendFileSync(p, new Date().toISOString() + ' ' + line + '\n');
+  } catch (e) {}
+}
+function aethonMarkFrame() {
+  if (aethonFirstFrame) return;
+  aethonFirstFrame = true;
+  const ms = Date.now() - AETHON_BOOT;
+  if (ms > 20000) aethonNote('slow first frame: ' + Math.round(ms / 1000) + 's, no rescue');
+}
+function aethonRescue(why) {
+  if (process.argv.includes('--disable-gpu')) return;
+  if (process.env.AETHON_NOGPU === '1') return;
+  let marker = '';
+  try { marker = path.join(app.getPath('userData'), 'gpu-rescue.txt'); } catch (e) {}
+  try {
+    if (marker && fs.existsSync(marker) && Date.now() - fs.statSync(marker).mtimeMs < 15 * 60 * 1000) { aethonNote('rescue suppressed, one already happened in the last 15 minutes: ' + why); return; }
+    if (marker) { fs.mkdirSync(path.dirname(marker), {recursive: true}); fs.writeFileSync(marker, new Date().toISOString() + ' ' + why + '\n'); }
+  } catch (e) {}
+  aethonNote('rescue: ' + why);
+  try { console.log('gpu-rescue: ' + why + ', restarting with software rendering'); } catch (e) {}
+  try { app.relaunch({args: process.argv.slice(1).concat(['--disable-gpu'])}); } catch (e) { return; }
+  app.exit(0);
+}
+app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') aethonRescue('gpu-process-' + (d.reason || 'gone')); });
+app.whenReady().then(() => {
+  // 90s, not 15: a big project on a slow disk can honestly take that long to paint, and demoting a
+  // healthy machine to software rendering would make everything after it slower with no explanation.
+  const t = setTimeout(() => {
+    if (!aethonFirstFrame) aethonRescue('no-first-frame after ' + Math.round((Date.now() - AETHON_BOOT) / 1000) + 's');
+  }, 90000);
+  if (t.unref) t.unref();
+});
+if (process.env.AETHON_TEST_GPU_RESCUE === '1') {
+  app.whenReady().then(() => setTimeout(() => app.emit('child-process-gone', {}, {type: 'GPU', reason: 'crashed'}), 3000));
+}
+
+protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true}}]);
+const ROOT = path.join(__dirname, 'app');
+const BACKEND = 'https://aethonforge.pages.dev';
+const BAR = 36;
+let win = null;
+function openExternal(url) {
+  if (!/^https?:/i.test(url)) return;
+  try { if (process.env.FORGE_TEST_OPENLOG) fs.appendFileSync(process.env.FORGE_TEST_OPENLOG, 'openExternal ' + new URL(url).host + '\n'); } catch (e) {}
+  shell.openExternal(url);
+}
+let ICON = ''; try { ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); } catch (e) {}
+const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
+  ':root{--bg:#0b0d12;--fg:#e5e7eb;--mut:#9ca3af;--bd:#1d2a14;--ac:#a3e635}' +
+  '*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}' +
+  'html,body{height:36px;overflow:hidden;background:var(--bg);font:600 12.5px/1 system-ui,-apple-system,"Segoe UI",Ubuntu,sans-serif;color:var(--fg)}' +
+  '#appbar{height:36px;display:flex;align-items:stretch;-webkit-app-region:drag;position:relative;direction:ltr}' +
+  '#appbar::after{content:"";position:absolute;inset-inline:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--bd) 18%,var(--bd) 82%,transparent)}' +
+  '#t{display:flex;align-items:center;gap:9px;padding-inline-start:13px;min-width:0;flex:1;letter-spacing:.3px}' +
+  '#t img{width:17px;height:17px;border-radius:4.5px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 38%,transparent)}' +
+  '#t b{font-weight:700;letter-spacing:.14em;color:var(--fg);white-space:nowrap}' +
+  '#t span{opacity:.6;font-weight:400;letter-spacing:.04em;white-space:nowrap}' +
+  '#t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}' +
+  '#wc{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}' +
+  '#wc button{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}' +
+  '#wc #x{background:#ff5f57}#wc #mn{background:#febc2e}#wc #mx{background:#28c840}' +
+  '#wc button:active{filter:brightness(.85)}' +
+  '#wc:hover .g{opacity:1}' +
+  '.g{position:relative;display:block;opacity:0;transition:opacity .12s ease;color:rgba(0,0,0,.62)}' +
+  '.g-min{width:8px;height:1.5px;border-radius:1px;background:currentColor}' +
+  '.g-max{width:7px;height:7px;border:1.2px solid currentColor;border-radius:1.5px}' +
+  '.g-close{width:8px;height:8px}' +
+  '.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:3.2px;width:8px;height:1.3px;border-radius:1px;background:currentColor}' +
+  '</style><div id="appbar"><div id="wc"><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
+  '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
+function layout() {
+  if (!win) return;
+  const b = win.getContentBounds();
+  win.bar.setBounds({x: 0, y: 0, width: b.width, height: BAR});
+  win.view.setBounds({x: 0, y: BAR, width: b.width, height: Math.max(0, b.height - BAR)});
+}
+function createWindow() {
+  win = new BaseWindow({width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#0b0d12', title: 'FORGE', frame: false, icon: path.join(__dirname, 'icon.png')});
+  win.bar = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'barpreload.js'), contextIsolation: true, nodeIntegration: false}});
+  win.view = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false}});
+  win.contentView.addChildView(win.view);
+  win.contentView.addChildView(win.bar);
+  Menu.setApplicationMenu(null);
+  win.view.webContents.setWindowOpenHandler(({url}) => { openExternal(url); return {action: 'deny'}; });
+  win.view.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); openExternal(url); } });
+  win.bar.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(BAR_HTML));
+  win.view.webContents.once('did-finish-load', aethonMarkFrame);
+  win.view.webContents.loadURL('app://forge/index.html');
+  win.on('resize', layout); win.on('maximize', layout); win.on('unmaximize', layout);
+  win.on('closed', () => { win = null; });
+  layout();
+}
+ipcMain.on('forge:setuplang', (e) => {
+  let v = '';
+  try { v = fs.readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim(); } catch (x) {}
+  e.returnValue = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(v) ? v : '';
+});
+ipcMain.on('forge:bar', (e, what) => {
+  if (!win) return;
+  if (what === 'min') win.minimize();
+  else if (what === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
+  else if (what === 'close') win.close();
+});
+// ---- in-app updates (AETHON): check the shared version endpoint, download, verify, install over ----
+const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
+const UPDATE_PRODUCT = 'forge';
+
+function updateOs() {
+  if (process.platform === 'win32') return 'windows';
+  if (process.platform === 'linux') return process.env.APPIMAGE ? 'linux' : 'linux-deb';
+  return process.arch === 'arm64' ? 'mac' : 'mac-intel';
+}
+
+function cmpVer(a, b) {
+  const x = String(a || '0').split(/[.\-+]/), y = String(b || '0').split(/[.\-+]/);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const xi = parseInt((x[i] || '0').replace(/\D/g, ''), 10) || 0;
+    const yi = parseInt((y[i] || '0').replace(/\D/g, ''), 10) || 0;
+    if (xi !== yi) return xi < yi ? -1 : 1;
+  }
+  return 0;
+}
+
+function getText(url, depth) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('https:') ? https : http;
+    const req = mod.get(url, {headers: {'user-agent': 'aethon-updater'}}, res => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && (depth || 0) < 5) {
+        res.resume();
+        return resolve(getText(new URL(res.headers.location, url).toString(), (depth || 0) + 1));
+      }
+      if (res.statusCode >= 400) { res.resume(); return reject(new Error('http ' + res.statusCode)); }
+      let d = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { d += c; });
+      res.on('end', () => resolve(d));
+    });
+    req.on('error', reject);
+    req.setTimeout(20000, () => { req.destroy(new Error('timeout')); });
+  });
+}
+
+async function updateCheck() {
+  try {
+    const j = JSON.parse(await getText(UPDATE_BASE + '/version/' + UPDATE_PRODUCT + '/' + updateOs()));
+    if (!j || !j.version) return {available: false, current: app.getVersion(), noRelease: true};
+    if (cmpVer(j.version, app.getVersion()) > 0) return {available: true, version: j.version, url: j.url, sha256: j.sha256, file: j.file};
+    return {available: false, current: app.getVersion(), latest: j.version};
+  } catch (e) {
+    const msg = String(e && e.message);
+    // A 404 means this OS has no published build on the newest release, not that the network failed.
+    if (/http 404/.test(msg)) return {available: false, current: app.getVersion(), noRelease: true};
+    return {available: false, offline: true, error: msg};
+  }
+}
+
+function downloadFile(url, dest, onPct, depth) {
+  return new Promise((resolve, reject) => {
+    const mod = url.startsWith('https:') ? https : http;
+    const req = mod.get(url, {headers: {'user-agent': 'aethon-updater'}}, res => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && (depth || 0) < 5) {
+        res.resume();
+        return resolve(downloadFile(new URL(res.headers.location, url).toString(), dest, onPct, (depth || 0) + 1));
+      }
+      if (res.statusCode >= 400) { res.resume(); return reject(new Error('http ' + res.statusCode)); }
+      const total = parseInt(res.headers['content-length'] || '0', 10);
+      const out = fs.createWriteStream(dest);
+      let done = 0, lastPct = -1;
+      res.on('data', c => {
+        done += c.length;
+        if (total > 0) { const pct = Math.min(99, Math.floor(done * 100 / total)); if (pct !== lastPct) { lastPct = pct; onPct && onPct(pct); } }
+      });
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve(dest)));
+      out.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('timeout')));
+  });
+}
+
+function sha256File(file) {
+  const h = require('crypto').createHash('sha256');
+  h.update(fs.readFileSync(file));
+  return h.digest('hex');
+}
+
+ipcMain.handle('update:check', () => updateCheck());
+
+ipcMain.handle('update:apply', async () => {
+  const info = await updateCheck();
+  if (!info.available) return {ok: false, reason: 'none'};
+  const name = (info.file || 'aethon-update').replace(/[^\w.\-]/g, '_');
+  const dest = path.join(app.getPath('temp'), name);
+  const send = pct => { try { if (win && !win.isDestroyed() && win.view) win.view.webContents.send('update:progress', {pct}); } catch (e) {} };
+  try {
+    send(0);
+    await downloadFile(info.url, dest, send);
+    send(100);
+    if (info.sha256) {
+      let want = '';
+      try { want = (await getText(info.sha256)).trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
+      const got = sha256File(dest);
+      if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return {ok: false, reason: 'checksum'}; }
+    }
+    if (process.platform === 'win32') {
+      spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+      setTimeout(() => app.quit(), 1200);
+      return {ok: true, restarting: true};
+    }
+    if (process.platform === 'linux' && process.env.APPIMAGE) {
+      const cur = process.env.APPIMAGE;
+      const tmp = cur + '.new';
+      fs.copyFileSync(dest, tmp);
+      fs.chmodSync(tmp, 0o755);
+      fs.renameSync(tmp, cur);
+      spawn(cur, [], {detached: true, stdio: 'ignore'}).unref();
+      setTimeout(() => app.quit(), 800);
+      return {ok: true, restarting: true};
+    }
+    await shell.openPath(dest);
+    return {ok: true, manual: true};
+  } catch (e) {
+    return {ok: false, reason: String(e && e.message)};
+  }
+});
+
+app.whenReady().then(() => {
+  // Publish server answers other origins only; let the app's own origin call it (Publish / Unpublish).
+  session.defaultSession.webRequest.onBeforeSendHeaders({urls: ['https://*/*']}, (d, cb) => {
+    let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}
+    const h = d.requestHeaders || {};
+    // The publish server only accepts browser origins; the desktop app presents Forge's own site origin.
+    if (/^\/(publish|unpublish|site)(\/|$)/.test(p) && h['Origin'] === 'app://forge') h['Origin'] = 'https://aethonforge.pages.dev';
+    cb({requestHeaders: h});
+  });
+  session.defaultSession.webRequest.onHeadersReceived({urls: ['https://*/*']}, (d, cb) => {
+    let p = ''; try { p = new URL(d.url).pathname; } catch (e) {}
+    const h = d.responseHeaders || {};
+    if (/^\/(publish|unpublish|site)(\/|$)/.test(p)) {
+      for (const k of Object.keys(h)) if (/^access-control-/i.test(k)) delete h[k];
+      h['access-control-allow-origin'] = ['app://forge'];
+      h['access-control-allow-methods'] = ['GET, POST, OPTIONS'];
+      h['access-control-allow-headers'] = ['content-type'];
+    }
+    cb({responseHeaders: h});
+  });
+  protocol.handle('app', async (req) => {
+    let p = decodeURIComponent(new URL(req.url).pathname);
+    if (p === '/' || p === '') p = '/index.html';
+    if (p.startsWith('/api/') || p.startsWith('/i18n/')) {
+      try {
+        const headers = {};
+        const ct = req.headers.get('content-type'); if (ct) headers['content-type'] = ct;
+        let body;
+        if (req.method !== 'GET' && req.method !== 'HEAD') body = Buffer.from(await req.arrayBuffer());
+        return await net.fetch(BACKEND + p, {method: req.method, headers, body});
+      } catch (e) {
+        return new Response(JSON.stringify({error: 'backend unreachable'}), {status: 502, headers: {'content-type': 'application/json'}});
+      }
+    }
+    const f = path.normalize(path.join(ROOT, p));
+    if (!f.startsWith(ROOT)) return new Response('Forbidden', {status: 403});
+    return net.fetch(pathToFileURL(f).toString());
+  });
+  createWindow();
+  app.on('activate', () => { if (BaseWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
