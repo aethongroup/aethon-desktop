@@ -339,8 +339,8 @@ else
   sleep 3
   python3 almahdy-android-src/gate/tap.py 'Done|OK|Save|تم|حفظ' || true
   sleep 8
-  adb shell screencap -p /sdcard/almahdy-photo-back.png || true
-  adb pull /sdcard/almahdy-photo-back.png ev/almahdy-13-photo-back.png || true
+  adb exec-out screencap -p > ev/almahdy-13-photo-back.png 2>/tmp/back-err.txt || true
+  if [ -s /tmp/back-err.txt ]; then echo "photo-back screencap: $(head -2 /tmp/back-err.txt)"; fi
   # What the page says after the photo comes back: the review card's own text,
   # so a failure carries its step and code instead of only a picture. The page
   # analyses the photo before it shows anything, so this watches it for a full
@@ -349,8 +349,15 @@ else
   ALL_TEXT=""
   for i in 1 2 3 4 5 6; do
     sleep 10
-    adb shell screencap -p /sdcard/almahdy-poll.png >/dev/null 2>&1 || true
-    adb pull /sdcard/almahdy-poll.png "ev/almahdy-13-poll-$i.png" >/dev/null 2>&1 || true
+    # exec-out streams the frame straight down: writing to /sdcard and pulling
+    # left stale copies behind when the write raced the read.
+    adb exec-out screencap -p > "ev/almahdy-13-poll-$i.png" 2>/tmp/poll-err.txt || true
+    if [ -s /tmp/poll-err.txt ]; then
+      echo "poll +$((i*10))s screencap: $(head -2 /tmp/poll-err.txt)"
+    fi
+    if [ "$i" -gt 1 ] && cmp -s "ev/almahdy-13-poll-$((i-1)).png" "ev/almahdy-13-poll-$i.png"; then
+      echo "poll +$((i*10))s: frame unchanged from +$(((i-1)*10))s"
+    fi
     adb shell uiautomator dump /sdcard/review.xml >/dev/null 2>&1 || true
     adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
     TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml 2>/dev/null | sort -u | tr '\n' ' ' || true)
