@@ -91,6 +91,15 @@ jobs:
           ("$APP" --appimage-extract-and-run --remote-debugging-port=9334 --no-sandbox > ev/app.out 2>&1 &)
           EVIDENCE_DIR=ev node tools/release/cortex-linux-uitest.js
           code=$?
+          if [ "$code" = 0 ]; then
+            # Structure can be right while the frame is empty. Sample the screenshot: a flat fill has
+            # almost no spread, a real desktop has icons, a taskbar and a clock.
+            SD=$(identify -format '%[fx:standard_deviation]' ev/01-start.png 2>/dev/null || echo '')
+            echo "start-screen standard deviation: ${SD:-<not measured>}"
+            if [ -z "$SD" ]; then echo "FAIL: the start screenshot could not be measured, so the frame was not sampled"; code=1;
+            else awk -v s="$SD" 'BEGIN{ if (s+0 < 0.03) { print "FAIL: the start screen is a flat fill (standard deviation " s "), so the window painted nothing"; exit 1 } }' || code=1
+            fi
+          fi
           echo "--- app output (tail)"; tail -30 ev/app.out || true
           echo "--- the app's own first-frame line"
           grep -h 'first-frame' ~/.config/CORTEX/gpu-rescue.log ~/.config/OMNIVERSE/gpu-rescue.log 2>/dev/null || echo "no first-frame line was written"

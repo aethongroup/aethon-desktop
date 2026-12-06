@@ -71,16 +71,22 @@ const conn = async (page) => {
   const C = await conn(content);
   const T = await conn(tbar);
 
-  /* The frame has to be painted, not merely present: an empty body is the failure this catches. */
-  let len = 0, ms = 0;
+  /* The frame has to be painted, not merely present. A desktop is mostly icons and a taskbar, so
+     text length is a poor measure of "it rendered": the shell's own structure is the measure. The
+     screen must exist at a real size, the body must have children, and the app registry must be
+     populated - and the workflow also samples the screenshot for a flat fill, so an empty frame
+     cannot pass on structure alone. */
+  let painted = { screenH: 0, children: 0, apps: 0, len: 0 }, ms = 0;
   for (let i = 0; i < 60; i++) {
-    len = Number(await C.ev('(document.body&&document.body.innerText||"").length')) || 0;
-    if (len >= 200) { ms = Date.now() - t0; break; }
+    painted = JSON.parse(await C.ev(`(()=>{const s=document.getElementById('screen');return JSON.stringify({screenH:s?s.clientHeight:0,children:document.body?document.body.children.length:0,apps:Object.keys((window.__omni&&window.__omni.APPS)||{}).length,len:(document.body&&document.body.innerText||'').length})})()`));
+    if (painted.screenH > 100 && painted.children >= 3 && painted.apps >= 12) { ms = Date.now() - t0; break; }
     await sleep(1000);
   }
-  ok('body-text-length', len);
+  ok('painted', painted);
   ok('painted-after-ms', ms);
-  if (len < 200) fail('the window never painted real content: body text was ' + len + ' characters after 60s');
+  if (!(painted.screenH > 100)) fail('the shell never laid out its screen area (clientHeight ' + painted.screenH + ' after 60s)');
+  if (painted.children < 3) fail('the window has ' + painted.children + ' top-level elements: it is not a rendered shell');
+  if (painted.apps < 12) fail('the app registry holds ' + painted.apps + ' apps after 60s, so the shell did not finish loading');
   await sleep(4000);
   await C.shot('01-start');
 
