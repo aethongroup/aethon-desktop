@@ -178,13 +178,13 @@ jobs:
             test "$(shasum -a 256 rb/www/index.html | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json)" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
             test "$(shasum -a 256 rb/www/app.js | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/app.js"]' /tmp/manifest.json)" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
-          TAG=lucid-mac-v1.9.12
+          TAG="${{ inputs.tag }}"
           node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
           if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
             echo "release $TAG already exists; uploading to it"
           else
-            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS 1.9.12" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
             echo "created $TAG as a draft"
           fi
           gh release upload "$TAG" *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
@@ -204,12 +204,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release edit lucid-mac-v1.9.12 --repo aethongroup/aethon-desktop --draft=false
-          echo "lucid-mac-v1.9.12 is published"
+          gh release edit "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --draft=false
+          echo "${{ inputs.tag }} is published"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lucid-198-mac
+          name: lucid-mac-${{ inputs.version }}
           path: |
             *.dmg
             *.dmg.sha256
