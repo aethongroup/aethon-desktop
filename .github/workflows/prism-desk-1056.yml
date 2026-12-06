@@ -43,6 +43,10 @@ jobs:
           node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
+          # main.js sets webPreferences.preload to ./preload.js. The 1.0.56 payload shipped without
+          # that file, so the app had no title bar and no updater bridge on every platform.
+          test -f work/preload.js || { echo "FAIL: the payload has no preload.js, but main.js requires one"; exit 1; }
+          grep -q "preload.js" work/main.js || { echo "FAIL: main.js does not reference a preload"; exit 1; }
           MD5=$(md5sum work/app/index.html | cut -d' ' -f1)
           printf 'index_md5=%s\n' "$MD5" > web-taken.txt
           echo "embedded web md5: $MD5 (recorded in web-taken.txt)"
@@ -317,11 +321,13 @@ jobs:
           $env:LSLEEP = "1500"
           node lg\langloop.js 9340 "$PWD\evidence\lang" "WL" "setLang" 2>&1 | Tee-Object -FilePath evidence\lang\log.txt
           $code = $LASTEXITCODE
-          # PRISM has no custom title bar: its window keeps the OS frame and its web app mounts no
-          # fixed bar and no min/max/close buttons (pTb/pbm/pbx/pbc are FORGE's elements). Probing for
-          # them here asserted another product's UI against this one and failed correct code.
-          echo "title bar: PRISM draws none; the OS frame is the title bar"
+          # Restored: PRISM does draw the AETHON title bar, from preload.js, not from index.html.
+          # The earlier note here said PRISM had none because a grep of index.html found no #pTb;
+          # the bar is injected at DOMContentLoaded by the preload, which is why that grep was
+          # worthless and why the 1.0.56 payload could ship without preload.js at all.
+          node lg\tbprobe.js 9340 pTb pbm,pbx,pbc
           $tbcode = $LASTEXITCODE
+          if ($tbcode -ne 0) { throw "AETHON title bar (#pTb) missing or incomplete in the installed app" }
           Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($code -ne 0) { throw "language check failed (exit $code)" }
 
