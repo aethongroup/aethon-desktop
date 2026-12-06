@@ -55,15 +55,23 @@ def main():
     ok(w > 300 and h > 300, "the captured window has real content (%dx%d)" % (w, h))
 
     cs = Quartz.CGColorSpaceCreateDeviceRGB()
-    ctx = Quartz.CGBitmapContextCreate(None, w, h, 8, w * 4, cs, Quartz.kCGImageAlphaPremultipliedLast)
+    buf = bytearray(w * h * 4)
+    ctx = Quartz.CGBitmapContextCreate(buf, w, h, 8, w * 4, cs, Quartz.kCGImageAlphaPremultipliedLast)
+    ok(ctx is not None, "a bitmap context was created to read the window's pixels")
+    if ctx is None:
+        return
     Quartz.CGContextDrawImage(ctx, Quartz.CGRectMake(0, 0, w, h), img)
-    data = Quartz.CGBitmapContextGetData(ctx)
+    cands = []
     try:
-        buf = data.as_buffer()
-    except Exception:
-        buf = bytes(data)
-    if not isinstance(buf, (bytes, bytearray)):
-        buf = bytes(buf)
+        d = Quartz.CGBitmapContextGetData(ctx)
+        if d is not None:
+            cands.append(("getdata", bytes(memoryview(d))))
+    except Exception as e:
+        print("NOTE reading the context data failed: %r" % e)
+    cands.append(("buffer", bytes(buf)))
+    best = max(cands, key=lambda t: sum(1 for b in t[1][:8000] if b))
+    buf = best[1]
+    print("PIXELS source=%s bytes=%d first=%s" % (best[0], len(buf), list(buf[0:4])))
 
     def px(x, y):
         i = (y * w + x) * 4
@@ -84,8 +92,12 @@ def main():
         ok(counts[name] >= 40, "the %s traffic light is drawn in the window's top-left corner (%d pixels)" % (name, counts[name]))
 
     # Nothing else in that corner should be a window-button colour: the app draws no dots of its own.
-    stray = sum(1 for y in range(box_h) for x in range(box_w)
-                if px(x, y)[0] > 240 and px(x, y)[1] > 240 and px(x, y)[2] > 240)
+    stray = 0
+    for y in range(box_h):
+        for x in range(box_w):
+            r, g, b = px(x, y)
+            if r > 240 and g > 240 and b > 240:
+                stray += 1
     print("WHITE_IN_CORNER %d" % stray)
 
 
