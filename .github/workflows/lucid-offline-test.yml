@@ -62,7 +62,7 @@ jobs:
             adb shell screencap -p /sdcard/lucid-restart.png
             adb pull /sdcard/lucid-restart.png evidence/lucid-restart.png
             adb shell pidof com.aethon.lucid
-            grep -E 'com.aethon.lucid|Capacitor|chromium|FATAL EXCEPTION' evidence/logcat.txt | tail -150 > evidence/relevant-logcat.txt
+            grep -E 'com.aethon.lucid|Capacitor|chromium|FATAL EXCEPTION' evidence/logcat.txt | tail -150 > evidence/relevant-logcat.txt || echo "logcat matched none of the relevant patterns"; echo "relevant logcat lines: $(wc -l < evidence/relevant-logcat.txt || echo 0)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
