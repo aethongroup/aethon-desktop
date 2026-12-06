@@ -47,19 +47,21 @@ jobs:
           sips -s format png --resampleHeightWidth 128 128 "$ICNS" --out ../icon-out/app-icon-128.png >/dev/null
           cp "$ICNS" ../icon-out/app.icns
           ls -l ../icon-out
-      - name: Compare the icon inside the built app to the 09 master
+      - name: Compare the icon inside the built app to the 09 icns in the source
         run: |
           set -e
-          python3 -m pip install -q pillow numpy 2>&1 | tail -1 || true
+          python3 -m pip install -q --break-system-packages pillow numpy
           python3 - <<'PY'
           from PIL import Image
           import numpy as np
-          m=Image.open('work/icon.png').convert('RGBA').resize((512,512),Image.LANCZOS)
+          import subprocess
+          subprocess.check_call(['sips','-s','format','png','--resampleHeightWidth','512','512','work/icon.icns','--out','icon-out/source-icns-512.png'],stdout=subprocess.DEVNULL)
+          m=Image.open('icon-out/source-icns-512.png').convert('RGBA')
           a=Image.open('icon-out/app-icon-512.png').convert('RGBA')
           d=np.abs(np.asarray(m,dtype=float)-np.asarray(a,dtype=float)).mean()
           print('mean abs diff app icon vs master:',round(d,3))
-          m.save('icon-out/master-512.png')
-          assert d<6,'app icon does not match the 09 master'
+          m.save('icon-out/source-copy.png')
+          assert d<1,'app icon does not match the source icns'
           PY
       - name: Launch the built app on the runner and check it loads
         run: |
