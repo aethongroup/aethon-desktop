@@ -183,15 +183,24 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   }
 
   /* A touch-hold is where a :hover rule leaks through on a phone. Hold on the group and read again. */
-  await C.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: rest[0].x, y: rest[0].y }] });
+  /* Hold on the middle dot, not the close one: on a build where a touch becomes a click, a hold on
+     Close ends the app and every check after it reads a page that is gone. */
+  const hold = rest[1] || rest[0];
+  await C.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: hold.x, y: hold.y }] });
   await sleep(600);
-  const touch = JSON.parse(await C.ev(READ(0)));
+  const touch = JSON.parse(await C.ev(READ(rest.indexOf(hold))));
   await C.shot('touch-hold');
   ok('touch-hold ' + touch.label + ': ' + look(touch));
   noGlyph(touch, 'during a touch-hold');
   isCovered(touch, 'during a touch-hold');
   await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await sleep(300);
+  await sleep(600);
+  /* A touch that the app reads as a click leaves the window minimized; bring it back before clicking. */
+  try {
+    const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
+    if (w && w.result && w.result.windowId) await C.sendT('Browser.setWindowBounds', { windowId: w.result.windowId, bounds: { windowState: 'normal' } }, 6000);
+  } catch (e) {}
+  await sleep(600);
 
   /* The three of them have to work. Clicking is the only way to know. The window's own bounds come from
      the browser, which keeps answering when the renderer does not; the renderer's geometry is the
