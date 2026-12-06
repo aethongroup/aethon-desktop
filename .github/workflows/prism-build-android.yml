@@ -204,7 +204,12 @@ jobs:
           echo "auth host ok in the built APK: assets/aethon-auth.js calls datumhq"
           sha256sum "$APK" | tee "$APK.sha256"
           if [ "${{ steps.build.outputs.signed }}" = "release" ]; then
-            "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' || { echo "FAIL: the APK is not signed with the established AETHON key, so it would not install over the app on his phone"; exit 1; }
+            # The build-tools directory holds several versions, so the binary is picked the same way
+            # aapt2 is: newest first, one path. A bare glob hands apksigner extra arguments and it
+            # answers "Unsupported command", which reads like a bad signature when it is a bad call.
+            ASIGN=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+            "$ASIGN" verify --print-certs "$APK" | tee /tmp/certs.txt | head -3
+            grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt || { echo "FAIL: the APK is not signed with the established AETHON key, so it would not install over the app on his phone"; exit 1; }
             echo "signature ok: the established AETHON key"
           fi
 
