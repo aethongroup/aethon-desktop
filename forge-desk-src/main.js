@@ -77,16 +77,12 @@ const BAR_HTML = '<!doctype html><meta charset="utf-8"><style>' +
   '#t span{opacity:.6;font-weight:400;letter-spacing:.04em;white-space:nowrap}' +
   '#t i{width:3px;height:14px;border-radius:2px;background:var(--ac);display:block}' +
   '#wc{display:flex;align-items:center;gap:8px;padding-inline-start:12px;-webkit-app-region:no-drag;z-index:2}' +
-  '#wc button{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:grid;place-items:center;cursor:default;transition:filter .14s ease}' +
+  '#wc button{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;display:block;cursor:default;outline:none;transition:filter .14s ease,box-shadow .14s ease;box-shadow:0 0 0 0 rgba(255,255,255,0)}' +
   '#wc #x{background:#ff5f57}#wc #mn{background:#febc2e}#wc #mx{background:#28c840}' +
-  '#wc button:active{filter:brightness(.85)}' +
-  '#wc:hover .g{opacity:1}' +
-  '.g{position:relative;display:block;opacity:0;transition:opacity .12s ease;color:rgba(0,0,0,.62)}' +
-  '.g-min{width:8px;height:1.5px;border-radius:1px;background:currentColor}' +
-  '.g-max{width:7px;height:7px;border:1.2px solid currentColor;border-radius:1.5px}' +
-  '.g-close{width:8px;height:8px}' +
-  '.g-close::before,.g-close::after{content:"";position:absolute;left:0;top:3.2px;width:8px;height:1.3px;border-radius:1px;background:currentColor}' +
-  '</style><div id="appbar"><div id="wc"><button id="x" title="Close" aria-label="Close"><span class="g g-close"></span></button><button id="mn" title="Minimize" aria-label="Minimize"><span class="g g-min"></span></button><button id="mx" title="Maximize" aria-label="Maximize"><span class="g g-max"></span></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
+  '#wc button:hover{filter:brightness(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.16)}' +
+  '#wc button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}' +
+  '#wc button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}' +
+  '</style><div id="appbar"><div id="wc"><button id="x" aria-label="Close"></button><button id="mn" aria-label="Minimize"></button><button id="mx" aria-label="Maximize"></button></div><div id="t"><img id="ic" src="' + ICON + '" alt=""><b>FORGE</b><span>by DATUM</span><i></i></div></div>' +
   '<script>const b=window.forgeBar;document.getElementById("mn").onclick=()=>b("min");document.getElementById("mx").onclick=()=>b("max");document.getElementById("x").onclick=()=>b("close");document.getElementById("t").ondblclick=()=>b("max");</script>';
 function layout() {
   if (!win) return;

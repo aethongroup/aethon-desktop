@@ -33,7 +33,8 @@ function buildTitleBar() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pbd ' + cls;
-    b.title = label;
+    /* No title: the dot is the control and colours only. A native tooltip is text appearing on
+       hover, which is the thing being removed. aria-label keeps the meaning for a screen reader. */
     b.setAttribute('aria-label', label);
     b.addEventListener('click', () => send(cmd));
     bar.appendChild(b);

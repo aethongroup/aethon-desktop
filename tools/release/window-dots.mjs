@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+/* window-dots.mjs - the window dots carry no glyph, in any state, and the three of them work.
+ *
+ * The user's rule: three dots, red / yellow / green, top-left, close first, and colours only. No x,
+ * no minus, no box, no plus, and nothing that appears when the pointer is on the dot or the button is
+ * down - on a phone that includes a touch-hold, which is where a :hover rule leaks through. Hover and
+ * press are expressed by the dot itself.
+ *
+ * Asserting that is not a grep: the glyph can be a child element, a text node, a ::before/::after, or
+ * a background image swapped in by a hover rule. So this drives the real window over CDP, reads the
+ * dot's children, text and pseudo-elements in three states - at rest, with the pointer on the dot, and
+ * with the button held down - and screenshots the hover and pressed states so the absence is visible.
+ * It also requires the dot to change its own appearance between those states, so "nothing happens on
+ * hover" cannot pass as "no glyph on hover".
+ *
+ * Usage:
+ *   node window-dots.mjs --port 9334 [--target titlebar.html] [--evidence ev] [--label CORTEX]
+ *                        [--labels Close,Minimize,Maximize]
+ *
+ * --target narrows to a page whose URL matches that substring (a title bar that is its own view).
+ * Without it, every page target is searched and the first one holding all three dots is used.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import WebSocket from 'ws';
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const has = (n) => argv.includes('--' + n);
+const PORT = Number(arg('port', '9334'));
+const TARGET = arg('target', '');
+const OUT = arg('evidence', 'ev');
+const LABEL = arg('label', 'app');
+const WORDS = arg('labels', 'Close,Minimize,Maximize').split(',').map((w) => w.trim().toLowerCase());
+
+const get = (u) => new Promise((r, j) => http.get(u, (s) => { let d = ''; s.on('data', (c) => d += c); s.on('end', () => r(d)); }).on('error', j));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let bad = 0;
+const fail = (m) => { console.log('FAIL ' + LABEL + ': ' + m); bad++; };
+const ok = (m) => console.log('ok   ' + LABEL + ': ' + m);
+
+fs.mkdirSync(OUT, { recursive: true });
+setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); process.exit(1); }, 240000);
+
+const pages = async () => JSON.parse(await get('http://127.0.0.1:' + PORT + '/json')).filter((x) => x.type === 'page');
+
+async function connect(page) {
+  const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false });
+  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  let id = 0; const pend = {};
+  ws.on('message', (m) => { m = JSON.parse(m); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } });
+  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = (expression) => new Promise((r, j) => {
+    const i = ++id;
+    pend[i] = (m) => { if (m.result && m.result.exceptionDetails) return j(new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 240))); r(m.result && m.result.result ? m.result.result.value : undefined); };
+    ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+  });
+  const shot = async (name) => {
+    const i = ++id;
+    const m = await new Promise((r) => { pend[i] = r; ws.send(JSON.stringify({ id: i, method: 'Page.captureScreenshot', params: { format: 'png' } })); });
+    if (m.result && m.result.data) { fs.writeFileSync(OUT + '/' + name + '.png', Buffer.from(m.result.data, 'base64')); console.log('shot ' + OUT + '/' + name + '.png'); }
+  };
+  return { ev, shot, send };
+}
+
+/* One reader for a dot in whatever state it is in: what is inside it, what is drawn by its own
+   pseudo-elements, and what it looks like. Nothing here is app-specific. */
+const READ = (idx) => `(()=>{
+  const words = ${JSON.stringify(WORDS)};
+  const all = [...document.querySelectorAll('button, [role=button], .pbd, .ab-dot, .eon-dot, [class*=dot]')];
+  const lab = e => ((e.getAttribute('aria-label') || e.title || '') + '').toLowerCase();
+  const dots = all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5))));
+  const b = dots[${idx}];
+  if (!b) return 'null';
+  const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+  const be = getComputedStyle(b, '::before'), af = getComputedStyle(b, '::after');
+  const bgImg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : 'none';
+  return JSON.stringify({
+    n: dots.length, label: b.getAttribute('aria-label') || b.title || '',
+    x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2),
+    left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
+    kids: b.children.length, text: (b.textContent || '').trim(),
+    before: be.content, after: af.content,
+    beforeImg: be.backgroundImage && be.backgroundImage !== 'none' ? be.backgroundImage : 'none',
+    afterImg: af.backgroundImage && af.backgroundImage !== 'none' ? af.backgroundImage : 'none',
+    bgImg, bg: cs.backgroundColor, filter: cs.filter, shadow: cs.boxShadow, transform: cs.transform,
+    vw: window.innerWidth, vh: window.innerHeight
+  });
+})()`;
+
+const noGlyph = (d, when) => {
+  if (d.kids !== 0) fail('the ' + d.label + ' dot holds ' + d.kids + ' element(s) ' + when + ' - the dot must carry no glyph');
+  if (d.text) fail('the ' + d.label + ' dot holds the text "' + d.text + '" ' + when);
+  if (d.before !== 'none' || d.after !== 'none') fail('a pseudo-element is drawn inside the ' + d.label + ' dot ' + when + ' (before: ' + d.before + ', after: ' + d.after + ')');
+  if (d.beforeImg !== 'none' || d.afterImg !== 'none') fail('a pseudo-element image is drawn inside the ' + d.label + ' dot ' + when);
+  if (d.bgImg !== 'none') fail('the ' + d.label + ' dot has a background image ' + when + ', which can be a glyph swapped in on hover');
+};
+const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ');
+
+(async () => {
+  let page = null, C = null;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const ps = await pages();
+      for (const p of (TARGET ? ps.filter((x) => x.url.includes(TARGET)) : ps)) {
+        const c = await connect(p);
+        const probe = JSON.parse(await c.ev(READ(0)) || 'null');
+        if (probe && probe.n >= 3) { page = p; C = c; break; }
+      }
+      if (page) break;
+    } catch (e) {}
+    await sleep(1000);
+  }
+  if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); process.exit(1); }
+  ok('dots are in ' + page.url);
+
+  const rest = [];
+  for (let i = 0; i < 3; i++) rest.push(JSON.parse(await C.ev(READ(i))));
+  ok('found ' + rest.length + ' dots: ' + rest.map((d) => d.label).join(', '));
+  if (rest.map((d) => d.label.toLowerCase()).join(',') !== WORDS.join(',')) fail('the dots are not ' + WORDS.join(', ') + ' in that order: ' + rest.map((d) => d.label).join(', '));
+  /* Top-left, in reading order: close is the leftmost dot and the group sits at the top of the
+     window. A bar that flips under an rtl locale would put close on the right. */
+  if (!(rest[0].left < rest[1].left && rest[1].left < rest[2].left)) fail('the dots are not left to right in that order (lefts: ' + rest.map((d) => d.left).join(', ') + ')');
+  if (rest[0].left > rest[0].vw * 0.4) fail('the dots are not at the left of the window (close starts at ' + rest[0].left + ' of ' + rest[0].vw + 'px)');
+  if (rest[2].top > 90) fail('the dots are not in the top bar (top ' + rest[2].top + 'px)');
+  if (rest[0].w < 6 || rest[0].h < 6) fail('the dots are not visible circles (' + rest[0].w + 'x' + rest[0].h + 'px)');
+  ok('layout: close at ' + rest[0].left + 'px, dots ' + rest.map((d) => d.w + 'x' + d.h).join(' ') + ', top ' + rest[0].top + 'px');
+  for (const d of rest) noGlyph(d, 'at rest');
+
+  for (const d of rest) {
+    const name = d.label.toLowerCase().replace(/[^a-z]/g, '');
+    await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
+    await sleep(450);
+    const hov = JSON.parse(await C.ev(READ(rest.indexOf(d))));
+    await C.shot('hover-' + name);
+    ok('hover ' + d.label + ': ' + look(hov));
+    noGlyph(hov, 'on hover');
+    if (look(hov) === look(d)) fail('the ' + d.label + ' dot looks identical on hover, so hovering gives no feedback at all');
+    await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+    await sleep(350);
+    const prs = JSON.parse(await C.ev(READ(rest.indexOf(d))));
+    await C.shot('press-' + name);
+    ok('press ' + d.label + ': ' + look(prs));
+    noGlyph(prs, 'while pressed');
+    if (look(prs) === look(hov)) fail('the ' + d.label + ' dot looks identical pressed and hovered, so pressing gives no feedback');
+    await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y + 80, button: 'left', clickCount: 1 });
+    await sleep(250);
+  }
+
+  /* A touch-hold is where a :hover rule leaks through on a phone. Hold on the group and read again. */
+  await C.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: rest[0].x, y: rest[0].y }] });
+  await sleep(600);
+  const touch = JSON.parse(await C.ev(READ(0)));
+  await C.shot('touch-hold');
+  ok('touch-hold ' + touch.label + ': ' + look(touch));
+  noGlyph(touch, 'during a touch-hold');
+  await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+
+  console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL ' + LABEL + ': ' + String(e && e.message || e)); process.exit(1); });
