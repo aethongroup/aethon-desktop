@@ -21,6 +21,10 @@ on:
       version_code:
         description: integer versionCode
         required: true
+      diagnostic:
+        description: 'true = build and test only, never publish (used for control runs)'
+        required: false
+        default: 'false'
       payload_tag:
         description: release holding the verified web payload
         required: true
@@ -159,6 +163,9 @@ jobs:
             grep -q 'com.aethon.lucid' ev/2-offline-ui.xml || { echo "FAIL: the app's own window is not the one on screen offline"; head -c 400 ev/2-offline-ui.xml; exit 1; }
             echo "ANDROID FLOW PASS: installed, launched online, launched offline"
       - name: Publish
+        # A control run exists to answer a question about the app, not to ship it. Nothing reaches a
+        # release from a diagnostic dispatch, so it can never clobber a tag that already shipped.
+        if: ${{ inputs.diagnostic != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
