@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Wait for the Android permission dialog the page's microphone request raises,
+screenshot it, and answer it.
+
+Nothing is guessed: every poll dumps the real window through uiautomator and
+prints what is on screen, plus the app's own log lines, so a failure says why.
+The immersive-mode education panel ("Viewing full screen / Got it") is
+dismissed first, because it covers the screen on a cold start and is not the
+dialog we are looking for.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+OVERLAY = ["Got it", "OK", "تمام", "فهمت", "حسنا"]
+ALLOW = [
+    "While using the app",
+    "Only this time",
+    "Allow",
+    "أثناء استخدام التطبيق",
+    "هذه المرة فقط",
+    "السماح",
+]
+
+
+def adb(*args):
+    return subprocess.run(["adb", *args], capture_output=True, text=True).stdout
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+    xml = adb("shell", "cat", "/sdcard/window.xml")
+    if "<hierarchy" not in xml:
+        return []
+    root = ET.fromstring(xml[xml.index("<hierarchy"):])
+    out = []
+    for node in root.iter("node"):
+        text = (node.get("text") or "").strip()
+        if text:
+            out.append((text, node.get("bounds") or ""))
+    return out
+
+
+def tap(bounds):
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+    if not m:
+        return False
+    x = (int(m.group(1)) + int(m.group(3))) // 2
+    y = (int(m.group(2)) + int(m.group(4))) // 2
+    adb("shell", "input", "tap", str(x), str(y))
+    return True
+
+
+def shot(path):
+    adb("shell", "screencap", "-p", "/sdcard/gate-shot.png")
+    adb("pull", "/sdcard/gate-shot.png", path)
+
+
+def main():
+    dialog_shot = sys.argv[1] if len(sys.argv) > 1 else "ev/almahdy-4-mic-dialog.png"
+    deadline = time.time() + 60
+    dismissed = set()
+    while time.time() < deadline:
+        on_screen = nodes()
+        print("on screen: %s" % [t for t, _ in on_screen])
+        for line in adb("logcat", "-d", "-s", "ALMAHDY:I").splitlines()[-6:]:
+            print("   log: %s" % line.strip())
+        for text, bounds in on_screen:
+            if text in ALLOW:
+                print("permission dialog on screen: tapping %r" % text)
+                shot(dialog_shot)
+                print("screenshot: %s" % dialog_shot)
+                tap(bounds)
+                return 0
+        tapped = False
+        for text, bounds in on_screen:
+            if text in OVERLAY and text not in dismissed:
+                print("dismissing the system overlay %r" % text)
+                dismissed.add(text)
+                tap(bounds)
+                tapped = True
+                time.sleep(3)
+                break
+        if not tapped:
+            time.sleep(3)
+    print("FAIL: the Android permission dialog never appeared")
+    shot(dialog_shot.replace("dialog", "no-dialog"))
+    print("--- last app log")
+    print(adb("logcat", "-d", "-s", "ALMAHDY:I")[-4000:])
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
