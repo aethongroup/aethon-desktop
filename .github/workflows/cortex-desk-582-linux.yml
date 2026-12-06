@@ -200,7 +200,10 @@ jobs:
             echo "$R -> $CODE $URL"
             test "$CODE" = "302" || { echo "FAIL: $R answered $CODE"; exit 1; }
             echo "$URL" | grep -q "$TAG" || { echo "FAIL: $R points at a release that is not $TAG: $URL"; exit 1; }
-            HB=$(curl -sIL "$URL" | awk 'BEGIN{IGNORECASE=1}/^HTTP\\//{c=$2}/^content-length:/{l=$2}END{print c" "l}')
+            # Read the status and the length off the final header block. No escaped slashes: an
+            # awk regex written with \\/ through YAML reached awk as a syntax error and the step
+            # reported a route failure that was its own quoting.
+            HB=$(curl -sIL "$URL" | tr -d '\r' | awk 'tolower($1) ~ /^http/ {c=$2} tolower($1)=="content-length:" {l=$2} END{print c" "l}')
             echo "HEAD $URL -> $HB"
             echo "$HB" | grep -q '^200 ' || { echo "FAIL: the URL $R hands out does not answer 200"; exit 1; }
             BYTES=$(echo "$HB" | awk '{print $2}')
