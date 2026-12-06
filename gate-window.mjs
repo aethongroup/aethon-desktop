@@ -85,12 +85,17 @@ function osState(st) {
       return out.trim().split(/\r?\n/).pop();
     }
     if (process.platform === 'linux') {
-      let ids = execFileSync('bash', ['-lc', `xdotool search --pid ${st.proc.pid} 2>/dev/null | tail -1`], { encoding: 'utf8', timeout: 20000 }).trim();
-      if (!ids) ids = execFileSync('bash', ['-lc', `xdotool search --name EON 2>/dev/null | tail -1`], { encoding: 'utf8', timeout: 20000 }).trim();
+      let ids = execFileSync('bash', ['-lc', `xdotool search --pid ${st.proc.pid} 2>/dev/null`], { encoding: 'utf8', timeout: 20000 }).trim();
+      if (!ids) ids = execFileSync('bash', ['-lc', `xdotool search --name EON 2>/dev/null`], { encoding: 'utf8', timeout: 20000 }).trim();
       if (!ids) return 'nowindow';
-      const props = execFileSync('bash', ['-lc', `xprop -id ${ids} _NET_WM_STATE WM_STATE 2>/dev/null`], { encoding: 'utf8', timeout: 20000 });
-      if (/Iconic State/.test(props)) return 'minimized';
-      if (/_NET_WM_STATE_MAXIMIZED_(VERT|HORZ)/.test(props)) return 'maximized';
+      let sawMax = false, sawIconic = false;
+      for (const id of ids.split(/\s+/).filter(Boolean)) {
+        const props = execFileSync('bash', ['-lc', `xprop -id ${id} _NET_WM_STATE WM_STATE 2>/dev/null`], { encoding: 'utf8', timeout: 20000 });
+        if (/Iconic State/.test(props)) sawIconic = true;
+        if (/_NET_WM_STATE_MAXIMIZED_(VERT|HORZ)/.test(props)) sawMax = true;
+      }
+      if (sawIconic) return 'minimized';
+      if (sawMax) return 'maximized';
       return 'normal';
     }
     if (process.platform === 'darwin') {
