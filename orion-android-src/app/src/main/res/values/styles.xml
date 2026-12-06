@@ -1,0 +1,9 @@
+<resources>
+    <style name="OrionTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#07090f</item>
+        <item name="android:colorBackground">#07090f</item>
+        <item name="android:statusBarColor">#07090f</item>
+        <item name="android:navigationBarColor">#07090f</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
