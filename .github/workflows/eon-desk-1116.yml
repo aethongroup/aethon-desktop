@@ -29,7 +29,7 @@ jobs:
           ls -la dist
           ls dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
           ls dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
-          cd ..
+          cd ../..
           ASAR=work/desktop/dist/linux-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
@@ -77,7 +77,7 @@ jobs:
           ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
           powershell -NoProfile -Command "(Get-Item 'dist/*.exe').VersionInfo | Format-List CompanyName,LegalCopyright,FileDescription,ProductName" | tee /tmp/props.txt
           grep -q 'DATUM Technology Group' /tmp/props.txt || { echo 'FAIL: the exe file properties do not carry DATUM Technology Group'; exit 1; }
-          cd ..
+          cd ../..
           ASAR=work/desktop/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
