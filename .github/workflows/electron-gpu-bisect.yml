@@ -95,14 +95,16 @@ jobs:
           Copy-Item app\main.js pkg\main.js
           Copy-Item app\package.json pkg\package.json
           Push-Location pkg
-          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('package.json','utf8'));j.build={appId:'group.aethon.bisect',productName:'Bisect',win:{target:'nsis',requestedExecutionLevel:'requireAdministrator'},nsis:{oneClick:true}};fs.writeFileSync('package.json',JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('package.json','utf8'));j.build={appId:'group.aethon.bisect',productName:'Bisect',win:{target:'nsis',requestedExecutionLevel:'requireAdministrator'},nsis:{oneClick:true}};j.devDependencies={electron:'33.4.11'};fs.writeFileSync('package.json',JSON.stringify(j,null,2))"
+          npm install --no-audit --no-fund 2>&1 | tail -3
+          if (-not (Test-Path "node_modules\electron\dist\electron.exe")) { throw "precondition: electron binary missing in pkg, the packaged variant cannot be tested" }
           npx --yes electron-builder@25.1.8 --win nsis --publish never 2>&1 | Select-Object -Last 8
           $setup = (Get-ChildItem dist -Filter "*.exe" | Where-Object { $_.Name -notlike "*unpacked*" } | Select-Object -First 1).FullName
           Write-Host "setup: $setup"
           $ip = Start-Process -FilePath $setup -ArgumentList "/S" -PassThru -Wait
           Write-Host "installer exit: $($ip.ExitCode)"
           $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Bisect.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
-          if (-not $exe) { Write-Host "installed exe not found; listing:"; Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }; Pop-Location; exit 0 }
+          if (-not $exe) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }; throw "precondition: the packaged elevated app never installed, so this variant tested nothing" }
           Write-Host "installed: $exe"
           $id = [Security.Principal.WindowsIdentity]::GetCurrent()
           $env:BISECT_ELEVATED = "$([Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
