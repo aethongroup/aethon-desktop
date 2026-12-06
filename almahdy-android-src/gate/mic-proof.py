@@ -58,8 +58,24 @@ def shot(path):
     adb("pull", "/sdcard/gate-shot.png", path)
 
 
+def diag(label):
+    pid = adb("shell", "pidof", "com.aethon.almahdy").strip()
+    print("%s: app pid=%s" % (label, pid if pid else "GONE"))
+    adb("shell", "dumpsys", "activity", "activities")
+    top = adb("shell", "dumpsys", "activity", "activities")
+    for line in top.splitlines():
+        if "mResumedActivity" in line or "topResumedActivity" in line:
+            print("%s: %s" % (label, line.strip()))
+    crash = adb("logcat", "-d", "-b", "crash")
+    if crash.strip():
+        print("%s: crash buffer" % label)
+        for line in crash.splitlines()[-40:]:
+            print("   crash: %s" % line)
+
+
 def main():
     dialog_shot = sys.argv[1] if len(sys.argv) > 1 else "ev/almahdy-4-mic-dialog.png"
+    diag("start")
     deadline = time.time() + 60
     dismissed = set()
     while time.time() < deadline:
@@ -86,6 +102,7 @@ def main():
         if not tapped:
             time.sleep(3)
     print("FAIL: the Android permission dialog never appeared")
+    diag("failure")
     shot(dialog_shot.replace("dialog", "no-dialog"))
     print("--- last app log")
     print(adb("logcat", "-d", "-s", "ALMAHDY:I")[-4000:])

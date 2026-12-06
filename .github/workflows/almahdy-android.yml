@@ -202,5 +202,6 @@ jobs:
             ev/
             /tmp/badging.txt
             /tmp/certs.txt
+            /tmp/almahdy-crash.txt
           compression-level: 0
           if-no-files-found: warn

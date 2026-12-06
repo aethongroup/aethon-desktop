@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0f3b8c"));
@@ -87,6 +88,7 @@ public class MainActivity extends Activity {
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void createWeb() {
+        Log.i(TAG, "first frame painted, creating the WebView");
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0f3b8c"));
 
@@ -149,6 +151,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                  try {
                     List<String> needed = new ArrayList<>();
                     List<String> grantable = new ArrayList<>();
                     for (String res : request.getResources()) {
@@ -183,6 +186,15 @@ public class MainActivity extends Activity {
                     pendingPageRequest = request;
                     pendingAndroidPermissions = needed.toArray(new String[0]);
                     requestPermissions(pendingAndroidPermissions, REQ_PAGE_PERMISSIONS);
+                  } catch (Throwable t) {
+                    // Never let the permission plumbing take the app down with it:
+                    // a denied page is a bad page, a dead app is a dead store.
+                    Log.i(TAG, "page permission request failed: " + t);
+                    try {
+                        request.deny();
+                    } catch (Throwable ignored) {
+                    }
+                  }
                 }
             });
         }

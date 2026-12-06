@@ -59,7 +59,16 @@ adb shell am force-stop com.aethon.almahdy >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n com.aethon.almahdy/.MainActivity --ez almahdy_mic_probe true > /tmp/almahdy-start.txt 2>&1 || true
 tail -3 /tmp/almahdy-start.txt
-python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png
+if ! python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png; then
+  echo "--- diagnostics for the microphone step"
+  adb shell pidof com.aethon.almahdy > /tmp/almahdy-pid.txt 2>&1 || true
+  echo "pid: $(cat /tmp/almahdy-pid.txt)"
+  adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || true
+  tail -60 /tmp/almahdy-crash.txt || true
+  adb shell dumpsys activity activities > /tmp/almahdy-activities.txt 2>/dev/null || true
+  grep -E "mResumedActivity|topResumedActivity" /tmp/almahdy-activities.txt | head -5 || true
+  exit 1
+fi
 sleep 12
 adb shell screencap -p /sdcard/almahdy-mic-after.png || true
 adb pull /sdcard/almahdy-mic-after.png ev/almahdy-5-mic-after.png || true
