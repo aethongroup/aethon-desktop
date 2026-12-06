@@ -23,6 +23,7 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
           python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
@@ -90,6 +91,11 @@ jobs:
           ASAR=work/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
+          if [ ! -f rb/www/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
+          VJ=$(cat rb/www/version.json)
+          echo "version.json: $VJ"
+          echo "$VJ" | grep -q '"product": "LUCID"' || { echo "FAIL: version.json does not name LUCID: $VJ"; exit 1; }
+          echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
           WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
           DAT=$(grep -rl DATUM rb/www | wc -l)
           echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
