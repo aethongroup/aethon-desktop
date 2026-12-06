@@ -1,0 +1,138 @@
+name: EON desktop 1.11.8 (Linux and Windows)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1118
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the Linux packages and read the payload back
+        run: |
+          set -e
+          mkdir -p work && tar -xzf eon-desktop-1.11.8.tgz -C work
+          cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          cp ../../icon.ico build/icon.ico
+          npm pkg set homepage=https://aethon-eon.pages.dev
+          npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
+          npm install
+          npx electron-builder@25.1.8 --linux AppImage deb --publish never
+          ls -la dist
+          ls dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
+          ls dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+          cd ../..
+          ASAR=work/desktop/dist/linux-unpacked/resources/app.asar
+          npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
+          APPV=$(node -p "require('./rb/package.json').version")
+          WEBV=$(grep -o "VER='[0-9.]*'" rb/renderer/eon.js | head -1)
+          echo "READBACK linux app=$APPV web=$WEBV"
+          test "$APPV" = "1.11.8"
+          test "$WEBV" = "VER='0.51'" || { echo 'FAIL: packaged web is not 0.51'; exit 1; }
+          grep -q 'by DATUM' rb/renderer/eon.js || { echo 'FAIL: the credit does not read by DATUM'; exit 1; }
+          if grep -q "trafficLightPosition" rb/main.js; then echo 'FAIL: the linux build carries the mac title bar branch'; exit 1; fi
+          grep -q 'eon-dot eon-dot-close' rb/preload.js || { echo 'FAIL: the window bar has no dots'; exit 1; }
+          python3 visible_check.py rb/renderer
+      - name: "Gate: real cold open under a window manager, the three dots, and each one does its job"
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xfwm4 libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2t64 >/dev/null
+          Xvfb :99 -screen 0 1600x1000x24 >/dev/null 2>&1 &
+          sleep 3
+          export DISPLAY=:99
+          xfwm4 --replace >/dev/null 2>&1 &
+          sleep 3
+          node gate-window.mjs dots "$PWD/work/desktop/dist/linux-unpacked/eon" linux 2>&1 | tee gate-linux.txt
+          grep -q 'GATE PASS' gate-linux.txt || { echo 'FAIL: the linux window gate did not pass'; exit 1; }
+      - name: Upload the gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-1118-linux-gate
+          path: |
+            gate-linux.txt
+            gate-dots-linux.png
+          if-no-files-found: warn
+      - name: Publish Linux
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/desktop/dist
+          sha256sum *.AppImage *.deb > EON-1.11.8-linux.sha256
+          cat EON-1.11.8-linux.sha256
+          gh release view eon-desktop-v1.11.8 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-desktop-v1.11.8 --repo ${{ github.repository }} --title "EON Desktop 1.11.8" --notes "EON desktop for Windows and Linux, built from 1.11.8 and carrying the DATUM web app 0.51. The window bar now shows three dots at the left, red yellow green, and each one closes, minimizes and maximizes the window. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload eon-desktop-v1.11.8 *.AppImage *.deb EON-1.11.8-linux.sha256 --repo ${{ github.repository }} --clobber
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1118
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the installer, read the payload and the file properties
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work && tar -xzf eon-desktop-1.11.8.tgz -C work
+          cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          cp ../../icon.ico build/icon.ico
+          npm pkg set homepage=https://aethon-eon.pages.dev
+          npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
+          npm install
+          npx electron-builder@25.1.8 --win nsis --x64 --publish never
+          ls -la dist
+          ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+          powershell -NoProfile -Command "(Get-Item 'dist/*.exe').VersionInfo | Format-List CompanyName,LegalCopyright,FileDescription,ProductName" | tee /tmp/props.txt
+          grep -q 'DATUM Technology Group' /tmp/props.txt || { echo 'FAIL: the exe file properties do not carry DATUM Technology Group'; exit 1; }
+          cd ../..
+          ASAR=work/desktop/dist/win-unpacked/resources/app.asar
+          npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
+          APPV=$(node -p "require('./rb/package.json').version")
+          WEBV=$(grep -o "VER='[0-9.]*'" rb/renderer/eon.js | head -1)
+          echo "READBACK windows app=$APPV web=$WEBV"
+          test "$APPV" = "1.11.8"
+          test "$WEBV" = "VER='0.51'" || { echo 'FAIL: packaged web is not 0.51'; exit 1; }
+          grep -q 'by DATUM' rb/renderer/eon.js || { echo 'FAIL: the credit does not read by DATUM'; exit 1; }
+          grep -q 'eon-dot eon-dot-close' rb/preload.js || { echo 'FAIL: the window bar has no dots'; exit 1; }
+          python3 visible_check.py rb/renderer
+      - name: "Gate: real cold open, the three dots, and each one does its job"
+        shell: bash
+        run: |
+          set -e
+          node gate-window.mjs dots "$PWD/work/desktop/dist/win-unpacked/EON.exe" win 2>&1 | tee gate-win.txt
+          grep -q 'GATE PASS' gate-win.txt || { echo 'FAIL: the windows window gate did not pass'; exit 1; }
+      - name: Upload the gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-1118-windows-gate
+          path: |
+            gate-win.txt
+            gate-dots-win.png
+          if-no-files-found: warn
+      - name: Publish Windows
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd work/desktop/dist
+          sha256sum *.exe > EON-1.11.8-windows.sha256
+          cat EON-1.11.8-windows.sha256
+          gh release view eon-desktop-v1.11.8 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-desktop-v1.11.8 --repo ${{ github.repository }} --title "EON Desktop 1.11.8" --notes "EON desktop for Windows and Linux, built from 1.11.8 and carrying the DATUM web app 0.51. The window bar now shows three dots at the left, red yellow green, and each one closes, minimizes and maximizes the window. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload eon-desktop-v1.11.8 *.exe EON-1.11.8-windows.sha256 --repo ${{ github.repository }} --clobber

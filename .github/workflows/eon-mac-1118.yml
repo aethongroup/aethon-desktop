@@ -1,0 +1,88 @@
+name: EON macOS 1.11.8
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1118
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the dmgs and read the payload back
+        run: |
+          set -e
+          mkdir -p work && tar -xzf eon-desktop-1.11.8.tgz -C work
+          cd work/desktop
+          mkdir -p build
+          cp icon.png build/icon.png
+          cp ../../icon.ico build/icon.ico
+          npm pkg set homepage=https://aethon-eon.pages.dev
+          npm install
+          for a in 1 2 3; do
+            for v in /Volumes/EON*; do hdiutil detach -force "$v" 2>/dev/null || true; done
+            rm -rf dist
+            npx electron-builder@25.1.8 --mac --arm64 --x64 --publish never && break
+            echo retry $a
+            sleep 10
+          done
+          ls -la dist
+          ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
+          cd ../..
+          FOUND=0
+          for ASAR in $(find work/desktop/dist -name app.asar -path '*EON.app*'); do
+            FOUND=$((FOUND+1))
+            rm -rf rb
+            npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
+            APPV=$(node -p "require('./rb/package.json').version")
+            WEBV=$(grep -o "VER='[0-9.]*'" rb/renderer/eon.js | head -1)
+            echo "READBACK mac app=$APPV web=$WEBV"
+            test "$APPV" = "1.11.8"
+            test "$WEBV" = "VER='0.51'" || { echo 'FAIL: packaged web is not 0.51'; exit 1; }
+            grep -q 'by DATUM' rb/renderer/eon.js || { echo 'FAIL: the credit does not read by DATUM'; exit 1; }
+            grep -q "hiddenInset" rb/main.js || { echo 'FAIL: the mac build does not keep the native title bar'; exit 1; }
+            grep -q "trafficLightPosition" rb/main.js || { echo 'FAIL: the mac build does not place the native traffic lights'; exit 1; }
+            grep -q "process.platform === 'darwin'" rb/preload.js || { echo 'FAIL: the window bar has no mac branch'; exit 1; }
+            grep -q "tb.innerHTML = mac ? brand : dots + brand" rb/preload.js || { echo 'FAIL: the mac bar is not the dots-free variant'; exit 1; }
+            python3 visible_check.py rb/renderer
+          done
+          test "$FOUND" -ge 1 || { echo 'FAIL: no packaged app bundle was found to read back'; exit 1; }
+      - name: "Gate: real cold open, no dots of its own, native traffic lights read from the app window"
+        run: |
+          set -e
+          APP=$(ls -d work/desktop/dist/mac-arm64/EON.app 2>/dev/null || ls -d work/desktop/dist/mac/EON.app)
+          echo "APP $APP"
+          xattr -cr "$APP" || true
+          python3 -m pip install --user --break-system-packages --quiet pyobjc-framework-Quartz || python3 -m pip install --user --quiet pyobjc-framework-Quartz || echo 'WARN: Quartz could not be installed'
+          "$PWD/$APP/Contents/MacOS/EON" >/dev/null 2>&1 &
+          APPPID=$!
+          sleep 10
+          python3 mac-lights.py 2>&1 | tee mac-lights.txt || true
+          kill $APPPID 2>/dev/null || true
+          sleep 3
+          node gate-window.mjs dots "$PWD/$APP/Contents/MacOS/EON" mac 2>&1 | tee gate-mac.txt
+          grep -q 'GATE PASS' gate-mac.txt || { echo 'FAIL: the mac window gate did not pass'; exit 1; }
+          grep -q 'LIGHTS GATE PASS' mac-lights.txt || { echo 'FAIL: the native traffic lights were not read off the app window'; exit 1; }
+      - name: Upload the gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-1118-mac-gate
+          path: |
+            gate-mac.txt
+            mac-lights.txt
+            gate-dots-mac.png
+          if-no-files-found: warn
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          shasum -a 256 work/desktop/dist/*.dmg | tee EON-1.11.8-mac.sha256
+          gh release view eon-mac-v1.11.8 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create eon-mac-v1.11.8 --repo ${{ github.repository }} --title "EON macOS 1.11.8" --notes "EON for macOS, Apple silicon and Intel, carrying the DATUM web app 0.51. The window keeps the native traffic lights and draws no window buttons of its own. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          gh release upload eon-mac-v1.11.8 work/desktop/dist/*.dmg EON-1.11.8-mac.sha256 --repo ${{ github.repository }} --clobber
