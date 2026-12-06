@@ -220,8 +220,10 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   };
   const click = async (d) => {
     await C.sendT('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y }, 6000);
-    await C.sendT('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 }, 6000);
-    await C.sendT('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 }, 6000);
+    /* buttons:1 on the press is what makes Chromium synthesise a real click; without it the dot never
+       fires and every click check reads an unchanged window. */
+    await C.sendT('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', buttons: 1, clickCount: 1 }, 6000);
+    await C.sendT('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', buttons: 0, clickCount: 1 }, 6000);
   };
   const b0 = await bounds();
   const pick = (want) => rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
