@@ -3,11 +3,12 @@
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
-  var BASE = 'https://aethongroup.pages.dev', SK = 'aethon_auth_v1';
+  var BASE = 'https://datumhq.pages.dev', SK = 'aethon_auth_v1';
   /* The API lives on datumhq; aethongroup only redirects /api/* there. That redirect is a 301, and a
      301 turns the handoff POST into a GET with no body, which datumhq rejects as bad_request. So the
-     calls go straight to the API host (its CORS allows this origin) while the sign-in page stays on
-     BASE, which is where the account UI actually is. */
+     calls go straight to the API host (its CORS allows this origin). BASE is datumhq too: the same
+     account page is served on both hosts, but aethongroup's copy calls its API relatively and every
+     POST in the sign-in flow is 301'd into a GET there, so it can never issue a code. */
   var API = 'https://datumhq.pages.dev';
   var nat = window.AethonAuthNative, desk = window.aethonDesktop, cbs = {}, seq = 0;
   var st = { token: '', email: '' };
