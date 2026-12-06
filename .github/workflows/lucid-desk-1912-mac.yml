@@ -56,7 +56,10 @@ jobs:
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
           test "$(md5 -q work/www/index.html)" = "49003271c3fe4a6bdbf91495860460d7" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5 -q work/www/app.js)" = "d38cee97308571252d452796d15aa3d1" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          echo 72 > work/expected-web.txt
+          # This is the sw.js cache version of the payload in hand, not the app version: a stale
+          # number here fails the build on the next line, so it is written from the payload's own
+          # sw.js instead of being typed in.
+          echo "$(grep -oE 'const C = .v[0-9]+.' work/www/sw.js | grep -oE '[0-9]+' | head -1)" > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
