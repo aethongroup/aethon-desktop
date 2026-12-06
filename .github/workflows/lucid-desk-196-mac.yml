@@ -50,6 +50,7 @@ jobs:
           for i in $(seq 1 40); do curl -s http://127.0.0.1:9333/json > ../../targets.json && grep -q 'index.html' ../../targets.json && break; sleep 2; done
           grep -q 'index.html' ../../targets.json && echo "MAC LAUNCH PASS" || { echo "MAC LAUNCH FAIL"; tail -20 ../../app.log; exit 1; }
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
+          export EXPECT_WEB=$WEB
           node - <<'JSEOF'
           const http=require('http'),WebSocket=require('ws'),fs=require('fs');
           const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
@@ -66,7 +67,7 @@ jobs:
             const info=await ev('JSON.stringify({len:(document.body.innerText||"").length,build:String((window.__lucidOtaState||{}).build||"")})');
             console.log('ui: '+info);
             if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(JSON.parse(info).build!=='v58'){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build);process.exit(1);}
+            if(JSON.parse(info).build!==('v'+process.env.EXPECT_WEB)){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build+' expected v'+process.env.EXPECT_WEB);process.exit(1);}
 
             const shell=await ev('(function(){var a=document.getElementById("appbar");var dots=a?a.querySelectorAll(".ab-dot"):[];var cs=getComputedStyle,arr=[];for(var i=0;i<dots.length;i++){arr.push(cs(dots[i]).backgroundColor)}return JSON.stringify({appbar:!!a,dots:dots.length,colors:arr})})()');
             console.log('shell: '+shell);
