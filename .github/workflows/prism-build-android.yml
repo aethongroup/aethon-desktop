@@ -143,14 +143,29 @@ jobs:
         shell: bash
         id: build
         env:
-          KEYSTORE_B64: ${{ secrets.PRISM_KEYSTORE_BASE64 || secrets.LUCID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.PRISM_KEYSTORE_PASSWORD || secrets.LUCID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.PRISM_KEY_ALIAS || secrets.LUCID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.PRISM_KEY_PASSWORD || secrets.LUCID_KEY_PASSWORD }}
+          LUCID_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
+          LUCID_PW: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
+          LUCID_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
+          LUCID_KEYPW: ${{ secrets.LUCID_KEY_PASSWORD }}
+          PRISM_B64: ${{ secrets.PRISM_KEYSTORE_BASE64 }}
+          PRISM_PW: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
+          PRISM_ALIAS: ${{ secrets.PRISM_KEY_ALIAS }}
+          PRISM_KEYPW: ${{ secrets.PRISM_KEY_PASSWORD }}
         run: |
           set -e
           cd prism-android-src
           chmod +x gradlew
+          # The certificate his phone already trusts is the one LUCID signs with, so the LUCID secrets
+          # are the source. A PRISM_* secret, if one exists, is only a fallback - a stale copy under
+          # that name is exactly how a build ends up signed with a key the installed app refuses.
+          if [ -n "$LUCID_B64" ]; then
+            KEYSTORE_B64="$LUCID_B64"; KEYSTORE_PASSWORD="$LUCID_PW"; KEY_ALIAS="$LUCID_ALIAS"; KEY_PASSWORD="$LUCID_KEYPW"
+            KEYSTORE_SOURCE="LUCID_*"
+          else
+            KEYSTORE_B64="$PRISM_B64"; KEYSTORE_PASSWORD="$PRISM_PW"; KEY_ALIAS="$PRISM_ALIAS"; KEY_PASSWORD="$PRISM_KEYPW"
+            KEYSTORE_SOURCE="PRISM_*"
+          fi
+          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no))"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/prism-release.keystore
             cat >> app/build.gradle <<GRADLE
@@ -208,7 +223,8 @@ jobs:
             # aapt2 is: newest first, one path. A bare glob hands apksigner extra arguments and it
             # answers "Unsupported command", which reads like a bad signature when it is a bad call.
             ASIGN=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-            "$ASIGN" verify --print-certs "$APK" | tee /tmp/certs.txt | head -3
+            "$ASIGN" verify --print-certs "$APK" > /tmp/certs.txt 2>&1 || true
+            cat /tmp/certs.txt
             grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt || { echo "FAIL: the APK is not signed with the established AETHON key, so it would not install over the app on his phone"; exit 1; }
             echo "signature ok: the established AETHON key"
           fi
