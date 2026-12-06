@@ -44,12 +44,13 @@ const conn = async (page) => {
     pend[i] = (m) => { if (m.result && m.result.exceptionDetails) return j(new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300))); r(m.result && m.result.result ? m.result.result.value : undefined); };
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   });
+  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   const shot = async (n) => {
     const i = ++id;
     const m = await new Promise((r) => { pend[i] = r; ws.send(JSON.stringify({ id: i, method: 'Page.captureScreenshot', params: { format: 'png' } })); });
     if (m.result && m.result.data) { fs.writeFileSync(OUT + '/' + n + '.png', Buffer.from(m.result.data, 'base64')); console.log('shot ' + n + '.png'); }
   };
-  return { ev, shot };
+  return { ev, shot, send };
 };
 
 (async () => {
@@ -106,30 +107,74 @@ const conn = async (page) => {
   if (!/Close/i.test(tb.controls.join())) fail('the title bar has no close control (controls found: ' + tb.controls.join(', ') + ')');
   const btn = (what) => `(()=>{const i={minimize:'m',maximize:'z',close:'x'}['${what}'];const byId=i&&document.getElementById(i);if(byId)return byId;return [...document.querySelectorAll('[title]')].find(e=>new RegExp('${what}','i').test(e.title))||null})()`;
 
-  /* The real window controls, through the real title bar buttons. */
-  /* Width is a poor witness: the window opens nearly as wide as the 1280px screen, so "maximize"
-     moves it by a pixel. The window manager's own state is the fact to read. */
-  const ow = () => C.ev('window.outerWidth');
+  /* The window dots, colours only. This is the check the user asked for: hover the group, press each
+     dot, and read the DOM again in that state. A glyph that appears on hover or on press is exactly
+     what must not exist, so the state is sampled while the pointer is on the dot and while the button
+     is down, and each of those states is screenshotted. */
   const winId = sh('xdotool search --name "^CORTEX$" | head -1');
   const wmState = () => (winId ? sh('xprop -id ' + winId + ' _NET_WM_STATE') : '');
   if (!winId) fail('the app window is not in the X server under the name CORTEX, so its state cannot be read');
-  const w0 = await ow();
-  const st0 = wmState();
-  await T.ev(btn('maximize') + '.click()'); await sleep(2000);
-  const w1 = await ow();
+  const readDots = `(()=>{const bs=[...document.querySelectorAll('button')];
+    return JSON.stringify(bs.filter(b=>/close|minimize|maximize/i.test((b.getAttribute('aria-label')||'')+(b.title||''))).map(b=>{
+      const r=b.getBoundingClientRect(),cs=getComputedStyle(b),be=getComputedStyle(b,'::before'),af=getComputedStyle(b,'::after');
+      return {id:b.id,label:b.getAttribute('aria-label')||b.title||'',x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),
+              w:Math.round(r.width),h:Math.round(r.height),kids:b.children.length,text:b.textContent.trim(),
+              before:be.content,after:af.content,bg:cs.backgroundColor,filter:cs.filter,shadow:cs.boxShadow};}))})()`;
+  const dots = JSON.parse(await T.ev(readDots));
+  ok('dots', dots.map((d) => ({ id: d.id, label: d.label, size: d.w + 'x' + d.h, bg: d.bg, kids: d.kids, text: d.text, before: d.before, after: d.after })));
+  if (dots.length !== 3) fail('the title bar has ' + dots.length + ' window dots, expected 3');
+  if (dots.map((d) => d.label.toLowerCase()).join(',') !== 'close,minimize,maximize') fail('the dots are not close, minimize, maximize in that order: ' + dots.map((d) => d.label).join(','));
+  const noGlyph = (d, when) => {
+    if (d.kids !== 0) fail('the ' + d.label + ' dot holds ' + d.kids + ' element(s) ' + when + ': the dot must carry no glyph');
+    if (d.text) fail('the ' + d.label + ' dot holds the text "' + d.text + '" ' + when);
+    if (d.before !== 'none' || d.after !== 'none') fail('a drawn pseudo-element appears inside the ' + d.label + ' dot ' + when + ' (before: ' + d.before + ', after: ' + d.after + ')');
+  };
+  const stateOf = async (id) => JSON.parse(await T.ev(`(()=>{const b=document.getElementById('${id}');const cs=getComputedStyle(b),be=getComputedStyle(b,'::before'),af=getComputedStyle(b,'::after');return JSON.stringify({kids:b.children.length,text:b.textContent.trim(),before:be.content,after:af.content,filter:cs.filter,shadow:cs.boxShadow})})()`));
+  for (const d of dots) {
+    const rest = await stateOf(d.id);
+    noGlyph(rest, 'at rest');
+    await T.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
+    await sleep(450);
+    const hov = await stateOf(d.id);
+    await T.shot('hover-' + d.label.toLowerCase());
+    ok('hover-' + d.label, hov);
+    noGlyph(hov, 'on hover');
+    if (hov.filter === rest.filter && hov.shadow === rest.shadow) fail('the ' + d.label + ' dot does not react to hover at all, so hovering is silent');
+    await T.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+    await sleep(350);
+    const prs = await stateOf(d.id);
+    await T.shot('press-' + d.label.toLowerCase());
+    ok('press-' + d.label, prs);
+    noGlyph(prs, 'while pressed');
+    if (prs.filter === hov.filter && prs.shadow === hov.shadow) fail('the ' + d.label + ' dot looks the same pressed as hovered, so pressing is silent');
+    /* Release away from the dot: the pressed state is the evidence here, not the action. */
+    await T.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y + 60, button: 'left', clickCount: 1 });
+    await sleep(300);
+  }
+  const clickDot = async (label) => {
+    const d = dots.find((x) => x.label.toLowerCase() === label);
+    await T.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
+    await sleep(120);
+    await T.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+    await sleep(120);
+    await T.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+  };
+
+  /* The three controls really act. Width is a poor witness - the window opens nearly as wide as the
+     1280px screen - so the window manager's own state is read before and after. */
+  await clickDot('maximize'); await sleep(2000);
   const st1 = wmState();
-  ok('maximize', w0 + ' -> ' + w1 + ' | ' + st1);
-  if (!/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st1)) fail('the maximize control did not maximize the window (_NET_WM_STATE: ' + (st1 || 'nothing') + ')');
+  ok('maximize', st1);
+  if (!/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st1)) fail('clicking maximize did not maximize the window (_NET_WM_STATE: ' + (st1 || 'nothing') + ')');
   await C.shot('02-maximized');
-  await T.ev(btn('maximize') + '.click()'); await sleep(2000);
-  const w2 = await ow();
+  await clickDot('maximize'); await sleep(2000);
   const st2 = wmState();
-  ok('restore', w1 + ' -> ' + w2 + ' | ' + st2);
-  if (/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st2)) fail('the second click did not restore the window (_NET_WM_STATE: ' + st2 + ')');
-  await T.ev(btn('minimize') + '.click()'); await sleep(1500);
+  ok('restore', st2);
+  if (/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st2)) fail('clicking maximize again did not restore the window (_NET_WM_STATE: ' + st2 + ')');
+  await clickDot('minimize'); await sleep(1800);
   const st = winId ? sh('xprop -id ' + winId + ' WM_STATE') : '';
   ok('minimized-wm-state', st || 'no window state read');
-  if (!/Iconic/i.test(st)) fail('the minimize control did not minimize the window (WM_STATE: ' + (st || 'nothing') + ')');
+  if (!/Iconic/i.test(st)) fail('clicking minimize did not minimize the window (WM_STATE: ' + (st || 'nothing') + ')');
   if (winId) { sh('xdotool windowactivate ' + winId); await sleep(1200); }
 
   /* The language catalogue: the real list, and a switch that reloads the shell into English. */
@@ -192,6 +237,17 @@ const conn = async (page) => {
   ok('screen-after-calculator', scr);
   if (!scr || scr.length < 3) fail('nothing was on screen after starting Calculator');
   await C.shot('05-calculator');
+
+  /* Close last, because it ends the app: the dot has to close the window and take the process with it. */
+  await clickDot('close');
+  let gone = false;
+  for (let i = 0; i < 25; i++) {
+    await sleep(1000);
+    try { const ps = await pages(); if (!ps.length) { gone = true; break; } } catch (e) { gone = true; break; }
+  }
+  const stillRunning = sh('pgrep -f "CORTEX" | head -1');
+  ok('close-exits-app', gone ? 'the window and the debugging target are gone' : 'still running: ' + (stillRunning || 'unknown'));
+  if (!gone) fail('clicking the close dot did not close the app');
 
   fs.writeFileSync(OUT + '/report.json', JSON.stringify(R, null, 1));
   console.log('CORTEX LINUX UI PASS');
