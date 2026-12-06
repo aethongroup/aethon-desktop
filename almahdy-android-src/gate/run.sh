@@ -219,6 +219,14 @@ xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
 # artwork; the pixel check against the reference file happens below.
 if not xxx:
     raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
+# Resource file names are obfuscated in a release build, so hand the pixel
+# check the real entry rather than guessing a path.
+import os
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+n192 = [n for (n, w, h) in seen if (w, h) == (192, 192)][0]
+open('/tmp/iconcheck/name.txt', 'w').write(n192)
+open('/tmp/iconcheck/icon.png', 'wb').write(z.read(n192))
+print('192x192 launcher entry: %s' % n192)
 for d, px in want.items():
     if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
         raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
@@ -232,8 +240,7 @@ PYICON
 # Pixel identity with the old app's own artwork, not just the same size.
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
-  unzip -o -q "$APK" 'res/mipmap-xxxhdpi*/ic_launcher.png' -d /tmp/iconcheck
-  NEWICON=$(ls /tmp/iconcheck/res/mipmap-xxxhdpi*/ic_launcher.png | head -1)
+  NEWICON=/tmp/iconcheck/icon.png
   "$IMG" "$NEWICON" /tmp/new-192.png
   AE=$("$IMG" compare -metric AE /tmp/new-192.png gate/old-ic-launcher-192.png null: 2>&1 || true)
   echo "icon pixels differing from the old app's artwork: $AE"
