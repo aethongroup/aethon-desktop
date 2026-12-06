@@ -227,6 +227,12 @@ jobs:
             --version 1.9.8 \
             --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/linux \
             --route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux
+      - name: The live site must report the build this app carries
+        shell: bash
+        run: |
+          # The id comes from the sw.js the site is actually serving, so it cannot drift from the
+          # deployment. A mismatch fails here rather than shipping an app whose web is a different build.
+          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect v67 --require-ok --wait 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
