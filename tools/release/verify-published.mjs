@@ -58,8 +58,11 @@ console.log('assets: ' + names.join(', '));
 // workflows holds everyone's files; downloading all of them made one platform's run fail because a
 // sibling had not uploaded yet, and the failure then flipped a finished release back to draft.
 const ONLY_RE = ONLY ? new RegExp(ONLY) : null;
+// A matched asset's sibling .sha256 comes with it: without it there is no hash to compare, and the
+// run then verifies nothing at all, which is a worse outcome than not filtering.
+const wanted = (n) => !ONLY_RE || ONLY_RE.test(n) || (n.endsWith('.sha256') && ONLY_RE.test(n.slice(0, -7)));
 for (const a of assets.assets) {
-  if (ONLY_RE && !ONLY_RE.test(a.name)) { console.log('not this platform, not downloaded: ' + a.name); continue; }
+  if (!wanted(a.name)) { console.log('not this platform, not downloaded: ' + a.name); continue; }
   sh('gh release download ' + TAG + ' --repo aethongroup/aethon-desktop --pattern ' + JSON.stringify(a.name) + ' --dir dl --clobber');
 }
 const dl = join(work, 'dl');
