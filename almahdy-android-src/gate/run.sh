@@ -266,6 +266,16 @@ adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | 
 # The camera button: the store's capture sheet asks for an input with
 # capture=environment, and the wrapper must open a camera app for it instead of
 # the file picker. The gate taps the page's own button and watches what comes up.
+echo "--- which deployment of the store this run is testing"
+# The store stamps its own build into the page (const BUILD='T131'), and
+# /version.json carries it too, so the run says which deployment it loaded
+# instead of the report having to guess from deploy times.
+SITE_URL="${SITE:-https://almahdy-store.pages.dev}"
+echo "site: $SITE_URL"
+curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
+echo
+curl -sS --max-time 20 "$SITE_URL/" 2>/dev/null | grep -o "BUILD='[^']*'" | head -1 || true
+
 echo "--- the paper photo the camera has in front of it"
 # The workflow sets this sheet as the virtual scene's table poster, so the
 # camera's own shot is a photo of a paper. It is also pushed into the gallery,
