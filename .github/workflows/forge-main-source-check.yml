@@ -26,6 +26,7 @@ jobs:
           cp -r forge-desk-src/. work/
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -181,6 +182,11 @@ jobs:
           else { Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }; throw "no app payload in the installed folder: neither app.asar nor resources\app, this check tested nothing" }
           if (-not (Test-Path "rbmain\package.json")) { throw "extracted payload has no package.json, this check tested nothing" }
           $ver = node -p "require('./rbmain/package.json').version"
+          if (-not (Test-Path "rbmain\app\version.json")) { throw "the installed payload has no app/version.json, so nothing states what this build is" }
+          $vj = Get-Content rbmain\app\version.json -Raw | ConvertFrom-Json
+          Write-Host ("version.json: " + ($vj | ConvertTo-Json -Compress))
+          if ($vj.product -ne "FORGE") { throw "version.json names $($vj.product)" }
+          if ($vj.version -ne $ver) { throw "version.json says $($vj.version) but the package says $ver" }
           $txt = [System.IO.File]::ReadAllText("$PWD\rbmain\app\index.html")
           if (-not $txt.TrimEnd().EndsWith('<script src="ota.js"></script></body></html>')) { throw 'update card script tag missing from the installed index' }
           $txt = $txt.Replace('<script src="ota.js"></script></body></html>','</body></html>')
