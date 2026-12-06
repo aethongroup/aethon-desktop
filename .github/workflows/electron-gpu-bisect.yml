@@ -62,6 +62,9 @@ jobs:
           process.on('uncaughtException', e => { log('uncaught', String(e)); dump(); app.exit(3); });
           J
           npm install --no-audit --no-fund electron@33.4.11 2>&1 | tail -3
+          npm install --no-audit --no-fund systeminformation 2>&1 | tail -2
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('package.json','utf8'));j.devDependencies=Object.assign({},j.devDependencies,j.dependencies);delete j.dependencies;fs.writeFileSync('package.json',JSON.stringify(j,null,2))"
+          node -e "require('systeminformation');console.log('systeminformation loads')" 
           if [ ! -f node_modules/electron/dist/electron.exe ]; then node node_modules/electron/install.js; fi
           ls -l node_modules/electron/dist/electron.exe
       - name: Run variants A (bare), B (launch window first), C (systeminformation)
