@@ -15,6 +15,10 @@ inputs:
     description: Give the emulator an audio device, so microphone capture can be proven. Off by default.
     required: false
     default: 'false'
+  extra-emulator-options:
+    description: Extra emulator flags, appended to the launch line (e.g. -camera-back virtualscene -virtualscene-poster table=/path/paper.jpg)
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -44,5 +48,5 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio == 'true' && '' || '-noaudio' }} -memory 3072 -no-boot-anim -no-metrics
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio == 'true' && '' || '-noaudio' }} -memory 3072 -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
         script: ${{ inputs.script }}

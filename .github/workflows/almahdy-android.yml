@@ -166,6 +166,10 @@ jobs:
         with:
           script: bash almahdy-android-src/gate/run.sh
           audio: 'true'
+          # A real paper photo in front of the emulated camera: the virtual
+          # scene's table poster is the sheet, so the shot the page analyses is
+          # a photo of a paper with lines on it, not the synthetic room.
+          extra-emulator-options: '-camera-back virtualscene -virtualscene-poster table=${{ github.workspace }}/almahdy-android-src/gate/paper-photo.jpg'
 
       - name: Publish the APK to its release
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'

@@ -266,6 +266,15 @@ adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | 
 # The camera button: the store's capture sheet asks for an input with
 # capture=environment, and the wrapper must open a camera app for it instead of
 # the file picker. The gate taps the page's own button and watches what comes up.
+echo "--- the paper photo the camera has in front of it"
+# The workflow sets this sheet as the virtual scene's table poster, so the
+# camera's own shot is a photo of a paper. It is also pushed into the gallery,
+# so the phone holds the same photo as a normal picture.
+adb shell mkdir -p /sdcard/Pictures >/dev/null 2>&1 || true
+adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
+adb shell ls -l /sdcard/Pictures/paper.jpg || true
+
 echo "--- camera intent proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
 echo "camera app on this emulator: ${CAM:-none}"
@@ -323,14 +332,32 @@ else
   adb shell screencap -p /sdcard/almahdy-photo-back.png || true
   adb pull /sdcard/almahdy-photo-back.png ev/almahdy-13-photo-back.png || true
   # What the page says after the photo comes back: the review card's own text,
-  # so a failure carries its step and code instead of only a picture.
-  sleep 12
-  adb shell screencap -p /sdcard/almahdy-photo-back2.png || true
-  adb pull /sdcard/almahdy-photo-back2.png ev/almahdy-13b-photo-back-later.png || true
-  adb shell uiautomator dump /sdcard/review.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
+  # so a failure carries its step and code instead of only a picture. The page
+  # analyses the photo before it shows anything, so this watches it for a full
+  # minute, one frame and one text dump every 10 s, to tell a slow answer from
+  # a step that never comes back.
+  ALL_TEXT=""
+  for i in 1 2 3 4 5 6; do
+    sleep 10
+    adb shell screencap -p /sdcard/almahdy-poll.png >/dev/null 2>&1 || true
+    adb pull /sdcard/almahdy-poll.png "ev/almahdy-13-poll-$i.png" >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/review.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
+    TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml 2>/dev/null | sort -u | tr '\n' ' ' || true)
+    ALL_TEXT="$ALL_TEXT $TXT"
+    echo "poll +$((i*10))s: $TXT"
+  done
   echo "--- page text after the photo came back"
   grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true
+  echo "--- what the page did with the photo, 60 s after it came back"
+  if grep -q 'حصل غلط' <<< "$ALL_TEXT"; then
+    echo "RED: the page showed its error sheet (حصل غلط) after the photo came back"
+  elif grep -q 'بيحلل' <<< "$ALL_TEXT"; then
+    echo "STILL ANALYSING: 60 s after the photo came back the page is still on its"
+    echo "                analysing sheet, with no card and no error"
+  else
+    echo "NOTE: the analysing sheet is gone; the screenshots show what replaced it"
+  fi
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
   grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
   if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
