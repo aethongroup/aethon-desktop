@@ -57,13 +57,21 @@ function makePack() {
     }
     counts.add(keys);
     manifest.locales[loc] = { md5: md5(buf), keys };
+    // A packaged app loads the .js copy under file://, where fetch() cannot read json. Carry both
+    // forms in the manifest, or a package can ship new json and stale js and still look correct.
+    const jsFile = path.join(dir, `${loc}.js`);
+    if (fs.existsSync(jsFile)) manifest.locales[loc].js_md5 = md5(fs.readFileSync(jsFile));
   }
   manifest.locale_count = files.length;
   manifest.key_counts = [...counts].sort((a, b) => a - b);
   // One archive with the locale files at the root, built from a staging copy so the input dir
   // is never mutated and the archive carries nothing but the packs.
   const stage = fs.mkdtempSync('/tmp/packstage-');
-  for (const f of files) fs.copyFileSync(path.join(dir, f), path.join(stage, f));
+  for (const f of files) {
+    fs.copyFileSync(path.join(dir, f), path.join(stage, f));
+    const jsFile = path.join(dir, f.replace(/\.json$/, '.js'));
+    if (fs.existsSync(jsFile)) fs.copyFileSync(jsFile, path.join(stage, f.replace(/\.json$/, '.js')));
+  }
   const tar = path.join(out, 'packs.tar.gz');
   execFileSync('tar', ['czf', tar, '-C', stage, '.'], { stdio: 'inherit' });
   const tarBuf = fs.readFileSync(tar);
@@ -99,6 +107,14 @@ function verifyPack() {
       problems.push(`${loc}: not valid json`);
     }
     if (keys !== want.keys) problems.push(`${loc}: ${keys} keys != manifest ${want.keys}`);
+    if (want.js_md5) {
+      const jsFile = path.join(dir, `${loc}.js`);
+      if (!fs.existsSync(jsFile)) problems.push(`${loc}: .js pack missing from the package`);
+      else {
+        const jsGot = md5(fs.readFileSync(jsFile));
+        if (jsGot !== want.js_md5) problems.push(`${loc}: js md5 ${jsGot} != manifest ${want.js_md5}`);
+      }
+    }
   }
   const extra = [...present].filter((l) => !(l in manifest.locales));
   if (extra.length) problems.push(`locales in the package but not in the manifest: ${extra.join(', ')}`);
