@@ -68,12 +68,43 @@ async function open() {
   return st;
 }
 
-async function stateOf(st) {
-  const out = { cdp: null, dom: null };
+import { execFileSync } from 'node:child_process';
+
+// The window manager's own answer, not a guess from page geometry: Electron does not implement
+// Browser.getWindowForTarget, and a page that happens to fill a small screen is not "maximized".
+function osState(st) {
   try {
-    const r = await st.cdp.send('Browser.getWindowForTarget', { targetId: st.target.id });
-    if (r && r.bounds && r.bounds.windowState) out.cdp = r.bounds.windowState;
-  } catch (e) { out.cdp = 'unavailable'; }
+    if (process.platform === 'win32') {
+      const ps = [
+        "$p = Get-Process EON -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+        "if (-not $p) { 'nowindow'; exit }",
+        "Add-Type -Name U -Namespace G -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool IsZoomed(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr h);'",
+        "if ([G.U]::IsIconic($p.MainWindowHandle)) { 'minimized' } elseif ([G.U]::IsZoomed($p.MainWindowHandle)) { 'maximized' } else { 'normal' }"
+      ].join('; ');
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 20000 });
+      return out.trim().split(/\r?\n/).pop();
+    }
+    if (process.platform === 'linux') {
+      let ids = execFileSync('bash', ['-lc', `xdotool search --pid ${st.proc.pid} 2>/dev/null | tail -1`], { encoding: 'utf8', timeout: 20000 }).trim();
+      if (!ids) ids = execFileSync('bash', ['-lc', `xdotool search --name EON 2>/dev/null | tail -1`], { encoding: 'utf8', timeout: 20000 }).trim();
+      if (!ids) return 'nowindow';
+      const props = execFileSync('bash', ['-lc', `xprop -id ${ids} _NET_WM_STATE WM_STATE 2>/dev/null`], { encoding: 'utf8', timeout: 20000 });
+      if (/Iconic State/.test(props)) return 'minimized';
+      if (/_NET_WM_STATE_MAXIMIZED_(VERT|HORZ)/.test(props)) return 'maximized';
+      return 'normal';
+    }
+    if (process.platform === 'darwin') {
+      const out = execFileSync('bash', ['-lc', `osascript -e 'tell application "System Events" to tell process "EON" to get value of attribute "AXMinimized" of window 1' 2>/dev/null`], { encoding: 'utf8', timeout: 20000 }).trim();
+      return out === 'true' ? 'minimized' : (out === 'false' ? 'normal' : 'unknown');
+    }
+  } catch (e) {
+    return 'probe-failed';
+  }
+  return 'unknown';
+}
+
+async function stateOf(st) {
+  const out = { os: osState(st), dom: null };
   try {
     out.dom = await st.cdp.js('({vis:document.visibilityState,w:outerWidth,h:outerHeight,aw:screen.availWidth,ah:screen.availHeight})');
   } catch (e) { out.dom = null; }
@@ -81,12 +112,8 @@ async function stateOf(st) {
 }
 
 function verdict(s) {
-  if (s.cdp === 'minimized') return 'minimized';
-  if (s.dom && s.dom.vis === 'hidden') return 'minimized';
-  if (s.dom && s.dom.h === 0) return 'minimized';
-  if (s.cdp === 'maximized' || s.cdp === 'fullscreen') return 'maximized';
-  if (s.dom && s.dom.w >= s.dom.aw - 12 && s.dom.h >= s.dom.ah - 12) return 'maximized';
-  return 'normal';
+  if (s.os && s.os !== 'probe-failed' && s.os !== 'unknown' && s.os !== 'nowindow') return s.os;
+  return 'unknown';
 }
 
 async function click(cdp, x, y) {
@@ -145,16 +172,16 @@ async function dotsMode() {
     ok(!!info.brand && info.brand.icon && info.brand.icon.x > d[d.length - 1].x + 30, `the brand sits to the right of the dots (icon x=${info.brand && info.brand.icon && info.brand.icon.x})`);
     const before = await stateOf(a);
     console.log('STATE before ' + JSON.stringify(before));
-    ok(verdict(before) === 'normal', `the window starts normal (${verdict(before)})`);
+    ok(verdict(before) === 'normal', `the window starts normal (${verdict(before)}, dom ${JSON.stringify(before.dom)})`);
     const g = d[2];
     await click(a.cdp, g.x + g.w / 2, g.y + g.h / 2); await sleep(1800);
     const max = await stateOf(a);
     console.log('STATE after green ' + JSON.stringify(max));
-    ok(verdict(max) === 'maximized', `the green dot maximized the window (${verdict(max)})`);
+    ok(verdict(max) === 'maximized', `the green dot maximized the window (${verdict(max)}, dom ${JSON.stringify(max.dom)})`);
     await click(a.cdp, g.x + g.w / 2, g.y + g.h / 2); await sleep(1800);
     const rest = await stateOf(a);
     console.log('STATE after green again ' + JSON.stringify(rest));
-    ok(verdict(rest) === 'normal', `the green dot restored the window (${verdict(rest)})`);
+    ok(verdict(rest) === 'normal', `the green dot restored the window (${verdict(rest)}, dom ${JSON.stringify(rest.dom)})`);
     const r = d[0];
     await click(a.cdp, r.x + r.w / 2, r.y + r.h / 2);
     for (let i = 0; i < 75 && !a.exited; i++) await sleep(200);
@@ -175,7 +202,7 @@ async function dotsMode() {
     await click(b.cdp, y.x + y.w / 2, y.y + y.h / 2); await sleep(2500);
     const min = await stateOf(b);
     console.log('STATE after yellow ' + JSON.stringify(min));
-    ok(verdict(min) === 'minimized', `the yellow dot minimized the window (${verdict(min)})`);
+    ok(verdict(min) === 'minimized', `the yellow dot minimized the window (${verdict(min)}, dom ${JSON.stringify(min.dom)})`);
   }
   b.cdp.close();
   try { b.proc.kill() } catch (e) {}
