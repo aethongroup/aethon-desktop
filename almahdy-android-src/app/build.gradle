@@ -1,0 +1,38 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.aethon.almahdy"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.aethon.almahdy"
+        minSdk 23
+        targetSdk 34
+        versionCode 10000
+        versionName "1.0.0"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.12.0'
+}

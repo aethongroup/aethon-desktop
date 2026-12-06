@@ -1,0 +1,199 @@
+name: Almahdy Android build, gate and publish
+# المهدي as an Android app: the store at almahdy-store.pages.dev, full screen,
+# no browser bar, back button walking the site, and the same in-app updater
+# ORION uses. The launcher icon is taken from the site's own icon file at build
+# time, so it always matches whatever the store is serving.
+#
+# Signing: ORION's release key secrets (ORION_KEYSTORE_BASE64 and friends). The
+# package id is com.aethon.almahdy and must never change: Android can only
+# install an update over itself with the same package and the same key.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: versionName the APK must carry
+        required: true
+        default: '1.0.0'
+        type: string
+      version_code:
+        description: versionCode the APK must carry (whole number, higher than the last published)
+        required: true
+        default: '10000'
+        type: string
+      site:
+        description: URL of the store
+        required: true
+        default: 'https://almahdy-store.pages.dev'
+        type: string
+      publish:
+        description: Publish the signed APK to its release
+        required: true
+        default: 'true'
+        type: string
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+      VCODE: ${{ inputs.version_code || '10000' }}
+      SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
+      PUBLISH: ${{ inputs.publish || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Take the store's own icon and build the launcher set from it
+        shell: bash
+        run: |
+          set -e
+          mkdir -p /tmp/site
+          code=$(curl -sSL --retry 4 --retry-all-errors -o /tmp/site/icon-512.png -w '%{http_code}' "$SITE/icon-512.png")
+          test "$code" = "200" || { echo "FAIL: the site served no icon-512.png ($code)"; exit 1; }
+          python3 - <<'PY'
+          import sys
+          head = open('/tmp/site/icon-512.png','rb').read(8)
+          if not head.startswith(b'\x89PNG'):
+              raise SystemExit('FAIL: the icon the site served is not a PNG')
+          print('site icon is a real PNG')
+          PY
+          bash almahdy-android-src/gate/make-icons.sh /tmp/site/icon-512.png almahdy-android-src/app/src/main/res
+          identify almahdy-android-src/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+
+      - name: Stamp the version the APK must carry
+        shell: bash
+        run: |
+          set -e
+          G=almahdy-android-src/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" "$G"
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
+          grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
+
+      - name: Build the APK
+        id: build
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ORION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ORION_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ORION_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ORION_KEY_PASSWORD }}
+        run: |
+          set -e
+          cd almahdy-android-src
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/almahdy-release.keystore
+            cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file('/tmp/almahdy-release.keystore')
+                      storePassword System.getenv('KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.release }
+              }
+          }
+          GRADLE
+            ./gradlew --no-daemon assembleRelease
+            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            echo "signed=release" >> "$GITHUB_OUTPUT"
+          else
+            ./gradlew --no-daemon assembleDebug
+            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            echo "signed=debug" >> "$GITHUB_OUTPUT"
+          fi
+          SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
+          cp "$APK" "$GITHUB_WORKSPACE/Almahdy-Android-$VERSION-$SUFFIX.apk"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Read the APK back with aapt2 and check the signature
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -6
+          grep -q "package: name='com.aethon.almahdy'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
+          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
+          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
+          grep -q "application-label:'المهدي'" /tmp/badging.txt || { echo "FAIL: the label is not the Arabic المهدي"; exit 1; }
+          grep -q "application-label-ar:'المهدي'" /tmp/badging.txt || { echo "FAIL: the Arabic label is not set"; exit 1; }
+          unzip -l "$APK" | grep "res/mipmap" | head -12
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
+          sha256sum "$APK" | tee /tmp/apk.sha256
+
+      - name: Install, open and check it lands on the store on an emulator
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash almahdy-android-src/gate/run.sh
+
+      - name: Publish the APK to its release
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="almahdy-android-v$VERSION"
+          APK="Almahdy-Android-$VERSION-release.apk"
+          sha256sum "$APK" > "$APK.sha256"
+          cat "$APK.sha256"
+          CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt || true)
+          NOTES=$(mktemp)
+          {
+            echo "المهدي $VERSION for Android."
+            echo ""
+            echo "The store at almahdy-store.pages.dev as an app: full screen, no browser bar, back button, and it updates itself inside the app."
+            echo "signing: $CERT"
+          } > "$NOTES"
+          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
+          gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
+
+      - name: Verify the published bytes
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="almahdy-android-v$VERSION"
+          APK="Almahdy-Android-$VERSION-release.apk"
+          for i in $(seq 1 30); do
+            SZ=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq ".assets[]|select(.name==\"$APK\")|.size" 2>/dev/null || true)
+            [ -n "$SZ" ] && [ "$SZ" != "null" ] && break
+            sleep 10
+          done
+          test "$SZ" = "$(stat -c%s "$APK")" || { echo "FAIL: published size does not match"; exit 1; }
+          echo "published: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK at $SZ bytes"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: almahdy-android-${{ env.VERSION }}-${{ steps.build.outputs.signed }}
+          path: |
+            Almahdy-Android-*.apk
+            ev/
+            /tmp/badging.txt
+            /tmp/certs.txt
+          compression-level: 0
+          if-no-files-found: warn

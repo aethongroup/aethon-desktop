@@ -1,0 +1,8 @@
+<resources>
+    <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0f3b8c</item>
+        <item name="android:colorBackground">#0f3b8c</item>
+        <item name="android:statusBarColor">#0f3b8c</item>
+        <item name="android:navigationBarColor">#0f3b8c</item>
+    </style>
+</resources>
