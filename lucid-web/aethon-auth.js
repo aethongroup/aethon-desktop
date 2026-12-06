@@ -3,13 +3,17 @@
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
-  var BASE = 'https://aethongroup.pages.dev', SK = 'aethon_auth_v1';
+  /* Two hosts, and the split is deliberate. The sign-in page lives on aethongroup.pages.dev, but that
+     host answers /api/auth/* with a 301 to datumhq, and a 301 turns a POST into a GET - a CORS
+     preflight is not allowed to follow a redirect at all - so the handoff exchange died before it was
+     ever sent. The API is called on its own host directly; only the page navigation stays on BASE. */
+  var BASE = 'https://aethongroup.pages.dev', API = 'https://datumhq.pages.dev', SK = 'aethon_auth_v1';
   var nat = window.AethonAuthNative, desk = window.aethonDesktop, cbs = {}, seq = 0;
   var st = { token: '', email: '' };
   try { var j = JSON.parse(localStorage.getItem(SK) || 'null'); if (j && j.token) st = j; } catch (e) {}
   function save() { try { if (st.token) localStorage.setItem(SK, JSON.stringify(st)); else localStorage.removeItem(SK); } catch (e) {} }
   function call(path, method, auth, body) {
-    var url = BASE + path, b = body ? JSON.stringify(body) : '';
+    var url = API + path, b = body ? JSON.stringify(body) : '';
     if (nat && nat.fetch) return new Promise(function (res) { var id = 'c' + (++seq); cbs[id] = res; nat.fetch(id, url, method, auth || '', b); });
     if (desk && desk.fetch) return desk.fetch(url, method, auth || '', b);
     var h = {}; if (b) h['content-type'] = 'application/json'; if (auth) h.authorization = 'Bearer ' + auth;

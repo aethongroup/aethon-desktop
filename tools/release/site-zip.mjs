@@ -66,7 +66,8 @@ const build = checkTree(WEB);
 // Refuse a zip that already exists and does not match what is in the tree: it is the file that gets
 // uploaded, so it has to be this tree and nothing else.
 fs.rmSync(OUT, { force: true });
-execFileSync('zip', ['-qr', OUT, '.'], { cwd: WEB });
+// README.md is the deploy note, not an asset: it stays out of the upload.
+execFileSync('zip', ['-qr', OUT, '.', '-x', 'README.md', '-x', '*.md'], { cwd: WEB });
 const entries = execFileSync('unzip', ['-Z1', OUT], { encoding: 'utf8' }).split('\n').map((s) => s.trim()).filter(Boolean);
 checkNames(entries.map((n) => n.replace(/^\.\//, '')), OUT);
 const bytes = fs.statSync(OUT).size;
