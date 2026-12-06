@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+/* mainjs-guard.mjs - the main.js that ships must be the main.js in the repo, and it must be able
+ * to update itself.
+ *
+ * Why this exists: PRISM's packaging folder re-synced app/ from the web build on every release and
+ * never touched main.js, so an older file with no updater shipped as if it were current, while the
+ * version live before it did have one. Nothing compared the two files. Hash equality alone would
+ * not catch the other half either: two identical files with no updater hash-equal fine.
+ *
+ * Usage
+ *   node mainjs-guard.mjs --product prism --payload-main F --repo-main F
+ *   node mainjs-guard.mjs --product lucid --payload-main F
+ *   node mainjs-guard.mjs --plant
+ *
+ * A product with no updater at all must be recorded in updaters.json as no-updater with a reason,
+ * and it passes only if the packaged bytes match what the registry says they are. The gap stays
+ * visible instead of becoming a silent opt-out.
+ */
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const has = n => argv.includes('--' + n);
+const md5 = b => createHash('md5').update(b).digest('hex');
+const MIN_BYTES = 2000;
+
+let bad = 0;
+const fail = m => { console.error('FAIL ' + m); bad++; };
+const ok = m => console.log('ok   ' + m);
+
+function read(p, label) {
+  if (!existsSync(p)) { fail(label + ' does not exist: ' + p); return null; }
+  const b = readFileSync(p);
+  if (b.length < MIN_BYTES) fail(label + ' is only ' + b.length + ' bytes, under the ' + MIN_BYTES + ' floor');
+  return b;
+}
+
+/* The three things an Electron app needs before it can update itself: a feed address, a read of
+   that address, and a handler a renderer can call. A constant nobody reads is not an updater. */
+function updater(b) {
+  const s = b.toString('utf8');
+  /* A feed address counts only if something other than its own declaration reads it. The name is
+     what gets read, not the literal: `getText(UPDATE_BASE + ...)` mentions the identifier, and the
+     URL string appears exactly once however live the path is. */
+  const decl = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*['"](https?:\/\/[^'"\s]+)['"]/.exec(s);
+  let url = null, name = null, references = 0;
+  if (decl) {
+    name = decl[1];
+    url = decl[2];
+    const uses = s.split(new RegExp('\\b' + name + '\\b', 'g')).length - 1;
+    references = uses - 1; /* minus the declaration itself */
+  } else {
+    const lit = /['"](https?:\/\/[^'"\s]+)['"]/.exec(s);
+    if (lit) { url = lit[1]; references = s.split(lit[1]).length - 2; }
+  }
+  return {
+    url, name, references,
+    handler: /ipcMain\.handle\(\s*['"]update:check['"]/.test(s),
+    apply: /ipcMain\.handle\(\s*['"]update:apply['"]/.test(s),
+    versioned: /app\.getVersion\(\)/.test(s)
+  };
+}
+const live = u => !!(u.url && u.references > 0 && u.handler && u.apply && u.versioned);
+
+if (has('plant')) {
+  const dir = mkdtempSync(join(tmpdir(), 'mainjs-plant-'));
+  const w = (n, s) => { const p = join(dir, n); writeFileSync(p, s); return p; };
+  const pad = '/* ' + 'x'.repeat(2200) + ' */\n';
+  const good = pad + "const UPDATE_BASE='https://datum-dl.example';\nconst check=()=>fetch(UPDATE_BASE+'/version');\nipcMain.handle('update:check',()=>check());\nipcMain.handle('update:apply',()=>1);\napp.getVersion();\n";
+  const noUpdater = pad + '// nothing here reads anything\n';
+  const deadConst = pad + "const UPDATE_BASE='https://datum-dl.example';\n// declared, never read\n";
+  const otherFile = good + '// one comment different\n';
+  const g = w('good.js', good), n = w('no.js', noUpdater), d = w('dead.js', deadConst), o = w('other.js', otherFile);
+  const run = (a, b) => {
+    const A = readFileSync(a), B = readFileSync(b);
+    return { same: md5(A) === md5(B), live: live(updater(B)) };
+  };
+  const cases = [
+    ['identical and live passes', run(g, g), true],
+    ['a file with no updater fails even when identical', run(n, n), false],
+    ['a constant nothing reads fails', run(d, d), false],
+    ['a payload that differs from the repo fails', run(o, g), false]
+  ];
+  let blind = 0;
+  for (const [name, r, want] of cases) {
+    const got = r.same && r.live;
+    const pass = got === want;
+    console.log((pass ? 'PLANT PASS ' : 'PLANT FAIL ') + name + ' -> ' + JSON.stringify(r));
+    if (!pass) blind++;
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(blind ? 1 : 0);
+}
+
+const PRODUCT = arg('product', '');
+const PAYLOAD = arg('payload-main', '');
+const REPO = arg('repo-main', '');
+const REG = arg('registry', join(dirname(new URL(import.meta.url).pathname), 'updaters.json'));
+if (!PRODUCT || !PAYLOAD) { console.error('mainjs-guard: need --product and --payload-main'); process.exit(2); }
+
+const payload = read(PAYLOAD, 'packaged main.js');
+if (!payload) process.exit(1);
+const pUp = updater(payload);
+
+if (REPO) {
+  const repo = read(REPO, 'repo main.js');
+  if (repo) {
+    if (md5(payload) !== md5(repo)) fail('the packaged main.js is not the repo main.js (payload ' + md5(payload) + ', repo ' + md5(repo) + ')');
+    else ok('packaged main.js is byte-identical to the repo copy (' + md5(payload) + ')');
+  }
+}
+
+if (live(pUp)) {
+  ok('update path is live: ' + pUp.name + ' = ' + pUp.url + ', read ' + pUp.references + ' time(s) besides its declaration, update:check and update:apply both handled');
+} else {
+  const reg = existsSync(REG) ? JSON.parse(readFileSync(REG, 'utf8')) : {};
+  const entry = reg[PRODUCT];
+  if (!entry) fail('no working update path and no registry entry: ' + PRODUCT + ' cannot update itself and nobody wrote that down');
+  else if (entry.status !== 'no-updater') fail('registry says ' + entry.status + ' for ' + PRODUCT + ' but this payload has no live updater');
+  else {
+    console.log('WARN ' + PRODUCT + ' cannot update itself, recorded: ' + entry.reason);
+    if (entry.payload_md5 && entry.payload_md5 !== md5(payload)) fail('recorded payload md5 ' + entry.payload_md5 + ' but this payload is ' + md5(payload));
+    else if (entry.payload_md5) ok('packaged bytes match the recorded no-updater payload (' + md5(payload) + ')');
+  }
+}
+
+console.log(bad ? 'mainjs-guard: ' + bad + ' failure(s)' : 'mainjs-guard: ' + PRODUCT + ' clean');
+process.exit(bad ? 1 : 0);

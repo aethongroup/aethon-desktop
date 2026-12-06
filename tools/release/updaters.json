@@ -1,0 +1,40 @@
+{
+  "_note": "Per product: does the packaged desktop app have a live update path? A product with none is recorded here with a reason so the gap stays visible. mainjs-guard.mjs fails a release whose payload main.js is not the repo file, and fails a no-updater product that is not recorded here.",
+  "forge": {
+    "status": "updater",
+    "source": "repo forge-desk-src/main.js",
+    "mechanism": "UPDATE_BASE /version + ipcMain update:check/update:apply",
+    "verified_against": "packaged 1.0.14 AppImage asar, md5 1544e5c0725db1d76a5fd537b5f57455, identical to the repo"
+  },
+  "prism": {
+    "status": "updater",
+    "source": "repo prism/desk-src/main.js",
+    "mechanism": "UPDATE_BASE /version + ipcMain update:check/update:apply",
+    "verified_against": "packaged 1.0.53 (linux asar md5 20a1fd5793fcb1635d1aad47b0047d4c) and 1.0.55 (asar md5 822d46296bef098302a2932aa999f937) both carry it"
+  },
+  "lucid": {
+    "status": "no-updater",
+    "source": "desktop payload tarball (there is no repo desk-src)",
+    "reason": "main.js has no update handler; the in-app card is a service worker registration against a file:// origin, which cannot register",
+    "payload_md5": "38291223e329e73690d30283ecc3e181",
+    "payload_version": "desktop payload v62"
+  },
+  "cortex": {
+    "status": "no-updater",
+    "source": "repo cortex/desk-src/main.js",
+    "reason": "no UPDATE_BASE and no update:check handler in the source that gets packaged",
+    "payload_md5": "3745afb58fa802a7cd554f104775dde4"
+  },
+  "eon": {
+    "status": "no-updater",
+    "source": "packaged 1.11.8 AppImage asar",
+    "reason": "app:info reports getVersion but nothing checks or applies; no UPDATE_BASE anywhere in the asar",
+    "payload_md5": "55ee3cfd8ba88e299ccb804cf8173cb3"
+  },
+  "redline": {
+    "status": "no-updater",
+    "source": "overdrive repo src/main.js (read only)",
+    "reason": "no updater in src/main.js, and no desktop build is published on datum-dl for any OS",
+    "payload_md5": null
+  }
+}
