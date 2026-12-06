@@ -1,0 +1,245 @@
+/* LUCID desktop shell. The UI is bundled in www/ and loaded with loadFile: no remote start URL.
+   Chat history, settings and the offline outbox live in the renderer's localStorage (userData). */
+const { app, BrowserWindow, Menu, Tray, shell, ipcMain, nativeImage, net, session, systemPreferences } = require('electron');
+const path = require('path');
+const BASE = 'https://aethongroup.pages.dev';
+/* The auth API is not on the sign-in page's host. aethongroup answers /api/auth/* with a 301 to
+   datumhq, and a 301 turns the handoff POST into a GET, so the exchange has to be made against
+   datumhq itself. Both hosts are allowed below on purpose: a renderer still running an older
+   cached script asks aethongroup, and that request must reach the network and fail where it can be
+   seen, not be dropped silently here with status 0. */
+const API = 'https://datumhq.pages.dev';
+let win = null, tray = null, quitting = false;
+
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+
+const icon = () => nativeImage.createFromPath(path.join(__dirname, 'www', 'icon-512.png'));
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1100, height: 780, minWidth: 380, minHeight: 520,
+    title: 'LUCID', backgroundColor: '#07070c', icon: icon(), show: false,
+    /* macOS keeps its own traffic lights. Windows and Linux run frameless and the page draws the
+       mac-style dots, so the controls look the same on every platform (his standing pick). */
+    frame: process.platform === 'darwin',
+    /* On macOS frame:true keeps the native window, and hiddenInset is what puts the traffic lights
+       on top of our own bar instead of under a full native title bar. Without it the window draws
+       both bars: double chrome. trafficLightPosition only has an effect alongside it. */
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 12 } } : {}),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+  });
+  win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  // First launch after install: use the language picked in the installer wizard (UI is English or Arabic; reply language follows the pick).
+  win.webContents.once('did-finish-load', () => {
+    try {
+      let c = require('fs').readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim();
+      if (!/^[a-zA-Z-]{2,8}$/.test(c)) return;
+      win.webContents.executeJavaScript('(function(c){try{if(localStorage.getItem("lucid.v1"))return false;var o={};if(/^ar/i.test(c))o.lang="ar";var L=window.LUCID_LANGS||[];for(var i=0;i<L.length;i++){if(L[i][0].toLowerCase()===c.toLowerCase()||L[i][0].split("-")[0].toLowerCase()===c.split("-")[0].toLowerCase()){o.reply=L[i][0];break;}}if(!o.lang&&!o.reply)return false;localStorage.setItem("lucid.v1",JSON.stringify(o));return true}catch(e){return false}})' + '(' + JSON.stringify(c) + ')').then(ch => { if (ch) win.webContents.reload(); }).catch(() => {});
+    } catch (e) {}
+  });
+  win.once('ready-to-show', () => win.show());
+  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle('LUCID'); });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+}
+
+function buildMenu() {
+  const mac = process.platform === 'darwin';
+  const send = (js) => win && win.webContents.executeJavaScript(js).catch(() => {});
+  const tpl = [
+    ...(mac ? [{ role: 'appMenu' }] : []),
+    { label: 'File', submenu: [
+      { label: 'New chat', accelerator: 'CmdOrCtrl+N', click: () => send("document.getElementById('newChat').click()") },
+      { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: () => send("document.getElementById('settingsBtn').click()") },
+      { type: 'separator' }, mac ? { role: 'close' } : { role: 'quit' } ] },
+    { role: 'editMenu' },
+    { label: 'View', submenu: [
+      { label: 'Toggle theme', accelerator: 'CmdOrCtrl+Shift+L', click: () => send("document.getElementById('themeBtn').click()") },
+      { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' } ] },
+    { role: 'windowMenu' },
+    { label: 'Help', submenu: [ { label: 'LUCID website', click: () => shell.openExternal('https://lucid-aethon.pages.dev') }, { label: 'AETHON', click: () => shell.openExternal(BASE) } ] }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+}
+
+function buildTray() {
+  if (process.platform === 'darwin') return;
+  try {
+    tray = new Tray(icon().resize({ width: 24, height: 24 }));
+    tray.setToolTip('LUCID');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open LUCID', click: () => { win.show(); win.focus(); } },
+      { label: 'Quit', click: () => { quitting = true; app.quit(); } } ]));
+    tray.on('click', () => { win.isVisible() ? win.focus() : win.show(); });
+  } catch (e) { tray = null; }
+}
+
+/* native HTTP for the AETHON sign-in calls (no CORS from file://) */
+ipcMain.handle('aethon:fetch', async (_e, { url, method, auth, body }) => {
+  try {
+    const u = String(url);
+    if (!u.startsWith(BASE + '/') && !u.startsWith(API + '/')) return { status: 0, text: '' };
+    const headers = {}; if (body) headers['content-type'] = 'application/json'; if (auth) headers.authorization = 'Bearer ' + auth;
+    const r = await net.fetch(url, { method: method || 'GET', headers, body: body || undefined });
+    return { status: r.status, text: await r.text() };
+  } catch (e) { return { status: 0, text: '' }; }
+});
+
+/* sign-in: AETHON page in its own window; the lucid://auth?code=... redirect is caught here */
+ipcMain.handle('aethon:beginAuth', () => new Promise((resolve) => {
+  const aw = new BrowserWindow({ width: 480, height: 720, parent: win, modal: false, title: 'LUCID sign-in', backgroundColor: '#06060d', autoHideMenuBar: true,
+    webPreferences: { partition: 'persist:aethon-auth', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  let done = false;
+  const finish = (code) => { if (done) return; done = true; resolve(code || null); if (!aw.isDestroyed()) aw.destroy(); };
+  const check = (e, url) => {
+    if (typeof url === 'string' && url.startsWith('lucid://')) { if (e && e.preventDefault) e.preventDefault(); const m = url.match(/([0-9a-fA-F]{64})/); finish(m ? m[1] : null); }
+  };
+  aw.webContents.on('will-redirect', check); aw.webContents.on('will-navigate', check);
+  aw.webContents.setWindowOpenHandler(({ url }) => { check(null, url); return { action: 'deny' }; });
+  aw.on('closed', () => finish(null));
+  aw.loadURL(BASE + '/?return=' + encodeURIComponent('lucid://auth'));
+}));
+
+/* device layer: window theme + OS-level microphone access */
+ipcMain.handle('lucid:theme', () => true);
+
+/* Window controls for the mac-style dots drawn by the page. macOS never calls these: it keeps its
+   own traffic lights, and the page draws no dots there. */
+ipcMain.on('lucid:winClose', () => { if (win) win.close(); });
+ipcMain.on('lucid:winMinimize', () => { if (win) win.minimize(); });
+ipcMain.on('lucid:winToggleMax', () => { if (!win) return; if (win.isMaximized()) win.unmaximize(); else win.maximize(); });
+ipcMain.handle('lucid:micStatus', () => { try { return systemPreferences.getMediaAccessStatus ? systemPreferences.getMediaAccessStatus('microphone') : 'granted'; } catch (e) { return 'granted'; } });
+ipcMain.handle('lucid:askMic', async () => {
+  try {
+    if (process.platform === 'darwin') { const ok = await systemPreferences.askForMediaAccess('microphone'); return ok ? 'granted' : 'denied'; }
+    return systemPreferences.getMediaAccessStatus ? systemPreferences.getMediaAccessStatus('microphone') : 'granted';
+  } catch (e) { return 'denied'; }
+});
+ipcMain.handle('lucid:openPrivacy', async () => {
+  try {
+    if (process.platform === 'darwin') { await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone'); return true; }
+    if (process.platform === 'win32') { await shell.openExternal('ms-settings:privacy-microphone'); return true; }
+  } catch (e) {}
+  return false;
+});
+
+
+/* ---- updater -----------------------------------------------------------------------------
+   The UI is file://, so a service worker can never register and the page cannot update itself.
+   The check runs here instead: main asks datum-dl for /version/lucid/<os>, compares with
+   app.getVersion(), and only offers an update when the route is strictly newer. Nothing is
+   downloaded until the user clicks, the bytes are checked against the route's own .sha256, and
+   only then is the file handed to the OS. LUCID_UPDATE_BASE and LUCID_UPDATE_DRYRUN exist so the
+   e2e can drive the same code against a stub without installing anything. */
+/* Test hooks, gated on an unpackaged build. In a packaged app both are ignored: the route also
+   serves the .sha256 the download is checked against, so letting the environment move the base
+   would make the checksum check decoration for anyone who can set a variable. */
+const UPD_PACKAGED = app.isPackaged === true;
+const UPD_BASE = (!UPD_PACKAGED && process.env.LUCID_UPDATE_BASE) || 'https://datum-dl.aethongroup.workers.dev';
+const UPD_DRYRUN = !UPD_PACKAGED && process.env.LUCID_UPDATE_DRYRUN === '1';
+/* The OS segment comes from what is actually running, not from the common case: an AppImage install
+   sets APPIMAGE and must be offered the AppImage, or the app downloads a .deb and hands it to the OS
+   instead of replacing itself. Routes in use: windows, mac (arm64), mac-intel (x64), linux
+   (AppImage), linux-deb. */
+const updOS = () => process.platform === 'win32' ? 'windows'
+  : process.platform === 'darwin' ? (process.arch === 'arm64' ? 'mac' : 'mac-intel')
+  : (process.env.APPIMAGE ? 'linux' : 'linux-deb');
+const upd = { app: 'lucid', os: null, current: null, status: 'idle', version: null, url: null,
+  sha256Url: null, checks: 0, lastCheck: null, error: null, errorKind: null, target: null, file: null, sha256: null,
+  verified: false, handed: false, progress: 0, base: UPD_BASE, packaged: UPD_PACKAGED, dryrun: UPD_DRYRUN };
+
+function updPush() { if (win && !win.isDestroyed()) { try { win.webContents.send('lucid:update:state', Object.assign({}, upd)); } catch (e) {} } }
+function verParts(v) { return String(v || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0); }
+function verNewer(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; }
+
+async function updCheck() {
+  upd.checks++; upd.lastCheck = new Date().toISOString(); upd.status = 'checking'; upd.error = null; updPush();
+  try {
+    const r = await net.fetch(UPD_BASE + '/version/lucid/' + updOS(), { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('route ' + r.status);
+    const j = await r.json();
+    upd.os = updOS(); upd.current = app.getVersion();
+    if (!j || !j.version) throw new Error('no version in route');
+    upd.version = String(j.version); upd.url = j.url || null; upd.sha256Url = j.sha256 || null;
+    /* same or newer must never offer an update: only strictly newer does */
+    upd.status = verNewer(upd.version, upd.current) ? 'available' : 'current';
+  } catch (e) { upd.status = 'error'; upd.errorKind = upd.errorKind || 'check'; upd.error = String((e && e.message) || e); }
+  updPush(); return Object.assign({}, upd);
+}
+
+async function updDownload() {
+  if (upd.status !== 'available' || !upd.url) return Object.assign({}, upd);
+  upd.status = 'downloading'; upd.progress = 0; upd.error = null; upd.errorKind = null; updPush();
+  const fail = (kind, msg) => { upd.errorKind = kind; throw new Error(msg); };
+  try {
+    const fs = require('fs'), crypto = require('crypto');
+    const name = (upd.url.split('/').pop() || 'lucid-update').replace(/[^A-Za-z0-9._-]/g, '_');
+    /* An AppImage update has to land on the file the user actually launches, or the next launch is
+       the old version again and the version line lies. So the bytes are written beside that file and
+       renamed over it, which stays atomic on one filesystem; the running process keeps its own inode. */
+    const appimg = process.env.APPIMAGE || '';
+    const dir = appimg ? path.dirname(appimg) : path.join(app.getPath('userData'), 'updates');
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = appimg ? path.join(dir, '.' + path.basename(appimg) + '.lucid-new') : path.join(dir, name);
+    upd.target = appimg || dest;
+    const r = await net.fetch(upd.url, { signal: AbortSignal.timeout(300000) });
+    if (!r.ok) fail('download', 'download ' + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    fs.writeFileSync(dest, buf);
+    const got = crypto.createHash('sha256').update(buf).digest('hex');
+    let want = '';
+    if (upd.sha256Url) {
+      const s = await net.fetch(upd.sha256Url, { signal: AbortSignal.timeout(8000) });
+      if (s.ok) want = (await s.text()).trim().split(/\s+/)[0].toLowerCase();
+    }
+    upd.file = dest; upd.sha256 = got; upd.progress = 100;
+    if (!want) fail('nochecksum', 'no published checksum for this artifact: not handing it to the OS');
+    if (want !== got) fail('checksum', 'checksum mismatch: route says ' + want.slice(0, 12) + ', file is ' + got.slice(0, 12));
+    upd.verified = true;
+    if (UPD_DRYRUN) { upd.status = 'ready'; updPush(); return Object.assign({}, upd); }
+    /* A downloaded file lands 0644, so an AppImage would verify and then refuse to run. Make it
+       executable, put it where the user's launcher already points, and start that path. If the
+       rename fails (read-only install dir, permissions) the old AppImage still works, so say so
+       loudly and show the user the file rather than leaving a stale binary behind quietly. */
+    if (appimg) {
+      try { fs.chmodSync(dest, 0o755); fs.renameSync(dest, appimg); }
+      catch (e) {
+        upd.file = dest;
+        try { shell.showItemInFolder(dest); } catch (e2) {}
+        fail('replace', 'could not replace ' + appimg + ': ' + ((e && e.message) || e) + '. The update is saved at ' + dest);
+      }
+      upd.file = appimg;
+      require('child_process').spawn(appimg, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true;
+    }
+    else if (process.platform === 'win32') { require('child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); upd.handed = true; }
+    else {
+      /* openPath returns an error string when nothing is registered to handle the file. Discarding
+         it made a machine with no package handler look like a successful install. It can also never
+         come back at all when the desktop has no handler, so the wait is bounded and reported. */
+      const e = await Promise.race([shell.openPath(dest), new Promise((r) => setTimeout(() => r('the system did not answer'), 20000))]);
+      if (e) { try { shell.showItemInFolder(dest); } catch (e2) {} fail('installer', 'could not start the installer: ' + e + '. The update is saved at ' + dest); }
+      upd.handed = true;
+    }
+    upd.status = 'handed';
+  } catch (e) { upd.status = 'error'; upd.errorKind = upd.errorKind || 'other'; upd.error = String((e && e.message) || e); }
+  updPush(); return Object.assign({}, upd);
+}
+
+ipcMain.handle('lucid:update:state', () => Object.assign({}, upd));
+ipcMain.handle('lucid:update:check', () => updCheck());
+ipcMain.handle('lucid:update:download', () => updDownload());
+
+app.whenReady().then(() => {
+  const ours = (wc) => { try { return wc.getURL().startsWith('file://'); } catch (e) { return false; } };
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm) && (perm !== 'media' || !details || !details.mediaTypes || details.mediaTypes.every((t) => t === 'audio'))));
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => ours(wc) && ['media', 'clipboard-sanitized-write'].includes(perm));
+  buildMenu(); createWindow(); buildTray();
+  /* one check shortly after start, then every six hours; a failure is silent here and
+     visible in the card's state, never a modal on launch */
+  setTimeout(() => { updCheck().catch(() => {}); }, 2500);
+  setInterval(() => { updCheck().catch(() => {}); }, 6 * 60 * 60 * 1000);
+  app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); else win.show(); });
+});
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
