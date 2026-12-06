@@ -369,7 +369,7 @@ else
   echo "--- what the page did with the photo, 60 s after it came back"
   if grep -q 'حصل غلط' <<< "$ALL_TEXT"; then
     echo "RED: the page showed its error sheet (حصل غلط) after the photo came back"
-  elif grep -q 'بيحلل' <<< "$ALL_TEXT"; then
+  elif grep -qE 'بحلل|بيحلل' <<< "$ALL_TEXT"; then
     echo "STILL ANALYSING: 60 s after the photo came back the page is still on its"
     echo "                analysing sheet, with no card and no error"
   else
