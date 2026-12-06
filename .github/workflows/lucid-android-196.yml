@@ -125,43 +125,27 @@ jobs:
             adb shell pidof com.aethon.lucid || { echo "FAIL: the app process is not running after launch"; exit 1; }
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
-            # The 1.9.10 online launch tripped the watchdog (input dispatch waited 5s for focus) and the
-            # trace died with the emulator. Keep it next time: the main-thread stack is the answer.
-            # || true: this is a diagnostic. A device with no /data/anr makes the substitution exit
-            # non-zero, and under set -e that kills the step before the checks it exists to support.
-            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r' || true)
-            if [ -n "$TR" ]; then echo "anr trace on device: $TR"; adb shell "cat /data/anr/$TR" > ev/anr-online.txt 2>/dev/null || true; fi
-            if grep -q "isn't responding" ev/1-launch-ui.xml; then
-              echo "FAIL: the app is not responding on a normal launch"
-              grep -A3 -i 'main" prio\|"main"' ev/anr-online.txt 2>/dev/null | head -40 || true
-              exit 1
-            fi
-            # Cutting wifi, data and airplane mode kills Play Services on this google_apis image, and
-            # the system then kills LUCID because its WebView holds the GMS font provider: the step
-            # measured whether Play Services outlives the network cut, not whether the app works with
-            # no network. Cut only the app uid's traffic instead, so the device stays healthy.
+            # The 1.9.10 online launch tripped the watchdog once (input dispatch waited 5s for focus).
+            # Keep the trace: the main-thread stack is the answer, and it dies with the emulator.
+            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r' || true); echo "anr trace on device: ${TR:-none}"; test -z "$TR" || adb shell "cat /data/anr/$TR" > ev/anr-online.txt 2>/dev/null || true
+            grep -q "isn't responding" ev/1-launch-ui.xml && { echo "FAIL: the app is not responding on a normal launch"; head -c 400 ev/1-launch-ui.xml; grep -A3 -i 'main"' ev/anr-online.txt 2>/dev/null | head -40 || true; exit 1; } || true
+            # Each line of this script runs in its own shell, so a variable set on one line is gone
+            # on the next and a multi-line if is a syntax error. Everything that shares state is one line.
             adb root >/dev/null 2>&1 || true
             sleep 3
-            UID_A=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r')
-            echo "app uid: $UID_A"
-            test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }
-            adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }
-            adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
+            UID_A=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r' || true); echo "app uid: $UID_A"; test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }; adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
             adb shell am force-stop com.aethon.lucid
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > ev/2-offline.png
             adb shell pidof com.aethon.lucid || { echo "FAIL: the app does not start with the network off"; mkdir -p evidence; adb logcat -d > evidence/logcat-offline.txt 2>/dev/null || true; grep -E 'FATAL|AndroidRuntime|com.aethon.lucid' evidence/logcat-offline.txt | tail -40 || true; echo "logcat lines captured: $(wc -l < evidence/logcat-offline.txt || echo 0)"; exit 1; }
-            # Running is not the same as rendering: with no network the app must draw its own UI.
             adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
-            # The package name appears on every node, so grepping for "lucid" proves nothing. Assert
-            # the screen is the app's own and not a dialog covering it: an ANR box counts as no UI.
             test -s ev/2-offline-ui.xml || { echo "FAIL: no UI dump was taken offline"; exit 1; }
-            ! grep -q "isn't responding\|Close app" ev/2-offline-ui.xml || { echo "FAIL: the app is not responding with the network off"; head -c 400 ev/2-offline-ui.xml; exit 1; }
-            # A WebView exposes no text nodes to uiautomator (the 1.9.8 dump has none either), so the
-            # assertion is that our window is the one on screen and it is not a dialog.
+            # A dialog on screen counts as no UI. The package name appears on every node, so it proves
+            # nothing about rendering, and a WebView exposes no text nodes at all.
+            grep -q "isn't responding\|Close app" ev/2-offline-ui.xml && { echo "FAIL: the app is not responding with the network off"; head -c 400 ev/2-offline-ui.xml; exit 1; } || true
             grep -q 'com.aethon.lucid' ev/2-offline-ui.xml || { echo "FAIL: the app's own window is not the one on screen offline"; head -c 400 ev/2-offline-ui.xml; exit 1; }
             echo "ANDROID FLOW PASS: installed, launched online, launched offline"
       - name: Publish
