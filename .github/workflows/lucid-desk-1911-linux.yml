@@ -189,8 +189,9 @@ jobs:
           export DISPLAY=:99 AETHON_NOGPU=1
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           ("$APP" --appimage-extract-and-run --remote-debugging-port=9355 --no-sandbox > /tmp/lucid-dots.log 2>&1 &)
-          node tools/release/window-dots.mjs --port 9355 --evidence ev-dots --label LUCID
-          echo "--- app output"; tail -20 /tmp/lucid-dots.log || true
+          # A red from this step has to say why. Without the app's own output a "no page found" reads
+          # as a missing window when it was a window that never opened.
+          node tools/release/window-dots.mjs --port 9355 --evidence ev-dots --label LUCID || { echo "--- app output"; tail -40 /tmp/lucid-dots.log || true; echo "--- xvfb"; ps aux | grep -c '[X]vfb' || true; exit 1; }
       - name: The union pack resolves its labels by name, not by a hand-written slot
         shell: bash
         run: |
