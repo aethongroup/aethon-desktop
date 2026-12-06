@@ -54,7 +54,28 @@ Unpublishing is not complete until the feed cache is invalidated in the same ope
 key). The reverse case - a published release whose upload has not landed yet - is the same bug, and
 publish-last is its upload-shaped twin.
 
-## `?refresh=1` does nothing
+## `?refresh=1` does nothing (fixed 2026-12-06)
 
-There is no refresh handler in the datum-dl worker. A cache refresh needs the cache key bumped and a
-deploy. Reading `?refresh=1` as "the cache was repopulated" was wrong for a whole night of checks.
+The datum-dl worker had no refresh handler, so `?refresh=1` was a no-op and `verify-published.mjs`'s
+"warm" step warmed nothing - it read the cache and reported the site. Reading `?refresh=1` as "the
+cache was repopulated" was wrong for a whole night of checks.
+
+The worker now honours `?refresh=1` on `/version/...` and `/latest/...`: it skips the 600s feed cache,
+repopulates it from GitHub, and answers `cache-control: no-store` so the refresh answer is not itself
+stored. Deployed 2026-12-06 as worker version `0e871e18-bbea-44ef-9e58-14a437c5357b`.
+
+A publish or a draft flip no longer needs a deploy to be verifiable: fetch the route with
+`?refresh=1`, then fetch the plain route and HEAD what it hands out. The cache key bump is still there
+for an emergency. The worker's source now lives in the repo at `tools/release/datum-dl-worker/`,
+because a local copy outside it is how production was reverted once already.
+
+## A workflow that points at a gate in another workflow has no gate
+
+`cortex-desk-581.yml`'s Windows smoke test ends with "UI flows are gated in the linux-ui job on the
+same shared code". That job exists in `cortex-desk-511.yml` and `cortex-desk-512.yml` and does not run
+as part of the 5.81.0 release, so CORTEX 5.81.0 for Windows shipped with no UI-flow gate at all: only
+the window title, the clean close and the payload read-back were checked.
+
+Check: a gate that names a job, a workflow or a script must run in the same workflow run, or its
+evidence must be attached to the release. `cortex-desk-582-linux.yml` runs the UI flow itself
+(`tools/release/cortex-linux-uitest.js`) so that sentence is true for that release.
