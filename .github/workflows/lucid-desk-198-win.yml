@@ -1,4 +1,4 @@
-name: LUCID desktop 1.9.8 linux build and publish
+name: LUCID desktop 1.9.8 windows build and publish (v66 payload)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -15,9 +15,9 @@ permissions:
 on:
   workflow_dispatch:
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,42 +37,43 @@ jobs:
             git show origin/main:tools/release/$f > tools/release/$f
           done
           ls -l tools/release/
-      - name: Build Linux packages, read the real UI and publish
+      - name: Build the Windows installer, read the real UI and publish
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PLAT: linux
+          PLAT: win
         run: |
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.8)
-          # Take the verified v65 payload (the gated re-cut) from its own release and prove the bytes before packaging.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
-          echo "payload md5 read: $(md5sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 95291466709541e468d81d0c5f31f714"
-          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "95291466709541e468d81d0c5f31f714" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
-          echo "payload sha256 read: $(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: cf9b94bdb25940b924f52d17266fb5b3640935edb8a572ab13453c2b23b37a90"
-          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "cf9b94bdb25940b924f52d17266fb5b3640935edb8a572ab13453c2b23b37a90" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
+          # Take the verified v66 payload from its own release and prove the bytes before packaging.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v66/lucid-desktop-v66.tar.gz
+          echo "payload md5 read: $(md5sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 25acc34dc843a041126696de6e4c637e"
+          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "25acc34dc843a041126696de6e4c637e" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
+          echo "payload sha256 read: $(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 91151404daad83cdf78bc71e393025aa81a375613941ead3afbb14559a8ceeb3"
+          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "91151404daad83cdf78bc71e393025aa81a375613941ead3afbb14559a8ceeb3" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell must come from the same payload as the web tree. The gate on the updater's test
           # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "fe0d8c1502b923bd82db4147b63c2ee7" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          test "$(md5sum work/main.js | cut -d' ' -f1)" = "e092671714d47f07499943647f46ebbf" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
           test "$(md5sum work/preload.js | cut -d' ' -f1)" = "66613c2a4ba96a430de58f753a935694" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
-          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "55e96dca0f472cbd2bea87ba5fbe7c70" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v63 payload"; exit 1; }
-          test "$(md5sum work/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v63 payload"; exit 1; }
+          test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v66 payload"; exit 1; }
+          test "$(md5sum work/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v66 payload"; exit 1; }
           test "$(grep -c 'ab-dot' work/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot: the window dots are not in this build"; exit 1; }
-          test "$(md5sum work/www/sw.js | cut -d' ' -f1)" = "707ebe5109150e37d7db1d97b7211f5f" || { echo "FAIL: payload sw.js is not the v64 payload"; exit 1; }
-          test "$(md5sum work/www/i18n.js | cut -d' ' -f1)" = "068611eb4e998a1524203a1bf8dd80dc" || { echo "FAIL: payload i18n.js is not the v64 payload"; exit 1; }
+          test "$(md5sum work/www/sw.js | cut -d' ' -f1)" = "7a970fdf80ab23efa952e7d9e826a8c5" || { echo "FAIL: payload sw.js is not the v66 payload"; exit 1; }
+          test "$(md5sum work/www/i18n.js | cut -d' ' -f1)" = "068611eb4e998a1524203a1bf8dd80dc" || { echo "FAIL: payload i18n.js is not the v66 payload"; exit 1; }
           # The three trees must be the same bytes. LUCID's app trees were synced by copying only the
           # files that changed and drifted: the v64 cut regressed 97 files to pre-rename copies while the
           # web tree was current. A name-level comparison would not have said so; this one does.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-web-v64.tar.gz
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v66/lucid-web-v66.tar.gz
           rm -rf /tmp/wp && mkdir -p /tmp/wp && tar xzf /tmp/webpayload.tar.gz -C /tmp/wp
           node tools/release/tree-parity.mjs --web /tmp/wp --app work/www --allow native.js || { echo "FAIL: the packaged web is not the served web, byte for byte"; exit 1; }
-          echo 65 > work/expected-web.txt
+          echo 66 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -81,18 +82,14 @@ jobs:
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
           (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
-          (cd work && for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) && break; echo "retry $a"; sleep 15; done)
-          ls -l work/dist
-          ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
-          ls work/dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libfuse2 || true
-          Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
-          export DISPLAY=:99
-          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
-          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          cd work
+          for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) && break; echo "retry $a"; sleep 15; done
+          ls -l dist
+          ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+          cd ..
           mkdir -p ev
-          ("$APP" --appimage-extract-and-run --remote-debugging-port=9333 --no-sandbox > /tmp/app.log 2>&1 &)
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
+          ("work/dist/win-unpacked/LUCID.exe" --remote-debugging-port=9333 --no-sandbox > /tmp/app.log 2>&1 &)
           export EXPECT_WEB=$WEB
           node - <<'JSEOF'
           const http=require('http'),WebSocket=require('ws'),fs=require('fs');
@@ -143,7 +140,7 @@ jobs:
           })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
 
           JSEOF
-          ASAR=work/dist/linux-unpacked/resources/app.asar
+          ASAR=work/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
           node tools/release/requires-guard.mjs --main rb/main.js --root rb || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
@@ -154,17 +151,15 @@ jobs:
           echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
           WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
           DAT=$(grep -rl DATUM rb/www | wc -l)
-          echo "READBACK linux app=$APPV web=$WEBV datum_files=$DAT"
+          echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
           grep -qE "const C = .v$WEB." rb/www/sw.js
           grep -rq DATUM rb/www
-          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "55e96dca0f472cbd2bea87ba5fbe7c70" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
           test "$(md5sum rb/www/app.js | cut -d' ' -f1)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
-          test "$(md5sum rb/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v63 payload"; exit 1; }
-          test "$(md5sum rb/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v63 payload"; exit 1; }
+          test "$(md5sum rb/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v66 payload"; exit 1; }
+          test "$(md5sum rb/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v66 payload"; exit 1; }
           test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
-          pkill -f 'LUCID-1.9.6.AppImage' || true
-          sleep 3
-          (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
+          (cd work/dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done && cat *.exe.sha256)
           TAG=lucid-desktop-v1.9.8
           # A draft is invisible to the route by construction, so a failed or cancelled run leaves
           # nothing servable and there is no cleanup step to remember. Publishing is a later step.
@@ -174,15 +169,30 @@ jobs:
             gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop 1.9.8" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
             echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
           fi
-          gh release upload "$TAG" work/dist/*.AppImage work/dist/*.deb work/dist/*.AppImage.sha256 work/dist/*.deb.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+          gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release edit lucid-desktop-v1.9.8 --repo aethongroup/aethon-desktop --draft=false
-          echo "lucid-desktop-v1.9.8 is published"
+          TAG=lucid-desktop-v1.9.8
+          # Publishing is shipping: one release serves both platforms' routes the moment it is published,
+          # so it is published only once every platform's asset is inside it. Whichever run finishes first
+          # waits here for the other instead of publishing a Windows-only release that Linux routes to.
+          EXE=0; APP=0; DEB=0
+          for i in $(seq 1 90); do
+            NAMES=$(gh release view "$TAG" --repo aethongroup/aethon-desktop --json assets --jq '.assets[].name' 2>/dev/null || true)
+            echo "$NAMES" | grep -q '\.exe$' && EXE=1 || EXE=0
+            echo "$NAMES" | grep -q '\.AppImage$' && APP=1 || APP=0
+            echo "$NAMES" | grep -q '\.deb$' && DEB=1 || DEB=0
+            if [ "$EXE$APP$DEB" = "111" ]; then echo "every platform is in the release after $i checks"; break; fi
+            echo "waiting for the other platform: exe=$EXE appimage=$APP deb=$DEB (check $i/90)"
+            sleep 30
+          done
+          if [ "$EXE$APP$DEB" != "111" ]; then echo "FAIL: the release never received every platform's assets; leaving it as a draft so nothing half-served is published"; exit 1; fi
+          gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
+          echo "$TAG is published"
       - name: Verify the published bytes
         shell: bash
         env:
@@ -198,14 +208,13 @@ jobs:
             --expect "$EXP" \
             --grep lucid-device.js=ab-dot \
             --version 1.9.8 \
-            --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/linux \
-            --route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux
+            --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/windows \
+            --route https://datum-dl.aethongroup.workers.dev/latest/lucid/windows
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lucid-196-linux
+          name: lucid-198-win
           path: |
-            work/dist/*.AppImage
-            work/dist/*.deb
+            work/dist/*.exe
             ev
           compression-level: 0

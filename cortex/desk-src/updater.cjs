@@ -173,7 +173,14 @@ function installUpdater({app, ipcMain, getWindow}) {
         setTimeout(() => app.quit(), 800);
         return {ok: true, restarting: true};
       }
-      await shell.openPath(dest);
+      // openPath returns an error string when nothing is registered to handle the file; it does not
+      // throw, so discarding the return reports success on a failed hand-off. A desktop with no
+      // handler can also leave it waiting, so the wait is bounded the way the download is.
+      const openErr = await Promise.race([
+        shell.openPath(dest),
+        new Promise((r) => setTimeout(() => r('the system did not answer'), 20000)),
+      ]);
+      if (openErr) return {ok: false, reason: 'the installer could not be opened: ' + openErr};
       return {ok: true, manual: true};
     } catch (e) {
       return {ok: false, reason: String(e && e.message)};
