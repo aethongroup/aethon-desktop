@@ -357,8 +357,10 @@ public class MainActivity extends Activity {
         web.postDelayed(new Runnable() {
             @Override
             public void run() {
-                web.evaluateJavascript("history.pushState({}, '', '?gate=back')", null);
-                Log.i(TAG, "backprobe=pushed url=" + web.getUrl() + " canBack=" + web.canGoBack());
+                // A real second navigation, not a scripted history entry: the
+                // app must walk back out of a page it actually loaded.
+                web.loadUrl(SITE + "?gate=back");
+                Log.i(TAG, "backprobe=pushed url=" + web.getUrl());
             }
         }, 1000);
     }

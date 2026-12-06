@@ -44,5 +44,5 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio == 'true' && '' || '-noaudio' }} -no-boot-anim -no-metrics
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio == 'true' && '' || '-noaudio' }} -memory 3072 -no-boot-anim -no-metrics
         script: ${{ inputs.script }}

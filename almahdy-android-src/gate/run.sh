@@ -21,6 +21,11 @@ dump_diagnostics() {
   echo "pid: $(cat /tmp/almahdy-pid.txt 2>/dev/null)"
   adb shell dumpsys activity activities > /tmp/almahdy-activities.txt 2>/dev/null || true
   grep -E "mResumedActivity|topResumedActivity" /tmp/almahdy-activities.txt | head -3 || true
+  echo "--- process events"
+  adb logcat -d -b events > /tmp/almahdy-events-diag.txt 2>/dev/null || true
+  grep -E "am_kill|am_proc_died|am_anr" /tmp/almahdy-events-diag.txt | tail -10 || true
+  adb shell cat /proc/meminfo > /tmp/almahdy-meminfo.txt 2>/dev/null || true
+  head -3 /tmp/almahdy-meminfo.txt || true
   adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || true
   if [ -s /tmp/almahdy-crash.txt ]; then
     echo "--- crash buffer"
@@ -59,6 +64,8 @@ grep -i "am_anr" /tmp/almahdy-events.txt | tail -5 || true
 if grep -qi "am_anr.*$PKG" /tmp/almahdy-events.txt; then
   fail "the app raised an ANR on cold start"
 fi
+in_front || fail "the app is not the window in front"
+echo "PASS: the app is the window in front"
 adb shell uiautomator dump /sdcard/launch.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/launch.xml > /tmp/almahdy-launch-window.xml 2>/dev/null || true
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
@@ -72,20 +79,19 @@ tail -6 /tmp/almahdy-launch-log.txt || true
 grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
 echo "PASS: the app loaded the store site"
-in_front || fail "the app is not the window in front"
-echo "PASS: the app is the window in front"
 
 # The back button: the page already holds one more history entry than the
 # store's first page, so pressing the system back button must walk it back and
 # leave the app in front, not close it.
 echo "--- back button proof"
-for i in $(seq 1 20); do
+for i in $(seq 1 25); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
-  grep -q "backprobe=pushed" /tmp/almahdy-back-log.txt && break
+  grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt && break
   sleep 2
 done
 grep -E "backprobe=|history=" /tmp/almahdy-back-log.txt | tail -8 || true
-grep -q "backprobe=pushed" /tmp/almahdy-back-log.txt || fail "the page never got the extra history entry"
+grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt \
+  || fail "the second page never landed in the WebView history"
 adb shell screencap -p /sdcard/almahdy-back-before.png || true
 adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
 adb shell input keyevent KEYCODE_BACK
@@ -96,6 +102,8 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
 grep -q "back=walking history" /tmp/almahdy-back-log2.txt \
   || fail "the back button did not walk the page history"
+grep -q "history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
+  || fail "back did not land on the store's first page"
 echo "PASS: the back button walked the page history"
 in_front || fail "back left the app"
 echo "PASS: the app is still in front after back"

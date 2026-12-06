@@ -203,5 +203,6 @@ jobs:
             /tmp/badging.txt
             /tmp/certs.txt
             /tmp/almahdy-crash.txt
+            /tmp/almahdy-events-diag.txt
           compression-level: 0
           if-no-files-found: warn
