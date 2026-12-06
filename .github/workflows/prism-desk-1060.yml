@@ -36,8 +36,16 @@ jobs:
           set -e
           # The source tarball is v93: it carries the repo's main.js, which is the file whose absence
           # let an updater-less main.js ship. The pack manifest is unchanged and still lives in v88.
-          gh release download prism-payload-v93 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.60-source.tar.gz' --dir /tmp/pl --clobber
-          gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
+          for i in 1 2 3 4; do
+            gh release download prism-payload-v93 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.60-source.tar.gz' --dir /tmp/pl --clobber && break
+            echo "payload download attempt $i failed, retrying"; sleep $((i*15))
+          done
+          for i in 1 2 3 4; do
+            gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber && break
+            echo "manifest download attempt $i failed, retrying"; sleep $((i*15))
+          done
+          test -s /tmp/pl/prism-desktop-1.0.60-source.tar.gz || { echo "FAIL: the payload tarball could not be downloaded"; exit 1; }
+          test -s /tmp/pl/manifest.json || { echo "FAIL: the pack manifest could not be downloaded"; exit 1; }
           test "$(md5sum /tmp/pl/prism-desktop-1.0.60-source.tar.gz | cut -d' ' -f1)" = "5e325e7ff9babbc7c03f5862942bfb42" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/prism-desktop-1.0.60-source.tar.gz -C /tmp/plx
           cp -r /tmp/plx work
@@ -368,6 +376,10 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # gh release download ran unauthenticated here and the runner's shared IP hit the anonymous
+    # API rate limit, so the job died before building anything. The job token is not a secret.
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -432,7 +444,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
+          for i in 1 2 3 4; do
+            gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber && break
+            echo "manifest download attempt $i failed, retrying"; sleep $((i*15))
+          done
           test -s /tmp/pl/manifest.json || { echo "FAIL: no pack manifest to verify against"; exit 1; }
           rm -rf /tmp/pkv && mkdir -p /tmp/pkv
           ASAR=$(find . -name app.asar -not -path './node_modules/*' | head -1)
