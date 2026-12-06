@@ -21,10 +21,13 @@ snap() {
   adb pull "/sdcard/$1.png" "ev/$1.png" >/dev/null 2>&1 || true
 }
 
-# Android shows its own one-time "Viewing full screen" notice over the app on
-# the first immersive launch. It sits above everything, so it has to go before
-# the app's own dialog can be seen or tapped.
-tap_label() {
+installed_version() {
+  adb shell dumpsys package com.aethon.orion | grep -m1 versionName | tr -d '\r' || true
+}
+
+# Finds a tappable node by its label. Buttons win over plain text, because a
+# dialog often shows the same word as a title and as its button.
+find_tap() {
   local label
   label=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -36,22 +39,29 @@ try:
     xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
 except Exception:
     sys.exit(0)
+hits = []
 for tag in re.findall(r'<node[^>]*>', xml):
     attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
     text = (attrs.get('text', '') + ' ' + attrs.get('content-desc', '')).strip().lower()
     bounds = attrs.get('bounds', '')
-    if label in text and bounds:
-        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', bounds)
-        if m:
-            print((int(m.group(1)) + int(m.group(3))) // 2,
-                  (int(m.group(2)) + int(m.group(4))) // 2)
-            break
+    if label not in text or not bounds:
+        continue
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', bounds)
+    if not m:
+        continue
+    is_button = 'button' in attrs.get('class', '').lower()
+    exact = text.strip() == label
+    hits.append((is_button, exact, (int(m.group(1)) + int(m.group(3))) // 2,
+                 (int(m.group(2)) + int(m.group(4))) // 2))
+if hits:
+    hits.sort(key=lambda h: (h[0], h[1]))
+    print(hits[-1][2], hits[-1][3])
 PY
 }
 
 echo "--- clearing the system full-screen notice if it is up"
 for i in 1 2 3 4 5; do
-  G=$(tap_label "got it")
+  G=$(find_tap "got it")
   [ -n "$G" ] || break
   echo "dismissing it at $G"
   adb shell input tap $G
@@ -62,8 +72,8 @@ snap updater-1-prompt
 echo "--- looking for the app's own update prompt"
 COORDS=""
 for i in $(seq 1 12); do
-  COORDS=$(tap_label "update now")
-  [ -z "$COORDS" ] && COORDS=$(tap_label "حدّث")
+  COORDS=$(find_tap "update now")
+  [ -z "$COORDS" ] && COORDS=$(find_tap "حدّث")
   [ -n "$COORDS" ] && break
   sleep 4
 done
@@ -75,36 +85,48 @@ if [ -z "$COORDS" ]; then
 fi
 echo "PASS: the app offered the update on its own; tapping it at $COORDS"
 adb shell input tap $COORDS
-sleep 3
+sleep 4
 snap updater-2-tapped
 
-echo "--- waiting for the system installer"
-INSTALLER=""
-for i in $(seq 1 60); do
-  if adb shell dumpsys window | grep -qi 'packageinstaller'; then INSTALLER=yes; break; fi
-  sleep 5
+echo "--- waiting for the Android installer to be the window in front"
+FRONT=""
+for i in $(seq 1 80); do
+  FRONT=$(adb shell dumpsys window | grep -i "mCurrentFocus" | head -1 || true)
+  case "$FRONT" in *ackageinstaller*) break ;; esac
+  sleep 3
 done
 snap updater-3-installer
 adb logcat -d -s ORION:I | tail -20
-if [ -z "$INSTALLER" ]; then
-  echo "FAIL: the app never reached the Android installer"
-  exit 1
-fi
-echo "PASS: the app handed the downloaded APK to the Android installer"
+case "$FRONT" in
+  *ackageinstaller*) echo "PASS: the Android installer is in front: $FRONT" ;;
+  *) echo "FAIL: the Android installer never came to the front"; exit 1 ;;
+esac
 
 echo "--- confirming the install"
-for label in "install" "update" "تثبيت" "تحديث"; do
-  C=$(tap_label "$label")
+DONE=""
+for attempt in 1 2 3 4; do
+  C=$(find_tap "install")
+  [ -z "$C" ] && C=$(find_tap "update")
   if [ -n "$C" ]; then
-    echo "tapping $label at $C"
+    echo "attempt $attempt: tapping at $C"
     adb shell input tap $C
-    sleep 8
+  else
+    echo "attempt $attempt: no install button in the dump"
+    adb shell cat /sdcard/ui.xml > "ev/ui-installer-$attempt.xml" 2>/dev/null || true
   fi
+  sleep 12
+  GOT=$(installed_version)
+  echo "installed now: $GOT"
+  case "$GOT" in
+    *"versionName=$NEW_VER"*) DONE=yes; break ;;
+  esac
+  snap "updater-4-attempt$attempt"
 done
-sleep 25
-snap updater-4-after
-GOT=$(adb shell dumpsys package com.aethon.orion | grep -m1 versionName | tr -d '\r')
-echo "installed now: $GOT"
+
+sleep 5
+snap updater-5-after
+GOT=$(installed_version)
+echo "final installed version: $GOT"
 case "$GOT" in
   *"versionName=$NEW_VER"*) echo "PASS: the app updated itself to $NEW_VER with no manual download" ;;
   *) echo "FAIL: the app is not on $NEW_VER after the update"; adb logcat -d -s ORION:I | tail -30; exit 1 ;;
