@@ -1,4 +1,4 @@
-name: LUCID desktop 1.9.9 mac build and publish (v70 payload)
+name: LUCID desktop 1.9.10 mac build and publish (v71 payload)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -43,20 +43,20 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
-          (cd work && npm pkg set version=1.9.9)
-          # Take the verified v70 payload from its own release and prove the bytes before packaging.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v70/lucid-desktop-v70.tar.gz
-          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: e0a90d2434fca06091df24b08dfb3f54"
-          test "$(md5 -q /tmp/payload.tar.gz)" = "e0a90d2434fca06091df24b08dfb3f54" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
+          (cd work && npm pkg set version=1.9.10)
+          # Take the verified v71 payload from its own release and prove the bytes before packaging.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v71/lucid-desktop-v71.tar.gz
+          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: 5e5fe69ac5276c299d32d999f4200461"
+          test "$(md5 -q /tmp/payload.tar.gz)" = "5e5fe69ac5276c299d32d999f4200461" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater
           # hooks lives in main.js and only the payload carries it.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
           test "$(md5 -q work/main.js)" = "ae85a8894347026aee2778ba27b1fca9" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
-          test "$(md5 -q work/www/index.html)" = "157593c9af066ee974bfa31a4dbbc947" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
-          test "$(md5 -q work/www/app.js)" = "caf37a447c76865944943002ac5eadf0" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          echo 70 > work/expected-web.txt
+          test "$(md5 -q work/www/index.html)" = "21b00d7ef390b329fb378201811eb7c5" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          test "$(md5 -q work/www/app.js)" = "03592affe5b600e4f7fdb15c4a400e2d" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
+          echo 71 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -146,16 +146,16 @@ jobs:
             echo "READBACK mac app=$APPV web=$WEBV"
             grep -qE "const C = .v$WEB." rb/www/sw.js
             grep -rq DATUM rb/www
-            test "$(md5 -q rb/www/index.html)" = "157593c9af066ee974bfa31a4dbbc947" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
-            test "$(md5 -q rb/www/app.js)" = "caf37a447c76865944943002ac5eadf0" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
+            test "$(md5 -q rb/www/index.html)" = "21b00d7ef390b329fb378201811eb7c5" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+            test "$(md5 -q rb/www/app.js)" = "03592affe5b600e4f7fdb15c4a400e2d" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
-          TAG=lucid-mac-v1.9.9
+          TAG=lucid-mac-v1.9.10
           node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
           if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
             echo "release $TAG already exists; uploading to it"
           else
-            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS 1.9.9" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS 1.9.10" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
             echo "created $TAG as a draft"
           fi
           gh release upload "$TAG" *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
@@ -164,14 +164,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release edit lucid-mac-v1.9.9 --repo aethongroup/aethon-desktop --draft=false
-          echo "lucid-mac-v1.9.9 is published"
+          gh release edit lucid-mac-v1.9.10 --repo aethongroup/aethon-desktop --draft=false
+          echo "lucid-mac-v1.9.10 is published"
       - name: The live site must report the build this app carries
         shell: bash
         run: |
           # The id comes from the sw.js the site is actually serving, so it cannot drift from the
           # deployment. A mismatch fails here rather than shipping an app whose web is a different build.
-          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect v70 --require-ok --wait 60
+          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect v71 --require-ok --wait 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
