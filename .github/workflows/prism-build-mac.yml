@@ -82,7 +82,7 @@ jobs:
           # electron-builder 26 crashes in its own publish cleanup ("Cannot read properties of null
           # (reading 'channel')") when package.json names no repository, which is how this payload
           # ships. 25.1.8 is the version the 1.0.53 dmg and the LUCID mac job were built with.
-          npm pkg set homepage=https://prism-aethon.pages.dev repository.type=git repository.url=https://github.com/$GITHUB_REPOSITORY.git
+          npm pkg set repository.type=git repository.url=https://github.com/$GITHUB_REPOSITORY.git
           for a in 1 2 3; do
             for v in /Volumes/PRISM*; do hdiutil detach -force "$v" 2>/dev/null || true; done
             rm -rf dist
