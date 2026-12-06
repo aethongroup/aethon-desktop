@@ -1,0 +1,339 @@
+name: PRISM Android build and publish
+# PARAMETERISED: no payload numbers live in this file. The payload tag is an input and every hash it
+# checks comes from prism-payload-manifest.json inside that payload release at run time.
+#
+# How this build works, and why: the PRISM APK is the web app wrapped by a native shell (dex,
+# resources, manifest) that has not changed since the published base APK. So this takes the PUBLISHED
+# base APK, swaps only assets/index.html and assets/sw.js for the payload's, patches versionName and
+# versionCode in the compiled manifest in place, and re-signs with the PRISM key. Every other entry
+# (classes.dex, resources.arsc, all other assets) is proven byte-identical to the base. The result is
+# installed OVER the base on an emulator, which is the real update path: Android refuses it unless the
+# signer matches and versionCode is higher.
+#
+# The PRISM signing key is the repository's FORGE_KEYSTORE_B64 secret (alias sentrix, certificate
+# fa3ea50e...). The run refuses to publish unless the built APK's signer is exactly that certificate.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: payload release tag holding the source tarball and prism-payload-manifest.json
+        required: true
+      base_tag:
+        description: published release tag whose APK is the native shell to repack
+        required: true
+      tag:
+        description: release tag to publish to
+        required: true
+      version:
+        description: versionName (same length as the base, e.g. 1.0.61 over 1.0.60)
+        required: true
+      version_code:
+        description: versionCode, higher than the base
+        required: true
+      publish:
+        description: attach to the release and publish (false keeps it as a run artifact only)
+        required: false
+        default: 'false'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PAYLOAD_TAG: ${{ inputs.payload_tag }}
+      BASE_TAG: ${{ inputs.base_tag }}
+      REL_TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      PRISM_CERT: fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Fetch the payload and prove it against its manifest
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-desktop-*-source.tar.gz' --dir dl
+          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-payload-manifest.json' --dir dl
+          python3 - <<'PY'
+          import hashlib, json, os, sys, tarfile
+          man = json.load(open('dl/prism-payload-manifest.json'))
+          tb = os.path.join('dl', man['tarball'])
+          got = hashlib.sha256(open(tb, 'rb').read()).hexdigest()
+          if got != man['tarball_sha256']: sys.exit('payload tarball sha256 ' + got + ' is not the manifest sha256 ' + man['tarball_sha256'])
+          if man['version'] != os.environ['VERSION']: sys.exit('manifest version ' + man['version'] + ' is not the requested ' + os.environ['VERSION'])
+          tf = tarfile.open(tb); seen = {}
+          for m in tf.getmembers():
+              n = m.name[2:] if m.name.startswith('./') else m.name
+              if n in man['files_md5'] and m.isfile(): seen[n] = hashlib.md5(tf.extractfile(m).read()).hexdigest()
+          bad = [k for k in man['files_md5'] if seen.get(k) != man['files_md5'][k]]
+          if bad: sys.exit('payload does not match the manifest: ' + ', '.join(bad))
+          print('payload verified against the manifest: ' + str(len(seen)) + ' files')
+          PY
+
+      - name: Fetch the base APK and read what it is
+        run: |
+          set -euo pipefail
+          mkdir -p base
+          gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir base
+          cp base/*.apk base/base.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "build-tools: $BT"
+          "$BT/aapt" dump badging base/base.apk | grep -E "^package:" | tee base/badging.txt
+          "$BT/apksigner" verify --print-certs base/base.apk 2>/dev/null | grep 'SHA-256' | tee base/cert.txt
+          grep -q "$PRISM_CERT" base/cert.txt || { echo "FAIL: the base APK is not signed with the PRISM key"; exit 1; }
+          BASECODE=$(grep -oE "versionCode='[0-9]+'" base/badging.txt | cut -d"'" -f2)
+          echo "base versionCode $BASECODE, requested $VERSION_CODE"
+          test "$VERSION_CODE" -gt "$BASECODE" || { echo "FAIL: versionCode $VERSION_CODE is not higher than the base $BASECODE, so Android would refuse the update"; exit 1; }
+          echo "$BT" > bt.txt
+
+      - name: Build the APK (assets swapped, version patched) and prove nothing else moved
+        env:
+          KS_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT=$(cat bt.txt)
+          cat > axml_patch.py <<'AXMLEOF'
+          # axml_patch.py - sets versionCode / versionName in a compiled AndroidManifest.xml in place.
+          # Nothing else in the manifest moves: same string pool, same sizes, same attribute order.
+          import struct, sys
+          src, dst, old_name, new_name, new_code = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+          assert len(old_name) == len(new_name), 'version names must keep their length for an in-place patch'
+          d = bytearray(open(src, 'rb').read())
+          assert struct.unpack_from('<H', d, 0)[0] == 0x0003, 'not a binary xml'
+          # string pool chunk
+          off = 8
+          t, hs, size = struct.unpack_from('<HHI', d, off)
+          assert t == 0x0001
+          nstr, nstyle, flags, sstart, ystart = struct.unpack_from('<IIIII', d, off + 8)
+          utf8 = bool(flags & 0x100)
+          offs = struct.unpack_from('<%dI' % nstr, d, off + 28)
+          base = off + sstart
+          patched = 0
+          for o in offs:
+              p = base + o
+              if utf8:
+                  ul = d[p]; p += 1 if ul < 0x80 else 2
+                  bl = d[p]; p += 1 if bl < 0x80 else 2
+                  s = bytes(d[p:p+bl]).decode('utf-8', 'replace')
+                  if s == old_name:
+                      d[p:p+bl] = new_name.encode('utf-8'); patched += 1
+              else:
+                  ln = struct.unpack_from('<H', d, p)[0]; p += 2
+                  s = bytes(d[p:p+ln*2]).decode('utf-16-le', 'replace')
+                  if s == old_name:
+                      d[p:p+ln*2] = new_name.encode('utf-16-le'); patched += 1
+          assert patched >= 1, 'versionName string %r not found in the manifest string pool' % old_name
+          # resource map -> find attribute index of versionCode (0x0101021b)
+          p = off + size
+          codepatched = 0
+          resids = None
+          while p < len(d):
+              t, hs, size = struct.unpack_from('<HHI', d, p)
+              if t == 0x0180:
+                  n = (size - 8) // 4
+                  resids = struct.unpack_from('<%dI' % n, d, p + 8)
+              elif t == 0x0102 and resids is not None:  # start element
+                  ns, name = struct.unpack_from('<ii', d, p + 8 + 8)[0:2]
+                  ab, asz, acount = struct.unpack_from('<HHH', d, p + 24)
+                  a0 = p + 16 + ab
+                  for i in range(acount):
+                      q = a0 + i * asz
+                      ans, aname, araw, vsize, res0, vtype, vdata = struct.unpack_from('<iiiHBBI', d, q)
+                      if aname < len(resids) and resids[aname] == 0x0101021b and vtype == 0x10:
+                          struct.pack_into('<I', d, q + 16, new_code); codepatched += 1
+              p += size
+          assert codepatched == 1, 'versionCode attribute patched %d times' % codepatched
+          open(dst, 'wb').write(d)
+          print('patched versionName x%d and versionCode -> %d' % (patched, new_code))
+          AXMLEOF
+          cat > build.py <<'BUILDEOF'
+          import hashlib, json, os, subprocess, sys, tarfile, zipfile
+          ver, code = os.environ['VERSION'], os.environ['VERSION_CODE']
+          base = zipfile.ZipFile('base/base.apk')
+          tb = [f for f in os.listdir('dl') if f.endswith('-source.tar.gz')][0]
+          tf = tarfile.open('dl/' + tb)
+          def pay(name):
+              for m in tf.getmembers():
+                  n = m.name[2:] if m.name.startswith('./') else m.name
+                  if n == name and m.isfile(): return tf.extractfile(m).read()
+              sys.exit('payload has no ' + name)
+          new_index, new_sw = pay('app/index.html'), pay('app/sw.js')
+          old_name = [l for l in open('base/badging.txt') if l.startswith('package:')][0].split("versionName='")[1].split("'")[0]
+          print('base versionName', old_name, '-> new', ver)
+                    open('AM.base', 'wb').write(base.read('AndroidManifest.xml'))
+          subprocess.check_call(['python3', 'axml_patch.py', 'AM.base', 'AM.new', old_name, ver, code])
+          out = zipfile.ZipFile('unsigned.apk', 'w')
+          skip = ('META-INF/CERT.SF', 'META-INF/CERT.RSA', 'META-INF/MANIFEST.MF')
+          changed = []
+          for i in base.infolist():
+              if i.filename in skip or i.filename.endswith('/'): continue
+              data = base.read(i)
+              if i.filename == 'assets/index.html': data = new_index; changed.append(i.filename)
+              elif i.filename == 'assets/sw.js': data = new_sw; changed.append(i.filename)
+              elif i.filename == 'AndroidManifest.xml': data = open('AM.new', 'rb').read(); changed.append(i.filename)
+              zi = zipfile.ZipInfo(i.filename, date_time=i.date_time)
+              zi.compress_type = i.compress_type; zi.external_attr = i.external_attr
+              out.writestr(zi, data)
+          out.close()
+          print('entries changed:', changed)
+          assert sorted(changed) == ['AndroidManifest.xml', 'assets/index.html', 'assets/sw.js'], changed
+          BUILDEOF
+          python3 build.py
+          "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
+          echo "$KS_B64" | base64 -d > /tmp/prism.jks
+          ALIAS=$(keytool -list -keystore /tmp/prism.jks -storepass "$KS_PASS" 2>/dev/null | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+          echo "keystore alias: $ALIAS"
+          "$BT/apksigner" sign --ks /tmp/prism.jks --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS --out PRISM-Android.apk aligned.apk
+          rm -f /tmp/prism.jks
+          sha256sum PRISM-Android.apk | sed "s#PRISM-Android.apk#PRISM-Android-$VERSION.apk#" | tee PRISM-Android.apk.sha256
+          echo "$VERSION" > want-version.txt
+          echo "--- verify"
+          "$BT/apksigner" verify --print-certs PRISM-Android.apk 2>/dev/null | grep 'SHA-256' | tee new-cert.txt
+          grep -q "$PRISM_CERT" new-cert.txt || { echo "FAIL: the built APK is not signed with the PRISM key"; exit 1; }
+          "$BT/aapt" dump badging PRISM-Android.apk | grep -E "^package:" | tee new-badging.txt
+          grep -q "versionCode='$VERSION_CODE' versionName='$VERSION'" new-badging.txt || { echo "FAIL: the APK does not carry $VERSION / $VERSION_CODE"; exit 1; }
+          "$BT/aapt" dump badging PRISM-Android.apk | grep -q "application-label:'PRISM'" || { echo "FAIL: install name is not PRISM"; exit 1; }
+          if "$BT/aapt" dump xmltree --file AndroidManifest.xml PRISM-Android.apk | grep -qi debuggable; then echo "FAIL: the APK is debuggable"; exit 1; fi
+          python3 - <<'PY'
+          import hashlib, json, os, sys, tarfile, zipfile
+          new = zipfile.ZipFile('PRISM-Android.apk'); base = zipfile.ZipFile('base/base.apk')
+          man = json.load(open('dl/prism-payload-manifest.json'))
+          if hashlib.md5(new.read('assets/index.html')).hexdigest() != man['files_md5']['app/index.html']: sys.exit('FAIL: packaged index.html is not the payload')
+          if hashlib.md5(new.read('assets/sw.js')).hexdigest() != man['files_md5']['app/sw.js']: sys.exit('FAIL: packaged sw.js is not the payload')
+          skip = {'META-INF/CERT.SF', 'META-INF/CERT.RSA', 'META-INF/MANIFEST.MF', 'AndroidManifest.xml', 'assets/index.html', 'assets/sw.js'}
+          nn = {i.filename for i in new.infolist() if not i.filename.endswith('/')}
+          bb = {i.filename for i in base.infolist() if not i.filename.endswith('/')}
+          extra = sorted((nn - bb) - {n for n in nn if n.startswith('META-INF/')}); missing = sorted(bb - nn)
+          if extra or missing: sys.exit('FAIL: entry sets differ: extra %s missing %s' % (extra, missing))
+          moved = [n for n in bb if n not in skip and not n.startswith('META-INF/') and hashlib.md5(new.read(n)).digest() != hashlib.md5(base.read(n)).digest()]
+          if moved: sys.exit('FAIL: entries other than index.html, sw.js and the manifest moved: %s' % moved)
+          print('identical to the base: %d entries including classes.dex and resources.arsc; changed: index.html, sw.js, manifest version only' % len([n for n in bb if n not in skip and not n.startswith('META-INF/')]))
+          print('packaged index.html md5', hashlib.md5(new.read('assets/index.html')).hexdigest())
+          PY
+          cp "$GITHUB_WORKSPACE/PRISM-Android.apk" "$GITHUB_WORKSPACE/PRISM-Android-$VERSION.apk" 2>/dev/null || true
+
+      - name: Write the UI probe
+        run: |
+          pip install websocket-client --quiet
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'
+          pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  print('retry',a,str(e)[:60]); time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def cmd(m,p=None):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':m,'params':p or {}}))
+              while True:
+                  r=json.loads(ws.recv())
+                  if r.get('id')==n[0]: return r
+          def ev(js):
+              r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r['result']['result'].get('value')
+          time.sleep(10)
+          info=ev('JSON.stringify({len:(document.body.innerText||"").length,title:document.title||""})')
+          print('ui: '+str(info))
+          if json.loads(info)['len']<200:
+              print('FAIL: the app rendered nothing'); sys.exit(1)
+          # Every assertion here comes from PRISM's own markup, not from another product's. PRISM is a
+          # creator app: its shell is #app, its About button is #btnAbout, and its file picker is #fileIn.
+          shell=ev('JSON.stringify({app:!!document.getElementById("app"),about:!!document.getElementById("btnAbout"),picker:!!document.getElementById("fileIn"),title:document.title||""})')
+          print('shell: '+str(shell))
+          sh=json.loads(shell)
+          if not sh['app']:
+              print('FAIL: PRISM shell #app is not in the page'); sys.exit(1)
+          if not sh['about']:
+              print('FAIL: PRISM About button #btnAbout is not in the page'); sys.exit(1)
+          if not sh['picker']:
+              print('FAIL: PRISM file picker #fileIn is not in the page'); sys.exit(1)
+          print('PASS prism android ui: #app, #btnAbout and #fileIn rendered, title '+sh['title'])
+          PYEOF
+
+      - name: Install over the published base on an emulator, launch, go offline
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r base/base.apk
+            B=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed base versionName: $B"
+            adb install -r PRISM-Android.apk
+            V=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "after update versionName: $V"; test "$V" = "$(cat want-version.txt)"
+            adb logcat -c
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb exec-out screencap -p > ev/1-launch.png
+            adb logcat -d > ev/logcat-launch.txt || true
+            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app process is not running after launch"; exit 1; }
+            python3 cdp.py
+            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable
+            sleep 5
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb exec-out screencap -p > ev/2-offline.png
+            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app does not start with the network off"; exit 1; }
+            echo "ANDROID UPDATE FLOW PASS: base installed, updated over it, launched online and offline"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-android-${{ inputs.version }}
+          path: |
+            PRISM-Android.apk
+            PRISM-Android.apk.sha256
+            ev
+          compression-level: 0
+
+      - name: Publish only what this run produced, then read it back
+        if: inputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          APK="PRISM-Android-$VERSION.apk"
+          cp PRISM-Android.apk "$APK"
+          if ! gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft --title "PRISM Android $VERSION" --notes "PRISM $VERSION for Android, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG over the published $BASE_TAG shell. Installed over the base on an emulator before publishing."
+          fi
+          cp PRISM-Android.apk.sha256 "$APK.sha256"
+          gh release upload "$REL_TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | tee assets.txt
+          grep -qxF "$APK" assets.txt && grep -qxF "$APK.sha256" assets.txt || { echo "FAIL: the release does not hold the APK and its checksum"; exit 1; }
+          gh release edit "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          mkdir -p rb && cd rb
+          gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir .
+          gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK.sha256" --dir .
+          sha256sum -c "$APK.sha256"
+          test "$(sha256sum "$APK" | cut -d' ' -f1)" = "$(sha256sum ../PRISM-Android.apk | cut -d' ' -f1)" || { echo "FAIL: the published APK is not the one this run built"; exit 1; }
+          BT=$(cat ../bt.txt)
+          "$BT/apksigner" verify --print-certs "$APK" 2>/dev/null | grep -q "$PRISM_CERT" || { echo "FAIL: the published APK is not signed with the PRISM key"; exit 1; }
+          "$BT/aapt" dump badging "$APK" | grep -E "^package:" | grep -q "versionName='$VERSION'" || { echo "FAIL: the published APK does not report $VERSION"; exit 1; }
+          echo "READ BACK OK: $REL_TAG holds $APK, checksum verified, signed with the PRISM key, reports $VERSION"
