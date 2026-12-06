@@ -184,6 +184,17 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
+                // Which page is this frame actually running, asked of the page
+                // itself: its own BUILD string, the shell the app saved on an
+                // earlier load, and whether a service worker answered this
+                // navigation. Without this a cached page and a live page look
+                // the same from the outside.
+                view.evaluateJavascript(
+                        "(function(){try{return 'build='+(typeof BUILD!=='undefined'?BUILD:'none')"
+                      + "+' saved='+(localStorage.getItem('mh_shell')||'none')"
+                      + "+' sw='+(navigator.serviceWorker&&navigator.serviceWorker.controller"
+                      + "?navigator.serviceWorker.controller.scriptURL:'none')}catch(e){return 'build=err '+e}})()",
+                        value -> Log.i(TAG, "page build " + value));
                 askFirstRunPermissions();
                 runGateProbe();
                 runBackProbe(url);

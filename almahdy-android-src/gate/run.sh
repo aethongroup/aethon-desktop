@@ -343,11 +343,11 @@ else
   if [ -s /tmp/back-err.txt ]; then echo "photo-back screencap: $(head -2 /tmp/back-err.txt)"; fi
   # What the page says after the photo comes back: the review card's own text,
   # so a failure carries its step and code instead of only a picture. The page
-  # analyses the photo before it shows anything, so this watches it for a full
-  # minute, one frame and one text dump every 10 s, to tell a slow answer from
-  # a step that never comes back.
+  # analyses the photo before it shows anything, so this watches it for 70 s
+  # (the page hard-caps at 65), one frame and one text dump every 10 s, to tell
+  # a slow answer from a step that never comes back.
   ALL_TEXT=""
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7; do
     sleep 10
     # exec-out streams the frame straight down: writing to /sdcard and pulling
     # left stale copies behind when the write raced the read.
@@ -366,11 +366,11 @@ else
   done
   echo "--- page text after the photo came back"
   grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true
-  echo "--- what the page did with the photo, 60 s after it came back"
+  echo "--- what the page did with the photo, 70 s after it came back"
   if grep -q 'حصل غلط' <<< "$ALL_TEXT"; then
     echo "RED: the page showed its error sheet (حصل غلط) after the photo came back"
   elif grep -qE 'بحلل|بيحلل' <<< "$ALL_TEXT"; then
-    echo "STILL ANALYSING: 60 s after the photo came back the page is still on its"
+    echo "STILL ANALYSING: 70 s after the photo came back the page is still on its"
     echo "                analysing sheet, with no card and no error"
   else
     echo "NOTE: the analysing sheet is gone; the screenshots show what replaced it"
