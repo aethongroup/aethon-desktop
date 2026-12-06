@@ -57,6 +57,8 @@ jobs:
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.56';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
+          printf '%s\n' "$(node -p "require('./work/package.json').version")" > appver.txt
+          echo "expected app version, recorded from the build: $(cat appver.txt)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
@@ -170,7 +172,9 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $fails += "visible AETHON in installed web" }
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
             if ($md5 -ne $want) { $fails += "installed web is not what this build packaged: got $md5 want $want" }
-            if ($ver -ne "1.0.56") { $fails += "installed app version is $ver" }
+            $wantVer = (Get-Content appver.txt -Raw).Trim()
+            if (-not $wantVer) { $fails += "the build recorded no app version, so this check tested nothing" }
+            elseif ($ver -ne $wantVer) { $fails += "installed app version is $ver, the build recorded $wantVer" }
             $vj = Get-Content rb$i\app\version.json -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
             if (-not $vj) { $fails += "the packaged web has no version.json" }
             elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
@@ -496,7 +500,7 @@ jobs:
             ok('ota-check',otaChk);
             if(otaChk.offline)fail('update check could not reach the version endpoint');
             if(otaChk.available)fail('update check reports a newer version than the installed 1.0.56');
-            if(otaChk.current!=='1.0.56')fail('installed app version is not 1.0.56: '+JSON.stringify(otaChk));
+            if(String(otaChk.current)!==require('fs').readFileSync('appver.txt','utf8').trim())fail('installed app version is not the built one: '+JSON.stringify(otaChk));
             await C.ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(800);
             const cardShown = JSON.parse(await C.ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             ok('ota-card',cardShown); if(cardShown.display!=='block'||cardShown.text.indexOf('9.9.9')<0)fail('update card did not show the new version');
