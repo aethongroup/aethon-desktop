@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private long createdMs;
     private boolean firstPaintLogged;
     private boolean firstRunAsked;
+    private android.app.AlertDialog permDialog;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -407,10 +408,9 @@ public class MainActivity extends Activity {
             Log.i(TAG, "permissions=missing " + missing + ", already asked once");
             return;
         }
-        sp.edit().putBoolean("asked_permissions", true).apply();
         Log.i(TAG, "permissions=asking on first launch " + missing);
         final String[] ask = missing.toArray(new String[0]);
-        new android.app.AlertDialog.Builder(this)
+        permDialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("أذونات التطبيق")
                 .setMessage("المهدي محتاج الأذونات دي عشان يشتغل كامل:\n"
                         + "• الكاميرا: تصوير الورق والفواتير من جوّه التطبيق.\n"
@@ -421,6 +421,8 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
                         Log.i(TAG, "permissions=first launch, he tapped متابعة");
+                        getSharedPreferences("almahdy", MODE_PRIVATE).edit()
+                                .putBoolean("asked_permissions", true).apply();
                         requestPermissions(ask, REQ_FIRST_RUN);
                     }
                 })
@@ -428,6 +430,8 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
                         Log.i(TAG, "permissions=he tapped لاحقاً");
+                        getSharedPreferences("almahdy", MODE_PRIVATE).edit()
+                                .putBoolean("asked_permissions", true).apply();
                     }
                 })
                 .show();
@@ -723,6 +727,20 @@ public class MainActivity extends Activity {
             Log.i(TAG, "back=no history, leaving the app");
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // If Android rebuilds the activity, the dialog belongs to the old one:
+        // close it here so the new one asks again instead of the question
+        // being lost with it.
+        try {
+            if (permDialog != null && permDialog.isShowing()) {
+                permDialog.dismiss();
+            }
+        } catch (Throwable ignored) {
+        }
+        super.onDestroy();
     }
 
     @Override
