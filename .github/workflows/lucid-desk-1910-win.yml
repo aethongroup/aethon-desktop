@@ -32,10 +32,10 @@ jobs:
         shell: bash
         run: |
           git fetch --depth=1 origin main
-          mkdir -p tools/release
-          for f in tree-parity.mjs verify-published.mjs mainjs-guard.mjs deployguard.mjs requires-guard.mjs updaters.json; do
-            git show origin/main:tools/release/$f > tools/release/$f
-          done
+          # Take the whole tools tree, not a list of files: a list has to be edited every time a gate is
+          # added, and when it is forgotten the step fails to find the script and reads as a failed
+          # check rather than a missing one.
+          git checkout origin/main -- tools
           ls -l tools/release/
       - name: Build the Windows installer, read the real UI and publish
         shell: bash
