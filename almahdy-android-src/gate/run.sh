@@ -244,6 +244,7 @@ if [ -n "$IMG" ]; then
   "$IMG" "$NEWICON" /tmp/new-192.png
   REF="$(dirname "$0")/old-ic-launcher-192.png"
   AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
+  AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
   echo "icon pixels differing from the old app's artwork: $AE"
   test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
   echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
