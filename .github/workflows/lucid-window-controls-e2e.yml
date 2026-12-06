@@ -38,6 +38,13 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: cd work && npm install
+      - name: Use the fixed harness that writes its verdict from the closed event
+        shell: bash
+        run: |
+          cp tools/qa/window-controls-e2e.js work/qa/window-controls-e2e.js
+          grep -q "window-all-closed" work/qa/window-controls-e2e.js || { echo "FAIL: harness does not keep the app alive past the close click"; exit 1; }
+          grep -q "close dot clicked" work/qa/window-controls-e2e.js || { echo "FAIL: harness does not log before the close click"; exit 1; }
+          echo "harness: verdict written from the closed event"
       - name: Click each dot on a real window and read the OS state back
         shell: bash
         run: |
