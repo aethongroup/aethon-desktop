@@ -1,0 +1,14 @@
+<resources>
+    <!-- Android 12 and later put up a system splash screen of their own. The
+         app is not allowed a logo screen, so the splash carries no icon and
+         the same colour as the store page: an empty frame that matches. -->
+    <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#f4efe8</item>
+        <item name="android:colorBackground">#f4efe8</item>
+        <item name="android:windowSplashScreenBackground">#f4efe8</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

@@ -4,11 +4,14 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
@@ -23,11 +26,13 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import androidx.core.content.FileProvider;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,6 +60,16 @@ public class MainActivity extends Activity {
 
     private static final int REQ_PAGE_PERMISSIONS = 4001;
     private static final int REQ_FILE_CHOOSER = 4002;
+    private static final int REQ_CAMERA = 4003;
+    private static final int REQ_FIRST_RUN = 4004;
+
+    /**
+     * The store page's own background (its --bg). The window, the root view and
+     * the WebView are all painted this colour, so the frame Android puts up
+     * before the page paints is the same colour as the page: there is no
+     * coloured screen, no flash and no logo in front of the store.
+     */
+    static final String PAGE_BG = "#f4efe8";
 
     private FrameLayout root;
     private WebView web;
@@ -63,6 +78,11 @@ public class MainActivity extends Activity {
     private String[] pendingAndroidPermissions = new String[0];
     private boolean backProbePushed;
     private android.widget.EditText probeField;
+    private Uri cameraOutputUri;
+    private WebChromeClient.FileChooserParams pendingCaptureParams;
+    private long createdMs;
+    private boolean firstPaintLogged;
+    private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -75,6 +95,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        createdMs = SystemClock.uptimeMillis();
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
 
         // Edge to edge for real: the window is laid out over the system bars,
@@ -83,9 +104,22 @@ public class MainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0f3b8c"));
+        root.setBackgroundColor(Color.parseColor(PAGE_BG));
         setContentView(root);
         goFullScreen();
+
+        // What is on screen, and when: the gate reads these two numbers to
+        // report the cold-start gap in milliseconds.
+        root.getViewTreeObserver().addOnPreDrawListener(
+                new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        root.getViewTreeObserver().removeOnPreDrawListener(this);
+                        Log.i(TAG, "firstframe ms=" + (SystemClock.uptimeMillis() - createdMs)
+                                + " bg=" + PAGE_BG);
+                        return true;
+                    }
+                });
 
         // The bars are hidden, so the page gets the whole screen. The one inset
         // that must still be respected is the keyboard: it takes the bottom of
@@ -126,7 +160,7 @@ public class MainActivity extends Activity {
     private void createWeb() {
         Log.i(TAG, "first frame painted, creating the WebView");
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0f3b8c"));
+        web.setBackgroundColor(Color.parseColor(PAGE_BG));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -149,8 +183,18 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
+                askFirstRunPermissions();
                 runGateProbe();
                 runBackProbe(url);
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                if (!firstPaintLogged) {
+                    firstPaintLogged = true;
+                    Log.i(TAG, "pagepaint ms=" + (SystemClock.uptimeMillis() - createdMs)
+                            + " url=" + url);
+                }
             }
 
             @Override
@@ -242,24 +286,30 @@ public class MainActivity extends Activity {
                 pendingFileCallback.onReceiveValue(null);
             }
             pendingFileCallback = callback;
+            boolean capture = false;
             try {
-                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
-                        params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                String[] accept = params.getAcceptTypes();
-                if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].isEmpty()) {
-                    pick.putExtra(Intent.EXTRA_MIME_TYPES, accept);
-                }
-                startActivityForResult(Intent.createChooser(pick, "اختيار ملف"), REQ_FILE_CHOOSER);
-                return true;
-            } catch (Exception e) {
-                Log.i(TAG, "file chooser failed: " + e);
-                pendingFileCallback = null;
-                callback.onReceiveValue(null);
-                return false;
+                capture = params.isCaptureEnabled();
+            } catch (Throwable ignored) {
             }
+            Log.i(TAG, "filechooser capture=" + capture
+                    + " accept=" + java.util.Arrays.toString(params.getAcceptTypes())
+                    + " mode=" + params.getMode());
+            if (capture) {
+                // A capture input (capture=environment) is the camera button:
+                // it must open a camera app, never the file picker.
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    // No dead button: ask for the camera now, and carry the
+                    // capture on as soon as he answers.
+                    Log.i(TAG, "camera=needs permission, asking");
+                    pendingCaptureParams = params;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_FIRST_RUN);
+                    return true;
+                }
+                launchCamera(params);
+                return true;
+            }
+            launchPicker(params);
+            return true;
         }
 
         @Override
@@ -269,10 +319,167 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The files button: the system picker, exactly as before. */
+    private void launchPicker(WebChromeClient.FileChooserParams params) {
+        try {
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                    params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            String[] accept = params.getAcceptTypes();
+            if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].isEmpty()) {
+                pick.putExtra(Intent.EXTRA_MIME_TYPES, accept);
+            }
+            startActivityForResult(Intent.createChooser(pick, "اختيار ملف"), REQ_FILE_CHOOSER);
+        } catch (Throwable e) {
+            Log.i(TAG, "file chooser failed: " + e);
+            ValueCallback<Uri[]> cb = pendingFileCallback;
+            pendingFileCallback = null;
+            if (cb != null) {
+                cb.onReceiveValue(null);
+            }
+        }
+    }
+
+    /**
+     * The camera button: a real camera app, writing into the app's own cache
+     * through the FileProvider declared in the manifest, and its result handed
+     * back to the page through the same file-chooser callback.
+     */
+    private void launchCamera(WebChromeClient.FileChooserParams params) {
+        Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        if (capture.resolveActivity(getPackageManager()) == null) {
+            Log.i(TAG, "camera=none installed, falling back to the picker");
+            launchPicker(params);
+            return;
+        }
+        Uri out;
+        try {
+            File dir = new File(getCacheDir(), "camera");
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new java.io.IOException("cannot create " + dir);
+            }
+            File photo = new File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
+            out = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
+        } catch (Throwable t) {
+            Log.i(TAG, "camera=no output uri: " + t);
+            launchPicker(params);
+            return;
+        }
+        cameraOutputUri = out;
+        capture.putExtra(MediaStore.EXTRA_OUTPUT, out);
+        capture.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Log.i(TAG, "camera=launch authority=" + out.getAuthority() + " uri=" + out);
+        try {
+            startActivityForResult(capture, REQ_CAMERA);
+        } catch (Throwable t) {
+            Log.i(TAG, "camera=launch failed: " + t);
+            cameraOutputUri = null;
+            launchPicker(params);
+        }
+    }
+
+    /**
+     * First launch: everything the app actually uses, asked once, with a short
+     * Arabic explanation of why. If he refuses one, the store's own buttons
+     * still ask again when they need it, and a refused permission offers the
+     * app's settings page so it can be turned back on.
+     */
+    private void askFirstRunPermissions() {
+        if (firstRunAsked) {
+            return;
+        }
+        firstRunAsked = true;
+        List<String> wanted = new ArrayList<>();
+        wanted.add(Manifest.permission.CAMERA);
+        wanted.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33) {
+            wanted.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        List<String> missing = new ArrayList<>();
+        for (String perm : wanted) {
+            if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                missing.add(perm);
+            }
+        }
+        if (missing.isEmpty()) {
+            Log.i(TAG, "permissions=all already granted");
+            return;
+        }
+        SharedPreferences sp = getSharedPreferences("almahdy", MODE_PRIVATE);
+        if (sp.getBoolean("asked_permissions", false)) {
+            Log.i(TAG, "permissions=missing " + missing + ", already asked once");
+            return;
+        }
+        sp.edit().putBoolean("asked_permissions", true).apply();
+        Log.i(TAG, "permissions=asking on first launch " + missing);
+        final String[] ask = missing.toArray(new String[0]);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("أذونات التطبيق")
+                .setMessage("المهدي محتاج الأذونات دي عشان يشتغل كامل:\n"
+                        + "• الكاميرا: تصوير الورق والفواتير من جوّه التطبيق.\n"
+                        + "• الميكروفون: التسجيل والإدخال بالكلام.\n"
+                        + (Build.VERSION.SDK_INT >= 33 ? "• الإشعارات: تنبيهك لما يوصلك حاجة.\n" : "")
+                        + "\nلو رفضت إذن، التطبيق هيسألك تاني وقت ما تحتاجه.")
+                .setPositiveButton("متابعة", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        Log.i(TAG, "permissions=first launch, he tapped متابعة");
+                        requestPermissions(ask, REQ_FIRST_RUN);
+                    }
+                })
+                .setNegativeButton("لاحقاً", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        Log.i(TAG, "permissions=he tapped لاحقاً");
+                    }
+                })
+                .show();
+    }
+
+    /** The settings entry: a refused permission can be turned back on. */
+    private void offerAppSettings() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("الإذن مرفوض")
+                .setMessage("الإذن ده مرفوض. افتح إعدادات التطبيق وفعّله، وبعدها ارجع جرّب تاني.")
+                .setPositiveButton("افتح الإعدادات", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Throwable t) {
+                            Log.i(TAG, "settings=open failed " + t);
+                        }
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         goFullScreen();
+        if (requestCode == REQ_FIRST_RUN) {
+            for (int i = 0; i < permissions.length; i++) {
+                boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
+                Log.i(TAG, "first-run permission " + permissions[i] + " granted=" + ok);
+            }
+            WebChromeClient.FileChooserParams waiting = pendingCaptureParams;
+            if (waiting != null) {
+                pendingCaptureParams = null;
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    launchCamera(waiting);
+                } else {
+                    Log.i(TAG, "camera=refused, showing the picker so the button still works");
+                    launchPicker(waiting);
+                }
+            }
+            return;
+        }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
             return;
         }
@@ -297,6 +504,7 @@ public class MainActivity extends Activity {
         if (granted.isEmpty()) {
             Log.i(TAG, "page permission denied by the person");
             page.deny();
+            offerAppSettings();
         } else {
             Log.i(TAG, "page permission granted after the dialog: " + granted);
             page.grant(granted.toArray(new String[0]));
@@ -305,6 +513,24 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_CAMERA) {
+            ValueCallback<Uri[]> callback = pendingFileCallback;
+            pendingFileCallback = null;
+            Uri out = cameraOutputUri;
+            cameraOutputUri = null;
+            if (callback == null) {
+                Log.i(TAG, "camera=result with no page waiting");
+                return;
+            }
+            if (resultCode == RESULT_OK && out != null) {
+                Log.i(TAG, "camera=result ok uri=" + out);
+                callback.onReceiveValue(new Uri[]{out});
+            } else {
+                Log.i(TAG, "camera=result cancelled (" + resultCode + ")");
+                callback.onReceiveValue(null);
+            }
+            return;
+        }
         if (requestCode == REQ_FILE_CHOOSER) {
             ValueCallback<Uri[]> callback = pendingFileCallback;
             pendingFileCallback = null;
@@ -349,6 +575,28 @@ public class MainActivity extends Activity {
         final boolean mic = intent.getBooleanExtra("almahdy_mic_probe", false);
         final boolean cam = intent.getBooleanExtra("almahdy_cam_probe", false);
         final boolean ime = intent.getBooleanExtra("almahdy_ime_probe", false);
+        final boolean capBtn = intent.getBooleanExtra("almahdy_capture_probe", false);
+        if (capBtn) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    // The page's own capture sheet and its own camera button:
+                    // the gate taps the real button, so the chooser it opens
+                    // is the one the store asks for.
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "if(typeof capPick==='function'){capPick('pf','auto','');}"
+                          + "var b=document.querySelector('.capb.cam');"
+                          + "if(!b){AlmahdyProbe.report('capbtn=none');return 'none';}"
+                          + "var r=b.getBoundingClientRect(),d=window.devicePixelRatio||1;"
+                          + "AlmahdyProbe.report('capbtn=x='+Math.round((r.left+r.width/2)*d)"
+                          + "+' y='+Math.round((r.top+r.height/2)*d)+' dpr='+d"
+                          + "+' text='+(b.textContent||'').trim());"
+                          + "return 'ok';}catch(e){AlmahdyProbe.report('capbtn=err '+e);return 'err';}})()",
+                            null);
+                }
+            }, 4000);
+        }
         if (ime) {
             web.postDelayed(new Runnable() {
                 @Override

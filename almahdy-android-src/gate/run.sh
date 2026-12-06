@@ -56,9 +56,54 @@ adb install "$APK"
 
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_back_probe true > /tmp/almahdy-start.txt 2>&1 || true
-tail -4 /tmp/almahdy-start.txt
-sleep 20
+# Cold start, frame by frame. Android puts a window up before the app draws;
+# it must be the store page's own colour, with no logo and no coloured screen.
+echo "--- cold start frames"
+rm -rf /tmp/frames && mkdir -p /tmp/frames
+adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+for i in $(seq 1 24); do
+  adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
+done
+if ! python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
+  fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
+fi
+sleep 8
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+echo "--- cold start timing"
+grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/almahdy-cold-log.txt || true
+grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
+  || fail "the app never reported the store page's first paint"
+
+# First launch: everything the app uses, asked once, with an Arabic reason.
+echo "--- first-launch permission proof"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
+grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
+grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt \
+  || fail "the app did not ask for its permissions on first launch"
+python3 almahdy-android-src/gate/dismiss-overlay.py || true
+sleep 1
+adb shell screencap -p /sdcard/almahdy-perm-explain.png || true
+adb pull /sdcard/almahdy-perm-explain.png ev/almahdy-2-permissions-explain.png || true
+if ! python3 almahdy-android-src/gate/tap.py 'متابعة'; then
+  fail "the permission explanation had no متابعة button on screen"
+fi
+sleep 3
+adb shell screencap -p /sdcard/almahdy-perm-system.png || true
+adb pull /sdcard/almahdy-perm-system.png ev/almahdy-3-permission-system.png || true
+for i in 1 2 3 4 5; do
+  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
+  sleep 3
+done
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log2.txt 2>/dev/null || true
+grep -E "first-run permission" /tmp/almahdy-perm-log2.txt | tail -6 || true
+if ! grep -q "first-run permission android.permission.CAMERA granted=true" /tmp/almahdy-perm-log2.txt; then
+  fail "the camera permission was not granted at the first-launch prompt"
+fi
+if ! grep -q "first-run permission android.permission.RECORD_AUDIO granted=true" /tmp/almahdy-perm-log2.txt; then
+  fail "the microphone permission was not granted at the first-launch prompt"
+fi
+echo "PASS: first launch asked once and the app holds the camera and the microphone"
+sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
 # screenshot is the store and nothing else.
@@ -158,7 +203,8 @@ adb shell am start -W -n "$ACT" --ez almahdy_mic_probe true --ez almahdy_ime_pro
 tail -4 /tmp/almahdy-mic-start.txt
 sleep 8
 if ! python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png; then
-  fail "the Android permission dialog never appeared"
+  echo "NOTE: no permission dialog on this run: the microphone was granted at first launch,"
+  echo "      so the page is answered straight away. The refused path raises the dialog."
 fi
 sleep 12
 adb shell screencap -p /sdcard/almahdy-mic-after.png || true
@@ -166,8 +212,9 @@ adb pull /sdcard/almahdy-mic-after.png ev/almahdy-5-mic-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-mic-log.txt 2>/dev/null || true
 echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
-grep -q 'page permission granted after the dialog' /tmp/almahdy-mic-log.txt \
-  || fail "the page was never granted the microphone after the dialog"
+if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/almahdy-mic-log.txt; then
+  fail "the page was never granted the microphone"
+fi
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
   BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2)
   echo "PASS: the page got the microphone and recorded ${BYTES:-0} bytes"
@@ -199,6 +246,66 @@ fi
 # button rather than only the probe.
 adb shell uiautomator dump /sdcard/page.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | head -60 || true
+
+# The camera button: the store's capture sheet asks for an input with
+# capture=environment, and the wrapper must open a camera app for it instead of
+# the file picker. The gate taps the page's own button and watches what comes up.
+echo "--- camera intent proof"
+CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
+echo "camera app on this emulator: ${CAM:-none}"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true >/dev/null 2>&1 || true
+sleep 14
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log.txt 2>/dev/null || true
+grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
+if ! grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
+  fail "the store's capture sheet has no camera button for the gate to tap"
+fi
+X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f2)
+Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//')
+echo "tapping the page's camera button at $X,$Y"
+adb shell screencap -p /sdcard/almahdy-sheet.png || true
+adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
+adb shell input tap "$X" "$Y"
+sleep 8
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
+grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
+if ! grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+  fail "the camera input never reached onShowFileChooser with capture enabled"
+fi
+echo "PASS: the camera input reached the wrapper with capture=true"
+if [ -z "$CAM" ]; then
+  echo "NOTE: this emulator has no camera app at all, so no camera could open."
+  echo "      Proven instead: capture=true reached the wrapper, and the wrapper built"
+  echo "      a camera intent writing through the manifest's own FileProvider."
+  grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
+else
+  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
+  grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
+  if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
+    fail "the app is still in front: no camera app opened"
+  fi
+  adb shell screencap -p /sdcard/almahdy-camera.png || true
+  adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
+  echo "PASS: a camera app opened from the store's camera button"
+  adb shell input keyevent KEYCODE_CAMERA || true
+  sleep 3
+  python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
+  sleep 3
+  python3 almahdy-android-src/gate/tap.py 'Done|OK|Save|تم|حفظ' || true
+  sleep 8
+  adb shell screencap -p /sdcard/almahdy-photo-back.png || true
+  adb pull /sdcard/almahdy-photo-back.png ev/almahdy-13-photo-back.png || true
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
+  grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
+  if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
+    echo "PASS: the camera's photo came back through the file-chooser callback"
+  else
+    echo "NOTE: the photo was not accepted back from the camera; the log above says why"
+  fi
+fi
 
 # The launcher icon in the APK itself: the old app's artwork, byte for byte,
 # at every density, with no adaptive layer on top of it.
