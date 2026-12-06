@@ -20,8 +20,13 @@
   var ar = isAr();
   var TAR = { sign: 'تسجيل الدخول', title: 'مرحباً بعودتك', sub: 'حساب واحد لكل تطبيقات DATUM. اختياري.', g: 'المتابعة باستخدام Google', h: 'المتابعة باستخدام GitHub', e: 'المتابعة بالبريد الإلكتروني', or: 'أو', note: 'تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.', out: 'تسجيل الخروج', acct: 'حساب DATUM', close: 'إغلاق' }
   var TEN = { sign: 'Sign in', title: 'Welcome back', sub: 'One account for every DATUM app. Optional.', g: 'Continue with Google', h: 'Continue with GitHub', e: 'Continue with email', or: 'OR', note: 'You enter your password on the secure DATUM page, never inside this app.', out: 'Sign out', acct: 'DATUM account', close: 'Close' };
+  /* Resolve through the app's live pack on every read, so a language chosen after this
+     script loaded still reaches these strings. Falls back to the English text as authored. */
+  function tr(s) { try { if (typeof window.__PTR === 'function') { var v = window.__PTR(s); if (v) return v; } } catch (e) {} return s; }
+  Object.keys(TEN).forEach(function (k) { var e = TEN[k]; Object.defineProperty(TEN, k, { get: function () { return tr(e); }, configurable: true }); });
   var T = ar ? TAR : TEN;
   function syncLang() { ar = isAr(); T = ar ? TAR : TEN; }
+  window.__PAUTH = function () { syncLang(); try { if (ui.out) ui.out.textContent = T.out; if (ui.btn) ui.btn.title = st.token ? T.acct : T.sub; if (ui.modal && ui.modal.parentNode) buildModal(); } catch (e) {} };
   var ui = {};
   function paint() {
     if (!ui.btn) return;
@@ -95,7 +100,7 @@
     document.head.appendChild(s);
     var w = document.createElement('div'); w.className = 'aeth-auth';
     ui.btn = document.createElement('button'); ui.pop = document.createElement('div'); ui.pop.className = 'p';
-    ui.mail = document.createElement('div'); var out = document.createElement('button'); out.textContent = T.out;
+    ui.mail = document.createElement('div'); var out = document.createElement('button'); out.textContent = T.out; ui.out = out;
     ui.pop.appendChild(ui.mail); ui.pop.appendChild(out); w.appendChild(ui.pop); w.appendChild(ui.btn); document.body.appendChild(w);
     ui.btn.onclick = function () { ui.btn.parentNode.classList.toggle('lt', isLight()); if (st.token) ui.pop.style.display = ui.pop.style.display === 'block' ? 'none' : 'block'; else A.open(); };
     out.onclick = function () { A.signOut(); };
@@ -106,7 +111,7 @@
     if (!document.body) return;
     if (ui.modal && ui.modal.parentNode) ui.modal.parentNode.removeChild(ui.modal);
     ui.modal = null;
-    var m = document.createElement('div'); m.className = 'aeth-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); if (ar) m.dir = 'rtl';
+    var m = document.createElement('div'); m.className = 'aeth-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); if (document.documentElement.dir === 'rtl') m.dir = 'rtl';
     m.innerHTML = '<div class="c"><button class="x" aria-label="' + T.close + '">\u00d7</button><h2>' + T.title + '</h2><p>' + T.sub + '</p>' +
       '<button class="b pri" data-go="1">' + T.e + '</button><div class="or">' + T.or + '</div>' +
       '<button class="b" data-go="1">' + G + '<span>' + T.g + '</span></button><button class="b" data-go="1">' + H + '<span>' + T.h + '</span></button><small>' + T.note + '</small></div>';

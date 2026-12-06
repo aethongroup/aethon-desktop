@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07040a">
+<script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -16,6 +17,47 @@
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansKannada.ttf") format("truetype");unicode-range:U+0C80-0CFF;font-display:swap}
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansMyanmar.ttf") format("truetype");unicode-range:U+1000-109F,U+A9E0-A9FF,U+AA60-AA7F;font-display:swap}
 @font-face{font-family:"AethonScripts";src:url("fonts/NotoSansKhmer.ttf") format("truetype");unicode-range:U+1780-17FF,U+19E0-19FF;font-display:swap}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/poppins-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/poppins-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/poppins-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/poppins-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/poppins-latin-900.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Poppins";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/poppins-latin-ext-900.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/montserrat-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/montserrat-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/montserrat-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/montserrat-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/montserrat-latin-900.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/montserrat-latin-ext-900.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Bebas Neue";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/bebas-neue-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bebas Neue";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/bebas-neue-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Oswald";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/oswald-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Oswald";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/oswald-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Oswald";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/oswald-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Oswald";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/oswald-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/playfair-display-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/playfair-display-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/playfair-display-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/playfair-display-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/playfair-display-latin-900.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/playfair-display-latin-ext-900.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Lobster";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/lobster-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Lobster";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/lobster-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/cairo-arabic-400.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/cairo-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/cairo-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/cairo-arabic-700.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/cairo-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/cairo-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/cairo-arabic-900.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/cairo-latin-900.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Cairo";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/g/cairo-latin-ext-900.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/amiri-arabic-400.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/amiri-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/g/amiri-latin-ext-400.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/amiri-arabic-700.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/amiri-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Amiri";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/g/amiri-latin-ext-700.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{
   --alogo:url("icon-512.png");
   --bg:#07040a; --panel:rgba(13,16,28,.82); --panel2:rgba(20,24,40,.9);
@@ -475,7 +517,135 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><svg class="abdmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmA" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmB" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmC" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmA)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmB)"/><circle cx="30" cy="70" r="16" fill="url(#dmC)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmA)"/></svg><svg class="abdmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span class="ab-t">Video &amp; Design Studio</span> · <span class="ab-t">A Product of DATUM Technology Group</span></p>
 <table><tr><td><kbd>Space</kbd></td><td><span class="ab-t">Play / Pause</span></td></tr><tr><td><kbd>S</kbd></td><td><span class="ab-t">Split</span></td></tr><tr><td><kbd>Del</kbd></td><td><span class="ab-t">Delete clip</span></td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td><span class="ab-t">Undo / Redo</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td><span class="ab-t">Nudge clip (Shift 1 s, Ctrl shorten / lengthen)</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td><span class="ab-t">Move clip to another track</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>[</kbd> <kbd>]</kbd></td><td><span class="ab-t">Trim the start (Shift 1 s)</span></td></tr><tr><td><kbd>M</kbd></td><td><span class="ab-t">Marker</span></td></tr><tr><td><kbd>L</kbd></td><td><span class="ab-t">Loop</span></td></tr><tr><td><kbd>?</kbd></td><td><span class="ab-t">This panel</span></td></tr></table>
-<div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button></div></div>
+<div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
+<script type="text/plain" id="licText">PRISM open-source licences
+
+1. mp4-muxer 5.2.0 (MIT licence), used to write MP4 files
+
+MIT License
+
+Copyright (c) 2023 Vanilagy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. Fonts (SIL Open Font License, Version 1.1)
+The fonts below are bundled with PRISM and run from the app itself. No font is loaded from the internet.
+
+- Poppins: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+- Montserrat: Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+- Bebas Neue: Copyright 2019 The Bebas Neue Project Authors (https://github.com/dharmatype/Bebas-Neue)
+- Oswald: Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+- Playfair Display: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
+- Lobster: Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster"
+- Cairo: Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)
+- Amiri: Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
+- Noto Sans Kannada: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/kannada)
+- Noto Sans Khmer: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/khmer)
+- Noto Sans Myanmar: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/myanmar)
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</script>
 <script>
 /**
  * Minified by jsDelivr using Terser v5.37.0.
@@ -1358,7 +1528,7 @@ vo:"Voiceover",voOn:"Recording voiceover… tap 🎙 to stop",voNoMic:"Microphon
 designBtn:"✏ Design",t_design:"Design layer added",paint:"Paint",moveTool:"Move",eraser:"Eraser",
 bSize:"Brush size",bOpacity:"Brush opacity",bColor:"Brush color",undoStroke:"Undo stroke",clearPaint:"Clear paint",
 paintHint:"Paint mode: drag on the preview to draw",mask:"Mask",mask_none:"None",mask_circle:"Circle",mask_round:"Rounded",
-templates:"Templates",tpl_title:"Title intro",tpl_lower:"Lower third",tpl_story:"Vertical story",tpl_slides:"Photo slideshow",moreTheme:"◐  Light / dark",moreRec:"⏺  Record",moreAbout:"ⓘ  About & shortcuts",tplText:"Text templates",tplProjects:"Project templates",close:"Close",welH:"Welcome to PRISM",wel1:"<b>Add media</b>: open the Media tab and import videos, photos or audio.",wel2:"<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.",wel3:"<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.",welStart:"Start",psTitle:"Photo studio",psMove:"Move",psAdjust:"Adjust",psText:"Text",psBrush:"Brush",psEraser:"Eraser",psOpacity:"Opacity",psBlend:"Blend",psFilter:"Filter",psBri:"Brightness",psCon:"Contrast",psSat:"Saturation",psBlur:"Blur",psGray:"Grayscale",psSep:"Sepia",psInv:"Invert",psHue:"Hue",psContent:"Text content",psSize:"Size",psColor:"Color",psBold:"Bold",psPaintHint:"Drag on the canvas to paint. The eraser removes parts of the selected layer.",psMoveHint:"Drag to move the selected layer. Tap a layer to select it.",psScale:"Scale",psRotate:"Rotate",psAddLayer:"Add layer",psDelLayer:"Delete layer",psVis:"Show / hide layer",psAddText:"Text",psAddImg:"Image",psAddDraw:"Draw layer",psDraw:"Drawing",psBase:"Background",psNewText:"New text",psTag:"Layers, masks, filters, text. Real photo editing on your device.",psPick:"Choose photo",psFromLib:"Or from your media",psExport:"Export",psSavePng:"Save PNG to media",psSaveJpg:"Save JPG to media",psSaveTl:"Save PNG and add to timeline",psDownload:"Download PNG",psBack:"Back",psDone:"Added to your media",rcTitle:"Record",rcCam:"Camera + mic",rcScr:"Screen",rcPip:"Screen + camera bubble",rcMic:"Microphone",rcCount:"3s countdown",rcPause:"Pause",rcResume:"Resume",rcStop:"Stop and add to media",rcAdded:"Added to media",rcFail:"Could not start: permission denied or not supported",rcRecording:"Recording…",rcPaused:"Paused",rcStopFirst:"Stop the recording first",csTitle:"Creator studio",csPublish:"Publish",csSchedule:"Schedule",csStats:"Stats",csPubNote:"Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.",csPrepare:"Prepare export",csExported:"Exported",csPosted:"Posted",csAddReminder:"Add reminder",csTitlePh:"Reminder title",csNothing:"Nothing scheduled yet.",csDue:"Due",csDelete:"Delete",csLocal:"On-device stats: only what this app tracked on this device. No account, no upload.",csExports:"Video exports",csPhotos:"Photo exports",csRecs:"Recordings",csPosts:"Posts marked",csProjects:"Projects",csRecent:"Recent activity",bcTitle:"Broadcast",bcScene:"Scene",bcAddScene:"Add scene",bcAddSource:"Add source",bcCam:"Camera",bcScreen:"Screen",bcImage:"Image / logo",bcText:"Text",bcGoLive:"Start preview",bcStopPr:"Stop preview",bcRec:"Record mix",bcRecStop:"Stop recording",bcSaved:"Saved to media",bcSize:"Size",bcPosX:"Position X",bcPosY:"Position Y",bcReconnect:"Reconnect",bcHint:"Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.",
+templates:"Templates",tpl_title:"Title intro",tpl_lower:"Lower third",tpl_story:"Vertical story",tpl_slides:"Photo slideshow",moreTheme:"◐  Light / dark",moreRec:"⏺  Record",moreAbout:"ⓘ  About & shortcuts",tplText:"Text templates",tplProjects:"Project templates",tpBold:"Bold title",tpSub:"Subtitle",tpCine:"Cinematic",tpComic:"Comic",pmExport:"Export project",pmImport:"Import",untitled:"Untitled Project",licences:"Licences",permScr:"Screen capture",permRetry:"Retry",permNoDev:"No {d} was found on this device.",permBusy:"{d} is being used by another app. Close it and try again.",permBlocked:"This page cannot ask for access here. Open PRISM from its https link or the installed app.",permDenied:"{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.",authSign:"Sign in",authTitle:"Welcome back",authSub:"One account for every DATUM app. Optional.",authG:"Continue with Google",authH:"Continue with GitHub",authE:"Continue with email",authOr:"OR",authNote:"You enter your password on the secure DATUM page, never inside this app.",authOut:"Sign out",authAcct:"DATUM account",close:"Close",welH:"Welcome to PRISM",wel1:"<b>Add media</b>: open the Media tab and import videos, photos or audio.",wel2:"<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.",wel3:"<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.",welStart:"Start",psTitle:"Photo studio",psMove:"Move",psAdjust:"Adjust",psText:"Text",psBrush:"Brush",psEraser:"Eraser",psOpacity:"Opacity",psBlend:"Blend",psFilter:"Filter",psBri:"Brightness",psCon:"Contrast",psSat:"Saturation",psBlur:"Blur",psGray:"Grayscale",psSep:"Sepia",psInv:"Invert",psHue:"Hue",psContent:"Text content",psSize:"Size",psColor:"Color",psBold:"Bold",psPaintHint:"Drag on the canvas to paint. The eraser removes parts of the selected layer.",psMoveHint:"Drag to move the selected layer. Tap a layer to select it.",psScale:"Scale",psRotate:"Rotate",psAddLayer:"Add layer",psDelLayer:"Delete layer",psVis:"Show / hide layer",psAddText:"Text",psAddImg:"Image",psAddDraw:"Draw layer",psDraw:"Drawing",psBase:"Background",psNewText:"New text",psTag:"Layers, masks, filters, text. Real photo editing on your device.",psPick:"Choose photo",psFromLib:"Or from your media",psExport:"Export",psSavePng:"Save PNG to media",psSaveJpg:"Save JPG to media",psSaveTl:"Save PNG and add to timeline",psDownload:"Download PNG",psBack:"Back",psDone:"Added to your media",rcTitle:"Record",rcCam:"Camera + mic",rcScr:"Screen",rcPip:"Screen + camera bubble",rcMic:"Microphone",rcCount:"3s countdown",rcPause:"Pause",rcResume:"Resume",rcStop:"Stop and add to media",rcAdded:"Added to media",rcFail:"Could not start: permission denied or not supported",rcRecording:"Recording…",rcPaused:"Paused",rcStopFirst:"Stop the recording first",csTitle:"Creator studio",csPublish:"Publish",csSchedule:"Schedule",csStats:"Stats",csPubNote:"Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.",csPrepare:"Prepare export",csExported:"Exported",csPosted:"Posted",csAddReminder:"Add reminder",csTitlePh:"Reminder title",csNothing:"Nothing scheduled yet.",csDue:"Due",csDelete:"Delete",csLocal:"On-device stats: only what this app tracked on this device. No account, no upload.",csExports:"Video exports",csPhotos:"Photo exports",csRecs:"Recordings",csPosts:"Posts marked",csProjects:"Projects",csRecent:"Recent activity",bcTitle:"Broadcast",bcScene:"Scene",bcAddScene:"Add scene",bcAddSource:"Add source",bcCam:"Camera",bcScreen:"Screen",bcImage:"Image / logo",bcText:"Text",bcGoLive:"Start preview",bcStopPr:"Stop preview",bcRec:"Record mix",bcRecStop:"Stop recording",bcSaved:"Saved to media",bcSize:"Size",bcPosX:"Position X",bcPosY:"Position Y",bcReconnect:"Reconnect",bcHint:"Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.",
 expFormat:"Format",expQuality:"Quality",expScale:"Resolution",qLow:"Small file",qMed:"Balanced",qHigh:"Best quality",
 snapshot:"Save PNG frame",expOpts:"Export options",tplNeedEmpty:"This template needs an empty timeline",
 motion:"Motion preset",mo_none:"None",mo_shake:"Shake",mo_pulse:"Pulse",mo_float:"Float",mo_wobble:"Wobble",mo_bounceIn:"Bounce in",mo_spinIn:"Spin in",
@@ -1414,7 +1584,7 @@ sticker:"✦ ملصق",captionTab:"ترجمة",capHint:"الصق ترجمة SRT 
 shapeTab:"ملصق",shType:"الشكل",sh_rect:"مستطيل",sh_circle:"دائرة",sh_star:"نجمة",sh_arrow:"سهم",sh_heart:"قلب",shFilled:"مصمت",shSize:"الحجم",
 vo:"تعليق صوتي",voOn:"جاري تسجيل التعليق الصوتي… اضغط 🎙 للإيقاف",voNoMic:"الميكروفون غير متاح",slideshow:"سلايد شو من الصور",
 designBtn:"✏ تصميم",t_design:"اتضافت طبقة تصميم",paint:"ارسم",moveTool:"تحريك",eraser:"مساحة",
-bSize:"حجم الفرشاة",bOpacity:"شفافية الفرشاة",bColor:"لون الفرشاة",undoStroke:"تراجع عن خط",clearPaint:"مسح الرسم",
+bSize:"حجم الفرشاة",bOpacity:"شفافية الفرشاة",bColor:"لون الفرشاة",undoStroke:"تراجع عن خط",clearPaint:"مسح الرسم",tpBold:"عنوان عريض",tpSub:"عنوان فرعي",tpCine:"سينمائي",tpComic:"كوميك",pmExport:"تصدير المشروع",pmImport:"استيراد",untitled:"مشروع بدون اسم",licences:"التراخيص",permScr:"تسجيل الشاشة",permRetry:"حاول تاني",permNoDev:"مفيش {d} متاحة على الجهاز ده.",permBusy:"{d} مشغولة في تطبيق تاني. اقفل التطبيق التاني وجرب تاني.",permBlocked:"المتصفح بيمنع الوصول هنا. افتح البرنامج من الرابط الآمن (https) أو من التطبيق.",permDenied:"تم رفض إذن {d}. افتح إعدادات الجهاز أو المتصفح (أو التطبيق) واسمح بالإذن، وبعدين اضغط حاول تاني.",authSign:"تسجيل الدخول",authTitle:"مرحباً بعودتك",authSub:"حساب واحد لكل تطبيقات DATUM. اختياري.",authG:"المتابعة باستخدام Google",authH:"المتابعة باستخدام GitHub",authE:"المتابعة بالبريد الإلكتروني",authOr:"أو",authNote:"تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.",authOut:"تسجيل الخروج",authAcct:"حساب DATUM",
 paintHint:"وضع الرسم: اسحب على المعاينة للرسم",mask:"قناع",mask_none:"بدون",mask_circle:"دائري",mask_round:"مستدير الحواف",
 templates:"قوالب",tpl_title:"مقدمة عنوان",tpl_lower:"شريط سفلي",tpl_story:"ستوري رأسي",tpl_slides:"سلايد شو صور",moreTheme:"◐  فاتح / غامق",moreRec:"⏺  تسجيل",moreAbout:"ⓘ  عن التطبيق والاختصارات",tplText:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0646\u0635",tplProjects:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",close:"\u0625\u063a\u0644\u0627\u0642",welH:"\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0643 \u0641\u064a PRISM",wel1:"<b>\u0623\u0636\u0641 \u0627\u0644\u0648\u0633\u0627\u0626\u0637</b>: \u0627\u0641\u062a\u062d \u062a\u0628\u0648\u064a\u0628 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0648\u0627\u0633\u062a\u0648\u0631\u062f \u0641\u064a\u062f\u064a\u0648 \u0623\u0648 \u0635\u0648\u0631 \u0623\u0648 \u0635\u0648\u062a.",wel2:"<b>\u0639\u062f\u0651\u0644</b>: \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0645\u0642\u0637\u0639 \u062b\u0645 \u0642\u0633\u0651\u0645\u0647 \u0648\u0623\u0636\u0641 \u0646\u0635 \u0648\u062a\u0623\u062b\u064a\u0631\u0627\u062a \u0648\u0643\u064a \u0641\u0631\u064a\u0645.",wel3:"<b>\u0635\u062f\u0651\u0631</b>: \u0627\u062d\u0641\u0638 MP4 \u0623\u0648 WebM \u0623\u0648 GIF. \u0643\u0644 \u0634\u063a\u0644\u0643 \u0628\u064a\u0641\u0636\u0644 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",welStart:"\u0627\u0628\u062f\u0623",psTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0635\u0648\u0631",psMove:"\u062a\u062d\u0631\u064a\u0643",psAdjust:"\u062a\u0639\u062f\u064a\u0644",psText:"\u0646\u0635",psBrush:"\u0641\u0631\u0634\u0627\u0629",psEraser:"\u0645\u0645\u062d\u0627\u0629",psOpacity:"\u0627\u0644\u0634\u0641\u0627\u0641\u064a\u0629",psBlend:"\u0627\u0644\u062f\u0645\u062c",psFilter:"\u0627\u0644\u0641\u0644\u062a\u0631",psBri:"\u0627\u0644\u0633\u0637\u0648\u0639",psCon:"\u0627\u0644\u062a\u0628\u0627\u064a\u0646",psSat:"\u0627\u0644\u062a\u0634\u0628\u0639",psBlur:"\u0627\u0644\u062a\u0645\u0648\u064a\u0647",psGray:"\u0623\u0628\u064a\u0636 \u0648\u0623\u0633\u0648\u062f",psSep:"\u0633\u064a\u0628\u064a\u0627",psInv:"\u0639\u0643\u0633 \u0627\u0644\u0623\u0644\u0648\u0627\u0646",psHue:"\u062f\u0631\u062c\u0629 \u0627\u0644\u0644\u0648\u0646",psContent:"\u0645\u062d\u062a\u0648\u0649 \u0627\u0644\u0646\u0635",psSize:"\u0627\u0644\u062d\u062c\u0645",psColor:"\u0627\u0644\u0644\u0648\u0646",psBold:"\u0639\u0631\u064a\u0636",psPaintHint:"\u0627\u0633\u062d\u0628 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062d\u0629 \u0644\u0644\u0631\u0633\u0645. \u0627\u0644\u0645\u0645\u062d\u0627\u0629 \u0628\u062a\u0645\u0633\u062d \u0623\u062c\u0632\u0627\u0621 \u0645\u0646 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629.",psMoveHint:"\u0627\u0633\u062d\u0628 \u0639\u0634\u0627\u0646 \u062a\u062d\u0631\u0643 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629. \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0637\u0628\u0642\u0629 \u0639\u0634\u0627\u0646 \u062a\u062d\u062f\u062f\u0647\u0627.",psScale:"\u0627\u0644\u062a\u0643\u0628\u064a\u0631",psRotate:"\u0627\u0644\u062a\u062f\u0648\u064a\u0631",psAddLayer:"\u0625\u0636\u0627\u0641\u0629 \u0637\u0628\u0642\u0629",psDelLayer:"\u062d\u0630\u0641 \u0627\u0644\u0637\u0628\u0642\u0629",psVis:"\u0625\u0638\u0647\u0627\u0631 / \u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0637\u0628\u0642\u0629",psAddText:"\u0646\u0635",psAddImg:"\u0635\u0648\u0631\u0629",psAddDraw:"\u0637\u0628\u0642\u0629 \u0631\u0633\u0645",psDraw:"\u0631\u0633\u0645",psBase:"\u0627\u0644\u062e\u0644\u0641\u064a\u0629",psNewText:"\u0646\u0635 \u062c\u062f\u064a\u062f",psTag:"\u0637\u0628\u0642\u0627\u062a \u0648\u0645\u0627\u0633\u0643\u0627\u062a \u0648\u0641\u0644\u0627\u062a\u0631 \u0648\u0646\u0635\u0648\u0635. \u062a\u0639\u062f\u064a\u0644 \u0635\u0648\u0631 \u062d\u0642\u064a\u0642\u064a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",psPick:"\u0627\u062e\u062a\u0627\u0631 \u0635\u0648\u0631\u0629",psFromLib:"\u0623\u0648 \u0645\u0646 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",psExport:"\u062a\u0635\u062f\u064a\u0631",psSavePng:"\u0627\u062d\u0641\u0638 PNG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveJpg:"\u0627\u062d\u0641\u0638 JPG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveTl:"\u0627\u062d\u0641\u0638 PNG \u0648\u0636\u064a\u0641\u0647\u0627 \u0644\u0644\u062a\u0627\u064a\u0645 \u0644\u0627\u064a\u0646",psDownload:"\u062d\u0645\u0651\u0644 PNG",psBack:"\u0631\u062c\u0648\u0639",psDone:"\u0627\u062a\u0636\u0627\u0641\u062a \u0644\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",rcTitle:"\u062a\u0633\u062c\u064a\u0644",rcCam:"\u0643\u0627\u0645\u064a\u0631\u0627 + \u0645\u0627\u064a\u0643",rcScr:"\u0627\u0644\u0634\u0627\u0634\u0629",rcPip:"\u0627\u0644\u0634\u0627\u0634\u0629 + \u0641\u0642\u0627\u0639\u0629 \u0643\u0627\u0645\u064a\u0631\u0627",rcMic:"\u0627\u0644\u0645\u0627\u064a\u0643\u0631\u0648\u0641\u0648\u0646",rcCount:"\u0639\u062f 3 \u062b\u0648\u0627\u0646\u064a",rcPause:"\u0625\u064a\u0642\u0627\u0641 \u0645\u0624\u0642\u062a",rcResume:"\u0627\u0633\u062a\u0626\u0646\u0627\u0641",rcStop:"\u0642\u0641 \u0648\u0636\u064a\u0641\u0647 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcAdded:"\u0627\u062a\u0636\u0627\u0641 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcFail:"\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u0628\u062f\u0623: \u0627\u0644\u0625\u0630\u0646 \u0645\u062a\u0631\u0641\u0636 \u0623\u0648 \u063a\u064a\u0631 \u0645\u062f\u0639\u0648\u0645",rcRecording:"\u0628\u0633\u062c\u0644…",rcPaused:"\u0645\u0648\u0642\u0648\u0641 \u0645\u0624\u0642\u062a\u0627\u064b",rcStopFirst:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0623\u0648\u0644",csTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0645\u0648\u0644\u062f",csPublish:"\u0627\u0644\u0646\u0634\u0631",csSchedule:"\u0627\u0644\u062c\u062f\u0648\u0644\u0629",csStats:"\u0627\u0644\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a",csPubNote:"\u062c\u0647\u0632 \u0627\u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u0635\u062d \u0644\u0643\u0644 \u0645\u0646\u0635\u0629\u060c \u0635\u062f\u0651\u0631\u060c \u0648\u0627\u0646\u0634\u0631 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0645\u0646\u0635\u0629. \u0639\u0644\u0651\u0645 \u0639\u0644\u0649 \u0627\u0644\u0644\u064a \u0639\u0645\u0644\u062a\u0647 \u0639\u0634\u0627\u0646 \u062a\u0628\u0642\u0649 \u0645\u062a\u0627\u0628\u0639.",csPrepare:"\u062c\u0647\u0632 \u0627\u0644\u062a\u0635\u062f\u064a\u0631",csExported:"\u062a\u0635\u062f\u0631",csPosted:"\u0627\u062a\u0646\u0634\u0631",csAddReminder:"\u0623\u0636\u0641 \u062a\u0630\u0643\u064a\u0631",csTitlePh:"\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062a\u0630\u0643\u064a\u0631",csNothing:"\u0645\u0627\u0641\u064a\u0634 \u0645\u0648\u0627\u0639\u064a\u062f \u0645\u062a\u062c\u062f\u0648\u0644\u0629.",csDue:"\u062d\u0627\u0646 \u0648\u0642\u062a\u0647",csDelete:"\u062d\u0630\u0641",csLocal:"\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643 \u0628\u0633: \u0627\u0644\u0644\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0633\u062c\u0644\u0647 \u0647\u0646\u0627. \u0645\u0641\u064a\u0634 \u062d\u0633\u0627\u0628 \u0648\u0644\u0627 \u0631\u0641\u0639.",csExports:"\u0641\u064a\u062f\u064a\u0648\u0647\u0627\u062a \u0645\u0635\u062f\u0631\u0629",csPhotos:"\u0635\u0648\u0631 \u0645\u0635\u062f\u0631\u0629",csRecs:"\u062a\u0633\u062c\u064a\u0644\u0627\u062a",csPosts:"\u0645\u0646\u0634\u0648\u0631\u0627\u062a",csProjects:"\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",csRecent:"\u0623\u062d\u062f\u062b \u0646\u0634\u0627\u0637",bcTitle:"\u0627\u0644\u0628\u062b",bcScene:"\u0645\u0634\u0647\u062f",bcAddScene:"\u0623\u0636\u0641 \u0645\u0634\u0647\u062f",bcAddSource:"\u0623\u0636\u0641 \u0645\u0635\u062f\u0631",bcCam:"\u0643\u0627\u0645\u064a\u0631\u0627",bcScreen:"\u0634\u0627\u0634\u0629",bcImage:"\u0635\u0648\u0631\u0629 / \u0644\u0648\u062c\u0648",bcText:"\u0646\u0635",bcGoLive:"\u0627\u0628\u062f\u0623 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcStopPr:"\u0642\u0641 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcRec:"\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633",bcRecStop:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644",bcSaved:"\u0627\u062a\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",bcSize:"\u0627\u0644\u062d\u062c\u0645",bcPosX:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0623\u0641\u0642\u064a",bcPosY:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0631\u0623\u0633\u064a",bcReconnect:"\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0635\u064a\u0644",bcHint:"\u0627\u0628\u0646\u064a \u0645\u0634\u0627\u0647\u062f \u0632\u064a OBS: \u0636\u064a\u0641 \u0645\u0635\u0627\u062f\u0631 (\u0643\u0627\u0645\u064a\u0631\u0627\u060c \u0634\u0627\u0634\u0629\u060c \u0635\u0648\u0631\u0629\u060c \u0646\u0635)\u060c \u0631\u062a\u0628\u0647\u0627 \u0628\u0627\u0644\u0633\u062d\u0628\u060c \u0648\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633. \u0627\u0644\u0628\u062b \u0627\u0644\u0645\u0628\u0627\u0634\u0631 RTMP \u0644\u064a\u0648\u062a\u064a\u0648\u0628/\u062a\u0648\u064a\u062a\u0634/\u062a\u064a\u0643 \u062a\u0648\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0643\u0645\u0628\u064a\u0648\u062a\u0631.",
 expFormat:"الصيغة",expQuality:"الجودة",expScale:"الدقة",qLow:"ملف صغير",qMed:"متوازن",qHigh:"أعلى جودة",
@@ -1466,17 +1636,16 @@ function buildLsel(){
 }
 /* ---------- Permissions (camera, mic, screen) ---------- */
 const PRM=(()=>{
-  const ar=()=>LANG==="ar";
-  const TXT={
-    cam:["Camera","الكاميرا"],mic:["Microphone","الميكروفون"],scr:["Screen capture","تسجيل الشاشة"]
-  };
+  const KIND={cam:"bcCam",mic:"rcMic",scr:"permScr"};
   function kindOf(c){return c==="scr"?"scr":(c&&c.video)?"cam":"mic";}
+  const dn=k=>T(KIND[k]||"rcMic");
   function explain(kind,err){
-    const n=(TXT[kind]||TXT.mic)[ar()?1:0];const nm=err&&err.name||"";
-    if(nm==="NotFoundError"||nm==="OverconstrainedError")return ar()?("مفيش "+n+" متاحة على الجهاز ده."):("No "+n.toLowerCase()+" was found on this device.");
-    if(nm==="NotReadableError"||nm==="AbortError")return ar()?(n+" مشغولة في تطبيق تاني. اقفل التطبيق التاني وجرب تاني."):(n+" is being used by another app. Close it and try again.");
-    if(nm==="SecurityError"||!window.isSecureContext)return ar()?"المتصفح بيمنع الوصول هنا. افتح البرنامج من الرابط الآمن (https) أو من التطبيق.":"This page cannot ask for access here. Open PRISM from its https link or the installed app.";
-    return ar()?("تم رفض إذن "+n+". افتح إعدادات الجهاز أو المتصفح (أو التطبيق) واسمح بالإذن، وبعدين اضغط حاول تاني."):(n+" access was denied. Allow it in your device, browser or app settings, then tap Retry.");
+    const n=dn(kind);const nm=err&&err.name||"";
+    const f=k=>T(k).replace("{d}",n);
+    if(nm==="NotFoundError"||nm==="OverconstrainedError")return f("permNoDev");
+    if(nm==="NotReadableError"||nm==="AbortError")return f("permBusy");
+    if(nm==="SecurityError"||!window.isSecureContext)return T("permBlocked");
+    return f("permDenied");
   }
   function dialog(kind,err){
     return new Promise(res=>{
@@ -1486,10 +1655,10 @@ const PRM=(()=>{
       const b=document.createElement("div");
       b.style.cssText="background:var(--panel2);border:1px solid var(--line);border-radius:16px;max-width:380px;width:100%;padding:20px;text-align:center";
       const h=document.createElement("div");h.style.cssText="font-size:17px;font-weight:800;margin-bottom:8px";
-      h.textContent=(TXT[kind]||TXT.mic)[ar()?1:0];
+      h.textContent=dn(kind);
       const p=document.createElement("div");p.style.cssText="font-size:13.5px;color:var(--dim);margin-bottom:14px;line-height:1.5";p.textContent=explain(kind,err);
-      const r=document.createElement("button");r.className="accent";r.style.cssText="width:100%;margin-bottom:6px";r.textContent=ar()?"حاول تاني":"Retry";
-      const c=document.createElement("button");c.style.width="100%";c.textContent=ar()?"إلغاء":"Cancel";
+      const r=document.createElement("button");r.className="accent";r.style.cssText="width:100%;margin-bottom:6px";r.textContent=T("permRetry");
+      const c=document.createElement("button");c.style.width="100%";c.textContent=T("cancel");
       r.onclick=()=>{d.remove();res(true);};c.onclick=()=>{d.remove();res(false);};
       b.appendChild(h);b.appendChild(p);b.appendChild(r);b.appendChild(c);d.appendChild(b);document.body.appendChild(d);
     });
@@ -1545,6 +1714,9 @@ function applyI18n(){
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T(el.dataset.i);if(typeof v==="string")el.textContent=v;});
   buildTabs();renderTimeline();drawPreview();
   trAttrs();
+  if(typeof window.__PAUTH==="function"){try{window.__PAUTH();}catch(e){}}
+  if(typeof window.__PPERM==="function"){try{window.__PPERM();}catch(e){}}
+  if(typeof window.__PREPAINT==="function"){try{window.__PREPAINT();}catch(e){}}
 }
 /* Translate tooltips, aria-labels and placeholders too (original English kept in data-o-*). */
 let _arRev=null;
@@ -1554,6 +1726,7 @@ function trAttr(v){
   if(XT){const t=XT[v];if(typeof t==="string"&&t)return t;}
   return v;
 }
+window.__PTR=trAttr;
 function trAttrs(root){
   const A=["title","aria-label","placeholder"];
   (root||document).querySelectorAll("[title],[aria-label],[placeholder]").forEach(el=>{
@@ -1592,7 +1765,7 @@ function baseClip(kind){return{id:uid(),kind,start:0,dur:4,in:0,mediaId:null,nam
   radius:12,shadowOn:false,shadowBlur:24,borderW:0,borderColor:"#ffffff",voice:"none",
   text:{str:"Text",size:64,color:"#ffffff",weight:700,font:"Inter, system-ui, sans-serif",bg:null,align:"center",outline:"#000000",outlineW:0,shadowBlur:null,shadowColor:null,spacing:0,lineH:1.25}};}
 
-/* ---------- Google fonts ---------- */
+/* ---------- Bundled fonts (open licence, served from /fonts/g, no third-party request) ---------- */
 const GFONTS=["Poppins","Montserrat","Bebas Neue","Oswald","Playfair Display","Lobster","Cairo","Amiri"];
 const _gfontLoaded={};
 async function ensureFont(fam){
@@ -1601,13 +1774,9 @@ async function ensureFont(fam){
   _gfontLoaded[fam]=1;
   if(!GFONTS.includes(base))return;
   try{
-    if(!document.querySelector('link[data-gf="'+base+'"]')){
-      const l=document.createElement("link");l.rel="stylesheet";l.dataset.gf=base;
-      l.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(base).replace(/%20/g,"+")+":wght@400;700;900&display=swap";
-      document.head.appendChild(l);
-    }
     await document.fonts.load('700 64px "'+base+'"');
     await document.fonts.load('400 64px "'+base+'"');
+    await document.fonts.load('900 64px "'+base+'"');
   }catch(e){}
 }
 async function ensureProjectFonts(){
@@ -2400,7 +2569,7 @@ function renderTimeline(){
           wv.style.cssText="position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none"+(S.waveBoost?";transform:scaleY(2.2);transform-origin:center":"");
           el.insertBefore(wv,el.firstChild);}}
       const nm=document.createElement("div");nm.className="nm";
-      nm.textContent=c.kind==="text"?c.text.str:c.name;
+      nm.textContent=c.kind==="text"?(c.textKey?T(c.textKey):c.text.str):(c.nkey?T(c.nkey):c.name);
       el.appendChild(nm);
       const hl=document.createElement("div");hl.className="hdl hL";el.appendChild(hl);
       const hr=document.createElement("div");hr.className="hdl hR";el.appendChild(hr);
@@ -2768,7 +2937,7 @@ function tabMedia(body){
   const nameRow=document.createElement("div");nameRow.className="row";
   nameRow.innerHTML="<label></label>";
   nameRow.querySelector("label").textContent=T("projectName");
-  const ni=document.createElement("input");ni.type="text";ni.value=S.name;
+  const ni=document.createElement("input");ni.type="text";ni.value=S.name;ni.placeholder=T("untitled");
   ni.onchange=()=>{S.name=ni.value;saveProject();};
   nameRow.appendChild(ni);body.appendChild(nameRow);
   const resRow=document.createElement("div");resRow.className="row";
@@ -3179,14 +3348,14 @@ function refreshAnimRows(){const h=$("animRows");const sc=selClip();if(h&&sc)bui
 function tabText(body,sc){
   if(!sc)return;const c=sc.c,tx=c.text;
   const ta=document.createElement("textarea");ta.rows=2;ta.value=tx.str;
-  ta.oninput=()=>{tx.str=ta.value;c.name=tx.str.slice(0,18);drawPreview();};
+  ta.oninput=()=>{tx.str=ta.value;c.textKey=null;c.nkey=null;c.name=tx.str.slice(0,18);drawPreview();};
   ta.onchange=()=>{renderTimeline();saveProject();};
   body.appendChild(ta);
   const emr=document.createElement("div");emr.className="chips";
   const eml=document.createElement("span");eml.className="muted";eml.textContent=T("emojis");emr.appendChild(eml);
   "😀 😂 😍 🔥 ❤️ 👍 🎉 ⭐ 💯 ✨ 🎵 🎬 📸 💪 🌙 ⚡".split(" ").forEach(e2=>{
     const b=document.createElement("button");b.textContent=e2;b.style.minHeight="34px";
-    b.onclick=()=>{ta.value+=e2;tx.str=ta.value;c.name=tx.str.slice(0,18);drawPreview();saveProject();};
+    b.onclick=()=>{ta.value+=e2;tx.str=ta.value;c.textKey=null;c.nkey=null;c.name=tx.str.slice(0,18);drawPreview();saveProject();};
     emr.appendChild(b);
   });
   body.appendChild(emr);
@@ -4000,7 +4169,7 @@ async function loadState(){
   let d=null;
   try{d=JSON.parse(localStorage.getItem("prism-project:"+S.pid)||"null");}catch(e){}
   if(!d){initDefault();saveProjectNow();return false;}
-  S.name=d.name||"Untitled Project";S.W=d.W||1280;S.H=d.H||720;S.fps=d.fps||30;S.bg=d.bg||null;
+  S.name=d.name||"";S.W=d.W||1280;S.H=d.H||720;S.fps=d.fps||30;S.bg=d.bg||null;
   S.counter=d.counter||{media:0,text:0};
   S.markers=d.markers||[];S.loop=!!d.loop;
   for(const id in S.media){try{const el=S.media[id].el;if(el&&el.pause)el.pause();}catch(e){}}
@@ -4055,7 +4224,7 @@ async function restore(){
   ensureProjectFonts().then(()=>drawPreview());
 }
 function initDefault(){
-  S.tracks=[];S.counter={media:0,text:0};S.markers=[];S.loop=false;
+  S.tracks=[];S.counter={media:0,text:0};S.markers=[];S.loop=false;S.name="";
   newTrack("media");newTrack("text");
 }
 
@@ -4075,7 +4244,7 @@ async function openProject(pid,skipSave){
 function newProject(){
   pause();saveProjectNow();
   S.pid="p"+uid();try{localStorage.setItem("prism-cur",S.pid);}catch(e){}
-  S.sel=null;S.t=0;S.name="Untitled Project";S.W=1280;S.H=720;S.fps=30;
+  S.sel=null;S.t=0;S.name="";S.W=1280;S.H=720;S.fps=30;
   initDefault();saveProjectNow();
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   renderTimeline();buildTabs();drawPreview();
@@ -4088,9 +4257,9 @@ function dupProject(pid){
     const data=localStorage.getItem("prism-project:"+pid);
     if(!data)return;
     const np="p"+uid();
-    const d=JSON.parse(data);d.name=(d.name||"Untitled Project")+" copy";
+    const d=JSON.parse(data);d.dupN=(d.dupN||0)+1;
     localStorage.setItem("prism-project:"+np,JSON.stringify(d));
-    const ix=pmGetIndex();ix.push({pid:np,name:d.name,updated:Date.now(),dur:0});
+    const ix=pmGetIndex();ix.push({pid:np,name:d.name,dupN:d.dupN,updated:Date.now(),dur:0});
     pmSetIndex(ix);toast(T("t_pDup"));
   }catch(e){}
 }
@@ -4112,7 +4281,7 @@ function pmRender(){
   for(const e of ix){
     const row=document.createElement("div");row.className="prow"+(e.pid===S.pid?" cur":"");
     const info=document.createElement("div");info.className="pinfo";
-    const nm=document.createElement("div");nm.className="pname";nm.textContent=e.name||"Untitled Project";
+    const nm=document.createElement("div");nm.className="pname";nm.textContent=(e.name||T("untitled"))+(e.dupN?" "+T("dup"):"");
     nm.style.cursor="text";nm.title=T("projectName");
     nm.onclick=()=>{
       const nn=prompt(T("projectName"),e.name||"");
@@ -4203,9 +4372,10 @@ const $=i=>document.getElementById(i),ab=$("about");let ret=null;
 const open=()=>{ret=document.activeElement;ab.classList.add("open");$("btnAbClose").focus();};
 const close=()=>{ab.classList.remove("open");if(ret&&ret.focus)ret.focus();};
 $("btnAbout").onclick=open;$("btnAbClose").onclick=close;ab.addEventListener("click",e=>{if(e.target===ab)close();});
-const AB_AR={"Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of DATUM Technology Group":"منتج من مجموعة DATUM للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
+const AB_AR={"Licences":"التراخيص","Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of DATUM Technology Group":"منتج من مجموعة DATUM للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
 const abT=s=>{if(LANG==="en")return s;if(LANG==="ar")return AB_AR[s]||s;if(XT){const v=XT[s];if(typeof v==="string"&&v)return v;}return s;};
 const net=()=>{$("abNet").textContent=abT(navigator.onLine?"Online":"Offline: your work stays saved on this device");};net();
+{const lb=$("btnLic");if(lb)lb.onclick=()=>{const pr=$("licPre");if(pr.hidden){pr.textContent=$("licText").textContent.trim();pr.hidden=false;pr.scrollTop=0;}else pr.hidden=true;};}
 const abFill=()=>{document.querySelectorAll("#about .ab-t").forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;el.textContent=abT(el.dataset.en);});net();};abFill();
 const _ai2=window.applyI18n;if(typeof _ai2==="function"){window.applyI18n=function(){const r=_ai2.apply(this,arguments);try{abFill();}catch(e){}return r;};}
 const note=m=>{try{toast(m);}catch(e){}};
@@ -4240,21 +4410,25 @@ const _ai=window.applyI18n;if(typeof _ai==="function"){window.applyI18n=function
 w.remove(); /* v74: the stock welcome card is replaced by PRISM's own one-time screen (same storage key) */
 /* templates */
 const F=(n)=>n+", system-ui, sans-serif";
+/* Each template carries a translation key (tpKey) so its label is resolved when the
+   panel is drawn and re-resolved on every language switch. A template with no key
+   (the two Arabic ones) keeps its literal name. */
 const TP=[
-["Bold title",{size:96,color:"#ffffff",weight:800,font:F("Bebas Neue"),outline:"#000000",outlineW:4},.5],
-["Lower third",{size:44,color:"#ffffff",weight:600,font:F("Poppins"),bg:"rgba(0,0,0,0.65)"},.85],
-["Subtitle",{size:40,color:"#ffffff",weight:600,font:F("Poppins"),bg:"rgba(0,0,0,0.6)"},.9],
-["Neon",{size:72,color:"#ff8a3d",weight:700,font:F("Montserrat"),shadowBlur:30,shadowColor:"#ff8a3d"},.5],
-["Cinematic",{size:80,color:"#f3e9d2",weight:400,font:F("Playfair Display"),spacing:8},.5],
-["Retro",{size:84,color:"#ffb454",weight:400,font:F("Lobster"),shadowBlur:10,shadowColor:"#ff5470"},.5],
-["Comic",{size:90,color:"#ffe14d",weight:700,font:F("Oswald"),outline:"#000000",outlineW:6},.5],
-["Minimal",{size:40,color:"#ffffff",weight:300,font:F("Montserrat"),spacing:12},.5],
-["عنوان عربي",{size:88,color:"#ffffff",weight:800,font:F("Cairo"),outline:"#000000",outlineW:3,str:"عنوان جديد"},.5],
-["خط ذهبي",{size:84,color:"#e8c36a",weight:700,font:F("Amiri"),shadowBlur:14,shadowColor:"#000000",str:"نص جديد"},.5]];
+["Bold title","tpBold",{size:96,color:"#ffffff",weight:800,font:F("Bebas Neue"),outline:"#000000",outlineW:4},.5],
+["Lower third","tpl_lower",{size:44,color:"#ffffff",weight:600,font:F("Poppins"),bg:"rgba(0,0,0,0.65)"},.85],
+["Subtitle","tpSub",{size:40,color:"#ffffff",weight:600,font:F("Poppins"),bg:"rgba(0,0,0,0.6)"},.9],
+["Neon","tp_neon",{size:72,color:"#ff8a3d",weight:700,font:F("Montserrat"),shadowBlur:30,shadowColor:"#ff8a3d"},.5],
+["Cinematic","tpCine",{size:80,color:"#f3e9d2",weight:400,font:F("Playfair Display"),spacing:8},.5],
+["Retro","mood_retro",{size:84,color:"#ffb454",weight:400,font:F("Lobster"),shadowBlur:10,shadowColor:"#ff5470"},.5],
+["Comic","tpComic",{size:90,color:"#ffe14d",weight:700,font:F("Oswald"),outline:"#000000",outlineW:6},.5],
+["Minimal","tp_minimal",{size:40,color:"#ffffff",weight:300,font:F("Montserrat"),spacing:12},.5],
+["عنوان عربي",null,{size:88,color:"#ffffff",weight:800,font:F("Cairo"),outline:"#000000",outlineW:3,str:"عنوان جديد"},.5],
+["خط ذهبي",null,{size:84,color:"#e8c36a",weight:700,font:F("Amiri"),shadowBlur:14,shadowColor:"#000000",str:"نص جديد"},.5]];
 const tp=mk("tplm",'<h2 data-i="tplText">Text templates</h2><div id="tpl" style="display:grid;gap:8px;margin:10px 0"></div><button data-f data-i="close">Close</button>');
 tp.querySelector("[data-f]").onclick=()=>cl(tp);
-TP.forEach(([n,o,y])=>{const b=document.createElement("button");b.textContent=n;b.style.cssText="font-family:"+o.font+";font-weight:"+o.weight+";letter-spacing:"+(o.spacing||0)/6+"px";
- b.onclick=async()=>{const c=baseClip("text");c.name=n;c.start=S.t;c.dur=3;Object.assign(c.text,o);if(!o.str)c.text.str=n;c.props.y=y;
+const tpLabel=(n,k)=>k?T(k):n;
+TP.forEach(([n,k,o,y])=>{const b=document.createElement("button");if(k)b.dataset.i=k;b.textContent=tpLabel(n,k);b.style.cssText="font-family:"+o.font+";font-weight:"+o.weight+";letter-spacing:"+(o.spacing||0)/6+"px";
+ b.onclick=async()=>{const lbl=tpLabel(n,k);const c=baseClip("text");c.name="";c.nkey=k||null;c.start=S.t;c.dur=3;Object.assign(c.text,o);if(!o.str){c.text.str=lbl;c.textKey=k||null;}c.props.y=y;
   let tr=S.tracks.find(t=>t.kind==="text"&&trackRoom(t,c.start,c.dur));if(!tr)tr=newTrack("text");tr.clips.push(c);sortTrack(tr);
   S.sel={clipId:c.id};try{await ensureFont(o.font.split(",")[0]);}catch(e){}
   renderTimeline();buildTabs();drawPreview();saveProject(true);cl(tp);tt(T("t_added"));};
@@ -4289,7 +4463,9 @@ const fi=document.createElement("input");fi.type="file";fi.accept=".prism";fi.hi
 const _pr=window.pmRender;
 window.pmRender=function(){_pr.apply(this,arguments);
   let ch=document.querySelector("#pmbox .chips");if(!ch){ch=document.createElement("div");ch.className="chips";$("pmlist").parentNode.insertBefore(ch,$("pmlist"));}
-  if(ch&&!$("btnPmExp")){const e=document.createElement("button");e.id="btnPmExp";e.textContent="⬇ Export project";e.onclick=pmExport;const i=document.createElement("button");i.id="btnPmImp";i.textContent="⬆ Import";i.onclick=()=>fi.click();ch.insertBefore(i,ch.firstChild);ch.insertBefore(e,ch.firstChild);}
+  if(ch&&!$("btnPmExp")){const mk2=(id,ico,k,fn)=>{const b=document.createElement("button");b.id=id;b.appendChild(document.createTextNode(ico+" "));const sp=document.createElement("span");sp.dataset.i=k;sp.textContent=T(k);b.appendChild(sp);b.onclick=fn;return b;};
+    ch.insertBefore(mk2("btnPmImp","⬆","pmImport",()=>fi.click()),ch.firstChild);
+    ch.insertBefore(mk2("btnPmExp","⬇","pmExport",pmExport),ch.firstChild);}
   try{const ix=pmGetIndex().sort((a,b)=>(b.updated||0)-(a.updated||0)),rows=document.querySelectorAll("#pmlist .prow");
     rows.forEach((r,k)=>{const t=ix[k]&&ix[k].thumb;if(t&&!r.querySelector(".pth")){const im=document.createElement("img");im.className="pth";im.alt="";im.src=t;im.style.cssText="width:64px;height:40px;object-fit:cover;border-radius:6px;margin-inline-end:8px;flex:none";r.insertBefore(im,r.firstChild);}});}catch(e){}};
 /* thumbnails saved with the project */
@@ -4433,7 +4609,7 @@ const BLENDS=[["source-over","Normal"],["multiply","Multiply"],["screen","Screen
 const FILTERS=[["bri","psBri",0,200,100,"%"],["con","psCon",0,200,100,"%"],["sat","psSat",0,200,100,"%"],["blur","psBlur",0,20,0,"px"],["gray","psGray",0,100,0,"%"],["sep","psSep",0,100,0,"%"],["inv","psInv",0,100,0,"%"],["hue","psHue",0,360,0,"deg"]];
 const newFx=()=>({bri:100,con:100,sat:100,blur:0,gray:0,sep:0,inv:0,hue:0});
 const fxStr=f=>"brightness("+f.bri+"%) contrast("+f.con+"%) saturate("+f.sat+"%)"+(f.blur?" blur("+f.blur+"px)":"")+(f.gray?" grayscale("+f.gray+"%)":"")+(f.sep?" sepia("+f.sep+"%)":"")+(f.inv?" invert("+f.inv+"%)":"")+(f.hue?" hue-rotate("+f.hue+"deg)":"");
-function mkLayer(kind,name,w,h){return{kind,name,cv:null,cx:0,cy:0,w,h,scale:1,rot:0,op:1,blend:"source-over",fx:newFx(),vis:true,text:"",size:64,color:"#ffffff",bold:true};}
+function mkLayer(kind,name,w,h,nkey){return{kind,name,nkey:nkey||null,cv:null,cx:0,cy:0,w,h,scale:1,rot:0,op:1,blend:"source-over",fx:newFx(),vis:true,text:"",size:64,color:"#ffffff",bold:true};}
 function layerCanvas(l){if(l.cv)return l.cv;const c=document.createElement("canvas");c.width=Math.max(2,l.w);c.height=Math.max(2,l.h);l.cv=c;return c;}
 function renderText(l){const c=document.createElement("canvas"),x=c.getContext("2d");const f=(l.bold?"700 ":"400 ")+l.size+"px system-ui,sans-serif";x.font=f;const tw=Math.max(10,x.measureText(l.text||" ").width);c.width=Math.ceil(tw+24);c.height=Math.ceil(l.size*1.5);const y=c.getContext("2d");y.font=f;y.textBaseline="middle";y.textAlign="center";y.fillStyle=l.color;y.fillText(l.text||" ",c.width/2,c.height/2);l.cv=c;l.w=c.width;l.h=c.height;}
 function checker(x,W,H){x.fillStyle="#2a2d3f";x.fillRect(0,0,W,H);x.fillStyle="rgba(255,255,255,.06)";const s=16;for(let j=0;j<H/s;j++)for(let i=0;i<W/s;i++)if((i+j)%2===0)x.fillRect(i*s,j*s,s,s);}
@@ -4491,9 +4667,14 @@ function buildCtrl(){if(!PS)return;const l=PS.layers[PS.sel];const c=modeChips()
       c.appendChild(sliderRow(T("psRotate"),-180,180,l.rot,"°",v=>{l.rot=v;render();}));}
   }
 }
+/* Repaint hook for the photo studio layer bar. Registered HERE, inside this
+   closure, because PS and layersBar() are local to it: a hook defined in another
+   closure cannot see them and silently does nothing. Verified by test — see
+   /downloads/trace/overlayprobe.mjs. */
+window.__PSREPAINT=()=>{try{if(PS&&PS.layers&&$("psLayers"))layersBar();}catch(e){}};
 function layersBar(){const bar=$("psLayers");bar.innerHTML="";
   PS.layers.forEach((l,i)=>{const b=document.createElement("button");b.style.minWidth="64px";
-    b.textContent=l.name;if(i===PS.sel)b.classList.add("on");if(!l.vis)b.style.opacity=".45";
+    b.textContent=l.nkey?T(l.nkey):l.name;if(i===PS.sel)b.classList.add("on");if(!l.vis)b.style.opacity=".45";
     b.onclick=()=>{PS.sel=i;buildCtrl();layersBar();};
     bar.appendChild(b);});
   const eye=document.createElement("button");eye.textContent="👁";eye.title=T("psVis");eye.setAttribute("aria-label",T("psVis"));
@@ -4502,15 +4683,15 @@ function layersBar(){const bar=$("psLayers");bar.innerHTML="";
   add.onclick=()=>{const c=PS.addMenu;c.style.display=c.style.display==="block"?"none":"block";};bar.appendChild(add);
   const del=document.createElement("button");del.textContent="🗑";del.title=T("psDelLayer");del.setAttribute("aria-label",T("psDelLayer"));
   del.onclick=()=>{if(PS.layers.length>1){PS.layers.splice(PS.sel,1);PS.sel=0;render();layersBar();buildCtrl();}};bar.appendChild(del);}
-function addTextLayer(){const l=mkLayer("text",T("psText"),10,10);l.text=T("psNewText");l.cx=PS.W/2;l.cy=PS.H/2;renderText(l);PS.layers.push(l);PS.sel=PS.layers.length-1;render();layersBar();buildCtrl();return l;}
+function addTextLayer(){const l=mkLayer("text",T("psText"),10,10,"psText");l.text=T("psNewText");l.textKey="psNewText";l.cx=PS.W/2;l.cy=PS.H/2;renderText(l);PS.layers.push(l);PS.sel=PS.layers.length-1;render();layersBar();buildCtrl();return l;}
 function addImgLayer(img,name){const r=Math.min(PS.W/img.naturalWidth,PS.H/img.naturalHeight,1);const w=Math.round(img.naturalWidth*r),h=Math.round(img.naturalHeight*r);
   const l=mkLayer("img",name,w,h);l.cx=PS.W/2;l.cy=PS.H/2;const c=layerCanvas(l);c.getContext("2d").drawImage(img,0,0,w,h);PS.layers.push(l);PS.sel=PS.layers.length-1;render();layersBar();buildCtrl();}
-function addDrawLayer(){const l=mkLayer("draw",T("psDraw"),PS.W,PS.H);l.cx=PS.W/2;l.cy=PS.H/2;layerCanvas(l);PS.layers.push(l);PS.sel=PS.layers.length-1;render();layersBar();buildCtrl();}
+function addDrawLayer(){const l=mkLayer("draw",T("psDraw"),PS.W,PS.H,"psDraw");l.cx=PS.W/2;l.cy=PS.H/2;layerCanvas(l);PS.layers.push(l);PS.sel=PS.layers.length-1;render();layersBar();buildCtrl();}
 function pickFile(cb){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.onchange=()=>{const f=inp.files[0];if(!f)return;const img=new Image();img.onload=()=>cb(img,f.name);img.src=URL.createObjectURL(f);};inp.click();}
 function openWith(img,name){const W=Math.min(img.naturalWidth,2048),H=Math.round(W*img.naturalHeight/img.naturalWidth);
   PS={W,H,layers:[],sel:0,hist:[],mode:"move",brushSize:24,brushColor:"#6c6cf9",curFilter:"bri"};
   PS.cv=$("psCv");PS.cv.width=W;PS.cv.height=H;PS.ctx=PS.cv.getContext("2d");PS.addMenu=ov._addMenu;
-  const base=mkLayer("img",name||T("psBase"),W,H);base.cx=W/2;base.cy=H/2;const c=layerCanvas(base);c.getContext("2d").drawImage(img,0,0,W,H);
+  const base=mkLayer("img",name||T("psBase"),W,H,name?null:"psBase");base.cx=W/2;base.cy=H/2;const c=layerCanvas(base);c.getContext("2d").drawImage(img,0,0,W,H);
   PS.layers.push(base);$("psStart").style.display="none";$("psEditor").style.display="flex";
   render();layersBar();buildCtrl();}
 function flatten(){const c=document.createElement("canvas");c.width=PS.W;c.height=PS.H;const x=c.getContext("2d");
@@ -4720,11 +4901,16 @@ function srcBar(){const bar=$("bcSrcs");bar.innerHTML="";const sc=curScene();
     b.onclick=()=>{BC.sel=s.id;srcBar();srcCtrl();};bar.appendChild(b);});
   const add=document.createElement("button");add.textContent="＋";add.title=T("bcAddSource");add.setAttribute("aria-label",T("bcAddSource"));
   add.onclick=()=>{BC.addMenu.style.display=BC.addMenu.style.display==="block"?"none":"block";};bar.appendChild(add);}
-function sceneBar(){const bar=$("bcScenes");bar.innerHTML="";
-  BC.scenes.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s.name;if(i===BC.cur)b.classList.add("on");
+/* Repaint hook for the broadcast scene/source bars. Registered HERE, inside this
+   closure, for the same reason as __PSREPAINT: BC, sceneBar() and srcBar() are
+   local to it. An earlier version put this call in another closure where BC was
+   not in scope; it threw, was swallowed, and the scene bar kept the old language.
+   The overlay probe caught it ("مشهد 1" surviving a switch to Japanese). */
+window.__BCREPAINT=()=>{try{if(BC&&BC.scenes&&$("bcScenes")){sceneBar();srcBar();}}catch(e){}};
+function sceneBar(){const bar=$("bcScenes");bar.innerHTML="";  BC.scenes.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s.nkey?T(s.nkey)+" "+(s.num||i+1):s.name;if(i===BC.cur)b.classList.add("on");
     b.onclick=()=>{BC.cur=i;BC.sel=null;sceneBar();srcBar();srcCtrl();};bar.appendChild(b);});
   const add=document.createElement("button");add.textContent="＋";add.title=T("bcAddScene");add.setAttribute("aria-label",T("bcAddScene"));
-  add.onclick=()=>{BC.scenes.push(newScene(T("bcScene")+" "+(BC.scenes.length+1)));BC.cur=BC.scenes.length-1;BC.sel=null;sceneBar();srcBar();srcCtrl();};bar.appendChild(add);
+  add.onclick=()=>{BC.scenes.push(Object.assign(newScene(T("bcScene")+" "+(BC.scenes.length+1)),{nkey:"bcScene",num:BC.scenes.length+1}));BC.cur=BC.scenes.length-1;BC.sel=null;sceneBar();srcBar();srcCtrl();};bar.appendChild(add);
   const del=document.createElement("button");del.textContent="🗑";del.title=T("csDelete");del.setAttribute("aria-label",T("csDelete"));
   del.onclick=()=>{if(BC.scenes.length>1){curScene().sources.forEach(stopSrc);BC.scenes.splice(BC.cur,1);BC.cur=0;BC.sel=null;sceneBar();srcBar();srcCtrl();}};bar.appendChild(del);}
 function srow(lkey,min,max,val,cb){const r=document.createElement("div");r.className="row";r.innerHTML="<label></label><input type=range style='flex:1'><span class=val></span>";
@@ -4780,7 +4966,7 @@ function build(){ov=document.createElement("div");ov.id="bcm";
   const am=document.createElement("div");am.className="chips";am.style.cssText="justify-content:center;margin-top:4px;display:none";
   [["bcCam","cam"],["bcScreen","screen"],["bcImage","image"],["bcText","text"]].forEach(a=>{const b=document.createElement("button");b.dataset.i=a[0];b.textContent=T(a[0]);b.onclick=()=>addSource(a[1]);am.appendChild(b);});
   ov.querySelector("#psEditor").appendChild(am);
-  BC={scenes:[newScene(T("bcScene")+" 1")],cur:0,sel:null,live:false,W:1280,H:720,cv:null,ctx:null,rec:null,addMenu:am};
+  BC={scenes:[Object.assign(newScene(T("bcScene")+" 1"),{nkey:"bcScene",num:1})],cur:0,sel:null,live:false,W:1280,H:720,cv:null,ctx:null,rec:null,addMenu:am};
   BC.cv=ov.querySelector("#bcCv");BC.cv.width=1280;BC.cv.height=720;BC.ctx=BC.cv.getContext("2d");
   $("bcClose").onclick=()=>{if(BC.rec)return toast(T("rcStopFirst"));ov.classList.remove("open");};
   $("bcLive").onclick=()=>{if(!BC.live){start();$("bcLive").textContent=T("bcStopPr");}else{BC.live=false;$("bcLive").textContent=T("bcGoLive");}};
@@ -4872,13 +5058,13 @@ sync();
 (function(){
 const $=i=>document.getElementById(i);
 const ar=()=>{try{return LANG==="ar";}catch(e){return false;}};
-const L=(en,arn)=>ar()?arn:en;
+const L=(en,arn)=>ar()?arn:(typeof window.__PTR==="function"?window.__PTR(en):en);
 const N=(typeof window.AndroidPerm!=="undefined"&&window.AndroidPerm)?window.AndroidPerm:null;
 const isApp=!!N;
 const NAMES={cam:["Camera","الكاميرا"],mic:["Microphone","الميكروفون"],scr:["Screen capture","تسجيل الشاشة"],loc:["Location","الموقع"],contacts:["Contacts","جهات الاتصال"],allfiles:["All files access","الوصول لكل الملفات"],overlay:["Display over other apps","العرض فوق التطبيقات"],battery:["Battery (run in background)","البطارية (التشغيل في الخلفية)"],usage:["Usage access","الوصول لبيانات الاستخدام"],notifa:["Notification access","الوصول للإشعارات"],store:["Storage & files","التخزين والملفات"],notif:["Notifications","الإشعارات"]};
 const BADGE={granted:["ALLOWED","مسموح","ok"],denied:["BLOCKED","مرفوض","no"],prompt:["ASK","يسأل","ask"],unknown:["CHECK","تحقق",""],unsupported:["N/A","غير متاح",""]};
-const nm=k=>(NAMES[k]||NAMES.cam)[ar()?1:0];
-const bd=s=>BADGE[s]||BADGE.unknown;
+const nm=k=>L((NAMES[k]||NAMES.cam)[0],(NAMES[k]||NAMES.cam)[1]);
+const bd=s=>{const x=BADGE[s]||BADGE.unknown;return [L(x[0],x[1]),L(x[0],x[1]),x[2]];};
 async function getState(k){
   if(N&&N.get){try{const v=String(N.get(k)||"unknown");return BADGE[v]?v:"unknown";}catch(e){}}
   try{
@@ -4956,7 +5142,21 @@ async function refresh(){
     r.querySelectorAll("button")[1].textContent=L("Settings","الإعدادات");
   }
 }
-function open(){if(!ov)build();ov.classList.add("open");refresh();}
+function open(){if(!ov)build();else{const wasOpen=ov.classList.contains("open");rebuild();if(wasOpen)ov.classList.add("open");}ov.classList.add("open");refresh();}
+function rebuild(){try{if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);}catch(e){}ov=null;body=null;build();}
+/* Permissions overlay: rebuilt (not just repainted) because build() bakes the
+   translated labels into the DOM once. Registered here; ov/body/build() are local
+   to this closure. */
+window.__PPERM=()=>{if(ov)rebuild();};
+/* Dispatcher called from applyI18n(). Each panel's state lives in its own closure,
+   so every repaint hook has to be registered inside the closure that owns it.
+   Do not inline BC/PS access here: those names are not in scope and the error is
+   swallowed by the try/catch. */
+window.__PREPAINT=()=>{
+  try{if($("pmod")&&$("pmod").classList.contains("open"))pmRender();}catch(e){}
+  try{if(typeof window.__BCREPAINT==="function")window.__BCREPAINT();}catch(e){}
+  try{if(typeof window.__PSREPAINT==="function")window.__PSREPAINT();}catch(e){}
+};
 window.openPermissions=open;
 (function(){
   const pop=$("morePop");if(!pop||$("btnPerms"))return;

@@ -3,6 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script id="preboot">(function(){var d=document.documentElement;try{
+var u=JSON.parse(localStorage.getItem('forge-ui')||'{}')||{};
+var th=(u.th==='light')?'light':'dark';
+var lg=(u.lang==='ar')?'ar':'en';
+d.setAttribute('data-th',th);d.setAttribute('lang',lg);d.setAttribute('dir',lg==='ar'?'rtl':'ltr');
+d.style.colorScheme=(th==='light')?'light':'dark';
+d.style.backgroundColor=(th==='light')?'#f5f6f2':'#121413';
+d.className+=' preboot';var tl0=localStorage.getItem('forge-tl');if(tl0&&tl0!=='en'&&tl0!=='ar'){d.setAttribute('data-i18n','wait');setTimeout(function(){d.removeAttribute('data-i18n')},2500)}
+}catch(e){}
+function done(){d.classList.remove('preboot');d.style.backgroundColor=''}
+if(document.readyState==='complete'){requestAnimationFrame(function(){requestAnimationFrame(done)})}
+else{document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){requestAnimationFrame(done)})});
+window.addEventListener('load',function(){requestAnimationFrame(function(){requestAnimationFrame(done)})})}
+})();</script>
+<style id="prebootcss">html.preboot,html.preboot *{transition:none!important}html.preboot *{animation:none!important}html[data-i18n=wait] body{visibility:hidden}</style>
 <title>Forge by DATUM: describe it, get a website</title>
 <meta name="description" content="Forge turns a short description into a multi-page website you can edit on your phone, preview, and download. Free. By DATUM.">
 <meta name="theme-color" content="#121413">
@@ -66,7 +81,7 @@ footer{color:var(--mut);font-size:13px;text-align:center;padding:26px 0 40px}
 footer a{color:var(--mut)}
 .st{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-inline-end:6px}
 .st.off{background:#6b7280}
-.chatlog{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0}.msg{padding:9px 12px;border-radius:14px;max-width:92%;white-space:pre-wrap;font-size:14px}.msg.u{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;align-self:flex-end}.msg.f{background:var(--in);border:1px solid var(--line);align-self:flex-start}.chatrow{display:flex;gap:8px;margin-top:10px;align-items:stretch}.chatrow textarea{min-height:0;flex:1}
+.chatlog{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0}.msg{padding:9px 12px;border-radius:14px;max-width:min(92%,30em);white-space:pre-wrap;font-size:14px}.msg.u{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;align-self:flex-end}.msg.f{background:var(--in);border:1px solid var(--line);align-self:flex-start}.chatrow{display:flex;gap:8px;margin-top:10px;align-items:stretch}.chatrow textarea{min-height:0;flex:1}
 </style>
 <style id="limefix">:root:not([data-th=light]) .go,:root:not([data-th=light]) .btn:not(.gh),:root:not([data-th=light]) #cxsend,:root:not([data-th=light]) .cm.u{color:#10140a}:root:not([data-th=light]) .go,:root:not([data-th=light]) #cxsend,:root:not([data-th=light]) .cm.u{background:linear-gradient(135deg,var(--acc),var(--acc2))}</style><style id="forgeterm">
 /* Forge design language: terminal / code workshop. Mono type, hard 2px corners, hairline borders, prompt glyphs, caret motion. */
@@ -96,7 +111,7 @@ body{font-size:13px;line-height:1.5}
 .chip:active,.chip.on,#cxsend{background:var(--acc)!important;color:#121413!important}
 #cxbar{border-top:1px solid var(--acc);background:rgba(0,0,0,.3);padding:6px 8px}
 #cxin{border:1px solid rgba(163,230,53,.5)!important;background:#0c0e0d!important;color:var(--acc);caret-color:var(--acc);padding:8px 10px;padding-inline-start:26px;box-shadow:none!important}
-#cxin::placeholder{color:rgba(163,230,53,.4)}
+#cxin::placeholder{color:rgba(190,242,100,.78);opacity:1}[data-th=light] #cxin::placeholder{color:#4b6b16;opacity:1}
 .inrow{position:relative}
 .inrow::before{content:"$";position:absolute;inset-inline-start:9px;top:8px;color:var(--acc);z-index:2;pointer-events:none;animation:fcur 1.1s steps(2,start) infinite}
 @keyframes fcur{50%{opacity:.25}}
@@ -109,7 +124,21 @@ h1::before,h2::before{content:"## ";color:var(--acc)}
 @media (prefers-reduced-motion:reduce){.inrow::before{animation:none}}
 </style>
 <style id="forgeterm2">[data-th=light] #cxin,html.light #cxin{background:#fbfcf7!important;color:#365314}[data-th=light] #cxtop{background:#eef2e4}[data-th=light] #cxsend{background:#4d7c0f!important;color:#fff!important}[data-th=light] .chip:active,[data-th=light] #cxsend{color:#fff!important}</style><style id="forgefit">#cxtop{flex-wrap:wrap;row-gap:4px}#cxtop button{min-width:0;max-width:100%}@media(max-width:480px){#cxtop::before{display:none}#cxtop .brand2 small{display:none}
-#cxtop .brand2 #cxby{display:inline;font-size:11px;font-weight:400;opacity:.62;margin-inline-start:6px;white-space:nowrap}#cxtop{padding:6px 8px;gap:4px}#cxtop button{padding:4px 6px;font-size:12px}}@media(max-height:420px){#cxtools{padding:4px 8px}#cxbar{padding:4px 8px}#cxin{max-height:56px}}</style><style id="forgefit2">.ov .oh{flex-wrap:wrap;row-gap:4px}.ov .oh b{flex:1 1 80px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov .oh .chip{min-width:0;flex:0 1 auto}@media(max-width:380px){.ov .oh{padding:6px 8px;gap:4px}.ov .oh .chip{padding:4px 6px;font-size:12px}}</style><style id="forgefit3">#cx{height:100vh;height:100dvh;max-height:100vh;max-height:100dvh}#cxlog{min-height:0}@media(max-height:420px){#uxhero{display:none}#cxtop{padding-top:4px;padding-bottom:4px}#cxbar .inrow{row-gap:4px}}</style><style id="forgeatt">#cxat{min-width:34px!important;min-height:34px!important;width:34px;height:34px;padding:0!important;font-size:0!important;display:inline-flex;align-items:center;justify-content:center;flex:none}#cxat svg{width:17px;height:17px;display:block}#cxbar .inrow{align-items:center;gap:6px}#cxat::before,#cxat::after{content:""!important}#cxats{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:0 0 4px;margin:0}#cxats:empty{display:none}#cxbar .inrow::before{display:none!important}#cxin{padding-inline-start:10px!important}#cxats span{flex:none;display:inline-flex;align-items:center;gap:4px;max-width:150px;border:1px solid var(--acc);color:var(--acc);font-size:11px;line-height:1;padding:3px 6px;white-space:nowrap;animation:fatt .25s ease-out}#cxats span b{overflow:hidden;text-overflow:ellipsis;font-weight:500}#cxats span i{opacity:.65;font-style:normal;font-size:10px}@keyframes fatt{from{opacity:0;transform:translateY(4px)}}</style><style id='datummark'>.dmk{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-inline-end:4px;flex:none}.dmk-l{display:none}[data-th=light] .dmk-m{display:none}[data-th=light] .dmk-l{display:inline-block}#cxtop .brand2 #cxby .dmk{width:13px;height:13px;vertical-align:-2px}#fgver .dmk{width:14px;height:14px;vertical-align:-3px}#fintro .fdmk{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:#9fb0c6;opacity:.85}#fintro .fdmk img{width:18px;height:18px}footer .dmk{width:13px;height:13px;vertical-align:-2px}</style></head>
+#cxtop .brand2 #cxby{display:inline;font-size:11px;font-weight:400;opacity:.62;margin-inline-start:6px;white-space:nowrap}#cxtop{padding:6px 8px;gap:4px}#cxtop button{padding:4px 6px;font-size:12px}}@media(max-height:420px){#cxtools{padding:4px 8px}#cxbar{padding:4px 8px}#cxin{max-height:56px}}</style><style id="forgefit2">.ov .oh{flex-wrap:wrap;row-gap:4px}.ov .oh b{flex:1 1 80px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov .oh .chip{min-width:0;flex:0 1 auto}@media(max-width:380px){.ov .oh{padding:6px 8px;gap:4px}.ov .oh .chip{padding:4px 6px;font-size:12px}}</style><style id="forgefit3">#cx{height:100vh;height:100dvh;max-height:100vh;max-height:100dvh}#cxlog{min-height:0}@media(max-height:420px){#uxhero{display:none}#cxtop{padding-top:4px;padding-bottom:4px}#cxbar .inrow{row-gap:4px}}</style><style id="forgeatt">#cxat{min-width:34px!important;min-height:34px!important;width:34px;height:34px;padding:0!important;font-size:0!important;display:inline-flex;align-items:center;justify-content:center;flex:none}#cxat svg{width:17px;height:17px;display:block}#cxbar .inrow{align-items:center;gap:6px}#cxat::before,#cxat::after{content:""!important}#cxats{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:0 0 4px;margin:0}#cxats:empty{display:none}#cxbar .inrow::before{display:none!important}#cxin{padding-inline-start:10px!important}#cxats span{flex:none;display:inline-flex;align-items:center;gap:4px;max-width:150px;border:1px solid var(--acc);color:var(--acc);font-size:11px;line-height:1;padding:3px 6px;white-space:nowrap;animation:fatt .25s ease-out}#cxats span b{overflow:hidden;text-overflow:ellipsis;font-weight:500}#cxats span i{opacity:.65;font-style:normal;font-size:10px}@keyframes fatt{from{opacity:0;transform:translateY(4px)}}</style><style id='datummark'>.dmk{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-inline-end:4px;flex:none}.dmk-l{display:none}[data-th=light] .dmk-m{display:none}[data-th=light] .dmk-l{display:inline-block}#cxtop .brand2 #cxby .dmk{width:13px;height:13px;vertical-align:-2px}#fgver .dmk{width:14px;height:14px;vertical-align:-3px}#fintro .fdmk{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:#9fb0c6;opacity:.85}#fintro .fdmk img{width:18px;height:18px}footer .dmk{width:13px;height:13px;vertical-align:-2px}</style><script id="forgeicons">var ICON={
+person:"<svg class='ic' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='8.2' r='3.6'/><path d='M4.6 20c1-3.7 3.9-5.8 7.4-5.8s6.4 2.1 7.4 5.8'/></svg>",
+gear:"<svg class='ic' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='3.1'/><path d='M12 3v2.3M12 18.7V21M3 12h2.3M18.7 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6'/></svg>",
+publish:"<svg class='ic' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 16.5V4.2'/><path d='m7.4 8.8 4.6-4.6 4.6 4.6'/><path d='M4.8 15.4v3.2A2 2 0 0 0 6.8 20.6h10.4a2 2 0 0 0 2-2v-3.2'/></svg>"};</script>
+<style id="forgeiconscss">.ic{width:15px;height:15px;display:inline-block;vertical-align:-3px;margin-inline-end:5px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}.chip .ic,.btn .ic{stroke-width:1.9}</style><style id="ovlight">[data-th=light]:not([data-style]) .ov{background:radial-gradient(520px 340px at 85% -8%,rgba(163,230,53,.14),transparent),radial-gradient(460px 320px at -10% 8%,rgba(132,204,22,.12),transparent),#f6f7f2;color:var(--fg)}
+[data-th=light]:not([data-style]) .ov .oh,[data-th=light]:not([data-style]) .ov .sub{background:rgba(255,255,255,.82)}
+[data-th=light] #ovfi pre{color:#151813;background:transparent}
+[data-th=light] #ovfi .ob{background:transparent}</style><style id="subfade">.ov .sub,#cxtools{scrollbar-width:none;-ms-overflow-style:none}
+.ov .sub::-webkit-scrollbar,#cxtools::-webkit-scrollbar{display:none;height:0}
+.ov .sub.can-scroll:not(.at-end):not(.scrolled),#cxtools.can-scroll:not(.at-end):not(.scrolled){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to right,#000 calc(100% - 34px),rgba(0,0,0,0))}
+.ov .sub.can-scroll.scrolled:not(.at-end),#cxtools.can-scroll.scrolled:not(.at-end){-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0))}
+.ov .sub.can-scroll.at-end,#cxtools.can-scroll.at-end{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px);mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 34px)}
+[dir=rtl] .ov .sub.can-scroll:not(.at-end):not(.scrolled),[dir=rtl] #cxtools.can-scroll:not(.at-end):not(.scrolled){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to left,#000 calc(100% - 34px),rgba(0,0,0,0))}
+[dir=rtl] .ov .sub.can-scroll.scrolled:not(.at-end),[dir=rtl] #cxtools.can-scroll.scrolled:not(.at-end){-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0));mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px,#000 calc(100% - 34px),rgba(0,0,0,0))}
+[dir=rtl] .ov .sub.can-scroll.at-end,[dir=rtl] #cxtools.can-scroll.at-end{-webkit-mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px);mask-image:linear-gradient(to left,rgba(0,0,0,0),#000 34px)}</style></head>
 <body>
 <div id="gt" translate="no" aria-hidden="true" style="display:none"></div>
 <div class="w">
@@ -210,7 +239,7 @@ var $=function(i){return document.getElementById(i)};
 var UI={
 en:{by:"by DATUM",beta:"Free · basic mode runs in your browser · optional Forge AI mode runs in the cloud",h1a:"Describe it.",h1b:"Forge builds it.",sub:"Write what your project is about. Get a multi-page website you can edit, preview on a phone, and download.",lname:"Project name",ldesc:"What is it about? (one idea per line or sentence)",ltype:"Type",lemail:"Contact email or WhatsApp number (optional)",lpages:"Pages",lout:"Website language",lcol:"Color",lstyle:"Look",lfont:"Font",lrad:"Corners",gen:"Build my website",phone:"Phone",desk:"Desktop",again:"Redo with new layout",dl:"Download",cp:"Copy code",op:"Open full page",copied:"Copied",how:"Single page downloads as one .html file. Multi-page downloads as a .zip. Upload to any free host (Cloudflare Pages, GitHub Pages, Netlify) and it is live.",hist:"Saved on this device",aitl:"What Forge does today",ai:"You can describe your site and get a ready draft from templates, or talk to Forge in the Chat tab and it applies exactly what you say, step by step. Everything is free, private, nothing leaves your device. You can also edit every text, reorder or delete sections, add pages, change design, and export. An AI writing mode (smarter copy from your description) is optional and only appears when it is switched on. Not included yet: images generation, publishing with one tap, custom domains.",home:"Back to DATUM",pname:"e.g. Nile Coffee",pdesc:"We roast fresh coffee. Same-day delivery in Cairo. Monthly subscription.",need:"Add a name and a short description first.",ex:"Try an example",undo:"Undo",f_variant:"Layout",auto:"Auto",cards:"Cards",rows:"Rows",bento:"Bento",lsw:"Add a language switcher to the website (98 languages, machine translation, needs internet)",mtnote:"Other languages are machine translated and need internet. English and Arabic are written by hand.",tchat:"Chat",chatT:"Tell Forge what to do",chatH:"Write in plain English or Arabic. Forge does exactly what you say and tells you what it did. It never adds text you did not ask for without saying so.",chatp:"e.g. change the title to My Shop, make it blue, add a pricing section with 3 plans",send:"Send",chatstart:"Or talk to the builder and make it step by step",chatai:"Understanding: built-in rules (works offline). ",chataion:"Understanding: built-in rules first, AI for anything they miss.",redo:"Redo",olangx:"More languages (AI writing)",save:"Save",saved:"Saved",new:"New project",tedit:"Edit",tprev:"Preview",pagesT:"Pages",themeT:"Design",secT:"Sections",addsec:"Add a section",exp:"Export project file",imp:"Import project file",one:"Single page",multi:"3 pages",aion:"AI writing is ON (free daily allowance)",aioff:"AI writing is off. Using built-in templates.",aiuse:"Use AI writing",aifail:"AI was busy. Used templates instead.",pgtitle:"Page title",addpage:"+ Page",delpage:"Delete this page",confirmdel:"Delete?",navname:"Name in menu",f_title:"Title",f_sub:"Text",f_cta:"Button text",f_link:"Button link (optional)",f_layout:"Layout",f_img:"Hero image (optional, from your device)",f_imgs:"Photos (from your device)",f_links:"Links (one per line: label | address)",addimg:"Add photo",rmimg:"Remove",dup:"Duplicate",warm:"Soft",ocean:"Luxe (black and gold)",f_items:"Items (one per line: title | text)",f_items3:"Items (one per line: name | price | text)",f_stats:"Numbers (one per line: value | label)",f_text:"Text",f_contact:"Contact (email or WhatsApp)",left:"Left",center:"Center",split:"Split",sans:"Modern",serif:"Classic",round:"Rounded",sq:"Sharp",md:"Soft",lg:"Round",dark:"Aurora (dark)",light:"Editorial (light)",bold:"Brutalist",ren:"Rename project",
  t:{gallery:"Photos",links:"Links",hero:"Hero",features:"Features",about:"About",steps:"Steps",stats:"Numbers",pricing:"Pricing",testimonials:"Testimonials",faq:"FAQ",cta:"Call to action",contact:"Contact"}},
-ar:{by:"من DATUM",beta:"مجاني · الوضع الأساسي بيشتغل على جهازك · وضع Forge AI الاختياري بيشتغل في السحابة",h1a:"اوصف فكرتك.",h1b:"Forge يبنيها.",sub:"اكتب مشروعك عن إيه. هتاخد موقع بعدة صفحات تقدر تعدله وتشوفه على الموبايل وتنزّله.",lname:"اسم المشروع",ldesc:"المشروع عن إيه؟ (فكرة في كل سطر أو جملة)",ltype:"النوع",lemail:"إيميل أو رقم واتساب للتواصل (اختياري)",lpages:"الصفحات",lout:"لغة الموقع",lcol:"اللون",lstyle:"الشكل",lfont:"الخط",lrad:"الحواف",gen:"ابنِ موقعي",phone:"موبايل",desk:"كمبيوتر",again:"إعادة بشكل تاني",dl:"تنزيل",cp:"نسخ الكود",op:"فتح الصفحة كاملة",copied:"اتنسخ",how:"الصفحة الواحدة بتتنزل ملف .html واحد. المتعدد بينزل .zip. ارفعه على أي استضافة مجانية (Cloudflare Pages أو GitHub Pages أو Netlify) ويشتغل.",hist:"محفوظ على جهازك",aitl:"Forge بيعمل إيه دلوقتي",ai:"تقدر توصف موقعك وتاخد مسودة جاهزة من قوالب، أو تكلّم Forge في تبويب المحادثة وهو ينفذ بالظبط اللي تقوله خطوة بخطوة. كله مجاني وخاص ومفيش حاجة بتخرج من جهازك. تقدر تعدل أي نص، ترتب الأقسام أو تمسحها، تضيف صفحات، تغير التصميم، وتصدّر. وضع الكتابة بالذكاء الاصطناعي (نصوص أذكى من وصفك) اختياري وبيظهر بس لما يتشغل. لسه مش موجود: توليد الصور، النشر بضغطة، ودومين خاص.",home:"رجوع لـ DATUM",pname:"مثال: قهوة النيل",pdesc:"بنحمص بن طازة. توصيل في نفس اليوم في القاهرة. اشتراك شهري.",need:"اكتب اسم ووصف قصير الأول.",ex:"جرّب مثال",undo:"تراجع",f_variant:"التخطيط",auto:"تلقائي",cards:"كروت",rows:"صفوف",bento:"بينتو",lsw:"أضف قائمة لغات للموقع (98 لغة، ترجمة آلية، تحتاج إنترنت)",mtnote:"باقي اللغات ترجمة آلية وتحتاج إنترنت. العربية والإنجليزية مكتوبين يدوياً.",tchat:"محادثة",chatT:"قول لـ Forge يعمل إيه",chatH:"اكتب بالعربي أو الإنجليزي. Forge بينفذ بالظبط اللي بتقوله وبيقولك عمل إيه. مش بيضيف نص إنت ما طلبتوش من غير ما يقولك.",chatp:"مثلاً: غير العنوان إلى متجري، خليه أزرق، ضيف قسم أسعار فيه 3 باقات",send:"إرسال",chatstart:"أو كلّم Forge وابنِ الموقع خطوة بخطوة",chatai:"الفهم: قواعد مدمجة (بتشتغل بدون إنترنت). ",chataion:"الفهم: القواعد المدمجة الأول، والذكاء الاصطناعي لأي حاجة تفوتها.",redo:"إعادة",olangx:"لغات أخرى (كتابة بالذكاء الاصطناعي)",save:"حفظ",saved:"اتحفظ",new:"مشروع جديد",tedit:"تعديل",tprev:"معاينة",pagesT:"الصفحات",themeT:"التصميم",secT:"الأقسام",addsec:"أضف قسم",exp:"تصدير ملف المشروع",imp:"استيراد ملف مشروع",one:"صفحة واحدة",multi:"3 صفحات",aion:"الكتابة بالذكاء الاصطناعي شغالة (حد يومي مجاني)",aioff:"الكتابة بالذكاء الاصطناعي مقفولة. بستخدم القوالب.",aiuse:"استخدم الكتابة بالذكاء الاصطناعي",aifail:"الذكاء الاصطناعي مشغول. استخدمت القوالب.",pgtitle:"عنوان الصفحة",addpage:"+ صفحة",delpage:"احذف الصفحة دي",confirmdel:"تحذف؟",navname:"الاسم في القائمة",f_title:"العنوان",f_sub:"النص",f_cta:"نص الزر",f_link:"رابط الزر (اختياري)",f_layout:"التخطيط",f_img:"صورة الواجهة (اختياري، من جهازك)",f_imgs:"صور (من جهازك)",f_links:"روابط (واحد في كل سطر: الاسم | العنوان)",addimg:"أضف صورة",rmimg:"احذف",dup:"نسخ",warm:"ناعم",ocean:"فخم (أسود وذهبي)",f_items:"العناصر (واحد في كل سطر: عنوان | نص)",f_items3:"العناصر (واحد في كل سطر: اسم | سعر | نص)",f_stats:"أرقام (واحد في كل سطر: قيمة | وصف)",f_text:"النص",f_contact:"التواصل (إيميل أو واتساب)",left:"يسار",center:"وسط",split:"مقسوم",sans:"عصري",serif:"كلاسيكي",round:"مدور",sq:"حاد",md:"ناعم",lg:"دائري",dark:"أورورا (داكن)",light:"إديتوريال (فاتح)",bold:"بروتالي",ren:"غيّر الاسم",
+ar:{by:"من DATUM",beta:"مجاني · الوضع الأساسي بيشتغل على جهازك · وضع Forge AI الاختياري بيشتغل في السحابة",h1a:"اوصف فكرتك.",h1b:"Forge يبنيها.",sub:"اكتب مشروعك عن إيه. هتاخد موقع بعدة صفحات تقدر تعدله وتشوفه على الموبايل وتنزّله.",lname:"اسم المشروع",ldesc:"المشروع عن إيه؟ (فكرة في كل سطر أو جملة)",ltype:"النوع",lemail:"إيميل أو رقم واتساب للتواصل (اختياري)",lpages:"الصفحات",lout:"لغة الموقع",lcol:"اللون",lstyle:"الشكل",lfont:"الخط",lrad:"الحواف",gen:"ابنِ موقعي",phone:"موبايل",desk:"كمبيوتر",again:"إعادة بشكل تاني",dl:"تنزيل",cp:"نسخ الكود",op:"فتح الصفحة كاملة",copied:"اتنسخ",how:"الصفحة الواحدة بتتنزل ملف .html واحد. المتعدد بينزل .zip. ارفعه على أي استضافة مجانية (Cloudflare Pages أو GitHub Pages أو Netlify) ويشتغل.",hist:"محفوظ على جهازك",aitl:"Forge بيعمل إيه دلوقتي",ai:"تقدر توصف موقعك وتاخد مسودة جاهزة من قوالب، أو تكلّم Forge في تبويب المحادثة وهو ينفذ بالظبط اللي تقوله خطوة بخطوة. كله مجاني وخاص ومفيش حاجة بتخرج من جهازك. تقدر تعدل أي نص، ترتب الأقسام أو تمسحها، تضيف صفحات، تغير التصميم، وتصدّر. وضع الكتابة بالذكاء الاصطناعي (نصوص أذكى من وصفك) اختياري وبيظهر بس لما يتشغل. لسه مش موجود: توليد الصور، النشر بضغطة، ودومين خاص.",home:"رجوع لـDATUM",pname:"مثال: قهوة النيل",pdesc:"بنحمص بن طازة. توصيل في نفس اليوم في القاهرة. اشتراك شهري.",need:"اكتب اسم ووصف قصير الأول.",ex:"جرّب مثال",undo:"تراجع",f_variant:"التخطيط",auto:"تلقائي",cards:"كروت",rows:"صفوف",bento:"بينتو",lsw:"أضف قائمة لغات للموقع (98 لغة، ترجمة آلية، تحتاج إنترنت)",mtnote:"باقي اللغات ترجمة آلية وتحتاج إنترنت. العربية والإنجليزية مكتوبين يدوياً.",tchat:"محادثة",chatT:"قول لـForge يعمل إيه",chatH:"اكتب بالعربي أو الإنجليزي. Forge بينفذ بالظبط اللي بتقوله وبيقولك عمل إيه. مش بيضيف نص إنت ما طلبتوش من غير ما يقولك.",chatp:"مثلاً: غير العنوان إلى متجري، خليه أزرق، ضيف قسم أسعار فيه 3 باقات",send:"إرسال",chatstart:"أو كلّم Forge وابنِ الموقع خطوة بخطوة",chatai:"الفهم: قواعد مدمجة (بتشتغل بدون إنترنت). ",chataion:"الفهم: القواعد المدمجة الأول، والذكاء الاصطناعي لأي حاجة تفوتها.",redo:"إعادة",olangx:"لغات أخرى (كتابة بالذكاء الاصطناعي)",save:"حفظ",saved:"اتحفظ",new:"مشروع جديد",tedit:"تعديل",tprev:"معاينة",pagesT:"الصفحات",themeT:"التصميم",secT:"الأقسام",addsec:"أضف قسم",exp:"تصدير ملف المشروع",imp:"استيراد ملف مشروع",one:"صفحة واحدة",multi:"3 صفحات",aion:"الكتابة بالذكاء الاصطناعي شغالة (حد يومي مجاني)",aioff:"الكتابة بالذكاء الاصطناعي مقفولة. بستخدم القوالب.",aiuse:"استخدم الكتابة بالذكاء الاصطناعي",aifail:"الذكاء الاصطناعي مشغول. استخدمت القوالب.",pgtitle:"عنوان الصفحة",addpage:"+ صفحة",delpage:"احذف الصفحة دي",confirmdel:"تحذف؟",navname:"الاسم في القائمة",f_title:"العنوان",f_sub:"النص",f_cta:"نص الزر",f_link:"رابط الزر (اختياري)",f_layout:"التخطيط",f_img:"صورة الواجهة (اختياري، من جهازك)",f_imgs:"صور (من جهازك)",f_links:"روابط (واحد في كل سطر: الاسم | العنوان)",addimg:"أضف صورة",rmimg:"احذف",dup:"نسخ",warm:"ناعم",ocean:"فخم (أسود وذهبي)",f_items:"العناصر (واحد في كل سطر: عنوان | نص)",f_items3:"العناصر (واحد في كل سطر: اسم | سعر | نص)",f_stats:"أرقام (واحد في كل سطر: قيمة | وصف)",f_text:"النص",f_contact:"التواصل (إيميل أو واتساب)",left:"يسار",center:"وسط",split:"مقسوم",sans:"عصري",serif:"كلاسيكي",round:"مدور",sq:"حاد",md:"ناعم",lg:"دائري",dark:"أورورا (داكن)",light:"إديتوريال (فاتح)",bold:"بروتالي",ren:"غيّر الاسم",
  t:{gallery:"صور",links:"روابط",hero:"الواجهة",features:"المميزات",about:"عنّا",steps:"الخطوات",stats:"أرقام",pricing:"الأسعار",testimonials:"آراء العملاء",faq:"أسئلة شائعة",cta:"دعوة للتحرك",contact:"التواصل"}}
 };
 var TYPES={business:["Business / service","شركة / خدمة"],shop:["Online shop","متجر"],portfolio:["Portfolio","معرض أعمال"],app:["App / product launch","إطلاق تطبيق / منتج"],food:["Restaurant / cafe","مطعم / كافيه"],event:["Event","فعالية"],gym:["Gym / fitness","جيم / لياقة"],clinic:["Clinic / health","عيادة / صحة"],school:["Course / school","كورس / مدرسة"],realestate:["Real estate","عقارات"]};
@@ -228,13 +257,13 @@ var PRE={
 };
 var GEN={
  en:{fd:["Built with care and attention to detail.","Simple, quick and reliable.","Made around what you actually need.","Easy to start, easy to keep using.","Quality you can count on.","Designed to feel good."],
-  faq:["How do I start?|Send us a short message with what you need and we reply fast.","How much does it cost?|We keep pricing clear. Message us and you get an exact answer.","Can I change my mind later?|Yes. Tell us and we adjust.","Where are you based?|We work online and serve customers wherever they are."],
+  faq:["How do I start?|Send us a short message with what you need and we reply fast.","How much does it cost?|We keep pricing clear. Message us and you get an exact answer.","Can I change my mind later?|Yes. Tell us and we adjust.","Can I ask for something specific?|Yes. Describe it and we tell you what is possible."],
   tq:["Simple, fast and exactly what I needed.|Happy customer","Great quality and friendly people.|Returning customer","I recommend it to everyone.|Early supporter"],
   st:["24/7|Online","100%|Care","Fast|Replies"],
   pr:["Starter|Free|Try it with no commitment","Standard|$19|Everything most people need","Pro|$49|For heavier use and extra support"],
   ct:"Let us talk",ctx:"Send a message and we reply as soon as we can.",ftitle:"What you get",steps:"How it works",pricing:"Pricing",tt:"What people say",faqt:"Questions",st_t:"At a glance",lbl:{ar:"A core"}},
  ar:{fd:["متعمل بعناية واهتمام بالتفاصيل.","بسيط وسريع وموثوق.","متصمم حوالين اللي محتاجه فعلاً.","سهل تبدأ وسهل تكمل.","جودة تعتمد عليها.","متصمم عشان تحس بالراحة."],
-  faq:["أبدأ إزاي؟|ابعتلنا رسالة قصيرة بمحتاج إيه وهنرد بسرعة.","التكلفة كام؟|أسعارنا واضحة. ابعتلنا وهتاخد إجابة دقيقة.","أقدر أغير رأيي بعدين؟|أيوه. قولنا وهنعدل.","مكانكم فين؟|بنشتغل أونلاين وبنخدم العملاء في أي مكان."],
+  faq:["أبدأ إزاي؟|ابعتلنا رسالة قصيرة بمحتاج إيه وهنرد بسرعة.","التكلفة كام؟|أسعارنا واضحة. ابعتلنا وهتاخد إجابة دقيقة.","أقدر أغير رأيي بعدين؟|أيوه. قولنا وهنعدل.","أقدر أطلب حاجة معينة؟|أيوه. اوصفها وهنقولك المتاح إيه."],
   tq:["بسيط وسريع وهو بالظبط اللي كنت محتاجه.|عميل سعيد","جودة ممتازة وناس محترمة.|عميل متكرر","بنصح بيه الكل.|داعم من البداية"],
   st:["24/7|أونلاين","100%|اهتمام","سريع|في الرد"],
   pr:["أساسي|مجاناً|جرّب من غير التزام","عادي|٩٩ جنيه|كل اللي معظم الناس محتاجاه","احترافي|٢٩٩ جنيه|للاستخدام الأكبر ودعم إضافي"],
@@ -268,7 +297,8 @@ var LNAME={es:"Spanish",fr:"French",de:"German",tr:"Turkish",pt:"Portuguese",it:
 
 var WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
 var RTLS=["ar","he","fa","ur","ps","ku","sd","yi"];
-function lname(c,inLang){try{var n=new Intl.DisplayNames([inLang||c],{type:"language"}).of(c);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return c}}
+var ENDO={"en": "English", "ar": "العربية", "es": "Español", "fr": "Français", "de": "Deutsch", "pt": "Português", "it": "Italiano", "nl": "Nederlands", "sv": "Svenska", "da": "Dansk", "no": "Norsk", "fi": "Suomi", "pl": "Polski", "cs": "Čeština", "sk": "Slovenčina", "hu": "Magyar", "ro": "Română", "bg": "Български", "el": "Ελληνικά", "hr": "Hrvatski", "sr": "Српски", "sl": "Slovenščina", "uk": "Українська", "ru": "Русский", "be": "Беларуская", "lt": "Lietuvių", "lv": "Latviešu", "et": "Eesti", "tr": "Türkçe", "az": "Azərbaycan", "ka": "ქართული", "hy": "Հայերեն", "he": "עברית", "fa": "فارسی", "ur": "اردو", "ps": "پښتو", "ku": "Kurdî", "hi": "हिन्दी", "bn": "বাংলা", "pa": "ਪੰਜਾਬੀ", "gu": "ગુજરાતી", "mr": "मराठी", "ta": "தமிழ்", "te": "తెలుగు", "kn": "ಕನ್ನಡ", "ml": "മലയാളം", "si": "සිංහල", "ne": "नेपाली", "zh-CN": "中文（中国）", "zh-TW": "中文（台灣）", "ja": "日本語", "ko": "한국어", "th": "ไทย", "vi": "Tiếng Việt", "id": "Indonesia", "ms": "Melayu", "tl": "Filipino", "my": "မြန်မာ", "km": "ខ្មែរ", "lo": "ລາວ", "mn": "Монгол", "kk": "Қазақ тілі", "uz": "O‘zbek", "ky": "Кыргызча", "tg": "Тоҷикӣ", "sw": "Kiswahili", "am": "አማርኛ", "ha": "Hausa", "yo": "Èdè Yorùbá", "ig": "Igbo", "zu": "IsiZulu", "xh": "IsiXhosa", "af": "Afrikaans", "so": "Soomaali", "sn": "ChiShona", "mg": "Malagasy", "ny": "Chichewa", "rw": "Ikinyarwanda", "ht": "Kreyòl ayisyen", "ceb": "Cebuano", "haw": "ʻŌlelo Hawaiʻi", "sm": "Gagana Sāmoa", "la": "Latina", "eo": "Esperanto", "is": "Íslenska", "ga": "Gaeilge", "cy": "Cymraeg", "mt": "Malti", "sq": "Shqip", "mk": "Македонски", "bs": "Bosanski", "ca": "Català", "eu": "Euskara", "gl": "Galego", "lb": "Lëtzebuergesch", "fy": "Frysk", "yi": "ייִדיש", "sd": "سنڌي"};
+function lname(c,inLang){if(!inLang&&ENDO[c])return ENDO[c];try{var n=new Intl.DisplayNames([inLang||c],{type:"language"}).of(c);return n.charAt(0).toUpperCase()+n.slice(1)}catch(e){return c}}
 function langOpts(){return ["en","ar"].concat(WL.filter(function(c){return c!=="en"&&c!=="ar"}).map(function(c){return [c,lname(c)]}).sort(function(a,b){return a[1].localeCompare(b[1])}).map(function(x){return x[0]}))}
 RTL={};RTLS.forEach(function(c){RTL[c]=1});
 function gtCode(sel,pl,onDone){  }
@@ -289,7 +319,7 @@ function aiConsentDialog(msg,target){
  r.appendChild(btn(T2("Cancel","إلغاء"),false,close));
  c.append(p,r);d.appendChild(c);document.body.appendChild(d)}
 var site=null,cur=0,hist=[],committed="",aiOK=false,lastHtml="";
-function t(k){var en=UI.en[k];if(S.lang==="ar"){var a=UI.ar[k];return a==null?en:a}return en}
+function t(k){var en=UI.en[k];var a=S.lang==="ar"?UI.ar[k]:null;var v=(a==null?en:a);return (window.TLD&&TLD[v])||v}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function uid(){return Math.random().toString(36).slice(2,8)}
 function cap(p){p=p.trim();return p.charAt(0).toUpperCase()+p.slice(1)}
@@ -309,7 +339,7 @@ function defSec(type,o,lang){
  case "about":return {title:P.about,text:ideas.length>2?ideas.slice(2).join(". ")+".":(ideas[0]||P.sub)};
  case "steps":return {title:G.steps,items:pairs(P.s)};
  case "stats":return {items:pairs(G.st)};
- case "pricing":return {title:G.pricing,items:pairs(G.pr)};
+ case "pricing":var _pp=pricePairs((o&&o.desc)||"");return {title:G.pricing,items:_pp.length?_pp:pairs(G.pr)};
  case "testimonials":return {title:G.tt,items:pairs(G.tq)};
  case "faq":return {title:G.faqt,items:pairs(G.faq)};
  case "cta":return {title:P.cta,sub:P.sub,cta:P.cta,link:""};
@@ -319,10 +349,27 @@ function defSec(type,o,lang){
  }
 }
 function mk(type,o,lang){return {id:uid(),type:type,d:defSec(type,o,lang)}}
+// Sections that would need facts the user never gave are dropped, not filled with invented ones:
+// testimonials invent customers, stats invent numbers, pricing invents prices. A section only
+// survives when the description itself carries the fact (for pricing: an actual figure).
+// Pull "name 25 egp" / "باقة ٩٩ جنيه" pairs out of the user's own words. A number alone is not a price row.
+function pricePairs(txt){
+ var out=[],t=String(txt||""),CUR="(?:[$\u20ac\u00a3]|EGP|USD|SAR|AED|KWD|\u062c\.\u0645|\u062c\u0646\u064a\u0647|\u0631\u064a\u0627\u0644|\u062f\u0631\u0647\u0645)",
+  re=new RegExp("([A-Za-z\u0600-\u06ff][A-Za-z\u0600-\u06ff0-9 '\\-]{1,24}?)\\s*(?:[:=\u2013-]\\s*)?("+CUR+"?\\s*[0-9\u0660-\u0669][0-9\u0660-\u0669.,]*\\s*"+CUR+"?)","g"),m;
+ while((m=re.exec(t))&&out.length<4){var n=m[1].trim().replace(/^(?:and|with|for|\u0648|\u0645\u0639|\u0628\u0640?)\s+/i,"").trim(),pr=m[2].trim();
+  var cm=new RegExp("^\\s*("+CUR+")","i").exec(t.slice(re.lastIndex));
+  if(cm){pr=(pr+" "+cm[1]).trim();re.lastIndex+=cm[0].length}
+  if(n&&n.length>1)out.push([n,pr,""])}
+ return out}
+function gavePrice(t){return pricePairs(t).length>0}
+function stripInvented(list,text){return list.filter(function(x){
+  if(x==="testimonials"||x==="stats")return false;
+  if(x==="pricing")return gavePrice(text);
+  return true})}
 function build(o){
  var L=o.olang,TL=L==="ar"?"ar":"en";
  var s={name:o.name,lang:L,col:o.col,style:o.style,font:"sans",rad:"md",contact:o.contact,type:o.type,desc:o.desc,pages:[]};
- var T=function(a){return a.map(function(x){return mk(x,o,L)})};
+ var T=function(a){return stripInvented(a,o.desc).map(function(x){return mk(x,o,L)})};
  if(o.pages===1){
   s.pages=[{title:TL==="ar"?"الرئيسية":"Home",slug:"index",secs:T(o.secs||["hero","features","about","steps","faq","contact"])}];
  }else{
@@ -1068,11 +1115,11 @@ chatSend=function(msg){if(site&&site.kind==="app")return appChat(msg);return _cs
  Object.keys(APPS).forEach(function(k){var b=document.createElement("button");b.className="chip";b.textContent=APPS[k].n;b.onclick=function(){startApp(k)};$("apb").appendChild(b)})})();
 /* ===== AI mode is opt-in, labelled, with a privacy note ===== */
 var AIC=false;
-var AINOTE="Forge AI mode sends what you type to cloud AI services connected to DATUM. Do not enter private data, passwords or secrets. Turn it off to use the built-in rules only (nothing leaves your device).";
+var AINOTE_KEY="Privacy: Files stay on your device. With Forge AI on, what you type and attached text files (never images) are sent to the cloud AI services DATUM connects Forge to and processed under their own terms. Optional DATUM sign-in sends only the sign-in code and your token to DATUM's own site (aethongroup.pages.dev). Do not send private data or secrets."; function AINOTE(){return T2(AINOTE_KEY)}
 var _ui0=ui;
 ui=function(){_ui0();if(!aiOK)return;
- var ast=$("aist");if(ast){ast.innerHTML="";var lb=document.createElement("label");lb.style.cssText="display:flex;gap:8px;align-items:center;margin:0";var cb=document.createElement("input");cb.type="checkbox";cb.style.width="auto";cb.checked=!!F.ai;cb.onchange=function(){F.ai=cb.checked;ui()};lb.appendChild(cb);lb.appendChild(document.createTextNode("Use Forge AI writing"));ast.appendChild(lb);var n=document.createElement("p");n.className="note";n.setAttribute("translate","no");n.textContent=AINOTE;ast.appendChild(n)}
- var ca=$("chatai");if(ca){ca.innerHTML="";var l2=document.createElement("label");l2.style.cssText="display:flex;gap:8px;align-items:center";var c2=document.createElement("input");c2.type="checkbox";c2.style.width="auto";c2.checked=AIC;c2.onchange=function(){if(c2.checked&&!aiGate()){c2.checked=false;return}AIC=c2.checked;ui()};l2.appendChild(c2);l2.appendChild(document.createTextNode("Use Forge AI in chat. Off = rules only."));ca.appendChild(l2);var n2=document.createElement("div");n2.className="note";n2.setAttribute("translate","no");n2.textContent=AINOTE;ca.appendChild(n2)}};
+ var ast=$("aist");if(ast){ast.innerHTML="";var lb=document.createElement("label");lb.style.cssText="display:flex;gap:8px;align-items:center;margin:0";var cb=document.createElement("input");cb.type="checkbox";cb.style.width="auto";cb.checked=!!F.ai;cb.onchange=function(){F.ai=cb.checked;ui()};lb.appendChild(cb);lb.appendChild(document.createTextNode("Use Forge AI writing"));ast.appendChild(lb);var n=document.createElement("p");n.className="note";n.setAttribute("translate","no");n.textContent=AINOTE();ast.appendChild(n)}
+ var ca=$("chatai");if(ca){ca.innerHTML="";var l2=document.createElement("label");l2.style.cssText="display:flex;gap:8px;align-items:center";var c2=document.createElement("input");c2.type="checkbox";c2.style.width="auto";c2.checked=AIC;c2.onchange=function(){if(c2.checked&&!aiGate()){c2.checked=false;return}AIC=c2.checked;ui()};l2.appendChild(c2);l2.appendChild(document.createTextNode("Use Forge AI in chat. Off = rules only."));ca.appendChild(l2);var n2=document.createElement("div");n2.className="note";n2.setAttribute("translate","no");n2.textContent=AINOTE();ca.appendChild(n2)}};
 F.ai=false;ui();
 /* ===== v6: chat-only interface ===== */
 (function(){
@@ -1080,12 +1127,12 @@ var st=document.createElement("style");
 st.textContent="html,body{height:100%;overflow:hidden}header,footer,section:not(#cx),.cxhide{display:none!important}"+
 "#cx{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);z-index:1}"+
 "#cxtop{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}#cxtop .brand2{display:flex;align-items:center;gap:8px;font-weight:800;flex:1;min-width:0}#cxtop .brand2 img{width:28px;height:28px}#cxtop small{font-weight:400;color:var(--mut);display:block;font-size:11px;line-height:1}"+
-"#cxtools{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto}#cxtools .chip{white-space:nowrap;padding:8px 12px;font-size:13px}#cxtools .chip[disabled]{opacity:.4}"+
+"#cxtools{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto}#cxtools .chip{white-space:nowrap;padding:8px 12px;font-size:13px}#cxtools .chip[disabled]{opacity:.95;color:var(--mut)!important}"+
 "#cxlog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;max-width:760px;width:100%;margin:0 auto}"+
-".cm{padding:11px 14px;border-radius:16px;max-width:92%;white-space:pre-wrap;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.cm.u{align-self:flex-end;background:#3b6bff;color:#fff;border-end-end-radius:4px}.cm.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--fg);border-end-start-radius:4px}"+
+".cm{padding:11px 14px;border-radius:16px;max-width:min(92%,30em);white-space:pre-wrap;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.cm.u{align-self:flex-end;background:#3b6bff;color:#fff;border-end-end-radius:4px}.cm.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);color:var(--fg);border-end-start-radius:4px}"+
 ".cc{align-self:stretch;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);flex:none}.cc iframe{width:100%;height:300px;border:0;background:#fff;display:block}.cc .bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px}"+
 "#cxbar{flex:none;border-top:1px solid var(--line);padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);max-width:760px;width:100%;margin:0 auto}#cxbar .inrow{display:flex;gap:8px;align-items:flex-end}#cxin{flex:1;min-height:46px;max-height:130px;resize:none;border-radius:14px;padding:12px;font:inherit;background:var(--in);color:var(--fg);border:1px solid var(--line)}#cxsend{height:46px;padding:0 18px}#cxch{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}#cxch .chip{white-space:nowrap}#cxst{font-size:12px;color:var(--mut);margin:0 0 6px}"+
-".ov{position:fixed;inset:0;background:var(--bg);color:var(--fg);z-index:20;display:none;flex-direction:column}.ov.on{display:flex}.ov .oh{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}.ov .oh b{flex:1}.ov .ob{flex:1;overflow:auto;padding:12px}.ov .sub{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line)}.ov .sub .chip{white-space:nowrap}"+
+".ov{position:fixed;inset:0;background:var(--bg);color:var(--fg);z-index:35;/* top layer: nothing may be stacked above an overlay; a new panel belongs inside .ov */display:none;flex-direction:column}.ov.on{display:flex}.ov .oh{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}.ov .oh b{flex:1}.ov .ob{flex:1;overflow:auto;padding:12px}.ov .sub{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;flex:none;border-bottom:1px solid var(--line)}.ov .sub .chip{white-space:nowrap}"+
 "#ovpv .ob{padding:0;display:flex;justify-content:center;background:#8883}#ovpv iframe{border:0;background:#fff;height:100%;width:100%}#ovpv.ph iframe{width:390px;max-width:100%}#ovfi pre{margin:0;padding:12px;font:12px/1.5 ui-monospace,Menlo,monospace;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all;overflow:auto;height:100%}#ovfi .ob{padding:0}"+
 ".srow{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.srow>b{min-width:90px}.snote{font-size:12px;color:var(--mut)}"+
 "#cxch .chip{max-width:78%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
@@ -1104,8 +1151,8 @@ document.body.appendChild(cx);
 document.getElementById("lang").style.display="none";document.getElementById("slgs").appendChild(document.getElementById("lsel"));document.getElementById("sths").appendChild(document.getElementById("th"));
 var ls=document.getElementById("lsel");ls.style.cssText="width:100%;max-width:none;min-height:46px;font-size:16px";document.getElementById("slgs").style.cssText="flex:1;min-width:200px;display:block";
 var TX={en:{ph:"Tell Forge what to build...",send:"Send",hello:"Hi, I am Forge. Tell me what you want to build, in your own words. I can make websites and small working apps (todo, notes, calculator, timer, expenses, habits, bookings, invoices, flashcards, shopping list, attendance, grades, counter, contacts, shop manager). Then keep talking to me to change anything. Use the buttons above to see the Preview, the Files and to Download.",askname:"What is it called?",built:"Done. Tap Preview to see it full screen, Files for the code, Download to get the project. Keep telling me what to change.",ai:"Use Forge AI",rules:"Rules mode (built in, works offline)",set:"Settings",pv:"Preview",fi:"Files",dl:"Download",un:"Undo",nw:"New",ph:"Tell Forge what to build...",phone:"Phone",desk:"Desktop",cp:"Copy",lg:"Language",th:"Theme",aiT:"AI",back:"Welcome back. Your last project is open. Use Preview, Files or Download above.",ex:["A website for my coffee shop called Nile Coffee, fresh coffee delivered in Cairo","A todo app","A portfolio for a photographer","A gym website called Iron House, open 6am to midnight"],aiwait:"Working...",stR:"Rules mode",stA:"Forge AI is on. Do not enter private data.",none:"Build something first."},
- ar:{ph:"قول لـ Forge يبني إيه...",send:"إرسال",hello:"أهلاً، أنا Forge. قولي عايز تبني إيه بكلامك. أقدر أعمل مواقع وتطبيقات صغيرة شغالة (مهام، ملاحظات، آلة حاسبة، مؤقت، مصروفات، عادات، حجوزات، فواتير، فلاش كاردز، قائمة تسوق، حضور وغياب، درجات، عدّاد، دفتر تليفونات، إدارة محل). وبعدها كمل كلام معايا وغير أي حاجة. الأزرار فوق للمعاينة والملفات والتحميل.",askname:"اسمه إيه؟",built:"تمام. دوس معاينة تشوفه ملء الشاشة، ملفات للكود، تحميل تنزل المشروع. كمل قولي أغير إيه.",ai:"استخدم Forge AI",rules:"وضع القواعد (مدمج، يشتغل بدون إنترنت)",set:"الإعدادات",pv:"معاينة",fi:"الملفات",dl:"تحميل",un:"تراجع",nw:"جديد",phone:"موبايل",desk:"كمبيوتر",cp:"نسخ",lg:"اللغة",th:"المظهر",aiT:"الذكاء الاصطناعي",back:"أهلاً بعودتك. آخر مشروع مفتوح. استخدم معاينة أو ملفات أو تحميل فوق.",ex:["موقع لمحل القهوة بتاعي اسمه نيل كوفي، قهوة طازة توصيل في القاهرة","تطبيق مهام","معرض أعمال لمصور","موقع جيم اسمه آيرون هاوس، مفتوح من 6 الصبح لحد 12 بالليل"],aiwait:"بشتغل...",stR:"وضع القواعد",stA:"Forge AI شغال. متدخلش بيانات خاصة.",none:"ابني حاجة الأول."}};
-function X(k){var v=(TX[S.lang]||TX.en)[k],D=window.TLD;if(S.lang==="en"&&D){if(typeof v==="string"&&D[v])return D[v];if(v&&v.map)return v.map(function(x){return D[x]||x})}return v}
+ ar:{ph:"قول لـForge يبني إيه...",send:"إرسال",hello:"أهلاً، أنا Forge. قولي عايز تبني إيه بكلامك. أقدر أعمل مواقع وتطبيقات صغيرة شغالة (مهام، ملاحظات، آلة حاسبة، مؤقت، مصروفات، عادات، حجوزات، فواتير، فلاش كاردز، قائمة تسوق، حضور وغياب، درجات، عدّاد، دفتر تليفونات، إدارة محل). وبعدها كمل كلام معايا وغير أي حاجة. الأزرار فوق للمعاينة والملفات والتحميل.",askname:"اسمه إيه؟",built:"تمام. دوس معاينة تشوفه ملء الشاشة، ملفات للكود، تحميل تنزل المشروع. كمل قولي أغير إيه.",ai:"استخدم Forge AI",rules:"وضع القواعد (مدمج، يشتغل بدون إنترنت)",set:"الإعدادات",pv:"معاينة",fi:"الملفات",dl:"تحميل",un:"تراجع",nw:"جديد",phone:"موبايل",desk:"كمبيوتر",cp:"نسخ",lg:"اللغة",th:"المظهر",aiT:"الذكاء الاصطناعي",back:"أهلاً بعودتك. آخر مشروع مفتوح. استخدم معاينة أو ملفات أو تحميل فوق.",ex:["موقع لمحل القهوة بتاعي اسمه نيل كوفي، قهوة طازة توصيل في القاهرة","تطبيق مهام","معرض أعمال لمصور","موقع جيم اسمه آيرون هاوس، مفتوح من 6 الصبح لحد 12 بالليل"],aiwait:"بشتغل...",stR:"وضع القواعد",stA:"Forge AI شغال. متدخلش بيانات خاصة.",none:"ابني حاجة الأول."}};
+function X(k){var v=(TX[S.lang]||TX.en)[k],D=window.TLD;if(D&&v){if(typeof v==="string"&&D[v])return D[v];if(v&&v.map)return v.map(function(x){return D[x]||x})}return v}
 var step=0,idea="",fsel2=null,pvMode="ph";
 function $$(i){return document.getElementById(i)}
 function btn(txt,fn,cls){var b=document.createElement("button");b.className="chip"+(cls===0?"":" sm");b.textContent=txt;b.onclick=fn;return b}
@@ -1163,11 +1210,11 @@ function send(){var ta=$$("cxin"),v=ta.value.trim();if(!v)return;ta.value="";if(
 $$("cxsend").onclick=send;
 $$("cxin").onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};
 function labels(){
- $$("cxin").placeholder=X("ph");$$("cxsend").textContent=X("send");$$("cxset").textContent="⚙ "+X("set");
+ $$("cxin").placeholder=X("ph");$$("cxsend").textContent=X("send");$$("cxset").innerHTML=ICON.gear+"<span id='cxsetl'></span>";document.getElementById("cxsetl").textContent=X("set");
  $$("tbpv").textContent=X("pv");$$("tbfi").textContent=X("fi");$$("tbun").textContent=X("un");$$("tbnw").textContent=X("nw");
  $$("ovstt").textContent=X("set");$$("slg").textContent=X("lg");$$("sth").textContent=X("th");$$("sai").textContent=X("aiT");
  var lb=$$("cxai");lb.innerHTML="";
- if(aiOK){var c=document.createElement("input");c.type="checkbox";c.style.width="auto";c.checked=!!AIC;c.onchange=function(){if(c.checked&&!aiGate()){c.checked=false;return}AIC=c.checked;F.ai=c.checked;labels()};lb.appendChild(c);lb.appendChild(document.createTextNode(X("ai")));$$("cxn").textContent=(S.lang==="en"&&window.TLD&&window.TLD[AINOTE])||AINOTE}
+ if(aiOK){var c=document.createElement("input");c.type="checkbox";c.style.width="auto";c.checked=!!AIC;c.onchange=function(){if(c.checked&&!aiGate()){c.checked=false;return}AIC=c.checked;F.ai=c.checked;labels()};lb.appendChild(c);lb.appendChild(document.createTextNode(X("ai")));$$("cxn").textContent=AINOTE()}
  else{lb.textContent=X("rules");$$("cxn").textContent=""}
  $$("cxst").textContent=(aiOK&&AIC)?X("stA"):X("stR");
  var ch=$$("cxch");ch.innerHTML="";
@@ -1220,7 +1267,7 @@ function applyAll(items){ // items: {name,text?,url?}
  var rep={src:[],extra:[],img:[],skip:0,place:0};
  var imap={};items.forEach(function(it){if(it.url&&!it.place){addImage(it.name,it.url,false,rep);imap[it.name.replace(/^\.?\//,"")]=rep.img[rep.img.length-1]}});items.forEach(function(it){if(it.url){if(!it.place)return;addImage(it.name,it.url,it.place,rep);if(site.kind==="app")rep.place++}else if(it.text!=null)addText(safeName(it.name),fixRefs(safeName(it.name),it.text,imap),rep);else rep.skip++});
  commit();preview();if($$("ovfi").classList.contains("on"))drawFi();
- var m=report(rep);chatSay("a",(m?T2("Done: ","تمام: ")+m+". ":"")+(rep.img.length&&site.kind!=="app"?T2("For a website made from the builder, images go into the assets folder of the project. I do not place them in the design automatically. ","في المواقع، الصور بتتحط في مجلد assets في المشروع ومش بحطها في التصميم تلقائياً. "):"")+(rep.place?T2("The image is placed at the top of the app. ","حطيت الصورة أعلى التطبيق. "):"")+(aiOK&&AIC?T2("AI is on: text files are sent to Forge AI with your next instruction (never images).","الذكاء الاصطناعي شغال: ملفات النص بتتبعت لـ Forge AI مع تعليمتك الجاية (الصور لا)."):T2("Rules mode: nothing leaves your device. I keep the files in the project; use AI mode if you want me to read them for edits.","وضع القواعد: مفيش حاجة بتخرج من جهازك. الملفات محفوظة في المشروع؛ فعّل الذكاء الاصطناعي لو عايزني أقراها للتعديل.")))}
+ var m=report(rep);chatSay("a",(m?T2("Done: ","تمام: ")+m+". ":"")+(rep.img.length&&site.kind!=="app"?T2("For a website made from the builder, images go into the assets folder of the project. I do not place them in the design automatically. ","في المواقع، الصور بتتحط في مجلد assets في المشروع ومش بحطها في التصميم تلقائياً. "):"")+(rep.place?T2("The image is placed at the top of the app. ","حطيت الصورة أعلى التطبيق. "):"")+(aiOK&&AIC?T2("AI is on: text files are sent to Forge AI with your next instruction (never images).","الذكاء الاصطناعي شغال: ملفات النص بتتبعت لـForge AI مع تعليمتك الجاية (الصور لا)."):T2("Rules mode: nothing leaves your device. I keep the files in the project; use AI mode if you want me to read them for edits.","وضع القواعد: مفيش حاجة بتخرج من جهازك. الملفات محفوظة في المشروع؛ فعّل الذكاء الاصطناعي لو عايزني أقراها للتعديل.")))}
 function handleFiles(fs){fs=Array.prototype.slice.call(fs).slice(0,12);if(!fs.length)return;
  chatSay("u","📎 "+fs.map(function(f){return f.name}).join(", "));
  var items=[],jobs=[],hasProj=false;
@@ -1250,7 +1297,7 @@ var _ap8=startApp;startApp=function(t,n,l){_ap8(t,n,l);applyPend()};
  fi.onchange=function(){var fl=[].slice.call(fi.files);chips.innerHTML="";fl.slice(0,6).forEach(function(f){var c=document.createElement("span");var nm=document.createElement("b");nm.textContent=f.name;var z=document.createElement("i");z.textContent=sz(f.size);c.appendChild(nm);c.appendChild(z);chips.appendChild(c)});if(fl.length>6){var m=document.createElement("span");m.textContent="+"+(fl.length-6);chips.appendChild(m)}setTimeout(function(){chips.innerHTML=""},7000);handleFiles(fi.files);fi.value=""};
  row.insertBefore(b,row.firstChild);row.appendChild(fi);
  var n=document.createElement("p");n.id="cxan";n.style.cssText="margin:6px 2px 0;font-size:11px;opacity:.7";n.setAttribute("translate","yes");row.parentNode.appendChild(n);
- var o=labels;labels=function(){o();b.title=T2("Attach files","إرفاق ملفات");b.setAttribute("aria-label",b.title);n.textContent=T2("Files stay on your device. If AI is on, text files go to Forge AI in the cloud (never images). Do not attach private data or secrets.","الملفات بتفضل على جهازك. لو الذكاء الاصطناعي شغال، ملفات النص بتتبعت لـ Forge AI في السحابة (الصور لا). متحطش بيانات خاصة أو أسرار.")};labels()})();
+ var o=labels;labels=function(){o();b.title=T2("Attach files","إرفاق ملفات");b.setAttribute("aria-label",b.title);n.textContent=T2("Files stay on your device. If AI is on, text files go to Forge AI in the cloud (never images). Do not attach private data or secrets.","الملفات بتفضل على جهازك. لو الذكاء الاصطناعي شغال، ملفات النص بتتبعت لـForge AI في السحابة (الصور لا). متحطش بيانات خاصة أو أسرار.")};labels()})();
 
 /* ---------- main brain: complete projects (raw files) ---------- */
 var rawPage="index.html",busy=false;
@@ -1365,7 +1412,7 @@ function loadDict(c){return fetch("/i18n/"+c+".json").then(function(r){if(!r.ok)
 pickLang=function(c){
  if(c==="en"||c==="ar"){window.TLD=null;try{localStorage.removeItem("forge-tl")}catch(e){}S.lang=c;F.olang=c;try{localStorage.setItem("forge-ui",JSON.stringify(S))}catch(e){}document.documentElement.dir=c==="ar"?"rtl":"ltr";ui();labels();drawChat();return}
  loadDict(c).then(function(ok){try{localStorage.setItem("forge-tl",c)}catch(e){}S.lang="en";document.documentElement.dir=RTLS.indexOf(c)>=0?"rtl":"ltr";document.documentElement.lang=c;ui();labels();drawChat();if(!ok)chatSay("a","Translation for this language could not be loaded, showing English.")})};
-(function(){var c=curTL();if(c&&c!=="en"&&c!=="ar"){loadDict(c).then(function(){document.documentElement.dir=RTLS.indexOf(c)>=0?"rtl":"ltr";document.documentElement.lang=c;ui();labels();drawChat()})}})();
+(function(){var c=curTL();if(c&&c!=="en"&&c!=="ar"){loadDict(c).then(function(){document.documentElement.dir=RTLS.indexOf(c)>=0?"rtl":"ltr";document.documentElement.lang=c;ui();labels();drawChat();document.documentElement.removeAttribute("data-i18n")},function(){document.documentElement.removeAttribute("data-i18n")})}})();
 
 
 /* ---------- per-project languages (self-hosted dictionaries inside the project) ---------- */
@@ -1395,7 +1442,7 @@ function addLangs(){
  if(ex.list.length<2){chatSay("a",T2("I found no text to translate in this project.","ملقتش نص أترجمه في المشروع ده."));return}
  for(var i=0;i<ex.list.length;i+=CH)chunks.push(ex.list.slice(i,i+CH));
  var calls=codes.length*chunks.length,mins=Math.max(1,Math.round(calls*17/6/60));
- if(!confirm(T2("Add all "+WL.length+" languages to this project?\n\n"+ex.list.length+" texts (source language: "+ex.src+") will be sent to Forge AI (cloud AI services connected to DATUM) to build "+codes.length+" dictionary files inside the project. It takes about "+mins+" minute(s). Do not do this if the text is private.\nThe project becomes an AI-style code project (the basic editor will no longer apply).","أضيف كل اللغات ("+WL.length+") للمشروع ده؟\n\n"+ex.list.length+" نص (لغة المصدر: "+ex.src+") هتتبعت لـ Forge AI (خدمات ذكاء اصطناعي سحابية متصلة بـ DATUM) عشان أعمل "+codes.length+" ملف ترجمة جوه المشروع. ياخد حوالي "+mins+" دقيقة. متعملش كده لو النص خاص.\nالمشروع هيبقى مشروع كود (المحرر الأساسي مش هيشتغل عليه).")))return;
+ if(!confirm(T2("Add all "+WL.length+" languages to this project?\n\n"+ex.list.length+" texts (source language: "+ex.src+") will be sent to Forge AI (cloud AI services connected to DATUM) to build "+codes.length+" dictionary files inside the project. It takes about "+mins+" minute(s). Do not do this if the text is private.\nThe project becomes an AI-style code project (the basic editor will no longer apply).","أضيف كل اللغات ("+WL.length+") للمشروع ده؟\n\n"+ex.list.length+" نص (لغة المصدر: "+ex.src+") هتتبعت لـForge AI (خدمات ذكاء اصطناعي سحابية متصلة بـ DATUM) عشان أعمل "+codes.length+" ملف ترجمة جوه المشروع. ياخد حوالي "+mins+" دقيقة. متعملش كده لو النص خاص.\nالمشروع هيبقى مشروع كود (المحرر الأساسي مش هيشتغل عليه).")))return;
  langBusy=true;var idx=CHAT.length,done=0,fail=[],res={},q=[];
  chatSay("a","⏳ "+T2("Translating... 0%","بترجم... 0%"));
  codes.forEach(function(c){res[c]=[];chunks.forEach(function(ch,k){q.push({c:c,k:k})})});
@@ -1457,7 +1504,7 @@ var o=labels;labels=function(){o();n.textContent=T2("Privacy: Files stay on your
 (function(){var AU="https://aethongroup.pages.dev",SRC=AU+"/auth-modal.v1.js",top=document.querySelector("#cxtop > span"),b=document.createElement("button");b.className="chip";b.id="cxacct";b.style.cssText="max-width:120px;overflow:hidden;text-overflow:ellipsis";top.insertBefore(b,top.firstChild);
 var em=null,ready=null;
 function tok(){try{return localStorage.getItem("aethon_token")||localStorage.getItem("forge-auth")}catch(e){return null}}
-function draw(){b.textContent=em?"👤 "+em.split("@")[0]:"👤 "+T2("Sign in","دخول");b.title=em?em+" ("+T2("tap to sign out","دوس للخروج")+")":T2("Optional DATUM account","حساب DATUM (اختياري)")}
+function draw(){b.innerHTML=ICON.person+"<span id='cxacctl'></span>";document.getElementById("cxacctl").textContent=em?em.split("@")[0]:T2("Sign in","دخول");b.title=em?em+" ("+T2("tap to sign out","دوس للخروج")+")":T2("Optional DATUM account","حساب DATUM (اختياري)")}
 function load(){if(ready)return ready;ready=new Promise(function(res,rej){var s=document.createElement("script");s.src=SRC;s.async=true;s.onload=function(){window.AethonAuth?res(window.AethonAuth):rej()};s.onerror=function(){ready=null;rej()};document.head.appendChild(s)});return ready}
 function init(){return load().then(function(A){return A.init({returnUri:location.origin+"/",lang:(document.documentElement.lang==="ar"?"ar":"en"),onAuth:function(u){if(u&&u.email){em=u.email;try{localStorage.setItem("forge-auth-email",u.email)}catch(e){}}else{em=null;try{localStorage.removeItem("forge-auth-email")}catch(e){}}draw()}})})}
 var ls=document.createElement("style");ls.textContent="[data-th=light] .aam{--fg:#12151d;--mut:#5b6477;--bd:#dfe3ee;--card:#f3f5fb;--shadow:0 24px 60px -24px rgba(16,24,60,.3)}[data-th=light] .aam .ambk{background:rgba(238,241,250,.72)}[data-th=light] .aam .amd{background:#fff}";document.head.appendChild(ls);
@@ -1588,7 +1635,25 @@ function done(url){var c=card();
  c.appendChild(el("div","color:var(--mut);font-size:12px",tx("Anyone with this link can open it. Change something, then press Publish again to update the same link.","أي حد معاه الرابط يقدر يفتحه. غيّر أي حاجة وادوس انشر تاني عشان يتحدّث نفس الرابط.")+(site.kind==="app"?" "+tx("Data typed into the app stays on each person's own device.","البيانات اللي بتتكتب في التطبيق بتفضل على جهاز كل شخص."):"")));
  var r2=row();r2.appendChild(btn(tx("Unpublish","الغي النشر"),unpub));r2.appendChild(btn(tx("Close","إغلاق"),close));c.appendChild(r2)}
 function collect(){return siteFiles(site).map(function(x){if(x.asset){var a=String(x.asset);var k=a.indexOf("base64,");return {path:x.path,b64:k>=0?a.slice(k+7):a}}return {path:x.path,text:String(x.content==null?"":x.content)}})}
-function doPublish(){
+function pubLink(){var id=site&&site.pubId;return id?base()+"/s/"+id+"/":""}
+function isPub(){return !!(site&&site.pubId&&keys()[site.pubId])}
+function pubCard(){var url=pubLink(),c=card();
+ c.appendChild(head("\u2705 "+tx("Published","منشور")));
+ var i=el("input",INP);i.readOnly=true;i.value=url;i.onfocus=function(){i.select()};c.appendChild(i);
+ c.appendChild(el("div","color:var(--mut);font-size:12px",tx("Anyone with this link can open it.","أي حد معاه الرابط يقدر يفتحه.")));
+ var r=row();var cp=btn(tx("Copy link","انسخ الرابط"),function(){copy(url,cp)},true);r.appendChild(cp);
+ r.appendChild(btn(tx("Open","افتح"),function(){window.open(url,"_blank")}));c.appendChild(r);
+ var r2=row();r2.appendChild(btn(tx("Update the link","حدّث الرابط"),function(){doPublishNow()}));
+ r2.appendChild(btn(tx("Unpublish and delete","الغي النشر وامسح"),unpubAsk));
+ r2.appendChild(btn(tx("Close","إغلاق"),close));c.appendChild(r2)}
+function unpubAsk(){var c=card();
+ c.appendChild(head(tx("Take this site down?","تشيل الموقع؟")));
+ c.appendChild(el("div","color:var(--mut)",tx("The link stops working and the published files are deleted. Your project stays here.","الرابط يبقى مش شغال والملفات المنشورة تتمسح. المشروع عندك هنا.")));
+ c.appendChild(el("div","font-size:12px;word-break:break-all;direction:ltr",pubLink()));
+ var r=row();r.appendChild(btn(tx("Yes, take it down","أيوه، شيله"),unpub,true));
+ r.appendChild(btn(tx("Cancel","إلغاء"),function(){if(isPub())pubCard();else close()}));c.appendChild(r)}
+function doPublish(){doPublishNow()}
+function doPublishNow(){
  if(!site){var c0=card();c0.appendChild(el("div","",tx("Build something first.","ابني حاجة الأول.")));var r0=row();r0.appendChild(btn(tx("Close","إغلاق"),close));c0.appendChild(r0);return}
  var b=base();if(!b)return needServer(doPublish);
  var c=card();c.appendChild(head(tx("Publishing...","بنشر...")));
@@ -1602,8 +1667,11 @@ function unpub(){var id=site&&site.pubId,k=id&&keys()[id];if(!id||!k)return clos
   if(!j.ok)return err(j.error||"error");delete site.pubId;var m=keys();delete m[id];lsPut(K_KEYS,JSON.stringify(m));persist();
   var c2=card();c2.appendChild(el("div","",tx("Unpublished. The link no longer works.","اتلغى النشر. الرابط مبقاش شغال.")));var r2=row();r2.appendChild(btn(tx("Close","إغلاق"),close,true));c2.appendChild(r2)
  }).catch(function(){err(tx("Could not reach the publish server.","مقدرتش أوصل لسيرفر النشر."))})}
-function syncSettings(){var l=document.getElementById("pubsl"),i=document.getElementById("pubsi"),n=document.getElementById("pubsn");if(l)l.textContent=tx("Publish server","سيرفر النشر");if(i&&document.activeElement!==i)i.value=lsGet(K_URL);if(i)i.placeholder=FORGE_PUBLISH_URL||"https://";if(n)n.textContent=tx("Optional. Leave empty to use the built-in server.","اختياري. سيبه فاضي عشان يستخدم السيرفر الجاهز.")}
-function labelAll(){var a=document.getElementById("tbpb"),b=document.getElementById("pubb");if(a)a.textContent="\ud83d\ude80 "+tx("Publish","انشر");if(b)b.textContent="\ud83d\ude80 "+tx("Publish","انشر");syncSettings()}
+function pubRow(){var ob=document.querySelector("#ovst .ob");if(!ob)return;var pb=document.getElementById("pubrow");
+ if(!pb){pb=el("div","padding:10px 0");pb.id="pubrow";var b=el("button",BTN2,"");b.id="pubrowb";b.type="button";b.onclick=function(){pubCard()};pb.appendChild(b);ob.appendChild(pb)}
+ var on=isPub();pb.style.display=on?"":"none";if(on)document.getElementById("pubrowb").textContent=tx("Published site · manage or delete","الموقع المنشور · إدارة أو مسح")}
+function syncSettings(){pubRow();try{var ls=document.getElementById("lsel");if(ls)ls.setAttribute("aria-label",T2("Language","اللغة"))}catch(e){};var l=document.getElementById("pubsl"),i=document.getElementById("pubsi"),n=document.getElementById("pubsn");if(l)l.textContent=tx("Publish server","سيرفر النشر");if(i&&document.activeElement!==i)i.value=lsGet(K_URL);if(i)i.placeholder=FORGE_PUBLISH_URL||"https://";if(n)n.textContent=tx("Optional. Leave empty to use the built-in server.","اختياري. سيبه فاضي عشان يستخدم السيرفر الجاهز.")}
+function labelAll(){var a=document.getElementById("tbpb"),b=document.getElementById("pubb");function _pub(el){if(!el)return;el.innerHTML=ICON.publish+"<span class='publ'></span>";el.querySelector(".publ").textContent=tx("Publish","انشر")}_pub(a);_pub(b);syncSettings()}
 function install(){
  var ref=document.getElementById("tbfi");
  if(ref&&!document.getElementById("tbpb")){var a=document.createElement("button");a.id="tbpb";a.type="button";a.className=ref.className;a.onclick=doPublish;ref.insertAdjacentElement("afterend",a)}
@@ -1816,12 +1884,12 @@ var css=`
 .chip::before,.chip::after{color:inherit}
 .chip:hover,#cxtools .chip:hover{background:#baf45c!important;border-color:#baf45c!important;box-shadow:none!important}
 .chip.on{background:var(--acc2)!important;border-color:var(--acc2)!important;color:#f4ffd7!important}
-.chip[disabled]{background:transparent!important;color:var(--acc)!important;opacity:.55;font-weight:500}
+.chip[disabled]{background:transparent!important;color:var(--mut)!important;opacity:.95;font-weight:500}
 .chip.danger{background:#7f1d1d!important;border-color:#7f1d1d!important;color:#fecaca!important}
 [data-th=light] .chip,[data-th=light] #cxtop button,[data-th=light] #cxtools .chip,[data-th=light] #cxbar button,[data-th=light] .aam button,[data-th=light] .ov .chip{color:#fff!important}
 [data-th=light] .chip:hover{background:var(--acc2)!important;border-color:var(--acc2)!important}
 [data-th=light] .chip.on{background:#365314!important;border-color:#365314!important}
-[data-th=light] .chip[disabled]{background:transparent!important;color:var(--acc)!important;opacity:.6}
+[data-th=light] .chip[disabled]{background:transparent!important;color:var(--mut)!important;opacity:.95}
 #cxsend{background:var(--acc)!important;color:#10140a!important;border:1px solid var(--acc)!important;box-shadow:none}
 [data-th=light] #cxsend{color:#fff!important}
 /* --- header: brand shrinks, actions compress, wrap instead of overlap --- */
@@ -1840,7 +1908,7 @@ var css=`
  #cxacct{max-width:88px}
 }
 /* disabled keeps the outlined look (id-scoped to beat the group selectors above) */
-#cxtop button[disabled],#cxtools .chip[disabled],#cxbar button[disabled],[data-th=light] #cxtop button[disabled],[data-th=light] #cxtools .chip[disabled],[data-th=light] #cxbar button[disabled]{background:transparent!important;color:var(--acc)!important;opacity:.55;font-weight:500;box-shadow:none}
+#cxtop button[disabled],#cxtools .chip[disabled],#cxbar button[disabled],[data-th=light] #cxtop button[disabled],[data-th=light] #cxtools .chip[disabled],[data-th=light] #cxbar button[disabled]{background:transparent!important;color:var(--mut)!important;opacity:.95;font-weight:500;box-shadow:none}
 /* light theme: shell cards go light */
 [data-th=light] #cxtop,[data-th=light] #cxbar{background:rgba(255,255,255,.88)}
 [data-th=light] #cxtools{background:rgba(77,124,15,.06)!important}
@@ -2413,4 +2481,26 @@ window.editUi=function(){var b=ensureBtn();if(!b)return;var can=!!site&&(site.ki
 /* late boot: the saved project was restored before the app preview and chat card existed, so render it once more with everything wired */
 try{if(window.site&&typeof preview==="function"){preview();if(typeof drawChat==="function")drawChat()}}catch(e){}
 </script>
+<script id="logtop">(function(){function fix(){try{var lg=document.getElementById('cxlog');if(!lg)return;if(lg.querySelector('.msg.u'))return;lg.scrollTop=0}catch(e){}}
+function arm(){setTimeout(fix,60);setTimeout(fix,350);setTimeout(fix,900)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();window.addEventListener('load',arm)})();</script>
+<script id="logpad">(function(){function upd(){try{
+var bar=document.getElementById('cxbar'),log=document.getElementById('cxlog');if(!bar||!log)return;
+var h=Math.round(bar.getBoundingClientRect().height);
+log.style.paddingBottom=(h+18)+'px';log.style.setProperty('--barh',h+'px');
+document.querySelectorAll('.ov .ob').forEach(function(o){o.style.paddingBottom=(h+18)+'px'});
+}catch(e){}}
+function arm(){upd();setTimeout(upd,150);setTimeout(upd,600);setTimeout(upd,1200);
+try{if(window.ResizeObserver){var b=document.getElementById('cxbar');if(b)new ResizeObserver(upd).observe(b)}}catch(e){}
+window.addEventListener('resize',upd);window.addEventListener('orientationchange',upd);
+try{if(window.visualViewport){window.visualViewport.addEventListener('resize',upd);window.visualViewport.addEventListener('scroll',upd)}}catch(e){}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();
+window.addEventListener('load',arm)})();</script>
+<script id="subfadejs">(function(){function upd(box){if(!box)return;var over=box.scrollWidth-box.clientWidth;var atEnd=Math.abs(box.scrollLeft)+box.clientWidth>=box.scrollWidth-3;
+ box.classList.toggle('can-scroll',over>3);box.classList.toggle('at-end',atEnd);box.classList.toggle('scrolled',Math.abs(box.scrollLeft)>3)}
+function all(){document.querySelectorAll('.ov .sub,#cxtools').forEach(function(b){if(!b.__bound){b.__bound=1;b.addEventListener('scroll',function(){upd(b)},{passive:true});try{new ResizeObserver(function(){upd(b)}).observe(b)}catch(e){}}upd(b)})}
+function arm(){all();setTimeout(all,300);setTimeout(all,1200)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();
+window.addEventListener('resize',function(){all()});window.addEventListener('load',arm);
+try{new MutationObserver(function(){all()}).observe(document.body,{childList:true,subtree:true})}catch(e){}})();</script>
 <script src="ota.js"></script></body></html>
