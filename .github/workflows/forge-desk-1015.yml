@@ -566,6 +566,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      # This job has no build tree, so the checker it runs has to come from somewhere. Without this
+      # checkout it failed with MODULE_NOT_FOUND on tools/packs/packs.mjs - a red for the wrong
+      # reason, which reads as "the packs are wrong" to anyone who did not open the log.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            tools
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: setup-${{ matrix.p }}
