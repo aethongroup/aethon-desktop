@@ -72,7 +72,7 @@ const READ = (idx) => `(()=>{
   const dots = all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5))));
   const b = dots[${idx}];
   if (!b) return 'null';
-  const under = (function(){ const el = document.elementFromPoint(Math.round(b.getBoundingClientRect().left + b.getBoundingClientRect().width/2), Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height/2)); return el ? {tag: el.tagName, cls: (el.className||'')+'', same: el === b || b.contains(el) || el.contains(b)} : null; })();
+  const under = (function(){ const el = document.elementFromPoint(Math.round(b.getBoundingClientRect().left + b.getBoundingClientRect().width/2), Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height/2)); if (!el) return null; const r = el.getBoundingClientRect(); return {tag: el.tagName, cls: (el.className||'')+'', html: JSON.stringify((el.outerHTML||'').replace(/\s+/g,' ').slice(0,200)), rect: Math.round(r.left)+','+Math.round(r.top)+' '+Math.round(r.width)+'x'+Math.round(r.height), same: el === b || b.contains(el) || el.contains(b)}; })();
   const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
   const be = getComputedStyle(b, '::before'), af = getComputedStyle(b, '::after');
   const bgImg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : 'none';
@@ -92,7 +92,7 @@ const READ = (idx) => `(()=>{
 
 const isCovered = (d, when) => {
   if (!d.under) return;
-  if (!d.under.same) fail('the ' + d.label + ' dot is covered by <' + d.under.tag.toLowerCase() + ' class="' + d.under.cls + '"> ' + when + ', so the pointer never reaches the dot');
+  if (!d.under.same) fail('the ' + d.label + ' dot is covered by ' + (d.under.html || ('<' + d.under.tag.toLowerCase() + '>')) + ' at ' + (d.under.rect || '?') + ' ' + when + ', so the pointer never reaches the dot');
 };
 const noGlyph = (d, when) => {
   if (d.kids !== 0) fail('the ' + d.label + ' dot holds ' + d.kids + ' element(s) ' + when + ' - the dot must carry no glyph');
