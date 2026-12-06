@@ -1,0 +1,219 @@
+name: PRISM desktop build and publish
+# PARAMETERISED: the payload tag is an input, and every hash this build trusts comes from
+# prism-payload-manifest.json inside that payload release at run time. No payload numbers live here.
+#
+# The shell (main.js, preload.js, package.json) is taken from this repo, so what is packaged is what is
+# reviewed and what tools/release/mainjs-guard.mjs checks. The web bytes come only from the payload, so a
+# desktop build can never carry a different web build than the payload it names.
+#
+# Two things this workflow refuses to do, because both have shipped a broken app before:
+#   - package a main.js without the updater (UPDATE_BASE + update:check + update:apply);
+#   - publish anything it did not read back out of the produced artifact.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: Payload release tag to build (for example prism-payload-v95)
+        required: true
+        type: string
+      tag:
+        description: Release tag to attach the installers to (for example prism-desktop-v1.0.62)
+        required: true
+        type: string
+      version:
+        description: Version the app must report (package.json version)
+        required: true
+        type: string
+      publish:
+        description: Attach the installers to the release. Leave false to build and keep them as artifacts only.
+        required: false
+        default: 'false'
+        type: string
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      web_sha: ${{ steps.payload.outputs.web_sha }}
+      build: ${{ steps.payload.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the payload the manifest names, and prove its bytes
+        id: payload
+        shell: bash
+        run: |
+          set -e
+          TAG="${{ inputs.payload_tag }}"
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
+          test "$(jq -r .payload_tag /tmp/manifest.json)" = "$TAG" || { echo "FAIL: the manifest does not belong to $TAG"; exit 1; }
+          NAME=$(jq -r '.assets.desktop.name // .assets.web.name // empty' /tmp/manifest.json)
+          SHA=$(jq -r '.assets.desktop.sha256 // .assets.web.sha256 // empty' /tmp/manifest.json)
+          test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no desktop payload"; cat /tmp/manifest.json; exit 1; }
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "$BASE/$NAME"
+          GOT=$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)
+          echo "payload $NAME sha256 $GOT"; test "$GOT" = "$SHA" || { echo "FAIL: payload bytes are not the ones the manifest names"; exit 1; }
+          rm -rf /tmp/pl && mkdir -p /tmp/pl && tar xzf /tmp/payload.tar.gz -C /tmp/pl
+          WEB=$(dirname "$(find /tmp/pl -path '*/index.html' -not -path '*/node_modules/*' | head -1)")
+          test -f "$WEB/sw.js" || { echo "FAIL: payload has no sw.js"; exit 1; }
+          for f in index.html app.js styles.css aethon-auth.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
+          BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' "$WEB/sw.js" | cut -d'"' -f2)
+          test -n "$BUILD" || { echo "FAIL: payload sw.js carries no cache version"; exit 1; }
+          grep -q "API = 'https://datumhq.pages.dev'" "$WEB/aethon-auth.js" || { echo "FAIL: payload auth client does not call the API host"; exit 1; }
+          echo "payload ok: $NAME, web build $BUILD, $(find "$WEB" -type f | wc -l) files"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "web_sha=$(find "$WEB" -type f -exec sha256sum {} + | sed "s#$WEB/##" | sort -k2 | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cp -a "$WEB" /tmp/payload-web
+
+      - name: Stage the app from repo shell plus payload web bytes, and check the updater
+        shell: bash
+        run: |
+          set -e
+          SRC=prism/desk-src
+          rm -rf "$SRC/app" && mkdir -p "$SRC/app" && cp -a /tmp/payload-web/. "$SRC/app/"
+          test -f "$SRC/app/index.html" || { echo "FAIL: staged app has no index.html"; exit 1; }
+          # The packaged shell is the repo file or the build stops here.
+          grep -q "UPDATE_BASE" "$SRC/main.js" || { echo "FAIL: repo main.js has no UPDATE_BASE, so the app could not update itself"; exit 1; }
+          grep -q "ipcMain.handle('update:check'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:check"; exit 1; }
+          grep -q "ipcMain.handle('update:apply'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:apply"; exit 1; }
+          node -e '
+            const p = JSON.parse(require("fs").readFileSync("prism/desk-src/package.json", "utf8"));
+            p.version = process.argv[1];
+            require("fs").writeFileSync("prism/desk-src/package.json", JSON.stringify(p, null, 2) + "\n");
+          ' "${{ inputs.version }}"
+          node -e '
+            const p = require("./prism/desk-src/package.json");
+            if (p.version !== process.argv[1]) { console.error("FAIL: version did not land in package.json"); process.exit(1); }
+            const files = p.build.files || [];
+            if (files.some((f) => f.startsWith("dist") || f.startsWith("node_modules"))) { console.error("FAIL: the packaging config would pack dist/ or node_modules"); process.exit(1); }
+            console.log("staged version " + p.version + ", packaging " + files.join(" "));
+          ' "${{ inputs.version }}"
+          echo "$(git -C . hash-object prism/desk-src/main.js)" > /tmp/mainjs.sha
+          cat /tmp/mainjs.sha
+
+      - name: Keep the staged tree for the platform jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-desk-staged
+          path: prism/desk-src
+          retention-days: 2
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux
+          - os: windows-latest
+            target: win
+          - os: macos-latest
+            target: mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-desk-staged
+          path: desk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the exact toolchain and pack
+        shell: bash
+        working-directory: desk
+        run: |
+          set -e
+          npm ci --no-audit --no-fund
+          case "${{ matrix.target }}" in
+            linux) npm run pack:linux -- --publish never ;;
+            win)   npm run pack:win -- --publish never ;;
+            mac)   npm run pack:mac -- --publish never ;;
+          esac
+          ls -l dist
+
+      - name: Read the produced artifact back
+        shell: bash
+        working-directory: desk
+        run: |
+          set -e
+          # Readback is from the artifact, not from the source tree: the question is what a person who
+          # installs this file gets, and the answer is inside the package.
+          mkdir -p /tmp/rb
+          case "${{ matrix.target }}" in
+            linux)
+              A=$(ls dist/*.AppImage | head -1)
+              chmod +x "$A"; ( cd /tmp/rb && "$GITHUB_WORKSPACE/desk/$A" --appimage-extract >/dev/null )
+              ASAR=$(find /tmp/rb -name app.asar | head -1)
+              ;;
+            win)
+              A=$(ls dist/*.exe | head -1)
+              npx --yes @electron/asar extract-file "dist/win-unpacked/resources/app.asar" app/index.html > /tmp/rb-index.html || true
+              ASAR="dist/win-unpacked/resources/app.asar"
+              ;;
+            mac)
+              A=$(ls dist/*.zip | head -1)
+              unzip -qo "$A" -d /tmp/rb
+              ASAR=$(find /tmp/rb -name app.asar | head -1)
+              ;;
+          esac
+          echo "artifact: $(basename "$A") $(stat -c%s "$A" 2>/dev/null || stat -f%z "$A") bytes"
+          test -n "$ASAR" || { echo "FAIL: no app.asar inside the produced artifact"; exit 1; }
+          npx --yes @electron/asar list "$ASAR" > /tmp/asar-list.txt
+          head -20 /tmp/asar-list.txt
+          grep -qE '^/app/index\.html$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no app/index.html"; exit 1; }
+          grep -qE '^/main\.js$' /tmp/asar-list.txt || { echo "FAIL: the packaged app carries no main.js"; exit 1; }
+          if grep -qE '^/node_modules' /tmp/asar-list.txt || grep -qE '^/dist/' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
+          rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
+          grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }
+          test "$(node -e 'console.log(require("/tmp/x/package.json").version)')" = "${{ inputs.version }}" || { echo "FAIL: the packaged app does not report ${{ inputs.version }}"; exit 1; }
+          # The web bytes inside the package must be the payload's, file for file.
+          ( cd /tmp/x/app && find . -type f -exec sha256sum {} + | sed 's#\./##' | sort -k2 | sha256sum | cut -d' ' -f1 ) > /tmp/pkg-web.sha
+          echo "packaged web sha ${{ needs.prepare.outputs.web_sha }} vs payload ${{ needs.prepare.outputs.web_sha }}"
+          test "$(cat /tmp/pkg-web.sha)" = "${{ needs.prepare.outputs.web_sha }}" || { echo "FAIL: the packaged web bytes are not the payload's web bytes"; exit 1; }
+          echo "readback ok: version ${{ inputs.version }}, updater present, web build ${{ needs.prepare.outputs.build }} inside the package"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp dist/*.AppImage dist/*.deb dist/*.exe dist/*.zip "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+          cp dist/*.tar.gz "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+          ( cd "$GITHUB_WORKSPACE/out" && sha256sum * > SHA256SUMS.txt; cat SHA256SUMS.txt )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-desktop-${{ inputs.version }}-${{ matrix.target }}
+          path: |
+            out/*
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ inputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PRISM-desktop-*
+          merge-multiple: true
+          path: out
+      - name: Attach, then read the published files back
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ls -l out
+          gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} \
+              --title "PRISM desktop ${{ inputs.version }}" \
+              --notes "PRISM ${{ inputs.version }} desktop, built from ${{ inputs.payload_tag }} (web build ${{ needs.prepare.outputs.build }})."
+          gh release upload "${{ inputs.tag }}" out/* --repo ${{ github.repository }} --clobber
+          rm -rf /tmp/back && mkdir -p /tmp/back
+          gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --dir /tmp/back --clobber
+          cd /tmp/back && sha256sum -c SHA256SUMS.txt
+          echo "published and read back: $(ls /tmp/back | tr '\n' ' ')"
