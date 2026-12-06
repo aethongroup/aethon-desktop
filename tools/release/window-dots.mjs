@@ -232,19 +232,27 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     if (MAIN && MAIN.area <= rest[0].vw * rest[0].vh) MAIN = null;
     if (MAIN) ok('the window the dots control is a separate page (' + MAIN.area + ' px2), so its geometry is what the clicks are read from');
   } catch (e) {}
+  /* Read the real window of whichever target the clicks are measured on. A page's
+     document.visibilityState is not a window state: it can never report "maximized", so a maximize
+     check that fell back to it was blind whenever the window already filled the screen - which is
+     exactly the Sentrix case, where a working dot read as a dead one. Ask the browser for the window
+     that holds the target, and fall back to the page's own geometry only when it will not answer. */
   const bounds = async () => {
-    if (MAIN) {
-      const g = await MAIN.c.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
-      if (g) { const j = JSON.parse(g); return { kind: 'main', state: j.vis, w: j.w, h: j.h, x: j.x, y: j.y }; }
+    const targetId = MAIN ? MAIN.id : page.id;
+    const conn = MAIN ? MAIN.c : C;
+    for (const params of [{ targetId }, {}]) {
+      try {
+        const w = await conn.sendT('Browser.getWindowForTarget', params, 6000);
+        if (w && w.result && w.result.windowId) {
+          const b = await conn.sendT('Browser.getWindowBounds', { windowId: w.result.windowId }, 6000);
+          if (b && b.result && b.result.bounds) {
+            const bd = b.result.bounds;
+            return { kind: 'browser', state: bd.windowState, w: bd.width, h: bd.height, x: bd.left, y: bd.top };
+          }
+        }
+      } catch (e) {}
     }
-    try {
-      const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
-      if (w && w.result && w.result.windowId) {
-        const b = await C.sendT('Browser.getWindowBounds', { windowId: w.result.windowId }, 6000);
-        if (b && b.result && b.result.bounds) return { kind: 'browser', state: b.result.bounds.windowState, w: b.result.bounds.width, h: b.result.bounds.height };
-      }
-    } catch (e) {}
-    const g = await C.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
+    const g = await conn.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
     if (!g) return null;
     const j = JSON.parse(g);
     return { kind: 'renderer', state: j.vis, w: j.w, h: j.h, x: j.x, y: j.y };
@@ -265,9 +273,9 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   else {
     await click(dMax); await sleep(1500);
     const b1 = await bounds();
-    const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized');
+    const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized' || b1.state === 'fullscreen');
     if (grew) ok('click Maximize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + b1.w + 'x' + b1.h + ' ' + b1.state);
-    else fail('click Maximize not verified (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading'));
+    else fail('click Maximize not verified (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading') + ')');
     await C.shot('click-maximize');
     await click(dMax); await sleep(1200);   /* back to the size it started at */
   }
@@ -291,11 +299,16 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   }
 
   const dClose = rest[0];
-  await click(dClose); await sleep(1500);
-  const remaining = await pages();
   const controlledId = MAIN ? MAIN.id : page.id;
-  const closed = !remaining.some(p => p.id === controlledId);
+  /* The window was answering a moment ago, so if the debugging port refuses a connection now, the
+     app is gone: that is Close working, not a failed check. Anything else - a live port that still
+     lists the controlled target - is a real failure. */
+  await click(dClose); await sleep(1500);
+  let remaining = null, portGone = false;
+  try { remaining = await pages(); } catch (e) { portGone = true; }
+  const closed = portGone || !(remaining || []).some(p => p.id === controlledId);
   if (!closed) fail('Close not verified: controlled page target is still present');
+  else if (portGone) ok('click Close works: the window and its debugging port both went away');
   else ok('click Close works: controlled page target disappeared');
 
   console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
