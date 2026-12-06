@@ -187,6 +187,21 @@ grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
 echo "PASS: the app loaded the store site"
 
+# The app's own first-run dialog stays over the page until it is answered, and
+# the system permission dialogs sit on top of it. BACK pressed with that dialog
+# up dismisses the dialog and never reaches the WebView, which then reads as
+# "the back button did not walk the page history" when nothing is wrong with
+# the page. Wait for the dialog to go, and dismiss it if it is still there.
+for i in $(seq 1 8); do
+  adb shell rm -f /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/almahdy-firstrun.xml > /tmp/almahdy-firstrun.xml 2>/dev/null || true
+  grep -q 'أذونات التطبيق' /tmp/almahdy-firstrun.xml 2>/dev/null || break
+  echo "the app's own permission dialog is still up (wait $i); dismissing it"
+  python3 almahdy-android-src/gate/tap.py 'لاحقاً' || true
+  sleep 3
+done
+
 # The back button: the page already holds one more history entry than the
 # store's first page, so pressing the system back button must walk it back and
 # leave the app in front, not close it.
@@ -212,6 +227,14 @@ adb shell screencap -p /sdcard/almahdy-back-after.png || true
 adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
+if ! grep -q "back=walking history" /tmp/almahdy-back-log2.txt; then
+  # Say what the press actually hit, so the next failure is not a guess.
+  adb shell rm -f /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/almahdy-backfail.xml > /tmp/almahdy-backfail.xml 2>/dev/null || true
+  echo "what the back press landed on:"
+  grep -o 'text="[^"]*"' /tmp/almahdy-backfail.xml 2>/dev/null | sort -u | head -20 || true
+fi
 grep -q "back=walking history" /tmp/almahdy-back-log2.txt \
   || fail "the back button did not walk the page history"
 grep -q "history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
