@@ -74,7 +74,7 @@ jobs:
           # The payload's file list with hashes, in the exact shape the readback will produce for the
           # packaged copy: same find, same exclusions, same sort. Comparing a per-file list also names
           # the file that differs instead of only saying the trees disagree.
-          ( cd /tmp/payload-web && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | sort -k2 ) > "$GITHUB_WORKSPACE/web-files.txt"
+          ( cd /tmp/payload-web && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > "$GITHUB_WORKSPACE/web-files.txt"
           echo "payload web files: $(wc -l < "$GITHUB_WORKSPACE/web-files.txt")"; head -2 "$GITHUB_WORKSPACE/web-files.txt"
 
       - name: Stage the app from repo shell plus payload web bytes, and check the updater
@@ -196,7 +196,7 @@ jobs:
           # The web bytes inside the package must be the payload's, file for file.
           # macOS leaves .DS_Store in the bundle and Windows can leave Thumbs.db; neither is web
           # content, and counting them would fail a package that is otherwise identical to the payload.
-          ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | sort -k2 ) > /tmp/pkg-web.txt
+          ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > /tmp/pkg-web.txt
           echo "packaged web files: $(wc -l < /tmp/pkg-web.txt), payload: $(wc -l < /tmp/wf/web-files.txt)"
           if ! diff -u /tmp/wf/web-files.txt /tmp/pkg-web.txt > /tmp/web-diff.txt; then
             head -30 /tmp/web-diff.txt
