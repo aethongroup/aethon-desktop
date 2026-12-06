@@ -1,0 +1,198 @@
+name: PRISM desktop macos build and publish
+
+# PARAMETERISED, like lucid-build-mac.yml: this file carries no payload numbers.
+# payload_tag / tag / version are inputs and every hash it checks comes from
+# prism-payload-manifest.json inside the payload release at run time. It publishes only
+# the files this run built, then downloads them back from the release and proves the
+# published dmg still carries the payload.
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: payload release tag holding the source tarball and prism-payload-manifest.json
+        required: true
+      tag:
+        description: release tag to publish to
+        required: true
+      version:
+        description: version the app reports
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PAYLOAD_TAG: ${{ inputs.payload_tag }}
+      REL_TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch the payload and prove it against its manifest
+        run: |
+          set -euo pipefail
+          mkdir -p dl work
+          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-desktop-*-source.tar.gz' --dir dl
+          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-payload-manifest.json' --dir dl
+          ls -l dl
+          python3 - <<'PY'
+          import hashlib, json, os, sys, tarfile
+          man = json.load(open('dl/prism-payload-manifest.json'))
+          tb = os.path.join('dl', man['tarball'])
+          if not os.path.isfile(tb):
+              sys.exit('the payload release does not hold the tarball its manifest names: ' + man['tarball'])
+          got = hashlib.sha256(open(tb, 'rb').read()).hexdigest()
+          if got != man['tarball_sha256']:
+              sys.exit('payload tarball sha256 ' + got + ' is not the manifest sha256 ' + man['tarball_sha256'])
+          if man['version'] != os.environ['VERSION']:
+              sys.exit('manifest version ' + man['version'] + ' is not the version this run was asked to build (' + os.environ['VERSION'] + ')')
+          tf = tarfile.open(tb)
+          seen = {}
+          for m in tf.getmembers():
+              n = m.name[2:] if m.name.startswith('./') else m.name
+              if n in man['files_md5'] and m.isfile():
+                  seen[n] = hashlib.md5(tf.extractfile(m).read()).hexdigest()
+          bad = [k for k in man['files_md5'] if seen.get(k) != man['files_md5'][k]]
+          if bad:
+              sys.exit('payload does not match the manifest: ' + ', '.join(bad))
+          print('payload verified against the manifest: ' + str(len(seen)) + ' files, sha256 ' + got)
+          PY
+
+      - name: Build the dmg for x64 and arm64
+        run: |
+          set -euo pipefail
+          tar xzf dl/prism-desktop-*-source.tar.gz -C work
+          cd work
+          npm install --no-audit --no-fund --loglevel=error
+          npm pkg set version="$VERSION"
+          CSC_IDENTITY_AUTO_DISCOVERY=false npx --no-install electron-builder --mac dmg --x64 --arm64 --publish never
+          ls -l dist
+          ( cd dist && shasum -a 256 *.dmg ) | tee "$GITHUB_WORKSPACE/PRISM-macOS.sha256"
+
+      - name: Launch the built app and probe the window
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          cat > probe.mjs <<'JS'
+          // probe.mjs - reads the live Electron window over CDP and fails loudly when the mac title bar
+          // or the updater bridge is not what this payload ships. No screenshots: it asks the page.
+          const PORT = process.env.CDP_PORT || '9333';
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          let page = null;
+          for (let i = 0; i < 60; i++) {
+            try {
+              const r = await fetch('http://127.0.0.1:' + PORT + '/json');
+              const t = await r.json();
+              page = t.find((x) => x.type === 'page' && String(x.url).includes('app/index.html'));
+              if (page) break;
+            } catch (e) {}
+            await sleep(2000);
+          }
+          if (!page) { console.error('PROBE FAIL: the app never exposed a page target'); process.exit(1); }
+          console.log('page:', page.url);
+          const ws = new WebSocket(page.webSocketDebuggerUrl);
+          await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('cdp socket failed')); });
+          let seq = 0; const pend = new Map();
+          ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+          function send(method, params) { const i = ++seq; ws.send(JSON.stringify({ id: i, method, params })); return new Promise((r) => pend.set(i, r)); }
+          async function ev(expr) {
+            const m = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+            const r = m.result || {};
+            if (r.exceptionDetails) return { __err: String((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text) };
+            return r.result ? r.result.value : undefined;
+          }
+          const report = await ev(`(() => {
+            const out = { title: document.title, lang: document.documentElement.lang, nodes: document.querySelectorAll('*').length };
+            out.updater = { obj: typeof window.aethonUpdater, check: typeof (window.aethonUpdater||{}).check, apply: typeof (window.aethonUpdater||{}).apply, progress: typeof (window.aethonUpdater||{}).onProgress };
+            const bar = document.getElementById('pTb');
+            if (!bar) { out.bar = null; return out; }
+            const bs = getComputedStyle(bar); const br = bar.getBoundingClientRect();
+            out.bar = { h: Math.round(br.height), top: Math.round(br.top), dir: bs.direction, region: bs.getPropertyValue('-webkit-app-region') || bs.getPropertyValue('app-region') };
+            out.dots = Array.from(bar.querySelectorAll('button')).map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, cls: b.className, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(b).backgroundColor, label: b.getAttribute('aria-label') }; });
+            out.fail = (window.__I18NFAIL && window.__I18NFAIL.length) || 0;
+            return out;
+          })()`);
+          console.log(JSON.stringify(report, null, 2));
+          if (report && report.__err) { console.error('PROBE FAIL: evaluate threw: ' + report.__err); process.exit(1); }
+          const bad = [];
+          if (!report.title) bad.push('empty document title');
+          if (!report.nodes || report.nodes < 50) bad.push('page painted almost nothing (' + report.nodes + ' nodes)');
+          if (!report.updater || report.updater.obj !== 'object' || report.updater.check !== 'function' || report.updater.apply !== 'function') bad.push('window.aethonUpdater bridge missing');
+          if (!report.bar) bad.push('#pTb title bar missing');
+          else {
+            if (report.bar.h < 20 || report.bar.h > 34) bad.push('title bar height ' + report.bar.h);
+            if (report.bar.dir !== 'ltr') bad.push('title bar direction ' + report.bar.dir);
+            const ids = (report.dots || []).map((d) => d.id).join(',');
+            if (ids !== 'pbc,pbm,pbx') bad.push('traffic lights are "' + ids + '" not pbc,pbm,pbx');
+            const xs = (report.dots || []).map((d) => d.x);
+            if (!(xs.length === 3 && xs[0] < xs[1] && xs[1] < xs[2])) bad.push('traffic lights are not in left-to-right order: ' + xs.join(','));
+            for (const d of report.dots || []) { if (d.w < 9 || d.w > 13) bad.push('dot ' + d.id + ' is ' + d.w + 'px wide'); }
+          }
+          if (bad.length) { console.error('PROBE FAIL: ' + bad.join('; ')); process.exit(1); }
+          console.log('PROBE OK: bar, three dots left to right, updater bridge, page painted');
+          ws.close();
+          JS
+          APP=$(ls -d work/dist/mac/*.app | head -1)
+          echo "launching $APP"
+          "$APP/Contents/MacOS/$(basename "$APP" .app)" --remote-debugging-port=9333 --no-sandbox --disable-gpu > app.log 2>&1 &
+          echo $! > app.pid
+          node probe.mjs
+          echo "--- app.log tail"; tail -30 app.log
+
+      - name: Publish only what this run produced
+        run: |
+          set -euo pipefail
+          if ! gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "PRISM $VERSION (macOS)" \
+              --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch."
+          fi
+          gh release upload "$REL_TAG" work/dist/*.dmg PRISM-macOS.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\\(.name) \\(.size)"'
+
+      - name: Download the published dmg and prove it still carries the payload
+        run: |
+          set -euo pipefail
+          mkdir -p rb && cd rb
+          gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir .
+          gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'PRISM-macOS.sha256' --dir .
+          shasum -a 256 -c PRISM-macOS.sha256
+          hdiutil attach PRISM-macOS-arm64.dmg -nobrowse -readonly -mountpoint mnt
+          APP=$(ls -d mnt/*.app | head -1)
+          npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          man = json.load(open(os.path.join(os.environ['GITHUB_WORKSPACE'], 'dl', 'prism-payload-manifest.json')))
+          pairs = {'main.js': 'ext/main.js', 'preload.js': 'ext/preload.js', 'app/ota.js': 'ext/app/ota.js', 'app/index.html': 'ext/app/index.html', 'app/sw.js': 'ext/app/sw.js'}
+          bad = []
+          for name, path in pairs.items():
+              if not os.path.isfile(path):
+                  bad.append(name + ' missing from the asar')
+                  continue
+              got = hashlib.md5(open(path, 'rb').read()).hexdigest()
+              print('%-16s %s' % (name, got))
+              if got != man['files_md5'][name]:
+                  bad.append(name + ' differs from the payload')
+          pkg = json.load(open('ext/package.json'))
+          print('version in the published dmg:', pkg.get('version'))
+          if pkg.get('version') != os.environ['VERSION']:
+              bad.append('package.json version')
+          if bad:
+              sys.exit('the published dmg does not carry the payload: ' + ', '.join(bad))
+          print('READ BACK OK: the published dmg carries the payload and reports version ' + os.environ['VERSION'])
+          PY
+          hdiutil detach mnt
