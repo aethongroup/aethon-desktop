@@ -21,6 +21,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,10 @@ import java.util.List;
  * the page's request is what triggers the Android dialog, at the moment the
  * page asks, and the page is granted only once that permission is really held.
  * Nothing is sent to Settings.
+ *
+ * Cold start: the window is put up and painted before the WebView is built, so
+ * the app answers the launcher immediately and never shows an unresponsive
+ * window while the store's own page is still coming up.
  */
 public class MainActivity extends Activity {
 
@@ -46,10 +51,12 @@ public class MainActivity extends Activity {
     private static final int REQ_PAGE_PERMISSIONS = 4001;
     private static final int REQ_FILE_CHOOSER = 4002;
 
+    private FrameLayout root;
     private WebView web;
     private PermissionRequest pendingPageRequest;
     private ValueCallback<Uri[]> pendingFileCallback;
     private String[] pendingAndroidPermissions = new String[0];
+    private boolean backProbePushed;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -59,11 +66,27 @@ public class MainActivity extends Activity {
         }
     }
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0f3b8c"));
+        setContentView(root);
+        goFullScreen();
+
+        // First frame first. Building a WebView on the launch path is what makes
+        // a cold start feel stuck; the window is already up and painted here.
+        root.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                createWeb();
+            }
+        }, 32);
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void createWeb() {
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0f3b8c"));
 
@@ -89,14 +112,28 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
                 runGateProbe();
+                runBackProbe(url);
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                Log.i(TAG, "history=" + url + " canBack=" + view.canGoBack());
             }
         });
 
-        setContentView(web);
+        root.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         web.loadUrl(SITE);
 
-        goFullScreen();
-        Updater.checkQuietly(this);
+        // The release check is a network call; it waits until the store is on
+        // screen instead of competing with the first paint.
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                Updater.checkQuietly(MainActivity.this);
+            }
+        }, 4000);
     }
 
     private class Chrome extends WebChromeClient {
@@ -109,41 +146,44 @@ public class MainActivity extends Activity {
          */
         @Override
         public void onPermissionRequest(final PermissionRequest request) {
-            runOnUiThread(() -> {
-                List<String> needed = new ArrayList<>();
-                List<String> grantable = new ArrayList<>();
-                for (String res : request.getResources()) {
-                    String perm = null;
-                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                        perm = Manifest.permission.RECORD_AUDIO;
-                    } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
-                        perm = Manifest.permission.CAMERA;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    List<String> needed = new ArrayList<>();
+                    List<String> grantable = new ArrayList<>();
+                    for (String res : request.getResources()) {
+                        String perm = null;
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                            perm = Manifest.permission.RECORD_AUDIO;
+                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                            perm = Manifest.permission.CAMERA;
+                        }
+                        if (perm == null) {
+                            continue;
+                        }
+                        grantable.add(res);
+                        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                            needed.add(perm);
+                        }
                     }
-                    if (perm == null) {
-                        continue;
+                    if (grantable.isEmpty()) {
+                        Log.i(TAG, "page permission request not supported, denying");
+                        request.deny();
+                        return;
                     }
-                    grantable.add(res);
-                    if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
-                        needed.add(perm);
+                    if (needed.isEmpty()) {
+                        Log.i(TAG, "page permission granted: " + grantable);
+                        request.grant(grantable.toArray(new String[0]));
+                        return;
                     }
+                    Log.i(TAG, "page permission needs the Android dialog: " + needed);
+                    if (pendingPageRequest != null) {
+                        pendingPageRequest.deny();
+                    }
+                    pendingPageRequest = request;
+                    pendingAndroidPermissions = needed.toArray(new String[0]);
+                    requestPermissions(pendingAndroidPermissions, REQ_PAGE_PERMISSIONS);
                 }
-                if (grantable.isEmpty()) {
-                    Log.i(TAG, "page permission request not supported, denying");
-                    request.deny();
-                    return;
-                }
-                if (needed.isEmpty()) {
-                    Log.i(TAG, "page permission granted: " + grantable);
-                    request.grant(grantable.toArray(new String[0]));
-                    return;
-                }
-                Log.i(TAG, "page permission needs the Android dialog: " + needed);
-                if (pendingPageRequest != null) {
-                    pendingPageRequest.deny();
-                }
-                pendingPageRequest = request;
-                pendingAndroidPermissions = needed.toArray(new String[0]);
-                requestPermissions(pendingAndroidPermissions, REQ_PAGE_PERMISSIONS);
             });
         }
 
@@ -158,7 +198,8 @@ public class MainActivity extends Activity {
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
                 pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 String[] accept = params.getAcceptTypes();
                 if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].isEmpty()) {
                     pick.putExtra(Intent.EXTRA_MIME_TYPES, accept);
@@ -278,7 +319,36 @@ public class MainActivity extends Activity {
               + "  AlmahdyProbe.report('mic=granted audio=' + (a ? a.readyState : 'none')"
               + "    + ' video=' + (v ? v.readyState : 'none') + ' bytes=' + bytes);"
               + "} catch (e) { AlmahdyProbe.report('mic=denied ' + e.name + ' ' + e.message); } })();";
-        web.postDelayed(() -> web.evaluateJavascript(script, null), 1500);
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                web.evaluateJavascript(script, null);
+            }
+        }, 1500);
+    }
+
+    /**
+     * The back-button proof: with --ez almahdy_back_probe true the page is given
+     * one more history entry, the gate presses the system back button, and the
+     * log shows the app walking that entry back instead of closing.
+     */
+    private void runBackProbe(String url) {
+        Intent intent = getIntent();
+        if (intent == null || !intent.getBooleanExtra("almahdy_back_probe", false)) {
+            return;
+        }
+        if (backProbePushed) {
+            return;
+        }
+        backProbePushed = true;
+        Log.i(TAG, "backprobe=start url=" + url);
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                web.evaluateJavascript("history.pushState({}, '', '?gate=back')", null);
+                Log.i(TAG, "backprobe=pushed url=" + web.getUrl() + " canBack=" + web.canGoBack());
+            }
+        }, 1000);
     }
 
     private void goFullScreen() {
@@ -309,8 +379,10 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) {
+            Log.i(TAG, "back=walking history, url before=" + web.getUrl());
             web.goBack();
         } else {
+            Log.i(TAG, "back=no history, leaving the app");
             super.onBackPressed();
         }
     }
@@ -318,6 +390,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        Updater.checkQuietly(this);
+        if (web != null) {
+            Updater.checkQuietly(this);
+        }
     }
 }

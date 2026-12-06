@@ -5,14 +5,32 @@ set -euo pipefail
 mkdir -p ev
 
 APK=$(ls Almahdy-Android-*.apk | head -1)
+echo "fresh install: removing any copy first"
+adb uninstall com.aethon.almahdy >/dev/null 2>&1 || true
 echo "installing $APK"
-adb install -r "$APK"
+adb install "$APK"
 
 adb shell am start -W -n com.aethon.almahdy/.MainActivity | tail -5
 sleep 20
 
 adb shell screencap -p /sdcard/almahdy-1.png || true
 adb pull /sdcard/almahdy-1.png ev/almahdy-1-launch.png || true
+
+echo "--- is the app responsive at launch"
+adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || true
+grep -i "am_anr" /tmp/almahdy-events.txt | tail -5 || true
+if grep -qi "am_anr.*com.aethon.almahdy" /tmp/almahdy-events.txt; then
+  echo "FAIL: the app raised an ANR on cold start"
+  exit 1
+fi
+adb shell uiautomator dump /sdcard/launch.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/launch.xml > /tmp/almahdy-launch-window.xml 2>/dev/null || true
+if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
+  echo "FAIL: an ANR dialog is on screen at launch"
+  grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
+  exit 1
+fi
+echo "PASS: no ANR on cold start, no ANR dialog on screen"
 
 echo "--- app log"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-logcat.txt 2>/dev/null || true
@@ -65,6 +83,35 @@ else
   exit 1
 fi
 
+# The back button: the page gets one more history entry, the gate presses the
+# system back button, and the app must walk that entry back instead of closing.
+echo "--- back button proof"
+adb shell am force-stop com.aethon.almahdy >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n com.aethon.almahdy/.MainActivity --ez almahdy_back_probe true > /tmp/almahdy-back-start.txt 2>&1 || true
+sleep 12
+adb shell screencap -p /sdcard/almahdy-back-before.png || true
+adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
+adb shell input keyevent KEYCODE_BACK
+sleep 6
+adb shell screencap -p /sdcard/almahdy-back-after.png || true
+adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
+grep -E 'backprobe=|back=|history=' /tmp/almahdy-back-log.txt | tail -20 || true
+if grep -q 'backprobe=pushed' /tmp/almahdy-back-log.txt && grep -q 'back=walking history' /tmp/almahdy-back-log.txt; then
+  echo "PASS: the back button walked the page history"
+else
+  echo "FAIL: the back button did not walk the page history"
+  exit 1
+fi
+adb shell dumpsys window > /tmp/almahdy-back-window.txt 2>/dev/null || true
+if grep -q 'com.aethon.almahdy/com.aethon.almahdy.MainActivity' /tmp/almahdy-back-window.txt; then
+  echo "PASS: the app is still in front after back"
+else
+  echo "FAIL: back left the app"
+  exit 1
+fi
+
 # What the page itself offers, so the next step can press its own microphone
 # button rather than only the probe.
 adb shell uiautomator dump /sdcard/page.xml >/dev/null 2>&1 || true
@@ -79,3 +126,12 @@ adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 5
 adb shell screencap -p /sdcard/almahdy-home.png || true
 adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
+
+echo "--- anr sweep for the whole session"
+adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || true
+grep -i "am_anr" /tmp/almahdy-events-all.txt | tail -5 || true
+if grep -qi "am_anr.*com.aethon.almahdy" /tmp/almahdy-events-all.txt; then
+  echo "FAIL: the app raised an ANR during the session"
+  exit 1
+fi
+echo "PASS: no ANR for com.aethon.almahdy during the whole session"
