@@ -571,12 +571,22 @@ jobs:
         with:
           name: linux-${{ matrix.p }}
           path: lin
-      - name: Verify the packaged packs against the pack manifest
+      - name: Verify the packaged packs inside the Linux artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          rm -rf /tmp/pkv && mkdir -p /tmp/pkv
-          npx --yes @electron/asar extract work/dist/linux-unpacked/resources/app.asar /tmp/pkv >/dev/null
-          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir /tmp/pkv/app/i18n
+          # This job has the published artifacts, not a build tree, and FORGE packages with asar
+          # off. Take the packs from the AppImage that is about to ship.
+          gh release download packs-forge-1.0.15 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pk --clobber
+          APPDIR=$(ls lin/*.AppImage | head -1)
+          test -n "$APPDIR" || { echo "FAIL: no AppImage in this job's artifacts"; exit 1; }
+          chmod +x "$APPDIR"
+          rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && "$OLDPWD/$APPDIR" --appimage-extract >/dev/null 2>&1)
+          PACKDIR=$(find /tmp/sq -type d -name i18n -path '*/app/*' | head -1)
+          test -n "$PACKDIR" || { echo "FAIL: no app/i18n inside $APPDIR"; find /tmp/sq -maxdepth 3 -type d | head -20; exit 1; }
+          echo "packaged packs read from: $PACKDIR"
+          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir "$PACKDIR"
           echo "packaged packs match packs-forge-1.0.15, locale by locale"
       - name: Publish release
         env:
@@ -590,13 +600,17 @@ jobs:
           cp lin/*.AppImage ./
           cp lin/*.deb ./
           for f in ${{ matrix.p }}-Setup.exe *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; cat "$f.sha256"; done
-          gh release create ${{ matrix.tag }} ${{ matrix.p }}-Setup.exe *.AppImage *.deb *.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "FORGE desktop app v${{ matrix.ver }}. A real app: the interface ships inside the app and opens with no connection, and your chats and settings stay on your computer. Messages written offline are sent when you are back online. Replies from the model need internet. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier FORGE desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."
+          gh release create ${{ matrix.tag }} --draft ${{ matrix.p }}-Setup.exe *.AppImage *.deb *.sha256 --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "FORGE desktop app v${{ matrix.ver }}. A real app: the interface ships inside the app and opens with no connection, and your chats and settings stay on your computer. Messages written offline are sent when you are back online. Replies from the model need internet. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier FORGE desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."
           gh release view ${{ matrix.tag }} --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0
           while read -r f; do
             case "$f" in *.sha256) continue;; esac
-            grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was published without a checksum, so its download route serves null"; miss=1; }
+            grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was uploaded without a checksum, so its download route would serve null"; miss=1; }
           done < assets.txt
+          if [ "$miss" -ne 0 ]; then echo "FAIL: deleting the draft so an incomplete release is never servable"; gh release delete ${{ matrix.tag }} --repo ${{ github.repository }} --yes; exit 1; fi
+          # Publishing is the last action, and it is the only one the route can see.
+          gh release edit ${{ matrix.tag }} --repo ${{ github.repository }} --draft=false
+          echo "${{ matrix.tag }} published"
           [ "$miss" = 0 ] || exit 1
           echo "every published artifact carries its own checksum"
