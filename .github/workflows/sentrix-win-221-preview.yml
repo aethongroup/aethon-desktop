@@ -1,0 +1,75 @@
+name: DATUM Setup Styled release Sentrix Windows 2.2.1 PREVIEW no publish
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently
+  # drop a queued release when a second push lands. A per-run group means nothing cancels and
+  # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: Sentrix
+            ver: 2.2.1
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-desk-221
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real installer (payload)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work
+          cp -r sentrix-desk-src/. work/
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/826902814" -o kit.tgz
+          tar -xzf kit.tgz
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          ls -l res/app.ico
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"${{ matrix.p }}","tagline":"by DATUM","publisher":"DATUM","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
+          ls -l ../${{ matrix.p }}-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentrix-win-221-preview
+          path: Sentrix-Setup.exe
+          compression-level: 0
