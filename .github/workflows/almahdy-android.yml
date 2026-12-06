@@ -133,13 +133,15 @@ jobs:
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -6
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          head -6 /tmp/badging.txt
           grep -q "package: name='com.aethon.almahdy'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "application-label:'المهدي'" /tmp/badging.txt || { echo "FAIL: the label is not the Arabic المهدي"; exit 1; }
           grep -q "application-label-ar:'المهدي'" /tmp/badging.txt || { echo "FAIL: the Arabic label is not set"; exit 1; }
-          unzip -l "$APK" | grep "res/mipmap" | head -12
+          unzip -l "$APK" | grep "res/mipmap" > /tmp/mipmaps.txt || true
+          head -12 /tmp/mipmaps.txt
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256

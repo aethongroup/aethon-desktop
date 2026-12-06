@@ -138,7 +138,8 @@ jobs:
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk | head -1)
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt | head -4
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          head -4 /tmp/badging.txt
           grep -q "package: name='com.aethon.orion'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.orion"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }

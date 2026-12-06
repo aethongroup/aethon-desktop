@@ -15,16 +15,18 @@ adb shell screencap -p /sdcard/almahdy-1.png || true
 adb pull /sdcard/almahdy-1.png ev/almahdy-1-launch.png || true
 
 echo "--- app log"
-adb logcat -d -s ALMAHDY:I | tail -20
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-logcat.txt 2>/dev/null || true
+tail -20 /tmp/almahdy-logcat.txt
 
-if adb logcat -d -s ALMAHDY:I | grep -q 'loaded=https://almahdy-store.pages.dev'; then
+if grep -q 'loaded=https://almahdy-store.pages.dev' /tmp/almahdy-logcat.txt; then
   echo "PASS: the app loaded the store site"
 else
   echo "FAIL: the app never reported loading the store site"
   exit 1
 fi
 
-if adb shell dumpsys window | grep -q 'com.aethon.almahdy/com.aethon.almahdy.MainActivity'; then
+adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
+if grep -q 'com.aethon.almahdy/com.aethon.almahdy.MainActivity' /tmp/almahdy-window.txt; then
   echo "PASS: the app is the window in front"
 else
   echo "FAIL: the app is not in front"
