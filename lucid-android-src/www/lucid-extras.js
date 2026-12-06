@@ -155,7 +155,13 @@
   });
 })();
 
-/* ---- Download button (web only): links to /dl/<os>, which the site Worker resolves to the latest release ---- */
+/* ---- Download button (web only): links to /dl/<os>, which the site Worker resolves to the latest release.
+   On a Mac the build differs by chip: arm64 and Intel dmgs are separate files and an arm64 dmg does not
+   run on an Intel Mac. The button picks by the browser's own architecture report and says on its face
+   which build it picked, so the choice is never a silent guess; the two links under it are the manual
+   switch for any browser that cannot tell (Safari has no userAgentData, and most Mac users are on it).
+   When the architecture genuinely cannot be determined the button stays on /dl/mac, the arm64 build,
+   and the label makes no claim about which chip. ---- */
 (function () {
   if (window.LucidNative && window.LucidNative.isNative) return;
   var ua = navigator.userAgent || '', plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
@@ -167,9 +173,29 @@
   else if (/Linux|X11|CrOS/i.test(plat + ua)) os = 'linux';
   var NAMES = { android: 'Android', windows: 'Windows', linux: 'Linux', mac: 'macOS', ios: '' };
   var OS_AR = { android: 'أندرويد', windows: 'ويندوز', linux: 'لينكس', mac: 'ماك', ios: '' };
-  function paintOs() {
+  /* Chip names stay as they are in every language, the way the sheet below already shows them. */
+  var CHIP = { arm64: 'Apple silicon', x86: 'Intel' };
+  var arch = null;   // null means this browser did not say, not that the Mac is unknown
+  function macHref() { return arch === 'x86' ? '/dl/mac-intel' : '/dl/mac'; }
+  function label() {
     var isAr = document.documentElement.lang === 'ar';
-    document.querySelectorAll('[data-dl] .dl-os').forEach(function (o) { o.textContent = isAr ? (OS_AR[os] || '') : (NAMES[os] || ''); });
+    var base = isAr ? (OS_AR[os] || '') : (NAMES[os] || '');
+    if (os === 'mac' && arch && CHIP[arch]) base += ' · ' + CHIP[arch];
+    return base;
+  }
+  function paint() {
+    var href = os === 'mac' ? macHref() : '/dl/' + os;
+    document.querySelectorAll('[data-dl]').forEach(function (b) {
+      if (os && os !== 'ios') b.href = href;
+      var o = b.querySelector('.dl-os'); if (o) o.textContent = label();
+    });
+    document.querySelectorAll('[data-dl-arch]').forEach(function (row) {
+      row.hidden = os !== 'mac';
+      row.querySelectorAll('a[data-arch]').forEach(function (a) {
+        if (a.getAttribute('data-arch') === arch) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+    });
   }
   var ALL = [['Android', 'android'], ['Windows', 'windows'], ['macOS (Apple silicon)', 'mac'], ['macOS (Intel)', 'mac-intel'], ['Linux AppImage', 'linux'], ['Linux .deb', 'linux-deb']];
   var ALL_AR = { 'Android': 'أندرويد', 'Windows': 'ويندوز', 'macOS (Apple silicon)': 'ماك (Apple silicon)', 'macOS (Intel)': 'ماك (Intel)', 'Linux AppImage': 'لينكس AppImage', 'Linux .deb': 'لينكس deb' };
@@ -188,17 +214,19 @@
     sheet.hidden = false;
   }
   function init() {
-    var arm = null;
-    try { new MutationObserver(paintOs).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
+    try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
     document.querySelectorAll('[data-dl]').forEach(function (b) {
       b.hidden = false;
-      paintOs();
       if (os === 'ios' || !os) { b.href = '#'; b.addEventListener('click', openSheet); }
-      else b.href = '/dl/' + os;
     });
+    paint();
     if (os === 'mac' && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
       navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (v) {
-        if (v && v.architecture === 'x86') document.querySelectorAll('[data-dl]').forEach(function (b) { b.href = '/dl/mac-intel'; });
+        /* Chrome reports 'arm' for Apple silicon, not 'arm64', and 'x86' for Intel. Anything else is
+           left as unknown rather than assumed, so the label never claims a chip it was not told. */
+        var a = v && v.architecture ? String(v.architecture).toLowerCase() : '';
+        if (/x86|intel/.test(a)) { arch = 'x86'; paint(); }
+        else if (/arm/.test(a)) { arch = 'arm64'; paint(); }
       }).catch(function () {});
     }
   }

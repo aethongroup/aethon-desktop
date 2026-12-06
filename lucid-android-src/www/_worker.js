@@ -414,7 +414,10 @@ async function relList() {
   return hit ? hit.json() : null;
 }
 /* One release table only: downloads are resolved by datum-dl, never here. */
-const DL_OS = new Set(['android', 'linux', 'windows', 'mac']);
+/* Every id the page can ask for has to be here. 'mac-intel' and 'linux-deb' were in the page's
+   own list and in datum-dl, but not in this one, so both answered 404 'unknown platform': an Intel
+   Mac user who was correctly routed to the Intel dmg got nothing at all. */
+const DL_OS = new Set(['android', 'linux', 'linux-deb', 'windows', 'mac', 'mac-intel']);
 async function handleDl(id) {
   if (!DL_OS.has(id)) return new Response('unknown platform', { status: 404, headers: { 'cache-control': 'no-store' } });
   return new Response(null, { status: 302, headers: { location: 'https://datum-dl.aethongroup.workers.dev/latest/lucid/' + id, 'cache-control': 'no-store' } });
@@ -425,13 +428,14 @@ async function handleDl(id) {
    deployment. Answering these paths here, with no-store, makes the response a 404 and replaces that
    stale entry instead of letting it look like a served secret. */
 const NEVER_SERVED = new Set(['/bidi-guard.mjs', '/renameguard.mjs', '/deployguard.mjs', '/i18nguard.mjs',
-  '/deploy-manifest.txt', '/.i18n-pin.json', '/.rtl-bidi-floors.json', '/package.json', '/.cf-pages-token']);
+  '/deploy-manifest.txt', '/.i18n-pin.json', '/.rtl-bidi-floors.json', '/package.json', '/.cf-pages-token', '/DEPLOYGUARD.md', '/gen-app-trees.mjs', '/AUDIT-cache-and-storage.md']);
 
 /* ---------- Daily message limit, enforced here (the client counter is display only) ----------
    DAILY_LIMIT is the one number to change. The day rolls over at Cairo local midnight.
    There are no accounts yet, so the key is a hash of the caller's IP: it is a speed bump for a
-   guest (changing network resets it), not a hard limit. It needs the KV binding LUCID_KV; with no
-   binding the check is skipped and nothing changes. */
+   guest (changing network resets it), not a hard limit. The counter is the D1 binding LUCID_DB.
+   It fails closed: if the counter cannot be written and read atomically, the message is refused
+   rather than let through uncounted. KV is not used for this and cannot decide a model call. */
 const DAILY_LIMIT = 50;
 function cairoParts() {
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -444,22 +448,31 @@ async function limitKey(req) {
   return Array.from(new Uint8Array(d)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function checkLimit(req, env) {
-  if (!env || !env.LUCID_KV) return null;
+  /* One atomic statement per message: the counter is incremented and read in the same statement,
+     so parallel requests cannot lose counts the way a read-then-write does.
+     Fail closed. If the counter cannot be written and read, the request is refused. An uncounted
+     model call is an unbounded bill; a refused one is a person told to come back. */
+  if (!env || !env.LUCID_DB) return { unavailable: true };
   try {
     const c = cairoParts(), day = c.year + '-' + c.month + '-' + c.day;
-    const key = 'lim:' + day + ':' + await limitKey(req);
-    const n = parseInt(await env.LUCID_KV.get(key) || '0', 10) || 0;
-    if (n >= DAILY_LIMIT) {
+    const key = day + ':' + await limitKey(req);
+    const row = await env.LUCID_DB.prepare('INSERT INTO lim (k, n, d) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day).first();
+    if (!row || typeof row.n !== 'number') return { unavailable: true };
+    if (Math.random() < 0.01) { try { await env.LUCID_DB.prepare('DELETE FROM lim WHERE d < ?1').bind(day).run(); } catch (e) {} }
+    if (row.n > DAILY_LIMIT) {
       const mins = (24 * 60) - (parseInt(c.hour, 10) * 60 + parseInt(c.minute, 10));
-      const h = Math.floor(mins / 60), m = mins % 60;
-      return { limit: DAILY_LIMIT, hours: h, minutes: m };
+      return { limit: DAILY_LIMIT, hours: Math.floor(mins / 60), minutes: mins % 60 };
     }
-    await env.LUCID_KV.put(key, String(n + 1), { expirationTtl: 172800 });
-  } catch (e) { /* storage trouble must never block a message */ }
-  return null;
+    return null;
+  } catch (e) { return { unavailable: true }; }
 }
 function limitReply(l, body) {
   const ar = /[\u0600-\u06FF]/.test(JSON.stringify((body && body.messages || []).slice(-1)));
+  if (l.unavailable) {
+    const um = ar ? 'الخدمة مشغولة دلوقتي ومقدرناش نحسب رسايلك، فمش هبعت طلب من غير ما أعدّه. جرّب تاني بعد شوية.'
+      : 'The service is busy and I could not count this message, so I will not send an uncounted request. Try again in a little while.';
+    return new Response(JSON.stringify({ error: 'limit_unavailable', message: um }), { status: 503, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '60' } });
+  }
   const ta = l.hours + ' ساعة و' + l.minutes + ' دقيقة', te = l.hours + 'h ' + l.minutes + 'm';
   const msg = ar
     ? 'وصلت للحد اليومي (' + l.limit + ' رسالة). هيتجدد على منتصف الليل بتوقيت القاهرة، يعني بعد ' + ta + '.'
@@ -467,11 +480,112 @@ function limitReply(l, body) {
   return new Response(JSON.stringify({ error: 'daily_limit', message: msg, limit: l.limit, resets_in_minutes: l.hours * 60 + l.minutes }), { status: 429, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': String(l.hours * 3600 + l.minutes * 60) } });
 }
 
+/* ---------- Telegram bot ----------
+   Same brain as the web app (brain() above), no second prompt. Secrets come from the Pages
+   environment only: TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET. Memory and the rate limit use
+   LUCID_KV when it is bound and fall back to this isolate's memory when it is not. */
+const TG_RATE_MS = 3000, TG_HIST = 12, TG_MAX = 4000;
+const tgMem = new Map();
+async function tgGet(env, k) { if (env.LUCID_KV) { try { return await env.LUCID_KV.get(k); } catch (e) {} } return tgMem.has(k) ? tgMem.get(k) : null; }
+async function tgPut(env, k, v, ttl) { if (env.LUCID_KV) { try { await env.LUCID_KV.put(k, v, { expirationTtl: Math.max(60, ttl || 604800) }); return; } catch (e) {} } tgMem.set(k, v); }
+async function tgDel(env, k) { if (env.LUCID_KV) { try { await env.LUCID_KV.delete(k); } catch (e) {} } tgMem.delete(k); }
+async function tgApi(env, method, body) {
+  const r = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/' + method, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json().catch(() => ({}));
+}
+function tgSplit(text) {
+  const out = []; let t = String(text || '').trim();
+  while (t.length > TG_MAX) {
+    let cut = t.lastIndexOf('\n\n', TG_MAX); if (cut < TG_MAX / 2) cut = t.lastIndexOf('\n', TG_MAX);
+    if (cut < TG_MAX / 2) cut = t.lastIndexOf(' ', TG_MAX); if (cut < TG_MAX / 2) cut = TG_MAX;
+    out.push(t.slice(0, cut).trim()); t = t.slice(cut).trim();
+  }
+  if (t) out.push(t); return out;
+}
+async function tgSend(env, chat, text) { for (const part of tgSplit(text)) await tgApi(env, 'sendMessage', { chat_id: chat, text: part, disable_web_page_preview: true }); }
+async function readBrain(res) {
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) { const j = await res.json().catch(() => ({})); return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; }
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', out = '';
+  while (true) {
+    const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue; const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+      try { const j = JSON.parse(d); const c = j.response != null ? j.response : j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content; if (c != null) out += String(c); } catch (e) {}
+    }
+  }
+  return out;
+}
+const tgIsAr = t => /[\u0600-\u06FF]/.test(String(t || ''));
+const TGT = {
+  start: ['أهلا بيك، أنا Lucid من DATUM. ابعتلي أي سؤال أو صورة وهرد عليك. اكتب /new عشان نبدأ محادثة جديدة.', 'Hi, I am Lucid from DATUM. Send me a question or a photo and I will answer. Type /new to start a fresh conversation.'],
+  fresh: ['تمام، بدأنا محادثة جديدة.', 'Done. Fresh conversation started.'],
+  wait: ['استنى كام ثانية بين كل رسالة والتانية.', 'Please wait a few seconds between messages.'],
+  fail: ['حصلت مشكلة ومقدرتش أرد دلوقتي. ابعت رسالتك تاني بعد شوية.', 'Something went wrong and I could not answer. Please send that again in a moment.'],
+  photo: ['مقدرتش أقرأ الصورة دي. جرّب تبعتها تاني.', 'I could not read that photo. Try sending it again.']
+};
+const tgT = (k, ar) => TGT[k][ar ? 0 : 1];
+async function tgPhotoText(env, msg) {
+  const ph = msg.photo[msg.photo.length - 1];
+  const f = await tgApi(env, 'getFile', { file_id: ph.file_id });
+  const path = f && f.result && f.result.file_path; if (!path) throw new Error('no file');
+  const r = await fetch('https://api.telegram.org/file/bot' + env.TELEGRAM_BOT_TOKEN + '/' + path);
+  if (!r.ok) throw new Error('download');
+  const bytes = new Uint8Array(await r.arrayBuffer()); let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  const v = await handleVision(env, { image: 'data:image/jpeg;base64,' + btoa(bin) });
+  const j = await v.json().catch(() => ({})); if (!j.text) throw new Error('vision');
+  return j.text;
+}
+async function tgHandle(env, update) {
+  const msg = update && update.message; if (!msg || !msg.chat) return;
+  const chat = msg.chat.id, uid = update.update_id;
+  if (uid != null) { if (await tgGet(env, 'tg:seen:' + uid)) return; await tgPut(env, 'tg:seen:' + uid, '1', 3600); }
+  let text = String(msg.text || msg.caption || '').trim(); const ar0 = tgIsAr(text);
+  const cmd = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+  if (cmd === '/start' || cmd === '/help') return tgSend(env, chat, tgT('start', ar0));
+  if (cmd === '/new') { await tgDel(env, 'tg:hist:' + chat); return tgSend(env, chat, tgT('fresh', ar0)); }
+  if (!text && !msg.photo) return;
+  const last = parseInt(await tgGet(env, 'tg:rate:' + chat) || '0', 10) || 0, now = Date.now();
+  if (now - last < TG_RATE_MS) return tgSend(env, chat, tgT('wait', ar0));
+  await tgPut(env, 'tg:rate:' + chat, String(now), 60);
+  const lm = await checkLimit(new Request('https://tg/', { headers: { 'cf-connecting-ip': 'tg-' + chat } }), env);
+  if (lm) { const r = limitReply(lm, { messages: [{ role: 'user', content: text }] }); const j = await r.json(); return tgSend(env, chat, j.message); }
+  await tgApi(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  try {
+    if (msg.photo) {
+      let d; try { d = await tgPhotoText(env, msg); } catch (e) { return tgSend(env, chat, tgT('photo', ar0)); }
+      text = '[Photo the user sent. What it shows: ' + d + ']\n' + (text || 'Tell me about this photo.');
+    }
+    let hist = []; try { hist = JSON.parse(await tgGet(env, 'tg:hist:' + chat) || '[]'); } catch (e) {}
+    hist.push({ role: 'user', content: text });
+    const res = await brain(env, { messages: hist.slice(-TG_HIST) });
+    let reply = (await readBrain(res)).trim(); if (!reply) throw new Error('empty');
+    hist.push({ role: 'assistant', content: reply });
+    await tgPut(env, 'tg:hist:' + chat, JSON.stringify(hist.slice(-TG_HIST)), 604800);
+    await tgSend(env, chat, reply);
+  } catch (e) { await tgSend(env, chat, tgT('fail', ar0 || tgIsAr(text))); }
+}
+async function tgRoute(req, env, ctx, url) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return new Response('not configured', { status: 503, headers: { 'cache-control': 'no-store' } });
+  if (url.pathname === '/api/telegram/register') {
+    if (req.method !== 'POST' || req.headers.get('x-setup-secret') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+    const r = await tgApi(env, 'setWebhook', { url: url.origin + '/api/telegram', secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message'], drop_pending_updates: true });
+    return new Response(JSON.stringify({ ok: !!r.ok, description: r.description || null }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+  if (req.method !== 'POST' || req.headers.get('x-telegram-bot-api-secret-token') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+  let update; try { update = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
+  const work = tgHandle(env, update).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(work); else await work;
+  return new Response('ok');
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (NEVER_SERVED.has(url.pathname)) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
     if (url.pathname.startsWith('/dl/') && (req.method === 'GET' || req.method === 'HEAD')) return handleDl(url.pathname.slice(4).replace(/\/$/, ''));
+    if (url.pathname === '/api/telegram' || url.pathname === '/api/telegram/register') return tgRoute(req, env, ctx, url);
     if (url.pathname === '/api/chat') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       if (req.method !== 'POST') return new Response('POST only', { status: 405 });

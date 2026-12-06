@@ -418,13 +418,6 @@ const PROVIDERS = {
   }
 };
 
-const PLANS = [
-  { id: 'lite', name: 'LUCID Lite', price: 0, tokens: 50000, ctx: '8K', models: 'المزوّد المجاني', voice: '—', files: '3 ملفات' },
-  { id: 'lucid', name: 'LUCID', price: 9, tokens: 400000, ctx: '32K', models: 'المجاني + Gemini/Groq', voice: 'متاح', files: '10 ملفات' },
-  { id: 'pro', name: 'LUCID Pro', price: 19, tokens: 1500000, ctx: '128K', models: 'كل المزوّدين', voice: 'صوت + مكالمات', files: '50 ملف' },
-  { id: 'ultra', name: 'LUCID Ultra', price: 39, tokens: 5000000, ctx: '200K', models: 'كل المزوّدين + أولوية', voice: 'مكالمات', files: 'غير محدود' }
-];
-const planOf = (id) => PLANS.find(p => p.id === id) || PLANS[0];
 
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -527,7 +520,6 @@ function titleFrom(text) {
 /* ---------------- rendering ---------------- */
 function renderAll() { renderChats(); renderMain(); renderModelChip(); renderUsage(); }
 
-function planLabel(n) { if (S.lang !== 'ar') return n; return String(n).replace('Lite', 'لايت').replace('Pro', 'برو').replace('Ultra', 'ألترا'); }
 function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function relDay(n) {
   try {
@@ -619,7 +611,6 @@ function renderSuggest() {
   const st = $('#heroState'); st.innerHTML = '';
   st.appendChild(el('span', 'pill', 'Lucid'));
   st.appendChild(el('span', 'pill', navigator.onLine ? 'متصل' : t('offline')));
-  st.appendChild(el('span', 'pill', planLabel(planOf(S.plan).name)));
 }
 
 function providerLabel() {
@@ -745,11 +736,10 @@ function renderModelChip() {
 }
 
 function renderUsage() {
+  /* LUCID is free-only: no plan, no percentage, no token meter on screen. The day counter is
+     rolled here because the daily message limit is a real thing, and it is stated in words when
+     it is reached, not as a meter. */
   if (S.usage.day !== todayKey()) { S.usage = { day: todayKey(), tokens: 0, msgs: 0 }; save(); }
-  const plan = planOf(S.plan);
-  const pct = Math.min(100, Math.round((S.usage.tokens / plan.tokens) * 100));
-  $('#planName').textContent = planLabel(plan.name);
-  $('#usageMini').textContent = pct + '%';
 }
 
 /* ---------------- composer ---------------- */
@@ -1153,25 +1143,6 @@ function renderAnims() {
   $('#waitPreview').outerHTML = animHtml(S.anim).replace('class="wait', 'id="waitPreview" class="wait');
 }
 
-function renderPlans() {
-  const box = $('#planCards'); box.innerHTML = '';
-  for (const p of PLANS) {
-    const on = p.id === S.plan;
-    const pct = Math.min(100, Math.round((S.usage.tokens / p.tokens) * 100));
-    const n = el('div', 'plan' + (on ? ' on' : ''));
-    n.innerHTML = `<h3>${planLabel(p.name)}</h3>
-      <div class="price">${p.price === 0 ? 'مجاني' : '$' + p.price}<small>${p.price === 0 ? '' : ' / شهر'}</small></div>
-      <div class="bar"><i style="width:${on ? pct : 0}%"></i></div>
-      <ul><li>${(p.tokens / 1000).toLocaleString('en')}K توكن شهرياً</li><li>سياق ${p.ctx}</li><li>${p.models}</li><li>صوت: ${p.voice}</li><li>${p.files}</li></ul>
-      <button class="ghost-btn" data-plan="${p.id}">${on ? 'الباقة الحالية' : 'اختار'}</button>`;
-    box.appendChild(n);
-  }
-  $$('#planCards [data-plan]').forEach(b => b.onclick = () => {
-    S.plan = b.dataset.plan; save(); renderPlans(); renderUsage();
-    toast('اتحولت لـ ' + planLabel(planOf(S.plan).name) + ' (بدون دفع)');
-  });
-}
-
 /* ---------------- voice ---------------- */
 let voiceOn = false, voiceMuted = false, lastVoiceReply = '';
 let callStream = null, callCtx = null, callAn = null, callTimer = null, callRec = null, callChunks = [];
@@ -1439,8 +1410,6 @@ function wire() {
 
   
 
-  $('#planBtn').onclick = () => { renderPlans(); $('#plans').hidden = false; };
-  $('#plans').onclick = (e) => { if (e.target.id === 'plans' || e.target.hasAttribute('data-close-plans')) $('#plans').hidden = true; };
 
   $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast('مفيش محادثة'); };
   $('#exportAll').onclick = async () => { const data = await exportState(); download('lucid-backup-' + todayKey() + '.json', JSON.stringify(data, null, 2), 'application/json'); };
