@@ -1,0 +1,129 @@
+name: LUCID Android build and publish (payload-parameterised)
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: app version, e.g. 1.9.6
+        required: true
+      version_code:
+        description: integer versionCode
+        required: true
+      payload_tag:
+        description: release holding the verified web payload
+        required: true
+      payload_asset:
+        description: payload tarball asset name
+        required: true
+      payload_md5:
+        description: md5 of the payload tarball
+        required: true
+      index_md5:
+        description: md5 of the payload index.html
+        required: true
+      app_md5:
+        description: md5 of the payload app.js
+        required: true
+      web_ver:
+        description: sw.js cache version in the payload, e.g. 62
+        required: true
+      base_tag:
+        description: release holding the APK this build is derived from
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the base APK and the verified payload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p in
+          gh release download "${{ inputs.base_tag }}" --repo "${{ github.repository }}" --pattern 'LUCID.apk' --dir in --clobber
+          gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir in --clobber
+          test "$(md5sum in/${{ inputs.payload_asset }} | cut -d' ' -f1)" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          mkdir -p payload && tar xzf "in/${{ inputs.payload_asset }}" -C payload
+          test "$(md5sum payload/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: payload index.html is not the expected build"; exit 1; }
+          test "$(md5sum payload/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
+          grep -qE "const C = ['\"]v${{ inputs.web_ver }}['\"]" payload/sw.js || { echo "FAIL: payload sw.js is not v${{ inputs.web_ver }}"; exit 1; }
+          echo "payload verified: index=${{ inputs.index_md5 }} app=${{ inputs.app_md5 }} web=v${{ inputs.web_ver }}"
+      - name: Rebuild, sign with the established key and prove the certificate
+        env:
+          KS_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+        run: |
+          set -e
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          echo "apktool sha256 $(sha256sum apktool.jar | cut -d' ' -f1)"
+          java -jar apktool.jar --version | grep -qx '2.11.1' || { echo "FAIL: apktool is not 2.11.1"; exit 1; }
+          java -jar apktool.jar d -f -o dec in/LUCID.apk >/dev/null
+          rm -rf dec/assets/public && mkdir -p dec/assets/public && cp -a payload/. dec/assets/public/
+          sed -i -E "s/versionCode: '?[0-9]+'?/versionCode: '${{ inputs.version_code }}'/; s/versionName: .*/versionName: ${{ inputs.version }}/" dec/apktool.yml
+          grep -E 'versionCode|versionName' dec/apktool.yml
+          java -jar apktool.jar b -o unsigned.apk dec >/dev/null
+          $BT/zipalign -f -p 4 unsigned.apk aligned.apk
+          echo "$KS_B64" | base64 -d > ks.jks
+          $BT/apksigner sign --ks ks.jks --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" --out LUCID.apk aligned.apk
+          $BT/apksigner verify --print-certs LUCID.apk | tee /tmp/certs.txt
+          grep -qi 'SHA-256 digest: fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt || { echo "FAIL: this APK is not signed with the established LUCID key; refusing to publish an APK that cannot update an installed copy"; exit 1; }
+          $BT/aapt dump badging LUCID.apk | grep -E '^package:' | tee /tmp/badging.txt
+          grep -q "versionCode='${{ inputs.version_code }}' versionName='${{ inputs.version }}'" /tmp/badging.txt || { echo "FAIL: packaged version is not ${{ inputs.version }} (${{ inputs.version_code }})"; exit 1; }
+          $BT/aapt dump badging LUCID.apk | grep -q "application-label:'LUCID'" || { echo "FAIL: install name is not LUCID"; exit 1; }
+          unzip -o -q LUCID.apk 'assets/public/*' -d rb
+          test "$(md5sum rb/assets/public/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: packaged index.html is not the payload"; exit 1; }
+          test "$(md5sum rb/assets/public/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: packaged app.js is not the payload"; exit 1; }
+          test -f rb/assets/public/lucid-open-360.mp4 && test -f rb/assets/public/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
+          grep -q '__lucidOtaState' rb/assets/public/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
+          test -z "$(grep -rl AETHON rb/assets/public | head -1)" || { echo "FAIL: visible AETHON in the packaged web"; exit 1; }
+          sha256sum LUCID.apk | tee LUCID.apk.sha256
+          echo "READBACK android app=${{ inputs.version }} vc=${{ inputs.version_code }} web_index_md5=${{ inputs.index_md5 }} sw=$(grep -o "const C = '[^']*'" rb/assets/public/sw.js | head -1) signed_with=fa3ea50e"
+      - name: Install, launch and drive the app on an emulator
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r LUCID.apk
+            V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "${{ inputs.version }}"
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb exec-out screencap -p > ev/1-launch.png
+            adb logcat -d > ev/logcat-launch.txt || true
+            grep -A20 'FATAL EXCEPTION' ev/logcat-launch.txt | head -40 || true
+            adb shell pidof com.aethon.lucid || { echo "FAIL: the app process is not running after launch"; exit 1; }
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable
+            sleep 5
+            adb shell am force-stop com.aethon.lucid
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb exec-out screencap -p > ev/2-offline.png
+            adb shell pidof com.aethon.lucid || { echo "FAIL: the app does not start with the network off"; exit 1; }
+            echo "ANDROID FLOW PASS: installed, launched online, launched offline"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release view "lucid-android-v${{ inputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create "lucid-android-v${{ inputs.version }}" --repo "${{ github.repository }}" --title "LUCID ${{ inputs.version }} for Android" --notes "LUCID for Android, built from the verified web v${{ inputs.web_ver }} payload. Packaged web index md5 ${{ inputs.index_md5 }}. Signed with the established LUCID key. Emulator-tested: installs, launches with the network on and off. Not on any app store."
+          gh release upload "lucid-android-v${{ inputs.version }}" LUCID.apk LUCID.apk.sha256 --repo "${{ github.repository }}" --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-android-${{ inputs.version }}
+          path: |
+            ev/*.png
+            ev/*.txt
+            ev/*.xml
+          compression-level: 0
