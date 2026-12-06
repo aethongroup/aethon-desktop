@@ -112,9 +112,11 @@
     var bar = document.createElement('div'); bar.id = 'appbar';
     var dots = (desk.platform === 'darwin') ? '' :
       '<span class="ab-dots">' +
-      '<button class="ab-dot ab-close" type="button" aria-label="Close" title="Close"></button>' +
-      '<button class="ab-dot ab-min" type="button" aria-label="Minimize" title="Minimize"></button>' +
-      '<button class="ab-dot ab-max" type="button" aria-label="Maximize" title="Maximize"></button>' +
+      /* Colours only: no glyph inside the dot and no tooltip on hover - the title attribute is the
+         one thing that still made something appear over the dots. aria-label keeps the meaning. */
+      '<button class="ab-dot ab-close" type="button" aria-label="Close"></button>' +
+      '<button class="ab-dot ab-min" type="button" aria-label="Minimize"></button>' +
+      '<button class="ab-dot ab-max" type="button" aria-label="Maximize"></button>' +
       '</span>';
     bar.innerHTML = dots + '<span class="ab-orb"></span><b>LUCID</b><i class="credit-mark">by DATUM</i>';
     document.body.insertBefore(bar, document.body.firstChild);
