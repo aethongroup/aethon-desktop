@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">PRISM</string>
+    <string name="update_title">تحديث متاح</string>
+    <string name="update_message">في إصدار جديد من أوريون %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج، مش محتاج تنزّل حاجة بإيدك.</string>
+    <string name="update_now">حدّث الآن</string>
+    <string name="update_later">بعدين</string>
+    <string name="install_blocked">اسمح لأوريون إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
+    <string name="version_line">أوريون %1$s</string>
+    <string name="update_checking">بيدوّر على تحديث…</string>
+    <string name="update_unreachable">مقدرتش أوصل لسيرفر التحديثات. اتأكد من النت ودوس على رقم الإصدار تاني.</string>
+    <string name="update_current">معاك أحدث إصدار، %1$s.</string>
+    <string name="update_verified">التحديث اتفحص. بيتسطّب دلوقتي.</string>
+    <string name="update_bad_checksum">التحديث اللي نزل مطابقش بصمته، فاتمسح ومااتسطّبش.</string>
+    <string name="install_title">السماح بالتحديث</string>
+    <string name="install_explain">أندرويد لازم ياخد إذنك الأول عشان أوريون يسطّب تحديثه بنفسه. دوس «افتح الإعدادات»، فعّل «السماح من هذا المصدر»، وارجع للبرنامج. التحديث هيتسطّب لوحده.</string>
+    <string name="install_open_settings">افتح الإعدادات</string>
+</resources>
