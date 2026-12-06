@@ -13,3 +13,21 @@ payload at build time; it is not the source.
 
 Build and ship: `make-payload.mjs` from this directory, then the web zip (this directory, zipped at
 its root) is deployed to the `lucid-aethon` Pages project.
+
+## The two files a rebuild from the site loses
+
+`_worker.js` and `_headers` are config. The site never serves them as files, so a deploy assembled
+from the site's own file list drops both, and the result looks fine until you use it: `/api/chat`
+answers 405, `/api/health` returns the app shell, and every `/dl/<os>` link serves HTML instead of
+redirecting to datum-dl. That shipped on 2026-12-06.
+
+Do not build the deploy zip by hand. Use the build step, which refuses a zip that cannot work:
+
+    node tools/release/site-zip.mjs --web lucid-web --out /tmp/lucid-site.zip
+
+and prove the result from outside the site:
+
+    node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
+
+`.github/workflows/lucid-site-guard.yml` runs both on every push that touches this tree, so a
+deployment missing the worker turns the workflow red instead of going unnoticed.

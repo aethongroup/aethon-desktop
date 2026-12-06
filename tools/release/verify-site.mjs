@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// Prove the live LUCID site is the whole site, from outside it.
+//
+// The deploy saying "Success!" proves a deployment exists, not that the worker is in it. This asks
+// the site itself the questions a broken deploy answers wrongly: does /api/health return JSON, does
+// /api/chat reach the worker, do the /dl/<os> links redirect to datum-dl, is /viewer.html the real
+// viewer and not the app shell, and which build id does sw.js carry.
+//
+// Usage:
+//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
+//   node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --expect v73g
+// Exit code 1 if any check fails. Every line prints the value it read, so the output is the evidence.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = {};
+for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
+const BASE = (args.url || 'https://lucid-aethon.pages.dev').replace(/\/$/, '');
+
+let expect = args.expect || null;
+if (!expect && args.web) {
+  const sw = fs.readFileSync(path.join(path.resolve(args.web), 'sw.js'), 'utf8');
+  const m = /const C = "([^"]+)"/.exec(sw);
+  if (m) expect = m[1];
+}
+
+const results = [];
+const record = (ok, name, detail) => { results.push({ ok, name }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`); };
+
+async function get(p, opts = {}) {
+  const r = await fetch(BASE + p, { redirect: 'manual', ...opts });
+  const body = await r.text();
+  return { status: r.status, headers: r.headers, body };
+}
+
+// 1. /api/health: the worker answers, in JSON, and names the build it is serving.
+try {
+  const r = await get('/api/health');
+  const ct = r.headers.get('content-type') || '';
+  let j = null;
+  try { j = JSON.parse(r.body); } catch (e) {}
+  const ok = r.status === 200 && /json/.test(ct) && j && j.ok === true && typeof j.build === 'string';
+  record(ok, '/api/health answers JSON from the worker', `status ${r.status}, content-type ${ct || '(none)'}, body ${r.body.slice(0, 120).replace(/\s+/g, ' ')}`);
+  if (ok && expect) record(j.build === expect, '/api/health build matches the tree', `serving ${j.build}, expected ${expect}`);
+} catch (e) { record(false, '/api/health answers JSON from the worker', `request failed: ${e.message}`); }
+
+// 2. /api/chat: bad JSON must reach the worker and be rejected by it (400). 405 means a static file
+//    server answered, which is the signature of a deploy with no _worker.js.
+try {
+  const r = await get('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'not-json' });
+  const ok = r.status === 400 && /bad json/.test(r.body);
+  record(ok, '/api/chat reaches the worker', `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')}${r.status === 405 ? ' (405 = static file server: no _worker.js in this deployment)' : ''}`);
+} catch (e) { record(false, '/api/chat reaches the worker', `request failed: ${e.message}`); }
+
+// 3. The download links must redirect through datum-dl, not serve the app shell.
+for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
+  try {
+    const r = await get(`/dl/${os}`);
+    const loc = r.headers.get('location') || '';
+    const ok = r.status === 302 && /datum-dl\.aethongroup\.workers\.dev\/latest\/lucid\//.test(loc);
+    record(ok, `/dl/${os} redirects to datum-dl`, `status ${r.status}, location ${loc || '(none)'}`);
+  } catch (e) { record(false, `/dl/${os} redirects to datum-dl`, `request failed: ${e.message}`); }
+}
+
+// 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.
+//    Pages answers /viewer.html with a 308 to the clean /viewer, so follow it and judge the body.
+try {
+  const r = await fetch(BASE + '/viewer.html', { redirect: 'follow' });
+  const body = await r.text();
+  const isViewer = /id="m"/.test(body) && !/name="lucid-build"/.test(body);
+  record(r.status === 200 && isViewer, '/viewer.html is the real viewer file', `status ${r.status} at ${r.url}, ${body.length} bytes, ${isViewer ? 'the viewer' : 'the app shell (file missing from the deployment)'}`);
+} catch (e) { record(false, '/viewer.html is the real viewer file', `request failed: ${e.message}`); }
+
+// 5. sw.js: the service worker browsers will install, and the build id the rest of the pipeline reads.
+try {
+  const r = await get('/sw.js');
+  const m = /const C = "([^"]+)"/.exec(r.body);
+  const ok = r.status === 200 && m && (!expect || m[1] === expect);
+  record(ok, '/sw.js carries the expected build id', `status ${r.status}, ${r.body.length} bytes, ${m ? `const C = "${m[1]}"` : 'no const C'}${expect ? `, expected "${expect}"` : ''}`);
+  const cc = r.headers.get('cache-control') || '';
+  record(!/s-maxage=(3[0-9]{5,}|[4-9][0-9]{5,})/.test(cc), '/sw.js is not edge-cached for days', `cache-control ${cc || '(none)'}`);
+} catch (e) { record(false, '/sw.js carries the expected build id', `request failed: ${e.message}`); }
+
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed on ${BASE}`);
+if (failed.length) {
+  console.error(`FAIL the live site is not the whole site: ${failed.map((f) => f.name).join('; ')}`);
+  process.exit(1);
+}

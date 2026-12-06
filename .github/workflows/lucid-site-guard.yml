@@ -1,0 +1,38 @@
+name: LUCID site guard
+# The site is deployed by hand from a zip through the Cloudflare dashboard, and a zip assembled from
+# the site's own file list loses _worker.js and _headers, because the site never serves either one.
+# On 2026-12-06 that shipped: assets live, /api/chat answering 405, /api/health returning the app
+# shell, every /dl/<os> link serving HTML. Nothing in the upload said anything was missing.
+#
+# This workflow is the check that fails loudly. It builds the deploy zip from lucid-web/ and refuses
+# one that cannot work, then asks the live site whether it is the whole site. Run it before a deploy
+# (it names the zip to upload) and after one (it proves the result).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lucid-web/**'
+      - 'tools/release/site-zip.mjs'
+      - 'tools/release/verify-site.mjs'
+      - '.github/workflows/lucid-site-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the deploy zip, and refuse one without _worker.js or _headers
+        run: |
+          set -e
+          node tools/release/site-zip.mjs --web lucid-web --out "$RUNNER_TEMP/lucid-site.zip"
+          echo "upload this file: $RUNNER_TEMP/lucid-site.zip"
+      - name: Prove the live site is the whole site
+        run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
