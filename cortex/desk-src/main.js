@@ -5,6 +5,54 @@ const fs = require('fs');
 const _oldData = path.join(app.getPath('appData'), 'OMNIVERSE');
 app.setPath('userData', fs.existsSync(_oldData) ? _oldData : path.join(app.getPath('appData'), 'CORTEX'));
 const {pathToFileURL} = require('url');
+// ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
+// A machine with no GPU, a VM, a remote-desktop session or a broken driver can stop the compositor
+// from starting, or kill it mid-run. Either way, restart once in software rendering instead of
+// showing an empty frame. The marker file stops it from looping if software rendering fails too.
+const AETHON_BOOT = Date.now();
+let aethonFirstFrame = false;
+function aethonNote(line) {
+  try {
+    const p = path.join(app.getPath('userData'), 'gpu-rescue.log');
+    fs.mkdirSync(path.dirname(p), {recursive: true});
+    fs.appendFileSync(p, new Date().toISOString() + ' ' + line + '\n');
+  } catch (e) {}
+}
+function aethonMarkFrame() {
+  if (aethonFirstFrame) return;
+  aethonFirstFrame = true;
+  const ms = Date.now() - AETHON_BOOT;
+  // Always recorded, never only when slow: this line is the app's own statement that it painted,
+  // and the release gate pairs it with a screen sample so neither claim stands alone.
+  aethonNote('first-frame ' + ms + 'ms' + (ms > 20000 ? ' (slow, no rescue)' : ''));
+}
+function aethonRescue(why) {
+  if (process.argv.includes('--disable-gpu')) return;
+  if (process.env.AETHON_NOGPU === '1') return;
+  let marker = '';
+  try { marker = path.join(app.getPath('userData'), 'gpu-rescue.txt'); } catch (e) {}
+  try {
+    if (marker && fs.existsSync(marker) && Date.now() - fs.statSync(marker).mtimeMs < 15 * 60 * 1000) { aethonNote('rescue suppressed, one already happened in the last 15 minutes: ' + why); return; }
+    if (marker) { fs.mkdirSync(path.dirname(marker), {recursive: true}); fs.writeFileSync(marker, new Date().toISOString() + ' ' + why + '\n'); }
+  } catch (e) {}
+  aethonNote('rescue: ' + why);
+  try { console.log('gpu-rescue: ' + why + ', restarting with software rendering'); } catch (e) {}
+  try { app.relaunch({args: process.argv.slice(1).concat(['--disable-gpu'])}); } catch (e) { return; }
+  app.exit(0);
+}
+app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') aethonRescue('gpu-process-' + (d.reason || 'gone')); });
+app.whenReady().then(() => {
+  // 90s, not 15: a big project on a slow disk can honestly take that long to paint, and demoting a
+  // healthy machine to software rendering would make everything after it slower with no explanation.
+  const t = setTimeout(() => {
+    if (!aethonFirstFrame) aethonRescue('no-first-frame after ' + Math.round((Date.now() - AETHON_BOOT) / 1000) + 's');
+  }, 90000);
+  if (t.unref) t.unref();
+});
+if (process.env.AETHON_TEST_GPU_RESCUE === '1') {
+  app.whenReady().then(() => setTimeout(() => app.emit('child-process-gone', {}, {type: 'GPU', reason: 'crashed'}), 3000));
+}
+
 protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true}}]);
 const ROOT = path.join(__dirname, 'app');
 const TB = 36;
@@ -25,6 +73,7 @@ function createWindow(){
   content.webContents.loadURL('app://omniverse/index.html');
   // First launch after install: use the language picked in the installer wizard.
   content.webContents.once('did-finish-load', () => {
+    aethonMarkFrame();
     try {
       let c = require('fs').readFileSync(path.join(path.dirname(process.execPath), 'setup-language.txt'), 'utf8').trim();
       if (c === 'zh-CN') c = 'zh';
