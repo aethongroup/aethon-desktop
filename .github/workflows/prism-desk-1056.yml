@@ -23,13 +23,17 @@ jobs:
         shell: bash
         run: |
           set -e
-          gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.56-source.tar.gz' --pattern 'manifest.json' --dir /tmp/pl --clobber
-          test "$(md5sum /tmp/pl/prism-desktop-1.0.56-source.tar.gz | cut -d' ' -f1)" = "9fb5412bf26fc256a344137043fa3231" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          # The source tarball is v89: it carries the repo's main.js, which is the file whose absence
+          # let an updater-less main.js ship. The pack manifest is unchanged and still lives in v88.
+          gh release download prism-payload-v89 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.56-source.tar.gz' --dir /tmp/pl --clobber
+          gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
+          test "$(md5sum /tmp/pl/prism-desktop-1.0.56-source.tar.gz | cut -d' ' -f1)" = "112e24ebd1b1d75becd49dbf35e2cdd2" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/prism-desktop-1.0.56-source.tar.gz -C /tmp/plx
           cp -r /tmp/plx/prism-desktop work
           test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "d70880b321c7750a0e4978609fe35a6d" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
           test "$(md5sum work/app/sw.js | cut -d' ' -f1)" = "ca121cf4c6d34505dabb7327ace97d0d" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "1d4ac795c4f77872ec0a1fd9dcaa17ee" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          test "$(md5sum work/main.js | cut -d' ' -f1)" = "5ffb122093874a0dec6148c2055f119f" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
           MD5=$(md5sum work/app/index.html | cut -d' ' -f1)
@@ -40,6 +44,8 @@ jobs:
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
+          printf 'mainjs_md5=%s\n' "$(md5sum work/main.js | cut -d' ' -f1)" >> web-taken.txt
+          echo "composed main.js md5: $(md5sum work/main.js | cut -d' ' -f1)"
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.56';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
@@ -163,6 +169,9 @@ jobs:
             elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
             if ($datum -lt 1) { $fails += "installed web does not say DATUM" }
             if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { $fails += "update host is not datum-dl: $ub" }
+            $mj = (Get-FileHash rb$i\main.js -Algorithm MD5).Hash.ToLower()
+            $wantMj = ((Get-Content web-taken.txt | Where-Object { $_ -match '^mainjs_md5=' }) -replace '^mainjs_md5=','').Trim()
+            if ($mj -ne $wantMj) { $fails += "installed main.js is not the one this build wrote: got $mj want $wantMj" }
             if ($fails.Count) { throw ("run ${i}: " + ($fails -join "; ")) }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
@@ -333,19 +342,24 @@ jobs:
       - name: Build Linux packages
         run: |
           set -e
-          gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.56-source.tar.gz' --pattern 'manifest.json' --dir /tmp/pl --clobber
-          test "$(md5sum /tmp/pl/prism-desktop-1.0.56-source.tar.gz | cut -d' ' -f1)" = "9fb5412bf26fc256a344137043fa3231" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          # The source tarball is v89: it carries the repo's main.js, which is the file whose absence
+          # let an updater-less main.js ship. The pack manifest is unchanged and still lives in v88.
+          gh release download prism-payload-v89 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.56-source.tar.gz' --dir /tmp/pl --clobber
+          gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
+          test "$(md5sum /tmp/pl/prism-desktop-1.0.56-source.tar.gz | cut -d' ' -f1)" = "112e24ebd1b1d75becd49dbf35e2cdd2" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/prism-desktop-1.0.56-source.tar.gz -C /tmp/plx
           cp -r /tmp/plx/prism-desktop work
           test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "d70880b321c7750a0e4978609fe35a6d" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
           test "$(md5sum work/app/sw.js | cut -d' ' -f1)" = "ca121cf4c6d34505dabb7327ace97d0d" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "1d4ac795c4f77872ec0a1fd9dcaa17ee" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          test "$(md5sum work/main.js | cut -d' ' -f1)" = "5ffb122093874a0dec6148c2055f119f" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
           mkdir -p out
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
+          printf 'mainjs_md5=%s\n' "$(md5sum work/main.js | cut -d' ' -f1)" >> web-taken.txt
+          echo "composed main.js md5: $(md5sum work/main.js | cut -d' ' -f1)"
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.56';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.AppImage 2>/dev/null | head -1)"
