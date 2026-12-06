@@ -453,6 +453,7 @@ jobs:
             PACKDIR=$(find "$RES" -type d -name i18n | head -1)
             test -n "$PACKDIR" || { echo "FAIL: no i18n directory anywhere under $RES"; find "$RES" -maxdepth 3 -type d | head -20; exit 1; }
           fi
+          node tools/release/requires-guard.mjs --main "$RES/app/main.js" --root "$RES/app" || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           echo "packaged packs read from: $PACKDIR"
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir "$PACKDIR"
           echo "packaged packs match packs-forge-1.0.15, locale by locale"

@@ -80,6 +80,13 @@ jobs:
           npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/pkv >/dev/null
           node tools/packs/packs.mjs --manifest /tmp/pl/manifest.json --dir /tmp/pkv/app/i18n
           echo "packaged packs match the payload manifest, locale by locale"
+      - name: Every file main.js loads is in the package
+        shell: bash
+        run: |
+          set -e
+          rm -rf /tmp/rb2 && mkdir -p /tmp/rb2
+          npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/rb2 >/dev/null
+          node tools/release/requires-guard.mjs --main /tmp/rb2/main.js --root /tmp/rb2 || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
       - name: Build the styled setup host
         shell: bash
         run: |
@@ -429,6 +436,7 @@ jobs:
           test -n "$ASAR" || { echo "FAIL: no app.asar anywhere in this job's artifacts, so the packs cannot be verified"; exit 1; }
           echo "asar under test: $ASAR"
           npx --yes @electron/asar extract "$ASAR" /tmp/pkv >/dev/null
+          node tools/release/requires-guard.mjs --main /tmp/pkv/main.js --root /tmp/pkv || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           node tools/packs/packs.mjs --manifest /tmp/pl/manifest.json --dir /tmp/pkv/app/i18n
           echo "packaged packs match the payload manifest, locale by locale"
       - name: Install old PRISM 1.0.44, seed real user data, then update to PRISM 1.0.56

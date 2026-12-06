@@ -30,7 +30,8 @@
       "preload.js",
       "auth-main.js",
       "tb-preload.js",
-      "titlebar.html"
+      "titlebar.html",
+      "updater.cjs"
     ],
     "win": {
       "target": [

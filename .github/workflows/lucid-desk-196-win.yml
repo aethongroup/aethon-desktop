@@ -29,7 +29,7 @@ jobs:
         run: |
           git fetch --depth=1 origin main
           mkdir -p tools/release
-          for f in tree-parity.mjs verify-published.mjs mainjs-guard.mjs deployguard.mjs updaters.json; do
+          for f in tree-parity.mjs verify-published.mjs mainjs-guard.mjs deployguard.mjs requires-guard.mjs updaters.json; do
             git show origin/main:tools/release/$f > tools/release/$f
           done
           ls -l tools/release/
@@ -138,6 +138,7 @@ jobs:
           JSEOF
           ASAR=work/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo "FAIL: asar extract failed"; exit 1; }
+          node tools/release/requires-guard.mjs --main rb/main.js --root rb || { echo "FAIL: the packaged main.js loads a file that is not in the package"; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
           if [ ! -f rb/www/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
           VJ=$(cat rb/www/version.json)
