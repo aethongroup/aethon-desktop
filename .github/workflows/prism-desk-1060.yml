@@ -494,6 +494,19 @@ jobs:
           ls -d ~/.config/PRISM ~/.config/prism-desktop 2>/dev/null || true
           sudo apt-get install -y -qq ./lin/*.deb || (sudo dpkg -i lin/*.deb; sudo apt-get -f -y install)
           echo "updated package installed"; ls /opt || true
+      # The version the UI flow compares the running app against comes from the package it
+      # installed, so the check fails if the built package and the app disagree. The build job's
+      # appver.txt never reached this job, which made the comparison read a missing file.
+      - name: Record the version the built package claims
+        shell: bash
+        run: |
+          set -e
+          DEB=$(ls lin/*.deb | head -1)
+          test -n "$DEB" || { echo "FAIL: no deb in the artifacts to read a version from"; exit 1; }
+          V=$(dpkg-deb -f "$DEB" Version)
+          test -n "$V" || { echo "FAIL: the built deb carries no Version field"; exit 1; }
+          printf '%s\n' "$V" > appver.txt
+          echo "expected app version, read from $DEB: $(cat appver.txt)"
       - name: Drive real UI flows over CDP on the updated PRISM install
         run: |
           mkdir -p evidence-linux
