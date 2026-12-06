@@ -28,6 +28,8 @@ except Exception:
     sys.exit(1)
 
 for node in root.iter('node'):
+    if node.get('clickable') != 'true':
+        continue
     for attr in ('text', 'content-desc'):
         value = (node.get(attr) or '').strip()
         if value and pat.search(value):
