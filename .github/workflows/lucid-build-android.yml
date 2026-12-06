@@ -33,6 +33,11 @@ on:
         description: versionCode the APK must carry (a whole number, higher than the last published)
         required: true
         type: string
+      publish:
+        description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
+        required: false
+        default: 'false'
+        type: string
 
 jobs:
   android:
@@ -191,7 +196,7 @@ jobs:
           sha256sum "$APK" | tee "$APK.sha256"
 
       - name: Attach the APK to the release as a draft
-        if: steps.build.outputs.signed == 'release'
+        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -206,7 +211,7 @@ jobs:
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
       - name: Verify the published APK bytes
-        if: steps.build.outputs.signed == 'release'
+        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -221,6 +226,16 @@ jobs:
           done
           test "$SZ" = "$(stat -c%s "$GITHUB_WORKSPACE/$APK")" || { echo "FAIL: the published APK size does not match the built one"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
           echo "$APK is on $TAG at $SZ bytes"
+
+      - name: Say plainly that a signed build was kept back
+        if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'
+        shell: bash
+        run: |
+          {
+            echo "### Android: signed release APK built, not published"
+            echo ""
+            echo "The APK is signed with the LUCID release key and is kept as a run artifact. It was not attached to ${{ inputs.tag }}, because publish was not set."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Say plainly that a debug build was not published
         if: steps.build.outputs.signed != 'release'
