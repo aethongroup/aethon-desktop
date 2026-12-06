@@ -80,7 +80,8 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
 grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt \
   || fail "the app did not ask for its permissions on first launch"
-python3 almahdy-android-src/gate/dismiss-overlay.py || true
+# No overlay dismissal here: it sends a back press, which would close the app's
+# own explanation dialog (and on a bad run the app itself) before it is tapped.
 sleep 1
 adb shell screencap -p /sdcard/almahdy-perm-explain.png || true
 adb pull /sdcard/almahdy-perm-explain.png ev/almahdy-2-permissions-explain.png || true
