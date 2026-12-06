@@ -41,7 +41,7 @@ const ok = (m) => console.log('ok   ' + LABEL + ': ' + m);
 const note = (m) => console.log('note ' + LABEL + ': ' + m);
 
 fs.mkdirSync(OUT, { recursive: true });
-setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); process.exit(1); }, 240000);
+setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); process.exitCode = 1; }, 240000);
 
 const pages = async () => JSON.parse(await get('http://127.0.0.1:' + PORT + '/json')).filter((x) => x.type === 'page');
 
@@ -137,7 +137,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     } catch (e) {}
     await sleep(1000);
   }
-  if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); process.exit(1); }
+  if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); process.exitCode = 1; return; }
   ok('dots are in ' + page.url);
   ok('dom: ' + JSON.parse(await C.ev(LIST)).join(' | '));
 
@@ -269,5 +269,5 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
 
   note('the window actions (maximize, minimize, close) are only measurable on a display with a window manager; on a bare Xvfb a working dot reads as a dead one, so they are reported above and not counted as failures here');
   console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
-  process.exit(bad ? 1 : 0);
-})().catch((e) => { console.log('FAIL ' + LABEL + ': ' + String(e && e.message || e)); process.exit(1); });
+  process.exitCode = bad ? 1 : 0;
+})().catch((e) => { console.log('FAIL ' + LABEL + ': ' + String(e && e.message || e)); process.exitCode = 1; });
