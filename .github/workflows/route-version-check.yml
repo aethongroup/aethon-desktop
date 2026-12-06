@@ -1,0 +1,17 @@
+name: Download routes serve the newest tag
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * *'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare what each route serves with the newest tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/route-vs-tag-check.py
