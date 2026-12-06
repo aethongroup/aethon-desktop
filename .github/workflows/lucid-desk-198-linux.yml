@@ -213,6 +213,18 @@ jobs:
             --expect "$EXP" \
             --grep lucid-device.js=ab-dot \
             --version 1.9.8 \
+            --only '(AppImage|\.deb)$'
+      - name: Verify the route this platform serves
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # The route and version checks run here, after publishing, because they resolve published
+          # releases: run before the publish step they read the previous version and call it a failure.
+          node tools/release/verify-published.mjs --product lucid --tag lucid-desktop-v1.9.8 \
+            --route-only \
+            --version 1.9.8 \
             --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/linux \
             --route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux
       - uses: actions/upload-artifact@v4

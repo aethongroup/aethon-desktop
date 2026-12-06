@@ -37,6 +37,8 @@ const TAG = arg('tag', '');
 const EXPECT = Object.fromEntries((arg('expect', '') || '').split(',').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const GREPS = Object.fromEntries((arg('grep', '') || '').split(',').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const ROUTE = arg('route', '');
+const ONLY = arg('only', '');
+const ROUTE_ONLY = has('route-only');
 const VERSION = arg('version', '');
 const VEP = arg('version-endpoint', '');
 if (!PRODUCT || !TAG) { console.error('verify-published: need --product and --tag'); process.exit(2); }
@@ -56,11 +58,21 @@ for (const a of assets.assets) {
   sh('gh release download ' + TAG + ' --repo aethongroup/aethon-desktop --pattern ' + JSON.stringify(a.name) + ' --dir dl --clobber');
 }
 const dl = join(work, 'dl');
-const files = readdirSync(dl).filter(f => !f.endsWith('.sha256'));
+let files = readdirSync(dl).filter(f => !f.endsWith('.sha256'));
+/* A platform's job verifies the artifacts that platform can actually open. Without --only, a Linux
+   run tried to unpack a Windows installer and a Windows run tried to extract an AppImage, and both
+   reported a red that said the bytes were wrong when the runner simply could not read them. */
+if (ONLY) {
+  const re = new RegExp(ONLY);
+  const before = files.length;
+  files = files.filter(f => re.test(f));
+  console.log('scope: ' + files.join(', ') + ' (of ' + before + ' assets)');
+  if (!files.length) { console.error('verify-published: --only ' + ONLY + ' matched no asset'); process.exit(2); }
+}
 if (files.length < MIN_ASSETS) fail('only ' + files.length + ' asset(s) downloaded, floor ' + MIN_ASSETS);
 
 /* 1. every declared checksum must describe the asset it is named after */
-for (const f of files) {
+for (const f of (ROUTE_ONLY ? [] : files)) {
   const p = join(dl, f);
   const side = p + '.sha256';
   if (!existsSync(side)) { console.log('note ' + f + ' has no .sha256 next to it'); continue; }
