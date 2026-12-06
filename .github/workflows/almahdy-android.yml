@@ -69,8 +69,11 @@ jobs:
               raise SystemExit('FAIL: the icon the site served is not a PNG')
           print('site icon is a real PNG')
           PY
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
           bash almahdy-android-src/gate/make-icons.sh /tmp/site/icon-512.png almahdy-android-src/app/src/main/res
-          identify almahdy-android-src/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+          ls -l almahdy-android-src/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Stamp the version the APK must carry
         shell: bash
