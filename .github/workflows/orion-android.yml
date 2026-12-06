@@ -2,13 +2,11 @@ name: ORION Android build, gate and publish
 # ORION for Android: the ORION shell bundled in the APK, laid out at desktop
 # width, with the app updating itself in place.
 #
-# Signing: the APK is signed from the AETHON release keystore secrets
-# (LUCID_KEYSTORE_BASE64, LUCID_KEYSTORE_PASSWORD, LUCID_KEY_ALIAS,
-# LUCID_KEY_PASSWORD). That keystore is the one stable key the org already has
-# in repository secrets, and an app only needs the same key across its own
-# versions. A dedicated ORION key can be added later as ORION_KEYSTORE_* and
-# this file switched to it then; without any keystore the run builds a
-# debug-signed APK, names it -debug, and publishes nothing.
+# Signing: the APK is signed from the dedicated ORION release key secrets
+# (ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS,
+# ORION_KEY_PASSWORD). That key is ORION's own, never a shared one, because an
+# app can only install an update over itself with the same key. Without it the
+# run builds a debug-signed APK, names it -debug, and publishes nothing.
 #
 # The web the APK carries is fetched from the live site at build time, so the
 # app always starts from the build the site is serving, and the fetched
@@ -61,14 +59,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Take the live ORION web and set it to desktop width
+      - name: Take the live ORION web and check its viewport
         shell: bash
         run: |
           set -e
           WWW=orion-android-src/app/src/main/assets/www
           mkdir -p "$WWW"
           for f in index.html manifest.webmanifest sw.js version.json icon.svg icon-192.png icon-512.png icon-32.png icon-64.png icon-96.png icon-180.png icon-1024.png favicon.ico; do
-            code=$(curl -sS --retry 4 --retry-all-errors -o "$WWW/$f" -w '%{http_code}' "$SITE/$f")
+            code=$(curl -sSL --retry 4 --retry-all-errors -o "$WWW/$f" -w '%{http_code}' "$SITE/$f")
             if [ "$code" != "200" ]; then
               echo "not served, skipped: $f ($code)"
               rm -f "$WWW/$f"
@@ -76,7 +74,6 @@ jobs:
           done
           test -f "$WWW/index.html" || { echo "FAIL: the site served no index.html"; exit 1; }
           python3 orion-android-src/gate/desktop-viewport.py "$WWW/index.html"
-          grep -q 'content="width=1280' "$WWW/index.html" || { echo "FAIL: the desktop viewport is not in the page"; exit 1; }
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
           SZ=$(stat -c%s "$WWW/index.html")
           echo "index.html is $SZ bytes"
@@ -98,10 +95,10 @@ jobs:
         id: build
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.LUCID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.ORION_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ORION_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ORION_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ORION_KEY_PASSWORD }}
         run: |
           set -e
           cd orion-android-src
@@ -149,7 +146,7 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }
           grep -q "application-label:'ORION'" /tmp/badging.txt || { echo "FAIL: the APK is not labelled ORION"; exit 1; }
-          unzip -p "$APK" assets/www/index.html | grep -q 'content="width=1280' || { echo "FAIL: the bundled page is not set to desktop width"; exit 1; }
+          unzip -p "$APK" assets/www/index.html | grep -q 'device-width' || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
           unzip -l "$APK" assets/www/ | tail -5
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
@@ -178,7 +175,7 @@ jobs:
           {
             echo "ORION for Android $VERSION."
             echo ""
-            echo "The ORION shell is bundled inside the APK, set to a 1280 desktop width and scaled to the screen, and it opens with no network."
+            echo "The ORION shell is bundled inside the APK and laid out at the phone's own landscape width, so it runs its desktop layout at native resolution. It opens with no network."
             echo "The app checks for its own updates and installs them inside the app."
             echo ""
             echo "web index.html: $WEB"

@@ -1,16 +1,18 @@
-"""Lay the ORION shell out at a desktop width on a phone.
+"""Keep the ORION shell on its own desktop layout inside a phone frame.
 
-The served page asks for width=device-width, which on a phone means the phone
-layout. The app carries the same page with the viewport set to 1280 CSS pixels,
-so every media query in the shell takes its desktop branch and the web view
-scales that desktop layout down to the screen. This runs at build time, on the
-page that was just fetched, and the build fails if the change did not land.
+Evidence behind this: the shell's phone breakpoint is max-width 640 CSS px. A
+phone held in landscape gives the web view roughly 731 to 900 CSS px of width,
+which is above that breakpoint, so the shell takes its desktop branch: same
+launcher, same taskbar, same windows, at native resolution with nothing scaled
+down. Forcing a fixed 1280 px viewport instead made the page render blank in a
+731 px frame (two independent headless Chrome renders), so the shipped page
+keeps the viewport it serves with.
+
+This runs at build time on the page that was just fetched. It fails the build
+if the served page has no viewport meta or if that meta is not device-width.
 """
 import re
 import sys
-
-DESKTOP = ('<meta name="viewport" '
-           'content="width=1280, user-scalable=no, viewport-fit=cover">')
 
 path = sys.argv[1]
 with open(path, encoding='utf-8') as f:
@@ -18,12 +20,8 @@ with open(path, encoding='utf-8') as f:
 
 match = re.search(r'<meta name="viewport"[^>]*>', page)
 if not match:
-    raise SystemExit('FAIL: the served page has no viewport meta to set')
-
-page = page.replace(match.group(0), DESKTOP, 1)
-with open(path, 'w', encoding='utf-8') as f:
-    f.write(page)
-
-if DESKTOP not in page:
-    raise SystemExit('FAIL: the desktop viewport did not land in the page')
-print('viewport set to desktop width 1280')
+    raise SystemExit('FAIL: the served page has no viewport meta')
+tag = match.group(0)
+if 'device-width' not in tag:
+    raise SystemExit('FAIL: the served page does not ask for device-width: ' + tag)
+print('viewport kept as served: ' + tag)

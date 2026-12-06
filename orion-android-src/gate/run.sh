@@ -21,10 +21,15 @@ adb pull /sdcard/orion-1.png ev/orion-1-launch.png
 echo "--- app log"
 adb logcat -d -s ORION:I | tail -40
 
-if adb logcat -d -s ORION:I | grep -q 'viewport=1280'; then
-  echo "PASS: the shell laid out at the desktop width (innerWidth 1280)"
+W=$(adb logcat -d -s ORION:I | grep -o 'viewport=[0-9]*' | tail -1 | cut -d= -f2)
+echo "web view innerWidth: $W"
+# The shell switches to its phone layout at 640 CSS px and below. Anything
+# above that is the real desktop shell: same launcher, same taskbar, same
+# windows, at native resolution.
+if [ -n "$W" ] && [ "$W" -ge 641 ]; then
+  echo "PASS: the shell is in its desktop layout at $W CSS px wide, unscaled"
 else
-  echo "FAIL: the shell did not lay out at the desktop width"
+  echo "FAIL: the shell fell into its phone layout (innerWidth $W)"
   exit 1
 fi
 
