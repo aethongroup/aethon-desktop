@@ -36,7 +36,9 @@ jobs:
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 json packs"; exit 1; }
-          test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 js packs"; exit 1; }
+          # FORGE ships json packs only - no .js copies in the web or in the packaged app - so the
+          # manifest decides what must be present; the assert below fails if a locale is missing.
+          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir work/app/i18n
           curl -fsS https://aethonforge.pages.dev/ -o live-index.html
           curl -fsS https://aethonforge.pages.dev/sw.js -o work/app/sw.js
           node -e "const fs=require('fs');let s=fs.readFileSync('live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
@@ -509,7 +511,9 @@ jobs:
           rm -rf /tmp/pkx && mkdir -p /tmp/pkx && tar xzf /tmp/pk/packs.tar.gz -C /tmp/pkx
           rm -rf work/app/i18n && mkdir -p work/app/i18n && cp -a /tmp/pkx/. work/app/i18n/
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 json packs"; exit 1; }
-          test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: the pack set does not carry 96 js packs"; exit 1; }
+          # FORGE ships json packs only - no .js copies in the web or in the packaged app - so the
+          # manifest decides what must be present; the assert below fails if a locale is missing.
+          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir work/app/i18n
           curl -fsS https://aethonforge.pages.dev/ -o live-index.html
           curl -fsS https://aethonforge.pages.dev/sw.js -o work/app/sw.js
           node -e "const fs=require('fs');let s=fs.readFileSync('live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
