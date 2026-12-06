@@ -86,19 +86,22 @@ ipcMain.handle('aethon:fetch', async (_e, { url, method, auth, body }) => {
   } catch (e) { return { status: 0, text: '' }; }
 });
 
-/* sign-in: AETHON page in its own window; the lucid://auth?code=... redirect is caught here */
+/* sign-in: the DATUM page in its own window; the aethonlucid://auth?code=... redirect is caught
+   here. The scheme is aethonlucid, not lucid: the handoff endpoint refuses file:// returns
+   outright and accepts the custom schemes, so this is the only return an installed app can
+   use. Both spellings are caught so a link built before the rename still lands. */
 ipcMain.handle('aethon:beginAuth', () => new Promise((resolve) => {
   const aw = new BrowserWindow({ width: 480, height: 720, parent: win, modal: false, title: 'LUCID sign-in', backgroundColor: '#06060d', autoHideMenuBar: true,
     webPreferences: { partition: 'persist:aethon-auth', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   let done = false;
   const finish = (code) => { if (done) return; done = true; resolve(code || null); if (!aw.isDestroyed()) aw.destroy(); };
   const check = (e, url) => {
-    if (typeof url === 'string' && url.startsWith('lucid://')) { if (e && e.preventDefault) e.preventDefault(); const m = url.match(/([0-9a-fA-F]{64})/); finish(m ? m[1] : null); }
+    if (typeof url === 'string' && /^(?:aethon)?lucid:\/\//.test(url)) { if (e && e.preventDefault) e.preventDefault(); const m = url.match(/([0-9a-fA-F]{64})/); finish(m ? m[1] : null); }
   };
   aw.webContents.on('will-redirect', check); aw.webContents.on('will-navigate', check);
   aw.webContents.setWindowOpenHandler(({ url }) => { check(null, url); return { action: 'deny' }; });
   aw.on('closed', () => finish(null));
-  aw.loadURL(BASE + '/?return=' + encodeURIComponent('lucid://auth'));
+  aw.loadURL(BASE + '/?return=' + encodeURIComponent('aethonlucid://auth'));
 }));
 
 /* device layer: window theme + OS-level microphone access */
