@@ -1,0 +1,73 @@
+name: Window dots audit (a published Linux build)
+# The user's rule: three dots, top-left, close first, colours only - no x, no minus, no box, and
+# nothing that appears on hover, on press or on a touch-hold. This drives an already published
+# AppImage and reads the dots in each of those states, so the answer comes from the build a user
+# downloads rather than from the source tree. Use it where the shipped build may already comply;
+# a build that fails here needs a new cut with the fix.
+concurrency:
+  group: dots-audit-${{ github.event.inputs.tag }}-${{ github.run_id }}
+  cancel-in-progress: false
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the AppImage (e.g. lucid-desktop-v1.9.10)'
+        required: true
+      label:
+        description: 'App name for the report (e.g. LUCID)'
+        required: true
+      target:
+        description: 'Optional: only look at a page whose URL contains this (a title bar that is its own view)'
+        required: false
+        default: ''
+      port:
+        description: 'Debugging port'
+        required: false
+        default: '9350'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            tools
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the published build and open it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p dl
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.AppImage' --dir dl --clobber
+          APP=$(ls dl/*.AppImage | head -1)
+          test -n "$APP" || { echo "FAIL: ${{ inputs.tag }} carries no AppImage to audit"; exit 1; }
+          echo "auditing $APP from ${{ inputs.tag }}"
+          ls -l "$APP"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils >/dev/null 2>&1 || true
+          command -v xdpyinfo >/dev/null || { echo "FAIL: xvfb tools did not install, so the window cannot be opened"; exit 1; }
+          Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
+          export DISPLAY=:99
+          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          chmod +x "$APP"
+          export AETHON_NOGPU=1
+          ("$APP" --appimage-extract-and-run --remote-debugging-port=${{ inputs.port }} --no-sandbox > /tmp/app.log 2>&1 &)
+          npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
+          EXTRA=""
+          if [ -n "${{ inputs.target }}" ]; then EXTRA="--target ${{ inputs.target }}"; fi
+          echo "target filter: ${EXTRA:-none}"
+          node tools/release/window-dots.mjs --port ${{ inputs.port }} --label "${{ inputs.label }}" --evidence evidence-dots $EXTRA
+          echo "--- app output"; tail -20 /tmp/app.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dots-audit-${{ inputs.label }}
+          path: evidence-dots
+          compression-level: 0
