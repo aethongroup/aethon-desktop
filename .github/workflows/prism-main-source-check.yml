@@ -85,9 +85,11 @@ jobs:
           Write-Host ("apps entries: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
           if (@($e).Count -ne 1) { throw "expected exactly one Apps entry, got $(@($e).Count)" }
           $a = Get-ChildItem $dir -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $a) { throw "no app.asar in the installed folder" }
           Remove-Item rbmain -Recurse -Force -ErrorAction SilentlyContinue
-          npx --yes @electron/asar extract $a.FullName rbmain
+          if ($a) { Write-Host "payload: asar $($a.FullName)"; npx --yes @electron/asar extract $a.FullName rbmain }
+          elseif (Test-Path "$dir\resources\app\package.json") { Write-Host "payload: unpacked folder $dir\resources\app"; Copy-Item "$dir\resources\app" rbmain -Recurse }
+          else { Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }; throw "no app payload in the installed folder: neither app.asar nor resources\app, this check tested nothing" }
+          if (-not (Test-Path "rbmain\package.json")) { throw "extracted payload has no package.json, this check tested nothing" }
           $ver = node -p "require('./rbmain/package.json').version"
           $md5 = (Get-FileHash rbmain\app\index.html -Algorithm MD5).Hash.ToLower()
           $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
