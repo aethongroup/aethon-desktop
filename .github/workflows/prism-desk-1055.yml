@@ -34,6 +34,7 @@ jobs:
           mv ci-guard.js work/main.js
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.55';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -129,13 +130,20 @@ jobs:
             $datum = (Get-ChildItem rb$i\app -Recurse -File | Select-String -Pattern DATUM -List | Measure-Object).Count
             $ub = (Select-String -Path rb$i\main.js -Pattern "UPDATE_BASE = '[^']*'" | Select-Object -First 1).Matches.Value
             Write-Host "READBACK windows-installed-run$i app=$ver web_index_md5=$md5 datum_files=$datum $ub"
+            # These assertions do not depend on each other, so they all run and the run reports every
+            # mismatch at once instead of stopping at the first one and hiding the rest.
+            $fails = @()
             python visible_check.py rb$i/app
-            if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
+            if ($LASTEXITCODE -ne 0) { $fails += "visible AETHON in installed web" }
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
-            if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
-            if ($ver -ne "1.0.55") { throw "installed app version is $ver" }
-            if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { throw "update host is not datum-dl: $ub" }
+            if ($md5 -ne $want) { $fails += "installed web is not what this build packaged: got $md5 want $want" }
+            if ($ver -ne "1.0.55") { $fails += "installed app version is $ver" }
+            $vj = Get-Content rb$i\app\version.json -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+            if (-not $vj) { $fails += "the packaged web has no version.json" }
+            elseif ($vj.version -ne $ver) { $fails += "version.json says $($vj.version), the package says $ver" }
+            if ($datum -lt 1) { $fails += "installed web does not say DATUM" }
+            if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { $fails += "update host is not datum-dl: $ub" }
+            if ($fails.Count) { throw ("run ${i}: " + ($fails -join "; ")) }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
           Write-Host ("styles: " + ($styles -join ", "))

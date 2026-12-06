@@ -27,6 +27,7 @@ jobs:
           mv ci-guard.js work/main.js
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.55';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -98,6 +99,10 @@ jobs:
           if ($md5 -ne $want) { throw "installed web is not what the main source packaged: got $md5 want $want" }
           python visible_check.py rbmain/app
           if ($LASTEXITCODE -ne 0) { throw "visible AETHON in the installed web" }
+          $vj = Get-Content rbmain\app\version.json -Raw | ConvertFrom-Json
+          Write-Host ("version.json: " + ($vj | ConvertTo-Json -Compress))
+          if ($vj.product -ne "PRISM") { throw "version.json names $($vj.product)" }
+          if ($vj.version -ne $ver) { throw "version.json says $($vj.version) but the package says $ver" }
           Write-Host "main source check ok: builds, installs silently, and the installed app is the source we packaged"
       - name: GPU rescue (a dead GPU process restarts the app in software mode)
         uses: ./.github/actions/gpu-rescue
