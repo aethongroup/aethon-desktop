@@ -15,6 +15,7 @@ three checks above fails the run.
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -26,19 +27,73 @@ TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix"]
 PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"]
 
-# What each product actually ships. A route for one of these must resolve to a real asset: if it
-# answers "no release" or "no asset" that is a broken route, not a platform the product lacks.
-# Without this list, a platform whose release falls out of the feed window looks like a product
-# that never shipped it, which is how a 404 hid behind a green check.
-SHIPS = {
-    "prism": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
-    "forge": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
-    "cortex": ["windows", "android"],
-    "lucid": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
-    "eon": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
-    "sentrix": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+# What each product ships is derived from the releases themselves: if any release of a product
+# carries an asset for a platform, that platform ships and its route must resolve. Deriving it
+# means the expectation cannot go stale, and a product that starts shipping something new is
+# expected from its first tag.
+#
+# One override, because derivation cannot see it: LUCID names its Intel dmg LUCID-<version>.dmg
+# with no architecture token, so the Intel mac route exists without an asset name to prove it.
+OVERRIDES = {"lucid": ["mac-intel"]}
+
+# And one exclusion, because derivation sees history rather than the current product: OMNIVERSE-era
+# releases carry Linux and Mac builds under omniverse-* tags, but CORTEX ships Windows and Android
+# and its worker mapping deliberately has no Linux or Mac route. If CORTEX ships Linux again, delete
+# this line rather than widening it.
+EXCLUDE = {"cortex": ["linux", "linux-deb", "mac", "mac-intel"]}
+
+ASSET_TESTS = {
+    "windows": r"(Setup|x64).*\.exe$",
+    "linux": r"\.AppImage$",
+    "linux-deb": r"\.deb$",
+    "mac": r"\.dmg$",
+    "mac-intel": r"(x64|intel).*\.dmg$",
+    "android": r"\.apk$",
+    "web": r"\.zip$",
 }
+
+
+def all_releases():
+    """Every release, paged with a cap so a huge feed cannot run away."""
+    out = []
+    for page in range(1, 9):
+        url = "https://api.github.com/repos/%s/releases?per_page=100&page=%d" % (REPO, page)
+        with fetch(url, "application/vnd.github+json") as r:
+            batch = json.load(r)
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+    return out
+
+
+def shipped_platforms(releases):
+    ships = {}
+    for rel in releases:
+        tag = (rel.get("tag_name") or "").lower()
+        product = None
+        for p in PRODUCTS:
+            if tag.startswith(p + "-"):
+                product = p
+        if product is None and tag.startswith("omniverse-"):
+            product = "cortex"
+        if not product:
+            continue
+        names = [a.get("name") or "" for a in rel.get("assets", [])]
+        for platform, pattern in ASSET_TESTS.items():
+            if any(re.search(pattern, n, re.I) for n in names):
+                ships.setdefault(product, set()).add(platform)
+    for product, extra in OVERRIDES.items():
+        ships.setdefault(product, set()).update(extra)
+    for product, gone in EXCLUDE.items():
+        ships.get(product, set()).difference_update(gone)
+    return ships
+
+
 UA = "datum-dl-check/1.0"
+# Busting the worker's ten-minute release cache costs three GitHub calls per route, so it is opt-in:
+# use it right after a release or a worker change, not on every scheduled run.
+REFRESH = os.environ.get("DATUM_DL_REFRESH") == "1"
+BUST = "?refresh=1" if REFRESH else ""
 
 
 def fetch(url, accept=None):
@@ -60,7 +115,7 @@ _NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
 
 def latest(product, platform):
     """The share-link route. It must hand a person a file, not a page of JSON."""
-    url = "%s/latest/%s/%s" % (BASE, product, platform)
+    url = "%s/latest/%s/%s%s" % (BASE, product, platform, BUST)
     req = urllib.request.Request(url, headers={"user-agent": UA})
     try:
         r = _NO_REDIRECT.open(req, timeout=60)
@@ -75,7 +130,7 @@ def latest(product, platform):
 
 def version(product, platform):
     """The worker's JSON answer for one route, or a reason it does not apply."""
-    url = "%s/version/%s/%s" % (BASE, product, platform)
+    url = "%s/version/%s/%s%s" % (BASE, product, platform, BUST)
     try:
         with fetch(url, "application/json") as r:
             return json.load(r), None
@@ -154,11 +209,18 @@ def main():
     failures = []
     checked = []  # routes that carry a release and a checksum, for the byte check
 
+    try:
+        ships = shipped_platforms(all_releases())
+    except Exception as e:  # noqa: BLE001 - without the list nothing can be judged
+        print("could not read the release list to derive what each product ships: %s" % e)
+        return 1
+    print("derived platforms per product: " + ", ".join("%s=%s" % (p, "/".join(sorted(ships.get(p, [])))) for p in PRODUCTS))
+
     for product in PRODUCTS:
         for platform in PLATFORMS:
             info, why = version(product, platform)
             if why == "n/a":
-                if platform in SHIPS.get(product, []):
+                if platform in ships.get(product, set()):
                     rows.append((product, platform, "FAIL", "this product ships this platform but the route has no release"))
                     failures.append("%s/%s: the route answers no release or no asset, but %s does ship %s" % (product, platform, product, platform))
                 else:
