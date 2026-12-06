@@ -43,8 +43,7 @@ jobs:
           set -e
           gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir /tmp/pl --clobber
           test "$(md5sum /tmp/pl/${{ inputs.payload_asset }} | cut -d' ' -f1)" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
-          rm -rf work && mkdir work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx --strip-components=0 || true
-          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
+          rm -rf /tmp/plx work && mkdir -p /tmp/plx work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
           cp -r /tmp/plx/* work/
           test -f work/main.js && test -f work/qa/updater-e2e.js || { echo "FAIL: the payload carries no shell or no updater harness"; exit 1; }
           (cd work && npm install --no-audit --no-fund)
@@ -71,12 +70,20 @@ jobs:
           echo "== case 1: the published build must be offered nothing"
           LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
           grep -E "app version under test|live route offers" /tmp/case1.log | head -3
+          # The harness is written for the older-build case, so it exits non-zero here by design.
+          # The launch-check line is what this case reads, and it must say exactly "current":
+          # available means it offered itself, error/idle/checking means the check never ran.
           S1=$(grep -oE "status=[a-z]+" /tmp/case1.log | head -1)
           V1=$(grep -oE "route version=[0-9.]+" /tmp/case1.log | head -1)
           echo "case1 $S1 $V1"
-          if [ "$S1" = "status=available" ]; then echo "FAIL: ${{ inputs.current }} was offered an update for itself"; exit 1; fi
+          if [ "$S1" != "status=current" ]; then echo "FAIL: ${{ inputs.current }} did not report current against its own route ($S1)"; exit 1; fi
           echo "== case 2: the older build must be offered ${{ inputs.current }}"
-          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case2.log 2>&1 || true
+          set +e
+          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case2.log 2>&1
+          C2=$?
+          set -e
+          echo "case2 harness exit: $C2"
+          if [ "$C2" -ne 0 ]; then echo "FAIL: the harness did not confirm both the offer and the no-offer-at-equal in live mode"; tail -20 /tmp/case2.log; exit 1; fi
           grep -E "app version under test|live route offers" /tmp/case2.log | head -3
           S2=$(grep -oE "status=[a-z]+" /tmp/case2.log | head -1)
           V2=$(grep -oE "route version=[0-9.]+" /tmp/case2.log | head -1)
