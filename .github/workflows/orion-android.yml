@@ -41,6 +41,11 @@ on:
         required: true
         default: 'true'
         type: string
+      prove_update_from:
+        description: Optional. A published tag (for example orion-android-v0.4.0) to install and update from, to prove the in-app updater.
+        required: false
+        default: ''
+        type: string
 
 jobs:
   android:
@@ -147,7 +152,7 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }
           grep -q "application-label:'ORION'" /tmp/badging.txt || { echo "FAIL: the APK is not labelled ORION"; exit 1; }
           unzip -p "$APK" assets/www/index.html | grep -q 'device-width' || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
-          unzip -l "$APK" assets/www/ | tail -5
+          unzip -l "$APK" | grep "assets/www/" | head -8
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256
@@ -215,5 +220,42 @@ jobs:
             ev/
             /tmp/badging.txt
             /tmp/certs.txt
+          compression-level: 0
+          if-no-files-found: warn
+
+  updater:
+    # Proves the in-app updater on a real Android runtime: install the older
+    # published build, let the app find this run's newer release by itself, and
+    # read the installed version back afterwards. Only runs when asked.
+    if: inputs.prove_update_from != ''
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version || '0.4.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the older published build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/old
+          gh release download "${{ inputs.prove_update_from }}" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
+          ls -l /tmp/old
+
+      - name: Install it and let the app update itself
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash orion-android-src/gate/updater-proof.sh "${{ inputs.prove_update_from }}" "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orion-updater-proof
+          path: ev/
           compression-level: 0
           if-no-files-found: warn

@@ -69,6 +69,8 @@ final class Updater {
                 checking = false;
                 if (rel == null) return;
                 if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) return;
+                Log.i(TAG, "update available " + rel.version + " (installed "
+                        + BuildConfig.VERSION_NAME + ")");
                 final Release found = rel;
                 ui.post(new Runnable() {
                     @Override
@@ -158,6 +160,7 @@ final class Updater {
 
     private static void download(final Activity act, final Release rel) {
         final String fileName = "ORION-" + rel.version + ".apk";
+        Log.i(TAG, "update downloading " + rel.apkUrl);
         DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
         if (dm == null) return;
         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(rel.apkUrl));
@@ -178,6 +181,7 @@ final class Updater {
                 }
                 File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 File apk = new File(dir, fileName);
+                Log.i(TAG, "update downloaded " + (apk.exists() ? apk.length() : 0) + " bytes");
                 if (!apk.exists() || apk.length() == 0) {
                     Log.i(TAG, "update download produced no file");
                     return;
