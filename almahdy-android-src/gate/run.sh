@@ -294,6 +294,14 @@ else
   if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
     fail "the app is still in front: no camera app opened"
   fi
+  # The file picker is also "not our app", so name the camera itself.
+  if grep -q "camera=none installed\|camera=launch failed\|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper fell back to the picker instead of opening the camera"
+  fi
+  grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
+    || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
+  grep -m1 "mCurrentFocus" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
+    || fail "the window in front is not a camera app"
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
   echo "PASS: a camera app opened from the store's camera button"

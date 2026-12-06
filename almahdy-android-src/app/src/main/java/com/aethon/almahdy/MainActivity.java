@@ -349,11 +349,6 @@ public class MainActivity extends Activity {
      */
     private void launchCamera(WebChromeClient.FileChooserParams params) {
         Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-        if (capture.resolveActivity(getPackageManager()) == null) {
-            Log.i(TAG, "camera=none installed, falling back to the picker");
-            launchPicker(params);
-            return;
-        }
         Uri out;
         try {
             File dir = new File(getCacheDir(), "camera");
