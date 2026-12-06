@@ -1,4 +1,4 @@
-name: LUCID desktop 1.9.6 mac build and publish
+name: LUCID desktop 1.9.7 mac build and publish
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -29,14 +29,19 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
-          (cd work && npm pkg set version=1.9.6)
-          # Take the verified v62 payload from its own release and prove the bytes before packaging.
-          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v62/lucid-desktop-v62.tar.gz
-          test "$(md5 -q /tmp/payload.tar.gz)" = "56db8a3f463a4c5ab104d9e7fa31b9b3" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          (cd work && npm pkg set version=1.9.7)
+          # Take the gated v64 re-cut from its own release and prove the bytes before packaging.
+          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v64/lucid-desktop-v64.tar.gz
+          test "$(md5 -q /tmp/payload.tar.gz)" = "791a60d7f34bd41cac30b644c0dff844" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
-          test "$(md5 -q work/www/index.html)" = "5b0d4d9bacd560baadffcffece5170d9" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater
+          # hooks lives in main.js and only the payload carries it.
+          cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
+          test "$(md5 -q work/main.js)" = "fe0d8c1502b923bd82db4147b63c2ee7" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
+          test "$(md5 -q work/www/index.html)" = "e6df0240b57d2988a7e4b99ee3b567c3" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5 -q work/www/app.js)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          echo 62 > work/expected-web.txt
+          echo 64 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -125,11 +130,25 @@ jobs:
             echo "READBACK mac app=$APPV web=$WEBV"
             grep -qE "const C = .v$WEB." rb/www/sw.js
             grep -rq DATUM rb/www
-            test "$(md5 -q rb/www/index.html)" = "5b0d4d9bacd560baadffcffece5170d9" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+            test "$(md5 -q rb/www/index.html)" = "e6df0240b57d2988a7e4b99ee3b567c3" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
             test "$(md5 -q rb/www/app.js)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
-          gh release view lucid-mac-v1.9.6 --repo aethongroup/aethon-desktop >/dev/null 2>&1 || gh release create lucid-mac-v1.9.6 --repo aethongroup/aethon-desktop --title "LUCID macOS 1.9.6" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
-          gh release upload lucid-mac-v1.9.6 *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
+          TAG=lucid-mac-v1.9.7
+          # A draft is invisible to the route, so a failed run leaves nothing servable.
+          if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
+            echo "release $TAG already exists; uploading to it"
+          else
+            gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS 1.9.7" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+            echo "created $TAG as a draft"
+          fi
+          gh release upload "$TAG" *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
+      - name: Publish the draft, now that the dmgs are read back and checked
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit lucid-mac-v1.9.7 --repo aethongroup/aethon-desktop --draft=false
+          echo "lucid-mac-v1.9.7 is published"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
