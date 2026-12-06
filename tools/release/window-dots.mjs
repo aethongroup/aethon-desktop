@@ -69,10 +69,12 @@ const READ = (idx) => `(()=>{
   const words = ${JSON.stringify(WORDS)};
   const all = [...document.querySelectorAll('button, [role=button], .pbd, .ab-dot, .eon-dot, [class*=dot]')];
   const lab = e => ((e.getAttribute('aria-label') || e.title || '') + '').toLowerCase();
-  const dots = all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5))));
+  const cand = all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5))));
+  const sized = cand.filter(e => { const r = e.getBoundingClientRect(); return r.width >= 4 && r.height >= 4; });
+  const dots = sized.filter(e => !sized.some(o => o !== e && e.contains(o)));
   const b = dots[${idx}];
   if (!b) return 'null';
-  const under = (function(){ const el = document.elementFromPoint(Math.round(b.getBoundingClientRect().left + b.getBoundingClientRect().width/2), Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height/2)); if (!el) return null; const r = el.getBoundingClientRect(); return {tag: el.tagName, cls: (el.className||'')+'', html: JSON.stringify((el.outerHTML||'').replace(/\s+/g,' ').slice(0,200)), rect: Math.round(r.left)+','+Math.round(r.top)+' '+Math.round(r.width)+'x'+Math.round(r.height), same: el === b || b.contains(el) || el.contains(b)}; })();
+  const under = (function(){ const el = document.elementFromPoint(Math.round(b.getBoundingClientRect().left + b.getBoundingClientRect().width/2), Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height/2)); if (!el) return null; const r = el.getBoundingClientRect(); return {tag: el.tagName, cls: (el.className||'')+'', html: JSON.stringify((el.outerHTML||'').replace(/\s+/g,' ').slice(0,600)), rect: Math.round(r.left)+','+Math.round(r.top)+' '+Math.round(r.width)+'x'+Math.round(r.height), same: el === b || b.contains(el) || el.contains(b)}; })();
   const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
   const be = getComputedStyle(b, '::before'), af = getComputedStyle(b, '::after');
   const bgImg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : 'none';
@@ -88,6 +90,16 @@ const READ = (idx) => `(()=>{
     key: (b.id || '') + '|' + (b.getAttribute('aria-label') || b.title || '') + '|' + ${idx},
     under: under, vw: window.innerWidth, vh: window.innerHeight
   });
+})()`;
+
+const LIST = `(()=>{
+  const words = ${JSON.stringify(WORDS)};
+  const all = [...document.querySelectorAll('button, [role=button], .pbd, .ab-dot, .eon-dot, [class*=dot]')];
+  const lab = e => ((e.getAttribute('aria-label') || e.title || '') + '').toLowerCase();
+  return JSON.stringify(all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5)))).map(e => {
+    const r = e.getBoundingClientRect();
+    return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className ? '.' + String(e.className).trim().replace(/\s+/g, '.') : '') + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' text="' + (e.textContent || '').trim().slice(0, 12) + '"';
+  }));
 })()`;
 
 const isCovered = (d, when) => {
@@ -119,6 +131,17 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   }
   if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); process.exit(1); }
   ok('dots are in ' + page.url);
+  ok('dom: ' + JSON.parse(await C.ev(LIST)).join(' | '));
+
+  /* The window has to be open before the dots can be read. A splash or first-run layer is a fixed
+     full-window element over everything, so wait for the pointer to reach the first dot rather than
+     call a clean app covered because it was still starting up. A layer that never leaves still fails. */
+  for (let i = 0; i < 25; i++) {
+    const probe = JSON.parse(await C.ev(READ(0)) || 'null');
+    if (probe && probe.under && probe.under.same) break;
+    if (i === 0) ok('waiting for the window to finish opening before measuring');
+    await sleep(1000);
+  }
 
   const rest = [];
   for (let i = 0; i < 3; i++) rest.push(JSON.parse(await C.ev(READ(i))));
