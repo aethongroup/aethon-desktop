@@ -657,6 +657,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The pack manifest is read below; this job never downloaded it, so the read died after the
+          # artifacts were already checksummed. Same file the other jobs verify against.
+          mkdir -p /tmp/pl
+          for i in 1 2 3 4; do
+            gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber && break
+            echo "manifest download attempt $i failed, retrying"; sleep $((i*15))
+          done
+          test -s /tmp/pl/manifest.json || { echo "FAIL: the pack manifest could not be downloaded"; exit 1; }
           set -e
           ls -l win lin
           cp win/PRISM-Setup.exe PRISM-Setup.exe
