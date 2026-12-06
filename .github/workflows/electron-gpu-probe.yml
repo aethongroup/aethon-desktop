@@ -46,6 +46,13 @@ jobs:
           process.on('uncaughtException', e => { log('uncaught', String(e)); fs.writeFileSync('gpu-report.txt', out.join('\n') + '\n'); app.exit(3); });
           J
           ls -l
+      - name: What display adapter the runner has
+        shell: pwsh
+        run: |
+          Write-Host "--- Win32_VideoController"
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, VideoProcessor, AdapterRAM | Format-List
+          Write-Host "--- Win32_ComputerSystem model"
+          Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer, Model | Format-List
       - name: Run each Electron line with the GPU sandbox on
         shell: pwsh
         run: |
@@ -54,9 +61,20 @@ jobs:
           foreach ($v in $versions) {
             Write-Host "===== electron $v ====="
             Push-Location probe
-            npm install --no-audit --no-fund "electron@$v" 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+            try {
+            npm install --no-audit --no-fund "electron@$v" 2>&1 | ForEach-Object { Write-Host $_ }
             $ver = node -p "require('./node_modules/electron/package.json').version"
             Write-Host "installed electron $ver"
+            if (-not (Test-Path "node_modules\electron\dist\electron.exe")) {
+              Write-Host "NO BINARY after npm install: running the package install script"
+              node node_modules/electron/install.js 2>&1 | ForEach-Object { Write-Host $_ }
+            }
+            if (-not (Test-Path "node_modules\electron\dist\electron.exe")) {
+              Write-Host "STILL NO BINARY for $ver: skipping this line"
+              Get-ChildItem node_modules\electron | Select-Object Name | ForEach-Object { Write-Host $_.Name }
+              Pop-Location
+              continue
+            }
             Remove-Item gpu-report.txt -ErrorAction SilentlyContinue
             $env:ELECTRON_ENABLE_LOGGING = "1"
             $p = Start-Process -FilePath "node_modules\electron\dist\electron.exe" -ArgumentList "." -PassThru -RedirectStandardError "err-$ver.txt" -RedirectStandardOutput "out-$ver.txt"
@@ -69,6 +87,7 @@ jobs:
             $gpuLines | ForEach-Object { Write-Host $_ }
             Copy-Item "err-$ver.txt" "../evidence/err-$ver.txt" -ErrorAction SilentlyContinue
             Copy-Item "out-$ver.txt" "../evidence/out-$ver.txt" -ErrorAction SilentlyContinue
+            } catch { Write-Host "LINE FAILED for ${v}: $_" }
             Pop-Location
           }
       - uses: actions/upload-artifact@v4
