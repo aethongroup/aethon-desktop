@@ -1,0 +1,79 @@
+name: Electron GPU probe (Windows)
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Space separated electron versions to try'
+        required: false
+        default: '33.4.11 37.10.3 45.5.0'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the tiny GPU app
+        shell: bash
+        run: |
+          mkdir -p probe && cd probe
+          cat > package.json <<'J'
+          {"name":"gpu-probe","version":"1.0.0","main":"main.js"}
+          J
+          cat > main.js <<'J'
+          const { app, BrowserWindow } = require('electron');
+          const fs = require('fs');
+          const out = [];
+          const log = (k, v) => { out.push(k + ': ' + v); console.log(k + ': ' + v); };
+          app.commandLine.appendSwitch('enable-logging');
+          app.whenReady().then(async () => {
+            try {
+              const w = new BrowserWindow({ show: false, width: 800, height: 600 });
+              await w.loadURL('data:text/html,<h1>gpu probe</h1>');
+              log('chrome', process.versions.chrome);
+              log('electron', process.versions.electron);
+              const st = app.getGPUFeatureStatus();
+              for (const k of Object.keys(st)) log('gpu.' + k, st[k]);
+              try { const info = await app.getGPUInfo('basic'); log('gpuinfo', JSON.stringify(info).slice(0, 500)); } catch (e) { log('gpuinfo_err', String(e)); }
+            } catch (e) { log('window_err', String(e)); }
+            fs.writeFileSync('gpu-report.txt', out.join('\n') + '\n');
+            setTimeout(() => app.exit(0), 1500);
+          });
+          process.on('uncaughtException', e => { log('uncaught', String(e)); fs.writeFileSync('gpu-report.txt', out.join('\n') + '\n'); app.exit(3); });
+          J
+          ls -l
+      - name: Run each Electron line with the GPU sandbox on
+        shell: pwsh
+        run: |
+          $versions = "${{ inputs.versions }}".Split(' ')
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          foreach ($v in $versions) {
+            Write-Host "===== electron $v ====="
+            Push-Location probe
+            npm install --no-audit --no-fund "electron@$v" 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+            $ver = node -p "require('./node_modules/electron/package.json').version"
+            Write-Host "installed electron $ver"
+            Remove-Item gpu-report.txt -ErrorAction SilentlyContinue
+            $env:ELECTRON_ENABLE_LOGGING = "1"
+            $p = Start-Process -FilePath "node_modules\electron\dist\electron.exe" -ArgumentList "." -PassThru -RedirectStandardError "err-$ver.txt" -RedirectStandardOutput "out-$ver.txt"
+            if (-not $p.WaitForExit(90000)) { Write-Host "TIMEOUT: app never exited"; $p.Kill() }
+            Write-Host "exit code: $($p.ExitCode)"
+            if (Test-Path gpu-report.txt) { Get-Content gpu-report.txt | ForEach-Object { Write-Host $_ }; Copy-Item gpu-report.txt "../evidence/gpu-$ver.txt" } else { Write-Host "NO REPORT: the app did not get as far as writing one" }
+            $err = Get-Content "err-$ver.txt" -ErrorAction SilentlyContinue
+            $gpuLines = $err | Select-String -Pattern 'gpu|GPU|crash|Crash|sandbox' | Select-Object -First 20
+            Write-Host "--- GPU/crash lines from stderr"
+            $gpuLines | ForEach-Object { Write-Host $_ }
+            Copy-Item "err-$ver.txt" "../evidence/err-$ver.txt" -ErrorAction SilentlyContinue
+            Copy-Item "out-$ver.txt" "../evidence/out-$ver.txt" -ErrorAction SilentlyContinue
+            Pop-Location
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: electron-gpu-evidence
+          path: evidence
+          compression-level: 0
