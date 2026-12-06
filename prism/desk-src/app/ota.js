@@ -1,131 +1,40 @@
-/* AETHON in-app update card for PRISM. Works in the Electron desktop app and the Android shell.
-   Talks to window.aethonUpdater (Electron preload) or window.prismOta (Android JS interface).
-   It renders its own card and calls the native side; no editor code is touched. */
+// app/ota.js - the update card. main.js injects this after the page loads, so the shipped
+// index.html stays byte-identical to the web build. It renders nothing unless an update is
+// published, and it calls only the bridge preload.js exposes (window.aethonUpdater).
 (function () {
-  if (window.__aethonOtaLoaded) return;
-  window.__aethonOtaLoaded = true;
+  if (window.__otaCard) return;
+  window.__otaCard = 1;
+  var U = window.aethonUpdater;
+  if (!U || typeof U.check !== 'function') return;
 
-  var LANG = (function () {
-    try {
-      var l = localStorage.getItem('prism-lang') || localStorage.getItem('aethon_lang') || document.documentElement.lang || 'en';
-      return String(l).slice(0, 2).toLowerCase();
-    } catch (e) { return 'en'; }
-  })();
-  var AR = LANG === 'ar';
-  var T = {
-    title: AR ? 'تحديث متاح' : 'Update available',
-    body: AR ? 'الإصدار {v} جاهز. يُثبَّت داخل التطبيق بدون تحميل جديد.' : 'Version {v} is ready. It installs inside the app, no new download.',
-    now: AR ? 'تحديث الآن' : 'Update now',
-    later: AR ? 'لاحقاً' : 'Later',
-    downloading: AR ? 'جارٍ التحميل' : 'Downloading',
-    failed: AR ? 'تعذّر التحديث. حاول لاحقاً.' : 'Update failed. Try again later.',
-    ready: AR ? 'اكتمل التحديث، سيُعاد التشغيل.' : 'Update downloaded. Restarting to finish.'
-  };
-
-  var card = null, pending = null;
-
-  function build() {
-    if (card) return card;
+  function card(info) {
     var d = document.createElement('div');
-    d.id = 'aethonOtaCard';
-    d.setAttribute('dir', AR ? 'rtl' : 'ltr');
-    d.style.cssText = [
-      'position:fixed', 'bottom:18px', AR ? 'left:18px' : 'right:18px', 'z-index:2147483000',
-      'width:min(340px,calc(100vw - 36px))', 'box-sizing:border-box',
-      'background:linear-gradient(180deg,#140d16,#0a0609)', 'color:#ffece0',
-      'border:1px solid rgba(255,138,61,.32)', 'border-radius:14px', 'padding:16px 16px 14px',
-      'box-shadow:0 18px 50px rgba(0,0,0,.6)', 'font:400 13px/1.45 "Helvetica Neue","Segoe UI",system-ui,sans-serif',
-      'display:none'
-    ].join(';');
-    d.innerHTML = '<div style="font:600 14px/1.3 inherit;letter-spacing:.02em;margin:0 0 6px">' + T.title + '</div>' +
-      '<div data-msg style="color:#d3b9ab;margin:0 0 12px"></div>' +
-      '<div data-bar style="height:4px;border-radius:4px;background:rgba(255,138,61,.16);overflow:hidden;margin:0 0 12px;display:none"><i style="display:block;height:100%;width:0%;background:#ff8a3d;transition:width .25s"></i></div>' +
-      '<div style="display:flex;gap:8px;justify-content:' + (AR ? 'flex-start' : 'flex-end') + '">' +
-      '<button data-later style="background:transparent;color:#b79c8d;border:1px solid rgba(255,138,61,.25);border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer">' + T.later + '</button>' +
-      '<button data-now style="background:#ff8a3d;color:#180a02;border:0;border-radius:9px;padding:8px 14px;font:600 13px/1 inherit;cursor:pointer">' + T.now + '</button>' +
-      '</div>';
+    d.id = 'otaCard';
+    d.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483646;width:288px;background:#100c12;color:#eef1ff;border:1px solid rgba(255,45,149,.5);border-radius:10px;padding:14px;font:400 13px/1.5 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.55)';
+    d.innerHTML =
+      '<div style="font-weight:700;letter-spacing:.04em;font-size:12px;color:#ff2d95">PRISM ' + String(info.version || '') + '</div>' +
+      '<div style="margin:6px 0 10px">A new version is ready to install.</div>' +
+      '<div style="display:flex;gap:8px"><button id="otaGo" style="flex:1;background:linear-gradient(90deg,#ff2d95,#ff8a3d);border:0;color:#fff;font-weight:700;padding:8px;border-radius:7px">Install</button>' +
+      '<button id="otaNo" style="background:transparent;border:1px solid rgba(255,255,255,.18);color:#c9c3ce;padding:8px;border-radius:7px">Later</button></div>' +
+      '<div id="otaSt" style="margin-top:8px;font-size:12px;color:#8b93b8;min-height:16px"></div>';
     document.body.appendChild(d);
-    d.querySelector('[data-later]').onclick = function () { hide(); };
-    d.querySelector('[data-now]').onclick = function () { start(); };
-    card = d;
-    return d;
+    var st = d.querySelector('#otaSt');
+    d.querySelector('#otaNo').onclick = function () { d.remove(); };
+    d.querySelector('#otaGo').onclick = function () {
+      st.textContent = 'Downloading...';
+      try {
+        U.onProgress(function (p) { if (p && typeof p.pct === 'number') st.textContent = 'Downloading ' + Math.round(p.pct) + '%'; });
+        Promise.resolve(U.apply()).then(function (r) {
+          if (r && r.ok) st.textContent = r.restarting ? 'Restarting...' : 'Installed. Restart PRISM.';
+          else if (r && r.reason === 'checksum') st.textContent = 'Download was damaged. Try again.';
+          else if (r && (r.reason === 'launch' || r.reason === 'open')) st.textContent = 'Could not start the installer' + (r.error ? ': ' + r.error : '.') + ' - the download is in your temp folder.';
+          else st.textContent = 'Nothing to install.';
+        }).catch(function () { st.textContent = 'Could not install.'; });
+      } catch (e) { st.textContent = 'Could not install.'; }
+    };
   }
 
-  function setMsg(text) { if (card) card.querySelector('[data-msg]').textContent = text; }
-  function setProgress(pct, label) {
-    if (!card) return;
-    var bar = card.querySelector('[data-bar]');
-    bar.style.display = 'block';
-    bar.querySelector('i').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    if (label) setMsg(label);
-  }
-  function hide() { if (card) card.style.display = 'none'; }
-
-  function show(v) {
-    build();
-    setMsg(T.body.replace('{v}', v || ''));
-    card.querySelector('[data-bar]').style.display = 'none';
-    card.querySelector('[data-now]').style.display = '';
-    card.querySelector('[data-later]').style.display = '';
-    card.style.display = 'block';
-  }
-
-  function retry() {
-    if (!card) return;
-    card.querySelector('[data-now]').style.display = '';
-    card.querySelector('[data-later]').style.display = '';
-  }
-
-  function start() {
-    build();
-    card.querySelector('[data-now]').style.display = 'none';
-    card.querySelector('[data-later]').style.display = 'none';
-    setProgress(0, T.downloading + ' 0%');
-    if (window.aethonUpdater) {
-      window.aethonUpdater.apply().then(function (r) {
-        if (r && r.ok) { setProgress(100, T.ready); }
-        else { setProgress(0, T.failed); retry(); }
-      }).catch(function () { setProgress(0, T.failed); retry(); });
-    } else if (window.prismOta) {
-      window.prismOta.apply();
-    } else {
-      setProgress(0, T.failed); retry();
-    }
-  }
-
-  window.__aethonOtaState = function (json) {
-    var s = {};
-    try { s = typeof json === 'string' ? JSON.parse(json) : (json || {}); } catch (e) { s = {}; }
-    if (pending) { var cb = pending; pending = null; cb(s); return; }
-    if (s.state === 'progress') { setProgress(s.pct || 0, (s.label || T.downloading) + ' ' + Math.round(s.pct || 0) + '%'); return; }
-    if (s.state === 'applied') { setProgress(100, T.ready); return; }
-    if (s.state === 'error') { setProgress(0, T.failed); retry(); return; }
-    if (s.state === 'available') { show(s.version); return; }
-  };
-
-  function check(cb) {
-    var done = cb || function () {};
-    if (window.aethonUpdater) {
-      window.aethonUpdater.check().then(function (r) { done(r || {}); }).catch(function () { done({}); });
-    } else if (window.prismOta) {
-      pending = done;
-      window.prismOta.check();
-    } else { done({}); }
-  }
-
-  if (window.aethonUpdater && window.aethonUpdater.onProgress) {
-    window.aethonUpdater.onProgress(function (p) {
-      if (p && typeof p.pct === 'number') setProgress(p.pct, T.downloading);
-    });
-  }
-
-  function boot() {
-    check(function (s) { if (s && s.available) show(s.version); });
-    setInterval(function () {
-      check(function (s) { if (s && s.available && card && card.style.display === 'none') show(s.version); });
-    }, 6 * 60 * 60 * 1000);
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else setTimeout(boot, 1200);
+  setTimeout(function () {
+    try { Promise.resolve(U.check()).then(function (i) { if (i && i.available) card(i); }).catch(function () {}); } catch (e) {}
+  }, 4000);
 })();

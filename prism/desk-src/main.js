@@ -226,6 +226,23 @@ function sha256File(file) {
 
 ipcMain.handle('update:check', () => updateCheck());
 
+// spawn() reports a failure to start by emitting 'error' on the child object, not by throwing, so
+// an unlistened failure is an uncaught exception in the main process - the user sees a crash
+// instead of an error card, after the update has already been recorded as handed over. This
+// returns a verdict: ok only once the child has actually spawned, and the message when it has not.
+function launchDetached(bin) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (r) => { if (!settled) { settled = true; resolve(r); } };
+    let child;
+    try { child = spawn(bin, [], { detached: true, stdio: 'ignore' }); }
+    catch (e) { return done({ ok: false, error: String(e && e.message) }); }
+    child.on('error', (e) => done({ ok: false, error: String(e && e.message) }));
+    child.once('spawn', () => { try { child.unref(); } catch (e) {} done({ ok: true }); });
+    setTimeout(() => done({ ok: false, error: 'no start confirmation' }), 2000);
+  });
+}
+
 ipcMain.handle('update:apply', async () => {
   const info = await updateCheck();
   if (!info.available) return { ok: false, reason: 'none' };
@@ -243,7 +260,8 @@ ipcMain.handle('update:apply', async () => {
       if (want && want !== got) { try { fs.unlinkSync(dest); } catch (e) {} return { ok: false, reason: 'checksum' }; }
     }
     if (process.platform === 'win32') {
-      spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      const r = await launchDetached(dest);
+      if (!r.ok) return { ok: false, reason: 'launch', error: r.error };
       setTimeout(() => app.quit(), 1200);
       return { ok: true, restarting: true };
     }
@@ -253,11 +271,15 @@ ipcMain.handle('update:apply', async () => {
       fs.copyFileSync(dest, tmp);
       fs.chmodSync(tmp, 0o755);
       fs.renameSync(tmp, cur);
-      spawn(cur, [], { detached: true, stdio: 'ignore' }).unref();
+      const r = await launchDetached(cur);
+      if (!r.ok) return { ok: false, reason: 'launch', error: r.error };
       setTimeout(() => app.quit(), 800);
       return { ok: true, restarting: true };
     }
-    await shell.openPath(dest);
+    // shell.openPath does not throw when it fails: it resolves to an error string ('' on success),
+    // so a hand-off that could not open anything used to report success. Decide from the string.
+    const openErr = await shell.openPath(dest);
+    if (openErr) return { ok: false, reason: 'open', error: String(openErr) };
     return { ok: true, manual: true };
   } catch (e) {
     return { ok: false, reason: String(e && e.message) };
