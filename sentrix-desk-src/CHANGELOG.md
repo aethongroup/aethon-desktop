@@ -2,6 +2,15 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.0 - 2026-12-05
+- SCIM: your identity provider (Okta, Entra ID...) adds, updates, disables and removes people by itself, and signed-in people are logged out the moment they are deactivated // SCIM: مزوّد الهوية (Okta وEntra ID...) بيضيف ويعدّل ويعطّل ويشيل الناس لوحده، والمعطَّل بيتخرّج فوراً
+- Require two-factor for everyone in a workspace // فرض التحقق بخطوتين على كل أعضاء مساحة العمل
+- QR code for the two-factor setup // QR code لإعداد التحقق بخطوتين
+- Announcement banner (planned maintenance) shown to everyone, and a public /status endpoint // شريط إعلان (صيانة مجدولة) بيظهر للكل، وendpoint عام /status
+- Prometheus /metrics for the operator (SENTRIX_METRICS_TOKEN) // مقاييس Prometheus للمشغّل
+- Scheduled runs that cannot start (plan limit, feature off) now show in the Audit tab // التشغيلات المجدولة اللي ماقدرتش تبدأ (حد الخطة، ميزة متوقفة) بتظهر في تبويب Audit
+- Repository files: .gitignore, SECURITY.md, CONTRIBUTING.md, issue and pull request templates // ملفات المستودع: .gitignore وSECURITY.md وCONTRIBUTING.md وقوالب الـ issues والـ pull requests
+
 ## 2.1.6 - 2026-12-06
 - The window dots carry nothing inside them: no x, no minus, no box, at rest or with the pointer on them. Hovering lightens the dot itself and pressing dims it // أزرار النافذة مفيش جواها حاجة: لا × ولا شرطة ولا مربع، لا وهي سايبة ولا والماوس عليها. الوقوف عليها بيفتّح لونها والدوس بيغمّقه
 

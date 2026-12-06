@@ -88,7 +88,7 @@ class Tenants {
     if (t.store.timer) { clearTimeout(t.store.timer); t.store.timer = null; }
     this.map.delete(id); this.db.exec('BEGIN');
     try {
-      for (const tbl of ['workflows', 'runs', 'kv', 'secrets', 'records', 'memberships', 'invites', 'sso_configs', 'sso_domains', 'billing', 'usage', 'api_tokens']) { try { this.db.prepare(`DELETE FROM ${tbl} WHERE workspace_id = ?`).run(id); } catch { /* table not created in this setup */ } }
+      for (const tbl of ['workflows', 'runs', 'kv', 'secrets', 'records', 'memberships', 'invites', 'sso_configs', 'sso_domains', 'billing', 'usage', 'api_tokens', 'scim_tokens']) { try { this.db.prepare(`DELETE FROM ${tbl} WHERE workspace_id = ?`).run(id); } catch { /* table not created in this setup */ } }
       try { this.db.prepare('DELETE FROM identities WHERE provider = ?').run('org:' + id); } catch { /* none */ }
       this.db.prepare('DELETE FROM workspaces WHERE id = ?').run(id); this.db.exec('COMMIT');
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }

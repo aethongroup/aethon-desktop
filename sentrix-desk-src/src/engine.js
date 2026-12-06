@@ -22,9 +22,7 @@ class Engine {
     this.pending = new Set();
     // runs left "running" by a crash are marked interrupted
     this.store.data.audit = this.store.data.audit || [];
-    // keepInFlight: the Cloudflare Worker builds a fresh engine per request, so runs still
-    // moving in another request must not be marked interrupted.
-    if (!opts.keepInFlight) for (const r of this.store.data.runs) if (r.status === 'running' || r.status === 'queued') { r.status = 'interrupted'; r.finishedAt = new Date().toISOString(); }
+    for (const r of this.store.data.runs) if (r.status === 'running' || r.status === 'queued') { r.status = 'interrupted'; r.finishedAt = new Date().toISOString(); }
     this.store.save();
     if (opts.autoResume) setImmediate(() => { for (const r of this.store.data.runs.filter((x) => x.status === 'interrupted' && !x.resumedBy)) { try { r.resumedBy = this.resumeRun(r.id).run.id; } catch { /* workflow deleted */ } } });
   }

@@ -14,6 +14,7 @@ const { migrate } = require('./src/migrate');
 const ops = require('./src/ops');
 const release = require('./src/release');
 const { Feedback } = require('./src/feedback');
+const { qrSvg } = require('./src/qr');
 const { httpError } = require('./src/engine');
 const { handleApi } = require('./src/api');
 
@@ -43,6 +44,11 @@ const oauth = new OAuth(env, { allowPrivate: env.SENTRIX_ALLOW_PRIVATE === '1', 
 const billing = new Billing(tenants.db, { env, publicUrl: PUBLIC_URL });
 tenants.attachBilling(billing);
 const feedback = new Feedback(tenants.db);
+tenants.db.exec('CREATE TABLE IF NOT EXISTS platform_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+const kvGet = (k) => { const r = tenants.db.prepare('SELECT v FROM platform_kv WHERE k = ?').get(k); return r ? JSON.parse(r.v) : null; };
+const kvSet = (k, v) => v === null ? tenants.db.prepare('DELETE FROM platform_kv WHERE k = ?').run(k) : tenants.db.prepare('INSERT INTO platform_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v));
+const announcement = () => { const a = kvGet('announcement'); return a && (!a.until || new Date(a.until) > new Date()) ? { message: a.message, level: a.level, until: a.until || null } : null; };
+const STARTED = Date.now(), httpCount = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
 // Bring the database to the version this program expects (a backup is taken first). If that is not possible, do not start.
 let MIG; try { MIG = migrate(tenants.db, { dbFile: DB, log: (m) => console.log('[migrate]', m) }); } catch (e) { console.error('[fatal] ' + e.message); ops.alertSync('FATAL, not started: ' + e.message); process.exit(1); }
 const MAX_OWNED = Number(env.SENTRIX_MAX_WORKSPACES_PER_USER) || 3;
@@ -127,7 +133,8 @@ const roleIn = (p, wsId) => { if (p.apiToken) return wsId === p.ws ? p.role : nu
 // viewer: read only. editor: change workflows, run, approve. admin/owner: also secrets and members.
 const permitted = (role, method, sub) => {
   const r = RANK[role];
-  if (sub === 'sso') return r >= RANK.owner;
+  if (sub === 'sso' || sub === 'scim') return r >= RANK.owner;
+  if (sub === 'security') return r >= (method === 'GET' ? RANK.admin : RANK.owner);
   if (sub === 'billing') return r >= (method === 'GET' ? RANK.admin : RANK.owner);
   if (sub === 'secrets' || sub === 'users' || sub === 'invites' || sub === 'export' || sub === 'tokens') return r >= RANK.admin;
   return r >= (method === 'GET' ? RANK.viewer : RANK.editor);
@@ -181,14 +188,14 @@ async function api(req, res, url, seg) {
   if (sub === 'version' && m === 'GET') return send(res, 200, { version: release.version(), schema: MIG.to, node: process.version });
   if (sub === 'changelog' && m === 'GET') return send(res, 200, { entries: release.changelog(20) });
   // a token can run and manage workflows of its own workspace, nothing about people, money, secrets or other tokens
-  if (p.apiToken && (['secrets', 'users', 'invites', 'sso', 'billing', 'export', 'platform', 'password', 'logout', 'logout-all', '2fa', 'tokens', 'feedback', 'resend-verification'].includes(sub) || (sub === 'workspaces' && m !== 'GET') || (sub === 'me' && m === 'DELETE'))) return send(res, 403, { error: 'API tokens cannot use this endpoint' });
+  if (p.apiToken && (['secrets', 'users', 'invites', 'sso', 'billing', 'export', 'platform', 'password', 'logout', 'logout-all', '2fa', 'tokens', 'feedback', 'scim', 'resend-verification'].includes(sub) || (sub === 'workspaces' && m !== 'GET') || (sub === 'me' && m === 'DELETE'))) return send(res, 403, { error: 'API tokens cannot use this endpoint' });
   if (sub === 'logout-all' && m === 'POST') { // sign out of every device, keep this one
     if (!p.id) throw httpError(400, 'only signed-in users have sessions'); accounts.revokeSessions(p.id); return send(res, 200, { token: accounts.newSession(p.id) });
   }
   if (sub === '2fa') {
     if (!p.id) throw httpError(400, 'only signed-in users can use two-factor authentication');
     accounts.rate('2fa:u:' + p.id, 30);
-    if (m === 'POST' && seg[2] === 'setup') return send(res, 200, accounts.totpBegin(p.id));
+    if (m === 'POST' && seg[2] === 'setup') { const r = accounts.totpBegin(p.id); return send(res, 200, { ...r, qr: 'data:image/svg+xml;base64,' + Buffer.from(qrSvg(r.uri)).toString('base64') }); }
     if (m === 'POST' && seg[2] === 'enable') return send(res, 200, { recoveryCodes: accounts.totpEnable(p.id, (await readJson()).code) });
     if (m === 'POST' && seg[2] === 'disable') {
       const b = await readJson(), u = accounts.byId(p.id); if (!u.totp_enabled) throw httpError(400, 'two-factor is not on');
@@ -243,6 +250,14 @@ async function api(req, res, url, seg) {
   if (sub === 'platform') { // the operator's view of every customer
     if (!p.admin) return send(res, 403, { error: 'platform admins only' });
     if (seg[2] === 'update' && m === 'GET') return send(res, 200, await release.checkUpdate({ url: env.SENTRIX_UPDATE_URL, repo: env.SENTRIX_REPO, allowPrivate: env.SENTRIX_ALLOW_PRIVATE === '1', force: url.searchParams.get('refresh') === '1' }));
+    if (seg[2] === 'announcement' && m === 'PUT') { // a banner everybody sees, e.g. planned maintenance
+      const b = await readJson(), msg = String(b.message || '').trim();
+      if (!msg) { kvSet('announcement', null); tenants.get('main').engine.audit('platform.announcement_cleared', '-', {}, p.actor); return send(res, 200, { announcement: null }); }
+      if (msg.length > 300) throw httpError(400, 'the message can be up to 300 characters');
+      const level = b.level || 'info'; if (!['info', 'warning'].includes(level)) throw httpError(400, 'level must be info or warning');
+      let until = null; if (b.until) { until = new Date(b.until); if (isNaN(until) || until < new Date() || until - Date.now() > 30 * 86400000) throw httpError(400, 'until must be a future date within 30 days'); until = until.toISOString(); }
+      kvSet('announcement', { message: msg, level, until, setAt: new Date().toISOString() }); tenants.get('main').engine.audit('platform.announcement', level, { message: msg.slice(0, 100), until }, p.actor); return send(res, 200, { announcement: announcement() });
+    }
     if (seg[2] === 'feedback') {
       if (m === 'GET' && !seg[3]) return send(res, 200, { feedback: feedback.list() });
       if (m === 'POST' && seg[3]) return feedback.setStatus(seg[3], (await readJson()).status) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'no such feedback' });
@@ -254,14 +269,17 @@ async function api(req, res, url, seg) {
       return { id: w.id, name: w.name, createdAt: w.createdAt, seats: accounts.seats(w.id), workflows: wfs.length, activeWorkflows: wfs.filter((x) => x.active).length, plan: w.id === 'main' ? 'internal' : billing.view(w.id).plan, status: bs.status, runsThisMonth: u.runs, agentCallsThisMonth: u.agent };
     });
     const paying = rows.filter((r) => ['active', 'trialing', 'past_due'].includes(r.status));
-    return send(res, 200, { version: release.version(), schema: MIG.to, featuresOff: [...OFF], billingEnabled: billing.enabled, workspaces: rows, totals: { workspaces: rows.length, paying: paying.length, pastDue: rows.filter((r) => r.status === 'past_due').length, runsThisMonth: rows.reduce((n, r) => n + r.runsThisMonth, 0), users: tenants.db.prepare('SELECT COUNT(*) AS c FROM users').get().c } });
+    return send(res, 200, { announcement: announcement(), version: release.version(), schema: MIG.to, featuresOff: [...OFF], billingEnabled: billing.enabled, workspaces: rows, totals: { workspaces: rows.length, paying: paying.length, pastDue: rows.filter((r) => r.status === 'past_due').length, runsThisMonth: rows.reduce((n, r) => n + r.runsThisMonth, 0), users: tenants.db.prepare('SELECT COUNT(*) AS c FROM users').get().c } });
   }
   const wsId = String(req.headers['x-workspace'] || (p.apiToken ? p.ws : p.admin ? 'main' : accounts.defaultWorkspace(p.id) || ''));
   const t = wsId ? tenants.get(wsId) : null, role = t ? roleIn(p, t.id) : null;
-  if (sub === 'me' && m === 'GET') return send(res, 200, { id: p.id || null, email: p.email || null, name: p.name, role: role || 'none', workspace: wsId || null, platformAdmin: !!p.admin, apiToken: !!p.apiToken, twoFactor: p.id ? !!accounts.byId(p.id).totp_enabled : false, emailVerified: p.id ? !!accounts.byId(p.id).verified : true });
+  if (sub === 'me' && m === 'GET') return send(res, 200, { id: p.id || null, email: p.email || null, name: p.name, role: role || 'none', workspace: wsId || null, platformAdmin: !!p.admin, apiToken: !!p.apiToken, twoFactorRequired: !!(t && (t.store.data.settings || {}).require2fa), twoFactor: p.id ? !!accounts.byId(p.id).totp_enabled : false, emailVerified: p.id ? !!accounts.byId(p.id).verified : true });
   if (!t) return wsId ? send(res, 404, { error: 'workspace not found' }) : send(res, 403, { error: 'you do not have access to any workspace' });
   if (!role) return send(res, 403, { error: 'you do not have access to this workspace' });
   if (!permitted(role, m, sub)) return send(res, 403, { error: `your role (${role}) cannot do this` });
+  if (p.id && !p.admin && sub !== 'security' && (t.store.data.settings || {}).require2fa) { // people with a password must have two-factor on to work in this workspace
+    const u = accounts.byId(p.id); if (u.pass && !u.totp_enabled) return send(res, 403, { error: 'This workspace requires two-factor authentication. Turn it on in Settings.', code: '2fa_required' });
+  }
   const rank = RANK[role];
 
   if (sub === 'workflows' && seg[2] === 'generate' && m === 'POST') { // describe it in words, get a valid draft (off until you turn it on)
@@ -303,6 +321,26 @@ async function api(req, res, url, seg) {
     for (const c of t.engine.records.collections()) records[c.name] = t.engine.records.find(c.name, {}, 100);
     return send(res, 200, { sentrix: 1, exportedAt: new Date().toISOString(), workspace: (tenants.list().find((x) => x.id === t.id) || {}).name, members: accounts.listMembers(t.id).map((u) => ({ email: u.email, role: u.role })),
       workflows: w.map((x) => ({ name: x.name, ...(x.tags && x.tags.length ? { tags: x.tags } : {}), ...(x.alert ? { alert: x.alert } : {}), active: !!x.active, archived: !!x.archived, graph: x.graph })), records });
+  }
+  if (sub === 'scim') { // let the identity provider (Okta, Entra ID...) add and remove people
+    const cfg = sso.config(t.id), base = baseOf(req) + '/scim/v2';
+    if (m === 'GET') return send(res, 200, { enabled: sso.hasScim(t.id), baseUrl: base, domains: cfg ? cfg.domains : [] });
+    if (m === 'POST' && seg[2] === 'token') {
+      if (!cfg || !cfg.domains.length) throw httpError(400, 'set up company login and verify a domain first');
+      const tk = sso.createScimToken(t.id); aud(t, p, 'scim.token_created', t.id, {}); return send(res, 201, { token: tk, baseUrl: base });
+    }
+    if (m === 'DELETE') { sso.revokeScim(t.id); aud(t, p, 'scim.token_revoked', t.id, {}); return send(res, 200, { ok: true }); }
+    return send(res, 405, { error: 'method not allowed' });
+  }
+  if (sub === 'security') { // workspace-wide security settings
+    const st = t.store.data.settings || {};
+    if (m === 'GET') { const mem = accounts.listMembers(t.id).map((x) => accounts.byId(x.id)).filter((x) => x.pass); return send(res, 200, { require2fa: !!st.require2fa, members: mem.length, withTwoFactor: mem.filter((x) => x.totp_enabled).length }); }
+    if (m === 'PUT') {
+      const b = await readJson(); if (typeof b.require2fa !== 'boolean') throw httpError(400, 'require2fa must be true or false');
+      if (b.require2fa && p.id && !p.admin && !accounts.byId(p.id).totp_enabled) throw httpError(400, 'turn on two-factor for yourself first, otherwise you would lock yourself out');
+      t.store.data.settings = { ...st, require2fa: b.require2fa }; t.store.save(); aud(t, p, 'security.require2fa', t.id, { on: b.require2fa }); return send(res, 200, { require2fa: b.require2fa });
+    }
+    return send(res, 405, { error: 'method not allowed' });
   }
   if (sub === 'tokens') {
     if (m === 'GET' && !seg[2]) return send(res, 200, { tokens: accounts.listApiTokens(t.id) });
@@ -371,7 +409,7 @@ async function oauthRoute(req, res, seg) {
       try {
         const idn = await oauth.finish('org', Object.fromEntries(url.searchParams), base), wid = idn.provider.slice(4), c = sso.config(wid);
         if (!c || !c.domains.includes(String(idn.email || '').toLowerCase().split('@')[1])) throw httpError(403, 'this email is not in a domain this company login is verified for');
-        const r = await accounts.external(idn, { allowSignup: false, sso: { domains: c.domains, workspace: wid, role: c.role }, createWorkspace: (n) => tenants.create(n), workspaceExists: (id) => !!tenants.get(id), canAddMember: memberRoom });
+        const r = await accounts.external(idn, { allowSignup: false, sso: { domains: c.domains, workspace: wid, role: c.role, jit: !sso.hasScim(wid) }, createWorkspace: (n) => tenants.create(n), workspaceExists: (id) => !!tenants.get(id), canAddMember: memberRoom });
         return redirect('/#sxtoken=' + r.token);
       } catch (e) { return fail(e.message); }
     }
@@ -388,8 +426,84 @@ async function oauthRoute(req, res, seg) {
   send(res, 404, { error: 'not found' });
 }
 
+function metrics() {
+  const L = []; const g = (name, help, val, labels = '') => L.push(`# HELP ${name} ${help}`, `# TYPE ${name} gauge`, `${name}${labels} ${val}`);
+  const ws = tenants.list(), db = tenants.db, one = (q) => db.prepare(q).get().c, runs = {}; let wf = 0, active = 0, waiting = 0, usageRuns = 0, usageAgent = 0;
+  const ym = new Date().toISOString().slice(0, 7);
+  for (const w of ws) { const t = tenants.get(w.id); for (const x of Object.values(t.store.data.workflows)) if (!x.archived) { wf++; if (x.active) active++; } for (const r of t.store.data.runs) { runs[r.status] = (runs[r.status] || 0) + 1; if (r.status === 'waiting') waiting++; } }
+  usageRuns = one(`SELECT COALESCE(SUM(runs), 0) AS c FROM usage WHERE month = '${ym}'`); usageAgent = one(`SELECT COALESCE(SUM(agent), 0) AS c FROM usage WHERE month = '${ym}'`);
+  g('sentrix_info', 'Build information', 1, `{version="${release.version()}",schema="${MIG.to}"}`);
+  g('sentrix_uptime_seconds', 'Seconds since the server started', Math.floor((Date.now() - STARTED) / 1000));
+  g('sentrix_workspaces', 'Workspaces', ws.length); g('sentrix_users', 'User accounts', one('SELECT COUNT(*) AS c FROM users'));
+  g('sentrix_workflows', 'Workflows that are not archived', wf); g('sentrix_workflows_active', 'Active workflows', active);
+  L.push('# HELP sentrix_runs Runs kept in memory by status', '# TYPE sentrix_runs gauge'); for (const [s, n] of Object.entries(runs)) L.push(`sentrix_runs{status="${s}"} ${n}`);
+  g('sentrix_approvals_waiting', 'Runs waiting for a human decision', waiting);
+  g('sentrix_runs_this_month', 'Billable runs this month, all workspaces', usageRuns); g('sentrix_agent_calls_this_month', 'Agent calls this month, all workspaces', usageAgent);
+  g('sentrix_feedback_new', 'Feedback nobody has looked at yet', one("SELECT COUNT(*) AS c FROM feedback WHERE status = 'new'"));
+  L.push('# HELP sentrix_http_requests_total HTTP responses by class', '# TYPE sentrix_http_requests_total counter'); for (const [c, n] of Object.entries(httpCount)) L.push(`sentrix_http_requests_total{class="${c}"} ${n}`);
+  g('sentrix_process_resident_memory_bytes', 'Resident memory', process.memoryUsage().rss);
+  return L.join('\n') + '\n';
+}
 const LOG = env.SENTRIX_LOG !== '0';
+// ---- SCIM 2.0 (users only): the identity provider keeps the member list in sync
+const SCIM_USER = 'urn:ietf:params:scim:schemas:core:2.0:User', SCIM_ERR = 'urn:ietf:params:scim:api:messages:2.0:Error', SCIM_LIST = 'urn:ietf:params:scim:api:messages:2.0:ListResponse';
+const scimSend = (res, status, body, extra) => { res.writeHead(status, { 'content-type': 'application/scim+json', 'cache-control': 'no-store', ...SECURITY_HEADERS, ...extra }); res.end(status === 204 ? '' : JSON.stringify(body)); };
+const scimErr = (res, status, detail, scimType) => scimSend(res, status, { schemas: [SCIM_ERR], status: String(status), ...(scimType ? { scimType } : {}), detail });
+const scimBool = (v) => !(v === false || String(v).toLowerCase() === 'false'); // Entra ID sends "False" as text
+async function scim(req, res, url, seg) {
+  accounts.rate('scim:ip:' + clientIp(req), 600);
+  const wid = sso.scimWorkspace(bearer(req)); if (!wid) return scimErr(res, 401, 'invalid or missing SCIM token');
+  const t = tenants.get(wid); if (!t) return scimErr(res, 401, 'invalid or missing SCIM token');
+  const base = baseOf(req) + '/scim/v2', cfg = sso.config(wid), m = req.method, what = seg[2], id = seg[3];
+  const res_ = (u, mem) => { const parts = String(u.name || '').split(/\s+/); return { schemas: [SCIM_USER], id: u.id, userName: u.email, name: { formatted: u.name, givenName: parts[0] || '', familyName: parts.slice(1).join(' ') }, displayName: u.name, emails: [{ value: u.email, primary: true, type: 'work' }], active: !mem.disabled, meta: { resourceType: 'User', created: u.created_at, location: `${base}/Users/${u.id}` } }; };
+  const body = async () => { const raw = await readBody(req); if (!raw) return {}; try { return JSON.parse(raw); } catch { throw httpError(400, 'invalid JSON'); } };
+  const nameFrom = (b) => b.displayName || (b.name && (b.name.formatted || [b.name.givenName, b.name.familyName].filter(Boolean).join(' '))) || '';
+  try {
+    if (m === 'GET' && what === 'ServiceProviderConfig') return scimSend(res, 200, { schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'], patch: { supported: true }, bulk: { supported: false }, filter: { supported: true, maxResults: 100 }, changePassword: { supported: false }, sort: { supported: false }, etag: { supported: false }, authenticationSchemes: [{ type: 'oauthbearertoken', name: 'Bearer token', description: 'Token created by a workspace owner' }] });
+    if (m === 'GET' && what === 'ResourceTypes') return scimSend(res, 200, { schemas: [SCIM_LIST], totalResults: 1, Resources: [{ id: 'User', name: 'User', endpoint: '/Users', schema: SCIM_USER }] });
+    if (m === 'GET' && what === 'Schemas') return scimSend(res, 200, { schemas: [SCIM_LIST], totalResults: 1, Resources: [{ id: SCIM_USER, name: 'User' }] });
+    if (what !== 'Users') return scimErr(res, 404, 'not found');
+    const member = (uid) => { const mem = uid && accounts.membership(uid, wid); return mem ? { u: accounts.byId(uid), mem } : null; };
+    if (m === 'GET' && !id) {
+      const f = url.searchParams.get('filter'), q = f && /^userName\s+eq\s+"([^"]+)"$/i.exec(f.trim()); if (f && !q) return scimErr(res, 400, 'only: userName eq "..."', 'invalidFilter');
+      let rows = accounts.listMembers(wid); if (q) rows = rows.filter((r) => r.email === q[1].toLowerCase());
+      const start = Math.max(1, Number(url.searchParams.get('startIndex')) || 1), count = Math.min(100, Math.max(0, Number(url.searchParams.get('count') ?? 100)));
+      const page = rows.slice(start - 1, start - 1 + count).map((r) => res_(accounts.byId(r.id), { disabled: r.disabled }));
+      return scimSend(res, 200, { schemas: [SCIM_LIST], totalResults: rows.length, startIndex: start, itemsPerPage: page.length, Resources: page });
+    }
+    if (m === 'GET') { const x = member(id); return x ? scimSend(res, 200, res_(x.u, x.mem)) : scimErr(res, 404, 'user not found'); }
+    if (m === 'POST' && !id) {
+      const b = await body(), email = String(b.userName || (b.emails && b.emails[0] && b.emails[0].value) || '').trim().toLowerCase();
+      if (!cfg || !cfg.domains.includes(email.split('@')[1])) return scimErr(res, 400, 'the email is not in a domain verified for this workspace', 'invalidValue');
+      let u = accounts.byEmail(email); if (u && accounts.membership(u.id, wid)) return scimErr(res, 409, 'user already exists', 'uniqueness');
+      try { billing.checkMembers(wid, accounts.seats(wid)); } catch (e) { return scimErr(res, 403, e.message); }
+      if (!u) u = await accounts.createUser({ email, name: nameFrom(b) || email.split('@')[0], password: null, verified: true });
+      accounts.addMember(u.id, wid, cfg.role); if (b.active === false || !scimBool(b.active === undefined ? true : b.active)) accounts.setDisabled(u.id, wid, true);
+      t.engine.audit('scim.user_created', email, { role: cfg.role }, 'scim'); const x = member(u.id);
+      return scimSend(res, 201, res_(x.u, x.mem), { location: `${base}/Users/${u.id}` });
+    }
+    const x = member(id); if (!x) return scimErr(res, 404, 'user not found');
+    if (x.mem.role === 'owner') return scimErr(res, 403, 'workspace owners cannot be changed through SCIM');
+    const setActive = (on) => { accounts.setDisabled(id, wid, !on); if (!on) accounts.revokeSessions(id); t.engine.audit(on ? 'scim.user_enabled' : 'scim.user_disabled', x.u.email, {}, 'scim'); };
+    if (m === 'PUT') { const b = await body(), n = nameFrom(b); if (n) accounts.setName(id, n); if (b.active !== undefined) setActive(scimBool(b.active)); }
+    else if (m === 'PATCH') {
+      const b = await body(); let given, family;
+      for (const o of b.Operations || []) {
+        const entries = o.path ? [[o.path, o.value]] : Object.entries(o.value && typeof o.value === 'object' ? o.value : {});
+        for (const [path, v] of entries) { if (path === 'active') setActive(scimBool(v)); else if (path === 'displayName' || path === 'name.formatted') accounts.setName(id, String(v)); else if (path === 'name.givenName') given = String(v); else if (path === 'name.familyName') family = String(v); else if (path === 'name' && v && typeof v === 'object') { given = v.givenName ?? given; family = v.familyName ?? family; } }
+      }
+      if (given !== undefined || family !== undefined) { const parts = String(accounts.byId(id).name).split(/\s+/); accounts.setName(id, [given ?? parts[0], family ?? parts.slice(1).join(' ')].filter(Boolean).join(' ')); }
+    } else if (m === 'DELETE') {
+      accounts.removeMember(id, wid); accounts.revokeSessions(id); t.engine.audit('scim.user_deleted', x.u.email, {}, 'scim');
+      if (!x.u.pass && !x.u.is_admin && !accounts.workspaceIds(id).length) accounts.deleteUser(id); // an account that only existed for this company
+      return scimSend(res, 204, null);
+    } else return scimErr(res, 405, 'method not allowed');
+    const y = member(id); return scimSend(res, 200, res_(y.u, y.mem));
+  } catch (e) { return scimErr(res, e.status || 500, e.message); }
+}
+
 const server = http.createServer(async (req, res) => {
+  res.on('finish', () => { const c = Math.floor(res.statusCode / 100) + 'xx'; if (httpCount[c] !== undefined) httpCount[c]++; });
   if (LOG) { // one JSON line per request. Tokens in URLs are masked, bodies and headers are never logged.
     const t0 = Date.now(), path = req.url.split('?')[0].replace(/(\/hooks\/resume\/)[^/]+/, '$1*');
     if (path !== '/health') res.on('finish', () => console.log(JSON.stringify({ t: new Date().toISOString(), m: req.method, p: path, s: res.statusCode, ms: Date.now() - t0, ip: clientIp(req) })));
@@ -401,7 +515,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, page.replace(/<script>/g, `<script nonce="${nonce}">`), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' https://www.gstatic.com https://translate.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://translate.googleapis.com; frame-src https://translate.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` });
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (url.pathname === '/status') return send(res, 200, { ok: true, announcement: announcement() }); // public: the console shows the banner even before login
+    if (url.pathname === '/metrics') { // Prometheus; off unless SENTRIX_METRICS_TOKEN is set
+      const tok = env.SENTRIX_METRICS_TOKEN; if (!tok) return send(res, 404, { error: 'not found' });
+      if (!safeEq(bearer(req), tok)) return send(res, 401, { error: 'bad token' });
+      return send(res, 200, metrics(), 'text/plain; version=0.0.4; charset=utf-8');
+    }
     if (seg[0] === 'hooks') return await hooks(req, res, url, seg);
+    if (seg[0] === 'scim' && seg[1] === 'v2') return await scim(req, res, url, seg);
     if (seg[0] === 'auth' && req.method === 'GET' && (oauth.has(seg[1]) || seg[1] === 'org')) return await oauthRoute(req, res, seg);
     if (url.pathname === '/billing/stripe-webhook' && req.method === 'POST') { const r = billing.handle(await readBody(req), req.headers['stripe-signature']); if (r.type === 'invoice.payment_failed') ops.alert(`payment failed for workspace ${(tenants.list().find((w) => w.id === r.workspace) || {}).name || r.workspace}`); return send(res, 200, { received: true, ...r }); }
     if (seg[0] === 'api') return await api(req, res, url, seg);
@@ -412,12 +533,12 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   const n = tenants.list().length;
   console.log(`Sentrix running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (database: ${DB}, ${n} workspace${n === 1 ? '' : 's'})`);
+  ops.alert(`started v${release.version()} (schema ${MIG.to}), ${n} workspace${n === 1 ? '' : 's'}` + (MIG.from !== MIG.to ? `. Database upgraded from schema ${MIG.from} to ${MIG.to}` + (MIG.backup ? `, backup: ${MIG.backup}` : '') : ''));
   if (!accounts.hasUsers()) console.log(API_KEY ? 'No accounts yet: open the console, enter the API key, and create the admin.' : 'WARNING: no accounts and no SENTRIX_API_KEY. Anyone who can reach this port controls the engine. Create the admin in the console first.');
   const prov = oauth.list().map((x) => x.label); if (prov.length) console.log('Sign-in with: ' + prov.join(', '));
   if (HOST !== '127.0.0.1' && !TRUST_PROXY && PUBLIC_URL.startsWith('https://')) console.log('NOTE: SENTRIX_PUBLIC_URL is https but SENTRIX_TRUST_PROXY is not 1. Behind a reverse proxy set it, or every visitor looks like the proxy to the login throttle.');
   if (API_KEY && API_KEY.length < 24) console.log('WARNING: SENTRIX_API_KEY is short. Use a long random value (openssl rand -hex 32).');
   if ((billing.enabled || oauth.list().length || sso.any()) && !PUBLIC_URL.startsWith('https://')) console.log('WARNING: billing or sign-in providers are on but SENTRIX_PUBLIC_URL is not https.');
-  ops.alert(`started v${release.version()} (schema ${MIG.to}), ${n} workspace${n === 1 ? '' : 's'}` + (MIG.from !== MIG.to ? `. Database upgraded from schema ${MIG.from} to ${MIG.to}` + (MIG.backup ? `, backup: ${MIG.backup}` : '') : ''));
 });
 const stop = async () => { try { await tenants.close(); } catch (e) { console.error(e.message); } server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);

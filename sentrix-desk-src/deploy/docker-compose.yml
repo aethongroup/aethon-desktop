@@ -1,0 +1,39 @@
+services:
+  sentrix:
+    image: ${SENTRIX_IMAGE:-sentrix:local}   # a registry image (ghcr.io/you/sentrix:2) for automatic updates, or built here
+    build: ..
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      SENTRIX_TRUST_PROXY: "1"
+    volumes:
+      - sentrix-data:/app/data
+    expose:
+      - "3000"
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - sentrix
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  sentrix-data:
+  caddy-data:
+  caddy-config:

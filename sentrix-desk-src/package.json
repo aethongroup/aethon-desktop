@@ -1,76 +1,85 @@
 {
- "name": "sentrix-desktop",
- "productName": "Sentrix",
- "version": "2.1.5",
- "main": "main.js",
- "description": "Sentrix workflow automation, desktop edition",
- "author": {
-  "name": "DATUM",
-  "email": "aethontechgroup@gmail.com"
- },
- "homepage": "https://github.com/aethongroup/aethon-desktop",
- "build": {
-  "appId": "group.aethon.sentrix",
+  "name": "sentrix-desktop",
   "productName": "Sentrix",
-  "electronVersion": "37.10.3",
-  "asar": false,
-  "directories": {
-   "output": "dist"
+  "version": "2.2.0",
+  "main": "main.js",
+  "description": "Sentrix automation engine, server edition",
+  "author": {
+    "name": "DATUM",
+    "email": "aethontechgroup@gmail.com"
   },
-  "files": [
-   "**/*",
-   "!dist/**"
-  ],
-  "win": {
-   "target": [
-    {
-     "target": "nsis",
-     "arch": [
-      "x64"
-     ]
+  "homepage": "https://github.com/aethongroup/aethon-desktop",
+  "build": {
+    "appId": "group.aethon.sentrix",
+    "productName": "Sentrix",
+    "electronVersion": "37.10.3",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Sentrix-Setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "icon.icns",
+      "identity": null,
+      "category": "public.app-category.productivity"
+    },
+    "dmg": {
+      "artifactName": "Sentrix-macOS-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icon.png",
+      "category": "Utility",
+      "maintainer": "DATUM <aethontechgroup@gmail.com>",
+      "synopsis": "Sentrix workflow automation, desktop edition"
+    },
+    "appImage": {
+      "artifactName": "Sentrix-Linux-x64.${ext}"
+    },
+    "deb": {
+      "artifactName": "Sentrix-Linux-x64.${ext}"
     }
-   ],
-   "icon": "icon.ico"
   },
-  "nsis": {
-   "oneClick": false,
-   "allowToChangeInstallationDirectory": true,
-   "createDesktopShortcut": true,
-   "createStartMenuShortcut": true,
-   "artifactName": "Sentrix-Setup.${ext}"
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "python3 tests/run.py",
+    "bump": "node scripts/bump-version.js",
+    "release:notes": "node scripts/release-notes.js"
   },
-  "mac": {
-   "target": [
-    {
-     "target": "dmg",
-     "arch": [
-      "x64",
-      "arm64"
-     ]
-    }
-   ],
-   "icon": "icon.icns",
-   "identity": null,
-   "category": "public.app-category.productivity"
-  },
-  "dmg": {
-   "artifactName": "Sentrix-macOS-${arch}.${ext}"
-  },
-  "linux": {
-   "target": [
-    "AppImage",
-    "deb"
-   ],
-   "icon": "icon.png",
-   "category": "Utility",
-   "maintainer": "DATUM <aethontechgroup@gmail.com>",
-   "synopsis": "Sentrix workflow automation, desktop edition"
-  },
-  "appImage": {
-   "artifactName": "Sentrix-Linux-x64.${ext}"
-  },
-  "deb": {
-   "artifactName": "Sentrix-Linux-x64.${ext}"
+  "engines": {
+    "node": ">=22.13"
   }
- }
 }

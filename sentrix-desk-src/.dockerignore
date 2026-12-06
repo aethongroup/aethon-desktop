@@ -1,0 +1,5 @@
+data
+.git
+*.zip
+deploy/.env
+node_modules

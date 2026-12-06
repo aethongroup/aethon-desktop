@@ -74,18 +74,6 @@ const TEMPLATES = [
   { id: 'error-notifier', name: 'Error notifier (critical vs normal)', category: 'Monitoring', needs: ['TELEGRAM_TOKEN'], runnable: false,
     description: 'Your apps post errors to the webhook. Critical ones go to Telegram, the rest to a quiet ntfy topic.',
     graph: { nodes: [N('hook', 'trigger.webhook', { path: '/error' }, 20, 40), N('check', 'logic.if', { left: '{{trigger.body.severity}}', op: 'eq', right: 'critical' }, 210, 40), N('page', 'telegram.send', { token: '{{secrets.TELEGRAM_TOKEN}}', chatId: 'CHAT_ID', text: 'CRITICAL {{trigger.body.service}}: {{trigger.body.message}}' }, 420, 0), N('quiet', 'ntfy.push', { topic: 'my-sentrix-alerts', message: '{{trigger.body.service}}: {{trigger.body.message}}' }, 420, 90)], edges: [E('hook', 'check'), E('check', 'page', 'true'), E('check', 'quiet', 'false')] } },
-  { id: 'claude-reply', name: 'Ask Claude (AI reply)', category: 'AI', needs: ['ANTHROPIC_KEY'], runnable: false,
-    description: 'A webhook posts a question. Claude answers and the answer is returned to the caller.',
-    graph: { nodes: [N('hook', 'trigger.webhook', { path: '/ask' }, 20, 40), N('ai', 'anthropic.chat', { apiKey: '{{secrets.ANTHROPIC_KEY}}', system: 'Answer briefly and politely.', prompt: '{{trigger.body.question}}' }, 220, 40, { retry: { max: 2, backoffMs: 1000 } }), N('out', 'logic.set', { values: { answer: '{{nodes.ai.output.text}}' } }, 430, 40)], edges: [E('hook', 'ai'), E('ai', 'out')] } },
-  { id: 'lead-alert-phone', name: 'New lead alert on your phone', category: 'Sales', needs: [], runnable: false,
-    description: 'A form posts a new lead and you get a push notification (free ntfy app). Change the topic to your own private name.',
-    graph: { nodes: [N('hook', 'trigger.webhook', { path: '/lead-alert' }, 20, 40), N('push', 'ntfy.push', { topic: 'my-private-leads-topic', message: 'New lead: {{trigger.body.name}} ({{trigger.body.phone}})' }, 230, 40, { retry: { max: 2, backoffMs: 500 } })], edges: [E('hook', 'push')] } },
-  { id: 'approve-then-slack', name: 'Approve, then tell Slack', category: 'Review', needs: ['SLACK_URL'], runnable: false,
-    description: 'A webhook asks for approval. Approved requests are posted to Slack, rejected ones are dropped.',
-    graph: { nodes: [N('hook', 'trigger.webhook', { path: '/request' }, 20, 40), N('ask', 'review.approval', { title: 'Approve {{trigger.body.what}}?', message: 'From {{trigger.body.who}}', assignee: '' }, 210, 40), N('say', 'slack.webhook', { url: '{{secrets.SLACK_URL}}', text: 'Approved: {{trigger.body.what}}' }, 430, 0), N('drop', 'logic.stop', {}, 430, 90)], edges: [E('hook', 'ask'), E('ask', 'say', 'approved'), E('ask', 'drop', 'rejected')] } },
-  { id: 'hourly-api-check', name: 'Hourly API check to Slack', category: 'Monitoring', needs: ['SLACK_URL'], runnable: false,
-    description: 'Every hour, call an API and post its answer to Slack. Change the URL.',
-    graph: { nodes: [N('tick', 'trigger.cron', { cron: '0 * * * *' }, 20, 40), N('get', 'http.request', { method: 'GET', url: 'https://example.com/status.json' }, 200, 40, { retry: { max: 2, backoffMs: 1000 } }), N('say', 'slack.webhook', { url: '{{secrets.SLACK_URL}}', text: 'Status: {{nodes.get.output.status}}' }, 410, 40)], edges: [E('tick', 'get'), E('get', 'say')] } },
 ];
 
 const list = () => TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category, description: t.description, needs: t.needs, nodes: t.graph.nodes.length, runnable: t.runnable }));

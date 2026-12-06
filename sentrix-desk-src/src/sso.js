@@ -3,11 +3,13 @@
 // A workspace can only use an email domain after it proves it owns it with a DNS TXT record, so one customer can never
 // log in as people from another company's domain.
 const crypto = require('crypto');
+const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const { httpError } = require('./engine');
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sso_configs (workspace_id TEXT PRIMARY KEY, issuer TEXT NOT NULL, client_id TEXT NOT NULL, secret_enc TEXT NOT NULL, role TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sso_domains (workspace_id TEXT NOT NULL, domain TEXT NOT NULL, token TEXT NOT NULL, verified_at TEXT, PRIMARY KEY (workspace_id, domain));
+CREATE TABLE IF NOT EXISTS scim_tokens (workspace_id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS sso_domains_verified ON sso_domains (domain) WHERE verified_at IS NOT NULL;`;
 const DOMAIN = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const ROLES = ['viewer', 'editor', 'admin']; // company login never hands out owner
@@ -15,7 +17,6 @@ const ROLES = ['viewer', 'editor', 'admin']; // company login never hands out ow
 class OrgSso {
   constructor(db, { enc, dec, allowHttpLocal = false }) {
     this.db = db; this.enc = enc; this.dec = dec; this.allowHttpLocal = allowHttpLocal; db.exec(SCHEMA);
-    try { db.exec("ALTER TABLE sso_configs ADD COLUMN enforce TEXT NOT NULL DEFAULT 'off'"); } catch { /* already there */ }
   }
   any() { return !!this.db.prepare('SELECT 1 FROM sso_configs LIMIT 1').get(); }
   view(wid) {
@@ -58,6 +59,11 @@ class OrgSso {
     return this.view(wid);
   }
   remove(wid) { this.db.prepare('DELETE FROM sso_configs WHERE workspace_id = ?').run(wid); this.db.prepare('DELETE FROM sso_domains WHERE workspace_id = ?').run(wid); }
+  // SCIM: the identity provider adds and removes people itself. One token per workspace, stored hashed, shown once.
+  createScimToken(wid) { const t = 'sxm_' + crypto.randomBytes(32).toString('base64url'); this.db.prepare('INSERT INTO scim_tokens (workspace_id, hash, created_at) VALUES (?, ?, ?) ON CONFLICT(workspace_id) DO UPDATE SET hash = excluded.hash, created_at = excluded.created_at').run(wid, sha(t), new Date().toISOString()); return t; }
+  scimWorkspace(token) { if (!String(token).startsWith('sxm_')) return null; const r = this.db.prepare('SELECT workspace_id AS w FROM scim_tokens WHERE hash = ?').get(sha(token)); return r ? r.w : null; }
+  hasScim(wid) { return !!this.db.prepare('SELECT 1 FROM scim_tokens WHERE workspace_id = ?').get(wid); }
+  revokeScim(wid) { return this.db.prepare('DELETE FROM scim_tokens WHERE workspace_id = ?').run(wid).changes > 0; }
   /** { wid, mode } when this email's (verified) company domain requires company login */
   enforceFor(email) {
     const d = String(email || '').toLowerCase().split('@')[1]; if (!d) return null;

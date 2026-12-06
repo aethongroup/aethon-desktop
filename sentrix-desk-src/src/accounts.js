@@ -25,9 +25,7 @@ const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 class Accounts {
   constructor(db, { sessionDays = 30, enc, dec } = {}) {
-    this.db = db; this.enc = enc; this.dec = dec; db.exec(SCHEMA);
-    for (const c of ['totp_secret TEXT', 'totp_pending TEXT', 'totp_enabled INTEGER NOT NULL DEFAULT 0', 'totp_last INTEGER NOT NULL DEFAULT 0']) { try { db.exec(`ALTER TABLE users ADD COLUMN ${c}`); } catch { /* already there */ } }
-    try { db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1'); } catch { /* already there. Accounts that existed before are treated as verified */ } this.ttl = sessionDays * 86400000; this.fails = new Map(); }
+    this.db = db; this.enc = enc; this.dec = dec; db.exec(SCHEMA); this.ttl = sessionDays * 86400000; this.fails = new Map(); }
   hasUsers() { return !!this.db.prepare('SELECT 1 FROM users LIMIT 1').get(); }
   byEmail(e) { return this.db.prepare('SELECT * FROM users WHERE email = ?').get(norm(e)); }
   byId(id) { return this.db.prepare('SELECT * FROM users WHERE id = ?').get(id); }
@@ -132,6 +130,7 @@ class Accounts {
     this.db.prepare('DELETE FROM login_challenges WHERE hash = ?').run(h); return u;
   }
   usersInDomain(domain) { return this.db.prepare('SELECT * FROM users WHERE email LIKE ?').all('%@' + String(domain).toLowerCase()); }
+  setName(uid, name) { this.db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim().slice(0, 80), uid); }
   revokeSessions(uid) { this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(uid); }
   hasAccess(u) { return !!u.is_admin || !!this.db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND disabled = 0').get(u.id); }
   newSession(uid) {
@@ -182,7 +181,7 @@ class Accounts {
       u = this.byEmail(email);
       if (!u) {
         const invited = this.db.prepare('SELECT 1 FROM invites WHERE email = ?').get(email);
-        const ssoOk = !!(sso && sso.domains.length && sso.domains.includes(email.split('@')[1]));
+        const ssoOk = !!(sso && sso.jit !== false && sso.domains.length && sso.domains.includes(email.split('@')[1])); // jit is off when SCIM manages the people
         if (ssoOk && canAddMember && !canAddMember(sso.workspace)) full();
         if (!invited && !allowSignup && !ssoOk) throw httpError(403, 'no account for this email. Ask an admin to invite you.');
         u = await this.createUser({ email, name: idn.name });
@@ -191,7 +190,7 @@ class Accounts {
       this.db.prepare('INSERT OR IGNORE INTO identities (provider, subject, user_id) VALUES (?, ?, ?)').run(idn.provider, String(idn.subject), u.id);
     }
     this.applyInvites(u); // an explicit invite (and its role) wins over the company-login default
-    if (sso && sso.domains.includes(email.split('@')[1]) && workspaceExists(sso.workspace) && !this.membership(u.id, sso.workspace)) { if (canAddMember && !canAddMember(sso.workspace)) full(); this.addMember(u.id, sso.workspace, sso.role); }
+    if (sso && sso.jit !== false && sso.domains.includes(email.split('@')[1]) && workspaceExists(sso.workspace) && !this.membership(u.id, sso.workspace)) { if (canAddMember && !canAddMember(sso.workspace)) full(); this.addMember(u.id, sso.workspace, sso.role); }
     if (!this.hasAccess(u)) throw httpError(403, 'this account has no active workspace access');
     return { token: this.newSession(u.id), user: u };
   }

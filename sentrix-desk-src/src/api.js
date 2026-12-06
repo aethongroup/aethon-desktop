@@ -16,10 +16,6 @@ async function handleApi(engine, m, seg, query, readJson, actor = 'api') {
       return { status: 201, body: engine.getWorkflow(wf.id) };
     }
   }
-  if (seg[0] === 'db' && engine.records) { // what the AI agent's database tools wrote (read only here)
-    if (m !== 'GET') return { status: 405, body: { error: 'method not allowed' } };
-    return seg[1] ? { status: 200, body: { records: await engine.records.find(seg[1], {}, Number(query.get('limit')) || 50) } } : { status: 200, body: { collections: await engine.records.collections() } };
-  }
   if (seg[0] === 'workflows') {
     if (seg[1] === 'import' && m === 'POST') {
       const b = await readJson();

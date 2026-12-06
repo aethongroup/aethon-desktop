@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax check
+        run: for f in server.js src/*.js src/connectors/*.js scripts/*.js; do node --check "$f"; done
+      - name: Shell scripts
+        run: shellcheck -S warning deploy/*.sh
+      - name: CHANGELOG has an entry for this version
+        run: node scripts/release-notes.js "$(node -p "require('./package.json').version")" > /dev/null
+      - name: QR test tools
+        run: pip install opencv-python-headless numpy
+      - name: Tests (all suites, no network needed)
+        run: python3 tests/run.py
