@@ -1,0 +1,122 @@
+name: Electron GPU bisect (Windows)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bisect:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What privilege this session actually runs at
+        shell: pwsh
+        run: |
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $pr = [Security.Principal.WindowsPrincipal]::new($id)
+          Write-Host "user: $($id.Name)"
+          Write-Host "in Administrators role: $($pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+          whoami /groups | Select-String 'S-1-16' | ForEach-Object { Write-Host $_ }
+          $s = Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
+          Write-Host "own command line: $($s.CommandLine)"
+      - name: Build the bisect app
+        shell: bash
+        run: |
+          mkdir -p app && cd app
+          cat > package.json <<'J'
+          {"name":"gpu-bisect","version":"1.0.0","main":"main.js"}
+          J
+          cat > main.js <<'J'
+          const { app, BrowserWindow, screen } = require('electron');
+          const fs = require('fs');
+          const V = process.env.VARIANT || 'A';
+          const out = [];
+          const log = (k, v) => { out.push(k + ': ' + v); console.log(k + ': ' + v); };
+          const dump = () => { try { fs.writeFileSync('gpu-report.txt', out.join('\n') + '\n'); } catch (e) {} };
+          log('variant', V);
+          log('elevated', String(process.env.BISECT_ELEVATED || 'unknown'));
+          if (V === 'C') { try { require('systeminformation'); log('si', 'required ok'); } catch (e) { log('si_err', String(e)); } }
+          app.whenReady().then(async () => {
+            try {
+              if (V === 'B' || V === 'D') {
+                const d = screen.getPrimaryDisplay();
+                const lw = new BrowserWindow({fullscreen: true, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, show: false, skipTaskbar: true, backgroundColor: '#0E0E10', bounds: d.bounds});
+                lw.loadURL('data:text/html,<body style="background:%230E0E10;color:%23fff">launch</body>');
+                log('launchWin', 'created fullscreen frameless show:false');
+              }
+              const w = new BrowserWindow({width: 1180, height: 760, show: false, backgroundColor: '#0E0E10'});
+              await w.loadURL('data:text/html,<h1>bisect</h1>');
+              log('chrome', process.versions.chrome);
+              log('electron', process.versions.electron);
+              const st = app.getGPUFeatureStatus();
+              log('gpu.gpu_compositing', st.gpu_compositing);
+              log('gpu.webgl', st.webgl);
+              log('painted', 'yes');
+            } catch (e) { log('err', String(e)); }
+            dump();
+            setTimeout(() => app.exit(0), 1200);
+          });
+          process.on('uncaughtException', e => { log('uncaught', String(e)); dump(); app.exit(3); });
+          J
+          npm install --no-audit --no-fund electron@33.4.11 2>&1 | tail -3
+          if [ ! -f node_modules/electron/dist/electron.exe ]; then node node_modules/electron/install.js; fi
+          ls -l node_modules/electron/dist/electron.exe
+      - name: Run variants A (bare), B (launch window first), C (systeminformation)
+        shell: pwsh
+        run: |
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $elev = [Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          $env:BISECT_ELEVATED = "$elev"
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          foreach ($v in 'A','B','C') {
+            Write-Host "===== variant $v ====="
+            $env:VARIANT = $v
+            $env:ELECTRON_ENABLE_LOGGING = '1'
+            Push-Location app
+            Remove-Item gpu-report.txt -ErrorAction SilentlyContinue
+            $p = Start-Process -FilePath "node_modules\electron\dist\electron.exe" -ArgumentList "." -PassThru -RedirectStandardError "err-$v.txt" -RedirectStandardOutput "out-$v.txt"
+            if (-not $p.WaitForExit(120000)) { Write-Host "TIMEOUT"; $p.Kill() }
+            Write-Host "exit code: $($p.ExitCode) (0x$('{0:X}' -f $p.ExitCode))"
+            if (Test-Path gpu-report.txt) { Get-Content gpu-report.txt | ForEach-Object { Write-Host $_ }; Copy-Item gpu-report.txt "../evidence/gpu-$v.txt" } else { Write-Host "NO REPORT: it never reached the app code" }
+            Get-Content "err-$v.txt" -ErrorAction SilentlyContinue | Select-String -Pattern 'gpu|GPU|crash|sandbox|Goodbye' | Select-Object -First 10 | ForEach-Object { Write-Host $_ }
+            Copy-Item "err-$v.txt" "../evidence/err-$v.txt" -ErrorAction SilentlyContinue
+            Pop-Location
+          }
+      - name: Variant D, packaged with requestedExecutionLevel requireAdministrator
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item app\main.js pkg\main.js
+          Copy-Item app\package.json pkg\package.json
+          Push-Location pkg
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('package.json','utf8'));j.build={appId:'group.aethon.bisect',productName:'Bisect',win:{target:'nsis',requestedExecutionLevel:'requireAdministrator'},nsis:{oneClick:true}};fs.writeFileSync('package.json',JSON.stringify(j,null,2))"
+          npx --yes electron-builder@25.1.8 --win nsis --publish never 2>&1 | Select-Object -Last 8
+          $setup = (Get-ChildItem dist -Filter "*.exe" | Where-Object { $_.Name -notlike "*unpacked*" } | Select-Object -First 1).FullName
+          Write-Host "setup: $setup"
+          $ip = Start-Process -FilePath $setup -ArgumentList "/S" -PassThru -Wait
+          Write-Host "installer exit: $($ip.ExitCode)"
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Bisect.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Host "installed exe not found; listing:"; Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }; Pop-Location; exit 0 }
+          Write-Host "installed: $exe"
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $env:BISECT_ELEVATED = "$([Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
+          $env:VARIANT = 'D'
+          $wd = "$env:RUNNER_TEMP\d-run"; New-Item -ItemType Directory -Force $wd | Out-Null
+          $p = Start-Process -FilePath $exe -WorkingDirectory $wd -PassThru -RedirectStandardError "$wd\err.txt" -RedirectStandardOutput "$wd\out.txt"
+          if (-not $p.WaitForExit(120000)) { Write-Host "TIMEOUT"; $p.Kill() }
+          Write-Host "exit code: $($p.ExitCode) (0x$('{0:X}' -f $p.ExitCode))"
+          if (Test-Path "$wd\gpu-report.txt") { Get-Content "$wd\gpu-report.txt" | ForEach-Object { Write-Host $_ }; Copy-Item "$wd\gpu-report.txt" "..\evidence\gpu-D.txt" } else { Write-Host "NO REPORT: the packaged elevated app never reached its code" }
+          Get-Content "$wd\err.txt" -ErrorAction SilentlyContinue | Select-String -Pattern 'gpu|GPU|crash|sandbox|Goodbye' | Select-Object -First 10 | ForEach-Object { Write-Host $_ }
+          Copy-Item "$wd\err.txt" "..\evidence\err-D.txt" -ErrorAction SilentlyContinue
+          $proc = Get-CimInstance Win32_Process -Filter "Name='Bisect.exe'" -ErrorAction SilentlyContinue
+          foreach ($q in $proc) { Write-Host "running: $($q.CommandLine)" }
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gpu-bisect-evidence
+          path: evidence
+          compression-level: 0
