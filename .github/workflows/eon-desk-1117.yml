@@ -38,7 +38,7 @@ jobs:
           test "$APPV" = "1.11.7"
           test "$WEBV" = "VER='0.51'" || { echo 'FAIL: packaged web is not 0.51'; exit 1; }
           grep -q 'by DATUM' rb/renderer/eon.js || { echo 'FAIL: the credit does not read by DATUM'; exit 1; }
-          grep -q "trafficLightPosition" rb/main.js && { echo 'FAIL: the linux build carries the mac title bar branch'; exit 1; }
+          if grep -q "trafficLightPosition" rb/main.js; then echo 'FAIL: the linux build carries the mac title bar branch'; exit 1; fi
           grep -q 'dots' rb/preload.js || { echo 'FAIL: the window bar has no dots'; exit 1; }
           python3 visible_check.py rb/renderer
       - name: "Gate: real cold open under a window manager, the three dots, and each one does its job"
