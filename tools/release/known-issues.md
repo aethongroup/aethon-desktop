@@ -108,3 +108,14 @@ precedes the error, or compare the packaged `app/` tree against the references t
   keeps the host log and screenshots, not the Windows event log, so add the Id 1000 read to the setup step
   before that test (the pwsh block in ico-crash-test.yml shows how). Do not gate builds on icon header fields
   until that test points at one.
+
+## BUG: Setup host stalls instead of showing an error when the install folder is unwritable (found 2026-12-06)
+- Seen in the throwaway failure-path run 47646780085: AETHON_SETUP_DIR pointed at a drive that does not exist (Z:\...).
+  The host log stops after "ui styled", no error screen appears, and the process runs until the test's 120 second
+  limit kills it (hang-screen.png in the artifact).
+- Wanted: the host shows a clear error on screen, says which folder failed, and stops or lets the person pick
+  another folder. No stall.
+- Fix in the next Sentrix version (the Setup host kit, not the app). Test to add to the Setup gate: run the
+  installer with a bad folder (a missing drive, and a read-only folder) and require an error message on screen
+  (screenshot plus the host log line "fail ...") within 20 seconds and a non-zero exit, in place of the timeout path.
+- Not fixed yet.
