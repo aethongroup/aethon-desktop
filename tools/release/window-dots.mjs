@@ -209,7 +209,25 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   /* The three of them have to work. Clicking is the only way to know. The window's own bounds come from
      the browser, which keeps answering when the renderer does not; the renderer's geometry is the
      fallback. A minimized window that stops answering is not a failure of the dot. */
+  /* Some apps draw the dots in their own small title-bar window and the window they control is a
+     different page target. Measuring the title-bar view would say the click did nothing. Prefer the
+     biggest other page when there is one. */
+  let MAIN = null;
+  try {
+    for (const p of (await pages()).filter((x) => x !== page)) {
+      const c2 = await connect(p);
+      const g2 = await c2.evT('JSON.stringify({w:innerWidth,h:innerHeight,vis:document.visibilityState})', 5000);
+      if (!g2) continue;
+      const j2 = JSON.parse(g2);
+      if (!MAIN || j2.w * j2.h > MAIN.area) MAIN = { c: c2, area: j2.w * j2.h };
+    }
+    if (MAIN) ok('the window the dots control is a separate page (' + MAIN.area + ' px2), so its geometry is what the clicks are read from');
+  } catch (e) {}
   const bounds = async () => {
+    if (MAIN) {
+      const g = await MAIN.c.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
+      if (g) { const j = JSON.parse(g); return { kind: 'main', state: j.vis, w: j.w, h: j.h, x: j.x, y: j.y }; }
+    }
     try {
       const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
       if (w && w.result && w.result.windowId) {
