@@ -14,6 +14,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 /**
  * ORION for Android: the ORION shell, bundled, laid out at desktop width and
@@ -70,7 +72,31 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        // The web view fills the window; the version line floats over its
+        // bottom-left corner, small and dim, so the desktop layout is untouched.
+        FrameLayout rootView = new FrameLayout(this);
+        rootView.setBackgroundColor(Color.parseColor("#07090f"));
+        rootView.addView(web, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        TextView ver = new TextView(this);
+        ver.setText(getString(R.string.version_line, BuildConfig.VERSION_NAME));
+        ver.setTextColor(Color.parseColor("#c8d0e0"));
+        ver.setTextSize(12f);
+        ver.setPadding(18, 8, 18, 8);
+        ver.setBackgroundColor(Color.parseColor("#99000000"));
+        ver.setContentDescription("orion-version-line");
+        ver.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Updater.checkNow(MainActivity.this);
+            }
+        });
+        FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.START);
+        vlp.setMargins(8, 0, 0, 8);
+        rootView.addView(ver, vlp);
+        setContentView(rootView);
         web.loadUrl("file:///android_asset/www/index.html");
 
         goFullScreen();
@@ -115,6 +141,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Updater.resumePendingInstall(this);
         Updater.checkQuietly(this);
     }
 }

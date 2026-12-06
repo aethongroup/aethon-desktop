@@ -5,4 +5,13 @@
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
     <string name="install_blocked">Allow ORION to install updates in Settings, then tap Update now again.</string>
+    <string name="version_line">ORION %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_unreachable">Could not reach the update server. Check the internet and tap the version again.</string>
+    <string name="update_current">You have the newest version, %1$s.</string>
+    <string name="update_verified">Update checked. Installing.</string>
+    <string name="update_bad_checksum">The downloaded update did not match its checksum, so it was deleted and not installed.</string>
+    <string name="install_title">Allow updates</string>
+    <string name="install_explain">Android needs your permission before ORION can install its own update. Tap Open settings, turn on Allow from this source, then come back. The update installs automatically.</string>
+    <string name="install_open_settings">Open settings</string>
 </resources>

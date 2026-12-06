@@ -28,6 +28,7 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 
 /**
  * ORION updates itself inside the app. It asks the public release list for the
@@ -52,10 +53,69 @@ final class Updater {
     private static final class Release {
         String version;
         String apkUrl;
+        String shaUrl;
     }
 
     static void checkQuietly(final Activity act) {
         checkQuietly(act, false);
+    }
+
+    private static File pendingApk;
+
+    /**
+     * The visible version line is tappable: this is that tap. Unlike the quiet
+     * check it always says something, so he can see the result.
+     */
+    static void checkNow(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        Toast.makeText(act, act.getString(R.string.update_checking), Toast.LENGTH_SHORT).show();
+        askedThisRun = false;
+        final Handler ui = new Handler(Looper.getMainLooper());
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Release rel = null;
+                String err = null;
+                try {
+                    rel = newestRelease();
+                } catch (Throwable t) {
+                    err = String.valueOf(t);
+                    Log.i(TAG, "manual update check failed: " + t);
+                }
+                final Release found = rel;
+                final boolean failed = err != null;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (act.isFinishing()) return;
+                        if (failed || found == null) {
+                            Log.i(TAG, "manual check: could not reach the release list");
+                            Toast.makeText(act, R.string.update_unreachable, Toast.LENGTH_LONG).show();
+                        } else if (isNewer(found.version, BuildConfig.VERSION_NAME)) {
+                            Log.i(TAG, "manual check: update available " + found.version);
+                            prompt(act, found);
+                        } else {
+                            Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME);
+                            Toast.makeText(act, act.getString(R.string.update_current,
+                                    BuildConfig.VERSION_NAME), Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Back from the Settings page: if he allowed installs, carry on with the download. */
+    static void resumePendingInstall(Activity act) {
+        File apk = pendingApk;
+        if (apk == null || act == null || act.isFinishing()) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !act.getPackageManager().canRequestPackageInstalls()) {
+            return;
+        }
+        pendingApk = null;
+        Log.i(TAG, "install permission now granted, installing the downloaded update");
+        install(act, apk);
     }
 
     /**
@@ -124,6 +184,12 @@ final class Updater {
                 rel.version = tag.substring(PREFIX.length());
                 rel.apkUrl = a.optString("browser_download_url", "");
                 if (rel.apkUrl.isEmpty()) continue;
+                for (int k = 0; k < assets.length(); k++) {
+                    JSONObject s2 = assets.getJSONObject(k);
+                    if (name.concat(".sha256").equals(s2.optString("name", ""))) {
+                        rel.shaUrl = s2.optString("browser_download_url", "");
+                    }
+                }
                 return rel;
             }
         }
@@ -203,7 +269,7 @@ final class Updater {
                     Log.i(TAG, "update download produced no file");
                     return;
                 }
-                install(act, apk);
+                verifyThenInstall(act, rel, apk);
             }
         };
         ContextCompat.registerReceiver(act, done,
@@ -211,14 +277,89 @@ final class Updater {
                 ContextCompat.RECEIVER_EXPORTED);
     }
 
-    private static void install(Activity act, File apk) {
+    /**
+     * The release publishes the APK's sha256 next to it. The download is hashed
+     * and compared before anything is handed to the installer; a mismatch is
+     * deleted and never installed.
+     */
+    private static void verifyThenInstall(final Activity act, final Release rel, final File apk) {
+        final Handler ui = new Handler(Looper.getMainLooper());
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String want = null;
+                try {
+                    if (rel.shaUrl != null && !rel.shaUrl.isEmpty()) {
+                        HttpURLConnection c = (HttpURLConnection) new URL(rel.shaUrl).openConnection();
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(15000);
+                        try (BufferedReader r = new BufferedReader(
+                                new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                            String line = r.readLine();
+                            if (line != null) want = line.trim().split("\\s+")[0].toLowerCase();
+                        } finally {
+                            c.disconnect();
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "update checksum fetch failed: " + t);
+                }
+                String got = null;
+                try {
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    try (java.io.FileInputStream in = new java.io.FileInputStream(apk)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    for (byte b : md.digest()) sb.append(String.format("%02x", b));
+                    got = sb.toString();
+                } catch (Throwable t) {
+                    Log.i(TAG, "update hashing failed: " + t);
+                }
+                final boolean ok = want != null && want.equals(got);
+                Log.i(TAG, "update checksum " + (ok ? "verified " : "MISMATCH or missing: ")
+                        + "want=" + want + " got=" + got);
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (act.isFinishing()) return;
+                        if (!ok) {
+                            //noinspection ResultOfMethodCallIgnored
+                            apk.delete();
+                            Toast.makeText(act, R.string.update_bad_checksum, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Toast.makeText(act, R.string.update_verified, Toast.LENGTH_SHORT).show();
+                        install(act, apk);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static void install(final Activity act, final File apk) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !act.getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(act, R.string.install_blocked, Toast.LENGTH_LONG).show();
-            Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + act.getPackageName()));
-            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            act.startActivity(settings);
+            pendingApk = apk;
+            Log.i(TAG, "install blocked: explaining the unknown-apps switch");
+            new AlertDialog.Builder(act)
+                    .setTitle(R.string.install_title)
+                    .setMessage(R.string.install_explain)
+                    .setPositiveButton(R.string.install_open_settings,
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int which) {
+                                    Intent settings = new Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:" + act.getPackageName()));
+                                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    act.startActivity(settings);
+                                }
+                            })
+                    .setNegativeButton(R.string.update_later, null)
+                    .show();
             return;
         }
         Uri uri = FileProvider.getUriForFile(act,
