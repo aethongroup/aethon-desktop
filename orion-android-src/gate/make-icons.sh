@@ -20,11 +20,12 @@ for pair in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
     "$RES/mipmap-$d/ic_launcher_foreground.png"
 done
 
-# Legacy launcher icons, full bleed. The smallest two come from the no-halo
-# artwork: at that size the glow collapses into a dot.
-magick "$MARK/orion-mark-24-nohalo.png" -filter lanczos -resize 48x48 \
-  -background none -gravity center -extent 48x48 "$RES/mipmap-mdpi/ic_launcher.png"
-magick "$MARK/orion-mark-32-nohalo.png" -filter lanczos -resize 72x72 \
+# Legacy launcher icons, full bleed. Every one of them is a real export or a
+# downscale: nothing is upscaled, because an upscaled launcher icon is the size
+# that shows in app lists and it reads as blur.
+magick "$MARK/orion-mark-48.png" -background none -gravity center \
+  -extent 48x48 "$RES/mipmap-mdpi/ic_launcher.png"
+magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 72x72 \
   -background none -gravity center -extent 72x72 "$RES/mipmap-hdpi/ic_launcher.png"
 magick "$MARK/orion-mark-1024.png" -filter lanczos -resize 96x96 \
   -background none -gravity center -extent 96x96 "$RES/mipmap-xhdpi/ic_launcher.png"
