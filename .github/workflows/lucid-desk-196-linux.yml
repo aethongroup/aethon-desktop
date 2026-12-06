@@ -182,7 +182,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; deleting the release so nothing unverified is servable"; gh release delete lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
+          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --draft=true || gh release delete lucid-desktop-v1.9.7 --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
           # The expectations come from the payload that was just packaged, not from a literal:
           # a hand-written digest goes stale the moment the payload is re-cut.
           EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
