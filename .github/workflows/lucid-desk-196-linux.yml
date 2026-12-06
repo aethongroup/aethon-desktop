@@ -21,6 +21,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The gate branch carries the app source, not the release tools. Take the tools from main so the
+      # tree-parity and verify-published gates run the same code main has, instead of failing on a
+      # module that only exists on main.
+      - name: Take the release tools from main
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          mkdir -p tools/release
+          for f in tree-parity.mjs verify-published.mjs mainjs-guard.mjs deployguard.mjs updaters.json; do
+            git show origin/main:tools/release/$f > tools/release/$f
+          done
+          ls -l tools/release/
       - name: Build Linux packages, read the real UI and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
