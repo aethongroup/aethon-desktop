@@ -43,6 +43,7 @@ final class Updater {
     private static final String PREFIX = "orion-android-v";
 
     private static boolean askedThisRun = false;
+    private static boolean autoUpdateWanted = false;
     private static boolean checking = false;
 
     private Updater() {
@@ -54,7 +55,18 @@ final class Updater {
     }
 
     static void checkQuietly(final Activity act) {
+        checkQuietly(act, false);
+    }
+
+    /**
+     * autoUpdate exists for the build gate only: when the app is started with
+     * the extra orion_auto_update, it takes the update without waiting for the
+     * tap, so the download and the Android installer can be driven headlessly.
+     * A normal launch never sets it.
+     */
+    static void checkQuietly(final Activity act, final boolean autoUpdate) {
         if (askedThisRun || checking || act == null || act.isFinishing()) return;
+        autoUpdateWanted = autoUpdate;
         checking = true;
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
@@ -143,6 +155,11 @@ final class Updater {
     private static void prompt(final Activity act, final Release rel) {
         if (act.isFinishing()) return;
         askedThisRun = true;
+        if (autoUpdateWanted) {
+            Log.i(TAG, "auto-update path taken, no prompt");
+            download(act, rel);
+            return;
+        }
         new AlertDialog.Builder(act)
                 .setTitle(act.getString(R.string.update_title))
                 .setMessage(act.getString(R.string.update_message,

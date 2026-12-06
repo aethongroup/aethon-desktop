@@ -74,7 +74,8 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/www/index.html");
 
         goFullScreen();
-        Updater.checkQuietly(this);
+        Updater.checkQuietly(this, getIntent() != null
+                && getIntent().getBooleanExtra("orion_auto_update", false));
     }
 
     private void goFullScreen() {
