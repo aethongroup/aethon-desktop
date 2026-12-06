@@ -84,7 +84,14 @@ python3 almahdy-android-src/gate/dismiss-overlay.py || true
 sleep 1
 adb shell screencap -p /sdcard/almahdy-perm-explain.png || true
 adb pull /sdcard/almahdy-perm-explain.png ev/almahdy-2-permissions-explain.png || true
-if ! python3 almahdy-android-src/gate/tap.py 'متابعة'; then
+TAPPED=no
+for i in $(seq 1 12); do
+  if python3 almahdy-android-src/gate/tap.py 'متابعة'; then TAPPED=yes; break; fi
+  sleep 3
+done
+if [ "$TAPPED" != yes ]; then
+  adb shell screencap -p /sdcard/almahdy-perm-missing.png || true
+  adb pull /sdcard/almahdy-perm-missing.png ev/almahdy-2-permissions-missing.png || true
   fail "the permission explanation had no متابعة button on screen"
 fi
 sleep 3
