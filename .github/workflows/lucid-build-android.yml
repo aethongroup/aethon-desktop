@@ -74,6 +74,7 @@ jobs:
           tar xzf /tmp/android.tar.gz -C /tmp/ap
           test -d /tmp/ap/www || { echo "FAIL: the android payload carries no www"; exit 1; }
           node tools/release/tree-parity.mjs --web /tmp/wp --app /tmp/ap/www --allow native.js || { echo "FAIL: the android payload's web is not the served web, byte for byte"; exit 1; }
+          mkdir -p lucid-android-src/android/app/src/main/assets
           rm -rf lucid-android-src/android/app/src/main/assets/public
           cp -a /tmp/wp lucid-android-src/android/app/src/main/assets/public
           test -f lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the app has no bundled index.html"; exit 1; }

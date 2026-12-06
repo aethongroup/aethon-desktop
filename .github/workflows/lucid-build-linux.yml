@@ -114,7 +114,7 @@ jobs:
           Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
           export DISPLAY=:99
           for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
-          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"
           mkdir -p ev
           ("$APP" --appimage-extract-and-run --remote-debugging-port=9333 --no-sandbox > /tmp/app.log 2>&1 &)
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
