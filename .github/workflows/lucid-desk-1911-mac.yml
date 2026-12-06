@@ -45,9 +45,9 @@ jobs:
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.11)
           # Take the verified v72 payload from its own release and prove the bytes before packaging.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v72/lucid-v72-desktop.tar.gz
-          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: 27e8018420f6a6a1b8f9e70286f94b2d"
-          test "$(md5 -q /tmp/payload.tar.gz)" = "27e8018420f6a6a1b8f9e70286f94b2d" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v72b/lucid-v72b-desktop.tar.gz
+          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: 7bd1915ad5a89bc89416e4ba9e183075"
+          test "$(md5 -q /tmp/payload.tar.gz)" = "7bd1915ad5a89bc89416e4ba9e183075" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater
           # hooks lives in main.js and only the payload carries it.
