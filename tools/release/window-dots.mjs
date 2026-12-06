@@ -271,6 +271,9 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   const dMax = pick('Maximize');
   if (!dMax) fail('there is no Maximize dot to click');
   else {
+    /* A screenshot either side of the click: when the bounds read says nothing changed, the pair
+       says whether the window really stayed put or the read was blind. */
+    await C.shot('click-maximize-before');
     await click(dMax); await sleep(1500);
     const b1 = await bounds();
     const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized' || b1.state === 'fullscreen');
@@ -285,6 +288,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   else {
     const beforeMin = await bounds();
     if (!beforeMin || beforeMin.state === 'hidden' || beforeMin.state === 'minimized') throw new Error('Minimize baseline is not visible: ' + JSON.stringify(beforeMin));
+    await C.shot('click-minimize-before');
     await click(dMin); await sleep(1500);
     const b2 = await bounds();
     const went = b2 && (b2.state === 'minimized' || b2.state === 'hidden');
