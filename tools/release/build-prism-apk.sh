@@ -43,6 +43,7 @@ for f in index.html app.js sw.js styles.css aethon-auth.js; do
   printf '%s  %s\n' "$(sha256sum "$WEB/$f" | cut -d' ' -f1)" "$f" >> "$W/payload.hashes"
 done
 [ -s "$W/payload.hashes" ] || { echo "FAIL: the payload carries none of index.html, app.js, sw.js, styles.css, aethon-auth.js"; exit 1; }
+[ -f "$WEB/aethon-auth.js" ] || { echo "FAIL: the payload has no aethon-auth.js; PRISM signs in through it"; exit 1; }
 echo "payload hashes:"; cat "$W/payload.hashes"
 
 rm -rf "$WRAP/app/src/main/assets"
