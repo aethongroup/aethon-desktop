@@ -65,14 +65,6 @@ jobs:
           Write-Host "recorded index_md5=$md5 (ota tag removed, CR stripped)"
           $pin = "${{ inputs.expected_index_md5 }}"
           if ($pin -and $md5 -ne $pin) { throw "index.html md5 $md5 does not match the pinned expected_index_md5 $pin" }
-      - name: Verify the packaged packs against the pack manifest
-        shell: bash
-        run: |
-          set -e
-          rm -rf /tmp/pkv && mkdir -p /tmp/pkv
-          npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/pkv >/dev/null
-          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir /tmp/pkv/app/i18n
-          echo "packaged packs match packs-forge-1.0.15, locale by locale"
       - name: Build the styled setup host
         shell: bash
         run: |
@@ -432,6 +424,14 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -eq 'FORGE' } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
           if ($code -ne 0) { throw "in-app updater or title bar check failed" }
+      - name: Verify the packaged packs against the pack manifest
+        shell: bash
+        run: |
+          set -e
+          rm -rf /tmp/pkv && mkdir -p /tmp/pkv
+          npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/pkv >/dev/null
+          node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir /tmp/pkv/app/i18n
+          echo "packaged packs match packs-forge-1.0.15, locale by locale"
       - name: All 98 languages in the installed app
         shell: pwsh
         run: |
