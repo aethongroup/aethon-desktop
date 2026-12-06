@@ -1,4 +1,7 @@
-const CACHE="prism-static-v106";
+const CACHE="prism-static-v116";
+/* Which paths are code: a stale copy of any of these is a stale app. */
+const CODE=/\.(?:js|mjs|json|css|webmanifest)$/i;
+
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["index.html","manifest.webmanifest","icon-512.png","prism-intro.mp4","aethon-splash.js","aethon-auth.js","fonts/NotoSansKannada.ttf","fonts/NotoSansMyanmar.ttf","fonts/NotoSansKhmer.ttf","fonts/g/poppins-latin-400.woff2","fonts/g/poppins-latin-ext-400.woff2","fonts/g/poppins-latin-700.woff2","fonts/g/poppins-latin-ext-700.woff2","fonts/g/poppins-latin-900.woff2","fonts/g/poppins-latin-ext-900.woff2","fonts/g/montserrat-latin-400.woff2","fonts/g/montserrat-latin-ext-400.woff2","fonts/g/montserrat-latin-700.woff2","fonts/g/montserrat-latin-ext-700.woff2","fonts/g/montserrat-latin-900.woff2","fonts/g/montserrat-latin-ext-900.woff2","fonts/g/bebas-neue-latin-400.woff2","fonts/g/bebas-neue-latin-ext-400.woff2","fonts/g/oswald-latin-400.woff2","fonts/g/oswald-latin-ext-400.woff2","fonts/g/oswald-latin-700.woff2","fonts/g/oswald-latin-ext-700.woff2","fonts/g/playfair-display-latin-400.woff2","fonts/g/playfair-display-latin-ext-400.woff2","fonts/g/playfair-display-latin-700.woff2","fonts/g/playfair-display-latin-ext-700.woff2","fonts/g/playfair-display-latin-900.woff2","fonts/g/playfair-display-latin-ext-900.woff2","fonts/g/lobster-latin-400.woff2","fonts/g/lobster-latin-ext-400.woff2","fonts/g/cairo-arabic-400.woff2","fonts/g/cairo-latin-400.woff2","fonts/g/cairo-latin-ext-400.woff2","fonts/g/cairo-arabic-700.woff2","fonts/g/cairo-latin-700.woff2","fonts/g/cairo-latin-ext-700.woff2","fonts/g/cairo-arabic-900.woff2","fonts/g/cairo-latin-900.woff2","fonts/g/cairo-latin-ext-900.woff2","fonts/g/amiri-arabic-400.woff2","fonts/g/amiri-latin-400.woff2","fonts/g/amiri-latin-ext-400.woff2","fonts/g/amiri-arabic-700.woff2","fonts/g/amiri-latin-700.woff2","fonts/g/amiri-latin-ext-700.woff2"])).then(()=>self.skipWaiting()));
 });
@@ -10,6 +13,8 @@ self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
   if(u.origin!==location.origin)return;
   if(u.pathname.indexOf("/download")===0)return;
+  /* /api/ is live state: never let the cache answer it. */
+  if(u.pathname.indexOf("/api/")===0)return;
   if(e.request.mode==="navigate"){
     e.respondWith(
       fetch(e.request).then(r=>{
@@ -19,13 +24,27 @@ self.addEventListener("fetch",e=>{
     );
     return;
   }
-  e.respondWith(
-    caches.match(e.request).then(hit=>{
-      const net=fetch(e.request).then(r=>{
+  /* Code is network-first: a deploy has to reach a returning user on the load it happens, not the
+     one after. The old cache-first branch answered every same-origin GET from the cache and only
+     revalidated behind the response, so index.html (network-first) arrived new while the app code
+     and the i18n packs beside it were still the previous deploy's. */
+  if(CODE.test(u.pathname)){
+    e.respondWith(
+      fetch(e.request).then(r=>{
         if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(e.request,cp));}
         return r;
-      }).catch(()=>hit);
-      return hit||net;
+      }).catch(()=>caches.match(e.request))
+    );
+    return;
+  }
+  /* Images, fonts and media: cache-first, where a stale copy is harmless and the offline case matters. */
+  e.respondWith(
+    caches.match(e.request).then(hit=>{
+      if(hit)return hit;
+      return fetch(e.request).then(r=>{
+        if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(e.request,cp));}
+        return r;
+      });
     })
   );
 });

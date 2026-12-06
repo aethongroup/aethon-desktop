@@ -137,6 +137,21 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #tlHead{display:flex;align-items:center;gap:6px;padding:5px 10px}
 #tlHead button{padding:4px 10px;min-height:30px;font-size:12px}
 #tlHead .tt{font-size:11px;color:var(--dim);margin-inline-start:auto}
+/* The two readouts never leave the screen. On a 390px phone the transport row is 475px wide in
+   English and 434px in Arabic, and the timeline header 714/690, so the current time and the
+   project end were sitting entirely outside the box. They pin to the end edge the way #btnExport
+   does in the topbar, while the buttons behind them scroll. */
+#transportBtns,#tlHeadBtns{display:flex;align-items:center;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent 100%)}
+#transportBtns::-webkit-scrollbar,#tlHeadBtns::-webkit-scrollbar{display:none}
+#transportBtns{gap:8px}
+#tlHeadBtns{gap:6px}
+[dir="rtl"] #transportBtns,[dir="rtl"] #tlHeadBtns{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(to left,#000 calc(100% - 22px),transparent 100%)}
+/* The readouts are the two things a person reads while editing, so they sit outside the scrolling strip:
+   on a 390px phone the transport buttons alone are 475px wide in English and 434px in Arabic, and the
+   timeline header 714/690, so before this the current time and the project end were entirely off-screen
+   and the buttons behind them were unreachable. Now the strip scrolls under a 22px fade and the numbers
+   never move. */
+#timeLabel,#tlInfo{flex:0 0 auto;background:var(--panel);border-inline-start:1px solid var(--line);padding-inline:8px}
 #tlScroll{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 #tlInner{position:relative;min-width:100%;height:100%}
 #ruler{position:sticky;top:0;height:20px;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);cursor:pointer}
@@ -209,11 +224,10 @@ html[data-theme=dark] .abdmkl{display:inline-block}
   #stage{order:1;flex:1 1 auto;min-height:0}
   #preview{max-height:100%}
   #stageHint{display:none}
-  #transport{order:2;overflow-x:auto;scrollbar-width:none;gap:6px;padding:6px 10px}
-  #transport::-webkit-scrollbar{display:none}
+  #transport{order:2;gap:6px;padding:6px 10px}
+  #transportBtns{gap:6px}
   #timeline{order:3;height:112px}
-  #tlHead{overflow-x:auto;scrollbar-width:none}
-  #tlHead::-webkit-scrollbar{display:none}
+  #tlHeadBtns{gap:6px}
   #tlHead button{min-height:34px}
   .trow{height:36px}
   .trow.txt{height:30px}
@@ -227,6 +241,27 @@ html[data-theme=dark] .abdmkl{display:inline-block}
   #mediaGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
   #xmodal,#pmod,#musicOv,#sfxOv{align-items:flex-end}
   #xbox,#pmbox,#musicBox,#sfxBox{width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:78dvh;overflow-y:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+/* Narrow widths: the toolbar used to push the brand block off the edge (worst in RTL, where the
+   start edge is the right one). The toolbar now scrolls the way #transport and #tlHead already do,
+   and the brand stays pinned to the start edge instead of shrinking to nothing. */
+/* On a phone the timeline header has 13 controls and no room for them: the four zoom/fit/select buttons
+   took the whole visible strip and every add action (text, sticker, design, captions, voiceover, music,
+   effects) sat past the fade. The add actions come first at narrow widths, because adding something is
+   what a person opens the header to do; zoom and select follow. */
+@media (max-width:640px){
+  #tlHeadBtns #addText,#tlHeadBtns #addTrack,#tlHeadBtns #addShape,#tlHeadBtns #addDesign,#tlHeadBtns #addCaptions,#tlHeadBtns #btnMusic,#tlHeadBtns #btnSfx,#tlHeadBtns #btnVO{order:-1}
+}
+@media (max-width:420px){
+  #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}
+  #topbar::-webkit-scrollbar{display:none}
+  #topbar>div:first-child{position:sticky;inset-inline-start:0;z-index:2;flex:0 0 auto;min-width:max-content;background:var(--panel);padding-inline-end:8px}
+  #topbar .logo{white-space:nowrap}
+  #topbar .sp{flex:0 0 0;min-width:0}
+  /* Export is the primary action: it stays pinned to the end edge while the middle buttons scroll,
+     so the two things that never leave the screen are the brand and Export. */
+  #topbar #btnExport{position:sticky;inset-inline-end:0;z-index:2;margin-inline-start:4px}
+  #topbar button{padding:6px 9px;font-size:12px}
 }
 @media (pointer:coarse){
   .clip .hdl{width:24px}
@@ -243,11 +278,9 @@ html[data-theme=dark] .abdmkl{display:inline-block}
   #stage{grid-column:1;grid-row:2;min-height:0}
   #preview{max-height:100%}
   #stageHint{display:none}
-  #transport{grid-column:1;grid-row:3;padding:4px 10px;overflow-x:auto;scrollbar-width:none}
-  #transport::-webkit-scrollbar{display:none}
+  #transport{grid-column:1;grid-row:3;padding:4px 10px}
   #timeline{grid-column:1;grid-row:4;height:118px}
-  #tlHead{overflow-x:auto;scrollbar-width:none}
-  #tlHead::-webkit-scrollbar{display:none}
+  #tlHeadBtns{gap:6px}
   .trow{height:34px}
   .trow.txt{height:28px}
   #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;overflow:hidden;max-height:none;border-top:none;border-inline-start:1px solid var(--line)}
@@ -338,6 +371,9 @@ button.danger{background:#2a1015;border-color:#7a1f32;color:#ff7b92}
 #tabs{gap:0;padding:0;background:var(--panel);border-bottom:1px solid var(--line)}
 #tabs button{border-radius:0!important;border:0;border-inline-end:1px solid var(--line);background:transparent;color:var(--dim);flex:1 1 0;min-height:36px;font-size:12px}
 #tabs button.on{background:var(--panel2);color:#fff;border:0;border-bottom:3px solid var(--acc2);border-inline-end:1px solid var(--line)}
+/* the selected tab sits on --panel2, which is pale in the light theme; white on it measured
+   1.22:1. Keep white for the dark theme where --panel2 is near-black, and paint ink in light. */
+html[data-theme=light] #tabs button.on{color:var(--txt)}
 #tabBody{padding:8px 10px;background:var(--panel2)}
 .row{margin:5px 0;gap:8px}
 .row label{text-transform:uppercase;letter-spacing:.08em;font-size:10.5px;font-weight:700;color:var(--dim)}
@@ -368,7 +404,9 @@ html[data-theme=light] #topbar .logo{-webkit-text-fill-color:#14080f;color:#1408
 .tlabel button{width:24px;min-width:24px;min-height:24px;height:24px;padding:0!important;font-size:9px!important;line-height:1}
 #topbar{min-width:0}
 #topbar .sp{flex:1;min-width:0}
-#topbar>div:first-child{min-width:0;flex:0 1 auto}
+/* the brand never shrinks: when the toolbar runs out of room the toolbar gives way (it
+   scrolls under 420px), because the wordmark is what says which product this is. */
+#topbar>div:first-child{min-width:max-content;flex:0 0 auto}
 @media (max-width:430px){
   #topbar{gap:4px;padding-inline:6px}
   #topbar button{padding:7px 8px;font-size:12px}
@@ -400,8 +438,8 @@ input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:18px}
 #permOv .pbox{width:min(94vw,440px);max-height:82dvh;overflow-y:auto;background:var(--panel2);border:1px solid var(--line);border-radius:2px;padding:14px}
 #permOv h3{margin:0 0 4px;font-size:16px;letter-spacing:.14em;text-transform:uppercase}
 #permOv .psub{font-size:11.5px;color:var(--dim);margin-bottom:10px;line-height:1.45}
-.prow2{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
-.prow2 .pn{flex:1;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;min-width:0}
+.prow2{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.prow2 .pn{flex:1 1 120px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;min-width:0;overflow-wrap:anywhere}
 .prow2 .pv{font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 6px;border:1px solid var(--line);text-transform:uppercase;white-space:nowrap}
 .prow2 .pv.ok{color:#2ee6a8;border-color:#1d7a5c}
 .prow2 .pv.no{color:#ff5c78;border-color:#7a1f32}
@@ -444,12 +482,14 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
   </div>
 
   <div id="transport">
+   <div id="transportBtns">
     <button id="btnPlay">▶</button>
     <button id="btnSplit" data-i="split">Split</button>
     <button id="btnDup" data-i="dup">Copy</button>
     <button id="btnDel" class="danger" data-i="del">Delete</button>
     <button id="btnMark" title="Marker">◆</button>
     <button id="btnLoop" title="Loop">🔁</button>
+   </div>
     <span class="time" id="timeLabel">0:00.0 / 0:00.0</span>
   </div>
 
@@ -460,19 +500,21 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 
   <div id="timeline">
     <div id="tlHead">
+     <div id="tlHeadBtns">
       <button id="zoomOut">−</button>
       <button id="zoomIn">+</button>
       <button id="btnWave" title="Waveform zoom">〜</button>
       <button id="btnFit" title="Fit timeline">⤢</button>
       <button id="btnMSel" title="Multi-select">☑</button>
       <button id="addTrack" data-i="addTrack">+ Track</button>
-      <button id="addText" class="teal" data-i="addText">T Text</button>
+      <button id="addText" class="teal" aria-label="Text"><span aria-hidden="true" style="font-weight:800;margin-inline-end:5px">T</span><span data-i="text">Text</span></button>
       <button id="addShape" title="Sticker">✦</button>
       <button id="addDesign" title="Design">✏</button>
       <button id="addCaptions" title="Captions">CC</button>
       <button id="btnVO" title="Voiceover">🎙</button>
       <button id="btnMusic" title="Music">♫</button>
       <button id="btnSfx" title="Sound effects">💥</button>
+     </div>
       <span class="tt" id="tlInfo"></span>
     </div>
     <div id="tlScroll">
@@ -517,7 +559,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><svg class="abdmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmA" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmB" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmC" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmA)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmB)"/><circle cx="30" cy="70" r="16" fill="url(#dmC)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmA)"/></svg><svg class="abdmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span class="ab-t">Video &amp; Design Studio</span> · <span class="ab-t">A Product of DATUM Technology Group</span></p>
 <table><tr><td><kbd>Space</kbd></td><td><span class="ab-t">Play / Pause</span></td></tr><tr><td><kbd>S</kbd></td><td><span class="ab-t">Split</span></td></tr><tr><td><kbd>Del</kbd></td><td><span class="ab-t">Delete clip</span></td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td><span class="ab-t">Undo / Redo</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td><span class="ab-t">Nudge clip (Shift 1 s, Ctrl shorten / lengthen)</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td><span class="ab-t">Move clip to another track</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>[</kbd> <kbd>]</kbd></td><td><span class="ab-t">Trim the start (Shift 1 s)</span></td></tr><tr><td><kbd>M</kbd></td><td><span class="ab-t">Marker</span></td></tr><tr><td><kbd>L</kbd></td><td><span class="ab-t">Loop</span></td></tr><tr><td><kbd>?</kbd></td><td><span class="ab-t">This panel</span></td></tr></table>
-<div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
+<div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abLegal" style="font-size:12px;margin:0 0 10px"><a href="https://datum-legal.pages.dev/prism/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--dim);text-decoration:underline">الخصوصية · Privacy</a></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
 <script type="text/plain" id="licText">PRISM open-source licences
 
 1. mp4-muxer 5.2.0 (MIT licence), used to write MP4 files
@@ -1528,7 +1570,7 @@ vo:"Voiceover",voOn:"Recording voiceover… tap 🎙 to stop",voNoMic:"Microphon
 designBtn:"✏ Design",t_design:"Design layer added",paint:"Paint",moveTool:"Move",eraser:"Eraser",
 bSize:"Brush size",bOpacity:"Brush opacity",bColor:"Brush color",undoStroke:"Undo stroke",clearPaint:"Clear paint",
 paintHint:"Paint mode: drag on the preview to draw",mask:"Mask",mask_none:"None",mask_circle:"Circle",mask_round:"Rounded",
-templates:"Templates",tpl_title:"Title intro",tpl_lower:"Lower third",tpl_story:"Vertical story",tpl_slides:"Photo slideshow",moreTheme:"◐  Light / dark",moreRec:"⏺  Record",moreAbout:"ⓘ  About & shortcuts",tplText:"Text templates",tplProjects:"Project templates",tpBold:"Bold title",tpSub:"Subtitle",tpCine:"Cinematic",tpComic:"Comic",pmExport:"Export project",pmImport:"Import",untitled:"Untitled Project",licences:"Licences",permScr:"Screen capture",permRetry:"Retry",permNoDev:"No {d} was found on this device.",permBusy:"{d} is being used by another app. Close it and try again.",permBlocked:"This page cannot ask for access here. Open PRISM from its https link or the installed app.",permDenied:"{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.",authSign:"Sign in",authTitle:"Welcome back",authSub:"One account for every DATUM app. Optional.",authG:"Continue with Google",authH:"Continue with GitHub",authE:"Continue with email",authOr:"OR",authNote:"You enter your password on the secure DATUM page, never inside this app.",authOut:"Sign out",authAcct:"DATUM account",close:"Close",welH:"Welcome to PRISM",wel1:"<b>Add media</b>: open the Media tab and import videos, photos or audio.",wel2:"<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.",wel3:"<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.",welStart:"Start",psTitle:"Photo studio",psMove:"Move",psAdjust:"Adjust",psText:"Text",psBrush:"Brush",psEraser:"Eraser",psOpacity:"Opacity",psBlend:"Blend",psFilter:"Filter",psBri:"Brightness",psCon:"Contrast",psSat:"Saturation",psBlur:"Blur",psGray:"Grayscale",psSep:"Sepia",psInv:"Invert",psHue:"Hue",psContent:"Text content",psSize:"Size",psColor:"Color",psBold:"Bold",psPaintHint:"Drag on the canvas to paint. The eraser removes parts of the selected layer.",psMoveHint:"Drag to move the selected layer. Tap a layer to select it.",psScale:"Scale",psRotate:"Rotate",psAddLayer:"Add layer",psDelLayer:"Delete layer",psVis:"Show / hide layer",psAddText:"Text",psAddImg:"Image",psAddDraw:"Draw layer",psDraw:"Drawing",psBase:"Background",psNewText:"New text",psTag:"Layers, masks, filters, text. Real photo editing on your device.",psPick:"Choose photo",psFromLib:"Or from your media",psExport:"Export",psSavePng:"Save PNG to media",psSaveJpg:"Save JPG to media",psSaveTl:"Save PNG and add to timeline",psDownload:"Download PNG",psBack:"Back",psDone:"Added to your media",rcTitle:"Record",rcCam:"Camera + mic",rcScr:"Screen",rcPip:"Screen + camera bubble",rcMic:"Microphone",rcCount:"3s countdown",rcPause:"Pause",rcResume:"Resume",rcStop:"Stop and add to media",rcAdded:"Added to media",rcFail:"Could not start: permission denied or not supported",rcRecording:"Recording…",rcPaused:"Paused",rcStopFirst:"Stop the recording first",csTitle:"Creator studio",csPublish:"Publish",csSchedule:"Schedule",csStats:"Stats",csPubNote:"Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.",csPrepare:"Prepare export",csExported:"Exported",csPosted:"Posted",csAddReminder:"Add reminder",csTitlePh:"Reminder title",csNothing:"Nothing scheduled yet.",csDue:"Due",csDelete:"Delete",csLocal:"On-device stats: only what this app tracked on this device. No account, no upload.",csExports:"Video exports",csPhotos:"Photo exports",csRecs:"Recordings",csPosts:"Posts marked",csProjects:"Projects",csRecent:"Recent activity",bcTitle:"Broadcast",bcScene:"Scene",bcAddScene:"Add scene",bcAddSource:"Add source",bcCam:"Camera",bcScreen:"Screen",bcImage:"Image / logo",bcText:"Text",bcGoLive:"Start preview",bcStopPr:"Stop preview",bcRec:"Record mix",bcRecStop:"Stop recording",bcSaved:"Saved to media",bcSize:"Size",bcPosX:"Position X",bcPosY:"Position Y",bcReconnect:"Reconnect",bcHint:"Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.",
+templates:"Templates",tpl_title:"Title intro",tpl_lower:"Lower third",tpl_story:"Vertical story",tpl_slides:"Photo slideshow",moreTheme:"◐  Light / dark",moreRec:"⏺  Record",moreAbout:"ⓘ  About & shortcuts",aboutAria:"About and shortcuts",aboutTitle:"About & shortcuts",tplText:"Text templates",tplProjects:"Project templates",tpBold:"Bold title",tpSub:"Subtitle",tpCine:"Cinematic",tpComic:"Comic",pmExport:"Export project",pmImport:"Import",untitled:"Untitled Project",licences:"Licences",permScr:"Screen capture",permRetry:"Retry",permNoDev:"No {d} was found on this device.",permBusy:"{d} is being used by another app. Close it and try again.",permBlocked:"This page cannot ask for access here. Open PRISM from its https link or the installed app.",permDenied:"{d} access was denied. Allow it in your device, browser or app settings, then tap Retry.",authSign:"Sign in",authTitle:"Welcome back",authSub:"One account for every DATUM app. Optional.",authG:"Continue with Google",authH:"Continue with GitHub",authE:"Continue with email",authOr:"OR",authNote:"You enter your password on the secure DATUM page, never inside this app.",authOut:"Sign out",authAcct:"DATUM account",close:"Close",welH:"Welcome to PRISM",wel1:"<b>Add media</b>: open the Media tab and import videos, photos or audio.",wel2:"<b>Edit</b>: tap a clip, then split, add text, effects or keyframes.",wel3:"<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.",welStart:"Start",psTitle:"Photo studio",psMove:"Move",psAdjust:"Adjust",psText:"Text",psBrush:"Brush",psEraser:"Eraser",psOpacity:"Opacity",psBlend:"Blend",psFilter:"Filter",psBri:"Brightness",psCon:"Contrast",psSat:"Saturation",psBlur:"Blur",psGray:"Grayscale",psSep:"Sepia",psInv:"Invert",psHue:"Hue",psContent:"Text content",psSize:"Size",psColor:"Color",psBold:"Bold",psPaintHint:"Drag on the canvas to paint. The eraser removes parts of the selected layer.",psMoveHint:"Drag to move the selected layer. Tap a layer to select it.",psScale:"Scale",psRotate:"Rotate",psAddLayer:"Add layer",psDelLayer:"Delete layer",psVis:"Show / hide layer",psAddText:"Text",psAddImg:"Image",psAddDraw:"Draw layer",psDraw:"Drawing",psBase:"Background",psNewText:"New text",psTag:"Layers, masks, filters, text. Real photo editing on your device.",psPick:"Choose photo",psFromLib:"Or from your media",psExport:"Export",psSavePng:"Save PNG to media",psSaveJpg:"Save JPG to media",psSaveTl:"Save PNG and add to timeline",psDownload:"Download PNG",psBack:"Back",psDone:"Added to your media",rcTitle:"Record",rcCam:"Camera + mic",rcScr:"Screen",rcPip:"Screen + camera bubble",rcMic:"Microphone",rcCount:"3s countdown",rcPause:"Pause",rcResume:"Resume",rcStop:"Stop and add to media",rcAdded:"Added to media",rcFail:"Could not start: permission denied or not supported",rcRecording:"Recording…",rcPaused:"Paused",rcStopFirst:"Stop the recording first",csTitle:"Creator studio",csPublish:"Publish",csSchedule:"Schedule",csStats:"Stats",csPubNote:"Get the right canvas for each platform, export, then post it in the platform app. Mark what you did to keep track.",csPrepare:"Prepare export",csExported:"Exported",csPosted:"Posted",csAddReminder:"Add reminder",csTitlePh:"Reminder title",csNothing:"Nothing scheduled yet.",csDue:"Due",csDelete:"Delete",csLocal:"On-device stats: only what this app tracked on this device. No account, no upload.",csExports:"Video exports",csPhotos:"Photo exports",csRecs:"Recordings",csPosts:"Posts marked",csProjects:"Projects",csRecent:"Recent activity",bcTitle:"Broadcast",bcScene:"Scene",bcAddScene:"Add scene",bcAddSource:"Add source",bcCam:"Camera",bcScreen:"Screen",bcImage:"Image / logo",bcText:"Text",bcGoLive:"Start preview",bcStopPr:"Stop preview",bcRec:"Record mix",bcRecStop:"Stop recording",bcSaved:"Saved to media",bcSize:"Size",bcPosX:"Position X",bcPosY:"Position Y",bcReconnect:"Reconnect",bcHint:"Build scenes like OBS: add sources (camera, screen, image, text), drag to arrange, then record the mix. Live RTMP streaming to YouTube/Twitch/TikTok runs from the desktop app.",
 expFormat:"Format",expQuality:"Quality",expScale:"Resolution",qLow:"Small file",qMed:"Balanced",qHigh:"Best quality",
 snapshot:"Save PNG frame",expOpts:"Export options",tplNeedEmpty:"This template needs an empty timeline",
 motion:"Motion preset",mo_none:"None",mo_shake:"Shake",mo_pulse:"Pulse",mo_float:"Float",mo_wobble:"Wobble",mo_bounceIn:"Bounce in",mo_spinIn:"Spin in",
@@ -1586,7 +1628,7 @@ vo:"تعليق صوتي",voOn:"جاري تسجيل التعليق الصوتي�
 designBtn:"✏ تصميم",t_design:"اتضافت طبقة تصميم",paint:"ارسم",moveTool:"تحريك",eraser:"مساحة",
 bSize:"حجم الفرشاة",bOpacity:"شفافية الفرشاة",bColor:"لون الفرشاة",undoStroke:"تراجع عن خط",clearPaint:"مسح الرسم",tpBold:"عنوان عريض",tpSub:"عنوان فرعي",tpCine:"سينمائي",tpComic:"كوميك",pmExport:"تصدير المشروع",pmImport:"استيراد",untitled:"مشروع بدون اسم",licences:"التراخيص",permScr:"تسجيل الشاشة",permRetry:"حاول تاني",permNoDev:"مفيش {d} متاحة على الجهاز ده.",permBusy:"{d} مشغولة في تطبيق تاني. اقفل التطبيق التاني وجرب تاني.",permBlocked:"المتصفح بيمنع الوصول هنا. افتح البرنامج من الرابط الآمن (https) أو من التطبيق.",permDenied:"تم رفض إذن {d}. افتح إعدادات الجهاز أو المتصفح (أو التطبيق) واسمح بالإذن، وبعدين اضغط حاول تاني.",authSign:"تسجيل الدخول",authTitle:"مرحباً بعودتك",authSub:"حساب واحد لكل تطبيقات DATUM. اختياري.",authG:"المتابعة باستخدام Google",authH:"المتابعة باستخدام GitHub",authE:"المتابعة بالبريد الإلكتروني",authOr:"أو",authNote:"تتم كتابة كلمة المرور في صفحة DATUM الآمنة، وليس داخل هذا التطبيق.",authOut:"تسجيل الخروج",authAcct:"حساب DATUM",
 paintHint:"وضع الرسم: اسحب على المعاينة للرسم",mask:"قناع",mask_none:"بدون",mask_circle:"دائري",mask_round:"مستدير الحواف",
-templates:"قوالب",tpl_title:"مقدمة عنوان",tpl_lower:"شريط سفلي",tpl_story:"ستوري رأسي",tpl_slides:"سلايد شو صور",moreTheme:"◐  فاتح / غامق",moreRec:"⏺  تسجيل",moreAbout:"ⓘ  عن التطبيق والاختصارات",tplText:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0646\u0635",tplProjects:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",close:"\u0625\u063a\u0644\u0627\u0642",welH:"\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0643 \u0641\u064a PRISM",wel1:"<b>\u0623\u0636\u0641 \u0627\u0644\u0648\u0633\u0627\u0626\u0637</b>: \u0627\u0641\u062a\u062d \u062a\u0628\u0648\u064a\u0628 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0648\u0627\u0633\u062a\u0648\u0631\u062f \u0641\u064a\u062f\u064a\u0648 \u0623\u0648 \u0635\u0648\u0631 \u0623\u0648 \u0635\u0648\u062a.",wel2:"<b>\u0639\u062f\u0651\u0644</b>: \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0645\u0642\u0637\u0639 \u062b\u0645 \u0642\u0633\u0651\u0645\u0647 \u0648\u0623\u0636\u0641 \u0646\u0635 \u0648\u062a\u0623\u062b\u064a\u0631\u0627\u062a \u0648\u0643\u064a \u0641\u0631\u064a\u0645.",wel3:"<b>\u0635\u062f\u0651\u0631</b>: \u0627\u062d\u0641\u0638 MP4 \u0623\u0648 WebM \u0623\u0648 GIF. \u0643\u0644 \u0634\u063a\u0644\u0643 \u0628\u064a\u0641\u0636\u0644 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",welStart:"\u0627\u0628\u062f\u0623",psTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0635\u0648\u0631",psMove:"\u062a\u062d\u0631\u064a\u0643",psAdjust:"\u062a\u0639\u062f\u064a\u0644",psText:"\u0646\u0635",psBrush:"\u0641\u0631\u0634\u0627\u0629",psEraser:"\u0645\u0645\u062d\u0627\u0629",psOpacity:"\u0627\u0644\u0634\u0641\u0627\u0641\u064a\u0629",psBlend:"\u0627\u0644\u062f\u0645\u062c",psFilter:"\u0627\u0644\u0641\u0644\u062a\u0631",psBri:"\u0627\u0644\u0633\u0637\u0648\u0639",psCon:"\u0627\u0644\u062a\u0628\u0627\u064a\u0646",psSat:"\u0627\u0644\u062a\u0634\u0628\u0639",psBlur:"\u0627\u0644\u062a\u0645\u0648\u064a\u0647",psGray:"\u0623\u0628\u064a\u0636 \u0648\u0623\u0633\u0648\u062f",psSep:"\u0633\u064a\u0628\u064a\u0627",psInv:"\u0639\u0643\u0633 \u0627\u0644\u0623\u0644\u0648\u0627\u0646",psHue:"\u062f\u0631\u062c\u0629 \u0627\u0644\u0644\u0648\u0646",psContent:"\u0645\u062d\u062a\u0648\u0649 \u0627\u0644\u0646\u0635",psSize:"\u0627\u0644\u062d\u062c\u0645",psColor:"\u0627\u0644\u0644\u0648\u0646",psBold:"\u0639\u0631\u064a\u0636",psPaintHint:"\u0627\u0633\u062d\u0628 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062d\u0629 \u0644\u0644\u0631\u0633\u0645. \u0627\u0644\u0645\u0645\u062d\u0627\u0629 \u0628\u062a\u0645\u0633\u062d \u0623\u062c\u0632\u0627\u0621 \u0645\u0646 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629.",psMoveHint:"\u0627\u0633\u062d\u0628 \u0639\u0634\u0627\u0646 \u062a\u062d\u0631\u0643 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629. \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0637\u0628\u0642\u0629 \u0639\u0634\u0627\u0646 \u062a\u062d\u062f\u062f\u0647\u0627.",psScale:"\u0627\u0644\u062a\u0643\u0628\u064a\u0631",psRotate:"\u0627\u0644\u062a\u062f\u0648\u064a\u0631",psAddLayer:"\u0625\u0636\u0627\u0641\u0629 \u0637\u0628\u0642\u0629",psDelLayer:"\u062d\u0630\u0641 \u0627\u0644\u0637\u0628\u0642\u0629",psVis:"\u0625\u0638\u0647\u0627\u0631 / \u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0637\u0628\u0642\u0629",psAddText:"\u0646\u0635",psAddImg:"\u0635\u0648\u0631\u0629",psAddDraw:"\u0637\u0628\u0642\u0629 \u0631\u0633\u0645",psDraw:"\u0631\u0633\u0645",psBase:"\u0627\u0644\u062e\u0644\u0641\u064a\u0629",psNewText:"\u0646\u0635 \u062c\u062f\u064a\u062f",psTag:"\u0637\u0628\u0642\u0627\u062a \u0648\u0645\u0627\u0633\u0643\u0627\u062a \u0648\u0641\u0644\u0627\u062a\u0631 \u0648\u0646\u0635\u0648\u0635. \u062a\u0639\u062f\u064a\u0644 \u0635\u0648\u0631 \u062d\u0642\u064a\u0642\u064a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",psPick:"\u0627\u062e\u062a\u0627\u0631 \u0635\u0648\u0631\u0629",psFromLib:"\u0623\u0648 \u0645\u0646 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",psExport:"\u062a\u0635\u062f\u064a\u0631",psSavePng:"\u0627\u062d\u0641\u0638 PNG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveJpg:"\u0627\u062d\u0641\u0638 JPG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveTl:"\u0627\u062d\u0641\u0638 PNG \u0648\u0636\u064a\u0641\u0647\u0627 \u0644\u0644\u062a\u0627\u064a\u0645 \u0644\u0627\u064a\u0646",psDownload:"\u062d\u0645\u0651\u0644 PNG",psBack:"\u0631\u062c\u0648\u0639",psDone:"\u0627\u062a\u0636\u0627\u0641\u062a \u0644\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",rcTitle:"\u062a\u0633\u062c\u064a\u0644",rcCam:"\u0643\u0627\u0645\u064a\u0631\u0627 + \u0645\u0627\u064a\u0643",rcScr:"\u0627\u0644\u0634\u0627\u0634\u0629",rcPip:"\u0627\u0644\u0634\u0627\u0634\u0629 + \u0641\u0642\u0627\u0639\u0629 \u0643\u0627\u0645\u064a\u0631\u0627",rcMic:"\u0627\u0644\u0645\u0627\u064a\u0643\u0631\u0648\u0641\u0648\u0646",rcCount:"\u0639\u062f 3 \u062b\u0648\u0627\u0646\u064a",rcPause:"\u0625\u064a\u0642\u0627\u0641 \u0645\u0624\u0642\u062a",rcResume:"\u0627\u0633\u062a\u0626\u0646\u0627\u0641",rcStop:"\u0642\u0641 \u0648\u0636\u064a\u0641\u0647 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcAdded:"\u0627\u062a\u0636\u0627\u0641 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcFail:"\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u0628\u062f\u0623: \u0627\u0644\u0625\u0630\u0646 \u0645\u062a\u0631\u0641\u0636 \u0623\u0648 \u063a\u064a\u0631 \u0645\u062f\u0639\u0648\u0645",rcRecording:"\u0628\u0633\u062c\u0644…",rcPaused:"\u0645\u0648\u0642\u0648\u0641 \u0645\u0624\u0642\u062a\u0627\u064b",rcStopFirst:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0623\u0648\u0644",csTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0645\u0648\u0644\u062f",csPublish:"\u0627\u0644\u0646\u0634\u0631",csSchedule:"\u0627\u0644\u062c\u062f\u0648\u0644\u0629",csStats:"\u0627\u0644\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a",csPubNote:"\u062c\u0647\u0632 \u0627\u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u0635\u062d \u0644\u0643\u0644 \u0645\u0646\u0635\u0629\u060c \u0635\u062f\u0651\u0631\u060c \u0648\u0627\u0646\u0634\u0631 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0645\u0646\u0635\u0629. \u0639\u0644\u0651\u0645 \u0639\u0644\u0649 \u0627\u0644\u0644\u064a \u0639\u0645\u0644\u062a\u0647 \u0639\u0634\u0627\u0646 \u062a\u0628\u0642\u0649 \u0645\u062a\u0627\u0628\u0639.",csPrepare:"\u062c\u0647\u0632 \u0627\u0644\u062a\u0635\u062f\u064a\u0631",csExported:"\u062a\u0635\u062f\u0631",csPosted:"\u0627\u062a\u0646\u0634\u0631",csAddReminder:"\u0623\u0636\u0641 \u062a\u0630\u0643\u064a\u0631",csTitlePh:"\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062a\u0630\u0643\u064a\u0631",csNothing:"\u0645\u0627\u0641\u064a\u0634 \u0645\u0648\u0627\u0639\u064a\u062f \u0645\u062a\u062c\u062f\u0648\u0644\u0629.",csDue:"\u062d\u0627\u0646 \u0648\u0642\u062a\u0647",csDelete:"\u062d\u0630\u0641",csLocal:"\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643 \u0628\u0633: \u0627\u0644\u0644\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0633\u062c\u0644\u0647 \u0647\u0646\u0627. \u0645\u0641\u064a\u0634 \u062d\u0633\u0627\u0628 \u0648\u0644\u0627 \u0631\u0641\u0639.",csExports:"\u0641\u064a\u062f\u064a\u0648\u0647\u0627\u062a \u0645\u0635\u062f\u0631\u0629",csPhotos:"\u0635\u0648\u0631 \u0645\u0635\u062f\u0631\u0629",csRecs:"\u062a\u0633\u062c\u064a\u0644\u0627\u062a",csPosts:"\u0645\u0646\u0634\u0648\u0631\u0627\u062a",csProjects:"\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",csRecent:"\u0623\u062d\u062f\u062b \u0646\u0634\u0627\u0637",bcTitle:"\u0627\u0644\u0628\u062b",bcScene:"\u0645\u0634\u0647\u062f",bcAddScene:"\u0623\u0636\u0641 \u0645\u0634\u0647\u062f",bcAddSource:"\u0623\u0636\u0641 \u0645\u0635\u062f\u0631",bcCam:"\u0643\u0627\u0645\u064a\u0631\u0627",bcScreen:"\u0634\u0627\u0634\u0629",bcImage:"\u0635\u0648\u0631\u0629 / \u0644\u0648\u062c\u0648",bcText:"\u0646\u0635",bcGoLive:"\u0627\u0628\u062f\u0623 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcStopPr:"\u0642\u0641 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcRec:"\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633",bcRecStop:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644",bcSaved:"\u0627\u062a\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",bcSize:"\u0627\u0644\u062d\u062c\u0645",bcPosX:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0623\u0641\u0642\u064a",bcPosY:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0631\u0623\u0633\u064a",bcReconnect:"\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0635\u064a\u0644",bcHint:"\u0627\u0628\u0646\u064a \u0645\u0634\u0627\u0647\u062f \u0632\u064a OBS: \u0636\u064a\u0641 \u0645\u0635\u0627\u062f\u0631 (\u0643\u0627\u0645\u064a\u0631\u0627\u060c \u0634\u0627\u0634\u0629\u060c \u0635\u0648\u0631\u0629\u060c \u0646\u0635)\u060c \u0631\u062a\u0628\u0647\u0627 \u0628\u0627\u0644\u0633\u062d\u0628\u060c \u0648\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633. \u0627\u0644\u0628\u062b \u0627\u0644\u0645\u0628\u0627\u0634\u0631 RTMP \u0644\u064a\u0648\u062a\u064a\u0648\u0628/\u062a\u0648\u064a\u062a\u0634/\u062a\u064a\u0643 \u062a\u0648\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0643\u0645\u0628\u064a\u0648\u062a\u0631.",
+templates:"قوالب",tpl_title:"مقدمة عنوان",tpl_lower:"شريط سفلي",tpl_story:"ستوري رأسي",tpl_slides:"سلايد شو صور",moreTheme:"◐  فاتح / غامق",moreRec:"⏺  تسجيل",moreAbout:"ⓘ  عن التطبيق والاختصارات",aboutAria:"حول التطبيق والاختصارات",aboutTitle:"حول التطبيق والاختصارات",tplText:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0646\u0635",tplProjects:"\u0642\u0648\u0627\u0644\u0628 \u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",close:"\u0625\u063a\u0644\u0627\u0642",welH:"\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0643 \u0641\u064a PRISM",wel1:"<b>\u0623\u0636\u0641 \u0627\u0644\u0648\u0633\u0627\u0626\u0637</b>: \u0627\u0641\u062a\u062d \u062a\u0628\u0648\u064a\u0628 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0648\u0627\u0633\u062a\u0648\u0631\u062f \u0641\u064a\u062f\u064a\u0648 \u0623\u0648 \u0635\u0648\u0631 \u0623\u0648 \u0635\u0648\u062a.",wel2:"<b>\u0639\u062f\u0651\u0644</b>: \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0645\u0642\u0637\u0639 \u062b\u0645 \u0642\u0633\u0651\u0645\u0647 \u0648\u0623\u0636\u0641 \u0646\u0635 \u0648\u062a\u0623\u062b\u064a\u0631\u0627\u062a \u0648\u0643\u064a \u0641\u0631\u064a\u0645.",wel3:"<b>\u0635\u062f\u0651\u0631</b>: \u0627\u062d\u0641\u0638 MP4 \u0623\u0648 WebM \u0623\u0648 GIF. \u0643\u0644 \u0634\u063a\u0644\u0643 \u0628\u064a\u0641\u0636\u0644 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",welStart:"\u0627\u0628\u062f\u0623",psTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0635\u0648\u0631",psMove:"\u062a\u062d\u0631\u064a\u0643",psAdjust:"\u062a\u0639\u062f\u064a\u0644",psText:"\u0646\u0635",psBrush:"\u0641\u0631\u0634\u0627\u0629",psEraser:"\u0645\u0645\u062d\u0627\u0629",psOpacity:"\u0627\u0644\u0634\u0641\u0627\u0641\u064a\u0629",psBlend:"\u0627\u0644\u062f\u0645\u062c",psFilter:"\u0627\u0644\u0641\u0644\u062a\u0631",psBri:"\u0627\u0644\u0633\u0637\u0648\u0639",psCon:"\u0627\u0644\u062a\u0628\u0627\u064a\u0646",psSat:"\u0627\u0644\u062a\u0634\u0628\u0639",psBlur:"\u0627\u0644\u062a\u0645\u0648\u064a\u0647",psGray:"\u0623\u0628\u064a\u0636 \u0648\u0623\u0633\u0648\u062f",psSep:"\u0633\u064a\u0628\u064a\u0627",psInv:"\u0639\u0643\u0633 \u0627\u0644\u0623\u0644\u0648\u0627\u0646",psHue:"\u062f\u0631\u062c\u0629 \u0627\u0644\u0644\u0648\u0646",psContent:"\u0645\u062d\u062a\u0648\u0649 \u0627\u0644\u0646\u0635",psSize:"\u0627\u0644\u062d\u062c\u0645",psColor:"\u0627\u0644\u0644\u0648\u0646",psBold:"\u0639\u0631\u064a\u0636",psPaintHint:"\u0627\u0633\u062d\u0628 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062d\u0629 \u0644\u0644\u0631\u0633\u0645. \u0627\u0644\u0645\u0645\u062d\u0627\u0629 \u0628\u062a\u0645\u0633\u062d \u0623\u062c\u0632\u0627\u0621 \u0645\u0646 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629.",psMoveHint:"\u0627\u0633\u062d\u0628 \u0639\u0634\u0627\u0646 \u062a\u062d\u0631\u0643 \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062d\u062f\u062f\u0629. \u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0637\u0628\u0642\u0629 \u0639\u0634\u0627\u0646 \u062a\u062d\u062f\u062f\u0647\u0627.",psScale:"\u0627\u0644\u062a\u0643\u0628\u064a\u0631",psRotate:"\u0627\u0644\u062a\u062f\u0648\u064a\u0631",psAddLayer:"\u0625\u0636\u0627\u0641\u0629 \u0637\u0628\u0642\u0629",psDelLayer:"\u062d\u0630\u0641 \u0627\u0644\u0637\u0628\u0642\u0629",psVis:"\u0625\u0638\u0647\u0627\u0631 / \u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0637\u0628\u0642\u0629",psAddText:"\u0646\u0635",psAddImg:"\u0635\u0648\u0631\u0629",psAddDraw:"\u0637\u0628\u0642\u0629 \u0631\u0633\u0645",psDraw:"\u0631\u0633\u0645",psBase:"\u0627\u0644\u062e\u0644\u0641\u064a\u0629",psNewText:"\u0646\u0635 \u062c\u062f\u064a\u062f",psTag:"\u0637\u0628\u0642\u0627\u062a \u0648\u0645\u0627\u0633\u0643\u0627\u062a \u0648\u0641\u0644\u0627\u062a\u0631 \u0648\u0646\u0635\u0648\u0635. \u062a\u0639\u062f\u064a\u0644 \u0635\u0648\u0631 \u062d\u0642\u064a\u0642\u064a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643.",psPick:"\u0627\u062e\u062a\u0627\u0631 \u0635\u0648\u0631\u0629",psFromLib:"\u0623\u0648 \u0645\u0646 \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",psExport:"\u062a\u0635\u062f\u064a\u0631",psSavePng:"\u0627\u062d\u0641\u0638 PNG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveJpg:"\u0627\u062d\u0641\u0638 JPG \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",psSaveTl:"\u0627\u062d\u0641\u0638 PNG \u0648\u0636\u064a\u0641\u0647\u0627 \u0644\u0644\u062a\u0627\u064a\u0645 \u0644\u0627\u064a\u0646",psDownload:"\u062d\u0645\u0651\u0644 PNG",psBack:"\u0631\u062c\u0648\u0639",psDone:"\u0627\u062a\u0636\u0627\u0641\u062a \u0644\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u062a\u0627\u0639\u062a\u0643",rcTitle:"\u062a\u0633\u062c\u064a\u0644",rcCam:"\u0643\u0627\u0645\u064a\u0631\u0627 + \u0645\u0627\u064a\u0643",rcScr:"\u0627\u0644\u0634\u0627\u0634\u0629",rcPip:"\u0627\u0644\u0634\u0627\u0634\u0629 + \u0641\u0642\u0627\u0639\u0629 \u0643\u0627\u0645\u064a\u0631\u0627",rcMic:"\u0627\u0644\u0645\u0627\u064a\u0643\u0631\u0648\u0641\u0648\u0646",rcCount:"\u0639\u062f 3 \u062b\u0648\u0627\u0646\u064a",rcPause:"\u0625\u064a\u0642\u0627\u0641 \u0645\u0624\u0642\u062a",rcResume:"\u0627\u0633\u062a\u0626\u0646\u0627\u0641",rcStop:"\u0642\u0641 \u0648\u0636\u064a\u0641\u0647 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcAdded:"\u0627\u062a\u0636\u0627\u0641 \u0644\u0644\u0648\u0633\u0627\u0626\u0637",rcFail:"\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u0628\u062f\u0623: \u0627\u0644\u0625\u0630\u0646 \u0645\u062a\u0631\u0641\u0636 \u0623\u0648 \u063a\u064a\u0631 \u0645\u062f\u0639\u0648\u0645",rcRecording:"\u0628\u0633\u062c\u0644…",rcPaused:"\u0645\u0648\u0642\u0648\u0641 \u0645\u0624\u0642\u062a\u0627\u064b",rcStopFirst:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0623\u0648\u0644",csTitle:"\u0627\u0633\u062a\u0648\u062f\u064a\u0648 \u0627\u0644\u0645\u0648\u0644\u062f",csPublish:"\u0627\u0644\u0646\u0634\u0631",csSchedule:"\u0627\u0644\u062c\u062f\u0648\u0644\u0629",csStats:"\u0627\u0644\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a",csPubNote:"\u062c\u0647\u0632 \u0627\u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u0635\u062d \u0644\u0643\u0644 \u0645\u0646\u0635\u0629\u060c \u0635\u062f\u0651\u0631\u060c \u0648\u0627\u0646\u0634\u0631 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0645\u0646\u0635\u0629. \u0639\u0644\u0651\u0645 \u0639\u0644\u0649 \u0627\u0644\u0644\u064a \u0639\u0645\u0644\u062a\u0647 \u0639\u0634\u0627\u0646 \u062a\u0628\u0642\u0649 \u0645\u062a\u0627\u0628\u0639.",csPrepare:"\u062c\u0647\u0632 \u0627\u0644\u062a\u0635\u062f\u064a\u0631",csExported:"\u062a\u0635\u062f\u0631",csPosted:"\u0627\u062a\u0646\u0634\u0631",csAddReminder:"\u0623\u0636\u0641 \u062a\u0630\u0643\u064a\u0631",csTitlePh:"\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062a\u0630\u0643\u064a\u0631",csNothing:"\u0645\u0627\u0641\u064a\u0634 \u0645\u0648\u0627\u0639\u064a\u062f \u0645\u062a\u062c\u062f\u0648\u0644\u0629.",csDue:"\u062d\u0627\u0646 \u0648\u0642\u062a\u0647",csDelete:"\u062d\u0630\u0641",csLocal:"\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643 \u0628\u0633: \u0627\u0644\u0644\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0633\u062c\u0644\u0647 \u0647\u0646\u0627. \u0645\u0641\u064a\u0634 \u062d\u0633\u0627\u0628 \u0648\u0644\u0627 \u0631\u0641\u0639.",csExports:"\u0641\u064a\u062f\u064a\u0648\u0647\u0627\u062a \u0645\u0635\u062f\u0631\u0629",csPhotos:"\u0635\u0648\u0631 \u0645\u0635\u062f\u0631\u0629",csRecs:"\u062a\u0633\u062c\u064a\u0644\u0627\u062a",csPosts:"\u0645\u0646\u0634\u0648\u0631\u0627\u062a",csProjects:"\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639",csRecent:"\u0623\u062d\u062f\u062b \u0646\u0634\u0627\u0637",bcTitle:"\u0627\u0644\u0628\u062b",bcScene:"\u0645\u0634\u0647\u062f",bcAddScene:"\u0623\u0636\u0641 \u0645\u0634\u0647\u062f",bcAddSource:"\u0623\u0636\u0641 \u0645\u0635\u062f\u0631",bcCam:"\u0643\u0627\u0645\u064a\u0631\u0627",bcScreen:"\u0634\u0627\u0634\u0629",bcImage:"\u0635\u0648\u0631\u0629 / \u0644\u0648\u062c\u0648",bcText:"\u0646\u0635",bcGoLive:"\u0627\u0628\u062f\u0623 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcStopPr:"\u0642\u0641 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629",bcRec:"\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633",bcRecStop:"\u0642\u0641 \u0627\u0644\u062a\u0633\u062c\u064a\u0644",bcSaved:"\u0627\u062a\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0648\u0633\u0627\u0626\u0637",bcSize:"\u0627\u0644\u062d\u062c\u0645",bcPosX:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0623\u0641\u0642\u064a",bcPosY:"\u0627\u0644\u0645\u0643\u0627\u0646 \u0631\u0623\u0633\u064a",bcReconnect:"\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0635\u064a\u0644",bcHint:"\u0627\u0628\u0646\u064a \u0645\u0634\u0627\u0647\u062f \u0632\u064a OBS: \u0636\u064a\u0641 \u0645\u0635\u0627\u062f\u0631 (\u0643\u0627\u0645\u064a\u0631\u0627\u060c \u0634\u0627\u0634\u0629\u060c \u0635\u0648\u0631\u0629\u060c \u0646\u0635)\u060c \u0631\u062a\u0628\u0647\u0627 \u0628\u0627\u0644\u0633\u062d\u0628\u060c \u0648\u0633\u062c\u0644 \u0627\u0644\u0645\u0643\u0633. \u0627\u0644\u0628\u062b \u0627\u0644\u0645\u0628\u0627\u0634\u0631 RTMP \u0644\u064a\u0648\u062a\u064a\u0648\u0628/\u062a\u0648\u064a\u062a\u0634/\u062a\u064a\u0643 \u062a\u0648\u0643 \u0628\u064a\u0634\u062a\u063a\u0644 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0643\u0645\u0628\u064a\u0648\u062a\u0631.",
 expFormat:"الصيغة",expQuality:"الجودة",expScale:"الدقة",qLow:"ملف صغير",qMed:"متوازن",qHigh:"أعلى جودة",
 snapshot:"حفظ إطار PNG",expOpts:"خيارات التصدير",tplNeedEmpty:"القالب ده محتاج تايم لاين فاضي",
 motion:"حركة جاهزة",mo_none:"بدون",mo_shake:"اهتزاز",mo_pulse:"نبض",mo_float:"طفو",mo_wobble:"تمايل",mo_bounceIn:"دخول قافز",mo_spinIn:"دخول دوّار",
@@ -1615,16 +1657,38 @@ projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغ
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
 const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
 const RTLS=["ar","he","fa","ur","ps","sd","yi"];
-let LANG=localStorage.getItem("prism-lang")||"en";
+/* Device language, used only when the person has not chosen one. A saved choice always wins: that is
+   the user overriding the device. Match by base tag, so ar-EG finds ar and fr-CA finds fr. */
+function deviceLang(){
+  let tags=[];
+  try{tags=(navigator.languages&&navigator.languages.length)?[...navigator.languages]:[navigator.language||""];}catch(e){}
+  for(const t of tags){
+    const s=String(t||"").toLowerCase().trim();if(!s)continue;
+    const base=s.split("-")[0];
+    const hit=WL.find(c=>c.toLowerCase()===s)||WL.find(c=>c.toLowerCase()===base);
+    if(hit)return hit;
+  }
+  return "en";
+}
+let LANG=localStorage.getItem("prism-lang")||deviceLang();
 let XT=null;
+/* Every string T() hands to the UI is isolated here, at the one choke point, so a translated
+   pack, an inline dictionary entry and an English fallback all get the same treatment. An
+   untranslated fallback is one all-Latin run and leaves as ONE isolate, not one per Latin
+   token: per-token isolation lets the bidi algorithm order the pieces right-to-left and the
+   sentence reads backwards, and a trailing full stop drifts to the wrong edge. Substitution
+   happens AFTER this (subst()), which matches through the marks. */
 const T=k=>{
   const en=I18N.en[k];
   if(XT){
-    if(typeof en==="string"){const v=XT[en];if(typeof v==="string"&&v)return v;}
-    if(en&&typeof en==="object"){const o={};for(const kk in en)o[kk]=XT[en[kk]]||en[kk];return o;}
+    if(typeof en==="string"){const v=XT[en];if(typeof v==="string"&&v)return bidiNum(v);}
+    if(en&&typeof en==="object"){const o={};for(const kk in en)o[kk]=bidiNum(XT[en[kk]]||en[kk]);return o;}
   }
-  return (I18N[LANG]&&I18N[LANG][k])||en||k;
+  return bidiNum((I18N[LANG]&&I18N[LANG][k])||en||k);
 };
+/* Comparison helper: isolate marks are invisible but they are still characters, so anything that
+   compares a painted label against T() has to strip them on both sides. */
+const Tcmp=s=>String(s==null?"":s).replace(/[\u2066-\u2069]/g,"");
 function lname(c){try{const n=new Intl.DisplayNames([c],{type:"language"}).of(c);return n.charAt(0).toUpperCase()+n.slice(1);}catch(e){return c;}}
 function buildLsel(){
   const sel=$("lsel");if(!sel)return;
@@ -1641,7 +1705,7 @@ const PRM=(()=>{
   const dn=k=>T(KIND[k]||"rcMic");
   function explain(kind,err){
     const n=dn(kind);const nm=err&&err.name||"";
-    const f=k=>T(k).replace("{d}",n);
+    const f=k=>subst(T(k),"d",n);
     if(nm==="NotFoundError"||nm==="OverconstrainedError")return f("permNoDev");
     if(nm==="NotReadableError"||nm==="AbortError")return f("permBusy");
     if(nm==="SecurityError"||!window.isSecureContext)return T("permBlocked");
@@ -1682,7 +1746,10 @@ const PRM=(()=>{
 try{PRM.persist();}catch(e){}
 async function loadPack(c){
   try{
-    const r=await fetch("i18n/"+c+".json",{cache:"force-cache"});
+    /* no-cache, not force-cache: force-cache let the browser answer a pack from its HTTP cache
+       without asking the network, so a deploy could sit unseen for a whole load cycle. The service
+       worker is network-first for .json, and this asks the HTTP cache to revalidate too. */
+    const r=await fetch("i18n/"+c+".json",{cache:"no-cache"});
     if(!r.ok)throw new Error("http "+r.status);
     return await r.json();
   }catch(e){
@@ -1698,9 +1765,11 @@ async function loadPack(c){
     });
   }
 }
-async function setLang(c){
+async function setLang(c,remember){
   LANG=WL.includes(c)?c:"en";
-  localStorage.setItem("prism-lang",LANG);
+  /* remember is false when the language came from the device: a device-derived default is not a choice,
+     so the next visit still follows the phone if the phone changes. An explicit pick is stored. */
+  if(remember!==false)localStorage.setItem("prism-lang",LANG);
   if(LANG!=="en"&&LANG!=="ar"){
     try{XT=await loadPack(LANG);}
     catch(e){XT=null;toast("Language pack unavailable, showing English");LANG="en";const sl=$("lsel");if(sl)sl.value="en";}
@@ -1714,12 +1783,79 @@ function applyI18n(){
   document.querySelectorAll("[data-i]").forEach(el=>{const v=T(el.dataset.i);if(typeof v==="string")el.textContent=v;});
   buildTabs();renderTimeline();drawPreview();
   trAttrs();
-  if(typeof window.__PAUTH==="function"){try{window.__PAUTH();}catch(e){}}
-  if(typeof window.__PPERM==="function"){try{window.__PPERM();}catch(e){}}
-  if(typeof window.__PREPAINT==="function"){try{window.__PREPAINT();}catch(e){}}
+  repaintSurfaces();
+}
+/* Language-change repaint: every surface built once and cached must be rebuilt here.
+   A hook that throws (for example because it was registered outside the closure that
+   owns its state) leaves that surface in the previous language. That failure must be
+   visible, not swallowed: thrown errors are recorded in window.__I18NFAIL and the
+   sweep asserts the list is empty. window.__I18NHOOKS reports which hooks have
+   registered, so a missing registration is also testable rather than silent. */
+const I18N_SURFACES={account:"__PAUTH",permissions:"__PPERM",panels:"__PREPAINT"};
+window.__I18NFAIL=[];
+window.__I18NHOOKS=()=>Object.keys(I18N_SURFACES).filter(n=>typeof window[I18N_SURFACES[n]]==="function");
+function repaintSurfaces(){
+  for(const name in I18N_SURFACES){
+    const h=I18N_SURFACES[name],fn=window[h];
+    if(typeof fn!=="function")continue;   /* not loaded yet; __I18NHOOKS reports it */
+    try{fn();}
+    catch(e){recordFail(name,(e&&e.message)||String(e));}
+  }
+}
+function recordFail(name,why){
+  window.__I18NFAIL.push({surface:name,reason:why,at:Date.now()});
+  try{console.error("[i18n] repaint failed:",name,"-",why);}catch(e){}
 }
 /* Translate tooltips, aria-labels and placeholders too (original English kept in data-o-*). */
 let _arRev=null;
+/* RTL bidi isolation, applied at paint time to every string a right-to-left locale shows.
+   Three classes of token must keep their own character order inside a right-to-left paragraph:
+   a protocol token ("cortex://" paints as "//:cortex"), a multi-part number ("1-2" paints as
+   "2-1", "1080x1920" with the multiplication sign paints as "1920x1080", "1.0.53-2" paints as
+   "2-1.0.53"), and a percentage ("50%" paints as "%50"). The inner ":" "/" "-" "." and "%" are
+   bidi-neutral, so left outside an isolate the bidi algorithm reads them with the surrounding
+   right-to-left text. All three are measured in Chrome at 360px with a Range per character.
+   The numeric alternative comes before the plain Latin run so a multi-part number is taken as
+   one unit, and the plain Latin run must end on a letter or digit, so a sentence-final period
+   stays outside the isolate and keeps rendering on the paragraph's side (".DATUM" is correct
+   right-to-left rendering, not a defect). Pattern shared with the CORTEX agent's checker.
+   Isolation is skipped when the string already carries an isolate, so two paint paths cannot
+   double-wrap, and markup is split off first so a tag name is never broken by an isolate.
+   The packs themselves stay free of invisible characters; renameguard proves that. */
+const RTL_LANGS=["ar","he","fa","ur","ps","sd","yi"];
+const BIDI_PROTO=/[A-Za-z][A-Za-z0-9+.\-]*:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]*/g;
+const BIDI_NUM=/[vV]?\d+(?:[.,:\-\u2013\u2014\u2212\u00d7\/]\d+)*(?:\s?[A-Za-z%\u2030\u066a]{1,4}(?![A-Za-z]))?/g;
+const BIDI_LATIN=/[A-Za-z0-9][A-Za-z0-9 .,:;\/#?&=+@%_~'\u2019\-*]*[A-Za-z0-9]|[A-Za-z0-9]/g;
+const BIDI_RUN=new RegExp(BIDI_PROTO.source+"|"+BIDI_NUM.source+"|"+BIDI_LATIN.source,"g");
+const RTL_SCRIPT=/[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u0800-\u083F\u0860-\u086F\uFB1D-\uFDFF\uFE70-\uFEFF\uA960-\uA97F]/;
+function bidiNum(s){
+  if(s==null||typeof s!=="string")return s;
+  if(!RTL_LANGS.includes(LANG))return s;
+  if(s.indexOf("\u2066")>=0||s.indexOf("\u2069")>=0)return s;
+  /* A string with no right-to-left character in it is an English fallback: an untranslated key
+     or a purely English label. It has to be isolated as ONE run, because per-run isolation lets
+     the bidi algorithm order the runs right-to-left and the sentence comes out backwards
+     ("Version 5.81.0 is available." -> ".is available 5.81.0 Version"). One run, one direction. */
+  if(!RTL_SCRIPT.test(s)){
+    const whole=t=>t.trim()?"\u2066"+t+"\u2069":t;
+    if(s.indexOf("<")<0)return whole(s);
+    return s.split(/(<[^>]*>)/g).map((seg,i)=>i%2?seg:whole(seg)).join("");
+  }
+  const wrap=t=>t.replace(BIDI_RUN,m=>"\u2066"+m+"\u2069");
+  if(s.indexOf("<")<0)return wrap(s);
+  return s.split(/(<[^>]*>)/g).map((seg,i)=>i%2?seg:wrap(seg)).join("");
+}
+/* Substitute into a translated string. The value is isolated so a version number or a device
+   name does not read backwards, and the placeholder match tolerates isolate marks, because the
+   lookup may already have wrapped the "{d}" it is looking for. Without that tolerance the
+   replacement silently does nothing and the user is shown a literal "{d}". */
+function subst(str,key,value){
+  const re=new RegExp("\\{\\s*(?:\u2066|\u2069)*\\s*"+key+"\\s*(?:\u2066|\u2069)*\\s*\\}");
+  const val=(typeof value==="string"&&RTL_LANGS.includes(LANG)&&/[\u2066\u2069]/.test(str))?"\u2066"+value+"\u2069":value;
+  return str.replace(re,val);
+}
+window.__TCMP=Tcmp;window.__SUBST=subst;
+window.__BIDINUM=bidiNum;
 function trAttr(v){
   if(LANG==="en")return v;
   if(LANG==="ar"){if(!_arRev){_arRev={};for(const k in I18N.en){const e=I18N.en[k];if(typeof e==="string"&&I18N.ar&&typeof I18N.ar[k]==="string")_arRev[e]=I18N.ar[k];}}return _arRev[v]||(typeof AB_AR!=="undefined"&&AB_AR[v])||v;}
@@ -1740,11 +1876,11 @@ function trAttrs(root){
     });
   });
 }
-(function(){let t=null;try{new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{try{trAttrs()}catch(e){}},400)}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}})();
+(function(){let t=null;try{new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{try{trAttrs()}catch(e){try{(window.__I18NFAIL=window.__I18NFAIL||[]).push({surface:"attributes",reason:(e&&e.message)||String(e),at:Date.now()});console.error("[i18n] repaint failed: attributes",e);}catch(x){}}},400)}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){try{console.error("[i18n] attribute observer not installed",e);}catch(x){}}})();
 
 /* ---------- State ---------- */
 const S={
-  name:"Untitled Project", W:1280, H:720, fps:30,
+  name:"", W:1280, H:720, fps:30,
   tracks:[], media:{}, sel:null, t:0, playing:false, pps:56, vo:false,
   counter:{media:0,text:0}, pid:null, markers:[], loop:false, msel:[], mselMode:false
 };
@@ -2014,7 +2150,7 @@ function dupSelected(){
       if(!trackRoom(f.tr,cp.start,cp.dur))cp.start=projectEnd()+0.05;
       f.tr.clips.push(cp);sortTrack(f.tr);newSel.push(cp.id);n++;}
     S.msel=newSel;S.sel=newSel.length?{clipId:newSel[0]}:null;
-    toast(T("t_dupN").replace("{n}",n));
+    toast(subst(T("t_dupN"),"n",n));
     renderTimeline();buildTabs();drawPreview();saveProject(true);return;
   }
   const{tr,c}=sc;const n=JSON.parse(JSON.stringify(c));n.id=uid();
@@ -2046,7 +2182,7 @@ function delSelected(){
       f.tr.clips=f.tr.clips.filter(x=>x.id!==id);n++;}
     S.tracks=S.tracks.filter(x=>x.clips.length);
     S.sel=null;S.msel=[];
-    toast(T("t_deletedN").replace("{n}",n));
+    toast(subst(T("t_deletedN"),"n",n));
     renderTimeline();buildTabs();drawPreview();saveProject(true);return;
   }
   const{tr,c}=sc;
@@ -2207,8 +2343,11 @@ function drawClip(ctx,c,t,W,H,xa){
       }
     }else lines.forEach((ln,i)=>{
       const yy=-total/2+lh*i+lh/2;
-      if((tx.outlineW||0)>0){ctx.lineWidth=tx.outlineW;ctx.strokeStyle=tx.outline||"#000";ctx.lineJoin="round";ctx.strokeText(ln,0,yy);}
-      ctx.fillText(ln,0,yy);
+      /* canvas text goes through the same bidi isolation as DOM text: without it an Arabic
+         template line with "50%" paints "%50" and a range paints reversed. */
+      const bl=bidiNum(ln);
+      if((tx.outlineW||0)>0){ctx.lineWidth=tx.outlineW;ctx.strokeStyle=tx.outline||"#000";ctx.lineJoin="round";ctx.strokeText(bl,0,yy);}
+      ctx.fillText(bl,0,yy);
     });
     try{ctx.letterSpacing="0px";}catch(e){}
   }else if(c.kind==="shape"){
@@ -2569,7 +2708,7 @@ function renderTimeline(){
           wv.style.cssText="position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none"+(S.waveBoost?";transform:scaleY(2.2);transform-origin:center":"");
           el.insertBefore(wv,el.firstChild);}}
       const nm=document.createElement("div");nm.className="nm";
-      nm.textContent=c.kind==="text"?(c.textKey?T(c.textKey):c.text.str):(c.nkey?T(c.nkey):c.name);
+      nm.textContent=bidiNum(c.kind==="text"?(c.textKey?T(c.textKey):c.text.str):(c.nkey?T(c.nkey):c.name));
       el.appendChild(nm);
       const hl=document.createElement("div");hl.className="hdl hL";el.appendChild(hl);
       const hr=document.createElement("div");hr.className="hdl hR";el.appendChild(hr);
@@ -3004,11 +3143,11 @@ function tabEdit(body,sc){
   if(c.sticker){
     sliderRow(body,LANG==="ar"?"الحجم":"Size",0.1,4,0.05,()=>kfVal(c,"scale",0),v=>{c.props.scale=v;if(c.kf&&c.kf.scale)c.kf.scale.length=0;});
     const cr=document.createElement("div");cr.className="row";
-    cr.innerHTML="<label></label>";cr.querySelector("label").textContent=LANG==="ar"?"اللون":"Color";
+    cr.innerHTML="<label></label>";cr.querySelector("label").textContent=bidiNum(LANG==="ar"?"اللون":"Color");
     const ci=document.createElement("input");ci.type="color";ci.value=c.sticker.color||"#ff2d95";
     ci.onchange=()=>recolorSticker(c,ci.value);
     cr.appendChild(ci);
-    const orig=document.createElement("button");orig.textContent=LANG==="ar"?"الأصلي":"Original";
+    const orig=document.createElement("button");orig.textContent=bidiNum(LANG==="ar"?"الأصلي":"Original");
     orig.onclick=()=>recolorSticker(c,null).then(()=>buildTabs());
     cr.appendChild(orig);body.appendChild(cr);
   }
@@ -3034,7 +3173,7 @@ function tabEdit(body,sc){
       let n=0;for(const bt of b){const at=c.start+bt;
         if(!(S.markers||[]).some(mk=>Math.abs(mk-at)<0.12)){S.markers.push(at);n++;}}
       S.markers.sort((x,y)=>x-y);
-      toast(T("t_beats").replace("{n}",n));renderTimeline();saveProject(true);};
+      toast(subst(T("t_beats"),"n",n));renderTimeline();saveProject(true);};
     br.appendChild(bs);
   }
   if(c.kind==="video"){
@@ -4338,7 +4477,7 @@ $("btnUndo").onclick=undo;
 $("btnRedo").onclick=redo;
 window.addEventListener("load",async()=>{
   await restore();
-  await setLang(LANG);
+  await setLang(LANG,!!localStorage.getItem("prism-lang"));
   if(window.__pendingRestore){window.__pendingRestore=false;try{toast(T("t_restore"));}catch(e){}}
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
@@ -4373,7 +4512,7 @@ const open=()=>{ret=document.activeElement;ab.classList.add("open");$("btnAbClos
 const close=()=>{ab.classList.remove("open");if(ret&&ret.focus)ret.focus();};
 $("btnAbout").onclick=open;$("btnAbClose").onclick=close;ab.addEventListener("click",e=>{if(e.target===ab)close();});
 const AB_AR={"Licences":"التراخيص","Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of DATUM Technology Group":"منتج من مجموعة DATUM للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
-const abT=s=>{if(LANG==="en")return s;if(LANG==="ar")return AB_AR[s]||s;if(XT){const v=XT[s];if(typeof v==="string"&&v)return v;}return s;};
+const abT=s=>bidiNum((()=>{if(LANG==="en")return s;if(LANG==="ar")return AB_AR[s]||s;if(XT){const v=XT[s];if(typeof v==="string"&&v)return v;}return s;})());
 const net=()=>{$("abNet").textContent=abT(navigator.onLine?"Online":"Offline: your work stays saved on this device");};net();
 {const lb=$("btnLic");if(lb)lb.onclick=()=>{const pr=$("licPre");if(pr.hidden){pr.textContent=$("licText").textContent.trim();pr.hidden=false;pr.scrollTop=0;}else pr.hidden=true;};}
 const abFill=()=>{document.querySelectorAll("#about .ab-t").forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;el.textContent=abT(el.dataset.en);});net();};abFill();
@@ -4434,7 +4573,7 @@ TP.forEach(([n,k,o,y])=>{const b=document.createElement("button");if(k)b.dataset
   renderTimeline();buildTabs();drawPreview();saveProject(true);cl(tp);tt(T("t_added"));};
  $("tpl").appendChild(b);});
 const tb=document.createElement("button");tb.id="btnTpl";tb.textContent="Aa+";tb.title="Text templates";tb.setAttribute("aria-label","Text templates");tb.onclick=()=>op(tp);
-const tr=$("transport"),tl=$("timeLabel");tr.insertBefore(tb,tl);
+$("transportBtns").appendChild(tb);
 /* long export guard + keep screen awake */
 const wrap=n=>{const o=window[n];if(typeof o!=="function")return;window[n]=async function(end){
   if(end>120&&!confirm("This export is "+Math.round(end/60*10)/10+" min long and may take several minutes. Keep PRISM open and the screen on. Continue?"))return;
@@ -4579,7 +4718,7 @@ function applyTpl(t){
 function tpl12(body){
   const h=document.createElement("div");h.className="muted";h.dataset.i="tplProjects";h.textContent=T("tplProjects");h.style.marginTop="12px";body.appendChild(h);
   const w=document.createElement("div");w.className="chips";
-  TP12.forEach(t=>{const b=document.createElement("button");b.textContent=t.k;b.style.minHeight="40px";b.onclick=()=>applyTpl(t);w.appendChild(b);});
+  TP12.forEach(t=>{const b=document.createElement("button");b.textContent=bidiNum(t.k);b.style.minHeight="40px";b.onclick=()=>applyTpl(t);w.appendChild(b);});
   body.appendChild(w);
 }
 
@@ -4671,7 +4810,7 @@ function buildCtrl(){if(!PS)return;const l=PS.layers[PS.sel];const c=modeChips()
    closure, because PS and layersBar() are local to it: a hook defined in another
    closure cannot see them and silently does nothing. Verified by test — see
    /downloads/trace/overlayprobe.mjs. */
-window.__PSREPAINT=()=>{try{if(PS&&PS.layers&&$("psLayers"))layersBar();}catch(e){}};
+window.__PSREPAINT=()=>{if(!(PS&&PS.layers&&$("psLayers")))return;layersBar();};
 function layersBar(){const bar=$("psLayers");bar.innerHTML="";
   PS.layers.forEach((l,i)=>{const b=document.createElement("button");b.style.minWidth="64px";
     b.textContent=l.nkey?T(l.nkey):l.name;if(i===PS.sel)b.classList.add("on");if(!l.vis)b.style.opacity=".45";
@@ -4767,7 +4906,7 @@ function openStudio(){if(!ov)build();
   ov.classList.add("open");}
 const pop=$("morePop");const pb=document.createElement("button");pb.id="btnPhoto";pb.dataset.i="psTitle";pb.textContent=T("psTitle");pop.insertBefore(pb,pop.firstChild);pb.onclick=()=>{pop.classList.remove("open");openStudio();};
 const _bt=buildTabs;buildTabs=function(){_bt.apply(this,arguments);
-  try{const btns=[...document.querySelectorAll("#tabBody button")].filter(b=>b.textContent===T("templates"));
+  try{const btns=[...document.querySelectorAll("#tabBody button")].filter(b=>Tcmp(b.textContent)===Tcmp(T("templates")));
     btns.forEach(tb=>{if(tb.parentNode.querySelector(".psTab"))return;const b=document.createElement("button");b.className="psTab";b.textContent=T("psTitle");b.onclick=openStudio;tb.parentNode.insertBefore(b,tb.nextSibling);});}catch(e){}};
 window.openPhotoStudio=openStudio;
 })();
@@ -4882,7 +5021,7 @@ function draw(){if(!BC||!BC.live)return;const x=BC.ctx,W=BC.W,H=BC.H;
   for(const s of sc.sources){if(!s.visible)continue;
     const w=s.w*W;const cx=s.x*W,cy=s.y*H;
     if(s.kind==="text"){x.save();x.font="700 "+Math.round(s.size*H/720)+"px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";
-      x.lineWidth=6;x.strokeStyle="rgba(0,0,0,.6)";x.strokeText(s.text,cx,cy);x.fillStyle=s.color;x.fillText(s.text,cx,cy);x.restore();continue;}
+      const btx=bidiNum(s.text);x.lineWidth=6;x.strokeStyle="rgba(0,0,0,.6)";x.strokeText(btx,cx,cy);x.fillStyle=s.color;x.fillText(btx,cx,cy);x.restore();continue;}
     const el=s.kind==="image"?s.img:s.video;
     if(!el)continue;
     const iw=el.videoWidth||el.naturalWidth||16,ih=el.videoHeight||el.naturalHeight||9;
@@ -4906,7 +5045,7 @@ function srcBar(){const bar=$("bcSrcs");bar.innerHTML="";const sc=curScene();
    local to it. An earlier version put this call in another closure where BC was
    not in scope; it threw, was swallowed, and the scene bar kept the old language.
    The overlay probe caught it ("مشهد 1" surviving a switch to Japanese). */
-window.__BCREPAINT=()=>{try{if(BC&&BC.scenes&&$("bcScenes")){sceneBar();srcBar();}}catch(e){}};
+window.__BCREPAINT=()=>{if(!(BC&&BC.scenes&&$("bcScenes")))return;sceneBar();srcBar();};
 function sceneBar(){const bar=$("bcScenes");bar.innerHTML="";  BC.scenes.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s.nkey?T(s.nkey)+" "+(s.num||i+1):s.name;if(i===BC.cur)b.classList.add("on");
     b.onclick=()=>{BC.cur=i;BC.sel=null;sceneBar();srcBar();srcCtrl();};bar.appendChild(b);});
   const add=document.createElement("button");add.textContent="＋";add.title=T("bcAddScene");add.setAttribute("aria-label",T("bcAddScene"));
@@ -5058,7 +5197,7 @@ sync();
 (function(){
 const $=i=>document.getElementById(i);
 const ar=()=>{try{return LANG==="ar";}catch(e){return false;}};
-const L=(en,arn)=>ar()?arn:(typeof window.__PTR==="function"?window.__PTR(en):en);
+const L=(en,arn)=>bidiNum(ar()?arn:(typeof window.__PTR==="function"?window.__PTR(en):en));
 const N=(typeof window.AndroidPerm!=="undefined"&&window.AndroidPerm)?window.AndroidPerm:null;
 const isApp=!!N;
 const NAMES={cam:["Camera","الكاميرا"],mic:["Microphone","الميكروفون"],scr:["Screen capture","تسجيل الشاشة"],loc:["Location","الموقع"],contacts:["Contacts","جهات الاتصال"],allfiles:["All files access","الوصول لكل الملفات"],overlay:["Display over other apps","العرض فوق التطبيقات"],battery:["Battery (run in background)","البطارية (التشغيل في الخلفية)"],usage:["Usage access","الوصول لبيانات الاستخدام"],notifa:["Notification access","الوصول للإشعارات"],store:["Storage & files","التخزين والملفات"],notif:["Notifications","الإشعارات"]};
@@ -5152,10 +5291,15 @@ window.__PPERM=()=>{if(ov)rebuild();};
    so every repaint hook has to be registered inside the closure that owns it.
    Do not inline BC/PS access here: those names are not in scope and the error is
    swallowed by the try/catch. */
+/* Dispatcher called from applyI18n(). Each panel's state lives in its own closure,
+   so every repaint hook has to be registered inside the closure that owns it.
+   Failures are recorded, not swallowed: a surface that throws here would otherwise
+   stay in the previous language and look fine. Read window.__I18NFAIL in tests. */
 window.__PREPAINT=()=>{
-  try{if($("pmod")&&$("pmod").classList.contains("open"))pmRender();}catch(e){}
-  try{if(typeof window.__BCREPAINT==="function")window.__BCREPAINT();}catch(e){}
-  try{if(typeof window.__PSREPAINT==="function")window.__PSREPAINT();}catch(e){}
+  const fail=(n,e)=>{try{(window.__I18NFAIL=window.__I18NFAIL||[]).push({surface:n,reason:(e&&e.message)||String(e),at:Date.now()});console.error("[i18n] repaint failed:",n,e);}catch(x){}};
+  try{if($("pmod")&&$("pmod").classList.contains("open"))pmRender();}catch(e){fail("projects",e);}
+  if(typeof window.__BCREPAINT!=="function")fail("broadcast","hook not registered");else try{window.__BCREPAINT();}catch(e){fail("broadcast",e);}
+  if(typeof window.__PSREPAINT!=="function")fail("photo","hook not registered");else try{window.__PSREPAINT();}catch(e){fail("photo",e);}
 };
 window.openPermissions=open;
 (function(){
@@ -5608,8 +5752,8 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     var card = $("pmStart");
     if (card && ix.length > 0) card.remove(); /* the footer already has New project; no duplicate card */
     var ex = $("btnPmExp"), im = $("btnPmImp");
-    if (ex && ex.dataset.ic !== "1") { ex.dataset.ic = "1"; ex.innerHTML = svg("dl", 14) + " " + ex.textContent.replace(/^[^\w]*/, ""); }
-    if (im && im.dataset.ic !== "1") { im.dataset.ic = "1"; im.innerHTML = svg("up", 14) + " " + im.textContent.replace(/^[^\w]*/, ""); }
+    if (ex && ex.dataset.ic !== "1") { ex.dataset.ic = "1"; ex.innerHTML = svg("dl", 14) + " " + ex.textContent.replace(/^[^\w\u2066\u2069]*/, ""); }
+    if (im && im.dataset.ic !== "1") { im.dataset.ic = "1"; im.innerHTML = svg("up", 14) + " " + im.textContent.replace(/^[^\w\u2066\u2069]*/, ""); }
   }
   var _pm = G.pmRender;
   if (typeof _pm === "function") {
