@@ -287,3 +287,12 @@ jobs:
           cp win/CORTEX-Setup.exe CORTEX-Setup-5.80.0.exe
           sha256sum CORTEX-Setup-5.80.0.exe | tee CORTEX-Setup-5.80.0.exe.sha256
           gh release create cortex-desktop-v5.80.0 CORTEX-Setup-5.80.0.exe CORTEX-Setup-5.80.0.exe.sha256 --repo ${{ github.repository }} --title "CORTEX Desktop 5.80.0 for Windows" --notes "CORTEX 5.80.0 for Windows, by DATUM. The installer, the title bar and the in-app byline now say DATUM. The app shows your saved theme, colour and wallpaper from the very first frame, with no flash of the default theme. Each system app has its own mark. Update over an earlier OMNIVERSE or CORTEX install keeps your data. One-time note: after this update a custom built-in wallpaper can show the default for the first launch only, and a My Photos wallpaper shows a plain dark layer for a moment before the photo loads."
+          gh release view cortex-desktop-v5.80.0 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
+          cat assets.txt
+          miss=0
+          while read -r f; do
+            case "$f" in *.sha256) continue;; esac
+            grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was published without a checksum, so its download route serves null"; miss=1; }
+          done < assets.txt
+          [ "$miss" = 0 ] || exit 1
+          echo "every published artifact carries its own checksum"

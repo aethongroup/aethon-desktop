@@ -516,3 +516,12 @@ jobs:
           for f in PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb; do sha256sum $f > $f.sha256; cat $f.sha256; done
           gh release view prism-v1.0.55 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.55 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.55" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
           gh release upload prism-v1.0.55 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
+          gh release view prism-v1.0.55 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
+          cat assets.txt
+          miss=0
+          while read -r f; do
+            case "$f" in *.sha256) continue;; esac
+            grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was published without a checksum, so its download route serves null"; miss=1; }
+          done < assets.txt
+          [ "$miss" = 0 ] || exit 1
+          echo "every published artifact carries its own checksum"
