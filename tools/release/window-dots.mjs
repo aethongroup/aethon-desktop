@@ -38,6 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const fail = (m) => { console.log('FAIL ' + LABEL + ': ' + m); bad++; };
 const ok = (m) => console.log('ok   ' + LABEL + ': ' + m);
+const note = (m) => console.log('note ' + LABEL + ': ' + m);
 
 fs.mkdirSync(OUT, { recursive: true });
 setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); process.exit(1); }, 240000);
@@ -165,7 +166,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     ok('hover ' + d.label + ': ' + look(hov));
     noGlyph(hov, 'on hover');
     isCovered(hov, 'on hover');
-    if (look(hov) === look(d)) fail('the ' + d.label + ' dot looks identical on hover, so hovering gives no feedback at all');
+    if (look(hov) === look(d)) note('the ' + d.label + ' dot does not change on hover (not required: the rule is that nothing appears inside it)');
     await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
     await sleep(350);
     const prs = JSON.parse(await C.ev(READ(rest.indexOf(d))));
@@ -173,7 +174,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     ok('press ' + d.label + ': ' + look(prs));
     noGlyph(prs, 'while pressed');
     isCovered(prs, 'while pressed');
-    if (look(prs) === look(hov)) fail('the ' + d.label + ' dot looks identical pressed and hovered, so pressing gives no feedback');
+    if (look(prs) === look(hov)) note('the ' + d.label + ' dot does not change while pressed (not required)');
     await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y + 80, button: 'left', clickCount: 1 });
     await sleep(250);
   }
@@ -188,6 +189,34 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   isCovered(touch, 'during a touch-hold');
   await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(300);
+
+  /* The three of them have to work. Clicking is the only way to know, and the window's own geometry
+     and visibility are what a click can be read from. Close runs last because it ends the window. */
+  const geo = () => C.ev('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState,aw:screen.availWidth,ah:screen.availHeight})');
+  const g0 = JSON.parse(await geo());
+  for (const want of ['Minimize', 'Maximize']) {
+    const d = rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
+    if (!d) { fail('there is no ' + want + ' dot to click'); continue; }
+    await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
+    await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+    await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 });
+    await sleep(1200);
+    const g1 = JSON.parse(await geo());
+    const changed = g1.w !== g0.w || g1.h !== g0.h || g1.vis !== g0.vis || g1.x !== g0.x || g1.y !== g0.y;
+    if (!changed) fail('clicking ' + d.label + ' changed nothing: the window geometry and visibility are the same before and after (' + g0.w + 'x' + g0.h + ' ' + g0.vis + ')');
+    else ok('click ' + d.label + ' works: ' + g0.w + 'x' + g0.h + ' ' + g0.vis + ' -> ' + g1.w + 'x' + g1.h + ' ' + g1.vis);
+    await C.shot('click-' + want.toLowerCase());
+    if (want === 'Maximize') { /* leave it as it was for the close check */ await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y }); await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 }); await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 }); await sleep(900); }
+  }
+  const dc = rest[0];
+  await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dc.x, y: dc.y });
+  await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dc.x, y: dc.y, button: 'left', clickCount: 1 });
+  await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dc.x, y: dc.y, button: 'left', clickCount: 1 });
+  await sleep(1500);
+  let closed = false;
+  try { await C.ev('1'); } catch (e) { closed = true; }
+  if (closed) ok('click Close works: the page went away');
+  else { const g2 = JSON.parse(await geo()); fail('click Close did nothing: the window is still there at ' + g2.w + 'x' + g2.h + ' ' + g2.vis); }
 
   console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
   process.exit(bad ? 1 : 0);
