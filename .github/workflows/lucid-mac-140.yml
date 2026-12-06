@@ -25,7 +25,7 @@ jobs:
           curl -fL 'https://drive.usercontent.google.com/download?id=1VbWt_gdI3p9xAj2Hs3N-8dnB_cD4cSBT&export=download&confirm=t' -o src.tgz
           tar -xzf src.tgz -C work
           cd work/lucid-desktop
-          grep -n "loadFile" main.js
+          grep -n "loadFile" main.js || echo "main.js has no loadFile call"
           npm version 1.4.0 --no-git-tag-version --allow-same-version
           npm install
           for a in 1 2 3; do

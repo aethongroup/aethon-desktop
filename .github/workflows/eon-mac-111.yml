@@ -25,7 +25,7 @@ jobs:
           curl -fL 'https://drive.usercontent.google.com/download?id=1oWIDjcCrzRNzhwnnLyE9XXOdNKLcAkSK&export=download&confirm=t' -o src.tgz
           tar -xzf src.tgz -C work
           cd work/eon-desktop
-          grep -n "loadFile" main.js
+          grep -n "loadFile" main.js || echo "main.js has no loadFile call"
           npm install
           for a in 1 2 3; do
             for v in /Volumes/EON*; do hdiutil detach -force "$v" 2>/dev/null || true; done

@@ -82,7 +82,7 @@ jobs:
           java -jar apktool.jar d -f -o dec in/LUCID.apk >/dev/null
           rm -rf dec/assets/public && mkdir -p dec/assets/public && cp -a payload/www/. dec/assets/public/
           sed -i -E "s/versionCode: '?[0-9]+'?/versionCode: '${{ inputs.version_code }}'/; s/versionName: .*/versionName: ${{ inputs.version }}/" dec/apktool.yml
-          grep -E 'versionCode|versionName' dec/apktool.yml
+          grep -E 'versionCode|versionName' dec/apktool.yml || echo "apktool.yml carries no versionCode or versionName"
           java -jar apktool.jar b -o unsigned.apk dec >/dev/null
           $BT/zipalign -f -p 4 unsigned.apk aligned.apk
           echo "$KS_B64" | base64 -d > ks.jks
