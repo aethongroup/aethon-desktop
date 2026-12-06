@@ -72,6 +72,7 @@ const READ = (idx) => `(()=>{
   const dots = all.filter(e => words.some(w => lab(e).startsWith(w.slice(0, 5))));
   const b = dots[${idx}];
   if (!b) return 'null';
+  const under = (function(){ const el = document.elementFromPoint(Math.round(b.getBoundingClientRect().left + b.getBoundingClientRect().width/2), Math.round(b.getBoundingClientRect().top + b.getBoundingClientRect().height/2)); return el ? {tag: el.tagName, cls: (el.className||'')+'', same: el === b || b.contains(el) || el.contains(b)} : null; })();
   const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
   const be = getComputedStyle(b, '::before'), af = getComputedStyle(b, '::after');
   const bgImg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : 'none';
@@ -84,10 +85,15 @@ const READ = (idx) => `(()=>{
     beforeImg: be.backgroundImage && be.backgroundImage !== 'none' ? be.backgroundImage : 'none',
     afterImg: af.backgroundImage && af.backgroundImage !== 'none' ? af.backgroundImage : 'none',
     bgImg, bg: cs.backgroundColor, filter: cs.filter, shadow: cs.boxShadow, transform: cs.transform,
-    vw: window.innerWidth, vh: window.innerHeight
+    key: (b.id || '') + '|' + (b.getAttribute('aria-label') || b.title || '') + '|' + ${idx},
+    under: under, vw: window.innerWidth, vh: window.innerHeight
   });
 })()`;
 
+const isCovered = (d, when) => {
+  if (!d.under) return;
+  if (!d.under.same) fail('the ' + d.label + ' dot is covered by <' + d.under.tag.toLowerCase() + ' class="' + d.under.cls + '"> ' + when + ', so the pointer never reaches the dot');
+};
 const noGlyph = (d, when) => {
   if (d.kids !== 0) fail('the ' + d.label + ' dot holds ' + d.kids + ' element(s) ' + when + ' - the dot must carry no glyph');
   if (d.text) fail('the ' + d.label + ' dot holds the text "' + d.text + '" ' + when);
@@ -135,6 +141,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     await C.shot('hover-' + name);
     ok('hover ' + d.label + ': ' + look(hov));
     noGlyph(hov, 'on hover');
+    isCovered(hov, 'on hover');
     if (look(hov) === look(d)) fail('the ' + d.label + ' dot looks identical on hover, so hovering gives no feedback at all');
     await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
     await sleep(350);
@@ -142,6 +149,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     await C.shot('press-' + name);
     ok('press ' + d.label + ': ' + look(prs));
     noGlyph(prs, 'while pressed');
+    isCovered(prs, 'while pressed');
     if (look(prs) === look(hov)) fail('the ' + d.label + ' dot looks identical pressed and hovered, so pressing gives no feedback');
     await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y + 80, button: 'left', clickCount: 1 });
     await sleep(250);
@@ -154,6 +162,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   await C.shot('touch-hold');
   ok('touch-hold ' + touch.label + ': ' + look(touch));
   noGlyph(touch, 'during a touch-hold');
+  isCovered(touch, 'during a touch-hold');
   await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(300);
 
