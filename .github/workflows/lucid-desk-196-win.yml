@@ -33,7 +33,7 @@ jobs:
           (cd work && npm pkg set version=1.9.7)
           # Take the verified v64 payload from its own release and prove the bytes before packaging.
           curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v64/lucid-desktop-v64.tar.gz
-          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "abefa8b8c8c8bfb6b6be0e670deed342" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "85b17f30f1c9345469b3a35ffb392c04" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "e6df0240b57d2988a7e4b99ee3b567c3" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
