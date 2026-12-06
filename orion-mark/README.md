@@ -1,0 +1,21 @@
+# ORION mark v1
+
+Vertical twisted ribbon loop (a figure-8 standing up), blue at the top to magenta at the bottom, glossy. Transparent background.
+
+| File | Bytes | md5 |
+|---|---|---|
+| orion-mark.svg | 3567 | ff134852f5873132b7df8da653576aa4 |
+| orion-mark-mono.svg | 1890 | 264bcb38f44dea5ebba04bd0abb151c2 |
+| orion-mark-1024.png | 157724 | d737b3411c2950d9fc11547bcec89eaa |
+| orion-mark-proof.png | 365768 | 8b86193d98b0a5db0130dfe5158b4ea3 |
+| orion-mark-v1.zip (all sizes, maskable, mono PNGs) | 761438 | 5ed548c6fb85bbcf4a126947d43f5706 |
+
+viewBox: 0 0 1024 1024, square. Artwork fills 92% of the box, centred, about 0.6 : 1 wide to tall. Place in a square tile, do not stretch.
+
+Colour SVG: one linearGradient id="og" (x1 0.30 y1 0.02, x2 0.62 y2 1): #0999f7 at 0, #6455f5 at 0.46, #bf11f3 at 1. Plus a white highlight layer at 34% opacity and a #08091f shadow layer at 55%. The SVG is a traced silhouette, so it is flatter than the PNG. Use the PNG at 64 px and up when gloss matters.
+
+Mono SVG: same silhouette, fill=currentColor. It takes --ac or currentColor, no hardcoded hex.
+
+Where it stops reading: 48 and 32 px read clearly. At 24 px the silhouette and colour split hold but the crossing loses its twist and it looks like a plain S. At 16 px the twist and gloss are gone. Below 24 px use the mono SVG or mono PNG.
+
+Not legal clearance: twisted ribbon loops are crowded (Meta, Copilot, VS Code).
