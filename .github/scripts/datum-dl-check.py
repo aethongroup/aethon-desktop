@@ -25,6 +25,19 @@ REPO = os.environ.get("DATUM_DL_REPO", "aethongroup/aethon-desktop")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix"]
 PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"]
+
+# What each product actually ships. A route for one of these must resolve to a real asset: if it
+# answers "no release" or "no asset" that is a broken route, not a platform the product lacks.
+# Without this list, a platform whose release falls out of the feed window looks like a product
+# that never shipped it, which is how a 404 hid behind a green check.
+SHIPS = {
+    "prism": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+    "forge": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+    "cortex": ["windows", "android"],
+    "lucid": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+    "eon": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+    "sentrix": ["windows", "linux", "linux-deb", "mac", "mac-intel", "android"],
+}
 UA = "datum-dl-check/1.0"
 
 
@@ -145,7 +158,11 @@ def main():
         for platform in PLATFORMS:
             info, why = version(product, platform)
             if why == "n/a":
-                rows.append((product, platform, "n/a", "no build for this platform"))
+                if platform in SHIPS.get(product, []):
+                    rows.append((product, platform, "FAIL", "this product ships this platform but the route has no release"))
+                    failures.append("%s/%s: the route answers no release or no asset, but %s does ship %s" % (product, platform, product, platform))
+                else:
+                    rows.append((product, platform, "n/a", "no build for this platform"))
                 continue
             if why:
                 rows.append((product, platform, "FAIL", why))
