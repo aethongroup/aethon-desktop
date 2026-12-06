@@ -1,4 +1,4 @@
-name: LUCID desktop 1.9.8 mac build and publish (v66 payload)
+name: LUCID desktop 1.9.8 mac build and publish (v67 payload)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -44,19 +44,19 @@ jobs:
           cp -r lucid-desk-src work
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.8)
-          # Take the verified v66 payload from its own release and prove the bytes before packaging.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v66/lucid-desktop-v66.tar.gz
-          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: 25acc34dc843a041126696de6e4c637e"
-          test "$(md5 -q /tmp/payload.tar.gz)" = "25acc34dc843a041126696de6e4c637e" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
+          # Take the verified v67 payload from its own release and prove the bytes before packaging.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v67/lucid-desktop-v67.tar.gz
+          echo "payload md5 read: $(md5 -q /tmp/payload.tar.gz) expected: 66ff8e674f3550ea268c64bc90e8a606"
+          test "$(md5 -q /tmp/payload.tar.gz)" = "66ff8e674f3550ea268c64bc90e8a606" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater
           # hooks lives in main.js and only the payload carries it.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
-          test "$(md5 -q work/main.js)" = "e092671714d47f07499943647f46ebbf" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          test "$(md5 -q work/main.js)" = "ae85a8894347026aee2778ba27b1fca9" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
-          test "$(md5 -q work/www/index.html)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          test "$(md5 -q work/www/index.html)" = "990a0794b6de33d58c50daca3fae18b1" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5 -q work/www/app.js)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          echo 66 > work/expected-web.txt
+          echo 67 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -146,7 +146,7 @@ jobs:
             echo "READBACK mac app=$APPV web=$WEBV"
             grep -qE "const C = .v$WEB." rb/www/sw.js
             grep -rq DATUM rb/www
-            test "$(md5 -q rb/www/index.html)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+            test "$(md5 -q rb/www/index.html)" = "990a0794b6de33d58c50daca3fae18b1" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
             test "$(md5 -q rb/www/app.js)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
           TAG=lucid-mac-v1.9.8

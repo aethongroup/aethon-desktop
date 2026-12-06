@@ -1,4 +1,4 @@
-name: LUCID desktop 1.9.8 windows build and publish (v66 payload)
+name: LUCID desktop 1.9.8 windows build and publish (v67 payload)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -47,33 +47,33 @@ jobs:
           cp -r lucid-desk-src work
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.8)
-          # Take the verified v66 payload from its own release and prove the bytes before packaging.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v66/lucid-desktop-v66.tar.gz
-          echo "payload md5 read: $(md5sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 25acc34dc843a041126696de6e4c637e"
-          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "25acc34dc843a041126696de6e4c637e" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
-          echo "payload sha256 read: $(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 91151404daad83cdf78bc71e393025aa81a375613941ead3afbb14559a8ceeb3"
-          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "91151404daad83cdf78bc71e393025aa81a375613941ead3afbb14559a8ceeb3" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
+          # Take the verified v67 payload from its own release and prove the bytes before packaging.
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v67/lucid-desktop-v67.tar.gz
+          echo "payload md5 read: $(md5sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 66ff8e674f3550ea268c64bc90e8a606"
+          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "66ff8e674f3550ea268c64bc90e8a606" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
+          echo "payload sha256 read: $(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1) expected: 076f79024874cd8b27172b9ad219f363c944295d0508de19ccf9cb904d440924"
+          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "076f79024874cd8b27172b9ad219f363c944295d0508de19ccf9cb904d440924" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell must come from the same payload as the web tree. The gate on the updater's test
           # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "e092671714d47f07499943647f46ebbf" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
+          test "$(md5sum work/main.js | cut -d' ' -f1)" = "ae85a8894347026aee2778ba27b1fca9" || { echo "FAIL: work/main.js is not the gated shell from the payload"; exit 1; }
           test "$(md5sum work/preload.js | cut -d' ' -f1)" = "66613c2a4ba96a430de58f753a935694" || { echo "FAIL: work/preload.js is not the payload preload"; exit 1; }
           grep -q "app.isPackaged === true" work/main.js || { echo "FAIL: the shell carries no isPackaged gate"; exit 1; }
-          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "990a0794b6de33d58c50daca3fae18b1" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v66 payload"; exit 1; }
-          test "$(md5sum work/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v66 payload"; exit 1; }
+          test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v67 payload"; exit 1; }
+          test "$(md5sum work/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v67 payload"; exit 1; }
           test "$(grep -c 'ab-dot' work/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot: the window dots are not in this build"; exit 1; }
-          test "$(md5sum work/www/sw.js | cut -d' ' -f1)" = "7a970fdf80ab23efa952e7d9e826a8c5" || { echo "FAIL: payload sw.js is not the v66 payload"; exit 1; }
-          test "$(md5sum work/www/i18n.js | cut -d' ' -f1)" = "068611eb4e998a1524203a1bf8dd80dc" || { echo "FAIL: payload i18n.js is not the v66 payload"; exit 1; }
+          test "$(md5sum work/www/sw.js | cut -d' ' -f1)" = "580b38842ce588030d15fc15b56a7ade" || { echo "FAIL: payload sw.js is not the v67 payload"; exit 1; }
+          test "$(md5sum work/www/i18n.js | cut -d' ' -f1)" = "068611eb4e998a1524203a1bf8dd80dc" || { echo "FAIL: payload i18n.js is not the v67 payload"; exit 1; }
           # The three trees must be the same bytes. LUCID's app trees were synced by copying only the
           # files that changed and drifted: the v64 cut regressed 97 files to pre-rename copies while the
           # web tree was current. A name-level comparison would not have said so; this one does.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v66/lucid-web-v66.tar.gz
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v67/lucid-web-v67.tar.gz
           rm -rf /tmp/wp && mkdir -p /tmp/wp && tar xzf /tmp/webpayload.tar.gz -C /tmp/wp
           node tools/release/tree-parity.mjs --web /tmp/wp --app work/www --allow native.js || { echo "FAIL: the packaged web is not the served web, byte for byte"; exit 1; }
-          echo 66 > work/expected-web.txt
+          echo 67 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -154,10 +154,10 @@ jobs:
           echo "READBACK windows app=$APPV web=$WEBV datum_files=$DAT"
           grep -qE "const C = .v$WEB." rb/www/sw.js
           grep -rq DATUM rb/www
-          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "a7dbde180efa5bb13bad08ae6c52e4b6" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "990a0794b6de33d58c50daca3fae18b1" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
           test "$(md5sum rb/www/app.js | cut -d' ' -f1)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
-          test "$(md5sum rb/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v66 payload"; exit 1; }
-          test "$(md5sum rb/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v66 payload"; exit 1; }
+          test "$(md5sum rb/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v67 payload"; exit 1; }
+          test "$(md5sum rb/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v67 payload"; exit 1; }
           test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
           (cd work/dist && for f in *.exe; do sha256sum "$f" > "$f.sha256"; done && cat *.exe.sha256)
           TAG=lucid-desktop-v1.9.8
