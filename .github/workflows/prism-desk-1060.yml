@@ -571,7 +571,10 @@ jobs:
             if(otaChk.offline)fail('update check could not reach the version endpoint');
             if(otaChk.available)fail('update check reports a newer version than the installed 1.0.60');
             if(String(otaChk.current)!==require('fs').readFileSync('appver.txt','utf8').trim())fail('installed app version is not the built one: '+JSON.stringify(otaChk));
-            await C.ev('(function(){window.__otaCard=0;window.aethonUpdater.check=function(){return Promise.resolve({available:true,current:"1.0.60",version:"9.9.9"})};var s=document.createElement("script");s.src="ota.js?t="+Date.now();document.body.appendChild(s);return 1})()'); await sleep(5200);
+            // The bridge from preload is read-only, so the packaged ota.js (extracted from the installed asar) is run
+            // against a stand-in window whose check reports 9.9.9: same code, forced answer.
+            const otaSrc = require('fs').readFileSync('/tmp/pkv/app/ota.js','utf8');
+            await C.ev('(function(){var f=new Function("window",'+JSON.stringify(JSON.stringify(otaSrc))+');f({__otaCard:0,aethonUpdater:{check:function(){return Promise.resolve({available:true,version:"9.9.9"})},apply:function(){return Promise.resolve({})},onProgress:function(){}}});return 1})()'); await sleep(5200);
             const cardShown = JSON.parse(await C.ev('JSON.stringify((function(){var c=document.getElementById("otaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             ok('ota-card',cardShown); if(cardShown.display!=='block'||cardShown.text.indexOf('9.9.9')<0)fail('update card did not show the new version');
             await C.shot('04-update-card');
