@@ -204,7 +204,7 @@ jobs:
           "$BT/aapt" dump badging PRISM-Android.apk | grep -E "^package:" | tee new-badging.txt
           grep -q "versionCode='$VERSION_CODE' versionName='$VERSION'" new-badging.txt || { echo "FAIL: the APK does not carry $VERSION / $VERSION_CODE"; exit 1; }
           "$BT/aapt" dump badging PRISM-Android.apk | grep -q "application-label:'PRISM'" || { echo "FAIL: install name is not PRISM"; exit 1; }
-          if "$BT/aapt" dump xmltree PRISM-Android.apk AndroidManifest.xml > manifest-tree.txt; grep -q 'uses-permission' manifest-tree.txt || { echo "FAIL: could not read the manifest tree"; exit 1; }
+          "$BT/aapt" dump xmltree PRISM-Android.apk AndroidManifest.xml > manifest-tree.txt; grep -q 'uses-permission' manifest-tree.txt || { echo "FAIL: could not read the manifest tree"; exit 1; }
           if grep -qi debuggable manifest-tree.txt; then echo "FAIL: the APK is debuggable"; exit 1; fi
           python3 - <<'PY'
           import hashlib, json, os, sys, tarfile, zipfile
