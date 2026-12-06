@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.1.6 - 2026-12-06
+- The window dots carry nothing inside them: no x, no minus, no box, at rest or with the pointer on them. Hovering lightens the dot itself and pressing dims it // أزرار النافذة مفيش جواها حاجة: لا × ولا شرطة ولا مربع، لا وهي سايبة ولا والماوس عليها. الوقوف عليها بيفتّح لونها والدوس بيغمّقه
+
 ## 2.1.5 - 2026-12-05
 - The company behind Sentrix is now DATUM: the installer, the Windows publisher name and the in-app update address say DATUM // الشركة اللي ورا سينتريكس بقت DATUM: المثبّت واسم الناشر في ويندوز وعنوان التحديث جوه التطبيق بقوا DATUM
 - Downloads come from the new datum-dl address; every old aethon-dl link still works // التحميل بقى من عنوان datum-dl الجديد، وكل لينكات aethon-dl القديمة لسه شغالة
