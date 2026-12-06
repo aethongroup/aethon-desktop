@@ -57,8 +57,6 @@ jobs:
         run: |
           set -e
           cp -r lucid-desk-src work
-          (cd work && npm install)
-          (cd work && npm pkg set version="${{ inputs.version }}")
           # Take the verified v73 payload from its own release and prove the bytes before packaging.
           MANIFEST="${{ inputs.payload_tag }}"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json"
@@ -69,6 +67,15 @@ jobs:
           echo "payload: $DESK_NAME expected sha256 $DESK_SHA"
           test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$DESK_SHA" || { echo "FAIL: the payload tarball is not the one the manifest names"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
+          # The payload's package.json is the only copy of what ships. Until now a second copy inside
+          # lucid-desk-src overwrote it, so the packaged file was never the payload's file: the shipped
+          # author differed from the payload's and a hash check on it failed for a reason nobody could
+          # see. One source, checked by hash the way main.js and preload.js already are. The version the
+          # tag claims is now the payload's version, checked here instead of written in by the build.
+          test "$(jq -r .version /tmp/manifest.json)" = "${{ inputs.version }}" || { echo "FAIL: the payload carries version $(jq -r .version /tmp/manifest.json), not ${{ inputs.version }}"; exit 1; }
+          cp /tmp/p/package.json work/package.json
+          test "$(sha256sum work/package.json | cut -d' ' -f1)" = "$(jq -r '.desktop_files["package.json"]' /tmp/manifest.json)" || { echo "FAIL: work/package.json is not the payload's package.json"; exit 1; }
+          (cd work && npm install)
           # The shell must come from the same payload as the web tree. The gate on the updater's test
           # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
           cp /tmp/p/main.js work/main.js && cp /tmp/p/preload.js work/preload.js
@@ -102,7 +109,6 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
           cd work
           for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) && break; echo "retry $a"; sleep 15; done
           ls -l dist
