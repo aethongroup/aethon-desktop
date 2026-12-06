@@ -4,6 +4,12 @@
 Checked: the Sentrix worker's /dl/versions (desktop, mac, android) and datum-dl's /version/sentrix
 routes, each against the newest semver tag of that product found by tag name, never by position in
 the release list. Add a product by adding a row to SENTRIX_ROWS or DATUM_ROWS.
+
+Known limit, so nobody finds it the hard way: datum-dl reads the release list in pages of 100 up to
+5 pages (500 releases), newest first by publish date. The repo had 292 releases on 2026-12-06, so
+there are about 200 releases of headroom. Before the repo gets near 500, give datum-dl the same
+tag-name lookup the Sentrix worker uses (git/matching-refs/tags/<prefix>, newest semver, then
+releases/tags/<tag>), or the oldest products' routes will start answering "no published release".
 """
 import json, os, re, sys, urllib.request
 
