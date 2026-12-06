@@ -263,7 +263,7 @@ grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
 if ! grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
   fail "the store's capture sheet has no camera button for the gate to tap"
 fi
-X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f2)
+X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3)
 Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//')
 echo "tapping the page's camera button at $X,$Y"
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
