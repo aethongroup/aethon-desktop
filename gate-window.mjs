@@ -98,7 +98,7 @@ async function click(cdp, x, y) {
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base });
 }
 
-const DOTS = `(()=>{const bs=[...document.querySelectorAll('#eonTb .dots button')];
+const DOTS = `(()=>{const bs=[...document.querySelectorAll('#eonTb .eon-dots .eon-dot')];
  return {bar: !!document.getElementById('eonTb'), cls: (document.getElementById('eonTb')||{}).className||'',
   count: bs.length, items: bs.map(b=>{const r=b.getBoundingClientRect();const s=getComputedStyle(b);
    return {id:b.id, title:b.getAttribute('title'), x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height),
