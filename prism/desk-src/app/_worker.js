@@ -25,6 +25,20 @@ export default {
         }
       });
     }
+    /* Anything else under /api/ is not ours: answer JSON 404 instead of falling through to the static
+     * assets, which serve the app HTML and would make a mistyped API path look like a healthy 200.
+     * /api/auth/* is left exactly as it is: aethon-auth.js calls those two paths and this deployment has
+     * no handler for them, so changing what they return is a decision about sign-in, not about health. */
+    if ((url.pathname === '/api' || url.pathname.startsWith('/api/')) && !url.pathname.startsWith('/api/auth/')) {
+      return new Response(JSON.stringify({ ok: false, service: SERVICE, error: 'not_found' }), {
+        status: 404,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'access-control-allow-origin': '*',
+          'cache-control': 'no-store'
+        }
+      });
+    }
     return env.ASSETS.fetch(request);
   }
 };
