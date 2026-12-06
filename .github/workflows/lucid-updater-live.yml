@@ -1,0 +1,94 @@
+name: LUCID updater against the live route (two cases)
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently
+  # drop a queued release when a second push lands. A per-run group means nothing cancels and
+  # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: release holding lucid-desktop-vNN.tar.gz
+        required: true
+      payload_asset:
+        description: desktop payload asset name
+        required: true
+      payload_md5:
+        description: md5 of that asset
+        required: true
+      current:
+        description: the version the published build reports, e.g. 1.9.7
+        required: true
+      previous:
+        description: the older build that must be offered an update, e.g. 1.9.6
+        required: true
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the payload and prove its bytes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir /tmp/pl --clobber
+          test "$(md5sum /tmp/pl/${{ inputs.payload_asset }} | cut -d' ' -f1)" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          rm -rf work && mkdir work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx --strip-components=0 || true
+          rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
+          cp -r /tmp/plx/* work/
+          test -f work/main.js && test -f work/qa/updater-e2e.js || { echo "FAIL: the payload carries no shell or no updater harness"; exit 1; }
+          (cd work && npm install --no-audit --no-fund)
+      - name: The harness must report the version under test, not a pinned 0.0.1
+        run: |
+          set -e
+          python3 - <<'PY'
+          p = 'work/qa/updater-e2e.js'
+          s = open(p).read()
+          old = "let appVersion = LIVE ? '0.0.1' : (process.env.LUCID_TEST_VERSION || require(path.join(__dirname, '..', 'package.json')).version);"
+          new = "let appVersion = process.env.LUCID_TEST_VERSION || (LIVE ? '0.0.1' : require(path.join(__dirname, '..', 'package.json')).version);"
+          assert old in s, 'the harness no longer pins 0.0.1 in the shape this patch expects'
+          open(p, 'w').write(s.replace(old, new))
+          print('harness patched: the version under test comes from LUCID_TEST_VERSION in live mode too')
+          PY
+      - name: Warm the release cache, then run both cases against the real route
+        run: |
+          set -e
+          B=https://datum-dl.aethongroup.workers.dev
+          curl -sf "$B/version/lucid/linux?refresh=1" | head -c 200; echo
+          ROUTE=$(curl -sf "$B/version/lucid/linux")
+          echo "route: $ROUTE"
+          echo "$ROUTE" | grep -q "\"version\":\"${{ inputs.current }}\"" || { echo "FAIL: the route does not answer ${{ inputs.current }} yet"; exit 1; }
+          echo "== case 1: the published build must be offered nothing"
+          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.current }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case1.log 2>&1 || true
+          grep -E "app version under test|live route offers" /tmp/case1.log | head -3
+          S1=$(grep -oE "status=[a-z]+" /tmp/case1.log | head -1)
+          V1=$(grep -oE "route version=[0-9.]+" /tmp/case1.log | head -1)
+          echo "case1 $S1 $V1"
+          if [ "$S1" = "status=available" ]; then echo "FAIL: ${{ inputs.current }} was offered an update for itself"; exit 1; fi
+          echo "== case 2: the older build must be offered ${{ inputs.current }}"
+          LUCID_UPD_LIVE=1 LUCID_TEST_VERSION="${{ inputs.previous }}" xvfb-run -a ./work/node_modules/.bin/electron work/qa/updater-e2e.js > /tmp/case2.log 2>&1 || true
+          grep -E "app version under test|live route offers" /tmp/case2.log | head -3
+          S2=$(grep -oE "status=[a-z]+" /tmp/case2.log | head -1)
+          V2=$(grep -oE "route version=[0-9.]+" /tmp/case2.log | head -1)
+          echo "case2 $S2 $V2"
+          if [ "$S2" != "status=available" ]; then echo "FAIL: ${{ inputs.previous }} was not offered the live version"; exit 1; fi
+          if [ "$V2" != "route version=${{ inputs.current }}" ]; then echo "FAIL: the offer is not ${{ inputs.current }}: $V2"; exit 1; fi
+          echo "both cases hold: ${{ inputs.current }} offers nothing, ${{ inputs.previous }} is offered ${{ inputs.current }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: updater-live-logs
+          path: |
+            /tmp/case1.log
+            /tmp/case2.log
+          compression-level: 0
