@@ -1,0 +1,90 @@
+name: First-frame flash check (Windows)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flash:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lucid
+            repo: aethongroup/aethon-desktop
+            tag: lucid-desktop-v1.9.4
+            asset: LUCID.Setup.1.9.4.exe
+            key: lucid.v1
+            expr: "JSON.stringify(Object.assign(JSON.parse(cur||'{}'),{theme:'light'}))"
+            note: "light theme saved (the app defaults to dark)"
+          - app: cortex
+            repo: aethongroup/aethon-desktop
+            tag: cortex-desktop-v5.79.0
+            asset: CORTEX-Setup-5.79.0.exe
+            key: omni.theme
+            expr: "JSON.stringify('arctic')"
+            note: "arctic theme saved (the app defaults to emerald)"
+          - app: redline
+            repo: aethongroup/overdrive
+            tag: v0.8.0
+            asset: REDLINE-Setup-0.8.0.exe
+            key: ""
+            expr: ""
+            note: "no main-window theme to save: measured on a plain cold open"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1117
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}"
+          Write-Host "DOWNLOAD $url"
+          curl.exe -fL --retry 3 -o "$env:RUNNER_TEMP\${{ matrix.asset }}" $url
+          $inst = "$env:RUNNER_TEMP\${{ matrix.asset }}"
+          Write-Host ("INSTALLER bytes=" + (Get-Item $inst).Length)
+          Start-Process -FilePath $inst -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 12
+          Get-Process | Where-Object { $_.ProcessName -match 'LUCID|CORTEX|REDLINE' } | ForEach-Object { Write-Host ("STOPPED after install: " + $_.ProcessName); $_.Kill() }
+          Start-Sleep -Seconds 3
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^(LUCID|CORTEX|REDLINE)\.exe$' } | Select-Object -First 1
+          if (-not $exe) { Write-Host 'FAIL: the installer did not leave a packaged app to run'; exit 1 }
+          Write-Host ("INSTALLED " + $exe.FullName + " " + $exe.Length)
+          $exe.FullName | Set-Content -Path installed-path.txt
+      - name: Save a non-default theme, so the next open is a cold open with it saved
+        if: matrix.key != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-Content installed-path.txt
+          node flash-seed.mjs $exe $env:SEED_KEY $env:SEED_EXPR
+          if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL: the theme could not be saved before the cold open'; exit 1 }
+        env:
+          SEED_KEY: ${{ matrix.key }}
+          SEED_EXPR: ${{ matrix.expr }}
+      - name: Cold open and sample the first frames
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-Content installed-path.txt
+          Write-Host "MEASURING $exe : ${{ matrix.note }}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File flash-sample.ps1 -Exe $exe -Ms 5000 -Out "flash-${{ matrix.app }}-windows.txt"
+          $code = $LASTEXITCODE
+          Get-Content "flash-${{ matrix.app }}-windows.txt" -ErrorAction SilentlyContinue | Select-Object -First 40
+          if ($code -ne 0) { Write-Host 'FAIL: a white first frame appeared before the app UI'; exit 1 }
+          Write-Host 'PASS: no white first frame'
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flash-${{ matrix.app }}-windows
+          path: |
+            flash-${{ matrix.app }}-windows.txt
+            installed-path.txt
+          if-no-files-found: warn
