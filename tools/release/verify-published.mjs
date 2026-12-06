@@ -54,7 +54,12 @@ console.log('assets: ' + names.join(', '));
 
 /* Download the .sha256 files too. Skipping them and then looking for a sibling is how a checksum
    check passes on nothing: the file it wanted was never fetched. */
+// Only download the assets this platform is meant to check. A release shared by several platform
+// workflows holds everyone's files; downloading all of them made one platform's run fail because a
+// sibling had not uploaded yet, and the failure then flipped a finished release back to draft.
+const ONLY_RE = ONLY ? new RegExp(ONLY) : null;
 for (const a of assets.assets) {
+  if (ONLY_RE && !ONLY_RE.test(a.name)) { console.log('not this platform, not downloaded: ' + a.name); continue; }
   sh('gh release download ' + TAG + ' --repo aethongroup/aethon-desktop --pattern ' + JSON.stringify(a.name) + ' --dir dl --clobber');
 }
 const dl = join(work, 'dl');
