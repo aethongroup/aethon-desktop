@@ -1,0 +1,202 @@
+name: FORGE source on main check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - p: FORGE
+            ver: 1.0.13
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real installer (payload)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work
+          cp -r forge-desk-src/. work/
+          (cd work && npm install)
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: Record the web index hash this build packaged
+        shell: pwsh
+        run: |
+          $txt = [System.IO.File]::ReadAllText("$PWD\work\app\index.html")
+          if (-not $txt.TrimEnd().EndsWith('<script src="ota.js"></script></body></html>')) { throw 'update card script tag missing from the source index' }
+          $txt = $txt.Replace('<script src="ota.js"></script></body></html>','</body></html>')
+          $raw = [System.Text.Encoding]::UTF8.GetBytes($txt)
+          $lf = [byte[]]($raw | Where-Object { $_ -ne 13 })
+          $md5 = ([System.BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash($lf)) -replace '-','').ToLower()
+          "index_md5=$md5" | Set-Content web-taken.txt
+          Write-Host "recorded index_md5=$md5 (ota tag removed, CR stripped)"
+          $pin = "${{ inputs.expected_index_md5 }}"
+          if ($pin -and $md5 -ne $pin) { throw "index.html md5 $md5 does not match the pinned expected_index_md5 $pin" }
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          tar -xzf kit.tgz
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          ls -l res/app.ico
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/${{ matrix.p }}-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"${{ matrix.p }}","tagline":"by DATUM","publisher":"DATUM","descriptor":"","exe":"${{ matrix.p }}.exe","dir":"${{ matrix.p }}","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
+          ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Warm up the payload installer (direct silent run)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $d = "$env:RUNNER_TEMP\direct"
+          $p = Start-Process -FilePath "$PWD\work\dist\FORGE-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru -Wait
+          Write-Host "direct payload exit: $($p.ExitCode)"
+          Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { Write-Host $_.Name }
+          Get-ChildItem "$PWD\work\dist" | ForEach-Object { Write-Host "dist:" $_.Name $_.Length }
+          Get-ChildItem "$PWD\work\dist\win-unpacked" | Select-Object -First 30 | ForEach-Object { Write-Host "unp:" $_.Name $_.Length }
+          Get-ChildItem "$PWD\work\dist\win-unpacked\resources" | ForEach-Object { Write-Host "res:" $_.Name }
+      - name: Run the setup three times
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $styles = @()
+          foreach ($i in 1,2,3) {
+            $env:AETHON_SETUP_SHOTS = "$PWD\evidence\run$i"
+            $env:AETHON_SETUP_DIR = "$env:RUNNER_TEMP\inst$i"
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = @("ar","ja","es")[$i-1]
+            $ok = $false
+            foreach ($attempt in 1,2) {
+              if ($attempt -eq 2) { Write-Host "run $i attempt 2 (first attempt hit a transient payload crash)"; Remove-Item "evidence\run$i" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item "$env:RUNNER_TEMP\inst$i" -Recurse -Force -ErrorAction SilentlyContinue }
+              $hlog = ""
+              $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+            if (-not $p.WaitForExit(120000)) {
+              Write-Host "run $i timed out"
+              Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              New-Item -ItemType Directory -Force "evidence\run$i" | Out-Null
+              $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
+              Get-Process | Where-Object { $_.ProcessName -match "Setup|Payload|payload|AethonSetup" } | ForEach-Object { Write-Host "proc" $_.ProcessName $_.Id }
+              $p.Kill()
+            }
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+            Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
+            Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
+            Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
+            if (Test-Path "$env:TEMP\aethon-setup-error.txt") { Get-Content "$env:TEMP\aethon-setup-error.txt" }
+              if ($p.ExitCode -eq 0 -and (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe")) { $ok = $true; break }
+              if ($p.ExitCode -ne -1073741819 -and $hlog -notmatch '1073741819') { break }
+            }
+            if (-not $ok) { throw "run $i failed" }
+            $shots = Get-ChildItem "evidence\run$i" -Filter "*-c-done.png" -ErrorAction SilentlyContinue
+            if (-not $shots) { throw "run $i has no done screenshot" }
+            foreach ($w in "w-language","w-folder") { if (-not (Get-ChildItem "evidence\run$i" -Filter "*-$w*.png" -ErrorAction SilentlyContinue)) { throw "run $i missing wizard shot $w" } }
+            $want = @("ar","ja","es")[$i-1]; $got = (Get-Content "$env:RUNNER_TEMP\inst$i\setup-language.txt" -ErrorAction SilentlyContinue)
+            Write-Host "wizard language chosen: $got"
+            if ($got -ne $want) { throw "wizard language not applied: wanted $want got $got" }
+            $d = "$env:RUNNER_TEMP\inst$i"
+            if (Test-Path rb$i) { Remove-Item rb$i -Recurse -Force }
+            $a = Get-ChildItem $d -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($a) { Write-Host "asar: $($a.FullName)"; npx --yes @electron/asar extract $a.FullName rb$i }
+            elseif (Test-Path "$d\resources\app\package.json") { Write-Host "unpacked app folder: $d\resources\app"; Copy-Item "$d\resources\app" rb$i -Recurse }
+            else { Write-Host "no app payload; listing:"; Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }; throw "no app.asar or resources\app in the installed folder" }
+            $ver = node -p "require('./rb$i/package.json').version"
+            $txt = [System.IO.File]::ReadAllText("$PWD\rb$i\app\index.html"); if (-not $txt.TrimEnd().EndsWith('<script src="ota.js"></script></body></html>')) { throw 'update card script tag missing from the packaged index' }; $txt = $txt.Replace('<script src="ota.js"></script></body></html>','</body></html>'); $raw = [System.Text.Encoding]::UTF8.GetBytes($txt); $lf = [byte[]]($raw | Where-Object { $_ -ne 13 }); $md5 = ([System.BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash($lf)) -replace '-','').ToLower(); if ($raw.Length -ne $lf.Length) { Write-Host "note: git checkout on Windows turned LF into CRLF in the packaged index.html ($($raw.Length - $lf.Length) bytes); hashing with CR removed" }
+            $datum = (Get-ChildItem rb$i\app -Recurse -File | Select-String -Pattern DATUM -List | Measure-Object).Count
+            $ub = (Select-String -Path rb$i\main.js -Pattern "UPDATE_BASE = '[^']*'" | Select-Object -First 1).Matches.Value
+            Write-Host "READBACK windows-installed-run$i app=$ver web_index_md5=$md5 datum_files=$datum $ub"
+            python visible_check.py rb$i/app
+            if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
+            if ($ver -ne "1.0.13") { throw "installed app version is $ver" }
+            $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
+            if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
+            if ($datum -lt 1) { throw "installed web does not say DATUM" }
+            if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { throw "update host is not datum-dl: $ub" }
+            if ((Get-Content rb$i\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
+            $styles += ($shots[0].Name -replace '-c-done.png','')
+          }
+          Write-Host ("styles: " + ($styles -join ", "))
+          if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+          Write-Host "last style file:"; Get-Content "$env:LOCALAPPDATA\AETHON\setup-last-style.txt"
+      - name: Silent install (/S) on Windows
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\silent"
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish in 4 minutes: the host is waiting for a click" }
+          Write-Host "silent install exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\${{ matrix.p }}.exe")) { throw "silent install placed no ${{ matrix.p }}.exe in $dir" }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^FORGE" }
+          Write-Host ("entries after silent: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
+          if (-not $e) { throw "silent install registered nothing in Apps" }
+          Write-Host "silent install ok"
+      - name: Readback from the main source, nothing published
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\silent"
+          if (-not (Test-Path "$dir\FORGE.exe")) { throw "precondition: silent install placed no FORGE.exe, this check tested nothing" }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^FORGE" }
+          Write-Host ("apps entries: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
+          if (@($e).Count -ne 1) { throw "expected exactly one Apps entry, got $(@($e).Count)" }
+          $a = Get-ChildItem $dir -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $a) { throw "no app.asar in the installed folder" }
+          Remove-Item rbmain -Recurse -Force -ErrorAction SilentlyContinue
+          npx --yes @electron/asar extract $a.FullName rbmain
+          $ver = node -p "require('./rbmain/package.json').version"
+          $txt = [System.IO.File]::ReadAllText("$PWD\rbmain\app\index.html")
+          if (-not $txt.TrimEnd().EndsWith('<script src="ota.js"></script></body></html>')) { throw 'update card script tag missing from the installed index' }
+          $txt = $txt.Replace('<script src="ota.js"></script></body></html>','</body></html>')
+          $raw = [System.Text.Encoding]::UTF8.GetBytes($txt)
+          $lf = [byte[]]($raw | Where-Object { $_ -ne 13 })
+          $md5 = ([System.BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash($lf)) -replace '-','').ToLower()
+          $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
+          Write-Host "readback: app=$ver web_index_md5=$md5 recorded=$want"
+          if ($md5 -ne $want) { throw "installed web is not what the main source packaged: got $md5 want $want" }
+          python visible_check.py rbmain/app
+          if ($LASTEXITCODE -ne 0) { throw "visible AETHON in the installed web" }
+          if ((Get-Content rbmain\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
+          Write-Host "main source check ok: FORGE builds from main, installs silently, and the installed app is the source we packaged"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forge-main-source-check
+          path: |
+            FORGE-Setup.exe
+            web-taken.txt
+          compression-level: 0
