@@ -26,6 +26,13 @@ case "$NAME" in
   *.exe)
     7z x -y -o"$W/exe" "$W/dl/$NAME" >/dev/null
     RES=$(find "$W/exe" -maxdepth 3 -type d -name resources | head -1)
+    if [ -z "$RES" ]; then
+      # An NSIS installer keeps the app in a nested archive; unpack that layer too before giving up.
+      for n in $(find "$W/exe" -maxdepth 3 -name '*.7z' | head -3); do
+        7z x -y -o"$W/exe/$(basename "$n").d" "$n" >/dev/null 2>&1 || true
+      done
+      RES=$(find "$W/exe" -maxdepth 6 -type d -name resources | head -1)
+    fi
     ;;
   *.deb)
     ( cd "$W" && ar x "dl/$NAME" && mkdir -p deb && tar xf data.tar.* -C deb )

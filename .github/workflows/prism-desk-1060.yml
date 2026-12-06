@@ -76,7 +76,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          echo "artifacts in this job:"; ls -lR lin | head -20
+          # This is the windows build job: it has work/dist, not lin/. Listing a directory that is
+          # not here exits 2 under -e -o pipefail and killed the step before the check ever ran.
+          echo "artifacts in this job:"; ls -lR work/dist | head -20
           gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
           test -s /tmp/pl/manifest.json || { echo "FAIL: no pack manifest to verify against"; exit 1; }
           echo "manifest: $(wc -c < /tmp/pl/manifest.json) bytes"
