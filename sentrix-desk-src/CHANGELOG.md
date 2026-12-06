@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.2 - 2026-12-06
+- The console footer links to the published privacy policy and terms of use, in English and Arabic // فوتر الكونسول بقى فيه لينكات سياسة الخصوصية وشروط الاستخدام، بالإنجليزي والعربي
+
 ## 2.2.1 - 2026-12-06
 - The Windows and Mac app icon is now the same outlined mark as the web and Android app // أيقونة تطبيق ويندوز والماك بقت نفس العلامة بالإطار زي تطبيق الويب والأندرويد
 

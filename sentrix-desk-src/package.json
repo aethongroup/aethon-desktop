@@ -1,7 +1,7 @@
 {
   "name": "sentrix-desktop",
   "productName": "Sentrix",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "main": "main.js",
   "description": "Sentrix automation engine, server edition",
   "author": {
