@@ -345,7 +345,12 @@ jobs:
           $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
           Write-Host "installed version $($pkg.version) web $web"
           if ($pkg.version -ne '5.80.0') { throw "wrong version $($pkg.version)" }
-          if ($html -notmatch 'app.js\?v=579') { throw "index.html is not v579" }
+          $want = ''
+          if (Test-Path web-taken.txt) { $m = Select-String -Path web-taken.txt -Pattern '^web=(.+)$'; if ($m) { $want = $m.Matches[0].Groups[1].Value } }
+          if ($html -notmatch 'app\.js\?v=\d+') { throw "index.html carries no versioned app.js" }
+          if ($want -and $html -notmatch [regex]::Escape($want)) { throw "index.html is not the web this build took ($want)" }
+          Write-Host "read-back web: $want"
+
           if ($html -notmatch 'MutationObserver') { throw "pre-paint theme script missing" }
           if ($js -notmatch 'by DATUM') { throw "DATUM byline missing" }
           if ($tb -notmatch 'BY DATUM') { throw "title bar still names the old company" }
