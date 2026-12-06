@@ -1,0 +1,117 @@
+name: GPU process failure sweep (Windows)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: lucid
+            repo: aethongroup/aethon-desktop
+            tag: lucid-desktop-v1.9.4
+            asset: LUCID.Setup.1.9.4.exe
+            exe: LUCID.exe
+          - app: eon
+            repo: aethongroup/aethon-desktop
+            tag: eon-desktop-v1.11.8
+            asset: EON-1.11.8-x64.exe
+            exe: EON.exe
+          - app: prism
+            repo: aethongroup/aethon-desktop
+            tag: prism-v1.0.53
+            asset: PRISM-Setup.exe
+            exe: PRISM.exe
+          - app: forge
+            repo: aethongroup/aethon-desktop
+            tag: forge-desktop-v1.0.11
+            asset: FORGE-Setup.exe
+            exe: FORGE.exe
+          - app: redline
+            repo: aethongroup/overdrive
+            tag: v0.8.1
+            asset: REDLINE-Setup-0.8.1.exe
+            exe: REDLINE.exe
+          - app: cortex
+            repo: aethongroup/aethon-desktop
+            tag: cortex-desktop-v5.79.0
+            asset: CORTEX-Setup-5.79.0.exe
+            exe: CORTEX.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: src-eon-desktop-1118
+      - name: Install the packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}"
+          Write-Host "DOWNLOAD $url"
+          curl.exe -fL --retry 3 -o "$env:RUNNER_TEMP\${{ matrix.asset }}" $url
+          $inst = "$env:RUNNER_TEMP\${{ matrix.asset }}"
+          $iproc = Start-Process -FilePath $inst -ArgumentList '/S','/currentuser' -PassThru
+          $null = $iproc | Wait-Process -Timeout 240 -ErrorAction SilentlyContinue
+          if (-not $iproc.HasExited) { Write-Host 'NOTE installer still running after 240s, stopping it'; try { $iproc.Kill() } catch {} }
+          Start-Sleep -Seconds 10
+          Get-Process | Where-Object { $_.ProcessName -match '^(LUCID|EON|PRISM|FORGE|REDLINE|CORTEX)$' } | ForEach-Object { try { $_.Kill() } catch {} }
+          Start-Sleep -Seconds 3
+          $exe = $null
+          for ($try = 0; $try -lt 12 -and -not $exe; $try++) {
+            $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","${env:ProgramFiles(x86)}" -Recurse -Filter '${{ matrix.exe }}' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $exe) { Start-Sleep -Seconds 5 }
+          }
+          if (-not $exe) { Write-Host 'UNVERIFIABLE: the installer did not leave a packaged app to run'; exit 0 }
+          Write-Host ("INSTALLED " + $exe.FullName)
+          $exe.FullName | Set-Content installed-path.txt
+      - name: Launch with the GPU process forced to fail, and record what happens
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if (-not (Test-Path installed-path.txt)) { Write-Host "RESULT ${{ matrix.app }} unverifiable (no install)"; exit 0 }
+          $exe = Get-Content installed-path.txt
+          $out = "$PWD\gpu-${{ matrix.app }}-stdout.txt"
+          $err = "$PWD\gpu-${{ matrix.app }}-stderr.txt"
+          # --gpu-launcher makes Chromium launch its GPU process through a command that does not
+          # exist, which is the same failure the report describes: the GPU process cannot start.
+          $args = @('--gpu-launcher=nonexistent-gpu-launcher.exe', '--enable-logging', '--v=1')
+          $p = Start-Process -FilePath $exe -ArgumentList $args -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $deadline = (Get-Date).AddSeconds(25)
+          $windowSeen = $false
+          while ((Get-Date) -lt $deadline -and -not $p.HasExited) {
+            Start-Sleep -Milliseconds 500
+            $p.Refresh()
+            if ($p.MainWindowHandle -ne 0) { $windowSeen = $true }
+          }
+          $p.Refresh()
+          $exited = $p.HasExited
+          $code = $null
+          if ($exited) { $code = ('0x{0:X8}' -f $p.ExitCode) }
+          if (-not $exited) { try { $p.Kill() } catch {} }
+          Start-Sleep -Seconds 2
+          $errText = ''
+          if (Test-Path $err) { $errText = Get-Content $err -Raw -ErrorAction SilentlyContinue }
+          $outText = ''
+          if (Test-Path $out) { $outText = Get-Content $out -Raw -ErrorAction SilentlyContinue }
+          $all = "$errText`n$outText"
+          $gpuFail = ([regex]::Matches($all, 'GPU process launch failed')).Count
+          $goodbye = ([regex]::Matches($all, "GPU process isn't usable")).Count
+          $verdict = if ($exited) { 'ABORTED' } else { 'SURVIVED' }
+          Write-Host "RESULT app=${{ matrix.app }} version=${{ matrix.tag }} verdict=$verdict exit_code=$code window=$windowSeen gpu_launch_failed_lines=$gpuFail goodbye_lines=$goodbye"
+          Write-Host '--- stderr tail ---'
+          ($errText -split "`n" | Select-Object -Last 25) | ForEach-Object { Write-Host $_ }
+          "app=${{ matrix.app }} tag=${{ matrix.tag }} verdict=$verdict exit_code=$code window=$windowSeen gpu_fail=$gpuFail goodbye=$goodbye" | Set-Content "gpu-${{ matrix.app }}-result.txt"
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-sweep-${{ matrix.app }}
+          path: |
+            gpu-${{ matrix.app }}-result.txt
+            gpu-${{ matrix.app }}-stderr.txt
+            gpu-${{ matrix.app }}-stdout.txt
+            installed-path.txt
+          if-no-files-found: warn
