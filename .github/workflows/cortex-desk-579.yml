@@ -13,7 +13,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          ref: gate-cortex-desk-578
+          ref: gate-cortex-desk-579
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,7 +26,7 @@ jobs:
           here=$(md5sum $W/app.js | cut -d' ' -f1)
           echo "live app.js md5 $live, packaged $here"
           test "$live" = "$here"
-          grep -q 'app.js?v=579' $W/index.html
+          grep -q 'app.js?v=5101' $W/index.html
           grep -q 'MutationObserver' $W/index.html
           test "$(grep -o "sha256-" $W/index.html | wc -l)" -ge 2
           grep -q 'by DATUM' $W/app.js
