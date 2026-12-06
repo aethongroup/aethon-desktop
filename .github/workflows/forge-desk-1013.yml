@@ -172,6 +172,36 @@ jobs:
           Write-Host ("entries after silent: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
           if (-not $e) { throw "silent install registered nothing in Apps" }
           Write-Host "silent install ok"
+      - name: GPU rescue (a dead GPU process restarts the app in software mode)
+        shell: pwsh
+        run: |
+          $name = "FORGE.exe"
+          $dir = "$env:RUNNER_TEMP\silent"
+          $exe = Join-Path $dir $name
+          if (-not (Test-Path $exe)) { $exe = (Get-ChildItem $dir -Recurse -Filter $name -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
+          if (-not (Test-Path $exe)) { throw "installed $name not found in $dir" }
+          Get-ChildItem "$env:APPDATA" -Recurse -Filter "gpu-rescue.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          $proc = $name -replace '\.exe$',''
+          Get-Process $proc -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:AETHON_TEST_GPU_RESCUE = "1"
+          Start-Process -FilePath $exe | Out-Null
+          $restarted = $false
+          for ($i=0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 1
+            $hit = Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match '--disable-gpu' }
+            if ($hit) { $restarted = $true; Write-Host "relaunched with: $($hit.CommandLine)"; break }
+          }
+          Start-Sleep -Seconds 10
+          $marks = Get-ChildItem "$env:APPDATA" -Recurse -Filter "gpu-rescue.txt" -ErrorAction SilentlyContinue
+          foreach ($m in $marks) { Write-Host ("marker " + $m.FullName + ": " + (Get-Content $m.FullName -Raw)) }
+          $again = @(Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match '--disable-gpu' }).Count
+          Write-Host "processes running with --disable-gpu: $again"
+          $proc = $name -replace '\.exe$',''
+          Get-Process $proc -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $marks) { throw "no gpu-rescue marker: the GPU-death handler did not run" }
+          if (-not $restarted) { throw "the app did not restart with --disable-gpu" }
+          if ($again -ne 1) { throw "expected exactly one software-mode process after the rescue, got $again: the loop guard is not working" }
+          Write-Host "gpu rescue ok"
       - name: Update over the previous version (1.0.12 then 1.0.13, same folder)
         shell: pwsh
         run: |
@@ -503,36 +533,6 @@ jobs:
         with:
           name: linux-${{ matrix.p }}
           path: lin
-      - name: GPU rescue (a dead GPU process restarts the app in software mode)
-        shell: pwsh
-        run: |
-          $name = "FORGE.exe"
-          $dir = "$env:RUNNER_TEMP\silent"
-          $exe = Join-Path $dir $name
-          if (-not (Test-Path $exe)) { $exe = (Get-ChildItem $dir -Recurse -Filter $name -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
-          if (-not (Test-Path $exe)) { throw "installed $name not found in $dir" }
-          Get-ChildItem "$env:APPDATA" -Recurse -Filter "gpu-rescue.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-          $proc = $name -replace '\.exe$',''
-          Get-Process $proc -ErrorAction SilentlyContinue | Stop-Process -Force
-          $env:AETHON_TEST_GPU_RESCUE = "1"
-          Start-Process -FilePath $exe | Out-Null
-          $restarted = $false
-          for ($i=0; $i -lt 90; $i++) {
-            Start-Sleep -Seconds 1
-            $hit = Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match '--disable-gpu' }
-            if ($hit) { $restarted = $true; Write-Host "relaunched with: $($hit.CommandLine)"; break }
-          }
-          Start-Sleep -Seconds 10
-          $marks = Get-ChildItem "$env:APPDATA" -Recurse -Filter "gpu-rescue.txt" -ErrorAction SilentlyContinue
-          foreach ($m in $marks) { Write-Host ("marker " + $m.FullName + ": " + (Get-Content $m.FullName -Raw)) }
-          $again = @(Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match '--disable-gpu' }).Count
-          Write-Host "processes running with --disable-gpu: $again"
-          $proc = $name -replace '\.exe$',''
-          Get-Process $proc -ErrorAction SilentlyContinue | Stop-Process -Force
-          if (-not $marks) { throw "no gpu-rescue marker: the GPU-death handler did not run" }
-          if (-not $restarted) { throw "the app did not restart with --disable-gpu" }
-          if ($again -ne 1) { throw "expected exactly one software-mode process after the rescue, got $again: the loop guard is not working" }
-          Write-Host "gpu rescue ok"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
