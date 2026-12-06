@@ -31,7 +31,7 @@ jobs:
             asset: REDLINE-Setup-0.8.0.exe
             key: ""
             expr: ""
-            note: "no main-window theme to save: measured on a plain cold open"
+            note: "no main-window theme to save: first launch plays the film, the measured open is the second"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +68,15 @@ jobs:
         env:
           SEED_KEY: ${{ matrix.key }}
           SEED_EXPR: ${{ matrix.expr }}
+      - name: First launch, so a launch film plays before the measured one
+        shell: pwsh
+        run: |
+          $exe = Get-Content installed-path.txt
+          Write-Host "FIRST LAUNCH of $exe : ${{ matrix.note }}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File flash-sample.ps1 -Exe $exe -Ms 14000 -Out "first-launch-${{ matrix.app }}.txt"
+          Write-Host ("first launch exit " + $LASTEXITCODE)
+          Get-Content "first-launch-${{ matrix.app }}.txt" -ErrorAction SilentlyContinue | Select-String -Pattern 'WINDOW |FIRSTPAINT|SUMMARY' | Select-Object -First 6
+          Start-Sleep -Seconds 4
       - name: Cold open and sample the first frames
         shell: pwsh
         run: |
@@ -86,5 +95,6 @@ jobs:
           name: flash-${{ matrix.app }}-windows
           path: |
             flash-${{ matrix.app }}-windows.txt
+            first-launch-${{ matrix.app }}.txt
             installed-path.txt
           if-no-files-found: warn
