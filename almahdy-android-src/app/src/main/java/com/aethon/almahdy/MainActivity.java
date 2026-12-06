@@ -647,6 +647,8 @@ public class MainActivity extends Activity {
                           + "return 'vis='+document.visibilityState+' ready='+document.readyState"
                           + "+' pgx='+(g?('['+g.textContent+']'):'no-sheet')"
                           + "+' md='+(m?('['+(m.textContent||'').slice(0,70)+']'):'none')"
+                          + "+' lv='+(document.getElementById('lv')?document.getElementById('lv').textContent:'none')"
+                          + "+' line='+(typeof lvLine==='function'?lvLine():'none')"
                           + "+' now='+Math.round(performance.now());"
                           + "}catch(e){return 'err '+e}})()",
                             v -> {
