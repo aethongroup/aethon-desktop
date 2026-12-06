@@ -49,9 +49,9 @@ jobs:
           gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir in --clobber
           test "$(md5sum in/${{ inputs.payload_asset }} | cut -d' ' -f1)" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           mkdir -p payload && tar xzf "in/${{ inputs.payload_asset }}" -C payload
-          test "$(md5sum payload/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: payload index.html is not the expected build"; exit 1; }
-          test "$(md5sum payload/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
-          grep -qE "const C = ['\"]v${{ inputs.web_ver }}['\"]" payload/sw.js || { echo "FAIL: payload sw.js is not v${{ inputs.web_ver }}"; exit 1; }
+          test "$(md5sum payload/www/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: payload index.html is not the expected build"; exit 1; }
+          test "$(md5sum payload/www/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
+          grep -qE "const C = ['\"]v${{ inputs.web_ver }}['\"]" payload/www/sw.js || { echo "FAIL: payload sw.js is not v${{ inputs.web_ver }}"; exit 1; }
           echo "payload verified: index=${{ inputs.index_md5 }} app=${{ inputs.app_md5 }} web=v${{ inputs.web_ver }}"
       - name: Rebuild, sign with the established key and prove the certificate
         env:
@@ -65,7 +65,7 @@ jobs:
           echo "apktool sha256 $(sha256sum apktool.jar | cut -d' ' -f1)"
           java -jar apktool.jar --version | grep -qx '2.11.1' || { echo "FAIL: apktool is not 2.11.1"; exit 1; }
           java -jar apktool.jar d -f -o dec in/LUCID.apk >/dev/null
-          rm -rf dec/assets/public && mkdir -p dec/assets/public && cp -a payload/. dec/assets/public/
+          rm -rf dec/assets/public && mkdir -p dec/assets/public && cp -a payload/www/. dec/assets/public/
           sed -i -E "s/versionCode: '?[0-9]+'?/versionCode: '${{ inputs.version_code }}'/; s/versionName: .*/versionName: ${{ inputs.version }}/" dec/apktool.yml
           grep -E 'versionCode|versionName' dec/apktool.yml
           java -jar apktool.jar b -o unsigned.apk dec >/dev/null
