@@ -75,6 +75,10 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      - name: SYNTHETIC crash event so the evidence step has something to catch (test only)
+        shell: pwsh
+        run: |
+          Write-EventLog -LogName Application -Source 'Application Error' -EventId 1000 -EntryType Error -Message 'SYNTHETIC test event, not a real crash. Faulting application name: Sentrix-test.exe, Faulting module name: synthetic.dll, Exception code: 0xc0000005'
       - name: Run the setup three times
         shell: pwsh
         run: |
@@ -126,8 +130,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
           $since = (Get-Date).AddMinutes(-45)
-          $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; StartTime=$since} -ErrorAction SilentlyContinue
-          if ($ev) { $ev | ForEach-Object { "=== $($_.TimeCreated) id=$($_.Id) $($_.ProviderName)"; $_.Message; "" } | Out-File evidence\win-events-1000-1001.txt -Encoding utf8 } else { "no Application events 1000 or 1001 in the last 45 minutes" | Out-File evidence\win-events-1000-1001.txt }
+          $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; ProviderName='Application Error','Windows Error Reporting'; StartTime=$since} -ErrorAction SilentlyContinue
+          if ($ev) { $ev | ForEach-Object { "=== $($_.TimeCreated) id=$($_.Id) $($_.ProviderName)"; $_.Message; "" } | Out-File evidence\win-events-1000-1001.txt -Encoding utf8 } else { "no Application Error or Windows Error Reporting events (1000, 1001) in the last 45 minutes" | Out-File evidence\win-events-1000-1001.txt }
           Get-Content evidence\win-events-1000-1001.txt | Select-Object -First 60
       - name: Update over the previous version (the published build, then this one, same folder)
         shell: pwsh
