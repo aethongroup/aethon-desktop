@@ -151,7 +151,7 @@ jobs:
             # on the next and a multi-line if is a syntax error. Everything that shares state is one line.
             adb root >/dev/null 2>&1 || true
             sleep 3
-            UID_A=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r' || true); echo "app uid: $UID_A"; test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }; adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
+            for i in 1 2 3 4 5; do UID_A=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); test -n "$UID_A" && break; sleep 3; done; echo "app uid: ${UID_A:-none}"; test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }; adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
             adb shell am force-stop com.aethon.lucid
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
