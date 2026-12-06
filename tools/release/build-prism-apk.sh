@@ -38,11 +38,11 @@ WEB=$(dirname "$ENTRY")
 echo "payload web root $WEB"
 
 : > "$W/payload.hashes"
-for f in index.html app.js sw.js styles.css; do
+for f in index.html app.js sw.js styles.css aethon-auth.js; do
   [ -f "$WEB/$f" ] || continue
   printf '%s  %s\n' "$(sha256sum "$WEB/$f" | cut -d' ' -f1)" "$f" >> "$W/payload.hashes"
 done
-[ -s "$W/payload.hashes" ] || { echo "FAIL: the payload carries none of index.html, app.js, sw.js, styles.css"; exit 1; }
+[ -s "$W/payload.hashes" ] || { echo "FAIL: the payload carries none of index.html, app.js, sw.js, styles.css, aethon-auth.js"; exit 1; }
 echo "payload hashes:"; cat "$W/payload.hashes"
 
 rm -rf "$WRAP/app/src/main/assets"
@@ -84,6 +84,12 @@ while read -r h f; do
   fi
   echo "payload hash ok: assets/$f $got"
 done < "$W/payload.hashes"
+# The auth client is the file that decides which host sign-in talks to, so a stale copy is exactly the
+# failure this readback exists to catch: prove it landed and prove it points at the API host.
+AUTH="$OUT/assets/aethon-auth.js"
+[ -f "$AUTH" ] || { echo "FAIL: assets/aethon-auth.js is missing from the APK"; exit 1; }
+grep -q "API = 'https://datumhq.pages.dev'" "$AUTH" || { echo "FAIL: the APK's aethon-auth.js does not call the API host"; exit 1; }
+echo "auth host ok: assets/aethon-auth.js calls datumhq"
 
 sha256sum "$APK" | tee "$APK.sha256"
 echo "READBACK prism android $VER vc=$CODE payload_sha256=$PAYLOAD_SHA"
