@@ -171,7 +171,7 @@ jobs:
           new_index, new_sw = pay('app/index.html'), pay('app/sw.js')
           old_name = [l for l in open('base/badging.txt') if l.startswith('package:')][0].split("versionName='")[1].split("'")[0]
           print('base versionName', old_name, '-> new', ver)
-                    open('AM.base', 'wb').write(base.read('AndroidManifest.xml'))
+          open('AM.base', 'wb').write(base.read('AndroidManifest.xml'))
           subprocess.check_call(['python3', 'axml_patch.py', 'AM.base', 'AM.new', old_name, ver, code])
           out = zipfile.ZipFile('unsigned.apk', 'w')
           skip = ('META-INF/CERT.SF', 'META-INF/CERT.RSA', 'META-INF/MANIFEST.MF')
