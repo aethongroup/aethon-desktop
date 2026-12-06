@@ -152,7 +152,9 @@ async function instructRaw(env, modelId, sys, text, maxTokens) {
   const r = await env.AI.run(modelId, {
     messages: [{ role: "system", content: sys }, { role: "user", content: text }],
     max_tokens: maxTokens || 512,
-    temperature: 0.1,
+    // Determinism is a feature here: two builds of the same string must not differ, so the
+    // instruct route runs greedy. The cache then keeps that one answer for the life of the key.
+    temperature: 0,
   });
   const out = r && (r.response != null ? r.response : r.translated_text);
   return out == null ? null : String(out);
@@ -216,9 +218,10 @@ function needsBackcheck(input) {
 }
 
 async function instructOne(env, modelId, source, target, input, maxTokens) {
-  // Token budget is part of the key: a run that ran out of budget answered nothing, and that
-  // answer must not be served to a later call that asked for a bigger one.
-  const key = cacheKey(source, target, "i7/" + modelId + "/" + (maxTokens || 512) + "/" + input);
+  // The key carries the guard version, the model id and the token budget: a run that ran out of
+  // budget answered nothing and must not be served to a later call that asked for more, and a
+  // string translated by one model must not come back as another model's answer.
+  const key = cacheKey(source, target, "i8/" + modelId + "/" + (maxTokens || 512) + "/" + input);
   let hit = null;
   try {
     hit = await caches.default.match(key);

@@ -51,6 +51,14 @@ back-translation) and `rejected`. `out: null` still means "keep your current tex
 | `qwen` | `@cf/qwen/qwen2.5-coder-32b-instruct` |
 | `scout` | `@cf/meta/llama-4-scout-17b-16e-instruct` |
 
+This is the route products are meant to call. `/translate` on m2m100 stays only so the benchmark
+can still run against it.
+
+The instruct route runs at temperature 0, so the same string answers the same way on every build,
+and the cache key carries the guard version, the model id and the token budget: a string translated
+by one model is never served as another model's answer, and a run that ran out of budget is not
+reused by a call that asked for more. Changing the model on purpose means bumping the key.
+
 Instruct calls are dearer than m2m100 on the free tier, so the pool inside the worker is 2, not 4.
 The ids first wired here (`llama-3.1-8b-instruct-fp8`, `qwen3-30b-a3b-fp8`) were retired on
 2026-11-20; check `/health` for what is actually bound.
@@ -113,11 +121,17 @@ French and Spanish and are rejected, which means those two strings stay English 
 wrong. The instruct route does much better there (9 of 13 Greek labels against 4) but is not adopted
 by any product yet.
 
-Back-translation cannot tell a loanword from a wrong sense at one word: `Squircle` -> Σκουέρικλ
-round-trips to "Squirrel" and passes. It also refuses a correct but reworded sentence when the
-round trip rephrases it ("The Next Digital Civilization." came back as "The upcoming digital
-culture"). Both are the conservative side of the rule: an honest English fallback beats a wrong
-translation.
+Two limits, in plain words, because whoever adopts this next needs both:
+
+- **Blind to a transliteration.** A one-word round trip cannot tell a loanword from a wrong sense.
+  `Squircle` -> Σκουέρικλ comes back as "Squirrel" and passes. For a neologism a transliteration is
+  arguably correct localization, so this stays; it also means the guard will not catch a
+  transliteration that a native speaker would consider wrong.
+- **Conservative about a reworded sentence.** When the round trip rephrases a correct answer it is
+  refused: "The Next Digital Civilization." came back as "The upcoming digital culture" and the
+  string stayed English. An honest English fallback beats a wrong translation, so this stays too.
+
+Both mean the coverage number is lower than the model's real quality. A gap is not a defect.
 
 ## Guards and scripts that needed fixing
 
