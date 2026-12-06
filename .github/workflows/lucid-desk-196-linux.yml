@@ -23,13 +23,16 @@ jobs:
           cp -r lucid-desk-src work
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.6)
-          # Take the verified v62 payload from its own release and prove the bytes before packaging.
-          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v62/lucid-desktop-v62.tar.gz
-          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "56db8a3f463a4c5ab104d9e7fa31b9b3" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          # Take the verified v63 payload from its own release and prove the bytes before packaging.
+          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v63/lucid-desktop-v63.tar.gz
+          test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "7d80582aecd2c68664b71263d5516642" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
-          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "5b0d4d9bacd560baadffcffece5170d9" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
+          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "35929760a660b3265afb15816cd659ae" || { echo "FAIL: payload index.html is not the expected payload"; exit 1; }
           test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected payload"; exit 1; }
-          echo 62 > work/expected-web.txt
+          test "$(md5sum work/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v63 payload"; exit 1; }
+          test "$(md5sum work/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v63 payload"; exit 1; }
+          test "$(grep -c 'ab-dot' work/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot: the window dots are not in this build"; exit 1; }
+          echo 63 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
           grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
@@ -113,8 +116,11 @@ jobs:
           echo "READBACK linux app=$APPV web=$WEBV datum_files=$DAT"
           grep -qE "const C = .v$WEB." rb/www/sw.js
           grep -rq DATUM rb/www
-          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "5b0d4d9bacd560baadffcffece5170d9" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
+          test "$(md5sum rb/www/index.html | cut -d' ' -f1)" = "35929760a660b3265afb15816cd659ae" || { echo "FAIL: packaged index.html is not the expected payload"; exit 1; }
           test "$(md5sum rb/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
+          test "$(md5sum rb/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v63 payload"; exit 1; }
+          test "$(md5sum rb/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v63 payload"; exit 1; }
+          test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
           pkill -f 'LUCID-1.9.6.AppImage' || true
           sleep 3
           (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
