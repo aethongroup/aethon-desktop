@@ -6,6 +6,18 @@
 /* ---------------- storage ----------------
    Settings are tiny and stay in localStorage. Chats live in IndexedDB, one record per chat.
    Images live in IndexedDB as blobs and are referenced by id, so no base64 ever sits in a saved string. */
+/* ---------------- where the API lives ----------------
+   The page calls /api/* with relative paths, which is right on the web: the worker that answers
+   them is the same origin that served the page. It is wrong everywhere the page is packaged - the
+   desktop app loads file:// and the Android app loads https://localhost - so those two ask the
+   real host instead. The pollinations attempts in callProvider are a web last resort; in a
+   packaged app they would answer through a third party while the worker sat there unused, so they
+   are dropped there and a dead endpoint shows up as an error instead of hiding behind someone
+   else's model. */
+const PACKAGED = !(/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+const API_ORIGIN = PACKAGED ? 'https://lucid-aethon.pages.dev' : '';
+const apiUrl = (u) => (PACKAGED && typeof u === 'string' && u.indexOf('/api/') === 0) ? API_ORIGIN + u : u;
+
 const LS = 'lucid.v1';
 const DB_NAME = 'lucid-db';
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -345,7 +357,7 @@ function imageIntent(text) {
   return null;
 }
 async function generateImage(prompt) {
-  const res = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+  const res = await fetch(apiUrl('/api/image'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
   if (!res.ok) throw new Error('image ' + res.status);
   const j = await res.json();
   if (!j.image) throw new Error('empty image');
@@ -356,7 +368,7 @@ async function generateImage(prompt) {
 const WEB_NL = /\b(latest|news|today|current|right now|this week|price of|who won|score|weather|release date)\b|أخبار|اخبار|آخر|النهاردة|سعر|الطقس|نتيجة/i;
 async function webSearch(q) {
   try {
-    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const r = await fetch(apiUrl('/api/search?q=' + encodeURIComponent(q)));
     if (!r.ok) return [];
     return (await r.json()).results || [];
   } catch (e) { return []; }
@@ -831,12 +843,14 @@ async function* callProvider(provider, model, messages, signal) {
     const lastErr = [];
     const attempts = [
       { url: '/api/chat', body: { messages, mode: S._mode } },
-      { url: 'https://text.pollinations.ai/openai', body: { model: 'openai', messages, stream: false } },
-      { url: 'https://text.pollinations.ai/openai', body: { model: 'mistral', messages, stream: false } }
+      ...(PACKAGED ? [] : [
+        { url: 'https://text.pollinations.ai/openai', body: { model: 'openai', messages, stream: false } },
+        { url: 'https://text.pollinations.ai/openai', body: { model: 'mistral', messages, stream: false } }
+      ])
     ];
     for (const at of attempts) {
       try {
-        const res = await fetch(at.url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(at.body) });
+        const res = await fetch(apiUrl(at.url), { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(at.body) });
         if (res.status === 429 && at.url === '/api/chat') {
           let lj = null; try { lj = await res.json(); } catch (e) {}
           if (lj && lj.error === 'daily_limit' && lj.message) { yield lj.message; return; }
@@ -1062,7 +1076,7 @@ async function readFile(f) {
     try {
       const full = await downscale(await fileToUrl(f), 1024, 0.85);
       thumb = await downscale(full, 320, 0.7);
-      const r = await fetch('/api/vision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: full }) });
+      const r = await fetch(apiUrl('/api/vision'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: full }) });
       if (r.ok) desc = (await r.json()).text || '';
     } catch (e) {}
     return { name: f.name, thumb, text: desc ? '[Image the user attached. Automatic description: ' + desc + ']' : '(Image attached but could not be analyzed right now. Tell the user briefly.)', size: f.size, image: true };
@@ -1213,7 +1227,7 @@ function finishUtterance() {
     try {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
       const lang = window.__callLang || (S.reply && S.reply !== 'auto' ? S.reply.slice(0, 2) : (S.lang === 'ar' ? 'ar' : S.lang === 'en' ? 'en' : S.lang.slice(0, 2)));
-      const r = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: b64, lang }) });
+      const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: b64, lang }) });
       const j = r.ok ? await r.json() : {};
       const text = (j.text || '').trim();
       if (!voiceOn) return;
@@ -1267,7 +1281,7 @@ function splitSpeech(t) {
   return out.flatMap(x => x.length > 190 ? x.match(/.{1,180}(\s|$)/g) : [x]).filter(x => x && x.trim());
 }
 async function playChunk(txt, lang, run) {
-  const r = await fetch('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt));
+  const r = await fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt)));
   if (!r.ok) throw new Error('tts ' + r.status);
   const blob = await r.blob();
   if (!/audio/.test(blob.type) || blob.size < 500) throw new Error('not audio');
@@ -1963,7 +1977,7 @@ async function tmEdit(instruction) {
   tmSetBusy(true);
   let buf = '';
   try {
-    const res = await fetch('/api/chat', {
+    const res = await fetch(apiUrl('/api/chat'), {
       method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'system', content: TM_SYS }, { role: 'user', content: tmEditPrompt(instruction) }], mode: 'code' })
     });

@@ -3,11 +3,14 @@
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
-  /* Two hosts, and the split is deliberate. The sign-in page lives on aethongroup.pages.dev, but that
-     host answers /api/auth/* with a 301 to datumhq, and a 301 turns a POST into a GET - a CORS
-     preflight is not allowed to follow a redirect at all - so the handoff exchange died before it was
-     ever sent. The API is called on its own host directly; only the page navigation stays on BASE. */
-  var BASE = 'https://aethongroup.pages.dev', API = 'https://datumhq.pages.dev', SK = 'aethon_auth_v1';
+  /* One host, and it is datumhq, for both the page and the API.
+     aethongroup.pages.dev answers every /api/auth/* with a 301 to datumhq, and the account page
+     calls its own API with relative paths and credentials:'same-origin'. So on aethongroup the
+     login POST becomes a GET and never returns a session, and no handoff code is ever issued. The
+     same page is served byte for byte on datumhq, where the page and its API are one origin and
+     the flow works end to end. Sign-in therefore opens the page on datumhq and exchanges the code
+     there too; aethongroup is not used for either. */
+  var BASE = 'https://datumhq.pages.dev', API = 'https://datumhq.pages.dev', SK = 'aethon_auth_v1';
   var nat = window.AethonAuthNative, desk = window.aethonDesktop, cbs = {}, seq = 0;
   var st = { token: '', email: '' };
   try { var j = JSON.parse(localStorage.getItem(SK) || 'null'); if (j && j.token) st = j; } catch (e) {}
