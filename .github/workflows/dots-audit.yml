@@ -57,10 +57,12 @@ jobs:
           # maximize, so the dot reads as dead on a smaller display.
           Xvfb :99 -screen 0 1600x1000x24 > /tmp/xvfb.log 2>&1 &
           export DISPLAY=:99
+          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          # The window manager starts only once the display answers: started earlier it exited with
+          # 'failed to open the display', and a working maximize then read as a dead dot.
           # A window manager is what makes maximize and minimize mean anything: on a bare Xvfb the app
           # asks the window to maximize, nothing answers, and a working dot reads as a dead one.
-          command -v openbox >/dev/null && { openbox > /tmp/openbox.log 2>&1 & sleep 2; echo "window manager: openbox running"; } || echo "note: no window manager installed, maximize and minimize cannot change the window here"
-          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          command -v openbox >/dev/null && { openbox > /tmp/openbox.log 2>&1 & sleep 2; pgrep openbox >/dev/null || { echo "FAIL: openbox did not stay running"; exit 1; }; echo "window manager: openbox running"; } || echo "note: no window manager installed, maximize and minimize cannot change the window here"
           chmod +x "$APP"
           export AETHON_NOGPU=1
           ("$APP" --appimage-extract-and-run --remote-debugging-port=${{ inputs.port }} --no-sandbox > /tmp/app.log 2>&1 &)
