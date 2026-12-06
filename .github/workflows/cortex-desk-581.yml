@@ -57,6 +57,7 @@ jobs:
           head -3 work/main.js
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='5.81.0';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -238,6 +239,11 @@ jobs:
           $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
           Write-Host "installed version $($pkg.version) web $web"
           if ($pkg.version -ne '5.81.0') { throw "wrong version $($pkg.version)" }
+          if (-not (Test-Path (Join-Path $web 'version.json'))) { throw "the packaged web has no version.json, so nothing states what this build is" }
+          $vj = Get-Content (Join-Path $web 'version.json') -Raw | ConvertFrom-Json
+          Write-Host ("version.json: " + ($vj | ConvertTo-Json -Compress))
+          if ($vj.product -ne 'CORTEX') { throw "version.json names $($vj.product)" }
+          if ($vj.version -ne $pkg.version) { throw "version.json says $($vj.version) but the package says $($pkg.version)" }
           $want = ''
           if (Test-Path web-taken.txt) { $m = Select-String -Path web-taken.txt -Pattern '^web=(.+)$'; if ($m) { $want = $m.Matches[0].Groups[1].Value } }
           if ($html -notmatch 'app\.js\?v=\d+') { throw "index.html carries no versioned app.js" }
