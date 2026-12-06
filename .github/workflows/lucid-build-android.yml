@@ -48,6 +48,18 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Install the Capacitor packages the native project points at
+        shell: bash
+        run: |
+          set -e
+          # android/capacitor.settings.gradle points every :capacitor-* project at ../node_modules,
+          # so without these the gradle build cannot resolve them and fails before it compiles anything.
+          cd lucid-android-src
+          npm ci --no-audit --no-fund 2>&1 | tail -3
+          for m in android/capacitor app/android browser/android network/android preferences/android splash-screen/android status-bar/android; do
+            test -d "node_modules/@capacitor/$m" || { echo "FAIL: @capacitor/$m is missing, so the gradle project cannot resolve"; exit 1; }
+          done
+
       - name: Take the verified payload and prove its bytes
         shell: bash
         run: |
