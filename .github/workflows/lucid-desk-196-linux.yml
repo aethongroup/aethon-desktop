@@ -126,6 +126,18 @@ jobs:
           (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
           gh release view lucid-desktop-v1.9.6 --repo aethongroup/aethon-desktop >/dev/null 2>&1 || gh release create lucid-desktop-v1.9.6 --repo aethongroup/aethon-desktop --title "LUCID Desktop 1.9.6" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
           gh release upload lucid-desktop-v1.9.6 work/dist/*.AppImage work/dist/*.deb work/dist/*.AppImage.sha256 work/dist/*.deb.sha256 --repo aethongroup/aethon-desktop --clobber
+      - name: Verify the published bytes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          node tools/release/verify-published.mjs --product lucid --tag lucid-desktop-v1.9.6 \
+            --expect index.html=35929760a660b3265afb15816cd659ae,app.js=0a51efd4a1470e3ab6bb5b0862b62acc,styles.css=6e1e9c4b3933bd9eca3186d473f26ec1,lucid-device.js=88d6ae1d0e3e776378d74f98f945e1d3 \
+            --grep lucid-device.js=ab-dot \
+            --version 1.9.6 \
+            --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/linux \
+            --route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux
       - uses: actions/upload-artifact@v4
         if: always()
         with:

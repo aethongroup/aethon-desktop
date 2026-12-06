@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+/* verify-published.mjs - check the bytes a user actually downloads, not the build log.
+ *
+ * Why: LUCID 1.9.6 was published from a v62 payload while its version said 1.9.6. app.js happened
+ * not to change between v62 and v63, so a one-file spot check passed and the shipped app had no
+ * window dots. The build log was green the whole time. This walks the published assets instead.
+ *
+ * Usage
+ *   node verify-published.mjs --product lucid --tag lucid-desktop-v1.9.6 \
+ *        --expect index.html=35929760...,app.js=0a51efd4...,styles.css=6e1e9c4b...,lucid-device.js=88d6ae1d... \
+ *        [--route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux] \
+ *        [--grep lucid-device.js=ab-dot] [--version 1.9.6] [--version-endpoint .../version/lucid/linux]
+ *
+ * Every asset with a sibling .sha256 is hashed and compared; every asset that can be unpacked is
+ * unpacked and the expected files inside it are hashed. A run that checks nothing fails.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, statSync, existsSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, basename, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const has = n => argv.includes('--' + n);
+const md5 = b => createHash('md5').update(b).digest('hex');
+const sha = b => createHash('sha256').update(b).digest('hex');
+const MIN_ASSETS = Number(arg('floor', '1'));
+
+let bad = 0, checked = 0;
+const fail = m => { console.error('FAIL ' + m); bad++; };
+const ok = m => { console.log('ok   ' + m); checked++; };
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, ...opts });
+
+const PRODUCT = arg('product', '');
+const TAG = arg('tag', '');
+const EXPECT = Object.fromEntries((arg('expect', '') || '').split(',').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
+const GREPS = Object.fromEntries((arg('grep', '') || '').split(',').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
+const ROUTE = arg('route', '');
+const VERSION = arg('version', '');
+const VEP = arg('version-endpoint', '');
+if (!PRODUCT || !TAG) { console.error('verify-published: need --product and --tag'); process.exit(2); }
+
+const work = mkdtempSync(join(tmpdir(), 'verify-' + PRODUCT + '-'));
+const sh = (cmd) => run('bash', ['-lc', cmd], { cwd: work }).toString();
+
+/* gh is how the published bytes come down; nothing here trusts a local build output. */
+const assets = JSON.parse(sh('gh release view ' + TAG + ' --repo aethongroup/aethon-desktop --json assets'));
+if (!assets.assets || !assets.assets.length) fail('the release ' + TAG + ' has no assets');
+const names = assets.assets.map(a => a.name);
+console.log('assets: ' + names.join(', '));
+
+for (const a of assets.assets) {
+  if (a.name.endsWith('.sha256')) continue;
+  sh('gh release download ' + TAG + ' --repo aethongroup/aethon-desktop --pattern ' + JSON.stringify(a.name) + ' --dir dl --clobber');
+}
+const dl = join(work, 'dl');
+const files = readdirSync(dl).filter(f => !f.endsWith('.sha256'));
+if (files.length < MIN_ASSETS) fail('only ' + files.length + ' asset(s) downloaded, floor ' + MIN_ASSETS);
+
+/* 1. every declared checksum must describe the asset it is named after */
+for (const f of files) {
+  const p = join(dl, f);
+  const side = p + '.sha256';
+  if (!existsSync(side)) { console.log('note ' + f + ' has no .sha256 next to it'); continue; }
+  const want = readFileSync(side, 'utf8').trim().split(/\s+/)[0];
+  const got = sha(readFileSync(p));
+  if (want !== got) fail(f + ': .sha256 says ' + want + ', the bytes are ' + got);
+  else ok(f + ': .sha256 matches the asset (' + got.slice(0, 16) + '…)');
+}
+
+/* 2. unpack what can be unpacked and hash the files inside */
+function asarFrom(dir) {
+  const found = [];
+  const walk = d => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else if (n === 'app.asar') found.push(p); } };
+  walk(dir);
+  return found;
+}
+function checkTree(root, label, strict = true) {
+  let hits = 0;
+  for (const [name, digest] of Object.entries(EXPECT)) {
+    const find = d => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { const r = find(p); if (r) return r; } else if (n === name) return p; } return null; };
+    const p = find(root);
+    if (!p) { if (strict) fail(label + ': ' + name + ' is not in the published artifact'); continue; }
+    const got = md5(readFileSync(p));
+    if (got !== digest) fail(label + ': ' + name + ' is ' + got + ', expected ' + digest);
+    else ok(label + ': ' + name + ' is ' + got);
+    hits++;
+  }
+  for (const [name, needle] of Object.entries(GREPS)) {
+    const find = d => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { const r = find(p); if (r) return r; } else if (n === name) return p; } return null; };
+    const p = find(root);
+    if (!p) { fail(label + ': ' + name + ' is not in the published artifact'); continue; }
+    const body = readFileSync(p, 'utf8');
+    if (!body.includes(needle)) fail(label + ': ' + name + ' does not contain "' + needle + '"');
+    else ok(label + ': ' + name + ' contains "' + needle + '"');
+  }
+  return hits;
+}
+
+function deep(root, label) {
+  /* Loose files first, quietly: a deb or an installer keeps the app inside app.asar, so a miss at
+     this level is not a finding. The asar level is where the answer has to be. */
+  let hits = checkTree(root, label, false);
+  const asars = asarFrom(root);
+  for (const a of asars) {
+    const ex = join(root, 'asar-' + basename(dirname(a)) + '-' + md5(readFileSync(a)).slice(0, 8));
+    mkdirSync(ex, { recursive: true });
+    try { run('npx', ['--yes', '@electron/asar@3', 'extract', a, ex]); hits += checkTree(ex, label + ' (asar)'); }
+    catch (e) { fail(label + ': asar extract failed: ' + String(e).slice(0, 120)); }
+  }
+  if (!hits) fail(label + ': none of the expected files are anywhere in the published artifact');
+  return hits;
+}
+
+for (const f of files) {
+  const p = join(dl, f);
+  const out = join(work, 'x-' + f.replace(/[^\w.-]/g, '_'));
+  mkdirSync(out, { recursive: true });
+  try {
+    if (/\.AppImage$/.test(f)) {
+      sh('cp ' + JSON.stringify(p) + ' ' + JSON.stringify(join(out, 'app.AppImage')) + ' && chmod +x ' + JSON.stringify(join(out, 'app.AppImage')));
+      run('bash', ['-lc', 'cd ' + JSON.stringify(out) + ' && ./app.AppImage --appimage-extract >/dev/null 2>&1'], { cwd: work });
+      deep(out, f);
+    } else if (/\.deb$/.test(f)) {
+      sh('cd ' + JSON.stringify(out) + ' && ar x ' + JSON.stringify(p) + ' && mkdir -p root && tar xf data.tar.* -C root');
+      deep(join(out, 'root'), f);
+    } else if (/\.apk$/.test(f)) {
+      sh('cd ' + JSON.stringify(out) + ' && unzip -q ' + JSON.stringify(p) + ' "assets/public/*"');
+      deep(join(out, 'assets/public'), f);
+    } else if (/\.dmg$/.test(f)) {
+      console.log('note ' + f + ': dmg payload not unpacked here (APFS); its checksum is verified above');
+    } else if (/\.exe$/.test(f)) {
+      try {
+        sh('cd ' + JSON.stringify(out) + ' && 7z x -y ' + JSON.stringify(p) + ' >/dev/null');
+        deep(out, f);
+      } catch (e) { console.log('note ' + f + ': 7z could not open the installer; checksum verified above'); }
+    } else {
+      console.log('note ' + f + ': no unpacker for this type; checksum verified above');
+    }
+  } catch (e) { fail(f + ': unpack failed: ' + String(e).slice(0, 200)); }
+}
+
+/* 3. the route a user actually hits must serve one of these bytes, at the version it claims */
+if (VEP) {
+  const j = JSON.parse(run('curl', ['-sf', VEP]).toString());
+  if (VERSION && j.version !== VERSION) fail('the version endpoint says ' + j.version + ', expected ' + VERSION);
+  else ok('version endpoint: ' + j.version + ' (' + j.file + ')');
+}
+if (ROUTE) {
+  const body = run('curl', ['-sL', '--max-time', '180', ROUTE]);
+  const digest = sha(body);
+  const match = files.find(f => sha(readFileSync(join(dl, f))) === digest);
+  if (!match) fail('the route serves bytes that match no asset in ' + TAG + ' (sha256 ' + digest + ')');
+  else ok('route serves ' + match + ' byte for byte');
+}
+
+if (!checked) fail('this run verified nothing at all');
+console.log(bad ? 'verify-published: ' + bad + ' failure(s)' : 'verify-published: ' + PRODUCT + ' ' + TAG + ' clean (' + checked + ' checks)');
+rmSync(work, { recursive: true, force: true });
+process.exit(bad ? 1 : 0);
