@@ -4,7 +4,11 @@ One endpoint for every product's build step, so no product calls a public transl
 product ships whatever a public service happens to answer.
 
 Live at `https://datum-tr.aethongroup.workers.dev` (Cloudflare account 958e5017e0e74e6858938ea978382ae9,
-script `datum-tr`, Workers AI binding `AI`, model `@cf/meta/m2m100-1.2b`, free tier, no card).
+script `datum-tr`, Workers AI binding `AI`, free tier, no card).
+
+Two routes on one worker: `/translate` on `@cf/meta/m2m100-1.2b`, a translation model, and
+`/translate-instruct` on an instruct model that can be told what a UI label is and gated by
+back-translation. The benchmark below is why both exist and what each one is good for.
 
 ## Call shape
 
@@ -30,6 +34,51 @@ dictionary dump, phonetic notation, or half a sentence left in English.
 
 `GET /health` returns the model, the limits and whether the route is up.
 
+## Instruct route
+
+```
+POST /translate-instruct
+{"source": "en", "target": "my", "strings": ["Open in browser"], "model": "llama"}
+```
+
+`model` takes an alias (`llama`, `qwen`, `scout`) or a full `@cf/` id; the default is `llama`.
+Each result carries `in`, `out`, `raw` (what the model said before the guards), `back` (its
+back-translation) and `rejected`. `out: null` still means "keep your current text".
+
+| Alias | Model |
+|---|---|
+| `llama` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| `qwen` | `@cf/qwen/qwen2.5-coder-32b-instruct` |
+| `scout` | `@cf/meta/llama-4-scout-17b-16e-instruct` |
+
+Instruct calls are dearer than m2m100 on the free tier, so the pool inside the worker is 2, not 4.
+The ids first wired here (`llama-3.1-8b-instruct-fp8`, `qwen3-30b-a3b-fp8`) were retired on
+2026-11-20; check `/health` for what is actually bound.
+
+## Benchmark
+
+`bench/bench.py` scores both routes against the two sets the CORTEX work produced: thirteen Greek
+labels and twelve Burmese strings from the live worklist, with the pass rule and the `must_not`
+failures written into the data files. Run it with `python3 bench/bench.py` from this directory.
+
+One run, temperature 0.1, current guard:
+
+| Model | Greek (13) | reference-exact | Burmese (12) |
+|---|---|---|---|
+| `@cf/meta/m2m100-1.2b` | 4 | 2 | 1 |
+| `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | 9 | 3 | 7 |
+| `@cf/qwen/qwen2.5-coder-32b-instruct` | 10 | 4 | 1 |
+| `@cf/meta/llama-4-scout-17b-16e-instruct` | 10 | 4 | 5 |
+
+m2m100's Greek failures are the ones that started this: `Squircle` -> Σκάρδαλο, `Synthwave` ->
+Σύνδεσμος, `OFF` -> ΕΞΩ, `Trash` -> Τραμπ, `Settings` -> Ρυθμίσεις with the round trip returning
+"Regulations". On Burmese it left Digital, Civilization, Arena, Default, storage and "Add to home"
+in Latin on 11 of 12. Llama 3.3 put whole sentences in Myanmar script with only brand names in
+Latin; Qwen 2.5 coder mixes Devanagari and Thai glyphs into Burmese words and is not usable there.
+
+The same model moves by about two items between runs at temperature 0.1 (llama 3.3 scored 7, 9 and
+9 on Greek across three runs), so read the table as a band, not a score.
+
 ## Limits
 
 - 200 strings per request, 2000 characters per string.
@@ -50,6 +99,8 @@ dictionary dump, phonetic notation, or half a sentence left in English.
 | `wrong_script` | the target language writes in another script and the answer is not in it |
 | `untranslated_fragment` | a non-Latin target keeps an English word straight from the input, as in "Save 変更" |
 | `too_long` | the answer is many times the input, which means a dump rather than a translation |
+| `back_translation_drift` | instruct route only: the answer, translated back to the source language, no longer means the input. A label of three content words or fewer has to come back whole, a sentence may be reworded by half |
+| `back_translation_failed` | instruct route only: the round trip itself returned nothing |
 | `model_error` | Workers AI itself failed; the caller falls back to English |
 
 Brand names (DATUM, AETHON, PRISM, FORGE, CORTEX, LUCID, EON, SENTRIX, OMNIVERSE, REDLINE, ORION) are
@@ -57,10 +108,27 @@ allowed to stay in Latin script.
 
 ## What this does not do
 
-Short single words are the model's weakest case. `Trash` and `Delete` come back identical in German,
+Short single words are m2m100's weakest case. `Trash` and `Delete` come back identical in German,
 French and Spanish and are rejected, which means those two strings stay English rather than being
-wrong. Full sentences translate reliably. If a product needs full coverage of short UI strings, the
-honest fix is a small reviewed override file per language, not loosening the guards.
+wrong. The instruct route does much better there (9 of 13 Greek labels against 4) but is not adopted
+by any product yet.
+
+Back-translation cannot tell a loanword from a wrong sense at one word: `Squircle` -> Σκουέρικλ
+round-trips to "Squirrel" and passes. It also refuses a correct but reworded sentence when the
+round trip rephrases it ("The Next Digital Civilization." came back as "The upcoming digital
+culture"). Both are the conservative side of the rule: an honest English fallback beats a wrong
+translation.
+
+## Guards and scripts that needed fixing
+
+- There was no Myanmar entry in the script table, so a Burmese target had no script guard at all and
+  an all-Latin answer passed every check. Added `my`, `km`, `lo`, `si`, `ka`, `hy`, `am`.
+- The punctuation-ratio guard mis-fired on Burmese, because stacked combining marks count as visible
+  characters but not as letters: `Aurora (default)` was rejected as `mostly_punctuation`. That test
+  now runs only for targets without a script check of their own.
+- An embedding was tried as the sense test and dropped: on single words `bge-m3` rates "Discard" for
+  Trash (0.52) below "outside" for OFF (0.63), so cosine cannot separate a synonym from a wrong
+  sense at label length. Word overlap with a shared-prefix stem rule does.
 
 ## Deploying
 

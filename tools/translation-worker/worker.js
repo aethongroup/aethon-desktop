@@ -26,6 +26,8 @@ const SCRIPTS = {
   el: /[\u0370-\u03FF]/,
   hi: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/,
   th: /[\u0E00-\u0E7F]/,
+  my: /[\u1000-\u109F\uAA60-\uAA7F]/, km: /[\u1780-\u17FF]/, lo: /[\u0E80-\u0EFF]/,
+  si: /[\u0D80-\u0DFF]/, ka: /[\u10A0-\u10FF]/, hy: /[\u0530-\u058F]/, am: /[\u1200-\u137F]/,
   ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
 };
 
@@ -44,7 +46,10 @@ function guard(input, source, target, out) {
   const visible = t.replace(/\s/g, "");
   const letters = (t.match(/[\p{L}\p{N}]/gu) || []).length;
   if (!letters) return "no_letters";
-  if (visible && letters / visible.length < 0.4) return "mostly_punctuation";
+  // The ratio test only holds for scripts where a letter is one code point. Burmese, Khmer, Thai
+  // and the Indic scripts stack combining marks, which count as visible but not as letters, so
+  // "အော်ရိုရာ (စံအနေအထား)" scored as punctuation. Those scripts have their own check above.
+  if (!SCRIPTS[target] && visible && letters / visible.length < 0.4) return "mostly_punctuation";
   if (t.split("\n").filter((l) => l.trim()).length > 3) return "multiline";
   if ((t.match(/[;,]/g) || []).length >= 4) return "synonym_list";
   const script = SCRIPTS[target];
@@ -75,10 +80,17 @@ function cacheKey(source, target, text) {
 
 async function translateOne(env, input, source, target) {
   const key = cacheKey(source, target, input);
-  const hit = await caches.default.match(key);
+  let hit = null;
+  try {
+    hit = await caches.default.match(key);
+  } catch (e) {
+    hit = null;  // a cache problem must never fail the translation itself
+  }
   if (hit) {
-    const body = await hit.json();
-    return { in: input, out: body.out, cached: true, rejected: body.rejected || undefined };
+    try {
+      const body = await hit.json();
+      return { in: input, out: body.out, cached: true, rejected: body.rejected || undefined };
+    } catch (e) {}
   }
   let out = null;
   let why = null;
@@ -91,10 +103,162 @@ async function translateOne(env, input, source, target) {
   why = guard(input, source, target, out);
   if (why) out = null;
   const body = JSON.stringify({ out, rejected: why });
-  await caches.default.put(key, new Response(body, {
-    headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
-  }));
+  try {
+    await caches.default.put(key, new Response(body, {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
+    }));
+  } catch (e) {}
   return why ? { in: input, out: null, rejected: why } : { in: input, out };
+}
+
+
+// ---- instruct route -------------------------------------------------------------------------
+// m2m100 is a translation model but not a localizer: it returns wrong senses in the right script
+// (Greek "Squircle" -> "Σκάρδαλο") and leaves English words inside Burmese. The instruct models
+// take an instruction and can be told what a UI label is, so they are the second opinion, and a
+// back-translation gate catches wrong sense, which no script or identical-text guard can see.
+// Live catalog as of this build: the llama-3 / llama-3.1 non-fp8 ids and qwen1.5 are retired
+// (error 5028 on 2026-05-30 and 2025-10-01), so these are the current ids for the same families.
+const INSTRUCT = {
+  llama: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  qwen: "@cf/qwen/qwen2.5-coder-32b-instruct",
+  scout: "@cf/meta/llama-4-scout-17b-16e-instruct",
+};
+const DEFAULT_INSTRUCT = "llama";
+
+const LANG_NAMES = {
+  en: "English", ar: "Arabic", bg: "Bulgarian", bn: "Bengali", cs: "Czech", da: "Danish",
+  de: "German", el: "Greek", es: "Spanish", fa: "Persian", fi: "Finnish", fr: "French",
+  he: "Hebrew", hi: "Hindi", hu: "Hungarian", id: "Indonesian", it: "Italian", ja: "Japanese",
+  km: "Khmer", ko: "Korean", lo: "Lao", ms: "Malay", my: "Burmese", nl: "Dutch", no: "Norwegian",
+  pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", sk: "Slovak", sr: "Serbian",
+  sv: "Swedish", ta: "Tamil", te: "Telugu", th: "Thai", tr: "Turkish", uk: "Ukrainian",
+  ur: "Urdu", vi: "Vietnamese", zh: "Chinese", zu: "Zulu",
+};
+
+function langName(code) { return LANG_NAMES[code] || code; }
+
+function instruction(source, target) {
+  return "You are a software localizer. Translate the user's string from " + langName(source) +
+    " to " + langName(target) + ". Reply with the translation only: no quotes, no notes, no " +
+    "alternatives, no romanization, no explanation. Use the wording a native product interface " +
+    "would use for that exact control or sentence, in " + langName(target) + " script. Keep " +
+    "product and brand names (DATUM, AETHON, PRISM, FORGE, CORTEX, LUCID, EON, SENTRIX, " +
+    "OMNIVERSE, REDLINE, ORION, Android, Windows, Visual Studio, Developer Studio, cortex://) " +
+    "exactly as written.";
+}
+
+async function instructRaw(env, modelId, sys, text, maxTokens) {
+  const r = await env.AI.run(modelId, {
+    messages: [{ role: "system", content: sys }, { role: "user", content: text }],
+    max_tokens: maxTokens || 512,
+    temperature: 0.1,
+  });
+  const out = r && (r.response != null ? r.response : r.translated_text);
+  return out == null ? null : String(out);
+}
+
+function cleanInstruct(s) {
+  let t = String(s).trim();
+  t = t.replace(/<think[\s\S]*?<\/think>/gi, "").trim();  // reasoning models think out loud
+  t = t.replace(/^<\/?think>/i, "").trim();
+  t = t.replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
+  t = t.replace(/^(translation|output|answer)\s*:\s*/i, "").trim();
+  if (t.length > 1 && /^["'\u201c\u201d\u2018\u2019\u00ab\u00bb]/.test(t) && /["'\u201c\u201d\u2018\u2019\u00ab\u00bb]$/.test(t)) {
+    t = t.slice(1, -1).trim();
+  }
+  return t;
+}
+
+// Back-translation gate: translate the answer back to the source language and check the sense
+// survived. "Hex gold" -> "hexagon gold" passes (hexagon keeps "hex"); "Squircle" -> "scandal"
+// does not. Compared by word, with a short shared prefix standing for a stem, never by equality.
+const STOP = new Set(["the", "a", "an", "to", "of", "in", "on", "and", "or", "is", "are", "your",
+  "you", "it", "this", "that", "for", "with", "as", "at", "by", "be", "from", "not", "has", "have"]);
+
+function senseWords(s) {
+  return (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !STOP.has(w));
+}
+
+function near(a, b) {
+  if (a === b) return true;
+  const n = Math.min(a.length, b.length);
+  if (n < 3) return false;
+  const k = Math.min(4, n);
+  return a.slice(0, k) === b.slice(0, k) || a.startsWith(b) || b.startsWith(a);
+}
+
+function senseKept(src, back) {
+  const S = senseWords(src);
+  const B = senseWords(back);
+  if (!S.length) return true;
+  const hit = S.filter((w) => B.some((b) => near(w, b))).length;
+  // A label of three words or fewer has to come back whole: half of "Cyber Yellow" surviving as
+  // "Cybernetic Green" is a wrong colour, not a reworded one. A sentence is allowed to be reworded.
+  if (S.length <= 3) return hit === S.length;
+  return hit / S.length >= 0.5;
+}
+
+// Back-translation is the sense test: the round trip has to come back to the same meaning. Compared
+// by word with a short shared prefix standing for a stem, never by string equality, so "hexagon
+// gold" for "Hex gold" passes and "scandal" for "Squircle" does not. An embedding was tried for
+// this and dropped: on single words bge-m3 rates "Discard" for Trash (0.52) below "outside" for
+// OFF (0.63), so cosine cannot separate a synonym from a wrong sense at label length.
+// Short labels only: a long sentence back-translates with its own drift and would be rejected for
+// being reworded. Single short tokens (ON, OFF, PDF) have no stable back-translation either.
+function needsBackcheck(input) {
+  const t = String(input).trim();
+  if (t.length > 48) return false;
+  const ws = senseWords(t);
+  if (!ws.length) return false;
+  if (ws.length === 1 && ws[0].length < 5) return false;
+  return true;
+}
+
+async function instructOne(env, modelId, source, target, input, maxTokens) {
+  // Token budget is part of the key: a run that ran out of budget answered nothing, and that
+  // answer must not be served to a later call that asked for a bigger one.
+  const key = cacheKey(source, target, "i7/" + modelId + "/" + (maxTokens || 512) + "/" + input);
+  let hit = null;
+  try {
+    hit = await caches.default.match(key);
+  } catch (e) {
+    hit = null;
+  }
+  if (hit) {
+    try {
+      const b = await hit.json();
+      return { in: input, out: b.out, raw: b.raw, back: b.back, cached: true, rejected: b.rejected || undefined };
+    } catch (e) {}
+  }
+  let raw = null;
+  let out = null;
+  let back = null;
+  let why = null;
+  try {
+    raw = await instructRaw(env, modelId, instruction(source, target), input, maxTokens);
+    out = raw == null ? null : cleanInstruct(raw);
+  } catch (e) {
+    return { in: input, out: null, rejected: "model_error", message: String(e && e.message ? e.message : e) };
+  }
+  why = guard(input, source, target, out);
+  if (!why && needsBackcheck(input)) {
+    try {
+      const b = await instructRaw(env, modelId, instruction(target, source), String(out), maxTokens);
+      back = b == null ? null : cleanInstruct(b);
+    } catch (e) {
+      back = null;
+    }
+    if (back == null) why = "back_translation_failed";
+    else if (!senseKept(input, back)) why = "back_translation_drift";
+  }
+  if (why) out = null;
+  try {
+    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, rejected: why }), {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
+    }));
+  } catch (e) {}
+  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, rejected: why || undefined };
 }
 
 async function pool(items, limit, fn) {
@@ -124,6 +288,16 @@ function json(obj, status) {
 
 export default {
   async fetch(request, env) {
+    try {
+      return await handle(request, env);
+    } catch (e) {
+      return json({ error: "worker_exception", message: String(e && e.stack ? e.stack.split("\n")[0] : e) }, 500);
+    }
+  },
+};
+
+async function handle(request, env) {
+  {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, {
@@ -136,10 +310,19 @@ export default {
       });
     }
     if (url.pathname === "/health") {
-      return json({ ok: true, model: MODEL, languages: 100, max_strings: MAX_STRINGS, max_chars: MAX_CHARS });
+      return json({
+        ok: true,
+        model: MODEL,
+        instruct_models: INSTRUCT,
+        languages: Object.keys(LANG_NAMES).length,
+        max_strings: MAX_STRINGS,
+        max_chars: MAX_CHARS,
+        routes: ["POST /translate", "POST /translate-instruct", "GET /health"],
+      });
     }
+    if (url.pathname === "/translate-instruct") return await handleInstruct(request, env);
     if (url.pathname !== "/translate") {
-      return json({ error: "not_found", paths: ["POST /translate", "GET /health"] }, 404);
+      return json({ error: "not_found", paths: ["POST /translate", "POST /translate-instruct", "GET /health"] }, 404);
     }
     if (request.method !== "POST") {
       return json({ error: "method_not_allowed", use: "POST /translate" }, 405);
@@ -162,5 +345,39 @@ export default {
     const results = await pool(clean, CONCURRENCY, (s) => (s.trim() ? translateOne(env, s, source, target) : Promise.resolve({ in: s, out: s })));
     const translated = results.filter((r) => r.out != null).length;
     return json({ source, target, model: MODEL, requested: clean.length, translated, results });
-  },
-};
+  }
+}
+
+async function handleInstruct(request, env) {
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed", use: "POST /translate-instruct" }, 405);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return json({ error: "bad_json" }, 400);
+  }
+  const source = String(body.source || "").toLowerCase();
+  const target = String(body.target || "").toLowerCase();
+  const strings = Array.isArray(body.strings) ? body.strings : null;
+  const want = String(body.model || DEFAULT_INSTRUCT).toLowerCase();
+  const modelId = INSTRUCT[want] || (want.startsWith("@cf/") ? want : null);
+  if (!source || !target) return json({ error: "missing_language", need: ["source", "target"] }, 400);
+  if (!strings) return json({ error: "missing_strings", need: "strings: []" }, 400);
+  if (!modelId) return json({ error: "unknown_model", models: Object.keys(INSTRUCT) }, 400);
+  if (strings.length > MAX_STRINGS) return json({ error: "too_many_strings", max: MAX_STRINGS }, 400);
+  const clean = strings.map((s) => String(s == null ? "" : s));
+  if (clean.some((s) => s.length > MAX_CHARS)) return json({ error: "string_too_long", max_chars: MAX_CHARS }, 400);
+
+  // Instruct calls cost more than m2m100, so a smaller pool: the free tier is per day, not per second.
+  const maxTokens = Math.min(2048, Math.max(64, Number(body.max_tokens) || 512));
+  const results = await pool(clean, 2, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens) : Promise.resolve({ in: s, out: s })));
+  const translated = results.filter((r) => r.out != null).length;
+  return json({
+    source, target, model: modelId, model_alias: want,
+    requested: clean.length, translated,
+    gate: "script+identical+back_translation(short labels)",
+    results,
+  });
+}
