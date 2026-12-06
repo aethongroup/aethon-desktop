@@ -322,6 +322,15 @@ else
   sleep 8
   adb shell screencap -p /sdcard/almahdy-photo-back.png || true
   adb pull /sdcard/almahdy-photo-back.png ev/almahdy-13-photo-back.png || true
+  # What the page says after the photo comes back: the review card's own text,
+  # so a failure carries its step and code instead of only a picture.
+  sleep 12
+  adb shell screencap -p /sdcard/almahdy-photo-back2.png || true
+  adb pull /sdcard/almahdy-photo-back2.png ev/almahdy-13b-photo-back-later.png || true
+  adb shell uiautomator dump /sdcard/review.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
+  echo "--- page text after the photo came back"
+  grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
   grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
   if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
