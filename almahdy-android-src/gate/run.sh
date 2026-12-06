@@ -82,6 +82,20 @@ grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt \
   || fail "the app did not ask for its permissions on first launch"
 # No overlay dismissal here: it sends a back press, which would close the app's
 # own explanation dialog (and on a bad run the app itself) before it is tapped.
+# The explanation dialog is the page's own, so it only exists once the page has
+# painted. Wait for that paint instead of racing it, and log how long it took,
+# so a slow run shows up here rather than later as a missing button.
+PAINTED=no
+for i in $(seq 1 12); do
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
+  if grep -q "pagepaint ms=" /tmp/almahdy-perm-log.txt; then PAINTED=yes; break; fi
+  sleep 5
+done
+if [ "$PAINTED" = yes ]; then
+  echo "page painted: $(grep -m1 -o 'pagepaint ms=[0-9]*' /tmp/almahdy-perm-log.txt)"
+else
+  echo "NOTE: the page had not painted after 60 s; the dialog may not be up yet"
+fi
 sleep 1
 adb shell screencap -p /sdcard/almahdy-perm-explain.png || true
 adb pull /sdcard/almahdy-perm-explain.png ev/almahdy-2-permissions-explain.png || true
@@ -94,14 +108,20 @@ for i in 1 2 3 4 5; do
 done
 sleep 2
 TAPPED=no
-for i in $(seq 1 12); do
+for i in $(seq 1 20); do
   if python3 almahdy-android-src/gate/tap.py 'متابعة'; then TAPPED=yes; break; fi
   sleep 3
 done
 if [ "$TAPPED" != yes ]; then
   adb shell screencap -p /sdcard/almahdy-perm-missing.png || true
   adb pull /sdcard/almahdy-perm-missing.png ev/almahdy-2-permissions-missing.png || true
-  fail "the permission explanation had no متابعة button on screen"
+  # Say what was on the screen instead, so a red run is diagnosable without a
+  # second run just to look.
+  adb shell uiautomator dump /sdcard/perm.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/perm.xml > /tmp/perm.xml 2>/dev/null || true
+  echo "--- what was on screen instead of the explanation"
+  grep -o 'text="[^"]*"' /tmp/perm.xml 2>/dev/null | sort -u | head -40 || true
+  fail "the permission explanation had no متابعة button on screen, 60 s after the page painted"
 fi
 sleep 3
 adb shell screencap -p /sdcard/almahdy-perm-system.png || true
