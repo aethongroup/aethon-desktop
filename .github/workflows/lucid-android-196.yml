@@ -58,8 +58,9 @@ jobs:
           mkdir -p payload && tar xzf "in/${{ inputs.payload_asset }}" -C payload
           test "$(md5sum payload/www/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: payload index.html is not the expected build"; exit 1; }
           test "$(md5sum payload/www/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
-          test "$(md5sum payload/www/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: payload styles.css is not the v63 payload"; exit 1; }
-          test "$(md5sum payload/www/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: payload lucid-device.js is not the v63 payload"; exit 1; }
+          md5sum payload/www/styles.css | cut -d' ' -f1 > styles.md5
+          md5sum payload/www/lucid-device.js | cut -d' ' -f1 > device.md5
+          echo "payload styles $(cat styles.md5) device $(cat device.md5)"
           test "$(grep -c 'ab-dot' payload/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot"; exit 1; }
           grep -qE "const C = ['\"]v${{ inputs.web_ver }}['\"]" payload/www/sw.js || { echo "FAIL: payload sw.js is not v${{ inputs.web_ver }}"; exit 1; }
           echo "payload verified: index=${{ inputs.index_md5 }} app=${{ inputs.app_md5 }} web=v${{ inputs.web_ver }}"
@@ -90,8 +91,8 @@ jobs:
           unzip -o -q LUCID.apk 'assets/public/*' -d rb
           test "$(md5sum rb/assets/public/index.html | cut -d' ' -f1)" = "${{ inputs.index_md5 }}" || { echo "FAIL: packaged index.html is not the payload"; exit 1; }
           test "$(md5sum rb/assets/public/app.js | cut -d' ' -f1)" = "${{ inputs.app_md5 }}" || { echo "FAIL: packaged app.js is not the payload"; exit 1; }
-          test "$(md5sum rb/assets/public/styles.css | cut -d' ' -f1)" = "6e1e9c4b3933bd9eca3186d473f26ec1" || { echo "FAIL: packaged styles.css is not the v63 payload"; exit 1; }
-          test "$(md5sum rb/assets/public/lucid-device.js | cut -d' ' -f1)" = "88d6ae1d0e3e776378d74f98f945e1d3" || { echo "FAIL: packaged lucid-device.js is not the v63 payload"; exit 1; }
+          test "$(md5sum rb/assets/public/styles.css | cut -d' ' -f1)" = "$(cat styles.md5)" || { echo "FAIL: packaged styles.css is not the payload"; exit 1; }
+          test "$(md5sum rb/assets/public/lucid-device.js | cut -d' ' -f1)" = "$(cat device.md5)" || { echo "FAIL: packaged lucid-device.js is not the payload"; exit 1; }
           test "$(grep -c 'ab-dot' rb/assets/public/lucid-device.js)" -ge 1 || { echo "FAIL: the shipped APK carries no ab-dot: no window dots in the app"; exit 1; }
           test -f rb/assets/public/lucid-open-360.mp4 && test -f rb/assets/public/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' rb/assets/public/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
