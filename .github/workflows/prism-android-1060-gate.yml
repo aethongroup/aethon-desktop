@@ -75,14 +75,18 @@ jobs:
           print('ui: '+str(info))
           if json.loads(info)['len']<200:
               print('FAIL: the app rendered nothing'); sys.exit(1)
-          shell=ev('JSON.stringify({bar:!!document.getElementById("pTb"),buttons:document.querySelectorAll("#pTb button").length,updater:typeof window.aethonUpdater})')
+          # The title bar is a desktop thing: preload.js builds #pTb for the desktop shell, and the
+          # Android app is a plain WebView with no preload. Asserting a title bar here was a check
+          # copied from the desktop and it failed for the wrong reason. What the Android app must
+          # have is the interface itself and the bridge the wrapper registers.
+          shell=ev('JSON.stringify({bridge:typeof window.AndroidPerm,title:document.title||"",composer:!!(document.querySelector(".composer")||document.querySelector("form"))})')
           print('shell: '+str(shell))
           sh=json.loads(shell)
-          if not sh['bar']:
-              print('FAIL: no title bar in the Android app'); sys.exit(1)
-          if sh['buttons']!=3:
-              print('FAIL: expected 3 window buttons, got '+str(sh['buttons'])); sys.exit(1)
-          print('PASS prism android ui: title bar, 3 buttons, updater bridge '+sh['updater'])
+          if sh['bridge']!='object':
+              print('FAIL: the AndroidPerm bridge is not exposed to the page'); sys.exit(1)
+          if not sh['composer']:
+              print('FAIL: the interface has no composer'); sys.exit(1)
+          print('PASS prism android ui: interface rendered, AndroidPerm bridge present, title '+sh['title'])
           PYEOF
       - name: Install, launch and drive the app on an emulator
         timeout-minutes: 25
@@ -107,7 +111,7 @@ jobs:
             sleep 25
             adb exec-out screencap -p > ev/2-offline.png
             adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app does not start with the network off"; exit 1; }
-            echo "ANDROID FLOW PASS: installed, title bar and updater bridge present, launched online and offline"
+            echo "ANDROID FLOW PASS: installed, interface rendered, AndroidPerm bridge present, launched online and offline"
       - name: Publish, now that the bytes and the app are checked
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
