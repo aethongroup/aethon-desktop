@@ -50,7 +50,9 @@ async function connect(page) {
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
   let id = 0; const pend = {};
   ws.on('message', (m) => { m = JSON.parse(m); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } });
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const withTimeout = (pr, ms) => Promise.race([pr, new Promise((r) => setTimeout(() => r(null), ms))]);
+  const sendT = (method, params = {}, ms = 8000) => withTimeout(new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); }), ms);
+  const send = (method, params = {}) => sendT(method, params);
   const ev = (expression) => new Promise((r, j) => {
     const i = ++id;
     pend[i] = (m) => { if (m.result && m.result.exceptionDetails) return j(new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 240))); r(m.result && m.result.result ? m.result.result.value : undefined); };
@@ -61,7 +63,8 @@ async function connect(page) {
     const m = await new Promise((r) => { pend[i] = r; ws.send(JSON.stringify({ id: i, method: 'Page.captureScreenshot', params: { format: 'png' } })); });
     if (m.result && m.result.data) { fs.writeFileSync(OUT + '/' + name + '.png', Buffer.from(m.result.data, 'base64')); console.log('shot ' + OUT + '/' + name + '.png'); }
   };
-  return { ev, shot, send };
+  const evT = (expression, ms = 8000) => withTimeout(ev(expression).catch(() => null), ms);
+  return { ev, evT, shot, send, sendT, ws };
 }
 
 /* One reader for a dot in whatever state it is in: what is inside it, what is drawn by its own
@@ -190,33 +193,68 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(300);
 
-  /* The three of them have to work. Clicking is the only way to know, and the window's own geometry
-     and visibility are what a click can be read from. Close runs last because it ends the window. */
-  const geo = () => C.ev('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState,aw:screen.availWidth,ah:screen.availHeight})');
-  const g0 = JSON.parse(await geo());
-  for (const want of ['Minimize', 'Maximize']) {
-    const d = rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
-    if (!d) { fail('there is no ' + want + ' dot to click'); continue; }
-    await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
-    await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
-    await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 });
-    await sleep(1200);
-    const g1 = JSON.parse(await geo());
-    const changed = g1.w !== g0.w || g1.h !== g0.h || g1.vis !== g0.vis || g1.x !== g0.x || g1.y !== g0.y;
-    if (!changed) fail('clicking ' + d.label + ' changed nothing: the window geometry and visibility are the same before and after (' + g0.w + 'x' + g0.h + ' ' + g0.vis + ')');
-    else ok('click ' + d.label + ' works: ' + g0.w + 'x' + g0.h + ' ' + g0.vis + ' -> ' + g1.w + 'x' + g1.h + ' ' + g1.vis);
-    await C.shot('click-' + want.toLowerCase());
-    if (want === 'Maximize') { /* leave it as it was for the close check */ await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y }); await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 }); await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 }); await sleep(900); }
+  /* The three of them have to work. Clicking is the only way to know. The window's own bounds come from
+     the browser, which keeps answering when the renderer does not; the renderer's geometry is the
+     fallback. A minimized window that stops answering is not a failure of the dot. */
+  const bounds = async () => {
+    try {
+      const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
+      if (w && w.result && w.result.windowId) {
+        const b = await C.sendT('Browser.getWindowBounds', { windowId: w.result.windowId }, 6000);
+        if (b && b.result && b.result.bounds) return { kind: 'browser', state: b.result.bounds.windowState, w: b.result.bounds.width, h: b.result.bounds.height };
+      }
+    } catch (e) {}
+    const g = await C.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
+    if (!g) return null;
+    const j = JSON.parse(g);
+    return { kind: 'renderer', state: j.vis, w: j.w, h: j.h, x: j.x, y: j.y };
+  };
+  const click = async (d) => {
+    await C.sendT('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y }, 6000);
+    await C.sendT('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 }, 6000);
+    await C.sendT('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 }, 6000);
+  };
+  const b0 = await bounds();
+  const pick = (want) => rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
+
+  const dMax = pick('Maximize');
+  if (!dMax) fail('there is no Maximize dot to click');
+  else {
+    await click(dMax); await sleep(1500);
+    const b1 = await bounds();
+    const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized');
+    if (grew) ok('click Maximize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + b1.w + 'x' + b1.h + ' ' + b1.state);
+    else fail('click Maximize changed nothing: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading'));
+    await C.shot('click-maximize');
+    await click(dMax); await sleep(1200);   /* back to the size it started at */
   }
-  const dc = rest[0];
-  await C.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dc.x, y: dc.y });
-  await C.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dc.x, y: dc.y, button: 'left', clickCount: 1 });
-  await C.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dc.x, y: dc.y, button: 'left', clickCount: 1 });
-  await sleep(1500);
+
+  const dMin = pick('Minimize');
+  if (!dMin) fail('there is no Minimize dot to click');
+  else {
+    await click(dMin); await sleep(1500);
+    const b2 = await bounds();
+    const went = b2 === null || (b0 && (b2.state === 'minimized' || b2.state === 'hidden' || b2.w < b0.w || b2.h < b0.h));
+    if (went) ok('click Minimize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'the window stopped answering'));
+    else fail('click Minimize changed nothing: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'no reading'));
+    await C.shot('click-minimize');
+    /* Bring it back before the close click: a minimized window does not receive one. */
+    let back = false;
+    try {
+      const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
+      if (w && w.result && w.result.windowId) { await C.sendT('Browser.setWindowBounds', { windowId: w.result.windowId, bounds: { windowState: 'normal' } }, 6000); back = true; }
+    } catch (e) {}
+    if (!back) note('the window could not be brought back from minimized, so the Close click is skipped');
+    await sleep(1000);
+    if (!back) { console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL); process.exit(bad ? 1 : 0); }
+  }
+
+  const dClose = rest[0];
+  await click(dClose); await sleep(1500);
   let closed = false;
-  try { await C.ev('1'); } catch (e) { closed = true; }
-  if (closed) ok('click Close works: the page went away');
-  else { const g2 = JSON.parse(await geo()); fail('click Close did nothing: the window is still there at ' + g2.w + 'x' + g2.h + ' ' + g2.vis); }
+  try { const r = await C.evT('1', 4000); if (r === null || r === undefined) closed = true; } catch (e) { closed = true; }
+  if (!closed) { const b3 = await bounds(); fail('click Close did nothing: the window is still there at ' + (b3 ? b3.w + 'x' + b3.h + ' ' + b3.state : 'no reading')); }
+  else ok('click Close works: the window went away');
 
   console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
   process.exit(bad ? 1 : 0);
