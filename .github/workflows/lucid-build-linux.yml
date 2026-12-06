@@ -187,7 +187,10 @@ jobs:
           test "$(sha256sum rb/www/styles.css | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/styles.css"]' /tmp/manifest.json)" || { echo "FAIL: packaged styles.css is not the v73 payload"; exit 1; }
           test "$(sha256sum rb/www/lucid-device.js | cut -d' ' -f1)" = "$(jq -r '.desktop_files["www/lucid-device.js"]' /tmp/manifest.json)" || { echo "FAIL: packaged lucid-device.js is not the v73 payload"; exit 1; }
           test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
-          pkill -f "LUCID-${{ inputs.version }}.AppImage" || true
+          # --appimage-extract-and-run execs the extracted binary, so the process name is not the AppImage
+          # filename. Matching the filename left the first instance alive, the second launch hit Electron's
+          # single-instance lock and exited, and the dots gate then found no page at all.
+          pkill -f 'appimage_extracted' || true; pkill -f 'lucid-desktop' || true || true
           sleep 3
           (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
           TAG="${{ inputs.tag }}"
@@ -205,7 +208,10 @@ jobs:
         shell: bash
         run: |
           set -e
-          pkill -f "LUCID-${{ inputs.version }}.AppImage" || true; sleep 3
+          # --appimage-extract-and-run execs the extracted binary, so the process name is not the AppImage
+          # filename. Matching the filename left the first instance alive, the second launch hit Electron's
+          # single-instance lock and exited, and the dots gate then found no page at all.
+          pkill -f 'appimage_extracted' || true; pkill -f 'lucid-desktop' || true || true; sleep 3
           APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
           export DISPLAY=:99 AETHON_NOGPU=1
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
