@@ -7,6 +7,10 @@ inputs:
   script:
     description: commands to run once the emulator is booted
     required: true
+  gpu:
+    description: emulator -gpu mode (swiftshader_indirect is software; angle_indirect tries the host GPU)
+    required: false
+    default: swiftshader_indirect
 runs:
   using: composite
   steps:
@@ -36,5 +40,5 @@ runs:
         cores: 4
         disable-animations: true
         emulator-boot-timeout: 240
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+        emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
         script: ${{ inputs.script }}
