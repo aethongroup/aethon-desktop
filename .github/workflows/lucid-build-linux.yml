@@ -212,7 +212,7 @@ jobs:
           # filename. Matching the filename left the first instance alive, the second launch hit Electron's
           # single-instance lock and exited, and the dots gate then found no page at all.
           pkill -f 'appimage_extracted' || true; pkill -f 'lucid-desktop' || true || true; sleep 3
-          APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
+          APP=$(ls "$PWD"/work/dist/*.AppImage | head -1); chmod +x "$APP"; echo "app: $APP"
           export DISPLAY=:99 AETHON_NOGPU=1
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
           # Extract once, then launch the extracted binary: --appimage-extract-and-run unpacks the whole
