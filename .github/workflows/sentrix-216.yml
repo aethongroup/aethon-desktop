@@ -428,16 +428,19 @@ jobs:
       - name: The window dots carry no glyph in any state
         run: |
           set -e
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils >/dev/null 2>&1 || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils openbox >/dev/null 2>&1 || true
           command -v xdpyinfo >/dev/null || { echo "FAIL: xvfb tools did not install, so the window cannot be opened"; exit 1; }
           Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
           export DISPLAY=:99
           for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          # Without a window manager the app's request to maximize goes unanswered and a working dot
+          # reads as a dead one.
+          command -v openbox >/dev/null && { openbox > /tmp/openbox.log 2>&1 & sleep 2; echo "window manager: openbox running"; } || echo "note: no window manager, so maximize and minimize cannot change the window here"
           APP=$(ls work/dist/*.AppImage | head -1); chmod +x "$APP"
           export AETHON_NOGPU=1
           ("$APP" --appimage-extract-and-run --remote-debugging-port=9341 --no-sandbox > /tmp/sentrix-dots.log 2>&1 &)
           npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
-          node tools/release/window-dots.mjs --port 9341 --evidence evidence-dots --label SENTRIX
+          node tools/release/window-dots.mjs --port 9341 --evidence evidence-dots --label SENTRIX || { echo "--- app output"; tail -40 /tmp/sentrix-dots.log || true; exit 1; }
           echo "--- app output"; tail -20 /tmp/sentrix-dots.log || true
       - uses: actions/upload-artifact@v4
         if: always()
