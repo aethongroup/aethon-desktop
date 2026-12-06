@@ -25,8 +25,13 @@ FILES = {
 ok, skipped = [], []
 for name, (magic, minimum) in FILES.items():
     url = SITE.rstrip('/') + '/' + name
+    req = urllib.request.Request(url, headers={
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build'),
+        'Accept': '*/*',
+    })
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read()
     except Exception as exc:
         skipped.append(name + ' (' + str(exc) + ')')
