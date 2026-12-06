@@ -43,10 +43,12 @@ fi
 # The launcher icon, as the phone draws it: the app's own info page shows the
 # icon large on a dark plate, which is the clearest read of what shipped.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.aethon.orion >/dev/null 2>&1 || true
-sleep 6
+sleep 14
 adb shell screencap -p /sdcard/orion-icon.png || true
 adb pull /sdcard/orion-icon.png ev/orion-2-launcher-icon.png || true
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-sleep 3
+sleep 5
+adb shell input swipe 714 700 714 150 400 || true
+sleep 5
 adb shell screencap -p /sdcard/orion-home.png || true
 adb pull /sdcard/orion-home.png ev/orion-3-home.png || true
