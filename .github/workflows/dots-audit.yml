@@ -20,6 +20,10 @@ on:
         description: 'Optional: only look at a page whose URL contains this (a title bar that is its own view)'
         required: false
         default: ''
+      labels:
+        description: 'Accessible names in order, when the app spells them differently (e.g. Close,Minimise,Maximise)'
+        required: false
+        default: 'Close,Minimize,Maximize'
       port:
         description: 'Debugging port'
         required: false
@@ -72,7 +76,7 @@ jobs:
           EXTRA=""
           if [ -n "${{ inputs.target }}" ]; then EXTRA="--target ${{ inputs.target }}"; fi
           echo "target filter: ${EXTRA:-none}"
-          node tools/release/window-dots.mjs --port ${{ inputs.port }} --label "${{ inputs.label }}" --evidence evidence-dots $EXTRA
+          node tools/release/window-dots.mjs --port ${{ inputs.port }} --label "${{ inputs.label }}" --labels "${{ inputs.labels }}" --evidence evidence-dots $EXTRA
           echo "--- app output"; tail -20 /tmp/app.log || true
       - uses: actions/upload-artifact@v4
         if: always()
