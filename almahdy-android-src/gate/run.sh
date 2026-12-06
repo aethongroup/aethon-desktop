@@ -92,6 +92,11 @@ done
 grep -E "backprobe=|history=" /tmp/almahdy-back-log.txt | tail -8 || true
 grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt \
   || fail "the second page never landed in the WebView history"
+# Android's own immersive-mode panel holds focus, so a back press would answer
+# it instead of the app. Clear it first, then test the app's back handling.
+python3 almahdy-android-src/gate/dismiss-overlay.py || true
+sleep 2
+in_front || fail "the app left the front while clearing the system panel"
 adb shell screencap -p /sdcard/almahdy-back-before.png || true
 adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
 adb shell input keyevent KEYCODE_BACK
