@@ -6,6 +6,34 @@ const http = require('http');
 const {spawn} = require('child_process');
 const {pathToFileURL} = require('url');
 if (process.env.AETHON_NOGPU === '1') { app.commandLine.appendSwitch('disable-gpu'); app.commandLine.appendSwitch('disable-gpu-compositing'); app.commandLine.appendSwitch('in-process-gpu'); app.disableHardwareAcceleration(); }
+// ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
+// A machine with no GPU, a VM, a remote-desktop session or a broken driver can stop the compositor
+// from starting, or kill it mid-run. Either way, restart once in software rendering instead of
+// showing an empty frame. The marker file stops it from looping if software rendering fails too.
+let aethonFirstFrame = false;
+function aethonMarkFrame() { aethonFirstFrame = true; }
+function aethonRescue(why) {
+  if (process.argv.includes('--disable-gpu')) return;
+  if (process.env.AETHON_NOGPU === '1') return;
+  let marker = '';
+  try { marker = path.join(app.getPath('userData'), 'gpu-rescue.txt'); } catch (e) {}
+  try {
+    if (marker && fs.existsSync(marker) && Date.now() - fs.statSync(marker).mtimeMs < 15 * 60 * 1000) return;
+    if (marker) { fs.mkdirSync(path.dirname(marker), {recursive: true}); fs.writeFileSync(marker, new Date().toISOString() + ' ' + why + '\n'); }
+  } catch (e) {}
+  try { console.log('gpu-rescue: ' + why + ', restarting with software rendering'); } catch (e) {}
+  try { app.relaunch({args: process.argv.slice(1).concat(['--disable-gpu'])}); } catch (e) { return; }
+  app.exit(0);
+}
+app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') aethonRescue('gpu-process-' + (d.reason || 'gone')); });
+app.whenReady().then(() => {
+  const t = setTimeout(() => { if (!aethonFirstFrame) aethonRescue('no-first-frame'); }, 15000);
+  if (t.unref) t.unref();
+});
+if (process.env.AETHON_TEST_GPU_RESCUE === '1') {
+  app.whenReady().then(() => setTimeout(() => app.emit('child-process-gone', {}, {type: 'GPU', reason: 'crashed'}), 3000));
+}
+
 protocol.registerSchemesAsPrivileged([{scheme: 'app', privileges: {standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true}}]);
 const ROOT = path.join(__dirname, 'app');
 const BACKEND = 'https://aethonforge.pages.dev';
@@ -56,6 +84,7 @@ function createWindow() {
   win.view.webContents.setWindowOpenHandler(({url}) => { openExternal(url); return {action: 'deny'}; });
   win.view.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); openExternal(url); } });
   win.bar.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(BAR_HTML));
+  win.view.webContents.once('did-finish-load', aethonMarkFrame);
   win.view.webContents.loadURL('app://forge/index.html');
   win.on('resize', layout); win.on('maximize', layout); win.on('unmaximize', layout);
   win.on('closed', () => { win = null; });
