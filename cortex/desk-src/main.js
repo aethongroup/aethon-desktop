@@ -115,6 +115,20 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ALLOWED.includes(perm));
   Menu.setApplicationMenu(null);
   createWindow();
+  // In-app updates: check the shared version route, verify the checksum, then hand off. The module
+  // reports and the caller decides; it never applies on its own.
+  const updater = require('./updater.cjs');
+  updater.installUpdater({app, ipcMain, getWindow: () => content});
+  // Test hook, same idea as AETHON_TEST_GPU_RESCUE: run the real check in the real app process and
+  // print what it reports, then exit. AETHON_UPDATE_SELFTEST can name the version to pretend to be.
+  if (process.env.AETHON_UPDATE_SELFTEST) {
+    const fake = process.env.AETHON_UPDATE_SELFTEST === '1' ? null : process.env.AETHON_UPDATE_SELFTEST;
+    const fakeApp = fake ? {getVersion: () => fake} : app;
+    updater.updateCheck(fakeApp).then(v => {
+      console.log('update-selftest ' + JSON.stringify(v));
+      setTimeout(() => app.exit(0), 300);
+    }).catch(e => { console.log('update-selftest error ' + String(e && e.message)); app.exit(1); });
+  }
   app.on('activate', () => { if (BaseWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { app.quit(); });
