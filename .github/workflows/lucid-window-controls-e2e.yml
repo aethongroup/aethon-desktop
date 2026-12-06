@@ -1,0 +1,57 @@
+name: LUCID window controls e2e (Windows, real window)
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Report the session the runner gives us
+        shell: bash
+        run: |
+          query session || true
+          query user || true
+          echo "SESSIONNAME=$SESSIONNAME"
+      - name: Fetch the v63 payload and prove it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download lucid-payload-v63 --repo ${{ github.repository }} --pattern 'lucid-desktop-v63.tar.gz' --dir /tmp/pl --clobber
+          test "$(md5sum /tmp/pl/lucid-desktop-v63.tar.gz | cut -d' ' -f1)" = "7d80582aecd2c68664b71263d5516642" || { echo "FAIL: payload tarball is not the verified one"; exit 1; }
+          rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/pl/lucid-desktop-v63.tar.gz -C /tmp/p
+          mkdir -p work && cp -r /tmp/p/. work/
+          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "35929760a660b3265afb15816cd659ae" || { echo "FAIL: payload index.html is not v63"; exit 1; }
+          test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
+          grep -q 'ab-dot' work/www/lucid-device.js || { echo "FAIL: the payload does not draw the mac-style dots"; exit 1; }
+          grep -q 'ab-dot' work/main.js work/preload.js || true
+          echo "payload verified: web v63, dots present"
+      - name: Install dependencies
+        shell: bash
+        run: cd work && npm install
+      - name: Click each dot on a real window and read the OS state back
+        shell: bash
+        run: |
+          cd work
+          node_modules/.bin/electron qa/window-controls-e2e.js 2>&1 | tee e2e.log
+          code=${PIPESTATUS[0]}
+          echo "e2e exit code: $code"
+          cat qa/window-controls-e2e.json || true
+          test "$code" = "0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-window-controls-e2e
+          path: |
+            work/e2e.log
+            work/qa/window-controls-e2e.json
+          compression-level: 0
