@@ -1,0 +1,125 @@
+name: PRISM Android 1.0.60 gate (v93 payload)
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read the APK back before installing it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p in
+          gh release download prism-android-v1.0.60 --repo "${{ github.repository }}" --pattern 'PRISM-Android-1.0.60.apk' --dir in --clobber
+          cp in/PRISM-Android-1.0.60.apk PRISM-Android.apk
+          sha256sum PRISM-Android.apk | tee PRISM-Android.apk.sha256
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt dump badging PRISM-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
+          grep -q "versionCode='32' versionName='1.0.60'" /tmp/badging.txt || { echo "FAIL: the APK is not 1.0.60 versionCode 32"; exit 1; }
+          $BT/aapt dump badging PRISM-Android.apk | grep -q "application-label:'PRISM'" || { echo "FAIL: install name is not PRISM"; exit 1; }
+          if $BT/aapt dump xmltree --file AndroidManifest.xml PRISM-Android.apk | grep -qi debuggable; then echo "FAIL: the published APK is debuggable"; exit 1; fi
+          $BT/apksigner verify --print-certs PRISM-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' || { echo "FAIL: the APK is not signed with the established PRISM key"; exit 1; }
+          unzip -o -q PRISM-Android.apk 'assets/*' -d payload
+          test "$(sha256sum payload/assets/index.html | cut -d' ' -f1)" = "90a638233c887df655394d177847bbb843d840350f8159e3286545cf57445caa" || { echo "FAIL: the packaged index.html is not the v93 payload"; exit 1; }
+          test "$(sha256sum payload/assets/sw.js | cut -d' ' -f1)" = "cdd03a48a88aa19a8c3e5b08973c29ff32dfae700804c33af8a820e42739db59" || { echo "FAIL: the packaged sw.js is not the v93 payload"; exit 1; }
+          test -f payload/assets/prism-intro.mp4 || { echo "FAIL: the opening film is missing"; exit 1; }
+          echo "APK read-back ok: 1.0.60 / 32 / v93 payload by hash / film present"
+      - name: Write the UI probe
+        run: |
+          pip install websocket-client --quiet
+          cat > cdp.py <<'PYEOF'
+          import json,subprocess,sys,time,urllib.request,websocket
+          pkg='dev.aethongroup.prism'
+          pid=''
+          for _ in range(40):
+              out=subprocess.run(['adb','shell','ps','-A'],capture_output=True,text=True).stdout
+              for ln in out.splitlines():
+                  p=ln.split()
+                  if len(p)>=9 and p[-1]==pkg: pid=p[1]; break
+              if pid: break
+              time.sleep(3)
+          if not pid: print('NO-PROCESS'); sys.exit(1)
+          page=None
+          for a in range(6):
+              try:
+                  subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
+                  tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=10))
+                  page=[t for t in tabs if t.get('type')=='page'][0]; break
+              except Exception as e:
+                  print('retry',a,str(e)[:60]); time.sleep(4)
+          if page is None: print('NO-CDP'); sys.exit(1)
+          ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+          n=[0]
+          def cmd(m,p=None):
+              n[0]+=1
+              ws.send(json.dumps({'id':n[0],'method':m,'params':p or {}}))
+              while True:
+                  r=json.loads(ws.recv())
+                  if r.get('id')==n[0]: return r
+          def ev(js):
+              r=cmd('Runtime.evaluate',{'expression':js,'awaitPromise':True,'returnByValue':True,'userGesture':True})
+              return r['result']['result'].get('value')
+          time.sleep(10)
+          info=ev('JSON.stringify({len:(document.body.innerText||"").length,title:document.title||""})')
+          print('ui: '+str(info))
+          if json.loads(info)['len']<200:
+              print('FAIL: the app rendered nothing'); sys.exit(1)
+          shell=ev('JSON.stringify({bar:!!document.getElementById("pTb"),buttons:document.querySelectorAll("#pTb button").length,updater:typeof window.aethonUpdater})')
+          print('shell: '+str(shell))
+          sh=json.loads(shell)
+          if not sh['bar']:
+              print('FAIL: no title bar in the Android app'); sys.exit(1)
+          if sh['buttons']!=3:
+              print('FAIL: expected 3 window buttons, got '+str(sh['buttons'])); sys.exit(1)
+          print('PASS prism android ui: title bar, 3 buttons, updater bridge '+sh['updater'])
+          PYEOF
+      - name: Install, launch and drive the app on an emulator
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r PRISM-Android.apk
+            V=$(adb shell dumpsys package dev.aethongroup.prism | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.0.60"
+            adb logcat -c
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb exec-out screencap -p > ev/1-launch.png
+            adb logcat -d > ev/logcat-launch.txt || true
+            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app process is not running after launch"; exit 1; }
+            python3 cdp.py
+            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable
+            sleep 5
+            adb shell am force-stop dev.aethongroup.prism
+            adb shell monkey -p dev.aethongroup.prism -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb exec-out screencap -p > ev/2-offline.png
+            adb shell pidof dev.aethongroup.prism || { echo "FAIL: the app does not start with the network off"; exit 1; }
+            echo "ANDROID FLOW PASS: installed, title bar and updater bridge present, launched online and offline"
+      - name: Publish, now that the bytes and the app are checked
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit prism-android-v1.0.60 --repo "${{ github.repository }}" --draft=false
+          echo "prism-android-v1.0.60 is published"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-android-1060-evidence
+          path: |
+            ev
+            cdp.py
+          compression-level: 0

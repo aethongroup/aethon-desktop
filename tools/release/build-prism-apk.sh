@@ -59,7 +59,7 @@ sed -i "s/versionCode [0-9]\+/versionCode $CODE/; s/versionName '[^']*'/versionN
 cd "$WRAP"
 export ANDROID_HOME=$SDK JAVA_HOME=$JAVA
 export PATH="$JAVA/bin:$PATH"
-GRADLE=$(find "$HOME/.gradle/wrapper/dists" -maxdepth 3 -path '*/bin/gradle' -type f 2>/dev/null | head -1)
+GRADLE=$(find "$HOME/.gradle/wrapper/dists" -maxdepth 6 -path '*/bin/gradle' -type f 2>/dev/null | head -1)
 [ -n "$GRADLE" ] || GRADLE=$(command -v gradle || true)
 [ -n "$GRADLE" ] || { echo "FAIL: no gradle launcher found"; exit 1; }
 "$GRADLE" -q --no-daemon assembleRelease
