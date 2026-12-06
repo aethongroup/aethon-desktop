@@ -165,7 +165,11 @@ jobs:
             KEYSTORE_B64="$PRISM_B64"; KEYSTORE_PASSWORD="$PRISM_PW"; KEY_ALIAS="$PRISM_ALIAS"; KEY_PASSWORD="$PRISM_KEYPW"
             KEYSTORE_SOURCE="PRISM_*"
           fi
-          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no))"
+          # build.gradle reads these through System.getenv, so they have to be exported: a shell
+          # variable is invisible to the Gradle daemon and the packaging step then fails with a null
+          # password, which reads like a broken keystore.
+          export KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no)); alias: $KEY_ALIAS"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/prism-release.keystore
             cat >> app/build.gradle <<GRADLE
