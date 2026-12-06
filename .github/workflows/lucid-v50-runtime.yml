@@ -1,4 +1,11 @@
 name: LUCID v50 runtime check (emulator, light and dark)
+concurrency:
+  # GitHub keeps only one pending run per concurrency group, so a shared group would silently
+  # drop a queued release when a second push lands. A per-run group means nothing cancels and
+  # nothing is superseded; a cancelled release must be visible as cancelled, not as a gap.
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 on:
