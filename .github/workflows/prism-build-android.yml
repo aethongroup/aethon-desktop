@@ -143,6 +143,9 @@ jobs:
         shell: bash
         id: build
         env:
+          FORGE_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          FORGE_PW: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          FORGE_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
           LUCID_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
           LUCID_PW: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
           LUCID_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
@@ -158,7 +161,15 @@ jobs:
           # The certificate his phone already trusts is the one LUCID signs with, so the LUCID secrets
           # are the source. A PRISM_* secret, if one exists, is only a fallback - a stale copy under
           # that name is exactly how a build ends up signed with a key the installed app refuses.
-          if [ -n "$LUCID_B64" ]; then
+          # Which keystore: the certificate the shipped APK carries is the deciding fact, not the
+          # product's name. The shared Sentrix key (CN=Sentrix, O=Aethon Group) is what PRISM 1.0.60
+          # and 1.0.61 are signed with and it is in this repo as FORGE_*; LUCID_* is a different,
+          # LUCID-only key (CN=DATUM, OU=LUCID) and signing with it would break the update on his
+          # phone. The gate below proves which key was used rather than trusting this ordering.
+          if [ -n "$FORGE_B64" ]; then
+            KEYSTORE_B64="$FORGE_B64"; KEYSTORE_PASSWORD="$FORGE_PW"; KEY_ALIAS="$FORGE_ALIAS"; KEY_PASSWORD="${FORGE_KEYPW:-$FORGE_PW}"
+            KEYSTORE_SOURCE="FORGE_*"
+          elif [ -n "$LUCID_B64" ]; then
             KEYSTORE_B64="$LUCID_B64"; KEYSTORE_PASSWORD="$LUCID_PW"; KEY_ALIAS="$LUCID_ALIAS"; KEY_PASSWORD="$LUCID_KEYPW"
             KEYSTORE_SOURCE="LUCID_*"
           else
@@ -169,7 +180,7 @@ jobs:
           # variable is invisible to the Gradle daemon and the packaging step then fails with a null
           # password, which reads like a broken keystore.
           export KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
-          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no)); alias: $KEY_ALIAS"
+          echo "keystore source: $KEYSTORE_SOURCE (PRISM_KEYSTORE_BASE64 set: $([ -n "$PRISM_B64" ] && echo yes || echo no))"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/prism-release.keystore
             cat >> app/build.gradle <<GRADLE
