@@ -1,0 +1,61 @@
+name: PRISM mac dmg inspect
+
+# Reads what a published mac dmg actually contains: mounts it, prints the app's own
+# version and the hashes of the payload inside app.asar. Takes the release tag and the
+# asset name as inputs so it can be pointed at any build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: release tag that holds the dmg
+        required: true
+      asset:
+        description: dmg asset name inside that release
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REL_TAG: ${{ inputs.release_tag }}
+      ASSET: ${{ inputs.asset }}
+    steps:
+      - name: Mount the dmg and read the payload inside it
+        run: |
+          set -euo pipefail
+          gh release download "$REL_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir .
+          ls -l
+          hdiutil attach "$ASSET" -nobrowse -readonly -mountpoint mnt
+          APP=$(ls -d mnt/*.app | head -1)
+          echo "app bundle: $APP"
+          echo "--- Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist" || true
+          echo "--- Resources"
+          ls -l "$APP/Contents/Resources" | head -20
+          npx --yes @electron/asar extract "$APP/Contents/Resources/app.asar" ext
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          for name in ['main.js', 'preload.js', 'app/ota.js', 'app/index.html', 'app/sw.js', 'package.json']:
+              p = os.path.join('ext', name)
+              print('%-16s %s' % (name, hashlib.md5(open(p, 'rb').read()).hexdigest() if os.path.isfile(p) else 'MISSING'))
+          pkg = json.load(open('ext/package.json'))
+          print('package.json version:', pkg.get('version'))
+          print('electron devDep:', (pkg.get('devDependencies') or {}).get('electron'))
+          print('electron-builder devDep:', (pkg.get('devDependencies') or {}).get('electron-builder'))
+          html = open('ext/app/index.html', encoding='utf-8', errors='replace').read()
+          m = re.search(r'prism-static-v(\d+)', html)
+          print('sw version in html:', m.group(0) if m else 'not found')
+          pre = open('ext/preload.js', encoding='utf-8', errors='replace').read() if os.path.isfile('ext/preload.js') else ''
+          print('preload builds the title bar:', 'pTb' in pre)
+          print('preload exposes the updater:', 'aethonUpdater' in pre)
+          print('files in asar root:', sorted(os.listdir('ext'))[:20])
+          PY
+          hdiutil detach mnt
