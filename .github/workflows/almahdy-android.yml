@@ -151,6 +151,15 @@ jobs:
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: Install ImageMagick for the icon pixel check
+        shell: bash
+        run: |
+          set -e
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
+          (command -v magick || command -v convert) >/dev/null
+
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
         uses: ./.github/actions/android-emu

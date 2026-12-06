@@ -215,18 +215,33 @@ for n in z.namelist():
         w, h = struct.unpack('>II', b[16:24])
         seen[(n, w, h)] = hashlib.md5(b).hexdigest()
 xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
-if want_xxx not in xxx:
-    raise SystemExit('FAIL: no 192x192 icon in the APK matches the old app artwork %s (found %s)'
-                     % (want_xxx, xxx))
+# AGP re-encodes PNGs, so the bytes differ even when the pixels are the old
+# artwork; the pixel check against the reference file happens below.
+if not xxx:
+    raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
 for d, px in want.items():
     if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
         raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
 if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
     raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
-print('icon: 192x192 in the APK is the old artwork %s, all five densities present, no adaptive layer' % want_xxx)
+print('icon: five densities present, no adaptive layer')
 for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
+
+# Pixel identity with the old app's own artwork, not just the same size.
+IMG=$(command -v magick || command -v convert || true)
+if [ -n "$IMG" ]; then
+  unzip -o -q "$APK" 'res/mipmap-xxxhdpi*/ic_launcher.png' -d /tmp/iconcheck
+  NEWICON=$(ls /tmp/iconcheck/res/mipmap-xxxhdpi*/ic_launcher.png | head -1)
+  "$IMG" "$NEWICON" /tmp/new-192.png
+  AE=$("$IMG" compare -metric AE /tmp/new-192.png gate/old-ic-launcher-192.png null: 2>&1 || true)
+  echo "icon pixels differing from the old app's artwork: $AE"
+  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
+  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
+else
+  echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
+fi
 
 # The launcher icon, as the phone draws it, plus the home screen.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
