@@ -206,7 +206,14 @@ done
 # store's first page, so pressing the system back button must walk it back and
 # leave the app in front, not close it.
 echo "--- back button proof"
-for i in $(seq 1 25); do
+# Clear the log and re-arm the history entry in the instance that is actually
+# running. The first push happens at launch, and a restart in between (the
+# first-run permission step can restart the app) leaves it with no history, so
+# the press leaves the app and the test fails on a correct app. A cleared log
+# also means the proof cannot be satisfied by a line from an earlier instance.
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+for i in $(seq 1 15); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
   grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt && break
   sleep 2

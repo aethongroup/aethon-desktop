@@ -735,6 +735,22 @@ public class MainActivity extends Activity {
      * one more history entry, the gate presses the system back button, and the
      * log shows the app walking that entry back instead of closing.
      */
+    /**
+     * The gate can ask for the back-button proof again in the instance that is
+     * already running. Without this, a restart between the first push and the
+     * press leaves the app with no history to walk, and the press leaves the
+     * app - which reads as a failed back button when nothing is wrong with it.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("almahdy_back_probe", false) && web != null) {
+            backProbePushed = false;
+            runBackProbe(web.getUrl());
+        }
+    }
+
     private void runBackProbe(String url) {
         Intent intent = getIntent();
         if (intent == null || !intent.getBooleanExtra("almahdy_back_probe", false)) {
