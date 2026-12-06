@@ -14,7 +14,8 @@ VER=${2:?version name, e.g. 1.0.58}
 SDK=${ANDROID_HOME:-/home/sandbox/sdk}
 JAVA=${JAVA_HOME:-/home/sandbox/jdk}
 BT=$SDK/build-tools/34.0.0
-WRAP=${WRAP:-/tmp/prwrap/pr150}
+# The wrapper lives in the repo, not in /tmp: a sandbox restart already took one copy away.
+WRAP=${WRAP:-$(cd "$(dirname "$0")/../.." && pwd)/prism-android-src}
 PREV_APK_URL=${PREV_APK_URL:-https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.52/PRISM-Android-1.0.52.apk}
 W=$(mktemp -d)
 

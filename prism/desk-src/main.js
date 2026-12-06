@@ -82,6 +82,30 @@ async function askOsAccess(){
   if (process.platform !== 'darwin' || !systemPreferences.askForMediaAccess) return;
   try { await systemPreferences.askForMediaAccess('microphone'); await systemPreferences.askForMediaAccess('camera'); } catch (e) {}
 }
+/* Sign-in comes back through this app's own scheme. The account backend refuses a file:// return,
+   which is what an Electron page is, so the app registers aethonprism:// and catches the code here.
+   The page is told the return URL (window.AethonReturn) and exchanges the code itself. */
+const AETHON_SCHEME = 'aethonprism';
+const AETHON_RETURN = AETHON_SCHEME + '://auth';
+function aethonHandleReturn(url) {
+  try {
+    if (!url || url.indexOf(AETHON_SCHEME + '://') !== 0) return false;
+    const code = new URL(url).searchParams.get('code');
+    if (!code) return false;
+    const w = mainWin;
+    if (!w || w.isDestroyed()) return false;
+    w.webContents.executeJavaScript(
+      "(function(){try{if(window.AethonAuth&&AethonAuth.finish){AethonAuth.finish(" + JSON.stringify(code) + ");return true;}}catch(e){}return false;})()"
+    ).catch(() => {});
+    if (w.isMinimized()) w.restore();
+    w.focus();
+    return true;
+  } catch (e) { return false; }
+}
+function aethonSchemeFromArgv(argv) {
+  try { return (argv || []).find((a) => typeof a === 'string' && a.indexOf(AETHON_SCHEME + '://') === 0) || ''; } catch (e) { return ''; }
+}
+
 function createWindow(){
   const opts = {
     width: 1280, height: 800,
@@ -104,6 +128,7 @@ function createWindow(){
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   // In-app update card: injected from app/ota.js so the shipped index.html stays byte-identical to the web build.
   win.webContents.once('did-finish-load', () => {
+    try { win.webContents.executeJavaScript('window.AethonReturn=' + JSON.stringify(AETHON_RETURN)).catch(() => {}); } catch (e) {}
     try {
       const otaPath = path.join(__dirname, 'app', 'ota.js');
       if (fs.existsSync(otaPath)) win.webContents.executeJavaScript(fs.readFileSync(otaPath, 'utf8')).catch(() => {});
@@ -286,9 +311,30 @@ ipcMain.handle('update:apply', async () => {
   }
 });
 
+/* One instance owns the app, so a second launch that carries the sign-in URL hands it to the
+   running window instead of opening a blank one. */
+try {
+  if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient(AETHON_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+  else app.setAsDefaultProtocolClient(AETHON_SCHEME);
+} catch (e) {}
+const aethonGotLock = app.requestSingleInstanceLock();
+if (!aethonGotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (ev, argv) => {
+    const u = aethonSchemeFromArgv(argv);
+    if (u && aethonHandleReturn(u)) return;
+    if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); }
+  });
+  app.on('open-url', (ev, url) => { try { ev.preventDefault(); } catch (e) {} aethonHandleReturn(url); });
+}
+
 app.whenReady().then(async () => {
   setupPermissions();
   createWindow();
+  // Cold start from a sign-in link: the URL arrives as an argument, before any window existed.
+  const cold = aethonSchemeFromArgv(process.argv);
+  if (cold) { const w = mainWin; if (w) w.webContents.once('did-finish-load', () => aethonHandleReturn(cold)); }
   app.on('activate', ()=>{ if(BrowserWindow.getAllWindows().length===0) createWindow(); });
 });
 app.on('window-all-closed', ()=>{ if(process.platform!=='darwin') app.quit(); });

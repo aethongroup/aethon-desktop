@@ -48,7 +48,11 @@
     signIn: function () {
       if (nat && nat.open) { nat.open(BASE + '/?return=' + encodeURIComponent(nat.scheme() + '://auth')); return Promise.resolve(); }
       if (desk && desk.beginAuth) return desk.beginAuth().then(function (c) { return c ? A.finish(c) : null; });
-      location.assign(BASE + '/?return=' + encodeURIComponent(location.origin + location.pathname));
+      /* The web returns to its own https origin. An installed app cannot: its page is a file:// URL
+         and the account backend refuses those. The shell sets window.AethonReturn to a scheme it can
+         catch (aethonprism://auth), which the backend accepts. */
+      var ret = window.AethonReturn || (location.origin + location.pathname);
+      location.assign(BASE + '/?return=' + encodeURIComponent(ret));
       return Promise.resolve();
     },
     finish: function (code) {
