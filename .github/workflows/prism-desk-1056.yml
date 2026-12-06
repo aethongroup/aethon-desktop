@@ -68,8 +68,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          echo "artifacts in this job:"; ls -lR lin | head -20
           gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
           test -s /tmp/pl/manifest.json || { echo "FAIL: no pack manifest to verify against"; exit 1; }
+          echo "manifest: $(wc -c < /tmp/pl/manifest.json) bytes"
           rm -rf /tmp/pkv && mkdir -p /tmp/pkv
           npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/pkv >/dev/null
           node tools/packs/packs.mjs --manifest /tmp/pl/manifest.json --dir /tmp/pkv/app/i18n
