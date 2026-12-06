@@ -31,7 +31,7 @@ jobs:
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.8)
           # Take the gated v64 re-cut from its own release and prove the bytes before packaging.
-          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
           test "$(md5 -q /tmp/payload.tar.gz)" = "95291466709541e468d81d0c5f31f714" || { echo "FAIL: the payload tarball is not the gated re-cut"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell comes from the payload, not the gate branch: the isPackaged gate on the updater

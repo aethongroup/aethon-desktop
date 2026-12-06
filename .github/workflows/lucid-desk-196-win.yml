@@ -44,7 +44,7 @@ jobs:
           (cd work && npm install)
           (cd work && npm pkg set version=1.9.8)
           # Take the verified v64 payload from its own release and prove the bytes before packaging.
-          curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
           test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "95291466709541e468d81d0c5f31f714" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
           test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "cf9b94bdb25940b924f52d17266fb5b3640935edb8a572ab13453c2b23b37a90" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
@@ -64,7 +64,7 @@ jobs:
           # The three trees must be the same bytes. LUCID's app trees were synced by copying only the
           # files that changed and drifted: the v64 cut regressed 97 files to pre-rename copies while the
           # web tree was current. A name-level comparison would not have said so; this one does.
-          curl -fsSL -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-web-v64.tar.gz
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-web-v64.tar.gz
           rm -rf /tmp/wp && mkdir -p /tmp/wp && tar xzf /tmp/webpayload.tar.gz -C /tmp/wp
           node tools/release/tree-parity.mjs --web /tmp/wp --app work/www --allow native.js || { echo "FAIL: the packaged web is not the served web, byte for byte"; exit 1; }
           echo 65 > work/expected-web.txt
