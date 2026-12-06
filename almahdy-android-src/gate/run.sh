@@ -328,7 +328,7 @@ echo "camera app on this emulator: ${CAM:-none}"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 14
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
@@ -395,11 +395,25 @@ else
     if [ "$i" -gt 1 ] && cmp -s "ev/almahdy-13-poll-$((i-1)).png" "ev/almahdy-13-poll-$i.png"; then
       echo "poll +$((i*10))s: frame unchanged from +$(((i-1)*10))s"
     fi
-    adb shell uiautomator dump /sdcard/review.xml >/dev/null 2>&1 || true
+    # Delete the dump before taking it: a dump that fails leaves the last one
+    # on the card, and reading it back prints the same text for ever. That is
+    # a check that can never fail, and it would make "still analysing" a
+    # conclusion the run cannot actually reach.
+    adb shell rm -f /sdcard/review.xml >/dev/null 2>&1 || true
+    DUMP=$(adb shell uiautomator dump /sdcard/review.xml 2>&1 | tr -d '\r' | tail -1 || true)
     adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
-    TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml 2>/dev/null | sort -u | tr '\n' ' ' || true)
-    ALL_TEXT="$ALL_TEXT $TXT"
-    echo "poll +$((i*10))s: $TXT"
+    if grep -q 'hierarchy' /tmp/review.xml 2>/dev/null; then
+      TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | tr '\n' ' ' || true)
+      ALL_TEXT="$ALL_TEXT $TXT"
+      echo "poll +$((i*10))s: $TXT"
+    else
+      echo "poll +$((i*10))s: DUMP FAILED (${DUMP:-no output})"
+    fi
+    # The app-side liveness probe: a Java timer asks the page a question every
+    # 5 s and says so when the page never answers. A page waiting on the
+    # network and a page whose main thread has stopped look identical on
+    # screen; this is what tells them apart.
+    adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'live=[0-9]* t=[0-9]*s.*' | tail -2 || true
   done
   echo "--- page text after the photo came back"
   grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true

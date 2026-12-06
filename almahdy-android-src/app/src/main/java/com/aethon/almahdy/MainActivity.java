@@ -607,6 +607,56 @@ public class MainActivity extends Activity {
                 }
             }, 4000);
         }
+        final boolean live = intent.getBooleanExtra("almahdy_live_probe", false);
+        if (live) {
+            // Liveness, asked from the app side instead of from the page: a
+            // Java timer puts a question to the page every 5 s, and the
+            // watchdog thread logs it when the question is never answered.
+            // A page whose own timers have stopped and a page whose main
+            // thread is stuck look the same on screen; this tells them apart.
+            final android.os.Handler lh = new android.os.Handler(android.os.Looper.getMainLooper());
+            final long liveStart = SystemClock.uptimeMillis();
+            lh.postDelayed(new Runnable() {
+                int n = 0;
+                @Override
+                public void run() {
+                    n++;
+                    if (n > 120) {
+                        return;
+                    }
+                    final int k = n;
+                    final long at = (SystemClock.uptimeMillis() - liveStart) / 1000;
+                    final boolean[] answered = {false};
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                Thread.sleep(4000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            if (!answered[0]) {
+                                Log.i(TAG, "live=" + k + " t=" + at + "s NO ANSWER in 4s"
+                                        + " (the page's main thread is not taking questions)");
+                            }
+                        }
+                    }).start();
+                    web.evaluateJavascript(
+                            "(function(){try{"
+                          + "var g=document.getElementById('pgx'),m=document.getElementById('md');"
+                          + "return 'vis='+document.visibilityState+' ready='+document.readyState"
+                          + "+' pgx='+(g?('['+g.textContent+']'):'no-sheet')"
+                          + "+' md='+(m?('['+(m.textContent||'').slice(0,70)+']'):'none')"
+                          + "+' now='+Math.round(performance.now());"
+                          + "}catch(e){return 'err '+e}})()",
+                            v -> {
+                                answered[0] = true;
+                                Log.i(TAG, "live=" + k + " t=" + at + "s " + v);
+                            });
+                    lh.postDelayed(this, 5000);
+                }
+            }, 2000);
+        }
         if (ime) {
             web.postDelayed(new Runnable() {
                 @Override
