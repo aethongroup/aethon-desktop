@@ -116,6 +116,19 @@ function verdict(s) {
   return 'unknown';
 }
 
+function resizeWin(st, w, h) {
+  if (process.platform !== 'win32') return 'skipped';
+  const ps = [
+    "$p = Get-Process EON -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+    "if (-not $p) { 'nowindow'; exit }",
+    "Add-Type -Name S -Namespace G -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);'",
+    "[G.S]::SetWindowPos($p.MainWindowHandle, [IntPtr]::Zero, 60, 40, " + w + ", " + h + ", 0x0040) | Out-Null",
+    "'resized'"
+  ].join('; ');
+  try { return execFileSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 20000 }).trim().split(/\r?\n/).pop(); }
+  catch (e) { return 'probe-failed'; }
+}
+
 async function click(cdp, x, y) {
   const base = { x, y, button: 'left', clickCount: 1, buttons: 1 };
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 0 });
@@ -174,6 +187,13 @@ async function dotsMode() {
     console.log('STATE before ' + JSON.stringify(before));
     ok(verdict(before) === 'normal', `the window starts normal (${verdict(before)}, dom ${JSON.stringify(before.dom)})`);
     const g = d[2];
+    // A window that already fills a small runner screen cannot show a maximise: give it a normal
+    // user-sized window first, so the green dot has something to maximise.
+    const rs = resizeWin(a, 800, 600);
+    console.log('RESIZE ' + rs);
+    await sleep(1200);
+    const sized = await stateOf(a);
+    console.log('STATE after resize ' + JSON.stringify(sized));
     await click(a.cdp, g.x + g.w / 2, g.y + g.h / 2); await sleep(1800);
     const max = await stateOf(a);
     console.log('STATE after green ' + JSON.stringify(max));
