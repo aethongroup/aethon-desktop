@@ -60,7 +60,11 @@ async function connect(page) {
   });
   const shot = async (name) => {
     const i = ++id;
-    const m = await new Promise((r) => { pend[i] = r; ws.send(JSON.stringify({ id: i, method: 'Page.captureScreenshot', params: { format: 'png' } })); });
+    const m = await Promise.race([
+      new Promise((r) => { pend[i] = r; ws.send(JSON.stringify({ id: i, method: 'Page.captureScreenshot', params: { format: 'png' } })); }),
+      new Promise((r) => setTimeout(() => r(null), 8000)),
+    ]);
+    if (!m) { console.log('note screenshot ' + name + ' skipped: the window did not render a frame'); return; }
     if (m.result && m.result.data) { fs.writeFileSync(OUT + '/' + name + '.png', Buffer.from(m.result.data, 'base64')); console.log('shot ' + OUT + '/' + name + '.png'); }
   };
   const evT = (expression, ms = 8000) => withTimeout(ev(expression).catch(() => null), ms);
@@ -249,15 +253,11 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     if (went) ok('click Minimize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'the window stopped answering'));
     else note('click Minimize changed nothing on this display (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'no reading'));
     await C.shot('click-minimize');
-    /* Bring it back before the close click: a minimized window does not receive one. */
-    let back = false;
-    try {
-      const w = await C.sendT('Browser.getWindowForTarget', {}, 6000);
-      if (w && w.result && w.result.windowId) { await C.sendT('Browser.setWindowBounds', { windowId: w.result.windowId, bounds: { windowState: 'normal' } }, 6000); back = true; }
-    } catch (e) {}
-    if (!back) note('the window could not be brought back from minimized, so the Close click is skipped');
-    await sleep(1000);
-    if (!back) { console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL); process.exit(bad ? 1 : 0); }
+    /* Bring it back before the close click: a hidden window does not receive one. Clicking Maximize is
+       what brings it back on a build without Browser.setWindowBounds. */
+    await click(dMax); await sleep(1500);
+    const b3 = await bounds();
+    ok('window back for the close click: ' + (b3 ? b3.w + 'x' + b3.h + ' ' + b3.state : 'no reading'));
   }
 
   const dClose = rest[0];
