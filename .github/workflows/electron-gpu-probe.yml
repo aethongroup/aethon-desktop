@@ -70,7 +70,7 @@ jobs:
               node node_modules/electron/install.js 2>&1 | ForEach-Object { Write-Host $_ }
             }
             if (-not (Test-Path "node_modules\electron\dist\electron.exe")) {
-              Write-Host "STILL NO BINARY for $ver: skipping this line"
+              Write-Host "STILL NO BINARY for ${ver}: skipping this line"
               Get-ChildItem node_modules\electron | Select-Object Name | ForEach-Object { Write-Host $_.Name }
               Pop-Location
               continue
