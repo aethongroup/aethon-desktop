@@ -448,8 +448,10 @@ jobs:
             npx --yes @electron/asar extract "$RES/app.asar" /tmp/pkv >/dev/null
             PACKDIR=/tmp/pkv/app/i18n
           else
-            test -d "$RES/app/i18n" || { echo "FAIL: neither an app.asar nor an unpacked app/i18n exists under $RES"; ls -la "$RES" || true; exit 1; }
-            PACKDIR="$RES/app/i18n"
+            # electron-builder copies build.files into resources/app, so app/**/* lands at
+            # resources/app/app/**. Find the pack directory instead of guessing its depth.
+            PACKDIR=$(find "$RES" -type d -name i18n | head -1)
+            test -n "$PACKDIR" || { echo "FAIL: no i18n directory anywhere under $RES"; find "$RES" -maxdepth 3 -type d | head -20; exit 1; }
           fi
           echo "packaged packs read from: $PACKDIR"
           node tools/packs/packs.mjs --manifest /tmp/pk/manifest.json --dir "$PACKDIR"
