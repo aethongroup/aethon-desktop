@@ -524,7 +524,7 @@ jobs:
             ok('language-whitelist',wl); if(wl<90)fail('language whitelist too small: '+wl);
             const ui=JSON.parse(await C.ev('JSON.stringify({topbar:!!document.getElementById("topbar"),body:document.body.innerText.slice(0,80)})'));
             ok('editor-ui',ui); if(!ui.topbar)fail('editor topbar missing');
-            const dots = JSON.parse(await C.ev('JSON.stringify([["pbc","rgb(255, 95, 87)"],["pbm","rgb(254, 188, 46)"],["pbx","rgb(40, 200, 64)"]].map(function(a){var e=document.getElementById(a[0])||document.querySelector('.'+a[0]);if(!e)return {id:a[0],missing:true};var r=e.getBoundingClientRect();return {id:a[0],w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),left:Math.round(r.left),bg:getComputedStyle(e).backgroundColor,want:a[1],kids:e.children.length,text:(e.textContent||'').trim()};}))'));
+            const dots = JSON.parse(await C.ev('JSON.stringify([["pbc","rgb(255, 95, 87)"],["pbm","rgb(254, 188, 46)"],["pbx","rgb(40, 200, 64)"]].map(function(a){var e=document.getElementById(a[0])||document.querySelector("."+a[0]);if(!e)return {id:a[0],missing:true};var r=e.getBoundingClientRect();return {id:a[0],w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),left:Math.round(r.left),bg:getComputedStyle(e).backgroundColor,want:a[1],kids:e.children.length,text:(e.textContent||"").trim()};}))'));
             ok('win-dots',dots);
             if(dots.some(d=>d.missing))fail('window control buttons missing: '+JSON.stringify(dots));
             if(dots.some(d=>d.kids!==0||d.text))fail('a window control dot carries a glyph inside it: '+JSON.stringify(dots));
@@ -533,7 +533,7 @@ jobs:
             if(dots[0].left>40)fail('window control dots are not at the left: '+JSON.stringify(dots[0]));
             if(!(dots[0].left<dots[1].left&&dots[1].left<dots[2].left))fail('window control dots are not in order close, minimize, maximize: '+JSON.stringify(dots));
             if(dots.some(d=>d.bg!==d.want))fail('window control dot colours wrong (close red, minimize yellow, maximize green): '+JSON.stringify(dots));
-            const rad = JSON.parse(await C.ev('JSON.stringify(["pbc","pbm","pbx"].map(function(i){var e=document.getElementById(i)||document.querySelector('.'+i);return e?getComputedStyle(e).borderRadius:"none";}))'));
+            const rad = JSON.parse(await C.ev('JSON.stringify(["pbc","pbm","pbx"].map(function(i){var e=document.getElementById(i)||document.querySelector("."+i);return e?getComputedStyle(e).borderRadius:"none";}))'));
             ok('win-dots-radius',rad); if(rad.some(r=>r!=='6px'&&r!=='50%'))fail('window control dots are not circles: '+JSON.stringify(rad));
             await C.shot('05-titlebar');
             const otaLoaded = JSON.parse(await C.ev('JSON.stringify({card:!!window.__aethonOtaLoaded,api:typeof window.aethonUpdater})'));
