@@ -63,7 +63,7 @@ jobs:
           rm -rf /tmp/pl && mkdir -p /tmp/pl && tar xzf /tmp/payload.tar.gz -C /tmp/pl
           WEB=$(dirname "$(find /tmp/pl -path '*/index.html' -not -path '*/node_modules/*' | head -1)")
           test -f "$WEB/sw.js" || { echo "FAIL: payload has no sw.js"; exit 1; }
-          for f in index.html app.js styles.css aethon-auth.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
+          for f in index.html sw.js aethon-auth.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
           BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' "$WEB/sw.js" | cut -d'"' -f2)
           test -n "$BUILD" || { echo "FAIL: payload sw.js carries no cache version"; exit 1; }
           grep -q "API = 'https://datumhq.pages.dev'" "$WEB/aethon-auth.js" || { echo "FAIL: payload auth client does not call the API host"; exit 1; }

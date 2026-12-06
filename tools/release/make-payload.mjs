@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build every LUCID payload from one web build, in one run, with one manifest.
+// Build a product's payloads from one web build, in one run, with one manifest.
 //
 // The reason this exists: web, desktop and android payloads used to be assembled by hand, one
 // after another. That is how an android payload kept v73's web while the web payload moved to
@@ -7,24 +7,33 @@
 // single web tree is the only source of web bytes, the build id is read out of that tree instead of
 // being typed in, and the android tree is compared against it before anything is written.
 //
-// Usage:
-//   node tools/release/make-payload.mjs \
-//     --web stage/v73d --desktop apps/d --android lucid-android-src \
-//     --version 1.9.12 --tag lucid-payload-v73e --out dist/payload
+// It is one script for every product. What differs between products - the web files a complete
+// build must carry, how that build names itself, which desktop shell wraps it, how the android
+// tree is shaped, what the published files are called - lives in products.json beside this file.
+// A second product is a new entry there, not a second copy of this script: copies drift, and the
+// drift is exactly what these checks exist to catch.
 //
-// Output: lucid-<build>-web.zip, lucid-<build>-web.tar.gz, lucid-desktop-<build>.tar.gz,
-//         lucid-android-<build>.tar.gz, lucid-payload-manifest.json
+// Usage:
+//   node tools/release/make-payload.mjs --product lucid \
+//     --web stage/v73d --version 1.9.12 --tag lucid-payload-v73e --out dist/payload
+//
+//   node tools/release/make-payload.mjs --product prism \
+//     --web prism/desk-src/app --version 1.0.62 --tag prism-payload-v95 --out dist/payload
+//
+// --desktop and --android override the product's directories for a one-off run.
+// Output: <product>-<build>-web.zip, <product>-<build>-web.tar.gz, <product>-desktop-<build>.tar.gz,
+//         and for a tree-shaped android product <product>-android-<build>.tar.gz,
+//         plus the product's manifest file.
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
-for (const need of ['web', 'desktop', 'android', 'version', 'tag', 'out']) {
-  if (!args[need]) { console.error(`FAIL: --${need} is required`); process.exit(1); }
-}
 
 const fail = (m) => { console.error(`FAIL: ${m}`); process.exit(1); };
 const sha = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
@@ -39,30 +48,40 @@ const walk = (dir, base = dir) => {
 };
 const copyTree = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const rel of walk(from)) { fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true }); fs.copyFileSync(path.join(from, rel), path.join(to, rel)); } };
 
-const WEB = path.resolve(args.web), DESK = path.resolve(args.desktop), AND = path.resolve(args.android);
+const PRODUCTS = JSON.parse(fs.readFileSync(path.join(HERE, 'products.json'), 'utf8'));
+// lucid is the default because it is the only product that was calling this before it took a name.
+const P = args.product || 'lucid';
+const CFG = PRODUCTS[P];
+if (!CFG) fail(`no product named ${P} in products.json (have: ${Object.keys(PRODUCTS).filter((k) => !k.startsWith('_')).join(', ')})`);
+for (const need of ['web', 'version', 'tag', 'out']) if (!args[need]) fail(`--${need} is required`);
+
+const WEB = path.resolve(args.web);
+const DESK = path.resolve(args.desktop || CFG.desktop.dir);
+const AND = path.resolve(args.android || CFG.android.dir);
 const OUT = path.resolve(args.out);
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 // 1. The web build must be a complete build, and it names itself. The build id is read here, never
 //    passed in, so a payload label cannot disagree with the bytes inside it.
-for (const must of ['index.html', 'sw.js', 'app.js', 'styles.css', 'aethon-auth.js', 'aethon-splash.js', '_worker.js']) {
+for (const must of CFG.web.required) {
   if (!fs.existsSync(path.join(WEB, must))) fail(`the web build has no ${must}`);
 }
-const sw = fs.readFileSync(path.join(WEB, 'sw.js'), 'utf8');
-const m = sw.match(/const C = "([^"]+)"/);
-if (!m) fail('the web build sw.js carries no cache version');
+const sw = fs.readFileSync(path.join(WEB, CFG.web.build.file), 'utf8');
+const m = sw.match(new RegExp(CFG.web.build.regex));
+if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web.build.regex})`);
 const BUILD = m[1];
 
 const webFiles = walk(WEB);
-if (webFiles.length < 50) fail(`the web build has only ${webFiles.length} files, which is not a full build`);
+if (webFiles.length < CFG.web.min_files) fail(`the web build has only ${webFiles.length} files, not the ${CFG.web.min_files} a full build has`);
 
-// 2. Desktop: the shell plus the same web bytes. The shell must carry its packaging gate.
-for (const must of ['main.js', 'preload.js', 'package.json']) {
+// 2. Desktop: the shell plus the same web bytes. The shell must carry the gates this product needs.
+for (const must of CFG.desktop.files) {
   if (!fs.existsSync(path.join(DESK, must))) fail(`the desktop tree has no ${must}`);
 }
-if (!fs.readFileSync(path.join(DESK, 'main.js'), 'utf8').includes('app.isPackaged')) {
-  fail('the desktop main.js carries no app.isPackaged gate');
+for (const [file, needles] of Object.entries(CFG.desktop.must_contain || {})) {
+  const body = fs.readFileSync(path.join(DESK, file), 'utf8');
+  for (const needle of needles) if (!body.includes(needle)) fail(`the desktop ${file} does not contain ${needle}`);
 }
 const deskPkg = JSON.parse(fs.readFileSync(path.join(DESK, 'package.json'), 'utf8'));
 if (deskPkg.version !== args.version) fail(`the desktop package.json says ${deskPkg.version}, not ${args.version}`);
@@ -71,76 +90,96 @@ const visible = String(deskPkg.author || '').replace(/<[^>]*>/g, '').trim();
 if (/aethon/i.test(String(deskPkg.description || ''))) fail(`the desktop package.json description still says AETHON: ${deskPkg.description}`);
 if (/aethon/i.test(visible)) fail(`the desktop package.json author name still says AETHON: ${visible}`);
 
-// 3. Android: the native project plus the same web bytes, with only native.js allowed to differ.
-if (!fs.existsSync(path.join(AND, 'android', 'app', 'build.gradle'))) fail('the android tree has no native project');
-if (!fs.existsSync(path.join(AND, 'www', 'native.js'))) fail('the android tree has no native.js');
+// 3. Android. Two shapes are in use: a Capacitor tree (native project plus a hand-kept www mirror
+//    plus native.js) and a plain Gradle wrapper whose assets are the web build. The shape is data.
+let stageAnd = null;
+if (CFG.android.layout === 'tree') {
+  for (const must of CFG.android.required) {
+    if (!fs.existsSync(path.join(AND, must))) fail(`the android tree has no ${must}`);
+  }
+} else {
+  for (const must of CFG.android.required) {
+    if (!fs.existsSync(path.join(AND, must))) fail(`the android tree has no ${must}`);
+  }
+}
 
-// Desktop and Android both have a package.json at their tar root, and they are different files
-// (lucid-desktop and lucid-app). They get their own staging trees so one cannot overwrite the other.
+// Desktop and Android both carry a package.json at their tar root, and they are different files,
+// so they get their own staging trees so one cannot overwrite the other.
 const stageDesk = path.join(OUT, '.desk');
-const stageAnd = path.join(OUT, '.and');
-copyTree(WEB, path.join(stageDesk, 'www'));
-for (const must of ['main.js', 'preload.js', 'package.json']) fs.copyFileSync(path.join(DESK, must), path.join(stageDesk, must));
+copyTree(WEB, path.join(stageDesk, CFG.desktop.web_dir));
+for (const must of CFG.desktop.files) fs.copyFileSync(path.join(DESK, must), path.join(stageDesk, must));
 
-copyTree(WEB, path.join(stageAnd, 'www'));
-// The one file the app carries that the web does not: the native bridge the app injects.
-fs.copyFileSync(path.join(AND, 'www', 'native.js'), path.join(stageAnd, 'www', 'native.js'));
-copyTree(path.join(AND, 'android'), path.join(stageAnd, 'android'));
-fs.copyFileSync(path.join(AND, 'package.json'), path.join(stageAnd, 'package.json'));
+if (CFG.android.layout === 'tree') {
+  stageAnd = path.join(OUT, '.and');
+  copyTree(WEB, path.join(stageAnd, CFG.android.web_dir));
+  // The files the app carries that the web does not: the native bridge the app injects.
+  for (const ex of CFG.android.extra || []) {
+    fs.mkdirSync(path.dirname(path.join(stageAnd, ex.to)), { recursive: true });
+    fs.copyFileSync(path.join(AND, ex.from), path.join(stageAnd, ex.to));
+  }
+  copyTree(path.join(AND, 'android'), path.join(stageAnd, 'android'));
+  fs.copyFileSync(path.join(AND, 'package.json'), path.join(stageAnd, 'package.json'));
 
-// The android tree's own www is a hand-kept mirror of the web build. It is NOT what ships:
-// the payload's www is written from the web build, with native.js on top. So the one thing
-// worth checking is that the mirror has not drifted from the web it claims to mirror.
-// Compare the tree in the repo against the web build. The old check compared the staging
-// tree against the web build, which is the web build compared with the copy just made from
-// it: it could never fail, and it reported success while that tree carried an auth client
-// two host changes out of date.
-const andWww = path.join(AND, 'www');
-const appOnly = new Set(['native.js']);
-const andWebFiles = walk(andWww);
-const strays = andWebFiles.filter((rel) => !appOnly.has(rel) && !webFiles.includes(rel));
-if (strays.length) {
-  const list = strays.slice(0, 5).join(', ') + (strays.length > 5 ? ` (+${strays.length - 5} more)` : '');
-  fail(`lucid-android-src/www carries files that are neither the web build's nor native.js: ${list}`);
-}
-const drifted = andWebFiles.filter((rel) => !appOnly.has(rel) && sha(path.join(andWww, rel)) !== sha(path.join(WEB, rel)));
-if (drifted.length) {
-  const list = drifted.slice(0, 5).join(', ') + (drifted.length > 5 ? ` (+${drifted.length - 5} more)` : '');
-  fail(`lucid-android-src/www has drifted from the web build at ${list}; mirror the web build or keep only native.js`);
-}
-// The staged tree is the web build plus native.js, by construction; assert it once, so a change
-// to how it is assembled cannot pass silently.
-const stagedExtra = walk(path.join(stageAnd, 'www')).filter((rel) => !webFiles.includes(rel));
-if (stagedExtra.length !== 1 || stagedExtra[0] !== 'native.js') {
-  fail(`the staged android web carries more than native.js: ${stagedExtra.join(', ')}`);
+  // The android tree's own web directory is a hand-kept mirror of the web build. It is NOT what
+  // ships: the payload's copy is written from the web build, with the extras on top. So the one
+  // thing worth checking is that the mirror has not drifted from the web it claims to mirror.
+  // Compare the tree in the repo against the web build. The old check compared the staging tree
+  // against the web build, which is the web build compared with the copy just made from it: it
+  // could never fail, and it reported success while that tree carried an auth client two host
+  // changes out of date.
+  const allow = new Set((CFG.android.mirror && CFG.android.mirror.allow) || []);
+  const mirrorDir = path.join(AND, (CFG.android.mirror && CFG.android.mirror.dir) || CFG.android.web_dir);
+  const mirrorFiles = walk(mirrorDir);
+  const strays = mirrorFiles.filter((rel) => !allow.has(rel) && !webFiles.includes(rel));
+  if (strays.length) {
+    const list = strays.slice(0, 5).join(', ') + (strays.length > 5 ? ` (+${strays.length - 5} more)` : '');
+    fail(`${P} android mirror carries files that are neither the web build's nor allowed extras: ${list}`);
+  }
+  const drifted = mirrorFiles.filter((rel) => !allow.has(rel) && sha(path.join(mirrorDir, rel)) !== sha(path.join(WEB, rel)));
+  if (drifted.length) {
+    const list = drifted.slice(0, 5).join(', ') + (drifted.length > 5 ? ` (+${drifted.length - 5} more)` : '');
+    fail(`${P} android mirror has drifted from the web build at ${list}; mirror the web build or keep only the extras`);
+  }
+  // The staged tree is the web build plus the extras, by construction; assert it once, so a change
+  // to how it is assembled cannot pass silently.
+  const stagedWeb = path.join(stageAnd, CFG.android.web_dir);
+  const stagedExtra = walk(stagedWeb).filter((rel) => !webFiles.includes(rel));
+  const expected = (CFG.android.extra || []).map((e) => path.relative(CFG.android.web_dir, e.to));
+  if (stagedExtra.length !== expected.length || stagedExtra.some((rel) => !expected.includes(rel))) {
+    fail(`the staged android web carries more than the extras: ${stagedExtra.join(', ')}`);
+  }
 }
 
-// 4. Write the four payloads.
-const name = { web: `lucid-${BUILD}-web`, desktop: `lucid-desktop-${BUILD}`, android: `lucid-android-${BUILD}` };
+// 4. Write the payloads. Names come from the product entry; {p} is the product, {build} the build id.
+const nm = (key) => CFG.assets[key].replace('{p}', P).replace('{build}', BUILD);
 const webStage = path.join(OUT, '.web');
 copyTree(WEB, webStage);
-execFileSync('zip', ['-qr', path.join(OUT, `${name.web}.zip`), '.'], { cwd: webStage });
-execFileSync('tar', ['czf', path.join(OUT, `${name.web}.tar.gz`), '.'], { cwd: webStage });
-execFileSync('tar', ['czf', path.join(OUT, `${name.desktop}.tar.gz`), './package.json', './preload.js', './main.js', './www'], { cwd: stageDesk });
-execFileSync('tar', ['czf', path.join(OUT, `${name.android}.tar.gz`), 'android', 'package.json', 'www'], { cwd: stageAnd });
+execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
+execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
+execFileSync('tar', ['czf', path.join(OUT, `${nm('desktop')}.tar.gz`), './package.json', './preload.js', './main.js', `./${CFG.desktop.web_dir}`], { cwd: stageDesk });
+
+const assets = {
+  web: { name: `${nm('web')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('web')}.tar.gz`)) },
+  desktop: { name: `${nm('desktop')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('desktop')}.tar.gz`)) },
+};
+if (stageAnd) {
+  execFileSync('tar', ['czf', path.join(OUT, `${nm('android')}.tar.gz`), ...CFG.android.tar_root], { cwd: stageAnd });
+  assets.android = { name: `${nm('android')}.tar.gz`, sha256: sha(path.join(OUT, `${nm('android')}.tar.gz`)) };
+}
 
 // 5. The manifest is written from the files this run produced, not from memory.
 const desktopFiles = {};
 for (const rel of walk(stageDesk)) desktopFiles[rel] = sha(path.join(stageDesk, rel));
 const manifest = {
   generated: new Date().toISOString(),
+  product: P,
   payload_tag: args.tag,
   version: args.version,
   web_build: BUILD,
-  assets: {
-    web: { name: `${name.web}.tar.gz`, sha256: sha(path.join(OUT, `${name.web}.tar.gz`)) },
-    desktop: { name: `${name.desktop}.tar.gz`, sha256: sha(path.join(OUT, `${name.desktop}.tar.gz`)) },
-    android: { name: `${name.android}.tar.gz`, sha256: sha(path.join(OUT, `${name.android}.tar.gz`)) },
-  },
+  assets,
   desktop_files: desktopFiles,
 };
-fs.writeFileSync(path.join(OUT, 'lucid-payload-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-for (const d of [stageDesk, stageAnd, webStage]) fs.rmSync(d, { recursive: true, force: true });
+fs.writeFileSync(path.join(OUT, CFG.manifest), JSON.stringify(manifest, null, 2) + '\n');
+for (const d of [stageDesk, stageAnd, webStage]) if (d) fs.rmSync(d, { recursive: true, force: true });
 
-console.log(`payload ${args.tag}: version ${args.version}, web build ${BUILD}, ${webFiles.length} web files, ${Object.keys(desktopFiles).length} desktop files`);
-for (const [k, v] of Object.entries(manifest.assets)) console.log(`  ${k.padEnd(8)} ${v.name} ${fs.statSync(path.join(OUT, v.name)).size} ${v.sha256}`);
+console.log(`payload ${args.tag} (${P}): version ${args.version}, web build ${BUILD}, ${webFiles.length} web files, ${Object.keys(desktopFiles).length} desktop files, assets ${Object.keys(assets).join(' ')}`);

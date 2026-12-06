@@ -1,0 +1,116 @@
+{
+  "_note": "Per-product facts for tools/release/make-payload.mjs. Adding a product is a new entry here, not a new script: the script has no product name in it. A product entry says which web files a complete build must have, how that build names itself, which desktop shell carries it, how its android tree is shaped, and what the published files are called.",
+  "lucid": {
+    "manifest": "lucid-payload-manifest.json",
+    "web": {
+      "required": [
+        "index.html",
+        "sw.js",
+        "app.js",
+        "styles.css",
+        "aethon-auth.js",
+        "aethon-splash.js",
+        "_worker.js"
+      ],
+      "build": {
+        "file": "sw.js",
+        "regex": "const C = \"([^\"]+)\""
+      },
+      "min_files": 50
+    },
+    "desktop": {
+      "dir": "apps/d",
+      "files": [
+        "main.js",
+        "preload.js",
+        "package.json"
+      ],
+      "web_dir": "www",
+      "must_contain": {
+        "main.js": [
+          "app.isPackaged"
+        ]
+      }
+    },
+    "android": {
+      "dir": "lucid-android-src",
+      "layout": "tree",
+      "tar_root": [
+        "android",
+        "package.json",
+        "www"
+      ],
+      "web_dir": "www",
+      "extra": [
+        {
+          "from": "www/native.js",
+          "to": "www/native.js"
+        }
+      ],
+      "mirror": {
+        "dir": "www",
+        "allow": [
+          "native.js"
+        ]
+      },
+      "required": [
+        "android/app/build.gradle",
+        "www/native.js"
+      ]
+    },
+    "assets": {
+      "web": "{p}-{build}-web",
+      "desktop": "{p}-desktop-{build}",
+      "android": "{p}-android-{build}"
+    }
+  },
+  "prism": {
+    "manifest": "prism-payload-manifest.json",
+    "web": {
+      "required": [
+        "index.html",
+        "sw.js",
+        "aethon-auth.js",
+        "aethon-splash.js",
+        "_worker.js",
+        "_headers",
+        "manifest.webmanifest"
+      ],
+      "build": {
+        "file": "sw.js",
+        "regex": "CACHE=\"prism-static-([^\"]+)\""
+      },
+      "min_files": 100
+    },
+    "desktop": {
+      "dir": "prism/desk-src",
+      "files": [
+        "main.js",
+        "preload.js",
+        "package.json"
+      ],
+      "web_dir": "app",
+      "must_contain": {
+        "main.js": [
+          "UPDATE_BASE",
+          "ipcMain.handle('update:check'",
+          "ipcMain.handle('update:apply'"
+        ]
+      }
+    },
+    "android": {
+      "dir": "prism-android-src",
+      "layout": "assets",
+      "tar_root": null,
+      "web_dir": "app/src/main/assets",
+      "required": [
+        "app/build.gradle",
+        "app/src/main/AndroidManifest.xml"
+      ]
+    },
+    "assets": {
+      "web": "{p}-{build}-web",
+      "desktop": "{p}-desktop-{build}"
+    }
+  }
+}
