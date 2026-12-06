@@ -1,6 +1,34 @@
 const {app, BrowserWindow, Menu, session, desktopCapturer, systemPreferences, ipcMain, shell} = require('electron');
 const path = require('path');
 const fs = require('fs');
+// ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
+// A machine with no GPU, a VM, a remote-desktop session or a broken driver can stop the compositor
+// from starting, or kill it mid-run. Either way, restart once in software rendering instead of
+// showing an empty frame. The marker file stops it from looping if software rendering fails too.
+let aethonFirstFrame = false;
+function aethonMarkFrame() { aethonFirstFrame = true; }
+function aethonRescue(why) {
+  if (process.argv.includes('--disable-gpu')) return;
+  if (process.env.AETHON_NOGPU === '1') return;
+  let marker = '';
+  try { marker = path.join(app.getPath('userData'), 'gpu-rescue.txt'); } catch (e) {}
+  try {
+    if (marker && fs.existsSync(marker) && Date.now() - fs.statSync(marker).mtimeMs < 15 * 60 * 1000) return;
+    if (marker) { fs.mkdirSync(path.dirname(marker), {recursive: true}); fs.writeFileSync(marker, new Date().toISOString() + ' ' + why + '\n'); }
+  } catch (e) {}
+  try { console.log('gpu-rescue: ' + why + ', restarting with software rendering'); } catch (e) {}
+  try { app.relaunch({args: process.argv.slice(1).concat(['--disable-gpu'])}); } catch (e) { return; }
+  app.exit(0);
+}
+app.on('child-process-gone', (e, d) => { if (d && d.type === 'GPU') aethonRescue('gpu-process-' + (d.reason || 'gone')); });
+app.whenReady().then(() => {
+  const t = setTimeout(() => { if (!aethonFirstFrame) aethonRescue('no-first-frame'); }, 15000);
+  if (t.unref) t.unref();
+});
+if (process.env.AETHON_TEST_GPU_RESCUE === '1') {
+  app.whenReady().then(() => setTimeout(() => app.emit('child-process-gone', {}, {type: 'GPU', reason: 'crashed'}), 3000));
+}
+
 let mainWin = null;
 const ALLOWED = ['media','mediaKeySystem','display-capture','clipboard-read','clipboard-sanitized-write','fullscreen','notifications','persistent-storage'];
 function setupPermissions(){
@@ -52,7 +80,7 @@ function createWindow(){
   ipcMain.on('win:cmd', (ev, c) => { if (win.isDestroyed()) return; if (c === 'min') win.minimize(); else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); } else if (c === 'close') win.close(); });
   Menu.setApplicationMenu(null);
   if (win.setMenuBarVisibility) win.setMenuBarVisibility(false);
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { aethonMarkFrame(); win.show(); });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   // In-app update card: injected from app/ota.js so the shipped index.html stays byte-identical to the web build.
   win.webContents.once('did-finish-load', () => {
