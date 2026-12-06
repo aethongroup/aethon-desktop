@@ -92,3 +92,19 @@ put real text on screen. The error names no URL, so the file is not identified y
 Check next: run the packaged Linux app with `--enable-logging --v=1` and read the loader line that
 precedes the error, or compare the packaged `app/` tree against the references the running page makes
 (`performance.getEntriesByType('resource')` filtered to entries with `transferSize === 0`).
+
+## Windows installer payload crash 0xC0000005 (Sentrix 2.2.1, 2026-12-06)
+- What happened: the styled Setup host reported "payload exit -1073741819" on both attempts of the first
+  setup run, in one Sentrix 2.2.1 Windows run (47642892879), with a Pillow-written icon.ico. A rebuild with an
+  ImageMagick icon.ico passed every gate and published (run 47643932548).
+- What was ruled out: planes=0 in the ico header. PRISM 1.0.60 shipped with a planes=0 icon, and the controlled
+  run 47645644511 (payload built with the Pillow ico, the same ico patched to planes=1, and the ImageMagick ico,
+  3 silent installs each) had no failures and no crash events. Limit: that test started the payload directly,
+  not through the styled host.
+- Cause: unknown. Published build verified; no recurrence so far.
+- Decision already made, for whoever runs this next: on the next 0xC0000005 anywhere in a Sentrix release run,
+  run the full styled-Setup install three times with the Pillow ico (do not publish from it), and read the
+  Windows Application event log (Id 1000, "Faulting module name") for each attempt. The release gate itself
+  keeps the host log and screenshots, not the Windows event log, so add the Id 1000 read to the setup step
+  before that test (the pwsh block in ico-crash-test.yml shows how). Do not gate builds on icon header fields
+  until that test points at one.
