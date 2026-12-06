@@ -1,0 +1,36 @@
+language,key_english,prism_value_before,site_value_now,why_it_needs_a_native_reader
+am,Close,ዝጋ,ገጠመ,"site value is a different verb sense (""to meet/face"") rather than ""close"""
+be,Sign in,Увайсці,Увайдзіце ў сістэму,site value much longer (19 vs 7 chars)
+bg,Sign in,Влизане,влезте,site value is lowercase and imperative where the label is a noun phrase
+bn,Done,ডন,সম্পন্ন,site value much longer (7 vs 2 chars)
+ceb,Cinematic,Sinek,Sining sa pelikula,site value much longer (18 vs 5 chars)
+ceb,Sign out,Pag-sign out,Sign out,site left it in English where PRISM had translated it
+ceb,Settings,Ang,Mga setting,site value much longer (11 vs 3 chars)
+fy,Start,Starte,Start,site left it in English where PRISM had translated it
+ga,Done,Tá,Déanta,site value much longer (6 vs 2 chars)
+hi,Studio,स्टूडियो,STUDIO,script differs (devanagari -> latin)
+hy,Cinematic,Կինեմատոգրաֆիկ,Կինո,site value much shorter (4 vs 14 chars)
+it,Sign out,Esci,disconnessione,site value much longer (14 vs 4 chars)
+ja,Cinematic,シネマティック・ロック,映画的な,site value much shorter (4 vs 11 chars); script differs (kana -> han)
+kk,Sign in,Кіру,Жүйеге кіру,site value much longer (11 vs 4 chars)
+ku,Cinematic,سینەمایی,Sînematîk,script differs (arabic -> latin)
+ku,Done,تەواو کراوە,Kirin,script differs (arabic -> latin)
+la,Aurora,Aurorae,Aurora,site left it in English where PRISM had translated it
+lb,Start,Starten,Start,site left it in English where PRISM had translated it
+lt,Cinematic,Kinematografinis,Kino,site value much shorter (4 vs 16 chars)
+lv,Cinematic,Kinematogrāfisks,Kino,site value much shorter (4 vs 16 chars)
+mg,Settings,Ny fitsipika,Settings,site left it in English where PRISM had translated it
+mk,Cinematic,Кинематографски,Кино,site value much shorter (4 vs 15 chars)
+mt,Settings,Settijiet,Settings,site left it in English where PRISM had translated it
+ny,Sign in,Lowani muakaunti,Lowani,site value much shorter (6 vs 16 chars)
+pt,Background,Plano de fundo,Fundo,site value much shorter (5 vs 14 chars)
+rw,Cinematic,Ikinyamakuru cy'amafilime,Sinema,site value much shorter (6 vs 25 chars)
+sd,Close,بند,بند ڪريو,site value much longer (8 vs 3 chars)
+sm,Done,Fai,Ua mae'a,site value much longer (8 vs 3 chars)
+sn,Settings,Mipangilio,Settings,site left it in English where PRISM had translated it
+so,Done,Haku,La sameeyay,site value much longer (11 vs 4 chars)
+sr,Cinematic,Filmski,Цинематиц,script differs (latin -> cyrillic)
+sr,Sign in,Prijavite se,Пријавите се,script differs (latin -> cyrillic)
+sr,Welcome back,Dobro došli ponovo,Добродошли назад,script differs (latin -> cyrillic)
+sr,Sign out,Odjavi se,Одјавите се,script differs (latin -> cyrillic)
+sv,Cinematic,filmisk | filmisk kvalitet,Filmisk,site value much shorter (7 vs 26 chars)
