@@ -96,7 +96,9 @@ const conn = async (page) => {
   const tb = JSON.parse(await T.ev(`JSON.stringify({
     text: (document.getElementById('t')||{}).textContent || '',
     body: (document.body.innerText||'').trim().slice(0,80),
-    controls: [...document.querySelectorAll('[title]')].map(e => e.title).filter(t => /minimize|maximize|close/i.test(t)),
+    /* The dots carry no title any more - a native tooltip over the dot is the thing that was removed -
+       so the control is named by its aria-label. */
+    controls: [...document.querySelectorAll('[title],[aria-label]')].map(e => e.title || e.getAttribute('aria-label') || '').filter(t => /minimize|maximize|close/i.test(t)),
     ids: ['m','z','x'].filter(i => !!document.getElementById(i))
   })`));
   ok('title-bar', tb);
@@ -105,7 +107,7 @@ const conn = async (page) => {
   if (!/Minimize/i.test(tb.controls.join())) fail('the title bar has no minimize control (controls found: ' + tb.controls.join(', ') + ')');
   if (!/Maximize/i.test(tb.controls.join())) fail('the title bar has no maximize control (controls found: ' + tb.controls.join(', ') + ')');
   if (!/Close/i.test(tb.controls.join())) fail('the title bar has no close control (controls found: ' + tb.controls.join(', ') + ')');
-  const btn = (what) => `(()=>{const i={minimize:'m',maximize:'z',close:'x'}['${what}'];const byId=i&&document.getElementById(i);if(byId)return byId;return [...document.querySelectorAll('[title]')].find(e=>new RegExp('${what}','i').test(e.title))||null})()`;
+  const btn = (what) => `(()=>{const i={minimize:'m',maximize:'z',close:'x'}['${what}'];const byId=i&&document.getElementById(i);if(byId)return byId;return [...document.querySelectorAll('[title],[aria-label]')].find(e=>new RegExp('${what}','i').test((e.title||'')+(e.getAttribute('aria-label')||'')))||null})()`;
 
   /* The window dots, colours only. This is the check the user asked for: hover the group, press each
      dot, and read the DOM again in that state. A glyph that appears on hover or on press is exactly
@@ -178,7 +180,7 @@ const conn = async (page) => {
   if (winId) { sh('xdotool windowactivate ' + winId); await sleep(1200); }
 
   /* The language catalogue: the real list, and a switch that reloads the shell into English. */
-  const trig = `(()=>{const a=document.getElementById('tb-lang');if(a)return a;return [...document.querySelectorAll('[title]')].find(e=>/language|lang/i.test(e.title))||null})()`;
+  const trig = `(()=>{const a=document.getElementById('tb-lang');if(a)return a;return [...document.querySelectorAll('[title],[aria-label]')].find(e=>/language|lang/i.test((e.title||'')+(e.getAttribute('aria-label')||'')))||null})()`;
   const modal = `(()=>{const m=document.getElementById('lang-modal');return JSON.stringify({open:!!m&&!m.hidden,opts:document.querySelectorAll('#lang-modal [data-lang]').length})})()`;
   let m0 = JSON.parse(await C.ev(modal));
   if (!m0.open) {
@@ -214,7 +216,7 @@ const conn = async (page) => {
   const reg = Number(await C.ev('Object.keys((window.__omni&&window.__omni.APPS)||{}).length')) || 0;
   ok('app-registry', reg);
   if (reg < 12) fail('the app registry holds ' + reg + ' apps; the launcher ships more than that');
-  const apps = `(()=>{const a=document.getElementById('tb-apps');if(a)return a;return [...document.querySelectorAll('[title]')].find(e=>/apps|start/i.test(e.title))||null})()`;
+  const apps = `(()=>{const a=document.getElementById('tb-apps');if(a)return a;return [...document.querySelectorAll('[title],[aria-label]')].find(e=>/apps|start/i.test((e.title||'')+(e.getAttribute('aria-label')||'')))||null})()`;
   const hasApps = await C.ev('!!' + apps);
   if (!hasApps) fail('no start-menu control in the title bar or the taskbar (looked for #tb-apps and a title matching /apps|start/i)');
   await C.ev(apps + '.click()');
