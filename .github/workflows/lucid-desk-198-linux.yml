@@ -166,6 +166,7 @@ jobs:
           sleep 3
           (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
           TAG=lucid-desktop-v1.9.8
+          node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route by construction, so a failed or cancelled run leaves
           # nothing servable and there is no cleanup step to remember. Publishing is a later step.
           if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then

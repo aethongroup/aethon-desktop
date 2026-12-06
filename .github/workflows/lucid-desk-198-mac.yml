@@ -150,6 +150,7 @@ jobs:
             test "$(md5 -q rb/www/app.js)" = "ff0665ca4ab704973f288bc3ba0ec42d" || { echo "FAIL: packaged app.js is not the expected payload"; exit 1; }
           done
           TAG=lucid-mac-v1.9.8
+          node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version.json --tag "$TAG" || { echo "FAIL: the tag publishes a version the packaged app does not carry; fix the tag or the tree before uploading"; exit 1; }
           # A draft is invisible to the route, so a failed run leaves nothing servable.
           if gh release view "$TAG" --repo aethongroup/aethon-desktop >/dev/null 2>&1; then
             echo "release $TAG already exists; uploading to it"

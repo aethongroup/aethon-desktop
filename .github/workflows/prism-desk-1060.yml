@@ -64,6 +64,7 @@ jobs:
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.60';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'PRISM',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
+          node tools/release/version-stamp.mjs --pkg work/package.json --also work/app/version.json --tag prism-v1.0.60 --intended 1.0.60 || { echo "FAIL: the tree does not carry the version prism-v1.0.60 publishes; bump the tree or fix the tag"; exit 1; }
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           printf '%s\n' "$(node -p "require('./work/package.json').version")" > appver.txt
           echo "expected app version, recorded from the build: $(cat appver.txt)"
@@ -644,7 +645,7 @@ jobs:
           print('locales where the package carries fewer keys than the web: %d' % len(short))
           for loc,p,w in short: print('  %s packaged=%d web=%d' % (loc,p,w))
           PYEOF
-          gh release view prism-v1.0.60 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.60 --repo ${{ github.repository }} --title "PRISM Desktop 1.0.60" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
+          gh release view prism-v1.0.60 --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create prism-v1.0.60 --repo ${{ github.repository }} --draft --title "PRISM Desktop 1.0.60" --notes "PRISM desktop for Windows and Linux, carrying the current DATUM web app. CI-tested: styled installer run three times, update over the previous version, UI flows on Linux. Unsigned builds; Windows SmartScreen may warn."
           gh release upload prism-v1.0.60 PRISM-Setup.exe PRISM-Linux-x86_64.AppImage PRISM-Linux-amd64.deb PRISM-Setup.exe.sha256 PRISM-Linux-x86_64.AppImage.sha256 PRISM-Linux-amd64.deb.sha256 --repo ${{ github.repository }} --clobber
           gh release view prism-v1.0.60 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
@@ -653,5 +654,9 @@ jobs:
             case "$f" in *.sha256) continue;; esac
             grep -qxF "$f.sha256" assets.txt || { echo "FAIL: $f was published without a checksum, so its download route serves null"; miss=1; }
           done < assets.txt
-          [ "$miss" = 0 ] || exit 1
+          if [ "$miss" -ne 0 ]; then echo "FAIL: an artifact went up without its checksum, so its download route would serve null; leaving prism-v1.0.60 as a draft"; exit 1; fi
+          # Publishing is shipping, and it is the last action: until here the release is a draft and the
+          # route cannot see it, so a failed or cancelled run leaves nothing unverified servable.
+          gh release edit prism-v1.0.60 --repo ${{ github.repository }} --draft=false
+          echo "prism-v1.0.60 is published"
           echo "every published artifact carries its own checksum"
