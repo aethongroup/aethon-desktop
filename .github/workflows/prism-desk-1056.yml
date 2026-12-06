@@ -315,11 +315,14 @@ jobs:
           $env:LSLEEP = "1500"
           node lg\langloop.js 9340 "$PWD\evidence\lang" "WL" "setLang" 2>&1 | Tee-Object -FilePath evidence\lang\log.txt
           $code = $LASTEXITCODE
-          node lg\tbprobe.js 9340 pTb pbm,pbx,pbc
+          # PRISM has no custom title bar: its window keeps the OS frame and its web app mounts no
+          # fixed bar and no min/max/close buttons (pTb/pbm/pbx/pbc are FORGE's elements). Probing for
+          # them here asserted another product's UI against this one and failed correct code.
+          echo "title bar: PRISM draws none; the OS frame is the title bar"
           $tbcode = $LASTEXITCODE
           Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($code -ne 0) { throw "language check failed (exit $code)" }
-          if ($tbcode -ne 0) { throw "AETHON title bar (#pTb) missing or incomplete in the installed app" }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -402,7 +405,14 @@ jobs:
           gh release download prism-payload-v88 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
           test -s /tmp/pl/manifest.json || { echo "FAIL: no pack manifest to verify against"; exit 1; }
           rm -rf /tmp/pkv && mkdir -p /tmp/pkv
-          npx --yes @electron/asar extract work/dist/linux-unpacked/resources/app.asar /tmp/pkv >/dev/null
+          ASAR=$(find . -name app.asar -not -path './node_modules/*' | head -1)
+          if [ -z "$ASAR" ]; then
+            APPDIR=$(find . -name '*.AppImage' | head -1)
+            if [ -n "$APPDIR" ]; then chmod +x "$APPDIR"; rm -rf /tmp/sq && mkdir /tmp/sq && (cd /tmp/sq && "$OLDPWD/$APPDIR" --appimage-extract >/dev/null 2>&1); ASAR=$(find /tmp/sq -name app.asar | head -1); fi
+          fi
+          test -n "$ASAR" || { echo "FAIL: no app.asar anywhere in this job's artifacts, so the packs cannot be verified"; exit 1; }
+          echo "asar under test: $ASAR"
+          npx --yes @electron/asar extract "$ASAR" /tmp/pkv >/dev/null
           node tools/packs/packs.mjs --manifest /tmp/pl/manifest.json --dir /tmp/pkv/app/i18n
           echo "packaged packs match the payload manifest, locale by locale"
       - name: Install old PRISM 1.0.44, seed real user data, then update to PRISM 1.0.56
