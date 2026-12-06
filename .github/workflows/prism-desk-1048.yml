@@ -336,7 +336,7 @@ jobs:
           for i in $(seq 1 30); do pgrep -if prism > /dev/null 2>&1 || break; sleep 1; done; pkill -if prism || true; sleep 2
           ls -d ~/.config/PRISM ~/.config/prism-desktop 2>/dev/null || true
           sudo apt-get install -y -qq ./lin/*.deb || (sudo dpkg -i lin/*.deb; sudo apt-get -f -y install)
-          echo "updated package installed"; ls /opt
+          echo "updated package installed"; ls /opt || true
       - name: Drive real UI flows over CDP on the updated PRISM install
         run: |
           mkdir -p evidence-linux
