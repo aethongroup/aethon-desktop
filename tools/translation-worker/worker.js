@@ -148,6 +148,21 @@ function instruction(source, target) {
     "exactly as written.";
 }
 
+// A bare word carries no context, and OFF/ON/Allow/Trash are the words a UI shows most. For a label
+// of three content words or fewer the prompt names the job, which is the cheapest thing that can
+// move the most visible class of string.
+function contentCount(input) { return senseWords(input).length; }
+
+function instructionFor(source, target, input) {
+  if (contentCount(input) > 3) return instruction(source, target);
+  return "You are localizing one short software interface label from " + langName(source) + " to " +
+    langName(target) + ". The string is a toggle state, a button label, a menu item or a field " +
+    "name. Reply with exactly the text a native " + langName(target) + " product interface shows " +
+    "for that control: one word or a short phrase, in " + langName(target) + " script, no " +
+    "explanation, no alternatives, no romanization, no quotes. Keep product and brand names " +
+    "exactly as written.";
+}
+
 async function instructRaw(env, modelId, sys, text, maxTokens) {
   const r = await env.AI.run(modelId, {
     messages: [{ role: "system", content: sys }, { role: "user", content: text }],
@@ -217,11 +232,13 @@ function needsBackcheck(input) {
   return true;
 }
 
-async function instructOne(env, modelId, source, target, input, maxTokens) {
+async function instructOne(env, modelId, source, target, input, maxTokens, opts) {
+  const useLabel = !opts || opts.label !== false;
+  const useRepair = !opts || opts.repair !== false;
   // The key carries the guard version, the model id and the token budget: a run that ran out of
   // budget answered nothing and must not be served to a later call that asked for more, and a
   // string translated by one model must not come back as another model's answer.
-  const key = cacheKey(source, target, "i8/" + modelId + "/" + (maxTokens || 512) + "/" + input);
+  const key = cacheKey(source, target, "i9/" + modelId + "/" + (maxTokens || 512) + "/" + (useRepair ? "r" : "-") + (useLabel ? "l" : "-") + "/" + input);
   let hit = null;
   try {
     hit = await caches.default.match(key);
@@ -231,7 +248,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens) {
   if (hit) {
     try {
       const b = await hit.json();
-      return { in: input, out: b.out, raw: b.raw, back: b.back, cached: true, rejected: b.rejected || undefined };
+      return { in: input, out: b.out, raw: b.raw, back: b.back, repaired: b.repaired, cached: true, rejected: b.rejected || undefined };
     } catch (e) {}
   }
   let raw = null;
@@ -239,7 +256,7 @@ async function instructOne(env, modelId, source, target, input, maxTokens) {
   let back = null;
   let why = null;
   try {
-    raw = await instructRaw(env, modelId, instruction(source, target), input, maxTokens);
+    raw = await instructRaw(env, modelId, useLabel ? instructionFor(source, target, input) : instruction(source, target), input, maxTokens);
     out = raw == null ? null : cleanInstruct(raw);
   } catch (e) {
     return { in: input, out: null, rejected: "model_error", message: String(e && e.message ? e.message : e) };
@@ -255,13 +272,40 @@ async function instructOne(env, modelId, source, target, input, maxTokens) {
     if (back == null) why = "back_translation_failed";
     else if (!senseKept(input, back)) why = "back_translation_drift";
   }
+  // Repair pass: the model translated the sentence but left an English word inside it. That is the
+  // cheapest failure to fix, so it gets one extra call that shows the model its own answer, and the
+  // result is taken only if it passes the same guards as a first attempt.
+  let repaired = false;
+  if (why === "untranslated_fragment" && useRepair && out) {
+    try {
+      const fixed = await instructRaw(env, modelId,
+        instruction(source, target) + " Your previous answer left English words inside it. Translate every word; keep only product and brand names exactly as written.",
+        "Source: " + input + "\nPrevious answer: " + String(out) + "\nCorrected translation:", maxTokens);
+      const cand = fixed == null ? null : cleanInstruct(fixed);
+      if (cand) {
+        const w2 = guard(input, source, target, cand);
+        if (!w2) {
+          let ok = true;
+          let back2 = null;
+          if (needsBackcheck(input)) {
+            try {
+              const b2 = await instructRaw(env, modelId, instruction(target, source), cand, maxTokens);
+              back2 = b2 == null ? null : cleanInstruct(b2);
+            } catch (e) { back2 = null; }
+            ok = back2 != null && senseKept(input, back2);
+          }
+          if (ok) { out = cand; raw = cand; why = null; repaired = true; if (back2) back = back2; }
+        }
+      }
+    } catch (e) {}
+  }
   if (why) out = null;
   try {
-    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, rejected: why }), {
+    await caches.default.put(key, new Response(JSON.stringify({ out, raw, back, repaired, rejected: why }), {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=" + CACHE_TTL },
     }));
   } catch (e) {}
-  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, rejected: why || undefined };
+  return { in: input, out, raw: raw == null ? undefined : raw, back: back == null ? undefined : back, repaired: repaired || undefined, rejected: why || undefined };
 }
 
 async function pool(items, limit, fn) {
@@ -375,12 +419,14 @@ async function handleInstruct(request, env) {
 
   // Instruct calls cost more than m2m100, so a smaller pool: the free tier is per day, not per second.
   const maxTokens = Math.min(2048, Math.max(64, Number(body.max_tokens) || 512));
-  const results = await pool(clean, 2, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens) : Promise.resolve({ in: s, out: s })));
+  const opts = { repair: body.repair !== false, label: body.label_prompt !== false };
+  const results = await pool(clean, 2, (s) => (s.trim() ? instructOne(env, modelId, source, target, s, maxTokens, opts) : Promise.resolve({ in: s, out: s })));
   const translated = results.filter((r) => r.out != null).length;
   return json({
     source, target, model: modelId, model_alias: want,
     requested: clean.length, translated,
-    gate: "script+identical+back_translation(short labels)",
+    gate: "script+identical+back_translation(short labels)+repair(untranslated_fragment)",
+    options: opts,
     results,
   });
 }

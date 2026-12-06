@@ -63,6 +63,22 @@ Instruct calls are dearer than m2m100 on the free tier, so the pool inside the w
 The ids first wired here (`llama-3.1-8b-instruct-fp8`, `qwen3-30b-a3b-fp8`) were retired on
 2026-11-20; check `/health` for what is actually bound.
 
+## Two optional passes, both measurable
+
+`repair` (default on) gives a string the guards rejected as `untranslated_fragment` one extra call
+that shows the model its own answer and asks it to translate the words it left in English. The
+result is kept only if it passes the same guards as a first attempt, and the item comes back with
+`repaired: true`.
+
+`label_prompt` (default on) switches the system prompt for strings of three content words or fewer
+to one that names the job (toggle state, button label, menu item, field name).
+
+Both are in the cache key, so `{"repair": false}` and `{"label_prompt": false}` measure the before
+and after in one run without a cached answer masking the difference. On the Lao twenty-string
+sample neither moved the accept count (4 of 20 with both off, 3 of 20 with both on): the repair pass
+converted three fragments that then failed elsewhere, and the binding refusal was back-translation
+drift on style names.
+
 ## Benchmark
 
 `bench/bench.py` scores both routes against the two sets the CORTEX work produced: thirteen Greek

@@ -1,0 +1,150 @@
+{
+ "sample": "Lao, the exact 20 strings used for the rejection breakdown at 05:12 on Dec 6 2026",
+ "source": "en",
+ "target": "lo",
+ "endpoint": "POST https://datum-tr.aethongroup.workers.dev/translate-instruct {source,target,strings,model:llama}",
+ "observed": "2 of 20 accepted; rejections in this batch: back_translation_drift 10, untranslated_fragment 6, synonym_list 2",
+ "note": "lo_before is the value in the file when the sample was sent (from the pre-pass backup /tmp/i18nbak/lo.json); lo_now is the live file after the pass. changed_by_pass marks strings the later full run accepted from the same list.",
+ "items": [
+  {
+   "n": 1,
+   "key": "Open in browser",
+   "lo_before": "ເປີດໃນ browser",
+   "lo_now": "ເປີດໃນບຣາວເຊີ",
+   "changed_by_pass": true
+  },
+  {
+   "n": 2,
+   "key": "Aurora (default)",
+   "lo_before": "Aurora (ຄ່າເລີ່ມຕົ້ນ)",
+   "lo_now": "Aurora (ຄ່າເລີ່ມຕົ້ນ)",
+   "changed_by_pass": false
+  },
+  {
+   "n": 3,
+   "key": "Desktop, windows, browser, files, apps, notifications, settings, sync.",
+   "lo_before": "Desktop, windows, browser, ໄຟລ໌, ແອັບ, ການແຈ້ງເຕືອນ, ການຕັ້ງຄ່າ, sync.",
+   "lo_now": "Desktop, windows, browser, ໄຟລ໌, ແອັບ, ການແຈ້ງເຕືອນ, ການຕັ້ງຄ່າ, sync.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 4,
+   "key": "Tap a tool, then tap the grid to place it. It shows up in the 3D scene of your space. Saved on this device.",
+   "lo_before": "ແຕະເຄື່ອງມືໃດໜຶ່ງ, ຈາກນັ້ນແຕະຕາຂ່າຍເພື່ອວາງມັນ. ມັນສະແດງຢູ່ໃນ scene 3D ຂອງພື້ນທີ່ຂອງທ່ານ. ບັນ​ທຶກ​ໄວ້​ໃນ​ອຸ​ປະ​ກອນ​ນີ້​.",
+   "lo_now": "ແຕະເຄື່ອງມືໃດໜຶ່ງ, ຈາກນັ້ນແຕະຕາຂ່າຍເພື່ອວາງມັນ. ມັນສະແດງຢູ່ໃນ scene 3D ຂອງພື້ນທີ່ຂອງທ່ານ. ບັນ​ທຶກ​ໄວ້​ໃນ​ອຸ​ປະ​ກອນ​ນີ້​.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 5,
+   "key": "Space published",
+   "lo_before": "Space ຈັດພີມມາ",
+   "lo_now": "Space ຈັດພີມມາ",
+   "changed_by_pass": false
+  },
+  {
+   "n": 6,
+   "key": "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "lo_before": "ໂໝດເດັສທັອບມີໜ້າຕ່າງທີ່ສາມາດເຄື່ອນຍ້າຍໄດ້, ເມນູເລີ່ມຕົ້ນ ແລະປຸ່ມລັດແປ້ນພິມ. ໂໝດໂທລະສັບມີແອັບເຕັມຈໍ ແລະ ຕົວປ່ຽນແອັບ. CORTEX ເປັນ web OS ໃນບຣາວເຊີຂອງທ່ານ, ບໍ່ແມ່ນລະບົບປະຕິບັດການພື້ນເມືອງ.",
+   "lo_now": "ໂໝດເດັສທັອບມີໜ້າຕ່າງທີ່ສາມາດເຄື່ອນຍ້າຍໄດ້, ເມນູເລີ່ມຕົ້ນ ແລະປຸ່ມລັດແປ້ນພິມ. ໂໝດໂທລະສັບມີແອັບເຕັມຈໍ ແລະ ຕົວປ່ຽນແອັບ. CORTEX ເປັນ web OS ໃນບຣາວເຊີຂອງທ່ານ, ບໍ່ແມ່ນລະບົບປະຕິບັດການພື້ນເມືອງ.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 7,
+   "key": "CORTEX is running as a launcher shell.",
+   "lo_before": "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell.",
+   "lo_now": "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 8,
+   "key": "Opens Android settings so you can choose CORTEX as the home app.",
+   "lo_before": "ເປີດການຕັ້ງຄ່າ Android ເພື່ອໃຫ້ທ່ານສາມາດເລືອກ CORTEX ເປັນແອັບ home ໄດ້.",
+   "lo_now": "ເປີດການຕັ້ງຄ່າ Android ເພື່ອໃຫ້ທ່ານສາມາດເລືອກ CORTEX ເປັນແອັບ home ໄດ້.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 9,
+   "key": "Set CORTEX as the default home app",
+   "lo_before": "ຕັ້ງ CORTEX ເປັນແອັບ home ເລີ່ມຕົ້ນ",
+   "lo_now": "ຕັ້ງ CORTEX ເປັນແພນໂຮມຫຼັກຂັ້ນຕົ້ນ",
+   "changed_by_pass": true
+  },
+  {
+   "n": 10,
+   "key": "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "lo_before": "ເພື່ອເອີ້ນເບິ່ງບ່ອນເກັບຂໍ້ມູນໂທລະສັບຂອງທ່ານ, CORTEX ຕ້ອງການສິດອະນຸຍາດເຂົ້າເຖິງໄຟລ໌ Android All. ທ່ານອະນຸຍາດໃຫ້ມັນຢູ່ໃນການຕັ້ງຄ່າ Android, ແລະທ່ານສາມາດເອົາມັນອອກຢູ່ທີ່ນັ້ນໄດ້ທຸກເວລາ.",
+   "lo_now": "ເພື່ອເອີ້ນເບິ່ງບ່ອນເກັບຂໍ້ມູນໂທລະສັບຂອງທ່ານ, CORTEX ຕ້ອງການສິດອະນຸຍາດເຂົ້າເຖິງໄຟລ໌ Android All. ທ່ານອະນຸຍາດໃຫ້ມັນຢູ່ໃນການຕັ້ງຄ່າ Android, ແລະທ່ານສາມາດເອົາມັນອອກຢູ່ທີ່ນັ້ນໄດ້ທຸກເວລາ.",
+   "changed_by_pass": false
+  },
+  {
+   "n": 11,
+   "key": "TV hero panel",
+   "lo_before": "ແຜງໂທລະທັດ hero",
+   "lo_now": "ແຜງໂທລະທັດ hero",
+   "changed_by_pass": false
+  },
+  {
+   "n": 12,
+   "key": "Crimson Arena",
+   "lo_before": "Crimson Arena",
+   "lo_now": "Crimson Arena",
+   "changed_by_pass": false
+  },
+  {
+   "n": 13,
+   "key": "Cyber Yellow",
+   "lo_before": "Cyber ​​Yellow",
+   "lo_now": "Cyber ​​Yellow",
+   "changed_by_pass": false
+  },
+  {
+   "n": 14,
+   "key": "Ember mesh",
+   "lo_before": "ຕາຫນ່າງ Ember",
+   "lo_now": "ຕາຫນ່າງ Ember",
+   "changed_by_pass": false
+  },
+  {
+   "n": 15,
+   "key": "Galaxy",
+   "lo_before": "Galaxy",
+   "lo_now": "Galaxy",
+   "changed_by_pass": false
+  },
+  {
+   "n": 16,
+   "key": "Gradient",
+   "lo_before": "Gradient",
+   "lo_now": "Gradient",
+   "changed_by_pass": false
+  },
+  {
+   "n": 17,
+   "key": "Hex gold",
+   "lo_before": "Hex ຄໍາ",
+   "lo_now": "Hex ຄໍາ",
+   "changed_by_pass": false
+  },
+  {
+   "n": 18,
+   "key": "Hex grid",
+   "lo_before": "ຕາຂ່າຍ hex",
+   "lo_now": "ຕາຂ່າຍ hex",
+   "changed_by_pass": false
+  },
+  {
+   "n": 19,
+   "key": "Lagoon mesh",
+   "lo_before": "ຕາຫນ່າງ Lagoon",
+   "lo_now": "ຕາຫນ່າງ Lagoon",
+   "changed_by_pass": false
+  },
+  {
+   "n": 20,
+   "key": "Low poly violet",
+   "lo_before": "poly violet ຕໍ່າ",
+   "lo_now": "poly violet ຕໍ່າ",
+   "changed_by_pass": false
+  }
+ ]
+}
