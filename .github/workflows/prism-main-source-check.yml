@@ -1,0 +1,107 @@
+name: PRISM source on main check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the real installer (payload)
+        shell: bash
+        run: |
+          set -e
+          cp -r prism/desk-src work
+          MD5=$(md5sum work/app/index.html | cut -d' ' -f1)
+          printf 'index_md5=%s\n' "$MD5" > web-taken.txt
+          echo "embedded web md5: $MD5 (recorded in web-taken.txt)"
+          PIN="${{ inputs.expected_index_md5 }}"
+          if [ -n "$PIN" ] && [ "$MD5" != "$PIN" ]; then echo "FAIL: index.html md5 $MD5 does not match the pinned expected_index_md5 $PIN"; exit 1; fi
+          printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
+          cat work/main.js >> ci-guard.js
+          mv ci-guard.js work/main.js
+          (cd work && npm install)
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='1.0.55';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=PRISM-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
+          ls -l work/dist
+          du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
+          cat unpacked.size
+      - name: Build the styled setup host
+        shell: bash
+        run: |
+          set -e
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          tar -xzf kit.tgz
+          python3 - <<'KPEOF'
+          p = 'host/SetupForm.cs'
+          s = open(p).read()
+          old = '!File.Exists(Path.Combine(dir, M("exe")))'
+          new = '!(File.Exists(Path.Combine(dir, M("exe"))) || (meta.ContainsKey("oldExe") && File.Exists(Path.Combine(dir, Convert.ToString(meta["oldExe"])))))'
+          assert old in s, 'kit dir-check line not found'
+          open(p, 'w').write(s.replace(old, new))
+          print('kit patched: oldExe accepted for renamed-product updates')
+          KPEOF
+          python3 -c "import json,os;p='ui/styles/index.json';k=['minimal-light','dark-glass','neon-cyber','windows-fluent','bold-type','terminal'];assert all(os.path.isdir('ui/styles/'+x) for x in k);json.dump(k,open(p,'w'));print('SETUP STYLE POOL (exactly',len(k),'):',k)"
+          cd host
+          dotnet build -c Release -o out0 2>&1 | tail -15
+          mkdir -p res
+          ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
+          if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
+          cp out0/Microsoft.Web.WebView2.Core.dll out0/Microsoft.Web.WebView2.WinForms.dll res/
+          L=$(ls ~/.nuget/packages/microsoft.web.webview2/*/runtimes/win-x64/native/WebView2Loader.dll | tail -1) || true
+          [ -z "$L" ] && L=$(find out0 -name WebView2Loader.dll | head -1)
+          echo "loader: $L"
+          cp "$L" res/WebView2Loader.dll
+          cp ../work/dist/PRISM-Payload.exe res/payload.exe
+          SIZE=$(cat ../unpacked.size)
+          printf '{"product":"PRISM","tagline":"by DATUM","publisher":"DATUM","descriptor":"","exe":"PRISM.exe","dir":"PRISM","size":%s}' "$SIZE" > res/meta.json
+          python -c "
+          import zipfile,os
+          z=zipfile.ZipFile('res/ui.zip','w',zipfile.ZIP_DEFLATED)
+          for r,d,f in os.walk('../ui'):
+              for n in f:
+                  p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
+          z.close()"
+          dotnet build -c Release -o out1 2>&1 | tail -8
+          cp out1/AethonSetup.exe ../PRISM-Setup.exe
+          ls -l ../PRISM-Setup.exe
+      - name: Silent install and readback from the main source, nothing published
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\maincheck"
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "$PWD\PRISM-Setup.exe" -ArgumentList "/S","/D=$dir" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "silent install did not finish: the host is waiting for a click" }
+          Write-Host "silent install exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "silent install exit $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\PRISM.exe")) { throw "silent install placed no PRISM.exe in $dir" }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match "^PRISM" }
+          Write-Host ("apps entries: " + (($e | ForEach-Object { $_.DisplayName + " " + $_.DisplayVersion }) -join " | "))
+          if (@($e).Count -ne 1) { throw "expected exactly one Apps entry, got $(@($e).Count)" }
+          $a = Get-ChildItem $dir -Recurse -Filter app.asar -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $a) { throw "no app.asar in the installed folder" }
+          Remove-Item rbmain -Recurse -Force -ErrorAction SilentlyContinue
+          npx --yes @electron/asar extract $a.FullName rbmain
+          $ver = node -p "require('./rbmain/package.json').version"
+          $md5 = (Get-FileHash rbmain\app\index.html -Algorithm MD5).Hash.ToLower()
+          $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
+          Write-Host "readback: app=$ver web_index_md5=$md5 recorded=$want"
+          if ($ver -ne "1.0.55") { throw "installed app version is $ver" }
+          if ($md5 -ne $want) { throw "installed web is not what the main source packaged: got $md5 want $want" }
+          python visible_check.py rbmain/app
+          if ($LASTEXITCODE -ne 0) { throw "visible AETHON in the installed web" }
+          Write-Host "main source check ok: builds, installs silently, and the installed app is the source we packaged"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-source-check
+          path: |
+            PRISM-Setup.exe
+            web-taken.txt
+          compression-level: 0
