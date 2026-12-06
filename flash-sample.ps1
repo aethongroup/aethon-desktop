@@ -76,7 +76,13 @@ while ($sw.Elapsed.TotalMilliseconds -lt $Ms) {
   $rows += "SAMPLE t=$t avg=$($s.avg) white=$($s.white)% visible=$visible painted=$painted"
   Start-Sleep -Milliseconds 2
 }
-$rows | ForEach-Object { Write-Host $_ }
+$shown = 0
+foreach ($line in $rows) {
+  $isEarly = $line -match 't=(\d+(\.\d+)?)' -and [double]$Matches[1] -lt 500
+  $shown++
+  if ($isEarly -or ($shown % 25 -eq 0)) { Write-Host $line }
+}
+Write-Host ("FIRSTPAINT first_painted=" + $firstPainted + "ms of " + $rows.Count + " samples over " + $Ms + "ms")
 Write-Host ("SUMMARY appeared_at=${appeared}ms first_painted=${firstPainted}ms samples=" + $rows.Count + " white_frames=$whiteCount last_white=${lastWhite}ms baseline_avg=" + $base.avg)
 $rows | Set-Content -Path $Out
 try { $p.Kill() } catch {}
