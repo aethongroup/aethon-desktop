@@ -33,6 +33,30 @@ else
   exit 1
 fi
 
+# The microphone: the page asks for it, Android raises its own dialog, the gate
+# answers that dialog and reads back what the page actually got. This is the
+# thing that used to answer "مش قادر أسجل" with nothing but a trip to Settings.
+echo "--- microphone permission proof"
+adb shell am force-stop com.aethon.almahdy >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n com.aethon.almahdy/.MainActivity --ez almahdy_mic_probe true > /tmp/almahdy-start.txt 2>&1 || true
+tail -3 /tmp/almahdy-start.txt
+sleep 14
+adb shell screencap -p /sdcard/almahdy-mic-dialog.png || true
+adb pull /sdcard/almahdy-mic-dialog.png ev/almahdy-4-mic-dialog.png || true
+python3 almahdy-android-src/gate/allow-permission.py
+sleep 12
+adb shell screencap -p /sdcard/almahdy-mic-after.png || true
+adb pull /sdcard/almahdy-mic-after.png ev/almahdy-5-mic-after.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-mic-log.txt 2>/dev/null || true
+grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
+if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
+  echo "PASS: the page got the microphone after the Android dialog"
+else
+  echo "FAIL: the page never got the microphone"
+  exit 1
+fi
+
 # The launcher icon, as the phone draws it, plus the home screen.
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.aethon.almahdy >/dev/null 2>&1 || true
 sleep 14

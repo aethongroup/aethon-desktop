@@ -151,6 +151,7 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: bash almahdy-android-src/gate/run.sh
+          audio: 'true'
 
       - name: Publish the APK to its release
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'

@@ -1,32 +1,65 @@
 package com.aethon.almahdy;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * المهدي: the store at almahdy-store.pages.dev as an app. It opens straight
  * into the site with no browser bar, the back button walks the site's own
  * history, and the app updates itself in place.
+ *
+ * The microphone and the camera are part of that: the store's pages use them
+ * for voice input and for photo uploads. A WebView refuses getUserMedia
+ * outright unless the app answers WebChromeClient.onPermissionRequest, and it
+ * cannot answer honestly unless it holds the matching Android permission. So
+ * the page's request is what triggers the Android dialog, at the moment the
+ * page asks, and the page is granted only once that permission is really held.
+ * Nothing is sent to Settings.
  */
 public class MainActivity extends Activity {
 
     static final String TAG = "ALMAHDY";
     static final String SITE = "https://almahdy-store.pages.dev/";
 
-    private WebView web;
+    private static final int REQ_PAGE_PERMISSIONS = 4001;
+    private static final int REQ_FILE_CHOOSER = 4002;
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private WebView web;
+    private PermissionRequest pendingPageRequest;
+    private ValueCallback<Uri[]> pendingFileCallback;
+    private String[] pendingAndroidPermissions = new String[0];
+
+    /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
+    public class Probe {
+        @JavascriptInterface
+        public void report(String line) {
+            Log.i(TAG, "probe=" + line);
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -49,11 +82,13 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " Almahdy-Android/" + BuildConfig.VERSION_NAME);
 
-        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Probe(), "AlmahdyProbe");
+        web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "loaded=" + url + " innerWidth=" + view.getWidth());
+                runGateProbe();
             }
         });
 
@@ -62,6 +97,188 @@ public class MainActivity extends Activity {
 
         goFullScreen();
         Updater.checkQuietly(this);
+    }
+
+    private class Chrome extends WebChromeClient {
+
+        /**
+         * The page asked for the microphone or the camera. Grant it only when
+         * the app already holds the Android permission; otherwise ask for that
+         * permission now, so the Android dialog appears here and the page gets
+         * its answer as soon as the person answers it.
+         */
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            runOnUiThread(() -> {
+                List<String> needed = new ArrayList<>();
+                List<String> grantable = new ArrayList<>();
+                for (String res : request.getResources()) {
+                    String perm = null;
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                        perm = Manifest.permission.RECORD_AUDIO;
+                    } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                        perm = Manifest.permission.CAMERA;
+                    }
+                    if (perm == null) {
+                        continue;
+                    }
+                    grantable.add(res);
+                    if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                        needed.add(perm);
+                    }
+                }
+                if (grantable.isEmpty()) {
+                    Log.i(TAG, "page permission request not supported, denying");
+                    request.deny();
+                    return;
+                }
+                if (needed.isEmpty()) {
+                    Log.i(TAG, "page permission granted: " + grantable);
+                    request.grant(grantable.toArray(new String[0]));
+                    return;
+                }
+                Log.i(TAG, "page permission needs the Android dialog: " + needed);
+                if (pendingPageRequest != null) {
+                    pendingPageRequest.deny();
+                }
+                pendingPageRequest = request;
+                pendingAndroidPermissions = needed.toArray(new String[0]);
+                requestPermissions(pendingAndroidPermissions, REQ_PAGE_PERMISSIONS);
+            });
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                         FileChooserParams params) {
+            if (pendingFileCallback != null) {
+                pendingFileCallback.onReceiveValue(null);
+            }
+            pendingFileCallback = callback;
+            try {
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                String[] accept = params.getAcceptTypes();
+                if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].isEmpty()) {
+                    pick.putExtra(Intent.EXTRA_MIME_TYPES, accept);
+                }
+                startActivityForResult(Intent.createChooser(pick, "اختيار ملف"), REQ_FILE_CHOOSER);
+                return true;
+            } catch (Exception e) {
+                Log.i(TAG, "file chooser failed: " + e);
+                pendingFileCallback = null;
+                callback.onReceiveValue(null);
+                return false;
+            }
+        }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage m) {
+            Log.i(TAG, "console " + m.message());
+            return true;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_PAGE_PERMISSIONS) {
+            return;
+        }
+        PermissionRequest page = pendingPageRequest;
+        pendingPageRequest = null;
+        if (page == null) {
+            return;
+        }
+        List<String> granted = new ArrayList<>();
+        for (int i = 0; i < permissions.length; i++) {
+            boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
+            Log.i(TAG, "android permission " + permissions[i] + " granted=" + ok);
+            if (!ok) {
+                continue;
+            }
+            if (Manifest.permission.RECORD_AUDIO.equals(permissions[i])) {
+                granted.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+            } else if (Manifest.permission.CAMERA.equals(permissions[i])) {
+                granted.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+            }
+        }
+        if (granted.isEmpty()) {
+            Log.i(TAG, "page permission denied by the person");
+            page.deny();
+        } else {
+            Log.i(TAG, "page permission granted after the dialog: " + granted);
+            page.grant(granted.toArray(new String[0]));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE_CHOOSER) {
+            ValueCallback<Uri[]> callback = pendingFileCallback;
+            pendingFileCallback = null;
+            if (callback == null) {
+                return;
+            }
+            if (resultCode != RESULT_OK || data == null) {
+                callback.onReceiveValue(null);
+                return;
+            }
+            Uri single = data.getData();
+            if (single != null) {
+                callback.onReceiveValue(new Uri[]{single});
+                return;
+            }
+            if (data.getClipData() != null) {
+                int n = data.getClipData().getItemCount();
+                Uri[] many = new Uri[n];
+                for (int i = 0; i < n; i++) {
+                    many[i] = data.getClipData().getItemAt(i).getUri();
+                }
+                callback.onReceiveValue(many);
+                return;
+            }
+            callback.onReceiveValue(null);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /**
+     * The emulator proof: with --ez almahdy_mic_probe true the page itself asks
+     * for the microphone exactly as it would when someone taps its microphone,
+     * and reports what came back. The Android dialog is a real one; the gate
+     * screenshots it, allows it, and reads the report.
+     */
+    private void runGateProbe() {
+        Intent intent = getIntent();
+        if (intent == null) {
+            return;
+        }
+        final boolean mic = intent.getBooleanExtra("almahdy_mic_probe", false);
+        final boolean cam = intent.getBooleanExtra("almahdy_cam_probe", false);
+        if (!mic && !cam) {
+            return;
+        }
+        final String constraints = mic && cam ? "{audio:true,video:true}"
+                : mic ? "{audio:true}" : "{video:true}";
+        final String script =
+                "(async () => { try {"
+              + "  const st = await navigator.mediaDevices.getUserMedia(" + constraints + ");"
+              + "  const a = st.getAudioTracks()[0], v = st.getVideoTracks()[0];"
+              + "  let bytes = 0;"
+              + "  if (a) { try {"
+              + "    const rec = new MediaRecorder(st); const chunks = [];"
+              + "    rec.ondataavailable = e => chunks.push(e.data);"
+              + "    const stopped = new Promise(r => rec.onstop = r);"
+              + "    rec.start(); await new Promise(r => setTimeout(r, 2500)); rec.stop(); await stopped;"
+              + "    bytes = chunks.reduce((n, c) => n + c.size, 0);"
+              + "  } catch (e) { AlmahdyProbe.report('record-failed ' + e.name); } }"
+              + "  AlmahdyProbe.report('mic=granted audio=' + (a ? a.readyState : 'none')"
+              + "    + ' video=' + (v ? v.readyState : 'none') + ' bytes=' + bytes);"
+              + "} catch (e) { AlmahdyProbe.report('mic=denied ' + e.name + ' ' + e.message); } })();";
+        web.postDelayed(() -> web.evaluateJavascript(script, null), 1500);
     }
 
     private void goFullScreen() {
