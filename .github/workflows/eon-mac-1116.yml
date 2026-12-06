@@ -33,8 +33,10 @@ jobs:
           done
           ls -la dist
           ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
-          cd ..
+          cd ../..
+          FOUND=0
           for ASAR in $(find work/desktop/dist -name app.asar -path '*EON.app*'); do
+            FOUND=$((FOUND+1))
             rm -rf rb
             npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
             APPV=$(node -p "require('./rb/package.json').version")
@@ -45,6 +47,7 @@ jobs:
             grep -q 'by DATUM' rb/renderer/eon.js || { echo 'FAIL: the credit does not read by DATUM'; exit 1; }
             python3 visible_check.py rb/renderer
           done
+          test "$FOUND" -ge 1 || { echo 'FAIL: no packaged app bundle was found to read back'; exit 1; }
           shasum -a 256 work/desktop/dist/*.dmg | tee EON-1.11.6-mac.sha256
       - name: Publish
         env:
