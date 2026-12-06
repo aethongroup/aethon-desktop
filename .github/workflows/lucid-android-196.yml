@@ -118,6 +118,11 @@ jobs:
             # Root before anything needs it: /data/anr is root-only and iptables needs it too.
             adb root >/dev/null 2>&1 || true
             sleep 4
+            # Preconditions, asserted once and printed, so a run that cannot do the thing says so in one
+            # line instead of spending twenty minutes discovering it one failed step at a time.
+            adb shell id | grep -q 'uid=0' && echo "precondition ok: adb is root" || { echo "FAIL: adb is not root, so /data/anr and iptables are out of reach"; exit 1; }
+            PU=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); echo "precondition: app uid ${PU:-none}"; test -n "$PU" || { echo "FAIL: the app uid is not readable, so the network cannot be cut for it"; exit 1; }
+            adb shell iptables -L OUTPUT -n >/dev/null 2>&1 && echo "precondition ok: iptables is available" || { echo "FAIL: iptables is not available on this image"; exit 1; }
             V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "${{ inputs.version }}"
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
