@@ -1,0 +1,34 @@
+name: Signing key identity (public fingerprints only)
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      F_KS: ${{ secrets.FORGE_KEYSTORE_B64 }}
+      F_PW: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+      L_KS: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
+      L_PW: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
+      O_KS: ${{ secrets.ORION_KEYSTORE_BASE64 }}
+      O_PW: ${{ secrets.ORION_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Certificate fingerprints of each stored keystore, and of the published APKs
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for P in F L O; do
+            KS="${P}_KS"; PW="${P}_PW"
+            if [ -z "${!KS}" ]; then echo "$P: no keystore secret"; continue; fi
+            echo "${!KS}" | base64 -d > /tmp/$P.jks
+            echo "== $P keystore"
+            keytool -list -v -keystore /tmp/$P.jks -storepass "${!PW}" 2>&1 | grep -E 'Alias name|SHA256:|Keystore type|error|Exception' | head -6
+          done
+          for pair in "prism-android-v1.0.60 PRISM-Android-1.0.60.apk" "sentrix-v2.2.1 *.apk"; do
+            set -- $pair
+            rm -rf /tmp/a && mkdir /tmp/a
+            gh release download "$1" --repo ${{ github.repository }} --pattern "$2" --dir /tmp/a || { echo "no apk in $1"; continue; }
+            for A in /tmp/a/*.apk; do echo "== $A"; $BT/apksigner verify --print-certs "$A" | grep -E 'SHA-256|Signer #1 certificate DN'; done
+          done
