@@ -401,7 +401,7 @@ jobs:
             let bad=[];
             if(api!=='object')bad.push('aethonUpdater bridge missing');
             if(chk.available)bad.push('check says a newer version exists than the installed one');
-            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 1.0.14: '+JSON.stringify(chk));
+            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not ${{ matrix.ver }}: '+JSON.stringify(chk));
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             if(!Array.isArray(dots))bad.push('custom title bar view not found');

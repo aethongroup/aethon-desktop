@@ -1,4 +1,8 @@
 name: LUCID v53 gate (Android 1.9.3, emulator)
+# PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
+# it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
+# to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
+# edit to these numbers. See tools/release/pinned-constants.md.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
