@@ -88,13 +88,31 @@ fs.copyFileSync(path.join(AND, 'www', 'native.js'), path.join(stageAnd, 'www', '
 copyTree(path.join(AND, 'android'), path.join(stageAnd, 'android'));
 fs.copyFileSync(path.join(AND, 'package.json'), path.join(stageAnd, 'package.json'));
 
-// The android web is the web build, plus the one declared app-only file. Compare before writing.
-const andWeb = path.join(stageAnd, 'www');
-const extra = fs.readdirSync(andWeb).filter((f) => fs.statSync(path.join(andWeb, f)).isFile() && !webFiles.includes(f));
-if (extra.length !== 1 || extra[0] !== 'native.js') fail(`the android web carries files the web build does not: ${extra.join(', ')}`);
-for (const rel of webFiles) {
-  const a = sha(path.join(WEB, rel)), b = sha(path.join(andWeb, rel));
-  if (a !== b) fail(`android web differs from the web build at ${rel}`);
+// The android tree's own www is a hand-kept mirror of the web build. It is NOT what ships:
+// the payload's www is written from the web build, with native.js on top. So the one thing
+// worth checking is that the mirror has not drifted from the web it claims to mirror.
+// Compare the tree in the repo against the web build. The old check compared the staging
+// tree against the web build, which is the web build compared with the copy just made from
+// it: it could never fail, and it reported success while that tree carried an auth client
+// two host changes out of date.
+const andWww = path.join(AND, 'www');
+const appOnly = new Set(['native.js']);
+const andWebFiles = walk(andWww);
+const strays = andWebFiles.filter((rel) => !appOnly.has(rel) && !webFiles.includes(rel));
+if (strays.length) {
+  const list = strays.slice(0, 5).join(', ') + (strays.length > 5 ? ` (+${strays.length - 5} more)` : '');
+  fail(`lucid-android-src/www carries files that are neither the web build's nor native.js: ${list}`);
+}
+const drifted = andWebFiles.filter((rel) => !appOnly.has(rel) && sha(path.join(andWww, rel)) !== sha(path.join(WEB, rel)));
+if (drifted.length) {
+  const list = drifted.slice(0, 5).join(', ') + (drifted.length > 5 ? ` (+${drifted.length - 5} more)` : '');
+  fail(`lucid-android-src/www has drifted from the web build at ${list}; mirror the web build or keep only native.js`);
+}
+// The staged tree is the web build plus native.js, by construction; assert it once, so a change
+// to how it is assembled cannot pass silently.
+const stagedExtra = walk(path.join(stageAnd, 'www')).filter((rel) => !webFiles.includes(rel));
+if (stagedExtra.length !== 1 || stagedExtra[0] !== 'native.js') {
+  fail(`the staged android web carries more than native.js: ${stagedExtra.join(', ')}`);
 }
 
 // 4. Write the four payloads.
