@@ -154,7 +154,8 @@ jobs:
             test -f ev/anr1.flag && echo "note: the first launch showed a not-responding dialog" || true
             adb shell am force-stop com.aethon.lucid
             sleep 3
-            adb shell iptables -A OUTPUT -m owner --uid-owner "$PU" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$PU" -j REJECT 2>/dev/null || true
+            # One line: each line is its own shell, so $PU from the precondition line does not exist here.
+            NU=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); echo "cutting network for uid ${NU:-none}"; test -n "$NU" || { echo "FAIL: the app uid is not readable at the cut"; exit 1; }; adb shell iptables -A OUTPUT -m owner --uid-owner "$NU" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }; adb shell ip6tables -A OUTPUT -m owner --uid-owner "$NU" -j REJECT 2>/dev/null || true
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 20
