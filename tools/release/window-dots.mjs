@@ -41,9 +41,14 @@ const ok = (m) => console.log('ok   ' + LABEL + ': ' + m);
 const note = (m) => console.log('note ' + LABEL + ': ' + m);
 
 const sockets = new Set();
-const finish = (code) => { for (const ws of sockets) ws.terminate(); process.exitCode = code; setTimeout(() => process.exit(code), 100).unref(); };
+/* Exit naturally, never process.exit: stdout to a pipe is asynchronous and an explicit exit can drop
+   everything still buffered. Terminating the sockets empties the event loop so the process exits on
+   its own with the code set here. The watchdog is unref'd so it cannot hold the process open and
+   override a result that was already printed. */
+const finish = (code) => { process.exitCode = code; for (const ws of sockets) ws.terminate(); };
 fs.mkdirSync(OUT, { recursive: true });
-setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); finish(1); }, 240000);
+const watchdog = setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); finish(1); }, 240000);
+watchdog.unref();
 
 const pages = async () => JSON.parse(await get('http://127.0.0.1:' + PORT + '/json')).filter((x) => x.type === 'page');
 
