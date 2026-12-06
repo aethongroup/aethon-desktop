@@ -127,11 +127,13 @@ jobs:
             adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
             # The 1.9.10 online launch tripped the watchdog (input dispatch waited 5s for focus) and the
             # trace died with the emulator. Keep it next time: the main-thread stack is the answer.
-            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r')
+            # || true: this is a diagnostic. A device with no /data/anr makes the substitution exit
+            # non-zero, and under set -e that kills the step before the checks it exists to support.
+            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r' || true)
             if [ -n "$TR" ]; then echo "anr trace on device: $TR"; adb shell "cat /data/anr/$TR" > ev/anr-online.txt 2>/dev/null || true; fi
             if grep -q "isn't responding" ev/1-launch-ui.xml; then
               echo "FAIL: the app is not responding on a normal launch"
-              grep -A3 -i 'main" prio\|"main"' ev/anr-online.txt | head -40 || true
+              grep -A3 -i 'main" prio\|"main"' ev/anr-online.txt 2>/dev/null | head -40 || true
               exit 1
             fi
             # Cutting wifi, data and airplane mode kills Play Services on this google_apis image, and
