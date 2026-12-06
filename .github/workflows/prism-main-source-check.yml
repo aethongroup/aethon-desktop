@@ -99,6 +99,11 @@ jobs:
           python visible_check.py rbmain/app
           if ($LASTEXITCODE -ne 0) { throw "visible AETHON in the installed web" }
           Write-Host "main source check ok: builds, installs silently, and the installed app is the source we packaged"
+      - name: GPU rescue (a dead GPU process restarts the app in software mode)
+        uses: ./.github/actions/gpu-rescue
+        with:
+          exe: PRISM.exe
+          dir: ${{ runner.temp }}\maincheck
       - uses: actions/upload-artifact@v4
         if: always()
         with:

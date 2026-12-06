@@ -23,7 +23,9 @@ function aethonMarkFrame() {
   if (aethonFirstFrame) return;
   aethonFirstFrame = true;
   const ms = Date.now() - AETHON_BOOT;
-  if (ms > 20000) aethonNote('slow first frame: ' + Math.round(ms / 1000) + 's, no rescue');
+  // Always recorded, never only when slow: this line is the app's own statement that it painted,
+  // and the release gate pairs it with a screen sample so neither claim stands alone.
+  aethonNote('first-frame ' + ms + 'ms' + (ms > 20000 ? ' (slow, no rescue)' : ''));
 }
 function aethonRescue(why) {
   if (process.argv.includes('--disable-gpu')) return;
