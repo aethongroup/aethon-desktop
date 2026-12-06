@@ -22,6 +22,7 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
+          (cd work && npm pkg set version=1.9.6)
           # Take the verified v62 payload from its own release and prove the bytes before packaging.
           curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v62/lucid-desktop-v62.tar.gz
           test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "56db8a3f463a4c5ab104d9e7fa31b9b3" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
@@ -36,7 +37,7 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set version=1.9.6 homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
+          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
           (cd work && for a in 1 2 3; do (npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) && break; echo "retry $a"; sleep 15; done)
           ls -l work/dist
           ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }

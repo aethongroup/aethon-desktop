@@ -22,6 +22,7 @@ jobs:
           set -e
           cp -r lucid-desk-src work
           (cd work && npm install)
+          (cd work && npm pkg set version=1.9.6)
           # Take the verified v62 payload from its own release and prove the bytes before packaging.
           curl -fsSL -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v62/lucid-desktop-v62.tar.gz
           test "$(md5 -q /tmp/payload.tar.gz)" = "56db8a3f463a4c5ab104d9e7fa31b9b3" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
@@ -36,7 +37,7 @@ jobs:
           grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
           test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
           grep -q '__lucidOtaState' work/www/index.html || { echo "FAIL: the update hook is missing"; exit 1; }
-          (cd work && npm pkg set version=1.9.6 homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
+          (cd work && npm pkg set homepage=https://lucid-aethon.pages.dev repository.type=git repository.url=https://github.com/aethongroup/aethon-desktop.git)
           grep -q "titleBarStyle: 'hiddenInset'" work/main.js || { echo 'FAIL: mac window does not ask for the native traffic lights'; exit 1; }
           grep -q 'trafficLightPosition' work/main.js || { echo 'FAIL: mac traffic light position is not set'; exit 1; }
           cd work
