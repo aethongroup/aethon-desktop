@@ -104,7 +104,9 @@ const DOTS = `(()=>{const bs=[...document.querySelectorAll('#eonTb .dots button'
    return {id:b.id, title:b.getAttribute('title'), x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height),
     bg:s.backgroundColor, radius:s.borderRadius}}),
   squareButtons: [...document.querySelectorAll('#eonTb > button')].length,
-  brand: (()=>{const t=document.querySelector('#eonTb .t'); if(!t) return null; const r=t.getBoundingClientRect(); return {x:Math.round(r.x), y:Math.round(r.y)}})(),
+  brand: (()=>{const t=document.querySelector('#eonTb .t'); const ic=document.querySelector('#eonTb .t img'); const tx=document.querySelector('#eonTb .t span');
+   const rect=e=>{if(!e) return null; const r=e.getBoundingClientRect(); return {x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width)}};
+   return {box:rect(t), icon:rect(ic), text:rect(tx)}})(),
   viewport: {w: innerWidth, h: innerHeight, dpr: devicePixelRatio}}})()`;
 
 async function dotsMode() {
@@ -124,7 +126,8 @@ async function dotsMode() {
     ok(info.count === 0, `mac draws no dots of its own (found ${info.count})`);
     ok(info.squareButtons === 0, `mac draws no window buttons of its own (found ${info.squareButtons})`);
     ok(/mac/.test(info.cls), `the bar is in its mac mode (class "${info.cls}")`);
-    ok(!!info.brand && info.brand.x >= 70, `the brand sits clear of the native traffic lights (x=${info.brand && info.brand.x})`);
+    const bx = info.brand && info.brand.icon ? info.brand.icon.x : (info.brand && info.brand.box ? info.brand.box.x : 0);
+    ok(bx >= 70, `the brand sits clear of the native traffic lights (icon x=${bx})`);
   } else {
     ok(info.count === 3, `exactly three dots (found ${info.count})`);
     ok(info.squareButtons === 0, `no leftover square window buttons (found ${info.squareButtons})`);
@@ -139,7 +142,7 @@ async function dotsMode() {
       ok(d[i].y >= 6 && d[i].y <= 26, `dot ${i + 1} sits in the bar (y=${d[i].y})`);
       ok(d[i].id === want[i].id, `dot ${i + 1} is the ${want[i].name} control (id ${d[i].id})`);
     }
-    ok(!!info.brand && info.brand.x > d[d.length - 1].x + 30, 'the brand sits to the right of the dots');
+    ok(!!info.brand && info.brand.icon && info.brand.icon.x > d[d.length - 1].x + 30, `the brand sits to the right of the dots (icon x=${info.brand && info.brand.icon && info.brand.icon.x})`);
     const before = await stateOf(a);
     console.log('STATE before ' + JSON.stringify(before));
     ok(verdict(before) === 'normal', `the window starts normal (${verdict(before)})`);
