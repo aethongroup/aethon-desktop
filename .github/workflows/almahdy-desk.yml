@@ -1,0 +1,102 @@
+name: Almahdy desktop build (linux)
+# Builds the Mahdy desktop packages - a window around the live store, nothing
+# bundled - and proves them by opening the window and photographing it. A green
+# exit code is not the proof here: the picture and the app's own log are.
+concurrency:
+  group: almahdy-desk-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the packages must carry (for example 1.0.0)
+        required: true
+        type: string
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the AppImage and the deb
+        run: |
+          set -e
+          node -e "const f='almahdy-desk-src/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ inputs.version }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          grep -q "المهدي" almahdy-desk-src/main.js || { echo "FAIL: the shell does not name the store"; exit 1; }
+          grep -q "https://almahdy-store.pages.dev/" almahdy-desk-src/main.js || { echo "FAIL: the shell does not point at the live store"; exit 1; }
+          (cd almahdy-desk-src && npm install --no-audit --no-fund 2>&1 | tail -3)
+          for a in 1 2 3; do
+            ( (cd almahdy-desk-src && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break
+            echo "retry $a"
+            sleep 15
+          done
+          ls -l almahdy-desk-src/dist
+          test -n "$(ls almahdy-desk-src/dist/*.AppImage)" || { echo "FAIL: no AppImage was built"; exit 1; }
+          test -n "$(ls almahdy-desk-src/dist/*.deb)" || { echo "FAIL: no deb was built"; exit 1; }
+
+      - name: The deb carries the name, the version and an icon
+        run: |
+          set -e
+          DEB=$(ls almahdy-desk-src/dist/*.deb | head -1)
+          dpkg-deb -f "$DEB" Package Version Architecture Maintainer Description | sed 's/^/  /'
+          dpkg-deb -f "$DEB" Package | grep -qx almahdy-desktop || { echo "FAIL: the deb's package name is not almahdy-desktop"; exit 1; }
+          dpkg-deb -f "$DEB" Version | grep -qx "${{ inputs.version }}" || { echo "FAIL: the deb does not carry the version the run was asked for"; exit 1; }
+          rm -rf /tmp/debx && dpkg-deb -x "$DEB" /tmp/debx
+          find /tmp/debx/usr/share/applications -type f | sed 's/^/  /'
+          grep -q "Name=المهدي" /tmp/debx/usr/share/applications/*.desktop || { echo "FAIL: the desktop entry is not named المهدي"; exit 1; }
+          find /tmp/debx/usr/share/icons -name '*.png' | sed 's/^/  /'
+          test -n "$(find /tmp/debx/usr/share/icons -path '*512x512*' -name '*.png')" || { echo "FAIL: the deb carries no 512 px icon"; exit 1; }
+
+      - name: Open the window and photograph it
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils imagemagick >/dev/null 2>&1 || true
+          command -v Xvfb >/dev/null || { echo "FAIL: xvfb did not install, so no window can be opened"; exit 1; }
+          command -v import >/dev/null || { echo "FAIL: imagemagick did not install, so the window cannot be photographed"; exit 1; }
+          mkdir -p ev
+          Xvfb :99 -screen 0 1280x900x24 > /tmp/xvfb.log 2>&1 &
+          export DISPLAY=:99
+          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          APP=$(ls almahdy-desk-src/dist/*.AppImage | head -1); chmod +x "$APP"
+          (ALMAHDY_DESK_PROBE=1 "$APP" --appimage-extract-and-run --no-sandbox --disable-gpu > /tmp/desk.log 2>&1 &)
+          for i in $(seq 1 45); do grep -q 'desk=loaded' /tmp/desk.log && break; sleep 1; done
+          sleep 10
+          echo "--- what the shell said"
+          cat /tmp/desk.log || true
+          grep -q 'desk=loaded url=https://almahdy-store.pages.dev' /tmp/desk.log \
+            || { echo "FAIL: the window never finished loading the store"; exit 1; }
+          echo "--- what is on the display"
+          xwininfo -root -tree > /tmp/tree.txt || true
+          head -20 /tmp/tree.txt || true
+          grep -q "المهدي" /tmp/tree.txt || { echo "FAIL: there is no window named المهدي on the display"; exit 1; }
+          import -window root ev/almahdy-desktop-window.png
+          identify ev/almahdy-desktop-window.png || true
+          # A window that never painted is one flat colour. Counting the colours in
+          # the sample is what separates "it opened" from "it drew the store".
+          COLORS=$(identify -format "%k" ev/almahdy-desktop-window.png)
+          echo "distinct colours in the sample: $COLORS"
+          test "$COLORS" -gt 200 || { echo "FAIL: the sample is one flat colour, so the window never painted"; exit 1; }
+          echo "PASS: the window opened, is named المهدي, and drew the store"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: almahdy-desktop-evidence
+          path: |
+            ev
+            /tmp/desk.log
+            /tmp/tree.txt
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: almahdy-desktop-packages
+          path: |
+            almahdy-desk-src/dist/*.AppImage
+            almahdy-desk-src/dist/*.deb
+          compression-level: 0

@@ -1,0 +1,49 @@
+{
+  "name": "almahdy-desktop",
+  "productName": "المهدي",
+  "version": "1.0.0",
+  "description": "المهدي - حسابات تشوينة المهدي. A product of DATUM.",
+  "author": {
+    "name": "DATUM",
+    "email": "hello@aethongroup.pages.dev"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:linux": "electron-builder --linux AppImage deb --x64"
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.aethon.almahdy",
+    "productName": "المهدي",
+    "electronVersion": "37.10.3",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icon.png",
+      "category": "Utility;",
+      "maintainer": "DATUM <hello@aethongroup.pages.dev>",
+      "synopsis": "المهدي store app",
+      "description": "The Mahdy store in its own window: nothing bundled, the live site on every launch.",
+      "executableName": "almahdy",
+      "artifactName": "AlMahdy-Linux-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://almahdy-store.pages.dev"
+}
