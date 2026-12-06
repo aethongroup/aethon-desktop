@@ -40,5 +40,5 @@ runs:
         Get-Process $proc -ErrorAction SilentlyContinue | Stop-Process -Force
         if (-not $marks) { throw "no gpu-rescue marker: the GPU-death handler did not run" }
         if (-not $restarted) { throw "the app did not restart with --disable-gpu" }
-        if ($again -ne 1) { throw "expected exactly one software-mode process after the rescue, got $again: the loop guard is not working" }
+        if ($again -ne 1) { throw "expected exactly one software-mode process after the rescue, got ${again}: the loop guard is not working" }
         Write-Host "gpu rescue ok"
