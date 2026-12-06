@@ -1,0 +1,8 @@
+{
+  "appId": "com.aethon.lucid",
+  "appName": "LUCID",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
