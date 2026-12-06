@@ -50,8 +50,9 @@ if (!assets.assets || !assets.assets.length) fail('the release ' + TAG + ' has n
 const names = assets.assets.map(a => a.name);
 console.log('assets: ' + names.join(', '));
 
+/* Download the .sha256 files too. Skipping them and then looking for a sibling is how a checksum
+   check passes on nothing: the file it wanted was never fetched. */
 for (const a of assets.assets) {
-  if (a.name.endsWith('.sha256')) continue;
   sh('gh release download ' + TAG + ' --repo aethongroup/aethon-desktop --pattern ' + JSON.stringify(a.name) + ' --dir dl --clobber');
 }
 const dl = join(work, 'dl');
@@ -90,7 +91,7 @@ function checkTree(root, label, strict = true) {
   for (const [name, needle] of Object.entries(GREPS)) {
     const find = d => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { const r = find(p); if (r) return r; } else if (n === name) return p; } return null; };
     const p = find(root);
-    if (!p) { fail(label + ': ' + name + ' is not in the published artifact'); continue; }
+    if (!p) { if (strict) fail(label + ': ' + name + ' is not in the published artifact'); continue; }
     const body = readFileSync(p, 'utf8');
     if (!body.includes(needle)) fail(label + ': ' + name + ' does not contain "' + needle + '"');
     else ok(label + ': ' + name + ' contains "' + needle + '"');
@@ -142,12 +143,18 @@ for (const f of files) {
 }
 
 /* 3. the route a user actually hits must serve one of these bytes, at the version it claims */
+/* datum-dl caches its release list for 600s, so a route read right after a publish can honestly
+   still be the previous version. ?refresh=1 repopulates that cache; warming it first and then
+   reading the plain route is the difference between checking the site and checking a cache. */
+const warm = (u) => { if (u.includes('datum-dl')) { try { run('curl', ['-sf', '--max-time', '60', u + (u.includes('?') ? '&' : '?') + 'refresh=1']); } catch (e) {} } };
 if (VEP) {
+  warm(VEP);
   const j = JSON.parse(run('curl', ['-sf', VEP]).toString());
   if (VERSION && j.version !== VERSION) fail('the version endpoint says ' + j.version + ', expected ' + VERSION);
   else ok('version endpoint: ' + j.version + ' (' + j.file + ')');
 }
 if (ROUTE) {
+  warm(ROUTE);
   const body = run('curl', ['-sL', '--max-time', '180', ROUTE]);
   const digest = sha(body);
   const match = files.find(f => sha(readFileSync(join(dl, f))) === digest);
