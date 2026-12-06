@@ -37,6 +37,29 @@ def fetch(url, accept=None):
     return urllib.request.urlopen(req, timeout=90)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+_NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+
+def latest(product, platform):
+    """The share-link route. It must hand a person a file, not a page of JSON."""
+    url = "%s/latest/%s/%s" % (BASE, product, platform)
+    req = urllib.request.Request(url, headers={"user-agent": UA})
+    try:
+        r = _NO_REDIRECT.open(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308) and e.headers.get("location"):
+            return None
+        return "HTTP %s" % e.code
+    except Exception as e:  # noqa: BLE001
+        return "error %s" % e
+    return None
+
+
 def version(product, platform):
     """The worker's JSON answer for one route, or a reason it does not apply."""
     url = "%s/version/%s/%s" % (BASE, product, platform)
@@ -127,6 +150,12 @@ def main():
             if why:
                 rows.append((product, platform, "FAIL", why))
                 failures.append("%s/%s: %s" % (product, platform, why))
+                continue
+
+            why = latest(product, platform)
+            if why:
+                rows.append((product, platform, "FAIL", "share link: " + why))
+                failures.append("%s/%s: /latest/ did not hand back a file: %s" % (product, platform, why))
                 continue
 
             tag = info.get("tag") or "?"
