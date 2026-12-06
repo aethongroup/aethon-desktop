@@ -101,7 +101,7 @@ jobs:
                 $bmp.Save("$PWD\evidence\run$i\hang-screen.png")
                 $p.Kill()
               }
-              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; New-Item -ItemType Directory -Force evidence | Out-Null; Copy-Item "$env:TEMP\aethon-setup-log.txt" "evidence\hostlog-run$i-attempt$attempt.txt"; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
               Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
               Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
               Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
@@ -120,6 +120,15 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: Setup step failed, so keep the Windows crash evidence
+        if: ${{ failure() }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $since = (Get-Date).AddMinutes(-45)
+          $ev = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; StartTime=$since} -ErrorAction SilentlyContinue
+          if ($ev) { $ev | ForEach-Object { "=== $($_.TimeCreated) id=$($_.Id) $($_.ProviderName)"; $_.Message; "" } | Out-File evidence\win-events-1000-1001.txt -Encoding utf8 } else { "no Application events 1000 or 1001 in the last 45 minutes" | Out-File evidence\win-events-1000-1001.txt }
+          Get-Content evidence\win-events-1000-1001.txt | Select-Object -First 60
       - name: Update over the previous version (the published build, then this one, same folder)
         shell: pwsh
         run: |
