@@ -121,6 +121,15 @@ jobs:
             adb shell pidof com.aethon.lucid || { echo "FAIL: the app process is not running after launch"; exit 1; }
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
+            # The 1.9.10 online launch tripped the watchdog (input dispatch waited 5s for focus) and the
+            # trace died with the emulator. Keep it next time: the main-thread stack is the answer.
+            TR=$(adb shell 'ls -t /data/anr 2>/dev/null | head -1' | tr -d '\r')
+            if [ -n "$TR" ]; then echo "anr trace on device: $TR"; adb shell "cat /data/anr/$TR" > ev/anr-online.txt 2>/dev/null || true; fi
+            if grep -q "isn't responding" ev/1-launch-ui.xml; then
+              echo "FAIL: the app is not responding on a normal launch"
+              grep -A3 -i 'main" prio\|"main"' ev/anr-online.txt | head -40 || true
+              exit 1
+            fi
             # Cutting wifi, data and airplane mode kills Play Services on this google_apis image, and
             # the system then kills LUCID because its WebView holds the GMS font provider: the step
             # measured whether Play Services outlives the network cut, not whether the app works with
