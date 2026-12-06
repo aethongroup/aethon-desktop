@@ -122,7 +122,9 @@ jobs:
             adb wait-for-device
             adb shell id | grep -q 'uid=0' && echo "precondition ok: adb is root" || { echo "FAIL: adb is not root, so /data/anr and iptables are out of reach"; exit 1; }
             PU=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); test -n "$PU" || PU=$(adb shell cmd package list packages -U 2>/dev/null | grep -m1 'com.aethon.lucid' | grep -o 'uid:[0-9]*' | cut -d: -f2 | tr -d '\r'); test -n "$PU" || PU=$(adb shell dumpsys package com.aethon.lucid 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r'); echo "precondition: app uid ${PU:-none}"; test -n "$PU" || { echo "FAIL: the app uid is not readable"; exit 1; }
-            adb shell iptables -L OUTPUT -n >/dev/null 2>&1 && echo "precondition ok: iptables is available" || { echo "FAIL: iptables is not available on this image"; exit 1; }
+            # Prove the capability we will actually use (add a rule, then remove it), not a listing:
+            # `iptables -L OUTPUT` answers non-zero on this image while -A works, which failed a run.
+            TP=$(adb shell stat -c %u /data/data/com.aethon.lucid 2>/dev/null | tr -d '\r'); adb shell iptables -A OUTPUT -m owner --uid-owner "$TP" -j REJECT && adb shell iptables -D OUTPUT -m owner --uid-owner "$TP" -j REJECT && echo "precondition ok: iptables can cut a uid" || { echo "FAIL: iptables cannot cut the app's uid on this image"; exit 1; }
             V=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "${{ inputs.version }}"
             adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
