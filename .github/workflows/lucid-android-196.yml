@@ -134,7 +134,19 @@ jobs:
             # A not-responding dialog here is the emulator under load, not the app: the 1.9.8 control run
             # showed the same dialog with 384 skipped frames while a v71 run launched clean. So this is
             # recorded with its trace and does not fail the build; the offline checks are what gate it.
-            grep -q "isn't responding" ev/1-launch-ui.xml && { echo "note: the emulator showed a not-responding dialog on launch; trace kept in ev/anr-online.txt ($(wc -l < ev/anr-online.txt 2>/dev/null || echo 0) lines)"; grep -A3 -i 'main"' ev/anr-online.txt 2>/dev/null | head -20 || true; } || true
+            grep -q "isn't responding" ev/1-launch-ui.xml && touch ev/anr1.flag || true
+            # One dialog on a loaded runner is noise; the same dialog twice is the app. Launch again and
+            # only fail when both launches show it. (The 1.9.8 control shows it too, so this gates the
+            # product, not the runner.)
+            adb shell am force-stop com.aethon.lucid
+            sleep 3
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb exec-out screencap -p > ev/1b-launch.png
+            adb shell uiautomator dump /sdcard/u0b.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/u0b.xml ev/1b-launch-ui.xml >/dev/null 2>&1 || true
+            grep -q "isn't responding" ev/1b-launch-ui.xml && { test -f ev/anr1.flag && { echo "FAIL: the app showed a not-responding dialog on two launches in a row"; head -c 400 ev/1b-launch-ui.xml; exit 1; } || echo "note: not-responding dialog on the second launch only, the first was clean; treating it as a busy runner"; } || true
+            test -f ev/anr1.flag && echo "note: the first launch showed a not-responding dialog; trace kept in ev/anr-online.txt ($(wc -l < ev/anr-online.txt 2>/dev/null || echo 0) lines)" || true
             # Each line of this script runs in its own shell, so a variable set on one line is gone
             # on the next and a multi-line if is a syntax error. Everything that shares state is one line.
             adb root >/dev/null 2>&1 || true
