@@ -125,8 +125,19 @@ jobs:
             if (r.exceptionDetails) return { __err: String((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text) };
             return r.result ? r.result.value : undefined;
           }
+          // The page target exists as soon as the renderer starts, and the app boots after that: on
+          // the first run the probe read the page mid-boot, before preload's DOMContentLoaded hook
+          // had built the bar, and called a working build broken. Wait for the window to settle and
+          // for the bar to appear, then read it.
+          let settled = null;
+          for (let i = 0; i < 60; i++) {
+            settled = await ev(`({ state: document.readyState, bar: !!document.getElementById('pTb'), nodes: document.querySelectorAll('*').length, bodyKids: document.body ? document.body.children.length : -1 })`);
+            if (settled && settled.state === 'complete' && settled.bar) break;
+            await sleep(500);
+          }
+          console.log('settled:', JSON.stringify(settled));
           const report = await ev(`(() => {
-            const out = { title: document.title, lang: document.documentElement.lang, nodes: document.querySelectorAll('*').length };
+            const out = { title: document.title, lang: document.documentElement.lang, nodes: document.querySelectorAll('*').length, ready: document.readyState, bodyKids: document.body ? document.body.children.length : -1, firstChild: document.body && document.body.firstElementChild ? (document.body.firstElementChild.tagName + '#' + (document.body.firstElementChild.id || '')) : null };
             out.updater = { obj: typeof window.aethonUpdater, check: typeof (window.aethonUpdater||{}).check, apply: typeof (window.aethonUpdater||{}).apply, progress: typeof (window.aethonUpdater||{}).onProgress };
             const bar = document.getElementById('pTb');
             if (!bar) { out.bar = null; return out; }
@@ -160,8 +171,11 @@ jobs:
           echo "launching $APP"
           "$APP/Contents/MacOS/$(basename "$APP" .app)" --remote-debugging-port=9333 --no-sandbox --disable-gpu > app.log 2>&1 &
           echo $! > app.pid
-          node probe.mjs
-          echo "--- app.log tail"; tail -30 app.log
+          if ! node probe.mjs; then
+            echo "--- app.log tail"; tail -60 app.log || true
+            exit 1
+          fi
+          echo "--- app.log tail"; tail -20 app.log || true
 
       - name: Publish only what this run produced
         run: |
