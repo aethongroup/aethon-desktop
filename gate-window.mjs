@@ -117,6 +117,10 @@ async function stateOf(st) {
 }
 
 function verdict(s) {
+  if (s.os === 'minimized' || s.os === 'maximized') return s.os;
+  // A page that reports itself hidden in a window the window manager still calls normal is a
+  // minimised window whose window manager does not publish the state; say so rather than guess.
+  if (s.os === 'normal' && s.dom && s.dom.vis === 'hidden') return 'minimized';
   if (s.os && s.os !== 'probe-failed' && s.os !== 'unknown' && s.os !== 'nowindow') return s.os;
   return 'unknown';
 }
