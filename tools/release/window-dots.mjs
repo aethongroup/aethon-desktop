@@ -40,24 +40,27 @@ const fail = (m) => { console.log('FAIL ' + LABEL + ': ' + m); bad++; };
 const ok = (m) => console.log('ok   ' + LABEL + ': ' + m);
 const note = (m) => console.log('note ' + LABEL + ': ' + m);
 
+const sockets = new Set();
+const finish = (code) => { for (const ws of sockets) ws.terminate(); process.exitCode = code; setTimeout(() => process.exit(code), 100).unref(); };
 fs.mkdirSync(OUT, { recursive: true });
-setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); process.exitCode = 1; }, 240000);
+setTimeout(() => { console.log('FAIL ' + LABEL + ': watchdog, the dot check did not finish in 4 minutes'); finish(1); }, 240000);
 
 const pages = async () => JSON.parse(await get('http://127.0.0.1:' + PORT + '/json')).filter((x) => x.type === 'page');
 
 async function connect(page) {
   const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false });
-  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  sockets.add(ws);
+  await new Promise((r, j) => { const timer = setTimeout(() => j(new Error('CDP connection timeout')), 5000); ws.on('open', () => { clearTimeout(timer); r(); }); ws.on('error', j); });
   let id = 0; const pend = {};
   ws.on('message', (m) => { m = JSON.parse(m); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } });
   const withTimeout = (pr, ms) => Promise.race([pr, new Promise((r) => setTimeout(() => r(null), ms))]);
   const sendT = (method, params = {}, ms = 8000) => withTimeout(new Promise((r) => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); }), ms);
   const send = (method, params = {}) => sendT(method, params);
-  const ev = (expression) => new Promise((r, j) => {
+  const ev = (expression) => Promise.race([new Promise((r, j) => {
     const i = ++id;
     pend[i] = (m) => { if (m.result && m.result.exceptionDetails) return j(new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 240))); r(m.result && m.result.result ? m.result.result.value : undefined); };
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-  });
+  }), new Promise((r,j) => setTimeout(() => j(new Error('CDP evaluation timed out')), 8000))]);
   const shot = async (name) => {
     const i = ++id;
     const m = await Promise.race([
@@ -137,7 +140,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     } catch (e) {}
     await sleep(1000);
   }
-  if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); process.exitCode = 1; return; }
+  if (!page) { fail('no page with three labelled window dots was found (target "' + (TARGET || 'any') + '")'); finish(1); return; }
   ok('dots are in ' + page.url);
   ok('dom: ' + JSON.parse(await C.ev(LIST)).join(' | '));
 
@@ -197,7 +200,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   ok('touch-hold ' + touch.label + ': ' + look(touch));
   noGlyph(touch, 'during a touch-hold');
   isCovered(touch, 'during a touch-hold');
-  await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await C.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
   await sleep(600);
   /* A touch that the app reads as a click leaves the window minimized; bring it back before clicking. */
   try {
@@ -214,13 +217,14 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
      biggest other page when there is one. */
   let MAIN = null;
   try {
-    for (const p of (await pages()).filter((x) => x !== page)) {
+    for (const p of (await pages()).filter((x) => x.id !== page.id)) {
       const c2 = await connect(p);
       const g2 = await c2.evT('JSON.stringify({w:innerWidth,h:innerHeight,vis:document.visibilityState})', 5000);
       if (!g2) continue;
       const j2 = JSON.parse(g2);
-      if (!MAIN || j2.w * j2.h > MAIN.area) MAIN = { c: c2, area: j2.w * j2.h };
+      if (!MAIN || j2.w * j2.h > MAIN.area) MAIN = { c: c2, area: j2.w * j2.h, id: p.id, url: p.url };
     }
+    if (MAIN && MAIN.area <= rest[0].vw * rest[0].vh) MAIN = null;
     if (MAIN) ok('the window the dots control is a separate page (' + MAIN.area + ' px2), so its geometry is what the clicks are read from');
   } catch (e) {}
   const bounds = async () => {
@@ -248,6 +252,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     await C.sendT('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', buttons: 0, clickCount: 1 }, 6000);
   };
   const b0 = await bounds();
+  if (!b0 || b0.state === 'hidden' || b0.state === 'minimized') throw new Error('Action baseline must be readable and visible, got ' + JSON.stringify(b0));
   const pick = (want) => rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
 
   const dMax = pick('Maximize');
@@ -257,7 +262,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     const b1 = await bounds();
     const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized');
     if (grew) ok('click Maximize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + b1.w + 'x' + b1.h + ' ' + b1.state);
-    else note('click Maximize changed nothing on this display (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading'));
+    else fail('click Maximize not verified (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading'));
     await C.shot('click-maximize');
     await click(dMax); await sleep(1200);   /* back to the size it started at */
   }
@@ -265,27 +270,29 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
   const dMin = pick('Minimize');
   if (!dMin) fail('there is no Minimize dot to click');
   else {
+    const beforeMin = await bounds();
+    if (!beforeMin || beforeMin.state === 'hidden' || beforeMin.state === 'minimized') throw new Error('Minimize baseline is not visible: ' + JSON.stringify(beforeMin));
     await click(dMin); await sleep(1500);
     const b2 = await bounds();
-    const went = b2 === null || (b0 && (b2.state === 'minimized' || b2.state === 'hidden' || b2.w < b0.w || b2.h < b0.h));
+    const went = b2 && (b2.state === 'minimized' || b2.state === 'hidden');
     if (went) ok('click Minimize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'the window stopped answering'));
-    else note('click Minimize changed nothing on this display (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'no reading'));
+    else fail('click Minimize not verified (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b2 ? b2.w + 'x' + b2.h + ' ' + b2.state : 'no reading'));
     await C.shot('click-minimize');
-    /* Bring it back before the close click: a hidden window does not receive one. Clicking Maximize is
-       what brings it back on a build without Browser.setWindowBounds. */
-    await click(dMax); await sleep(1500);
+    /* Request focus, then require a visible state before attempting Close. */
+    await (MAIN ? MAIN.c : C).sendT('Page.bringToFront', {}, 6000); await sleep(1500);
     const b3 = await bounds();
-    ok('window back for the close click: ' + (b3 ? b3.w + 'x' + b3.h + ' ' + b3.state : 'no reading'));
+    if (!b3 || b3.state === 'hidden' || b3.state === 'minimized') throw new Error('Window restore not verified; Close cannot be tested from a hidden window');
+    ok('window restored and visible for Close');
   }
 
   const dClose = rest[0];
   await click(dClose); await sleep(1500);
-  let closed = false;
-  try { const r = await C.evT('1', 4000); if (r === null || r === undefined) closed = true; } catch (e) { closed = true; }
-  if (!closed) { const b3 = await bounds(); fail('click Close did nothing: the window is still there at ' + (b3 ? b3.w + 'x' + b3.h + ' ' + b3.state : 'no reading')); }
-  else ok('click Close works: the window went away');
+  const remaining = await pages();
+  const controlledId = MAIN ? MAIN.id : page.id;
+  const closed = !remaining.some(p => p.id === controlledId);
+  if (!closed) fail('Close not verified: controlled page target is still present');
+  else ok('click Close works: controlled page target disappeared');
 
-  note('the window actions (maximize, minimize, close) are only measurable on a display with a window manager; on a bare Xvfb a working dot reads as a dead one, so they are reported above and not counted as failures here');
   console.log(bad ? 'WINDOW DOTS: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW DOTS PASS for ' + LABEL + ' (' + (has('verbose') ? '3 dots, no glyph in any state' : '3 dots, no glyph at rest, hovered, pressed or held') + ')');
-  process.exitCode = bad ? 1 : 0;
-})().catch((e) => { console.log('FAIL ' + LABEL + ': ' + String(e && e.message || e)); process.exitCode = 1; });
+  finish(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL ' + LABEL + ': ' + String(e && e.message || e)); finish(1); });
