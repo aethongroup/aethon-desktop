@@ -47,6 +47,7 @@ jobs:
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v65/lucid-desktop-v65.tar.gz
           test "$(md5sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "95291466709541e468d81d0c5f31f714" || { echo "FAIL: the payload tarball is not the gated re-cut (md5)"; exit 1; }
           test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "cf9b94bdb25940b924f52d17266fb5b3640935edb8a572ab13453c2b23b37a90" || { echo "FAIL: the payload tarball is not the gated re-cut (sha256)"; exit 1; }
+          echo "payload sha256 read: $(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)"
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/payload.tar.gz -C /tmp/p && rm -rf work/www && cp -a /tmp/p/www work/www
           # The shell must come from the same payload as the web tree. The gate on the updater's test
           # hooks lives in main.js; a shell taken from the gate branch would ship the ungated one.
