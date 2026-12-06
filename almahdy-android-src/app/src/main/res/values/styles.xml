@@ -2,7 +2,10 @@
     <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0f3b8c</item>
         <item name="android:colorBackground">#0f3b8c</item>
-        <item name="android:statusBarColor">#0f3b8c</item>
-        <item name="android:navigationBarColor">#0f3b8c</item>
+        <!-- The store draws edge to edge: no bar colours of its own, and it is
+             allowed under a notch or a hole punch on every side. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

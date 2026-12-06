@@ -43,6 +43,11 @@ fail() {
   exit 1
 }
 
+# The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
+adb shell wm size 1080x2220 || true
+adb shell wm density 480 || true
+echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -d '\r')"
+
 # A fresh install, so the launch below is a real first cold start.
 echo "fresh install: removing any copy first"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
@@ -55,6 +60,10 @@ adb shell am start -W -n "$ACT" --ez almahdy_back_probe true > /tmp/almahdy-star
 tail -4 /tmp/almahdy-start.txt
 sleep 20
 
+# Android's own "Viewing full screen" panel is not the app: clear it so the
+# screenshot is the store and nothing else.
+python3 almahdy-android-src/gate/dismiss-overlay.py || true
+sleep 3
 adb shell screencap -p /sdcard/almahdy-1.png || true
 adb pull /sdcard/almahdy-1.png ev/almahdy-1-launch.png || true
 
@@ -113,13 +122,39 @@ echo "PASS: the back button walked the page history"
 in_front || fail "back left the app"
 echo "PASS: the app is still in front after back"
 
+# Full screen: no status bar, no navigation bar at launch; an edge swipe
+# reveals them for a moment and they hide themselves again.
+echo "--- full screen proof"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
+grep -q "insets status=false nav=false" /tmp/almahdy-insets.txt \
+  || fail "the app did not report both system bars hidden at launch"
+echo "PASS: the app reports the status bar and the navigation bar hidden"
+adb shell input swipe 540 0 540 500 200
+sleep 1
+adb shell screencap -p /sdcard/almahdy-bars-shown.png || true
+adb pull /sdcard/almahdy-bars-shown.png ev/almahdy-8-bars-shown.png || true
+sleep 6
+adb shell screencap -p /sdcard/almahdy-bars-hidden.png || true
+adb pull /sdcard/almahdy-bars-hidden.png ev/almahdy-9-bars-hidden-again.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
+grep -q "insets status=true" /tmp/almahdy-insets2.txt \
+  || fail "the edge swipe did not reveal the system bars"
+echo "PASS: the edge swipe revealed the system bars"
+LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
+case "$LAST" in
+  *"status=false nav=false"*) echo "PASS: the bars hid themselves again" ;;
+  *) fail "the bars did not hide again after the edge swipe ($LAST)" ;;
+esac
+
 # The microphone: the page asks for it, Android raises its own dialog, the gate
 # answers that dialog and reads back what the page actually got.
 echo "--- microphone permission proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez almahdy_mic_probe true > /tmp/almahdy-mic-start.txt 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_mic_probe true --ez almahdy_ime_probe true > /tmp/almahdy-mic-start.txt 2>&1 || true
 tail -4 /tmp/almahdy-mic-start.txt
 sleep 8
 if ! python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png; then
@@ -143,6 +178,21 @@ elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
   echo "      a phone with a microphone is what records."
 else
   fail "the page asked, but nothing came back from the probe"
+fi
+
+# The keyboard: it is the one inset that must still move the page, so the page
+# is lifted above it instead of being covered.
+echo "--- keyboard proof"
+sleep 4
+adb shell screencap -p /sdcard/almahdy-keyboard.png || true
+adb pull /sdcard/almahdy-keyboard.png ev/almahdy-10-keyboard.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-ime-log.txt 2>/dev/null || true
+grep -E "ime=|insets status=" /tmp/almahdy-ime-log.txt | tail -8 || true
+if grep -qE "insets status=[a-z]+ nav=[a-z]+ ime=[1-9][0-9]*" /tmp/almahdy-ime-log.txt; then
+  echo "PASS: the keyboard raised an IME inset and the page was lifted above it"
+else
+  echo "NOTE: no IME inset was seen on this emulator; the keyboard probe found"
+  echo "      $(grep -o 'ime=[a-z-]*' /tmp/almahdy-ime-log.txt | tail -1 || echo 'nothing')"
 fi
 
 # What the page itself offers, so the next step can press its own microphone

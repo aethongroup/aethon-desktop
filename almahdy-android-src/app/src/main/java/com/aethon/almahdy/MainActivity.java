@@ -23,6 +23,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -71,10 +76,40 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         Log.i(TAG, "oncreate start, cold=" + (savedInstanceState == null));
 
+        // Edge to edge for real: the window is laid out over the system bars,
+        // and the store's own background runs under the status bar, the
+        // gesture bar and a notch.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0f3b8c"));
         setContentView(root);
         goFullScreen();
+
+        // The bars are hidden, so the page gets the whole screen. The one inset
+        // that must still be respected is the keyboard: it takes the bottom of
+        // the screen, so the page is lifted above it instead of being covered.
+        ViewCompat.setOnApplyWindowInsetsListener(root, new androidx.core.view.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsetsCompat onApplyWindowInsets(View v, WindowInsetsCompat insets) {
+                boolean status = insets.isVisible(WindowInsetsCompat.Type.statusBars());
+                boolean nav = insets.isVisible(WindowInsetsCompat.Type.navigationBars());
+                int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                int cutoutTop = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
+                Log.i(TAG, "insets status=" + status + " nav=" + nav
+                        + " ime=" + ime + " cutoutTop=" + cutoutTop);
+                v.setPadding(0, 0, 0, ime);
+                if (status || nav) {
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            goFullScreen();
+                        }
+                    });
+                }
+                return insets;
+            }
+        });
 
         // First frame first. Building a WebView on the launch path is what makes
         // a cold start feel stuck; the window is already up and painted here.
@@ -236,6 +271,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        goFullScreen();
         if (requestCode != REQ_PAGE_PERMISSIONS) {
             return;
         }
@@ -311,6 +347,21 @@ public class MainActivity extends Activity {
         }
         final boolean mic = intent.getBooleanExtra("almahdy_mic_probe", false);
         final boolean cam = intent.getBooleanExtra("almahdy_cam_probe", false);
+        final boolean ime = intent.getBooleanExtra("almahdy_ime_probe", false);
+        if (ime) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    // The keyboard proof: focus whatever field the store has, so
+                    // the keyboard comes up over the page for the gate to see.
+                    web.evaluateJavascript(
+                            "(function(){var e=document.querySelector('input,textarea');"
+                          + "if(!e){AlmahdyProbe.report('ime=no-field');return 'none';}"
+                          + "e.focus();AlmahdyProbe.report('ime=focused ' + (e.name||e.type||e.tagName));"
+                          + "return 'ok';})()", null);
+                }
+            }, 6000);
+        }
         if (!mic && !cam) {
             return;
         }
@@ -365,23 +416,23 @@ public class MainActivity extends Activity {
         }, 1000);
     }
 
+    /**
+     * Immersive: both bars hidden, and an edge swipe brings them back for a
+     * moment before they hide themselves again. Applied on every focus change,
+     * so a dialog or the keyboard cannot leave the app in a windowed state.
+     */
     private void goFullScreen() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                c.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                  | View.SYSTEM_UI_FLAG_FULLSCREEN
-                  | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        }
+        WindowInsetsControllerCompat c =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        goFullScreen();
     }
 
     @Override
