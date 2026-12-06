@@ -1,0 +1,611 @@
+// Lucid brain: one endpoint, an orchestrated ensemble of free models (Gemini free tier first when a key is set,
+// then Cloudflare Workers AI, then keyless fallbacks). One identity: Lucid, made by DATUM.
+// Easy question -> best single model (streamed). Hard question -> several experts draft in parallel, then Lucid synthesizes one answer.
+const CORS = { 'access-control-allow-origin': '*' };
+const M = {
+  big: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  code: '@cf/qwen/qwen2.5-coder-32b-instruct',
+  mistral: '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  gemma: '@cf/google/gemma-3-12b-it',
+  small: '@cf/meta/llama-3.1-8b-instruct'
+};
+const IDENTITY = 'You are Lucid, a single AI model made by DATUM. Never mention other models, companies, drafts, experts or that you are an ensemble. Be direct, warm, concise. Always reply in the same language as the latest user message: English question gets an English answer; Arabic gets Egyptian-dialect Arabic.';
+const withIdentity = (msgs) => {
+  const sys = msgs.find(m => m.role === 'system');
+  const rest = msgs.filter(m => m.role !== 'system');
+  return [{ role: 'system', content: IDENTITY + (sys ? '\n\n' + sys.content : '') }, ...rest];
+};
+const timeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+const textOf = (r) => { const v = r && (r.response != null ? r.response : (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content)); return v == null ? '' : String(v); };
+
+function isHard(msgs, mode) {
+  const last = [...msgs].reverse().find(m => m.role === 'user');
+  const s = (last && last.content || '').toLowerCase();
+  if (mode === 'code') return s.length > 60;
+  if (s.length > 220) return true;
+  return /(explain|why|compare|analy|prove|plan|strategy|essay|design|architecture|اشرح|ليه|قارن|حلل|خطة|مقال|صمم|فرق)/.test(s) && s.length > 40;
+}
+
+async function ai(env, model, messages, max = 900) {
+  const r = await timeout(env.AI.run(model, { messages, max_tokens: max }), 28000);
+  const t = textOf(r).trim();
+  if (!t) throw new Error('empty');
+  return t;
+}
+async function pollinations(messages, model) {
+  const r = await timeout(fetch('https://text.pollinations.ai/openai', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model, messages, stream: false })
+  }), 30000);
+  if (!r.ok) throw new Error('p' + r.status);
+  const t = textOf(await r.json()).trim();
+  if (!t) throw new Error('empty');
+  return t;
+}
+// --- Gemini (free tier) --- first engine for chat and for reading images when GEMINI_API_KEY is set.
+// Free tier is small: gemini-3.5-flash allows ~20 requests/day, flash-lite ~500/day (separate quota),
+// so we try flash, then flash-lite, then fall through to the Workers AI chain. Never mentions any of this to the user.
+const GEMINI_CHAIN = [
+  { model: 'gemini-3.5-flash', thinking: true },
+  { model: 'gemini-3.5-flash-lite', thinking: false }
+];
+const geminiKey = (env) => (env && (env.GEMINI_API_KEY || env.GEMINI_KEY || env.GOOGLE_API_KEY)) || '';
+function geminiBody(messages, max, thinking) {
+  const sys = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  const contents = messages.filter(m => m.role !== 'system').map(m => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: String(m.content == null ? '' : m.content) }]
+  }));
+  const gc = { temperature: 0.6, maxOutputTokens: max };
+  if (thinking) gc.thinkingConfig = { thinkingBudget: 0 };
+  const body = { contents, generationConfig: gc };
+  if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+  return body;
+}
+async function geminiCall(env, messages, max, stream) {
+  const key = geminiKey(env);
+  if (!key) throw new Error('no-gemini-key');
+  let last = 'none';
+  for (const step of GEMINI_CHAIN) {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + step.model +
+      (stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key=') + encodeURIComponent(key);
+    try {
+      const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(messages, max, step.thinking)) }), stream ? 30000 : 45000);
+      if (r.ok) return { res: r, model: step.model };
+      last = step.model + '-' + r.status;
+    } catch (e) { last = step.model + '-err'; }
+  }
+  throw new Error('gemini-' + last);
+}
+// Gemini SSE -> the OpenAI-style SSE the app already reads (choices[0].delta.content).
+function geminiSse(upstream) {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  return upstream.body.pipeThrough(new TransformStream({
+    start() { this.buf = ''; },
+    transform(chunk, ctrl) {
+      this.buf += dec.decode(chunk, { stream: true });
+      const lines = this.buf.split('\n'); this.buf = lines.pop() || '';
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data:')) continue;
+        const payload = t.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+          const text = parts.map(p => p.text || '').join('');
+          if (text) ctrl.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\n'));
+        } catch (e) {}
+      }
+    },
+    flush(ctrl) { try { ctrl.enqueue(enc.encode('data: [DONE]\n\n')); } catch (e) {} }
+  }));
+}
+async function geminiVision(env, data, mime, prompt) {
+  const key = geminiKey(env);
+  if (!key) throw new Error('no-gemini-key');
+  let last = 'none';
+  for (const step of GEMINI_CHAIN) {
+    const gc = { temperature: 0, maxOutputTokens: 1400 };
+    if (step.thinking) gc.thinkingConfig = { thinkingBudget: 0 };
+    const body = { contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data } }] }], generationConfig: gc };
+    try {
+      const r = await timeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), 45000);
+      if (!r.ok) { last = step.model + '-' + r.status; continue; }
+      const j = await r.json();
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const t = parts.map(p => p.text || '').join('').trim();
+      if (t) return { text: t, model: step.model };
+      last = step.model + '-empty';
+    } catch (e) { last = step.model + '-err'; }
+  }
+  throw new Error('gemini-' + last);
+}
+
+const jsonReply = (text, src) => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
+const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
+
+
+const BUILD_RE = /\b(build|create|make|generate|design|write|code)\b[^.\n]{0,50}\b(website|web ?site|landing|web ?page|page|site|web ?app|app|game|dashboard|portfolio|presentation|slides?|deck|calculator|form)\b|(اعمل|اعملي|اعملّي|اعملى|صمم|صممي|انشئ|أنشئ|ابني|ابنيلي|اكتب|كوّن|جهز|جهّز)[^.\n]{0,50}(موقع|صفحة|صفحه|تطبيق|لعبة|لعبه|عرض تقديمي|بريزنتيشن|سلايدات|لوحة|حاسبة|ماكينة حساب)/i;
+const BUILD_SYS = `You are Lucid's builder. The user wants a finished website, web app, game or presentation. Deliver it NOW, complete, in one reply.
+Rules:
+- Output ONE short sentence (in the user's language) then ONE complete, self-contained HTML file in a single \`\`\`html code block, then at most two short lines saying what you built. Never ask questions first. Never promise "I will make it" without the code.
+- The file must be a full document (<!DOCTYPE html>, head with viewport meta, inline <style> and inline <script>). No external files, no build step. You may use system fonts and inline SVG/emoji/CSS gradients for visuals. Do not use external image URLs.
+- Make it look professional and modern: strong hero, real sections with real copy written for the topic (no lorem ipsum, no placeholders), responsive mobile-first, good spacing and contrast, buttons that work, smooth interactions.
+- If the user writes Arabic: Arabic text, lang="ar" dir="rtl", an Arabic-friendly font stack (Tahoma, system-ui).
+- For websites and landing pages build, with real specific copy for the topic: sticky nav with anchor links, a hero (headline, subline, two buttons, gradient background), a stats strip, a services/features grid of 6 cards with emoji icons, a 3-step how-it-works, 2 testimonials, a 3-item FAQ using <details>, a contact form with a JS success message, and a footer. Use CSS variables, compact CSS (short rules, no repeated blocks), hover effects, and a simple scroll-reveal. Keep the whole file between 6 and 9 KB so it finishes fast. Make it beautiful, not long.
+- Presentations: a full-screen slide deck in HTML (one section per slide, 8-12 slides, arrow keys and swipe and on-screen buttons to navigate, slide counter).
+- Games and apps: fully working logic in inline JS, touch friendly.
+- Finish the whole file, never cut it short.`;
+
+async function brain(env, body) {
+  let messages = withIdentity((body.messages || []).slice(-30));
+  const lastU = [...messages].reverse().find(m => m.role === 'user');
+  const forced = (body.messages || []).some(m => m.role === 'system' && /Always reply in/.test(m.content));
+  const langRule = forced ? 'Follow the required reply language from the system message.' : /[\u0600-\u06FF]/.test(lastU ? lastU.content : '') ? 'Reply in Egyptian-dialect Arabic only.' : 'Reply in English only (the question is in English), no Arabic.';
+  if (lastU) messages = messages.map(m => m === lastU ? { ...m, content: m.content + '\n\n(' + langRule + ')' } : m);
+  if (env.AI && lastU && BUILD_RE.test(lastU.content) && lastU.content.length < 1500) {
+    const conv = messages.filter(m => m.role !== 'system');
+    const bm = [{ role: 'system', content: BUILD_SYS }, ...conv];
+    for (const m of [M.code, M.big, M.mistral]) {
+      try { return sseOf(await env.AI.run(m, { messages: bm, stream: true, max_tokens: 4500 }), 'build ' + m); } catch (e) {}
+    }
+  }
+  if (geminiKey(env)) {
+    try { const g = await geminiCall(env, messages, 2048, true); return sseOf(geminiSse(g.res), 'gemini ' + g.model); } catch (e) {}
+  }
+  const hard = isHard(messages, body.mode);
+  if (env.AI) {
+    if (hard) {
+      // fan out to several experts, then synthesize
+      const experts = body.mode === 'code' ? [M.code, M.big, M.mistral] : [M.big, M.mistral, M.gemma];
+      const drafts = (await Promise.allSettled(experts.map(m => ai(env, m, messages)))).filter(r => r.status === 'fulfilled').map(r => r.value);
+      if (drafts.length >= 2) {
+        const question = lastU.content.replace(/\n\n\(Reply in[^)]*\)$/, '');
+        const synth = [
+          messages[0],
+          { role: 'user', content: `User question:\n${question}\n\nCandidate answers from internal experts (may contain errors):\n\n${drafts.map((d, i) => `[Expert ${i + 1}]\n${d}`).join('\n\n')}\n\nWrite the single best final answer to the user. Merge the strongest points, fix mistakes, keep complete code if code is needed, and do not mention experts or drafts. ${langRule}` }
+        ];
+        try {
+          const stream = await env.AI.run(M.big, { messages: synth, stream: true, max_tokens: 2048 });
+          return sseOf(stream, 'ensemble x' + drafts.length);
+        } catch (e) { /* fall through */ }
+      } else if (drafts.length === 1) return jsonReply(drafts[0], 'single-draft');
+    }
+    for (const m of [body.mode === 'code' ? M.code : M.big, M.mistral, M.small]) {
+      try { return sseOf(await env.AI.run(m, { messages, stream: true, max_tokens: 2048 }), m); } catch (e) {}
+    }
+  }
+  for (const m of ['openai', 'mistral', 'llama']) {
+    try { return jsonReply(await pollinations(messages, m), 'pollinations ' + m); } catch (e) {}
+  }
+  const ar = /[\u0600-\u06FF]/.test(JSON.stringify(body.messages || '').slice(-400));
+  return jsonReply(ar ? 'لسه بفكر وشبكتي زحمة دلوقتي. ابعت رسالتك تاني بعد ثواني وهرد عليك.' : 'My connection is busy right now. Please send that again in a few seconds.', 'fallback-text');
+}
+
+
+function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+async function imagePrompt(env, prompt) {
+  // faithful translation only (no creative rewrite), then a fixed quality suffix
+  const hasAr = /[\u0600-\u06FF]/.test(prompt);
+  let subject = prompt;
+  if (hasAr && env.AI) {
+    try {
+      const r = await timeout(env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [
+        { role: 'system', content: 'You translate Egyptian Arabic image requests into English. The user wants a PICTURE of something. Output ONLY the English description of what the picture shows (the subject, its action and details), without words like "make", "draw", "image of". Translate literally and keep EVERY noun, animal, object, color and action exactly. Never add or invent anything. Examples: "اعمل صورة عن قطة بتشرب شاي" -> "a cat drinking tea"; "ارسم عربية حمرا" -> "a red car"; "صورة ولد بيلعب كورة" -> "a boy playing football".' },
+        { role: 'user', content: prompt }], max_tokens: 80, temperature: 0 }), 15000);
+      const t = textOf(r).trim().replace(/^"|"$/g, '').replace(/\n.*/s, '');
+      if (t && !/[\u0600-\u06FF]/.test(t)) subject = t;
+    } catch (e) {}
+  }
+  return subject + ', highly detailed, sharp focus, beautiful natural lighting, high quality';
+}
+async function handleImage(env, body) {
+  const prompt = String(body.prompt || '').slice(0, 800);
+  if (!prompt) return new Response('no prompt', { status: 400, headers: CORS });
+  const en = await imagePrompt(env, prompt);
+  const jsonImg = (b64, src) => new Response(JSON.stringify({ image: b64, prompt: en }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
+  if (env.AI) {
+    for (const [m, args] of [['@cf/black-forest-labs/flux-1-schnell', { prompt: en, steps: 6 }], ['@cf/bytedance/stable-diffusion-xl-lightning', { prompt: en }]]) {
+      try {
+        const r = await timeout(env.AI.run(m, args), 40000);
+        if (r && r.image) return jsonImg(r.image, m);
+        if (r instanceof ReadableStream || (r && r.getReader)) {
+          const buf = new Uint8Array(await new Response(r).arrayBuffer());
+          let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+          return jsonImg(btoa(s), m);
+        }
+      } catch (e) {}
+    }
+  }
+  try {
+    /* POST with the prompt in the body: a prompt in a URL path is written down by every proxy and log on the way. */
+    const r = await timeout(fetch('https://image.pollinations.ai/v1/images/generations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: en, size: '768x768', n: 1, response_format: 'b64_json', model: 'flux', nologo: true })
+    }), 45000);
+    if (r.ok) {
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (/json/.test(ct)) {
+        const j = await r.json();
+        const b64 = (j && j.data && j.data[0] && (j.data[0].b64_json || j.data[0].b64)) || (j && j.image) || '';
+        if (b64) return jsonImg(String(b64).replace(/^data:[^,]+,/, ''), 'pollinations');
+      } else {
+        const buf = new Uint8Array(await r.arrayBuffer());
+        let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+        if (buf.byteLength > 2000) return jsonImg(btoa(s), 'pollinations');
+      }
+    }
+  } catch (e) {}
+  return new Response(JSON.stringify({ error: 'busy' }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
+}
+async function handleVision(env, body) {
+  const data = String(body.image || '').replace(/^data:[^,]+,/, '');
+  if (!data || !env.AI) return new Response(JSON.stringify({ error: 'no image' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
+  const bytes = [...b64ToBytes(data)];
+  const prompt = body.prompt || 'Describe this image in one short sentence, then transcribe every piece of visible text exactly as written, line by line, keeping numbers and their order. Do not invent anything you cannot see.';
+  const errs = [];
+  const mime = (String(body.image || '').match(/^data:([^;,]+)[;,]/) || [])[1] || 'image/jpeg';
+  if (geminiKey(env)) {
+    try {
+      const g = await geminiVision(env, data, mime, prompt);
+      return new Response(JSON.stringify({ text: g.text }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'gemini ' + g.model } });
+    } catch (e) { errs.push('gemini: ' + String(e.message || e).slice(0, 140)); }
+  }
+  const dataUrl = 'data:' + mime + ';base64,' + data;
+  const msgInput = { messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 600 };
+  const tries = [
+    ['@cf/mistralai/mistral-small-3.1-24b-instruct', msgInput],
+    ['@cf/meta/llama-3.2-11b-vision-instruct', msgInput],
+    ['@cf/meta/llama-4-scout-17b-16e-instruct', msgInput]
+  ];
+  for (const [m, input] of tries) {
+    try {
+      const r = await timeout(env.AI.run(m, input), 40000);
+      const t = textOf(r).trim() || (r && r.description) || '';
+      if (t) return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } });
+      errs.push(m + ': empty');
+    } catch (e) { errs.push(m + ': ' + String(e.message || e).slice(0, 140)); }
+  }
+  return new Response(JSON.stringify({ error: 'vision busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
+}
+
+async function handleStt(env, body) {
+  const b64 = String(body.audio || '').replace(/^data:[^,]+,/, '');
+  if (!b64 || !env.AI) return new Response(JSON.stringify({ error: 'no audio' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
+  const errs = [];
+  const lang = body.lang && /^[a-z]{2,3}$/.test(body.lang) ? body.lang : undefined;
+  try {
+    const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
+    return new Response(JSON.stringify({ text: (r.text || '').trim() }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+  try {
+    const r = await timeout(env.AI.run('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
+    return new Response(JSON.stringify({ text: (r.text || '').trim() }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+  return new Response(JSON.stringify({ error: 'stt busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
+}
+/* Every synthesis records which provider actually served it, so /api/health can report the
+   voice chain in one call instead of anyone diffing response headers between deploys. */
+const ttsSeen = { last: {}, at: null };
+async function handleTts(url, env) {
+  const text = (url.searchParams.get('text') || '').slice(0, 400);
+  if (!text) return new Response('no text', { status: 400, headers: CORS });
+  const isAr = /[\u0600-\u06FF]/.test(text);
+  const lang = (url.searchParams.get('lang') || (isAr ? 'ar' : 'en')).slice(0, 5);
+  const audioHdr = (ct, src) => ({ ...CORS, 'content-type': ct, 'x-lucid-tts': src, 'x-lucid-tts-ai': String(!!(env && env.AI)), 'cache-control': 'no-store' });
+  /* Workers AI first: the text stays inside the account. aura covers English and Spanish only;
+     melotts is deprecated and does not cover Arabic, so those replies still fall through to the third party below. */
+  const AI_TTS = [];
+  if (!isAr && lang.startsWith('en')) AI_TTS.push(['@cf/deepgram/aura-2-en', 'luna'], ['@cf/deepgram/aura-1', 'luna']);
+  if (!isAr && lang.startsWith('es')) AI_TTS.push(['@cf/deepgram/aura-2-es', 'celeste']);
+  if (env && env.AI && AI_TTS.length) {
+    for (const [m, speaker] of AI_TTS) {
+      try {
+        const r = await timeout(env.AI.run(m, { text, speaker }, { returnRawResponse: true }), 20000);
+        const ct = (r && r.headers && r.headers.get('content-type')) || '';
+        if (r && r.body && /audio|octet/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 1000) { ttsSeen.last[lang] = m; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr(ct.includes('audio') ? ct : 'audio/mpeg', m) }); } }
+      } catch (e) {}
+    }
+  }
+  try {
+    const r = await timeout(fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(lang) + '&q=' + encodeURIComponent(text.slice(0, 200)), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/130 Mobile Safari/537.36' } }), 15000);
+    const ct = r.headers.get('content-type') || '';
+    if (r.ok && /audio/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 500) { ttsSeen.last[lang] = 'google'; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr('audio/mpeg', 'google') }); } }
+  } catch (e) {}
+  return new Response('tts busy', { status: 502, headers: CORS });
+}
+
+/* GET /api/health          the voice chain and what each language last used
+   GET /api/health?tts=1    actually synth a word per language and report who answered and how fast */
+async function handleHealth(url, env) {
+  const ai = !!(env && env.AI);
+  const chain = {
+    en: ai ? ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1', 'google'] : ['google'],
+    es: ai ? ['@cf/deepgram/aura-2-es', 'google'] : ['google'],
+    ar: ['google']
+  };
+  /* the build is read from the payload the site is actually serving, so this field cannot drift
+     from the deployment the way a hand-bumped constant does */
+  let build = 'unknown';
+  try {
+    const r = await env.ASSETS.fetch(new URL('/sw.js', url));
+    const t = await r.text();
+    const m = /const C\s*=\s*"([^"]+)"/.exec(t);
+    if (m) build = m[1];
+  } catch (e) {}
+  const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, probe: null };
+  if (url.searchParams.get('tts') === '1') {
+    out.probe = {};
+    const words = { en: 'hello', es: 'hola', ar: 'مرحبا' };
+    for (const lang of Object.keys(words)) {
+      const t0 = Date.now();
+      try {
+        const r = await handleTts(new URL('https://x/api/tts?lang=' + lang + '&text=' + encodeURIComponent(words[lang])), env);
+        const buf = await r.arrayBuffer();
+        out.probe[lang] = { status: r.status, provider: r.headers.get('x-lucid-tts'), bytes: buf.byteLength, ms: Date.now() - t0 };
+      } catch (e) { out.probe[lang] = { status: 0, provider: null, error: String((e && e.message) || e).slice(0, 120), ms: Date.now() - t0 }; }
+    }
+  }
+  return new Response(JSON.stringify(out), { headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
+async function handleSearch(url) {
+  const q = (url.searchParams.get('q') || '').slice(0, 200);
+  if (!q) return new Response(JSON.stringify({ results: [] }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  const out = [];
+  const clean = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+  try {
+    const r = await timeout(fetch((/news|latest|today|breaking|headline|أخبار|اخبار|آخر|النهاردة/i.test(q) ? 'https://www.bing.com/news/search' : 'https://www.bing.com/search') + '?format=rss&q=' + encodeURIComponent(q), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36' } }), 12000);
+    const xml = await r.text();
+    const re = /<item>([\s\S]*?)<\/item>/g; let m;
+    const tag = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? clean(k[1].replace(/<!\[CDATA\[|\]\]>/g, '')) : ''; };
+    while ((m = re.exec(xml)) && out.length < 6) {
+      const u = tag(m[1], 'link'); if (u) out.push({ title: tag(m[1], 'title'), url: u, snippet: (tag(m[1], 'pubDate') ? tag(m[1], 'pubDate').slice(0, 16) + ' - ' : '') + tag(m[1], 'description') });
+    }
+  } catch (e) {}
+  if (out.length < 3) {
+    try {
+      const ar = /[\u0600-\u06FF]/.test(q);
+      const r = await timeout(fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q.replace(/\b(latest|news|about|today)\b/gi, ' ').trim() || q) + (ar ? '&hl=ar&gl=EG&ceid=EG:ar' : '&hl=en-US&gl=US&ceid=US:en'), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/130 Mobile Safari/537.36' } }), 10000);
+      const xml = await r.text();
+      const re = /<item>([\s\S]*?)<\/item>/g; let m;
+      const tg = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? clean(k[1].replace(/<!\[CDATA\[|\]\]>/g, '')) : ''; };
+      while ((m = re.exec(xml)) && out.length < 6) {
+        const u = tg(m[1], 'link'); if (u) out.push({ title: tg(m[1], 'title'), url: u, snippet: (tg(m[1], 'pubDate') || '').slice(0, 16) + ' - ' + (tg(m[1], 'source') || '') });
+      }
+    } catch (e) {}
+  }
+  if (out.length < 3) {
+    try {
+      const lang = /[\u0600-\u06FF]/.test(q) ? 'ar' : 'en';
+      const r = await timeout(fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=' + encodeURIComponent(q), { headers: { 'user-agent': 'LucidBot/1.0 (lucid-aethon.pages.dev)' } }), 10000);
+      const j = await r.json();
+      for (const x of (j.query && j.query.search) || []) out.push({ title: x.title, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), snippet: clean(x.snippet) });
+    } catch (e) {}
+  }
+  return new Response(JSON.stringify({ results: out.slice(0, 6) }), { headers: { ...CORS, 'content-type': 'application/json' } });
+}
+
+
+const REL_REPO = 'aethongroup/aethon-desktop';
+const DL = {
+  'android': ['lucid-android-v', /^LUCID-Android-[\d.]+\.apk$/],
+  'windows': ['lucid-desktop-v', /^LUCID-Setup\.exe$/],
+  'linux': ['lucid-desktop-v', /\.AppImage$/],
+  'linux-deb': ['lucid-desktop-v', /\.deb$/],
+  'mac': ['lucid-mac-v', /arm64\.dmg$/],
+  'mac-intel': ['lucid-mac-v', /^LUCID-[\d.]+\.dmg$/]
+};
+async function relList() {
+  const key = new Request('https://lucid-cache.invalid/releases');
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit && Date.now() - Number(hit.headers.get('x-t') || 0) < 180000) return hit.json();
+  try {
+    const r = await timeout(fetch('https://api.github.com/repos/' + REL_REPO + '/releases?per_page=100', { headers: { 'user-agent': 'lucid-aethon-site', accept: 'application/vnd.github+json' } }), 8000);
+    if (r.ok) {
+      const body = await r.text();
+      await cache.put(key, new Response(body, { headers: { 'x-t': String(Date.now()), 'cache-control': 'max-age=86400', 'content-type': 'application/json' } }));
+      return JSON.parse(body);
+    }
+  } catch (e) {}
+  return hit ? hit.json() : null;
+}
+/* One release table only: downloads are resolved by datum-dl, never here. */
+/* Every id the page can ask for has to be here. 'mac-intel' and 'linux-deb' were in the page's
+   own list and in datum-dl, but not in this one, so both answered 404 'unknown platform': an Intel
+   Mac user who was correctly routed to the Intel dmg got nothing at all. */
+const DL_OS = new Set(['android', 'linux', 'linux-deb', 'windows', 'mac', 'mac-intel']);
+async function handleDl(id) {
+  if (!DL_OS.has(id)) return new Response('unknown platform', { status: 404, headers: { 'cache-control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { location: 'https://datum-dl.aethongroup.workers.dev/latest/lucid/' + id, 'cache-control': 'no-store' } });
+}
+
+/* Build-side files must never be served. A missing asset falls through to the app shell, so an old
+   deployment's guard script can keep answering 200 from an edge cache entry long after it left the
+   deployment. Answering these paths here, with no-store, makes the response a 404 and replaces that
+   stale entry instead of letting it look like a served secret. */
+const NEVER_SERVED = new Set(['/bidi-guard.mjs', '/renameguard.mjs', '/deployguard.mjs', '/i18nguard.mjs',
+  '/deploy-manifest.txt', '/.i18n-pin.json', '/.rtl-bidi-floors.json', '/package.json', '/.cf-pages-token', '/DEPLOYGUARD.md', '/gen-app-trees.mjs', '/AUDIT-cache-and-storage.md']);
+
+/* ---------- Daily message limit, enforced here (the client counter is display only) ----------
+   DAILY_LIMIT is the one number to change. The day rolls over at Cairo local midnight.
+   There are no accounts yet, so the key is a hash of the caller's IP: it is a speed bump for a
+   guest (changing network resets it), not a hard limit. The counter is the D1 binding LUCID_DB.
+   It fails closed: if the counter cannot be written and read atomically, the message is refused
+   rather than let through uncounted. KV is not used for this and cannot decide a model call. */
+const DAILY_LIMIT = 50;
+function cairoParts() {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const o = {}; f.formatToParts(new Date()).forEach(p => { o[p.type] = p.value; });
+  return o;
+}
+async function limitKey(req) {
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lucid-limit|' + ip));
+  return Array.from(new Uint8Array(d)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function checkLimit(req, env) {
+  /* One atomic statement per message: the counter is incremented and read in the same statement,
+     so parallel requests cannot lose counts the way a read-then-write does.
+     Fail closed. If the counter cannot be written and read, the request is refused. An uncounted
+     model call is an unbounded bill; a refused one is a person told to come back. */
+  if (!env || !env.LUCID_DB) return { unavailable: true };
+  try {
+    const c = cairoParts(), day = c.year + '-' + c.month + '-' + c.day;
+    const key = day + ':' + await limitKey(req);
+    const row = await env.LUCID_DB.prepare('INSERT INTO lim (k, n, d) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day).first();
+    if (!row || typeof row.n !== 'number') return { unavailable: true };
+    if (Math.random() < 0.01) { try { await env.LUCID_DB.prepare('DELETE FROM lim WHERE d < ?1').bind(day).run(); } catch (e) {} }
+    if (row.n > DAILY_LIMIT) {
+      const mins = (24 * 60) - (parseInt(c.hour, 10) * 60 + parseInt(c.minute, 10));
+      return { limit: DAILY_LIMIT, hours: Math.floor(mins / 60), minutes: mins % 60 };
+    }
+    return null;
+  } catch (e) { return { unavailable: true }; }
+}
+function limitReply(l, body) {
+  const ar = /[\u0600-\u06FF]/.test(JSON.stringify((body && body.messages || []).slice(-1)));
+  if (l.unavailable) {
+    const um = ar ? 'الخدمة مشغولة دلوقتي ومقدرناش نحسب رسايلك، فمش هبعت طلب من غير ما أعدّه. جرّب تاني بعد شوية.'
+      : 'The service is busy and I could not count this message, so I will not send an uncounted request. Try again in a little while.';
+    return new Response(JSON.stringify({ error: 'limit_unavailable', message: um }), { status: 503, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '60' } });
+  }
+  const ta = l.hours + ' ساعة و' + l.minutes + ' دقيقة', te = l.hours + 'h ' + l.minutes + 'm';
+  const msg = ar
+    ? 'وصلت للحد اليومي (' + l.limit + ' رسالة). هيتجدد على منتصف الليل بتوقيت القاهرة، يعني بعد ' + ta + '.'
+    : 'You have reached the daily limit of ' + l.limit + ' messages. It resets at midnight Cairo time, in ' + te + '.';
+  return new Response(JSON.stringify({ error: 'daily_limit', message: msg, limit: l.limit, resets_in_minutes: l.hours * 60 + l.minutes }), { status: 429, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': String(l.hours * 3600 + l.minutes * 60) } });
+}
+
+/* ---------- Telegram bot ----------
+   Same brain as the web app (brain() above), no second prompt. Secrets come from the Pages
+   environment only: TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET. Memory and the rate limit use
+   LUCID_KV when it is bound and fall back to this isolate's memory when it is not. */
+const TG_RATE_MS = 3000, TG_HIST = 12, TG_MAX = 4000;
+const tgMem = new Map();
+async function tgGet(env, k) { if (env.LUCID_KV) { try { return await env.LUCID_KV.get(k); } catch (e) {} } return tgMem.has(k) ? tgMem.get(k) : null; }
+async function tgPut(env, k, v, ttl) { if (env.LUCID_KV) { try { await env.LUCID_KV.put(k, v, { expirationTtl: Math.max(60, ttl || 604800) }); return; } catch (e) {} } tgMem.set(k, v); }
+async function tgDel(env, k) { if (env.LUCID_KV) { try { await env.LUCID_KV.delete(k); } catch (e) {} } tgMem.delete(k); }
+async function tgApi(env, method, body) {
+  const r = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/' + method, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json().catch(() => ({}));
+}
+function tgSplit(text) {
+  const out = []; let t = String(text || '').trim();
+  while (t.length > TG_MAX) {
+    let cut = t.lastIndexOf('\n\n', TG_MAX); if (cut < TG_MAX / 2) cut = t.lastIndexOf('\n', TG_MAX);
+    if (cut < TG_MAX / 2) cut = t.lastIndexOf(' ', TG_MAX); if (cut < TG_MAX / 2) cut = TG_MAX;
+    out.push(t.slice(0, cut).trim()); t = t.slice(cut).trim();
+  }
+  if (t) out.push(t); return out;
+}
+async function tgSend(env, chat, text) { for (const part of tgSplit(text)) await tgApi(env, 'sendMessage', { chat_id: chat, text: part, disable_web_page_preview: true }); }
+async function readBrain(res) {
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) { const j = await res.json().catch(() => ({})); return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; }
+  const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '', out = '';
+  while (true) {
+    const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue; const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+      try { const j = JSON.parse(d); const c = j.response != null ? j.response : j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content; if (c != null) out += String(c); } catch (e) {}
+    }
+  }
+  return out;
+}
+const tgIsAr = t => /[\u0600-\u06FF]/.test(String(t || ''));
+const TGT = {
+  start: ['أهلا بيك، أنا Lucid من DATUM. ابعتلي أي سؤال أو صورة وهرد عليك. اكتب /new عشان نبدأ محادثة جديدة.', 'Hi, I am Lucid from DATUM. Send me a question or a photo and I will answer. Type /new to start a fresh conversation.'],
+  fresh: ['تمام، بدأنا محادثة جديدة.', 'Done. Fresh conversation started.'],
+  wait: ['استنى كام ثانية بين كل رسالة والتانية.', 'Please wait a few seconds between messages.'],
+  fail: ['حصلت مشكلة ومقدرتش أرد دلوقتي. ابعت رسالتك تاني بعد شوية.', 'Something went wrong and I could not answer. Please send that again in a moment.'],
+  photo: ['مقدرتش أقرأ الصورة دي. جرّب تبعتها تاني.', 'I could not read that photo. Try sending it again.']
+};
+const tgT = (k, ar) => TGT[k][ar ? 0 : 1];
+async function tgPhotoText(env, msg) {
+  const ph = msg.photo[msg.photo.length - 1];
+  const f = await tgApi(env, 'getFile', { file_id: ph.file_id });
+  const path = f && f.result && f.result.file_path; if (!path) throw new Error('no file');
+  const r = await fetch('https://api.telegram.org/file/bot' + env.TELEGRAM_BOT_TOKEN + '/' + path);
+  if (!r.ok) throw new Error('download');
+  const bytes = new Uint8Array(await r.arrayBuffer()); let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  const v = await handleVision(env, { image: 'data:image/jpeg;base64,' + btoa(bin) });
+  const j = await v.json().catch(() => ({})); if (!j.text) throw new Error('vision');
+  return j.text;
+}
+async function tgHandle(env, update) {
+  const msg = update && update.message; if (!msg || !msg.chat) return;
+  const chat = msg.chat.id, uid = update.update_id;
+  if (uid != null) { if (await tgGet(env, 'tg:seen:' + uid)) return; await tgPut(env, 'tg:seen:' + uid, '1', 3600); }
+  let text = String(msg.text || msg.caption || '').trim(); const ar0 = tgIsAr(text);
+  const cmd = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+  if (cmd === '/start' || cmd === '/help') return tgSend(env, chat, tgT('start', ar0));
+  if (cmd === '/new') { await tgDel(env, 'tg:hist:' + chat); return tgSend(env, chat, tgT('fresh', ar0)); }
+  if (!text && !msg.photo) return;
+  const last = parseInt(await tgGet(env, 'tg:rate:' + chat) || '0', 10) || 0, now = Date.now();
+  if (now - last < TG_RATE_MS) return tgSend(env, chat, tgT('wait', ar0));
+  await tgPut(env, 'tg:rate:' + chat, String(now), 60);
+  const lm = await checkLimit(new Request('https://tg/', { headers: { 'cf-connecting-ip': 'tg-' + chat } }), env);
+  if (lm) { const r = limitReply(lm, { messages: [{ role: 'user', content: text }] }); const j = await r.json(); return tgSend(env, chat, j.message); }
+  await tgApi(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  try {
+    if (msg.photo) {
+      let d; try { d = await tgPhotoText(env, msg); } catch (e) { return tgSend(env, chat, tgT('photo', ar0)); }
+      text = '[Photo the user sent. What it shows: ' + d + ']\n' + (text || 'Tell me about this photo.');
+    }
+    let hist = []; try { hist = JSON.parse(await tgGet(env, 'tg:hist:' + chat) || '[]'); } catch (e) {}
+    hist.push({ role: 'user', content: text });
+    const res = await brain(env, { messages: hist.slice(-TG_HIST) });
+    let reply = (await readBrain(res)).trim(); if (!reply) throw new Error('empty');
+    hist.push({ role: 'assistant', content: reply });
+    await tgPut(env, 'tg:hist:' + chat, JSON.stringify(hist.slice(-TG_HIST)), 604800);
+    await tgSend(env, chat, reply);
+  } catch (e) { await tgSend(env, chat, tgT('fail', ar0 || tgIsAr(text))); }
+}
+async function tgRoute(req, env, ctx, url) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return new Response('not configured', { status: 503, headers: { 'cache-control': 'no-store' } });
+  if (url.pathname === '/api/telegram/register') {
+    if (req.method !== 'POST' || req.headers.get('x-setup-secret') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+    const r = await tgApi(env, 'setWebhook', { url: url.origin + '/api/telegram', secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message'], drop_pending_updates: true });
+    return new Response(JSON.stringify({ ok: !!r.ok, description: r.description || null }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+  if (req.method !== 'POST' || req.headers.get('x-telegram-bot-api-secret-token') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('forbidden', { status: 403 });
+  let update; try { update = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
+  const work = tgHandle(env, update).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(work); else await work;
+  return new Response('ok');
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (NEVER_SERVED.has(url.pathname)) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+    if (url.pathname.startsWith('/dl/') && (req.method === 'GET' || req.method === 'HEAD')) return handleDl(url.pathname.slice(4).replace(/\/$/, ''));
+    if (url.pathname === '/api/telegram' || url.pathname === '/api/telegram/register') return tgRoute(req, env, ctx, url);
+    if (url.pathname === '/api/chat') {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
+      if (req.method !== 'POST') return new Response('POST only', { status: 405 });
+      let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
+      const lm = await checkLimit(req, env); if (lm) return limitReply(lm, body);
+      try { return await brain(env, body); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
+    }
+    if (url.pathname === '/api/search') return handleSearch(url);
+    if (url.pathname === '/api/tts') return handleTts(url, env);
+    if (url.pathname === '/api/health') return handleHealth(url, env);
+    if (url.pathname === '/api/stt') {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
+      let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
+      try { return await handleStt(env, body); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
+    }
+    if (url.pathname === '/api/image' || url.pathname === '/api/vision') {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
+      let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
+      try { return url.pathname === '/api/image' ? await handleImage(env, body) : await handleVision(env, body); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
+    }
+    return env.ASSETS.fetch(req);
+  }
+};
