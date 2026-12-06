@@ -21,3 +21,29 @@ main-thread stack in `ev/anr-online.txt`.
 
 Gate: the workflow fails only when two consecutive launches both show the dialog, so a busy runner
 cannot block a release and a build that reliably blocks its main thread still cannot ship.
+
+## A deploy from a stale local copy silently reverts production
+
+The datum-dl worker was edited locally from a copy older than what was deployed. Deploying it put an
+old `omniverse-v` prefix back as CORTEX's desktop tag family, and `/latest/cortex/windows` went from
+serving CORTEX-Setup-5.81.0.exe to resolving an APK-only 4.6.1 tag and answering not_available.
+
+Check: before deploying a worker or a config, read the live version and diff it against the local file.
+A hash of the local file proves nothing on its own - the file has to be compared with what is running.
+
+## A route derived from the release feed can name an artifact that is not there
+
+Returning `lucid-android-v1.9.10` to draft left `/version/lucid/android` and `/latest/lucid/android`
+still advertising that tag, because the feed cache (600s) outlived the release state. The tag still
+exists, but its assets are not publicly downloadable from a draft, so every client that followed the
+route got a 404 on the file itself.
+
+Check: after any draft flip, fetch every route for that product and HEAD the URL each one hands out.
+Unpublishing is not complete until the feed cache is invalidated in the same operation (bump the cache
+key). The reverse case - a published release whose upload has not landed yet - is the same bug, and
+publish-last is its upload-shaped twin.
+
+## `?refresh=1` does nothing
+
+There is no refresh handler in the datum-dl worker. A cache refresh needs the cache key bumped and a
+deploy. Reading `?refresh=1` as "the cache was repopulated" was wrong for a whole night of checks.
