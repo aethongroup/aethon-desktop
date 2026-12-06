@@ -45,17 +45,28 @@ const settle = Number(arg('settle', '2500'));
 const outFile = arg('out');
 let expectStr = arg('expect');
 
-if (!packFile) { console.error('usage: lang-probe.js --pack <pack file> [--src <source string list>] [--expect <string>] [--key <storage key> --value <json>] [--root <selector>] [--print-expect]'); process.exit(2); }
+if (!packFile && !has('no-pack')) { console.error('usage: lang-probe.js --pack <pack file> [--src <source string list>] [--expect <string>] [--key <storage key> --value <json>] [--root <selector>] [--no-pack] [--print-expect]'); process.exit(2); }
+if (has('no-pack')) console.log('no pack given: this run asserts lang and dir only, because the app takes its text from a translation service');
 
 // --- the expectation comes out of the product's own pack -------------------------------------
 function readPack(file) {
   const src = fs.readFileSync(file, 'utf8');
   const strings = [];
   const arrays = [];
-  const push = (v) => { if (typeof v === 'string') strings.push(v); else if (Array.isArray(v)) { const flat = []; v.forEach(x => { if (typeof x === 'string') flat.push(x); }); if (flat.length) arrays.push(flat); v.forEach(push); } else if (v && typeof v === 'object') Object.values(v).forEach(push); };
+  const maps = [];
+  const push = (v) => {
+    if (typeof v === 'string') { strings.push(v); return; }
+    if (Array.isArray(v)) { const flat = []; v.forEach(x => { if (typeof x === 'string') flat.push(x); }); if (flat.length) arrays.push(flat); v.forEach(push); return; }
+    if (v && typeof v === 'object') {
+      const plain = {};
+      for (const [k, val] of Object.entries(v)) if (typeof val === 'string') plain[k] = val;
+      if (Object.keys(plain).length) maps.push(plain);
+      Object.values(v).forEach(push);
+    }
+  };
   const trimmed = src.trim();
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    try { push(JSON.parse(trimmed)); readPack.arrays = arrays; return strings; } catch (e) {}
+    try { push(JSON.parse(trimmed)); readPack.arrays = arrays; readPack.maps = maps; return strings; } catch (e) {}
   }
   // A JS pack assigns its array or object to some window property; run it against a stub window
   // and take whatever arrays or objects of strings it produced, whatever the property is called.
@@ -72,6 +83,7 @@ function readPack(file) {
     while ((m = re.exec(src))) strings.push(JSON.parse('"' + m[1] + '"'));
   }
   readPack.arrays = arrays;
+  readPack.maps = maps;
   return strings;
 }
 
@@ -84,7 +96,8 @@ const longest = (file) => {
   return arrays.sort((a, b) => b.length - a.length)[0];
 };
 
-const packStrings = longest(packFile) || readPack(packFile);
+const packStrings = packFile ? (longest(packFile) || readPack(packFile)) : [];
+// longest() ran readPack, which leaves the keyed maps it found on the function object.
 const srcStrings = srcFile && fs.existsSync(srcFile) ? longest(srcFile) : null;
 
 // How this pack answers a source string: positionally (LUCID's LUCID_PACK[i] is the translation of
@@ -94,18 +107,14 @@ let keyedPack = null;
 function translator() {
   const positional = srcStrings ? srcStrings.length === packStrings.length : false;
   const byKey = new Map();
-  try {
-    const src = fs.readFileSync(packFile, 'utf8').trim();
-    if (src.startsWith('{')) {
-      const obj = JSON.parse(src);
-      for (const [k, v] of Object.entries(obj)) {
-        if (typeof v !== 'string') continue;
-        byKey.set(k, v);
-        const plain = k.replace(/<[^>]*>/g, '').trim();
-        if (plain && plain !== k) byKey.set(plain, v);
-      }
+  for (const map of (readPack.maps || [])) {
+    for (const [k, v] of Object.entries(map)) {
+      if (typeof v !== 'string') continue;
+      byKey.set(k, v);
+      const plain = k.replace(/<[^>]*>/g, '').trim();
+      if (plain && plain !== k) byKey.set(plain, v);
     }
-  } catch (e) {}
+  }
   if (byKey.size) keyedPack = byKey;
   return (en) => {
     if (byKey.size && byKey.has(en)) return byKey.get(en);
@@ -120,11 +129,12 @@ const candidates = srcStrings
   ? srcStrings.filter(s => s && s.trim().length >= 4 && s.trim().length <= 120)
   : (keyedPack ? Array.from(keyedPack.keys()).filter(s => s && s.trim().length >= 4 && s.trim().length <= 120) : []);
 
-if (!expectStr) {
+if (!expectStr && packFile) {
   const usable = packStrings.filter(s => s.trim().length >= 12 && !/^[\d\s.,:%/-]+$/.test(s));
   if (!usable.length) { console.error('FAIL the pack at ' + packFile + ' carries no string long enough to look for (' + packStrings.length + ' strings read)'); process.exit(1); }
   expectStr = usable.sort((a, b) => b.length - a.length)[0];
 }
+if (expectStr === undefined) expectStr = '';
 console.log('pack ' + packFile + ': ' + packStrings.length + ' strings read' + (srcStrings ? '; source list ' + srcFile + ': ' + srcStrings.length + ' strings' : ''));
 if (!srcStrings) console.log('expect on the page: ' + JSON.stringify(expectStr.slice(0, 90)));
 
@@ -247,6 +257,17 @@ async function cdpMain() {
     console.log('translated from what the first screen shows: ' + visible.length + (visible.length ? ' - ' + JSON.stringify(visible.slice(0, 3)) : ''));
   }
 
+  // Measure a build, not a leftover: a service worker that answers from its cache can serve the
+  // previous deploy's code, so the worker is unregistered and every cache dropped before the load
+  // that gets judged. What was cleared is printed, so a pass cannot hide behind an empty cache.
+  const cleared = await evalIn(`(async () => {
+    let regs = 0, cachesGone = 0;
+    try { const rs = await navigator.serviceWorker.getRegistrations(); regs = rs.length; for (const r of rs) await r.unregister(); } catch (e) {}
+    try { const ks = await caches.keys(); cachesGone = ks.length; for (const k of ks) await caches.delete(k); } catch (e) {}
+    return { regs, cachesGone };
+  })()`);
+  console.log('cleared before the measured load: ' + cleared.regs + ' service worker registration(s), ' + cleared.cachesGone + ' cache(s)');
+
   const loaded = new Promise(r => { const h = (m) => { if (m.method === 'Page.loadEventFired') { ws.removeEventListener('message', h); r(); } }; ws.addEventListener('message', h); setTimeout(r, 15000); });
   await send('Page.reload', { ignoreCache: true });
   await loaded;
@@ -264,12 +285,46 @@ async function cdpMain() {
     const d = (after.htmlDir || after.computedDir || '').toLowerCase();
     log('the document direction is ' + wantDir, d === wantDir.toLowerCase(), 'dir=' + JSON.stringify(after.htmlDir) + ' computed=' + JSON.stringify(after.computedDir));
   }
-  if (visible.length) {
+  if (!packFile) {
+    console.log('note: no pack to read text from, so the rendered-text check does not run here');
+  } else if (visible.length) {
     const found = await evalIn(`(() => { const h = document.documentElement.outerHTML; return ${JSON.stringify(visible)}.filter(s => h.indexOf(s) >= 0); })()`);
     log('text from ' + path.basename(packFile) + ' is on the page', found.length > 0,
         found.length ? found.length + ' of ' + visible.length + ' translated: ' + JSON.stringify(found.slice(0, 2)) : 'none of ' + JSON.stringify(visible.slice(0, 3)));
   } else {
     log('a string from ' + path.basename(packFile) + ' is on the page', after.hasExpect === true, after.hasExpect ? '' : 'not found: ' + JSON.stringify(expectStr.slice(0, 60)));
+  }
+  // The worker itself must not answer code from its cache before the network: a version string in a
+  // query is exactly what an ignoreSearch lookup throws away, so a stale worker can serve the last
+  // deploy's app.js under the new deploy's index.html. Cache-first respondWith is the hazard; an
+  // ignoreSearch fallback after a failed fetch is not.
+  try {
+    const sw = await evalIn(`fetch('/sw.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '')`);
+    if (!sw) {
+      console.log('note: no /sw.js answered, so there is no worker to judge');
+    } else {
+      const occurrences = (sw.match(/ignoreSearch/g) || []).length;
+      // Which branch each cache-first lookup sits in decides whether it matters: answering a font or
+      // an icon from the cache is the point of the cache, answering app.js from it ships old code.
+      const branches = [];
+      const re = /respondWith\s*\(\s*caches\.match/g;
+      let m;
+      while ((m = re.exec(sw))) {
+        const before = sw.slice(Math.max(0, m.index - 700), m.index);
+        const guards = before.match(/if\s*\([^)]{0,200}test\([^)]{0,80}\)[^)]{0,200}\)/g) || [];
+        const guard = guards.length ? guards[guards.length - 1] : '(no guard)';
+        const unguarded = guard === '(no guard)';
+        const codeish = unguarded || /\.js\b|\bCODE\b|\.html\b|\bapp\b|\bi18n\b/.test(guard);
+        branches.push({ guard: guard.replace(/\s+/g, ' ').slice(0, 120), codeish });
+      }
+      const hazard = branches.filter(b => b.codeish);
+      console.log('served sw.js: ' + sw.length + ' bytes, ' + occurrences + ' ignoreSearch occurrence(s), ' + branches.length + ' cache-first lookup(s)');
+      for (const b of branches) console.log('  cache-first under ' + b.guard + (b.codeish ? '  <- code' : '  (not code)'));
+      log('no code asset is answered from the cache before the network', hazard.length === 0,
+          hazard.length ? hazard.length + ' cache-first lookup(s) cover code: ' + JSON.stringify(hazard[0].guard) : 'cache-first covers only assets that do not change, which is what a cache is for');
+    }
+  } catch (e) {
+    log('the served sw.js could be read', false, String(e && e.message).slice(0, 120));
   }
   const storedOk = mergeField ? String(after.stored || '').indexOf(String(value)) >= 0 : after.stored === value;
   log('the stored language survived', storedOk, 'stored=' + JSON.stringify(String(after.stored).slice(0, 90)));
@@ -357,6 +412,24 @@ function done(code) {
         found.length ? found.length + ' of ' + visible.length + ' translated: ' + JSON.stringify(found.slice(0, 2)) : 'none of ' + JSON.stringify(visible.slice(0, 3)));
   } else {
     log('a string from ' + path.basename(packFile) + ' is on the page', after.hasExpect === true, after.hasExpect ? '' : 'not found: ' + JSON.stringify(expectStr.slice(0, 60)));
+  }
+  // The worker itself must not answer code from its cache before the network: a version string in a
+  // query is exactly what an ignoreSearch lookup throws away, so a stale worker can serve the last
+  // deploy's app.js under the new deploy's index.html. Cache-first respondWith is the hazard; an
+  // ignoreSearch fallback after a failed fetch is not.
+  try {
+    const sw = await evalIn(`fetch('/sw.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '')`);
+    if (!sw) {
+      console.log('note: no /sw.js answered, so there is no worker to judge');
+    } else {
+      const occurrences = (sw.match(/ignoreSearch/g) || []).length;
+      const cacheFirst = /respondWith\s*\(\s*caches\.match/.test(sw);
+      console.log('served sw.js: ' + sw.length + ' bytes, ' + occurrences + ' ignoreSearch occurrence(s), cache-first respondWith: ' + cacheFirst);
+      log('the served sw.js does not answer code from its cache before the network', !cacheFirst,
+          cacheFirst ? 'a respondWith(caches.match...) answers from the cache first, and ignoreSearch discards the version in the query' : '');
+    }
+  } catch (e) {
+    log('the served sw.js could be read', false, String(e && e.message).slice(0, 120));
   }
   const storedOk = mergeField ? String(after.stored || '').indexOf(String(value)) >= 0 : after.stored === value;
   log('the stored language survived', storedOk, 'stored=' + JSON.stringify(String(after.stored).slice(0, 90)));
