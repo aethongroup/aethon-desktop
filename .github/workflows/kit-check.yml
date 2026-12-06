@@ -1,0 +1,33 @@
+name: Setup kit check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kit-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the current setup kit
+        shell: bash
+        run: |
+          set -e
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          tar -xzf kit.tgz
+          ls -l
+          echo "--- silent mode present:"
+          grep -c "WantsSilent" host/Program.cs
+          grep -n "RunPayload\|/silent\|--silent" host/Program.cs | head -6
+          echo "--- notes present:"
+          head -3 KIT-NOTES.md
+      - name: Build the host from the kit
+        shell: bash
+        run: |
+          set -e
+          cd host
+          dotnet build -c Release -o out 2>&1 | tail -6
+          test -f out/AethonSetup.exe
+          ls -l out/AethonSetup.exe
