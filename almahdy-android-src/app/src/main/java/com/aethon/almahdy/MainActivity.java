@@ -326,7 +326,7 @@ public class MainActivity extends Activity {
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
             pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
-                    params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                    params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
             String[] accept = params.getAcceptTypes();
             if (accept != null && accept.length > 0 && accept[0] != null && !accept[0].isEmpty()) {
                 pick.putExtra(Intent.EXTRA_MIME_TYPES, accept);
