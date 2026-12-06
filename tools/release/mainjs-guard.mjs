@@ -47,24 +47,48 @@ function read(p, label) {
    that address, and a handler a renderer can call. A constant nobody reads is not an updater. */
 function updater(b) {
   const s = b.toString('utf8');
-  /* A feed address counts only if something other than its own declaration reads it. The name is
-     what gets read, not the literal: `getText(UPDATE_BASE + ...)` mentions the identifier, and the
-     URL string appears exactly once however live the path is. */
-  const decl = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*['"](https?:\/\/[^'"\s]+)['"]/.exec(s);
-  let url = null, name = null, references = 0;
-  if (decl) {
-    name = decl[1];
-    url = decl[2];
-    const uses = s.split(new RegExp('\\b' + name + '\\b', 'g')).length - 1;
-    references = uses - 1; /* minus the declaration itself */
-  } else {
+  /* The feed is the address a version check actually asks. Find the identifier used in a call that
+     mentions /version, then resolve that identifier to its own value - even when it is written as a
+     fallback expression, which is how LUCID writes it:
+       const UPD_BASE = (!UPD_PACKAGED && process.env.LUCID_UPDATE_BASE) || 'https://datum-dl...';
+     Reading only `NAME = 'https://...'` missed that declaration entirely and reported the site base
+     (aethongroup) as the update feed, which is a guard passing for the wrong reason. */
+  const feed = () => {
+    const callRe = /(?:net\.fetch|fetch|getText|request|download)\s*\(([^;]{0,160})/g;
+    let c, id = null;
+    while ((c = callRe.exec(s))) {
+      if (!/\/version/i.test(c[1])) continue;
+      const ids = c[1].match(/[A-Za-z_$][\w$]*/g) || [];
+      const own = ids.find((x) => new RegExp('(?:const|let|var)\\s+' + x + '\\s*=').test(s));
+      if (own) { id = own; break; }
+    }
+    if (id) {
+      const decl = new RegExp('(?:const|let|var)\\s+' + id + '\\s*=([^;]*);').exec(s);
+      const lits = (decl ? decl[1].match(/['"](https?:\/\/[^'"\s]+)['"]/g) : null) || [];
+      const url = lits.length ? lits[lits.length - 1].slice(1, -1) : null;
+      const uses = s.split(new RegExp('\\b' + id + '\\b', 'g')).length - 1 - 1;
+      if (url && uses > 0) return { url, name: id, references: uses, fetched: true };
+    }
+    /* No version call to follow: fall back to any URL declaration something reads, and say so. */
+    const decl = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*['"](https?:\/\/[^'"\s]+)['"]/g;
+    let m;
+    while ((m = decl.exec(s))) {
+      const n = m[1];
+      const uses = s.split(new RegExp('\\b' + n + '\\b', 'g')).length - 1 - 1;
+      if (uses > 0) return { url: m[2], name: n, references: uses, fetched: false };
+    }
     const lit = /['"](https?:\/\/[^'"\s]+)['"]/.exec(s);
-    if (lit) { url = lit[1]; references = s.split(lit[1]).length - 2; }
-  }
+    if (lit) return { url: lit[1], name: null, references: s.split(lit[1]).length - 2, fetched: false };
+    return { url: null, name: null, references: 0, fetched: false };
+  };
+  const f = feed();
+  /* Channels are namespaced per app: lucid:update:check, prism:update:check. The step after the
+     prefix is what has to exist, and "download" is the apply step under another name. */
+  const chan = (step) => new RegExp('ipcMain\\.handle\\(\\s*[\'"](?:[A-Za-z0-9_-]+:)?' + step + '[\'"]').test(s);
   return {
-    url, name, references,
-    handler: /ipcMain\.handle\(\s*['"]update:check['"]/.test(s),
-    apply: /ipcMain\.handle\(\s*['"]update:apply['"]/.test(s),
+    url: f.url, name: f.name, references: f.references, fetched: f.fetched,
+    handler: chan('update:check'),
+    apply: chan('update:apply') || chan('update:download'),
     versioned: /app\.getVersion\(\)/.test(s)
   };
 }
@@ -78,21 +102,30 @@ if (has('plant')) {
   const noUpdater = pad + '// nothing here reads anything\n';
   const deadConst = pad + "const UPDATE_BASE='https://datum-dl.example';\n// declared, never read\n";
   const otherFile = good + '// one comment different\n';
+  const prefixed = pad + "const UPD_BASE='https://datum-dl.example';\nconst check=()=>net.fetch(UPD_BASE+'/version/lucid/linux');\nipcMain.handle('lucid:update:check',()=>check());\nipcMain.handle('lucid:update:download',()=>1);\napp.getVersion();\n";
+  const siteFirst = pad + "const BASE='https://site.example';\nconst UPD_BASE='https://datum-dl.example';\nconst go=()=>fetch(UPD_BASE+'/version/lucid/win');\nipcMain.handle('update:check',()=>go());\nipcMain.handle('update:apply',()=>1);\napp.getVersion();\n";
   const g = w('good.js', good), n = w('no.js', noUpdater), d = w('dead.js', deadConst), o = w('other.js', otherFile);
+  const pf = w('prefixed.js', prefixed), sf = w('sitefirst.js', siteFirst);
+  const fallbackFeed = pad + "const UPD_PACKAGED = app.isPackaged === true;\nconst UPD_BASE = (!UPD_PACKAGED && process.env.X) || 'https://datum-dl.example';\nconst check=()=>net.fetch(UPD_BASE+'/version/lucid/linux');\nipcMain.handle('lucid:update:check',()=>check());\nipcMain.handle('lucid:update:download',()=>1);\napp.getVersion();\n";
+  const ff = w('fallback.js', fallbackFeed);
   const run = (a, b) => {
     const A = readFileSync(a), B = readFileSync(b);
-    return { same: md5(A) === md5(B), live: live(updater(B)) };
+    const u = updater(B);
+    return { same: md5(A) === md5(B), live: live(u), feed: u.url, channel: u.name };
   };
   const cases = [
     ['identical and live passes', run(g, g), true],
     ['a file with no updater fails even when identical', run(n, n), false],
     ['a constant nothing reads fails', run(d, d), false],
-    ['a payload that differs from the repo fails', run(o, g), false]
+    ['a payload that differs from the repo fails', run(o, g), false],
+    ['a namespaced channel is still an updater', run(pf, pf), true],
+    ['the feed reported is the one that is fetched, not the first const', run(sf, sf), true],
+    ['a feed written as a fallback expression is the feed, not the site base', run(ff, ff), true, 'datum-dl.example']
   ];
   let blind = 0;
-  for (const [name, r, want] of cases) {
+  for (const [name, r, want, feedWant] of cases) {
     const got = r.same && r.live;
-    const pass = got === want;
+    const pass = got === want && (!feedWant || String(r.feed).includes(feedWant));
     console.log((pass ? 'PLANT PASS ' : 'PLANT FAIL ') + name + ' -> ' + JSON.stringify(r));
     if (!pass) blind++;
   }

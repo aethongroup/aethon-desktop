@@ -13,11 +13,10 @@
     "verified_against": "packaged 1.0.53 (linux asar md5 20a1fd5793fcb1635d1aad47b0047d4c) and 1.0.55 (asar md5 822d46296bef098302a2932aa999f937) both carry it"
   },
   "lucid": {
-    "status": "no-updater",
-    "source": "desktop payload tarball (there is no repo desk-src)",
-    "reason": "main.js has no update handler; the in-app card is a service worker registration against a file:// origin, which cannot register",
-    "payload_md5": "38291223e329e73690d30283ecc3e181",
-    "payload_version": "desktop payload v62"
+    "status": "updater",
+    "source": "repo lucid-desk-src/main.js, committed from the lucide-payload-v73i desktop tarball",
+    "mechanism": "UPD_BASE (datum-dl worker) /version/lucid/<os> + ipcMain lucid:update:check / lucid:update:download",
+    "verified_against": "lucid-payload-v73i desktop tarball main.js, sha256 a83bc21a0e0bc9ca03f916ab13fe4c8a358c776c8ab57604bedf7ca7fb9e6662, md5 e0a66406c7b62e02b991403ad9b2a920, byte-identical to lucid-desk-src/main.js"
   },
   "cortex": {
     "status": "no-updater",
