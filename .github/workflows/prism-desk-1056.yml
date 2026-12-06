@@ -352,6 +352,7 @@ jobs:
           test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "d70880b321c7750a0e4978609fe35a6d" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
           test "$(md5sum work/app/sw.js | cut -d' ' -f1)" = "ca121cf4c6d34505dabb7327ace97d0d" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
           test "$(md5sum work/main.js | cut -d' ' -f1)" = "5ffb122093874a0dec6148c2055f119f" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
           mkdir -p out
