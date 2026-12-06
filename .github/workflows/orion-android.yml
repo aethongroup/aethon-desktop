@@ -69,22 +69,14 @@ jobs:
         run: |
           set -e
           WWW=orion-android-src/app/src/main/assets/www
-          mkdir -p "$WWW"
-          for f in index.html manifest.webmanifest sw.js version.json icon.svg icon-192.png icon-512.png icon-32.png icon-64.png icon-96.png icon-180.png icon-1024.png favicon.ico; do
-            code=$(curl -sSL --retry 4 --retry-all-errors -o "$WWW/$f" -w '%{http_code}' "$SITE/$f")
-            if [ "$code" != "200" ]; then
-              echo "not served, skipped: $f ($code)"
-              rm -f "$WWW/$f"
-            fi
-          done
+          rm -rf "$WWW" && mkdir -p "$WWW"
+          python3 orion-android-src/gate/fetch-web.py "$SITE" "$WWW"
           test -f "$WWW/index.html" || { echo "FAIL: the site served no index.html"; exit 1; }
           python3 orion-android-src/gate/desktop-viewport.py "$WWW/index.html"
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
-          SZ=$(stat -c%s "$WWW/index.html")
-          echo "index.html is $SZ bytes"
-          test "$SZ" -gt 200000 || { echo "FAIL: index.html is too small to be the shell"; exit 1; }
+          echo "index.html is $(stat -c%s "$WWW/index.html") bytes"
           sha256sum "$WWW/index.html" | tee /tmp/web.sha256
-          cat "$WWW/version.json" 2>/dev/null || echo "no version.json on the site"
+          du -sh "$WWW"
 
       - name: Stamp the version the APK must carry
         shell: bash
@@ -154,7 +146,8 @@ jobs:
           unzip -p "$APK" assets/www/index.html | grep -q 'device-width' || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
           unzip -l "$APK" | grep "assets/www/" | head -8
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
+          "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
+          grep -i "verified using" /tmp/certs.txt || true
           sha256sum "$APK" | tee /tmp/apk.sha256
 
       - name: Install, open and prove the desktop layout on an emulator

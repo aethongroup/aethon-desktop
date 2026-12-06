@@ -14,11 +14,17 @@ adb install -r "$OLD_APK"
 adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell am start -n com.aethon.orion/.MainActivity
-sleep 20
-adb shell screencap -p /sdcard/u1.png || true
-adb pull /sdcard/u1.png ev/updater-1-prompt.png || true
+sleep 22
 
-find_tap() {
+snap() {
+  adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1 || true
+  adb pull "/sdcard/$1.png" "ev/$1.png" >/dev/null 2>&1 || true
+}
+
+# Android shows its own one-time "Viewing full screen" notice over the app on
+# the first immersive launch. It sits above everything, so it has to go before
+# the app's own dialog can be seen or tapped.
+tap_label() {
   local label
   label=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -43,21 +49,34 @@ for tag in re.findall(r'<node[^>]*>', xml):
 PY
 }
 
+echo "--- clearing the system full-screen notice if it is up"
+for i in 1 2 3 4 5; do
+  G=$(tap_label "got it")
+  [ -n "$G" ] || break
+  echo "dismissing it at $G"
+  adb shell input tap $G
+  sleep 2
+done
+
+snap updater-1-prompt
 echo "--- looking for the app's own update prompt"
 COORDS=""
-for i in $(seq 1 10); do
-  COORDS=$(find_tap "update now")
-  [ -z "$COORDS" ] && COORDS=$(find_tap "حدّث")
+for i in $(seq 1 12); do
+  COORDS=$(tap_label "update now")
+  [ -z "$COORDS" ] && COORDS=$(tap_label "حدّث")
   [ -n "$COORDS" ] && break
   sleep 4
 done
 if [ -z "$COORDS" ]; then
   echo "FAIL: the app never offered an update"
+  adb shell cat /sdcard/ui.xml > ev/ui-at-failure.xml 2>/dev/null || true
   adb logcat -d -s ORION:I | tail -30
   exit 1
 fi
 echo "PASS: the app offered the update on its own; tapping it at $COORDS"
 adb shell input tap $COORDS
+sleep 3
+snap updater-2-tapped
 
 echo "--- waiting for the system installer"
 INSTALLER=""
@@ -65,8 +84,7 @@ for i in $(seq 1 60); do
   if adb shell dumpsys window | grep -qi 'packageinstaller'; then INSTALLER=yes; break; fi
   sleep 5
 done
-adb shell screencap -p /sdcard/u3.png || true
-adb pull /sdcard/u3.png ev/updater-3-installer.png || true
+snap updater-3-installer
 adb logcat -d -s ORION:I | tail -20
 if [ -z "$INSTALLER" ]; then
   echo "FAIL: the app never reached the Android installer"
@@ -76,12 +94,15 @@ echo "PASS: the app handed the downloaded APK to the Android installer"
 
 echo "--- confirming the install"
 for label in "install" "update" "تثبيت" "تحديث"; do
-  C=$(find_tap "$label")
-  if [ -n "$C" ]; then echo "tapping $label at $C"; adb shell input tap $C; sleep 8; fi
+  C=$(tap_label "$label")
+  if [ -n "$C" ]; then
+    echo "tapping $label at $C"
+    adb shell input tap $C
+    sleep 8
+  fi
 done
 sleep 25
-adb shell screencap -p /sdcard/u4.png || true
-adb pull /sdcard/u4.png ev/updater-4-after.png || true
+snap updater-4-after
 GOT=$(adb shell dumpsys package com.aethon.orion | grep -m1 versionName | tr -d '\r')
 echo "installed now: $GOT"
 case "$GOT" in
