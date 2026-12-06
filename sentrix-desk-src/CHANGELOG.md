@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.1 - 2026-12-06
+- The Windows and Mac app icon is now the same outlined mark as the web and Android app // أيقونة تطبيق ويندوز والماك بقت نفس العلامة بالإطار زي تطبيق الويب والأندرويد
+
 ## 2.2.0 - 2026-12-05
 - SCIM: your identity provider (Okta, Entra ID...) adds, updates, disables and removes people by itself, and signed-in people are logged out the moment they are deactivated // SCIM: مزوّد الهوية (Okta وEntra ID...) بيضيف ويعدّل ويعطّل ويشيل الناس لوحده، والمعطَّل بيتخرّج فوراً
 - Require two-factor for everyone in a workspace // فرض التحقق بخطوتين على كل أعضاء مساحة العمل
