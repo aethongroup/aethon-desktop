@@ -138,7 +138,15 @@ jobs:
             n=0; for f in $(cat ev/anr-list1.txt | tr -d '\r'); do n=$((n+1)); adb shell "cat /data/anr/$f" > ev/anr-1-$n.txt 2>/dev/null || true; done
             echo "anr files after launch 1: $(cat ev/anr-list1.txt | tr -d '\r' | tr '\n' ' ') sizes: $(wc -c ev/anr-1-*.txt 2>/dev/null | tail -1)"
             # If the dialog is up, ask the runtime for a stack as well: kill -3 dumps every thread.
-            grep -q "isn't responding" ev/1-launch-ui.xml && { adb shell kill -3 $(adb shell pidof com.aethon.lucid | tr -d '\r') || true; sleep 4; adb shell ls -t /data/anr 2>/dev/null | head -2 > ev/anr-list1b.txt || true; m=0; for f in $(cat ev/anr-list1b.txt | tr -d '\r'); do m=$((m+1)); adb shell "cat /data/anr/$f" > ev/anr-1b-$m.txt 2>/dev/null || true; done; } || true
+            # Ask for the stack every time, not only when a dialog is up: the 8.5-second block on launch 2
+            # left the launcher on screen and no dialog, so the conditional capture missed it.
+            P1=$(adb shell pidof com.aethon.lucid | tr -d '\r'); echo "pid after launch 1: ${P1:-none}"; test -z "$P1" || adb shell kill -3 "$P1" || true; sleep 4
+            adb shell ls -t /data/anr 2>/dev/null | head -3 > ev/anr-list1b.txt || true
+            m=0; for f in $(cat ev/anr-list1b.txt | tr -d '\r'); do m=$((m+1)); adb shell "cat /data/anr/$f" > ev/anr-1b-$m.txt 2>/dev/null || true; done
+            echo "traces after launch 1: $(cat ev/anr-list1b.txt | tr -d '\r' | tr '\n' ' ')"
+            test -z "$P1" || adb shell debuggerd -b "$P1" > ev/anr-1-debuggerd.txt 2>/dev/null || true
+            grep -q 'com.aethon.lucid' ev/1-launch-ui.xml || echo "note: after launch 1 the app's window is not the one on screen"
+            grep -q 'com.aethon.lucid' ev/1-launch-ui.xml && echo "window check launch 1: the app is on screen" || true
             grep -q "isn't responding" ev/1-launch-ui.xml && touch ev/anr1.flag || true
             adb shell am force-stop com.aethon.lucid
             sleep 3
@@ -153,6 +161,13 @@ jobs:
             adb shell ls -t /data/anr 2>/dev/null | head -2 > ev/anr-list2.txt || true
             k=0; for f in $(cat ev/anr-list2.txt | tr -d '\r'); do k=$((k+1)); adb shell "cat /data/anr/$f" > ev/anr-2-$k.txt 2>/dev/null || true; done
             grep -q "isn't responding" ev/1b-launch-ui.xml && { test -f ev/anr1.flag && { echo "FAIL: the app showed a not-responding dialog on two launches in a row"; head -c 400 ev/1b-launch-ui.xml; exit 1; } || echo "note: not-responding dialog on the second launch only, the first was clean; treating it as a busy runner"; } || true
+            P2=$(adb shell pidof com.aethon.lucid | tr -d '\r'); echo "pid after launch 2: ${P2:-none}"; test -z "$P2" || adb shell kill -3 "$P2" || true; sleep 4
+            adb shell ls -t /data/anr 2>/dev/null | head -3 > ev/anr-list2b.txt || true
+            q=0; for f in $(cat ev/anr-list2b.txt | tr -d '\r'); do q=$((q+1)); adb shell "cat /data/anr/$f" > ev/anr-2b-$q.txt 2>/dev/null || true; done
+            echo "traces after launch 2: $(cat ev/anr-list2b.txt | tr -d '\r' | tr '\n' ' ')"
+            test -z "$P2" || adb shell debuggerd -b "$P2" > ev/anr-2-debuggerd.txt 2>/dev/null || true
+            grep -q 'com.aethon.lucid' ev/1b-launch-ui.xml && echo "window check launch 2: the app is on screen" || echo "note: after launch 2 the app's window is not the one on screen"
+            grep -q 'com.aethon.lucid' ev/1b-launch-ui.xml || test -f ev/anr1.flag || { echo "FAIL: after two launches the app's own window was never the one on screen"; exit 1; }
             test -f ev/anr1.flag && echo "note: the first launch showed a not-responding dialog" || true
             adb shell am force-stop com.aethon.lucid
             sleep 3
