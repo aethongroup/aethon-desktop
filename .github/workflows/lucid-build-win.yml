@@ -213,7 +213,12 @@ jobs:
         run: |
           # The id comes from the sw.js the site is actually serving, so it cannot drift from the
           # deployment. A mismatch fails here rather than shipping an app whose web is a different build.
-          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "v$WEB" --require-ok --wait 60
+          # The build id comes from the payload's own sw.js, read here rather than carried between steps:
+          # a variable set in an earlier step does not exist in this one, and an empty expectation
+          # compares the site against nothing.
+          WEBV=$(grep -oE 'const C = "[^"]+"' /tmp/p/www/sw.js | cut -d'"' -f2)
+          test -n "$WEBV" || { echo "FAIL: the payload has no sw.js cache version to compare the site against"; exit 1; }
+          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect "$WEBV" --require-ok --wait 60
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:
