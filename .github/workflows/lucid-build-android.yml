@@ -83,6 +83,30 @@ jobs:
           test -n "$WEBV" || { echo "FAIL: the bundled web has no sw.js cache version"; exit 1; }
           echo "bundled web build: $WEBV"
 
+      - name: The versionCode must be higher than anything already published
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # A wrong versionCode is the one mistake that bites silently: Android refuses to install an
+          # update whose code is not higher than the installed one. So the floor is read from the APK
+          # that is actually published, not typed in by whoever dispatches the run.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 --json tagName --jq '.[].tagName' | grep -E '^lucid-android-v[0-9]' | sort -V | tail -1)
+          echo "newest published Android release: $TAG"
+          rm -rf /tmp/pubapk && mkdir -p /tmp/pubapk
+          gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/pubapk
+          APK=$(ls /tmp/pubapk/*.apk | head -1)
+          test -n "$APK" || { echo "FAIL: the newest published release carries no APK to read a versionCode from"; exit 1; }
+          CODE=$("$AAPT" dump badging "$APK" | head -1 | grep -oE "versionCode='[0-9]+'" | cut -d"'" -f2)
+          test -n "$CODE" || { echo "FAIL: could not read a versionCode from $APK"; exit 1; }
+          echo "published versionCode: $CODE; this run asks for ${{ inputs.version_code }}"
+          if [ "${{ inputs.version_code }}" -le "$CODE" ]; then
+            echo "FAIL: versionCode ${{ inputs.version_code }} is not higher than the published $CODE, so the update would refuse to install over the app on his phone"
+            exit 1
+          fi
+
       - name: Stamp the version the release must carry
         shell: bash
         run: |
