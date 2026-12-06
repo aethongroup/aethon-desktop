@@ -24,6 +24,7 @@ jobs:
           cp ../../icon.ico build/icon.ico
           npm pkg set homepage=https://aethon-eon.pages.dev
           npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
+          node -e "const fs=require('fs');const v=require('./package.json').version;fs.writeFileSync('renderer/version.json',JSON.stringify({product:'EON',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('renderer/version.json','utf8').replace(/\\s+/g,' '))"
           npm install
           npx electron-builder@25.1.8 --linux AppImage deb --publish never
           ls -la dist
@@ -33,6 +34,11 @@ jobs:
           ASAR=work/desktop/dist/linux-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
+          if [ ! -f rb/renderer/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
+          VJ=$(cat rb/renderer/version.json)
+          echo "version.json: $VJ"
+          echo "$VJ" | grep -q '"product": "EON"' || { echo "FAIL: version.json does not name EON: $VJ"; exit 1; }
+          echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
           WEBV=$(grep -o "VER='[0-9.]*'" rb/renderer/eon.js | head -1)
           echo "READBACK linux app=$APPV web=$WEBV"
           test "$APPV" = "1.11.8"
@@ -94,6 +100,7 @@ jobs:
           cp ../../icon.ico build/icon.ico
           npm pkg set homepage=https://aethon-eon.pages.dev
           npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
+          node -e "const fs=require('fs');const v=require('./package.json').version;fs.writeFileSync('renderer/version.json',JSON.stringify({product:'EON',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('renderer/version.json','utf8').replace(/\\s+/g,' '))"
           npm install
           npx electron-builder@25.1.8 --win nsis --x64 --publish never
           ls -la dist
@@ -104,6 +111,11 @@ jobs:
           ASAR=work/desktop/dist/win-unpacked/resources/app.asar
           npx --yes @electron/asar@3 extract "$ASAR" rb || { echo 'FAIL: asar extract failed'; exit 1; }
           APPV=$(node -p "require('./rb/package.json').version")
+          if [ ! -f rb/renderer/version.json ]; then echo "FAIL: the packaged web has no version.json"; exit 1; fi
+          VJ=$(cat rb/renderer/version.json)
+          echo "version.json: $VJ"
+          echo "$VJ" | grep -q '"product": "EON"' || { echo "FAIL: version.json does not name EON: $VJ"; exit 1; }
+          echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
           WEBV=$(grep -o "VER='[0-9.]*'" rb/renderer/eon.js | head -1)
           echo "READBACK windows app=$APPV web=$WEBV"
           test "$APPV" = "1.11.8"
