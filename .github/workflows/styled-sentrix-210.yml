@@ -197,9 +197,9 @@ jobs:
             await B.shot('t-titlebar');
             const ver=await A.ev('fetch("/api/version").then(r=>r.json())');
             console.log('version: '+JSON.stringify(ver));
-            if(!ver||ver.version!=='2.1.0')fail('engine version wrong');
+            if(!ver||ver.version!=='${{ matrix.ver }}')fail('engine version wrong');
             const ch=await A.ev('fetch("/api/changelog").then(r=>r.json())');
-            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='2.1.0')fail('changelog missing 2.1.0');
+            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='${{ matrix.ver }}')fail('changelog missing 2.1.0');
             const fb=await A.ev('fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"idea",message:"gate probe message"})}).then(r=>r.status)');
             console.log('feedback endpoint status: '+fb);
             if(fb===404)fail('feedback endpoint missing');

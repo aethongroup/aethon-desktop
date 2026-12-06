@@ -245,7 +245,9 @@ jobs:
           $tb = Get-Content (Join-Path $root 'titlebar.html') -Raw
           $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
           Write-Host "installed version $($pkg.version) web $web"
-          if ($pkg.version -ne '5.81.0') { throw "wrong version $($pkg.version)" }
+            $wantVer = node -p "require('./work/package.json').version" 2>$null
+            if (-not $wantVer) { throw "the build wrote no package.json version, so this check tested nothing" }
+          if ($pkg.version -ne $wantVer) { throw "wrong version $($pkg.version)" }
           if (-not (Test-Path (Join-Path $web 'version.json'))) { throw "the packaged web has no version.json, so nothing states what this build is" }
           $vj = Get-Content (Join-Path $web 'version.json') -Raw | ConvertFrom-Json
           Write-Host ("version.json: " + ($vj | ConvertTo-Json -Compress))

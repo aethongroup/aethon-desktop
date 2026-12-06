@@ -119,6 +119,8 @@ jobs:
           $data = Get-Content "$PWD\evidence\hub-offline.png.json" | ConvertFrom-Json
           if (-not $data.offline) { throw 'Offline flag missing' }
           $prism = $data.apps | Where-Object id -eq prism
+          # 1.0.19 is the PRISM build this hub release installs, not the hub's own version, so it stays
+          # a literal on purpose: matrix.ver here is the hub version and comparing against it would fail.
           if (-not $prism.installed -or $prism.version -ne '1.0.19') { throw 'PRISM detection/version failed' }
           if (-not ($data.apps | Where-Object { -not $_.installed })) { throw 'No absent apps' }
           if (-not (Get-Process PRISM -ErrorAction SilentlyContinue)) { throw 'Launch button did not start PRISM' }

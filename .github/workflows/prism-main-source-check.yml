@@ -95,7 +95,9 @@ jobs:
           $md5 = (Get-FileHash rbmain\app\index.html -Algorithm MD5).Hash.ToLower()
           $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
           Write-Host "readback: app=$ver web_index_md5=$md5 recorded=$want"
-          if ($ver -ne "1.0.55") { throw "installed app version is $ver" }
+            $wantVer = node -p "require('./work/package.json').version" 2>$null
+            if (-not $wantVer) { throw "the build wrote no package.json version, so this check tested nothing" }
+          if ($ver -ne $wantVer) { throw "installed app version is $ver" }
           if ($md5 -ne $want) { throw "installed web is not what the main source packaged: got $md5 want $want" }
           python visible_check.py rbmain/app
           if ($LASTEXITCODE -ne 0) { throw "visible AETHON in the installed web" }

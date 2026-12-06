@@ -64,7 +64,7 @@ jobs:
             const info=await ev('JSON.stringify({len:(document.body.innerText||"").length,build:String((window.__lucidOtaState||{}).build||"")})');
             console.log('ui: '+info);
             if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(JSON.parse(info).build!=='v57'){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build);process.exit(1);}
+            if(JSON.parse(info).build!==(require('fs').readFileSync('work/www/sw.js','utf8').match(/const C = '([^']+)'/)||[])[1]){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build);process.exit(1);}
             const shell=await ev('(function(){var a=document.getElementById("appbar");var dots=a?a.querySelectorAll(".ab-dot"):[];var cs=getComputedStyle,arr=[];for(var i=0;i<dots.length;i++){arr.push(cs(dots[i]).backgroundColor)}var sug=document.querySelectorAll(".sug");var last=sug.length?sug[sug.length-1]:null;var comp=document.querySelector(".composer")||document.querySelector("form");var gap=null;if(last&&comp){gap=Math.round(comp.getBoundingClientRect().top-last.getBoundingClientRect().bottom)}return JSON.stringify({appbar:!!a,dots:dots.length,colors:arr,clearance:gap})})()');
             console.log('shell: '+shell);
             const SH=JSON.parse(shell);

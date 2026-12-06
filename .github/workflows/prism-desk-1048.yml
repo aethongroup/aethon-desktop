@@ -384,7 +384,7 @@ jobs:
             ok('ota-check',otaChk);
             if(otaChk.offline)fail('update check could not reach the version endpoint');
             if(otaChk.available)fail('update check reports a newer version than the installed 1.0.48');
-            if(otaChk.current!=='1.0.48')fail('installed app version is not 1.0.48: '+JSON.stringify(otaChk));
+            if(otaChk.current!==require('./work/package.json').version)fail('installed app version is not 1.0.48: '+JSON.stringify(otaChk));
             await C.ev('window.__aethonOtaState(JSON.stringify({state:"available",version:"9.9.9"}))'); await sleep(800);
             const cardShown = JSON.parse(await C.ev('JSON.stringify((function(){var c=document.getElementById("aethonOtaCard");return {display:c?getComputedStyle(c).display:"none",text:c?c.innerText:""};})())'));
             ok('ota-card',cardShown); if(cardShown.display!=='block'||cardShown.text.indexOf('9.9.9')<0)fail('update card did not show the new version');

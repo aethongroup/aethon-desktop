@@ -140,7 +140,7 @@ jobs:
             Write-Host "READBACK windows-installed-run$i app=$ver web_index_md5=$md5 datum_files=$datum $ub"
             python visible_check.py rb$i/app
             if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
-            if ($ver -ne "1.0.13") { throw "installed app version is $ver" }
+            if ($ver -ne "${{ matrix.ver }}") { throw "installed app version is $ver" }
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
             if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }

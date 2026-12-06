@@ -69,7 +69,7 @@ jobs:
             fs.writeFileSync('ev/win-ui.png',Buffer.from(shot.result.data,'base64'));
             const j=JSON.parse(info);
             if(j.len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(j.build!=='v41'){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
+            if(j.build!==(require('fs').readFileSync('work/www/sw.js','utf8').match(/const C = '([^']+)'/)||[])[1]){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
             const F=JSON.parse(fo);
             if(!F.present){console.log('FAIL: no first-open screen on a clean profile');process.exit(1);}
             if(!String(F.film).includes('lucid-open-512.mp4')){console.log('FAIL: desktop first-open did not play the 512 film: '+F.film);process.exit(1);}
@@ -175,7 +175,7 @@ jobs:
             const shot=await send('Page.captureScreenshot',{format:'png'});
             fs.writeFileSync('ev/linux-ui.png',Buffer.from(shot.result.data,'base64'));
             if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-            if(JSON.parse(info).build!=='v41'){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
+            if(JSON.parse(info).build!==(require('fs').readFileSync('work/www/sw.js','utf8').match(/const C = '([^']+)'/)||[])[1]){console.log('FAIL: packaged web is not the expected build');process.exit(1);}
             console.log('PASS linux UI');process.exit(0);
           })().catch(e=>{console.log('FAIL: '+e);process.exit(1);});
           JSEOF

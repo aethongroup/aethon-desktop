@@ -135,7 +135,7 @@ jobs:
             Write-Host "READBACK windows-installed-run$i app=$ver web_index_md5=$md5 datum_files=$datum $ub"
             python visible_check.py rb$i/app
             if ($LASTEXITCODE -ne 0) { throw "visible AETHON in installed web" }
-            if ($ver -ne "1.0.12") { throw "installed app version is $ver" }
+            if ($ver -ne "${{ matrix.ver }}") { throw "installed app version is $ver" }
             if ($md5 -ne "225bb31e23503854a3a30aca43003e3b") { throw "installed web is not the live build: $md5" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
             if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { throw "update host is not datum-dl: $ub" }
@@ -364,7 +364,7 @@ jobs:
             let bad=[];
             if(api!=='object')bad.push('aethonUpdater bridge missing');
             if(chk.available)bad.push('check says a newer version exists than the installed one');
-            if(String(chk.current)!=='1.0.12')bad.push('installed version is not 1.0.12: '+JSON.stringify(chk));
+            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 1.0.12: '+JSON.stringify(chk));
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             if(!Array.isArray(dots))bad.push('custom title bar view not found');

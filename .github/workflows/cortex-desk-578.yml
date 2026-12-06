@@ -210,7 +210,9 @@ jobs:
           $tb = Get-Content (Join-Path $root 'titlebar.html') -Raw
           $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
           Write-Host "installed version $($pkg.version) web $web"
-          if ($pkg.version -ne '5.79.0') { throw "wrong version $($pkg.version)" }
+            $wantVer = node -p "require('./work/package.json').version" 2>$null
+            if (-not $wantVer) { throw "the build wrote no package.json version, so this check tested nothing" }
+          if ($pkg.version -ne $wantVer) { throw "wrong version $($pkg.version)" }
           if ($html -notmatch 'app.js\?v=579') { throw "index.html is not v579" }
           if ($html -notmatch 'MutationObserver') { throw "pre-paint theme script missing" }
           if ($js -notmatch 'by DATUM') { throw "DATUM byline missing" }

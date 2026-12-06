@@ -197,9 +197,9 @@ jobs:
             await B.shot('t-titlebar');
             const ver=await A.ev('fetch("/api/version").then(r=>r.json())');
             console.log('version: '+JSON.stringify(ver));
-            if(!ver||ver.version!=='2.1.4')fail('engine version wrong');
+            if(!ver||ver.version!=='${{ matrix.ver }}')fail('engine version wrong');
             const ch=await A.ev('fetch("/api/changelog").then(r=>r.json())');
-            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='2.1.4')fail('changelog missing 2.1.0');
+            if(!ch||!ch.entries||!ch.entries.length||ch.entries[0].version!=='${{ matrix.ver }}')fail('changelog missing 2.1.0');
             const fb=await A.ev('fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"idea",message:"gate probe message"})}).then(r=>r.status)');
             console.log('feedback endpoint status: '+fb);
             if(fb===404)fail('feedback endpoint missing');
@@ -311,7 +311,7 @@ jobs:
             let bad=[];
             if(api!=='object')bad.push('aethonUpdater bridge missing');
             if(chk.available)bad.push('check says a newer version exists than the installed one');
-            if(String(chk.current)!=='2.1.4')bad.push('installed version is not 2.1.4: '+JSON.stringify(chk));
+            if(String(chk.current)!=='${{ matrix.ver }}')bad.push('installed version is not 2.1.4: '+JSON.stringify(chk));
             if(card.display!=='block'||card.text.indexOf('9.9.9')<0)bad.push('update card did not show the new version');
             if(hidden!=='none')bad.push('Later did not dismiss the update card');
             if(bad.length){console.log('OTA FAIL '+bad.join(' | '));process.exit(1);}
