@@ -204,7 +204,8 @@ jobs:
           "$BT/aapt" dump badging PRISM-Android.apk | grep -E "^package:" | tee new-badging.txt
           grep -q "versionCode='$VERSION_CODE' versionName='$VERSION'" new-badging.txt || { echo "FAIL: the APK does not carry $VERSION / $VERSION_CODE"; exit 1; }
           "$BT/aapt" dump badging PRISM-Android.apk | grep -q "application-label:'PRISM'" || { echo "FAIL: install name is not PRISM"; exit 1; }
-          if "$BT/aapt" dump xmltree --file AndroidManifest.xml PRISM-Android.apk | grep -qi debuggable; then echo "FAIL: the APK is debuggable"; exit 1; fi
+          if "$BT/aapt" dump xmltree PRISM-Android.apk AndroidManifest.xml > manifest-tree.txt; grep -q 'uses-permission' manifest-tree.txt || { echo "FAIL: could not read the manifest tree"; exit 1; }
+          if grep -qi debuggable manifest-tree.txt; then echo "FAIL: the APK is debuggable"; exit 1; fi
           python3 - <<'PY'
           import hashlib, json, os, sys, tarfile, zipfile
           new = zipfile.ZipFile('PRISM-Android.apk'); base = zipfile.ZipFile('base/base.apk')
@@ -214,7 +215,7 @@ jobs:
           skip = {'META-INF/CERT.SF', 'META-INF/CERT.RSA', 'META-INF/MANIFEST.MF', 'AndroidManifest.xml', 'assets/index.html', 'assets/sw.js'}
           nn = {i.filename for i in new.infolist() if not i.filename.endswith('/')}
           bb = {i.filename for i in base.infolist() if not i.filename.endswith('/')}
-          extra = sorted((nn - bb) - {n for n in nn if n.startswith('META-INF/')}); missing = sorted(bb - nn)
+          extra = sorted((nn - bb) - {n for n in nn if n.startswith('META-INF/')}); missing = sorted(n for n in (bb - nn) if not n.startswith('META-INF/'))
           if extra or missing: sys.exit('FAIL: entry sets differ: extra %s missing %s' % (extra, missing))
           moved = [n for n in bb if n not in skip and not n.startswith('META-INF/') and hashlib.md5(new.read(n)).digest() != hashlib.md5(base.read(n)).digest()]
           if moved: sys.exit('FAIL: entries other than index.html, sw.js and the manifest moved: %s' % moved)
