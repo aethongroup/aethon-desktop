@@ -4,9 +4,10 @@ name: Almahdy Android build, gate and publish
 # ORION uses. The launcher icon is taken from the site's own icon file at build
 # time, so it always matches whatever the store is serving.
 #
-# Signing: ORION's release key secrets (ORION_KEYSTORE_BASE64 and friends). The
-# package id is com.aethon.almahdy and must never change: Android can only
-# install an update over itself with the same package and the same key.
+# Signing: the app's own key, almahdy-release.jks, alias almahdy, held in the
+# repository secrets ALMAHDY_KEYSTORE_BASE64, ALMAHDY_KEYSTORE_PASSWORD and
+# ALMAHDY_KEY_ALIAS. This identity is for life: Android can only install an
+# update over itself with the same package id and the same key.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
@@ -88,10 +89,10 @@ jobs:
         id: build
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.ORION_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ORION_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ORION_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ORION_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.ALMAHDY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ALMAHDY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALMAHDY_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ALMAHDY_KEYSTORE_PASSWORD }}
         run: |
           set -e
           cd almahdy-android-src
