@@ -79,3 +79,16 @@ the window title, the clean close and the payload read-back were checked.
 Check: a gate that names a job, a workflow or a script must run in the same workflow run, or its
 evidence must be attached to the release. `cortex-desk-582-linux.yml` runs the UI flow itself
 (`tools/release/cortex-linux-uitest.js`) so that sentence is true for that release.
+
+## CORTEX on Linux logs one `net::ERR_FILE_NOT_FOUND` while the UI works
+
+Seen in run 47619687207 (first CORTEX Linux build, 5.82.0): the app's own output carries
+`Error: net::ERR_FILE_NOT_FOUND` from `SimpleURLLoaderWrapper`, once, about 21 seconds in - after the
+language switch and the start menu, around the time Calculator is started. Everything the gate checks
+still passed: the shell painted, the title bar and its three controls worked, the language catalogue
+listed 98 entries, the registry held 26 apps, the start menu opened with 167 nodes, and Calculator
+put real text on screen. The error names no URL, so the file is not identified yet.
+
+Check next: run the packaged Linux app with `--enable-logging --v=1` and read the loader line that
+precedes the error, or compare the packaged `app/` tree against the references the running page makes
+(`performance.getEntriesByType('resource')` filtered to entries with `transferSize === 0`).

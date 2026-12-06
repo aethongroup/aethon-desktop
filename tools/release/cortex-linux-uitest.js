@@ -107,19 +107,26 @@ const conn = async (page) => {
   const btn = (what) => `(()=>{const i={minimize:'m',maximize:'z',close:'x'}['${what}'];const byId=i&&document.getElementById(i);if(byId)return byId;return [...document.querySelectorAll('[title]')].find(e=>new RegExp('${what}','i').test(e.title))||null})()`;
 
   /* The real window controls, through the real title bar buttons. */
+  /* Width is a poor witness: the window opens nearly as wide as the 1280px screen, so "maximize"
+     moves it by a pixel. The window manager's own state is the fact to read. */
   const ow = () => C.ev('window.outerWidth');
-  const w0 = await ow();
-  await T.ev(btn('maximize') + '.click()'); await sleep(1500);
-  const w1 = await ow();
-  ok('maximize', w0 + ' -> ' + w1);
-  if (!(w1 > w0)) fail('the maximize control did not widen the window (' + w0 + ' -> ' + w1 + ')');
-  await C.shot('02-maximized');
-  await T.ev(btn('maximize') + '.click()'); await sleep(1500);
-  const w2 = await ow();
-  ok('restore', w1 + ' -> ' + w2);
-  if (w2 !== w0) fail('restore did not restore the window (' + w1 + ' -> ' + w2 + ', wanted ' + w0 + ')');
-  await T.ev(btn('minimize') + '.click()'); await sleep(1500);
   const winId = sh('xdotool search --name "^CORTEX$" | head -1');
+  const wmState = () => (winId ? sh('xprop -id ' + winId + ' _NET_WM_STATE') : '');
+  if (!winId) fail('the app window is not in the X server under the name CORTEX, so its state cannot be read');
+  const w0 = await ow();
+  const st0 = wmState();
+  await T.ev(btn('maximize') + '.click()'); await sleep(2000);
+  const w1 = await ow();
+  const st1 = wmState();
+  ok('maximize', w0 + ' -> ' + w1 + ' | ' + st1);
+  if (!/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st1)) fail('the maximize control did not maximize the window (_NET_WM_STATE: ' + (st1 || 'nothing') + ')');
+  await C.shot('02-maximized');
+  await T.ev(btn('maximize') + '.click()'); await sleep(2000);
+  const w2 = await ow();
+  const st2 = wmState();
+  ok('restore', w1 + ' -> ' + w2 + ' | ' + st2);
+  if (/_NET_WM_STATE_MAXIMIZED_VERT/i.test(st2)) fail('the second click did not restore the window (_NET_WM_STATE: ' + st2 + ')');
+  await T.ev(btn('minimize') + '.click()'); await sleep(1500);
   const st = winId ? sh('xprop -id ' + winId + ' WM_STATE') : '';
   ok('minimized-wm-state', st || 'no window state read');
   if (!/Iconic/i.test(st)) fail('the minimize control did not minimize the window (WM_STATE: ' + (st || 'nothing') + ')');
