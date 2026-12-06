@@ -171,6 +171,28 @@ jobs:
             echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
           fi
           gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+      - name: Verify the published bytes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit lucid-desktop-v1.9.10 --repo aethongroup/aethon-desktop --draft=true || gh release delete lucid-desktop-v1.9.10 --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
+          # The expectations come from the payload that was just packaged, not from a literal:
+          # a hand-written digest goes stale the moment the payload is re-cut.
+          EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
+          echo "expecting from the payload: $EXP"
+          node tools/release/verify-published.mjs --product lucid --tag lucid-desktop-v1.9.10 \
+            --expect "$EXP" \
+            --grep lucid-device.js=ab-dot \
+            --version 1.9.10 \
+            --only '\.exe$'
+      - name: The live site must report the build this app carries
+        shell: bash
+        run: |
+          # The id comes from the sw.js the site is actually serving, so it cannot drift from the
+          # deployment. A mismatch fails here rather than shipping an app whose web is a different build.
+          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect v71 --require-ok --wait 60
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:
@@ -194,22 +216,6 @@ jobs:
           if [ "$EXE$APP$DEB" != "111" ]; then echo "FAIL: the release never received every platform's assets; leaving it as a draft so nothing half-served is published"; exit 1; fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           echo "$TAG is published"
-      - name: Verify the published bytes
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          trap 'rc=$?; if [ $rc -ne 0 ]; then echo "FAIL: the published bytes do not match; returning the release to draft so nothing unverified is servable"; gh release edit lucid-desktop-v1.9.10 --repo aethongroup/aethon-desktop --draft=true || gh release delete lucid-desktop-v1.9.10 --repo aethongroup/aethon-desktop --cleanup-tag --yes || true; fi; exit $rc' EXIT
-          # The expectations come from the payload that was just packaged, not from a literal:
-          # a hand-written digest goes stale the moment the payload is re-cut.
-          EXP="index.html=$(md5sum /tmp/p/www/index.html | cut -d' ' -f1),app.js=$(md5sum /tmp/p/www/app.js | cut -d' ' -f1),styles.css=$(md5sum /tmp/p/www/styles.css | cut -d' ' -f1),lucid-device.js=$(md5sum /tmp/p/www/lucid-device.js | cut -d' ' -f1)"
-          echo "expecting from the payload: $EXP"
-          node tools/release/verify-published.mjs --product lucid --tag lucid-desktop-v1.9.10 \
-            --expect "$EXP" \
-            --grep lucid-device.js=ab-dot \
-            --version 1.9.10 \
-            --only '\.exe$'
       - name: Verify the route this platform serves
         shell: bash
         env:
@@ -223,12 +229,6 @@ jobs:
             --version 1.9.10 \
             --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/windows \
             --route https://datum-dl.aethongroup.workers.dev/latest/lucid/windows
-      - name: The live site must report the build this app carries
-        shell: bash
-        run: |
-          # The id comes from the sw.js the site is actually serving, so it cannot drift from the
-          # deployment. A mismatch fails here rather than shipping an app whose web is a different build.
-          node tools/release/health-gate.mjs --url https://lucid-aethon.pages.dev --expect v71 --require-ok --wait 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:

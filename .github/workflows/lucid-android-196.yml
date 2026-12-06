@@ -121,13 +121,33 @@ jobs:
             adb shell pidof com.aethon.lucid || { echo "FAIL: the app process is not running after launch"; exit 1; }
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
-            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable
-            sleep 5
+            # Cutting wifi, data and airplane mode kills Play Services on this google_apis image, and
+            # the system then kills LUCID because its WebView holds the GMS font provider: the step
+            # measured whether Play Services outlives the network cut, not whether the app works with
+            # no network. Cut only the app uid's traffic instead, so the device stays healthy.
+            adb root >/dev/null 2>&1 || true
+            sleep 3
+            UID_A=$(adb shell dumpsys package com.aethon.lucid | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2 | tr -d '\r')
+            echo "app uid: $UID_A"
+            test -n "$UID_A" || { echo "FAIL: could not read the app's uid, so the network was never cut"; exit 1; }
+            adb shell iptables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT || { echo "FAIL: could not cut the app's network"; exit 1; }
+            adb shell ip6tables -A OUTPUT -m owner --uid-owner "$UID_A" -j REJECT 2>/dev/null || true
             adb shell am force-stop com.aethon.lucid
+            adb logcat -c
             adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > ev/2-offline.png
             adb shell pidof com.aethon.lucid || { echo "FAIL: the app does not start with the network off"; mkdir -p evidence; adb logcat -d > evidence/logcat-offline.txt 2>/dev/null || true; grep -E 'FATAL|AndroidRuntime|com.aethon.lucid' evidence/logcat-offline.txt | tail -40 || true; echo "logcat lines captured: $(wc -l < evidence/logcat-offline.txt || echo 0)"; exit 1; }
+            # Running is not the same as rendering: with no network the app must draw its own UI.
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
+            # The package name appears on every node, so grepping for "lucid" proves nothing. Assert
+            # the screen is the app's own and not a dialog covering it: an ANR box counts as no UI.
+            test -s ev/2-offline-ui.xml || { echo "FAIL: no UI dump was taken offline"; exit 1; }
+            ! grep -q "isn't responding\|Close app" ev/2-offline-ui.xml || { echo "FAIL: the app is not responding with the network off"; head -c 400 ev/2-offline-ui.xml; exit 1; }
+            NODES=$(grep -o 'text="[^"]\+"' ev/2-offline-ui.xml | wc -l)
+            echo "offline UI text nodes: $NODES"
+            test "$NODES" -ge 1 || { echo "FAIL: the app is running offline but drew no text of its own"; head -c 400 ev/2-offline-ui.xml; exit 1; }
             echo "ANDROID FLOW PASS: installed, launched online, launched offline"
       - name: Publish
         env:

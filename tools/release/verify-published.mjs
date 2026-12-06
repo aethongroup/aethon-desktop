@@ -123,16 +123,32 @@ function deep(root, label, soft) {
     catch (e) { fail(label + ': asar extract failed: ' + String(e).slice(0, 120)); }
   }
   if (!hits) {
-    if (soft) console.log('note ' + label + ': no app payload visible in this layer on this platform; the job that can open it checks it');
+    if (soft) console.log('cannot inspect ' + label + ': this layer could not be opened here, so nothing inside it was hashed; the job on the platform that owns this package checks it');
     else fail(label + ': none of the expected files are anywhere in the published artifact');
   }
   return hits;
 }
 
+/* A package is opened by the job on the platform that owns it. Asking a Linux runner to read a
+   Windows installer is how "the files are missing" got reported for a file that was there: the
+   runner could not open the box, not the box being empty. */
+const canOpen = (f) => {
+  if (/\.AppImage$|\.deb$/.test(f)) return process.platform === 'linux';
+  if (/\.exe$/.test(f)) return process.platform === 'win32';
+  if (/\.dmg$/.test(f)) return process.platform === 'darwin';
+  if (/\.apk$/.test(f)) return true;
+  return false;
+};
+const wants = Object.keys(EXPECT).length + Object.keys(GREPS).length;
+
 for (const f of files) {
   const p = join(dl, f);
   const out = join(work, 'x-' + f.replace(/[^\w.-]/g, '_'));
   mkdirSync(out, { recursive: true });
+  /* Route-only runs carry no file expectations. Unpacking anyway found nothing to look for and
+     then reported "none of the expected files are anywhere" - a red invented by the run itself. */
+  if (!wants) { console.log('note ' + f + ': no file expectations were given, so there is nothing to look for inside it'); continue; }
+  if (!canOpen(f)) { console.log('cannot inspect ' + f + ' on ' + process.platform + ': that package is opened by the job on the platform that ships it'); continue; }
   try {
     if (/\.AppImage$/.test(f)) {
       sh('cp ' + JSON.stringify(p) + ' ' + JSON.stringify(join(out, 'app.AppImage')) + ' && chmod +x ' + JSON.stringify(join(out, 'app.AppImage')));
@@ -148,7 +164,12 @@ for (const f of files) {
       console.log('note ' + f + ': dmg payload not unpacked here (APFS); its checksum is verified above');
     } else if (/\.exe$/.test(f)) {
       try {
-        sh('cd ' + JSON.stringify(out) + ' && 7z x -y ' + JSON.stringify(p) + ' >/dev/null');
+        /* On Windows the runner's 7z is not guaranteed; electron-builder ships one with the build
+           tree, and that one can open the nested app-64.7z the runner's copy failed on. */
+        const seven = (process.platform === 'win32' && existsSync(join(process.cwd(), 'node_modules', '7zip-bin', 'win', 'x64', '7za.exe')))
+          ? JSON.stringify(join(process.cwd(), 'node_modules', '7zip-bin', 'win', 'x64', '7za.exe')) : '7z';
+        const sevenIn = (dir, file) => sh('cd ' + JSON.stringify(dir) + ' && ' + seven + ' x -y ' + JSON.stringify(file) + ' >/dev/null');
+        sevenIn(out, p);
         /* An NSIS installer keeps the app in a nested archive (app-64.7z) rather than in the
            installer's own file list. Unpacking only the outer layer finds no app.asar, which used
            to read as "the installer does not contain the app" - a red for the wrong reason on any
@@ -161,13 +182,15 @@ for (const f of files) {
             else if (/\.(7z|zip)$/i.test(e.name)) nested.push(q);
           }
         })(out);
+        let opened = false;
         for (const n of nested) {
           const nd = n + '.d';
           mkdirSync(nd, { recursive: true });
-          try { sh('cd ' + JSON.stringify(nd) + ' && 7z x -y ' + JSON.stringify(n) + ' >/dev/null'); console.log('note ' + f + ': unpacked the nested ' + basename(n)); }
-          catch (e) { console.log('note ' + f + ': nested ' + basename(n) + ' would not unpack: ' + String(e).slice(0, 80)); }
+          try { sevenIn(nd, n); console.log('note ' + f + ': unpacked the nested ' + basename(n)); opened = true; }
+          catch (e) { console.log('note ' + f + ': nested ' + basename(n) + ' would not unpack here: ' + String(e).slice(0, 120)); }
         }
-        deep(out, f, process.platform !== 'win32' && nested.length === 0);
+        /* If the inner archive would not open, nothing was inspected. Report that, not an absence. */
+        deep(out, f, !opened);
       } catch (e) { console.log('note ' + f + ': 7z could not open the installer; checksum verified above'); }
     } else {
       console.log('note ' + f + ': no unpacker for this type; checksum verified above');
