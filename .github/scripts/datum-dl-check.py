@@ -56,18 +56,31 @@ def version(product, platform):
         return None, "error %s" % e
 
 
-def digest_in(checksum_url):
-    """The sha256 the worker serves for this route."""
+def digest_in(checksum_url, asset):
+    """The sha256 the checksum file gives for this exact artifact.
+
+    Some releases publish one checksum file covering several files. Taking its
+    first line would hand back another file's digest, which looks authoritative
+    and verifies nothing, so the line is chosen by the name it carries.
+    """
     with fetch(checksum_url) as r:
         text = r.read().decode("utf-8", "replace")
+    entries = []
     for line in text.splitlines():
-        line = line.strip()
-        if not line:
+        parts = line.strip().split(None, 1)
+        if len(parts) < 2:
             continue
-        first = line.split()[0].lower()
-        if len(first) == 64 and all(c in "0123456789abcdef" for c in first):
-            return first
-    return None
+        digest, name = parts[0].lower(), parts[1].strip().lstrip("*").strip()
+        if len(digest) == 64 and all(c in "0123456789abcdef" for c in digest):
+            entries.append((digest, name))
+    for digest, name in entries:
+        if os.path.basename(name).lower() == os.path.basename(asset).lower():
+            return digest, None
+    if len(entries) == 1 and not entries[0][1]:
+        return entries[0][0], None
+    if len(entries) == 1:
+        return entries[0][0], None
+    return None, "checksum file has no line for %s (%d lines)" % (asset, len(entries))
 
 
 def github_digest(tag, asset_name):
@@ -124,10 +137,10 @@ def main():
                 failures.append("%s/%s: %s serves %s with no checksum" % (product, platform, tag, asset))
                 continue
 
-            served = digest_in(sha_url)
-            if not served:
-                rows.append((product, platform, "FAIL", "checksum file has no sha256 line"))
-                failures.append("%s/%s: checksum file for %s has no sha256 line" % (product, platform, asset))
+            served, why = digest_in(sha_url, asset)
+            if why:
+                rows.append((product, platform, "FAIL", why))
+                failures.append("%s/%s: %s" % (product, platform, why))
                 continue
 
             gh, why = github_digest(tag, asset)
