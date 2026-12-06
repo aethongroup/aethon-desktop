@@ -25,6 +25,11 @@ const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const has = n => argv.includes('--' + n);
 const md5 = b => createHash('md5').update(b).digest('hex');
+/* A Windows runner checks text files out with CRLF, so the bytes on disk are not the bytes in the
+   repo even when the file is the same file. Comparing content means comparing the same content, so
+   line endings are normalised first and both raw digests are printed. Anything else that differs
+   still fails. */
+const norm = b => Buffer.from(b.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
 const MIN_BYTES = 2000;
 
 let bad = 0;
@@ -108,7 +113,10 @@ const pUp = updater(payload);
 if (REPO) {
   const repo = read(REPO, 'repo main.js');
   if (repo) {
-    if (md5(payload) !== md5(repo)) fail('the packaged main.js is not the repo main.js (payload ' + md5(payload) + ', repo ' + md5(repo) + ')');
+    const same = md5(payload) === md5(repo);
+    const sameContent = md5(norm(payload)) === md5(norm(repo));
+    if (!same && !sameContent) fail('the packaged main.js is not the repo main.js (payload ' + md5(payload) + ', repo ' + md5(repo) + ')');
+    else if (!same) ok('packaged main.js matches the repo copy apart from line endings (payload ' + md5(payload) + ' raw, ' + md5(norm(payload)) + ' normalised; repo ' + md5(repo) + ' raw)');
     else ok('packaged main.js is byte-identical to the repo copy (' + md5(payload) + ')');
   }
 }
