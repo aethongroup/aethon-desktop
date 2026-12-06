@@ -41,18 +41,12 @@ jobs:
           test "$(grep -c 'ab-dot' work/www/lucid-device.js)" -ge 1 || { echo "FAIL: the payload device file carries no ab-dot: the window dots are not in this build"; exit 1; }
           test "$(md5sum work/www/sw.js | cut -d' ' -f1)" = "d1f1fa9e71692c2d6441d256e18ed86c" || { echo "FAIL: payload sw.js is not the v64 payload"; exit 1; }
           test "$(md5sum work/www/i18n.js | cut -d' ' -f1)" = "068611eb4e998a1524203a1bf8dd80dc" || { echo "FAIL: payload i18n.js is not the v64 payload"; exit 1; }
-          # The packaged tree must carry every file the served web carries, as a set. Earlier syncs copied
-          # only the files that changed, so five files the app needed were missing and no expected-digest
-          # list named them. native.js is the app-only bridge and is the one declared extra.
+          # The three trees must be the same bytes. LUCID's app trees were synced by copying only the
+          # files that changed and drifted: the v64 cut regressed 97 files to pre-rename copies while the
+          # web tree was current. A name-level comparison would not have said so; this one does.
           curl -fsSL -o /tmp/webpayload.tar.gz https://github.com/aethongroup/aethon-desktop/releases/download/lucid-payload-v64/lucid-web-v64.tar.gz
           rm -rf /tmp/wp && mkdir -p /tmp/wp && tar xzf /tmp/webpayload.tar.gz -C /tmp/wp
-          (cd /tmp/wp && find . -type f | sed 's#^\./##' | sort) > /tmp/web.files
-          (cd work/www && find . -type f | sed 's#^\./##' | sort) > /tmp/pkg.files
-          MISSING=$(comm -23 /tmp/web.files /tmp/pkg.files)
-          if [ -n "$MISSING" ]; then echo "FAIL: the packaged web is missing files the served web has:"; echo "$MISSING"; exit 1; fi
-          EXTRA=$(comm -13 /tmp/web.files /tmp/pkg.files | grep -v '^native.js$' || true)
-          if [ -n "$EXTRA" ]; then echo "FAIL: the packaged web carries files the served web does not:"; echo "$EXTRA"; exit 1; fi
-          echo "payload set: $(wc -l < /tmp/pkg.files) files, none missing, only native.js extra"
+          node tools/release/tree-parity.mjs --web /tmp/wp --app work/www --allow native.js || { echo "FAIL: the packaged web is not the served web, byte for byte"; exit 1; }
           echo 64 > work/expected-web.txt
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
           WEB=$(cat work/expected-web.txt)
