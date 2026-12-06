@@ -242,7 +242,8 @@ IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
   "$IMG" "$NEWICON" /tmp/new-192.png
-  AE=$("$IMG" compare -metric AE /tmp/new-192.png gate/old-ic-launcher-192.png null: 2>&1 || true)
+  REF="$(dirname "$0")/old-ic-launcher-192.png"
+  AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
   echo "icon pixels differing from the old app's artwork: $AE"
   test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
   echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
