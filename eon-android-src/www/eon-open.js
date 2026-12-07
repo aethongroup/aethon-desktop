@@ -55,7 +55,7 @@
       var H0 = NATIVE ? 83 : Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var W0 = Math.round(H0 * 303 / 337);
       var DUR = calm ? 0.60 : 0.90;   /* fade completes here */
-      var GONE = calm ? 0.80 : 1.15;  /* the overlay is removed here, so the app is up by 1.15s */
+      var GONE = 2.50;  /* the ceiling: the mark is never held past 2.5 s, painted or not */
       var SPEED = 1.95 / 1.15;        /* the motion windows were authored for a 1.95s screen */
 
       /* the overlay is fixed to the window: suppress the document scrollbar while it is up so a
@@ -67,6 +67,9 @@
       try {
         if (!document.getElementById('eonopenCSS')) {
           var st = document.createElement('style'); st.id = 'eonopenCSS';
+          /* The CSS backstop hides at 2.5 s whether or not any JavaScript runs - a blocked main
+             thread still gets the page back. The JS below takes it down earlier, when the page
+             reports it has painted. CSS hides late, JS hides early, neither depends on the other. */
           st.textContent = '@keyframes eonopen-out{0%,60.8%{opacity:1;visibility:visible}78%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}';
           (document.head || document.documentElement).appendChild(st);
         }
@@ -77,7 +80,7 @@
       root.style.cssText =
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;' +
-        'animation:eonopen-out ' + (calm ? 0.80 : 1.15) + 's linear forwards';
+        'animation:eonopen-out ' + 2.5 + 's linear forwards';
 
       var NS = 'http://www.w3.org/2000/svg';
       var svg = document.createElementNS(NS, 'svg');
@@ -218,7 +221,20 @@
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 1150);
+      /* Come down when the page has actually painted, not on a clock: an overlay that
+         hides on time over an unpainted window leaves the person looking at a dark
+         screen with a green report card (PRISM, 1193 ms). Two animation frames after
+         the document is complete is the earliest moment the page behind is on screen. */
+      hard = setTimeout(finish, 2500);
+      (function waitPaint() {
+        if (done) return;
+        var ok = true;
+        try { ok = document.readyState === 'complete'; } catch (e) { ok = true; }
+        if (!ok) { setTimeout(waitPaint, 60); return; }
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { if (!done) finish(); });
+        });
+      })();
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
