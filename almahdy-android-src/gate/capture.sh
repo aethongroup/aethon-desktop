@@ -78,12 +78,27 @@ if [ "$MODE" = "video" ]; then
   adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
   wait $REC 2>/dev/null || true
   adb pull /sdcard/launch.mp4 /tmp/launch.mp4 >/dev/null 2>&1 || true
-  if [ -s /tmp/launch.mp4 ] && command -v ffmpeg >/dev/null; then
-    ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
+  # Say what the recording and the decoder actually did. Run 47836509772 fell
+  # through to the screencap loop with no line explaining why, and the loop's
+  # launch was a warm start (the app was already up), so the strip was 40 frames
+  # of the page and the launch surface was never photographed.
+  echo "capture: recording $(stat -c%s /tmp/launch.mp4 2>/dev/null || echo 0) bytes"
+  if [ -s /tmp/record.txt ]; then echo "capture: recorder said: $(tail -2 /tmp/record.txt | tr '\n' ' ')"; fi
+  if ! command -v ffmpeg >/dev/null; then
+    echo "capture: ffmpeg is missing, so the recording cannot be decoded into frames"
+  elif [ -s /tmp/launch.mp4 ]; then
+    ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png >/tmp/ffmpeg.txt 2>&1 || true
+    [ -s /tmp/ffmpeg.txt ] && echo "capture: ffmpeg said: $(tail -2 /tmp/ffmpeg.txt | tr '\n' ' ')"
     echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the recording"
   fi
 fi
 if [ "$MODE" != "video" ] || [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
+  # The app was started once already, in the video attempt. A loop launched
+  # against a running app photographs a resume, not a cold start, so the package
+  # is stopped first: the strip below must be the same launch the video wanted.
+  STOP_PKG=${PKG:-${ACT%%/*}}
+  adb shell am force-stop "$STOP_PKG" >/dev/null 2>&1 || true
+  sleep 2
   adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 || true
   adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
   adb shell "sh /sdcard/coldframes.sh $FRAMES" >/tmp/coldframes.txt 2>&1 &
