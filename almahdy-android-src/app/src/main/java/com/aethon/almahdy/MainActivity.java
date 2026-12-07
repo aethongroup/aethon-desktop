@@ -131,10 +131,23 @@ public class MainActivity extends Activity {
                 boolean status = insets.isVisible(WindowInsetsCompat.Type.statusBars());
                 boolean nav = insets.isVisible(WindowInsetsCompat.Type.navigationBars());
                 int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                int navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+                // The gesture handle is drawn over the page even while the bars
+                // are hidden, so its strip has to be reserved too: otherwise the
+                // page's own bottom row sits under it and reads as clipped.
+                int gestureBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom;
                 int cutoutTop = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top;
+                int cutoutLeft = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).left;
+                int cutoutRight = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).right;
+                int bottom = Math.max(ime, Math.max(navBottom, gestureBottom));
                 Log.i(TAG, "insets status=" + status + " nav=" + nav
-                        + " ime=" + ime + " cutoutTop=" + cutoutTop);
-                v.setPadding(0, 0, 0, ime);
+                        + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gestureBottom
+                        + " cutoutTop=" + cutoutTop + " cutoutLeft=" + cutoutLeft
+                        + " cutoutRight=" + cutoutRight + " padBottom=" + bottom);
+                // The page is kept out of the cutout by padding the window rather
+                // than by CSS: with the viewport clear of the notch the WebView
+                // reports a zero safe area, so nothing is counted twice.
+                v.setPadding(cutoutLeft, cutoutTop, cutoutRight, bottom);
                 if (status || nav) {
                     v.post(new Runnable() {
                         @Override
@@ -534,6 +547,11 @@ public class MainActivity extends Activity {
             }
             if (resultCode == RESULT_OK && out != null) {
                 Log.i(TAG, "camera=result ok uri=" + out);
+                try {
+                    web.resumeTimers();
+                    Log.i(TAG, "camera=result timers resumed");
+                } catch (Throwable ignored) {
+                }
                 callback.onReceiveValue(new Uri[]{out});
             } else {
                 Log.i(TAG, "camera=result cancelled (" + resultCode + ")");
@@ -649,6 +667,8 @@ public class MainActivity extends Activity {
                           + "+' md='+(m?('['+(m.textContent||'').slice(0,70)+']'):'none')"
                           + "+' lv='+(document.getElementById('lv')?document.getElementById('lv').textContent:'none')"
                           + "+' line='+(typeof lvLine==='function'?lvLine():'none')"
+                          + "+' focus='+document.hasFocus()"
+                          + "+' hdr='+(function(){var h=document.querySelector('header');return h?getComputedStyle(h).paddingTop:'none'})()"
                           + "+' now='+Math.round(performance.now());"
                           + "}catch(e){return 'err '+e}})()",
                             v -> {
@@ -794,7 +814,16 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) goFullScreen();
+        Log.i(TAG, "window focus=" + hasFocus);
+        if (hasFocus) {
+            goFullScreen();
+            try {
+                if (web != null) {
+                    web.resumeTimers();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     @Override
@@ -825,8 +854,30 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Log.i(TAG, "lifecycle resume");
+        // A page that came back from the camera has been through a pause, and a
+        // paused WebView can leave its own timers stopped. Resuming them costs
+        // nothing when they were never stopped.
+        try {
+            if (web != null) {
+                web.resumeTimers();
+            }
+        } catch (Throwable ignored) {
+        }
         if (web != null) {
             Updater.checkQuietly(this);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        Log.i(TAG, "lifecycle pause");
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        Log.i(TAG, "lifecycle stop");
+        super.onStop();
     }
 }
