@@ -121,14 +121,17 @@ overlay actually hid).
 
 So an app reports its own clock, and the gate reads it:
 
+    appup nav=<ms>           the page's performance.now() when the app reported itself up
     overlay start nav=<ms>   the page's performance.now() when its opening screen appears
     overlay hide nav=<ms>    the page's performance.now() when it hides
     pagepaint ... fp=<ms> navwall=<wall>   the page's own first paint (see below)
     oncreate start wall=<wall>, webviewfirstframe ms=<n> wall=<wall>   the native half
 
-`paint-probe.py` applies the rule above from the app's own clock: hide against the page's
-first paint, the after-paint ceiling, the 8 s backstop and the floor. All four are
-device-independent. The frames still carry what a number cannot: that the mark was actually
+`paint-probe.py` applies the rule above from the app's own clock: hide against the app's own
+report that it is up (`appup nav=`, and failing that the page's `now=`), the after-paint
+ceiling, the 8 s backstop and the floor. All four are device-independent. The page's first
+paint is earlier than the app being up and an fcp is the splash painting itself; neither is
+substituted for the app's report. The frames still carry what a number cannot: that the mark was actually
 drawn, that it was one screen, and that the app's own chrome is in the frame after it.
 
 A missing marker is NOT MEASURED with the reason - never a pass. That includes the two
