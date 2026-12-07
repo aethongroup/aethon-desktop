@@ -118,7 +118,7 @@ jobs:
             || { echo "FAIL: the Android 12+ window background is not the static layer-list"; exit 1; }
           grep -q '<layer-list' "$RES/drawable/launch_background_static.xml" \
             || { echo "FAIL: the starting window is not a layer-list"; exit 1; }
-          if grep -q 'class=' "$RES/drawable/launch_background_static.xml"; then
+          if grep -q '<drawable class=' "$RES/drawable/launch_background_static.xml"; then
             echo "FAIL: the starting window is a <drawable class>, which the system's own process cannot inflate on Android 11"; exit 1
           fi
           grep -q '@color/splash_bg' "$RES/drawable/launch_background_static.xml" \
