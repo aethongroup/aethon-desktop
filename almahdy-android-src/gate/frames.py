@@ -168,9 +168,20 @@ if not frames:
     sys.exit(3)
 fillframes = [k for k, path, kind, colours, dom, box in rows if dom in FILLS]
 if not fillframes:
-    print('NOT MEASURED: none of the %d frames is the app at all - the strip never reached '
-          'the launch (launcher only, or the capture started late); nothing about the launch '
-          'was seen' % len(frames))
+    # Two different misses, and they must not be described as one. Either the
+    # strip never got to the app at all, or the app is there and its page does
+    # not use the fill colour (LUCID's page is #1a123e purple over a #06060d
+    # splash, run 47736116615) - in which case the strip did reach the app and
+    # simply has no launch surface in it.
+    if any(kind == 'page' for k, path, kind, colours, dom, box in rows[1:]):
+        print('NOT MEASURED: the strip reaches the app (frames 2..%d are the page) but no frame '
+              'is the launch surface: none of the %d frames has the fill #%02x%02x%02x as its '
+              'dominant colour, so the launch was shorter than the capture cadence'
+              % (len(frames), len(frames), FILLS[0][0], FILLS[0][1], FILLS[0][2]))
+    else:
+        print('NOT MEASURED: none of the %d frames is the app at all - the strip never reached '
+              'the launch (launcher, lock screen, or the capture started late); nothing about '
+              'the launch was seen' % len(frames))
     sys.exit(3)
 
 # 2b. The launch surface must actually be in the strip, and centred.
