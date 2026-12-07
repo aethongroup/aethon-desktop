@@ -7,12 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       apk_run:
-        description: Run id whose artifact holds the APK
-        required: true
+        description: Run id whose artifact holds the APK (leave empty when release_tag is set)
+        required: false
+        default: ''
         type: string
       apk_artifact:
-        description: Artifact name
-        required: true
+        description: Artifact name (leave empty when release_tag is set)
+        required: false
+        default: ''
+        type: string
+      release_tag:
+        description: Release tag holding the APK, for a wrapper that publishes instead of uploading an artifact
+        required: false
+        default: ''
+        type: string
+      release_asset:
+        description: Asset name in that release (leave empty to take the first .apk)
+        required: false
+        default: ''
         type: string
       pkg:
         description: Package id to launch
@@ -40,6 +52,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Take the built APK from that run
+        if: inputs.release_tag == ''
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.apk_artifact }}
@@ -48,11 +61,28 @@ jobs:
           path: apk
 
       - name: Name it
+        if: inputs.release_tag == ''
         run: |
           set -e
           ls -l apk
           APK=$(find apk -name '*.apk' | head -1)
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      # A wrapper that publishes its APK rather than uploading an artifact (FORGE) has no artifact
+      # to read: the bytes to test are the bytes on its release, which is what a person installs.
+      - name: Take the published APK from its release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ -n "${{ inputs.release_asset }}" ]; then PATTERN="${{ inputs.release_asset }}"; else PATTERN='*.apk'; fi
+          gh release download "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --pattern "$PATTERN" --dir apk --clobber
+          APK=$(find apk -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: ${{ inputs.release_tag }} carries no APK"; exit 1; }
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          echo "testing the published bytes: $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
       - name: Enable KVM
