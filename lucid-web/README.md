@@ -20,7 +20,7 @@ A deploy assembled from an older working copy silently reverts whatever landed a
 fix that must not be lost is commit `a1da145` (build v764): the call language is detected per
 sentence, the manual pick sticks, and a message too short to tell gets a question instead of a
 guess, and the Arabizi guard that reads Latin-letter Arabic as Arabic. Before you deploy, `git log --oneline -1` in this directory must show `a1da145` or a
-commit after it, and the page must answer `v771` or higher in `<meta name="build">`. If it does
+commit after it, and the page must answer `v772` or higher in `<meta name="build">`. If it does
 not, you are about to publish the older behaviour - rebuild from main first.
 
 ## The two files a rebuild from the site loses

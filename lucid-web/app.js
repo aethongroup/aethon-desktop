@@ -362,6 +362,9 @@ function trText(s) {
   return HAS_AR.test(out) ? isolateLtr(out) : isolateWhole(out);
 }
 window.trText = trText;
+/* The service-worker message handler lives outside this closure and used t() anyway, which threw a
+   ReferenceError every time a precache failed: the warning it exists to show never appeared. */
+window.LUCID_T = t;
 const SKIP_SEL = '.md,.bubble,.voice-transcript,textarea,[data-notr],.chat-list .t,.folder-chip,.preview-bubble';
 function trNode(n) {
   if (isAr()) return;
@@ -966,13 +969,21 @@ async function* sseLines(res) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
+  /* Two deadlines, because a slow start and a stall are different failures. On his network the first
+     token can take a long time before anything is wrong; once words are arriving, a gap of this long
+     means the answer is over and nobody said so. Killing a slow start turns a wait into a false error,
+     so the first-token deadline is the generous one and the silence deadline is the strict one.
+     window.__stallMs (and __stallMsFirst) shorten both so a test does not wait 45 s. */
   const idle = Number(window.__stallMs) || 20000;
+  const first = Number(window.__stallMsFirst) || (Number(window.__stallMs) ? idle : 45000);
+  let waiting = true;
   while (true) {
     let step;
-    try { step = await readWithIdle(reader, idle); }
+    try { step = await readWithIdle(reader, waiting ? Math.max(first, idle) : idle); }
     catch (e) { try { reader.cancel(); } catch (x) {} throw e; }
     const { done, value } = step;
     if (done) break;
+    if (value && value.length) waiting = false;
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
@@ -2626,7 +2637,8 @@ function tmSave() {
       host.className = 'hint';
       about.insertBefore(host, about.firstChild);
     }
-    host.textContent = t('Warning: {n} file(s) could not be cached for offline use.', { n: d.files.length });
+    var T = window.LUCID_T || function (k, v) { return String(k).replace(/\{(\w+)\}/g, function (m, key) { return v && v[key] != null ? v[key] : m; }); };
+    host.textContent = T('Warning: {n} file(s) could not be cached for offline use.', { n: d.files.length });
   });
 })();
 

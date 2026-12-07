@@ -21,10 +21,10 @@ import { join, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const ROOT = 'lucid-web';
+const PORT = 8905;
 /* LUCID_BASE runs the same stall against a deployed site instead of the working copy: the bytes a
    person's browser actually downloads are the ones under test. */
-const BASE = process.env.LUCID_BASE || `http://127.0.0.1:${PORT}`;
-const PORT = 8905;
+const BASE = process.env.LUCID_BASE || 'http://127.0.0.1:' + PORT;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   const p = decodeURIComponent(req.url.split('?')[0]);
@@ -50,7 +50,8 @@ const ok = (name, cond, detail) => { if (cond) console.log('  ok   ' + name + ' 
 /* mode: 'stall-after-text' | 'stall-silent' | 'finish' */
 const STUB = (mode) => `
 (() => {
-  window.__stallMs = 1200;            // the real deadline is 20 s; a test cannot wait that long
+  window.__stallMs = 1200;            // the real silence deadline is 20 s; a test cannot wait that long
+  window.__stallMsFirst = 6000;       // the real first-token deadline is 45 s
   const real = window.fetch.bind(window);
   const enc = new TextEncoder();
   window.fetch = (u, o) => {
@@ -61,6 +62,12 @@ const STUB = (mode) => `
     const body = new ReadableStream({
       start(c) {
         const chunk = (txt) => c.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: txt } }] }) + '\\n\\n'));
+        if (mode === 'slow-start') {
+          // a slow network, not a broken one: nothing for 2.5 s (longer than the silence deadline,
+          // shorter than the first-token deadline), then a normal complete answer
+          setTimeout(() => { chunk('مرحبا'); chunk('، إزيك؟'); c.enqueue(enc.encode('data: [DONE]\\n\\n')); c.close(); }, 2500);
+          return;
+        }
         if (mode !== 'stall-silent') chunk('مرحبا');
         if (mode === 'finish') { chunk('، إزيك؟'); c.enqueue(enc.encode('data: [DONE]\\n\\n')); c.close(); }
         // stall-after-text and stall-silent: nothing else ever arrives, and the stream never closes
@@ -76,7 +83,12 @@ try {
   const page = JSON.parse(await get('http://127.0.0.1:9302/json/list')).find(t => t.type === 'page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   let id = 0; const pending = new Map();
-  ws.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
+  const exceptions = [];
+  ws.addEventListener('message', ev => {
+    const m = JSON.parse(ev.data);
+    if (m.method === 'Runtime.exceptionThrown') { const d = m.params.exceptionDetails; exceptions.push((d.exception && d.exception.description) || d.text || 'exception'); }
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  });
   await new Promise(r => ws.addEventListener('open', r));
   const send = (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable'); await send('Runtime.enable');
@@ -160,6 +172,36 @@ try {
     !!s3 && s3.lastText.includes('إزيك') && !/stopped arriving|وقف/.test(s3.lastText),
     `bubble: ${JSON.stringify(s3 && s3.lastText.slice(0, 70))}`);
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: inj });
+
+  console.log('a slow start (2.5 s to the first token) must not be killed');
+  inj = await boot('slow-start');
+  const tSlow = Date.now();
+  await ask('ازيك');
+  let s5 = null;
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 250));
+    s5 = await snap();
+    if (s5.lastText.includes('إزيك') && !s5.generating) break;
+  }
+  ok('a slow first token is waited out and the answer completes',
+    !!s5 && s5.lastText.includes('إزيك') && !/stopped arriving|وقف/.test(s5.lastText),
+    `bubble after ${Date.now() - tSlow} ms: ${JSON.stringify(s5 && s5.lastText.slice(0, 70))}`);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: inj });
+
+  console.log('a failed precache shows its warning instead of throwing');
+  const before = exceptions.length;
+  const warn = await ev(`(() => {
+    try {
+      navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'precache-failed', files: ['a.js'] } }));
+    } catch (e) { return 'threw ' + e.message; }
+    const el = document.getElementById('aboutCacheWarn');
+    return el ? el.textContent : 'no warning element';
+  })()`);
+  ok('the warning text is written, with the count in it',
+    typeof warn === 'string' && /1/.test(warn) && !/^threw/.test(warn) && warn !== 'no warning element',
+    `about panel says: ${JSON.stringify(warn)}`);
+  ok('no exception was thrown by the handler', exceptions.length === before,
+    exceptions.length === before ? 'clean' : exceptions.slice(before).join(' | ').slice(0, 160));
 
   console.log('the same stall with the interface in Arabic');
   await ev(`(() => { try { localStorage.setItem('lucid.v1', JSON.stringify({ lang: 'ar-EG' })); } catch (e) {} return 1; })()`);
