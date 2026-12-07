@@ -69,15 +69,21 @@ function floorFixture(value) {
 const floor = Number(readFileSync(floorFile, 'utf8').trim());
 console.log(`published-versioncode.txt holds ${floor}`);
 
-// The tree that ships tonight.
-expect('1.12.7 -> 11207 clears the floor', ['--version', '1.12.7', '--code', '11207', '--floor', floorFile], 0);
-expect('the committed gradle file agrees with its own versionName', ['--gradle', gradle, '--floor', floorFile], 0);
+// The next release after the one that is out has to clear the floor it sits on.
+expect('1.12.8 -> 11208 clears the 11207 floor', ['--version', '1.12.8', '--code', '11208', '--floor', floorFile], 0);
+// The tree in main is the release that went out, so it sits exactly on the floor:
+// its code must still derive from its own versionName, and a rebuild of it must not
+// pass as a new release. Both are checked here rather than one standing in for the other.
+expect('the committed gradle file agrees with its own versionName',
+  ['--gradle', gradle, '--floor', floorFixture('0')], 0);
+expect('rebuilding the version already on the floor is refused',
+  ['--gradle', gradle, '--floor', floorFile], 1);
 
 // The fault that reached a hand-off: dots stripped out of the versionName.
 expect('1.12.7 with the dots stripped (1127) is refused',
-  ['--gradle', gradleFixture('1.12.7', 1127), '--floor', floorFile], 1);
+  ['--gradle', gradleFixture('1.12.7', 1127), '--floor', floorFixture('0')], 1);
 expect('1.12.6 (11206) is refused - the code is already out',
-  ['--version', '1.12.6', '--code', '11206', '--floor', floorFile], 1);
+  ['--version', '1.12.6', '--code', '11206', '--floor', floorFixture('11206')], 1);
 expect('a rollback below the floor is refused even with a matching derivation',
   ['--version', '1.12.0', '--code', '11200', '--floor', floorFile], 1);
 
