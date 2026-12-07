@@ -217,12 +217,13 @@ async function winProbe(win) {
     await sleep(1200);
     probe('win-unmaximise', 'isMaximized=' + win.isMaximized());
 
-    // 4. Close. The window must be gone, not hidden.
+    // 4. Close. The window must be gone, not hidden. The line is printed from the 'closed' event itself:
+    //    waiting for it afterwards never happened, because the app quits as soon as the last window goes.
     let closed = false;
-    win.once('closed', () => { closed = true; });
+    win.once('closed', () => { closed = true; probe('win-close', 'closed=true'); });
     try { await js(`document.querySelector('#pTb .pbc').click()`); } catch (e) {}
     await sleep(1500);
-    probe('win-close', 'closed=' + closed + ' destroyed=' + win.isDestroyed());
+    if (!closed) probe('win-close', 'closed=false destroyed=' + win.isDestroyed());
   } catch (e) {
     probe('win-probe', 'ERROR ' + String((e && e.message) || e).slice(0, 120));
   }
@@ -420,4 +421,9 @@ app.whenReady().then(async () => {
   if (cold) { const w = mainWin; if (w) w.webContents.once('did-finish-load', () => aethonHandleReturn(cold)); }
   app.on('activate', ()=>{ if(BrowserWindow.getAllWindows().length===0) createWindow(); });
 });
-app.on('window-all-closed', ()=>{ if(process.platform!=='darwin') app.quit(); });
+app.on('window-all-closed', ()=>{
+  /* In the window probe the close is the thing being measured, so the process has to outlive the window by
+     a moment: quitting on the spot killed it before the probe could print what it saw. */
+  if (WPROBE) { setTimeout(()=>{ try{ app.quit(); }catch(e){} }, 800); return; }
+  if(process.platform!=='darwin') app.quit();
+});
