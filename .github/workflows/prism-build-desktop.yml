@@ -263,7 +263,18 @@ jobs:
             gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} \
               --title "PRISM desktop ${{ inputs.version }}" \
               --notes "PRISM ${{ inputs.version }} desktop, built from ${{ inputs.payload_tag }} (web build ${{ needs.prepare.outputs.build }})."
-          gh release upload "${{ inputs.tag }}" out/* --repo ${{ github.repository }} --clobber
+          # A re-run must not validate one build and publish another. Anything this workflow would upload
+          # that already sits under the tag is deleted HERE, loudly, before this run uploads - so the file
+          # at the public URL is never a previous attempt's while this one is being checked. (REDLINE's
+          # Windows gate downloaded a stale draft, gated it, and then uploaded a different installer over
+          # it; Android got the same guard in 691b662 and this is the desktop half of it.)
+          OLD=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets \
+                  --jq '.assets[].name' 2>/dev/null | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|SHA256SUMS\.txt$' || true)
+          if [ -n "$OLD" ]; then
+            echo "deleting assets a previous attempt left under ${{ inputs.tag }}: $OLD"
+            for a in $OLD; do gh release delete-asset "${{ inputs.tag }}" "$a" --repo ${{ github.repository }} --yes; done
+          fi
+          gh release upload "${{ inputs.tag }}" out/* --repo ${{ github.repository }}
           rm -rf /tmp/back && mkdir -p /tmp/back
           gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --dir /tmp/back --clobber
           cd /tmp/back && sha256sum -c SHA256SUMS.txt
