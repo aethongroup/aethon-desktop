@@ -96,50 +96,18 @@ jobs:
             adb pull /sdcard/launch.mp4 ev/launch.mp4
             ls -l ev/launch.mp4
             adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt || true
+            echo '--- the opening screen: gone, and the app painted'
+            # This has to run here, inside the emulator step: the emulator is shut down when this
+            # step ends, and a check in a later step finds no device at all and reports it as the
+            # app never answering. One command per line for the same reason as everything above.
+            python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true
+            for i in 1 2 3 4 5; do grep -q '"openTiming"' ev/after-open.txt && break; sleep 3; python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true; done
+            cat ev/after-open.txt
+            python3 tools/release/android_open_assert.py ev/after-open.txt
       - name: The app must not draw under the status bar or the gesture bar
         run: |
           python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
           cat ev/safearea.txt
-      - name: The opening screen must be gone and the app must be painted
-        # "The splash is gone" is not "the app is up". PRISM found a build where the overlay hid on
-        # time, the app had not painted, and the person was looking at a flat dark window while every
-        # instrument called it green. Both halves are checked here: the overlay gone within the 2.5 s
-        # ceiling, and the app's own chrome actually on screen.
-        run: |
-          # This step needs its own clean launch: the steps before it start and stop the app for
-          # their own shots, and a launch without the devtools flag leaves nothing to read. A
-          # fresh start is also the only launch whose overlay timing means anything.
-          adb shell am force-stop app.sentrix; sleep 2
-          adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
-          sleep 10
-          # The devtools socket is not instant, so ask again for a few seconds rather than
-          # reading once and calling a slow socket a fault. The record itself is written by
-          # the app at hide time, so a late answer is still the answer.
-          for i in 1 2 3 4 5; do
-            python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true
-            if grep -q '"openTiming"' ev/after-open.txt; then break; fi
-            echo "attempt $i: $(cat ev/after-open.txt)"; sleep 3
-          done
-          cat ev/after-open.txt
-          python3 - <<'EOF'
-          import json, re, sys
-          t = open('ev/after-open.txt').read()
-          m = re.search(r'\{.*\}', t, re.S)
-          if not m:
-              print('FAIL: the page did not answer with the opening-screen record'); sys.exit(1)
-          d = json.loads(m.group(0))
-          bad = []
-          if d.get('open'): bad.append('the opening overlay is still in the document')
-          h = (d.get('openTiming') or {}).get('hiddenAt')
-          if h is None: bad.append('the opening screen never recorded when it hid')
-          elif h > 2500: bad.append(f'the opening screen hid at {h} ms, past the 2.5 s ceiling')
-          if not d.get('painted'): bad.append('the app never reported its first paint')
-          if 'Workflows' not in (d.get('chrome') or ''): bad.append('the app chrome is not painted')
-          if bad:
-              print('FAIL: ' + '; '.join(bad)); sys.exit(1)
-          print(f"opening screen hidden at {h} ms, app reported its first paint at {d['painted']} ms")
-          EOF
-
       - name: The keyboard shot must show a keyboard and the landscape shot must be landscape
         run: |
           python3 - <<'EOF'
