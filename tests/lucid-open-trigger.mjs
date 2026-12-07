@@ -132,6 +132,44 @@ check('the chrome test checks the stylesheet was applied', () => {
   return 'computed display + render-blocking stylesheet, as measured';
 });
 
+check('the page policy lets the embedded mark be drawn', () => {
+  /* REDLINE's third way: `default-src 'self'` with no img-src meant the data: URI could never render,
+     and the mark they saw was a PNG fetched from disk - so a code path that could not run looked
+     correct for an hour. Every surface carries its own policy, so every surface is read here: the
+     page's meta, the Pages headers file, the Pages worker, and the desktop shell. */
+  const surfaces = [
+    ['lucid-web/index.html', readFileSync('lucid-web/index.html', 'utf8')],
+    ['lucid-web/_headers', readFileSync('lucid-web/_headers', 'utf8')],
+    ['lucid-web/_worker.js', readFileSync('lucid-web/_worker.js', 'utf8')],
+    ['lucid-desk-src/main.js', readFileSync('lucid-desk-src/main.js', 'utf8')],
+    ['lucid-desk-src/preload.js', readFileSync('lucid-desk-src/preload.js', 'utf8')],
+  ];
+  const seen = [];
+  for (const [name, src] of surfaces) {
+    const re = /Content-Security-Policy/gi;
+    let m;
+    while ((m = re.exec(src))) {
+      const window = src.slice(m.index, m.index + 400);
+      const policy = (window.match(/[^'"`\n]*default-src[^'"`\n]*/) || [''])[0];
+      if (!policy) continue;
+      seen.push(name);
+      const imgSrc = (policy.match(/img-src([^;]*)/) || [null, ''])[1];
+      assert(imgSrc.includes('data:'),
+        `${name} sets a policy whose img-src does not allow data: - the embedded mark cannot render there`);
+    }
+  }
+  return seen.length ? 'policy present, img-src allows data: (' + seen.join(', ') + ')' : 'no CSP on any surface';
+});
+
+check('the opening screen starts on the page, not on an attribute', () => {
+  /* The second way: a self-start gated on `data-icon` meant the shared splash silently never ran. */
+  const index = readFileSync('lucid-web/index.html', 'utf8');
+  assert(/LUCIDOpen\.play\(\)/.test(index), 'index.html does not start the opening screen');
+  assert(!/aethon-splash\.js/.test(index),
+    'index.html loads the shared splash as well - two overlays on one launch, and the shared one is not LUCID\'s');
+  return 'LUCIDOpen.play() in the page, no shared splash loaded';
+});
+
 for (const line of passed) console.log('  ok   ' + line);
 for (const line of failures) console.log('  FAIL ' + line);
 console.log(`\n${passed.length} passed, ${failures.length} failed`);
