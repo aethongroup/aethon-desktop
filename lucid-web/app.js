@@ -1214,10 +1214,20 @@ function fillLangSelect() {
   if (!sl) return;
   if (!sl.dataset.full) {
     sl.dataset.full = 1;
-    sl.innerHTML = (window.LUCID_LANGS || [['en-US', 'English']]).map(l => {
-      const v = l[0] === 'en-US' ? 'en' : l[0] === 'ar-EG' ? 'ar' : l[0];
-      return `<option value="${v}">${l[1]}</option>`;
-    }).join('');
+    /* The picker must not promise what the app cannot deliver. It offered 98 languages while one
+       pack existed, and picking French silently gave English. Two groups say which is which, and the
+       option value is the code itself - mapping ar-EG to 'ar' here was how an Arabic choice lost its
+       pack. */
+    const list = (window.LUCID_LANGS || [['en-US', 'English']]).map(l => {
+      const v = l[0] === 'en-US' ? 'en' : l[0];
+      const have = window.LUCID_HAVE || ['en'];
+      return { v, name: l[1], ok: have.indexOf(v) >= 0 };
+    });
+    const opt = (o) => `<option value="${o.v}">${o.name}${o.ok ? '' : ' — English'}</option>`;
+    sl.innerHTML =
+      '<optgroup label="' + trText(isAr() ? 'مترجمة' : 'Translated') + '">' + list.filter(o => o.ok).map(opt).join('') + '</optgroup>' +
+      '<optgroup label="' + trText(isAr() ? 'لم تُترجم بعد — الواجهة تبقى إنجليزية' : 'Not translated yet — interface stays English') + '">' +
+        list.filter(o => !o.ok).map(opt).join('') + '</optgroup>';
   }
   sl.value = S.lang;
 }
@@ -1564,7 +1574,14 @@ function wire() {
   $('#settings').onclick = (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; };
   $('#settingsTabs').onclick = (e) => { if (e.target.dataset.tab) switchTab(e.target.dataset.tab); };
 
-  $('#setLang').onchange = (e) => applyLang(e.target.value);
+  $('#setLang').onchange = (e) => {
+    const code = e.target.value;
+    applyLang(code);
+    if (code !== 'en' && !hasPack(code)) {
+      toast(isAr() ? 'اللغة دي لسه مش مترجمة — الواجهة هتفضل إنجليزي لحد ما الترجمة توصل'
+                   : 'That language is not translated yet - the interface stays English until it is');
+    }
+  };
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(isAr() ? 'تلقائي (نفس لغة رسالتك)' : 'Auto (same as your message)') + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(isAr() ? 'اتحفظ' : 'Saved'); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
