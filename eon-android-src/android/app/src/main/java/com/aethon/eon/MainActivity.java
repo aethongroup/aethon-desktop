@@ -79,22 +79,39 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    @Override
     /* Startup timing, so a slow first paint can be attributed instead of guessed at: every line below
        prints EONSTART and the milliseconds since the process started. The page adds its own marks
        (app-first-paint) through eonAndroid.mark(). Read with: adb logcat -s EONSTART */
     private static final long T0 = SystemClock.elapsedRealtime();
     private static void mark(String name) { Log.i("EONSTART", name + " " + (SystemClock.elapsedRealtime() - T0) + "ms"); }
+    private boolean firstFrameLogged = false;
 
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         mark("onCreate");
         super.onCreate(savedInstanceState);
         mark("bridge-ready");
+        /* The WebView's first drawn frame, as its own mark. postVisualStateCallback is not in this
+           compileSdk (WebView.VisualStateCallback is the API's own name and the nested
+           PostVisualStateCallback the earlier build used does not exist), and a one-shot draw
+           listener measures the same thing on every API level this app supports. */
         try {
-            getBridge().getWebView().postVisualStateCallback(1L, new WebView.PostVisualStateCallback() {
-                @Override public void onComplete(long id) { mark("webview-first-visual"); }
+            final WebView wv = getBridge().getWebView();
+            wv.post(new Runnable() {
+                @Override public void run() {
+                    try {
+                        wv.getViewTreeObserver().addOnDrawListener(new android.view.ViewTreeObserver.OnDrawListener() {
+                            @Override public void onDraw() {
+                                if (firstFrameLogged) return;
+                                firstFrameLogged = true;
+                                mark("webview-first-frame");
+                                try { wv.getViewTreeObserver().removeOnDrawListener(this); } catch (Throwable ignored) {}
+                            }
+                        });
+                    } catch (Throwable t) { mark("no-draw-listener"); }
+                }
             });
-        } catch (Throwable t) { mark("no-visual-callback"); }
+        } catch (Throwable t) { mark("no-draw-listener"); }
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
             public String status() {
