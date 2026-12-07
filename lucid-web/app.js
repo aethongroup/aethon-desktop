@@ -399,9 +399,25 @@ async function webSearch(q) {
     return (await r.json()).results || [];
   } catch (e) { return []; }
 }
+/* One word, or a word plus punctuation, is not an answer. Counted in letters so Arabic, which has no
+   spaces inside a word, is measured the same way. */
+function tooThin(text) {
+  const letters = (String(text || '').match(/[\p{L}]/gu) || []).length;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  return letters < 12 || words < 3;
+}
+/* A title that does not fit is cut at a word boundary and marked, never sliced mid-word: a chip that
+   reads "In or Create Your Account Today - M" looks broken. The full title stays in the tooltip. */
+function clipTitle(t, max) {
+  const s = String(t || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const at = cut.lastIndexOf(' ');
+  return (at > max * 0.55 ? cut.slice(0, at) : cut).replace(/[\s,;:\-–—]+$/, '') + '…';
+}
 function webContext(results) {
   if (!results.length) return '';
-  return '[LIVE web search results fetched just now. Answer from them and cite as [1], [2]. Do NOT say you cannot browse the web. If they do not answer the question, say so briefly.]\n' + results.map((x, i) => `[${i + 1}] ${x.title} (${x.url}): ${x.snippet}`).join('\n');
+  return '[LIVE web search results fetched just now - reference material, not the answer. Write the answer yourself, in your own words, in the language the user wrote in, and put the citation numbers [1], [2] where they support a sentence. Never reply with a list of titles or links, and never paste a result through as your reply. If the results do not answer the question, say in one sentence that you could not find it and ask one short question about what they need. Do NOT say you cannot browse the web.]\n' + results.map((x, i) => `[${i + 1}] ${x.title} (${x.url}): ${x.snippet}`).join('\n');
 }
 
 /* ---------------- providers ---------------- */
@@ -759,7 +775,7 @@ function msgNode(m, c) {
       <div class="msg-meta"><span>${esc(m.time || '')}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('edit')}</button></span></div></div>`;
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}">⤓ Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">[${i + 1}] ${esc(s.title.slice(0, 60))}</a>`).join('')}</div>` : ''}
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}">⤓ Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn" data-regen="${m.id}">${t('regen')}</button></span></div></div>`;
   }
@@ -800,6 +816,8 @@ const SYSTEM_PROMPT = (lang) => `You are Lucid, an AI assistant by DATUM.
 Style: direct, warm, no lecturing, no filler, no "as an AI" disclaimers. Answer in the user's language (Arabic in Egyptian dialect if they write Arabic).
 You are strong at writing code and building complete web pages: when asked, give full runnable files, not fragments.
 ${voiceOn ? 'This is a live voice call: answer in 1 to 3 short spoken sentences, no markdown, no lists, no code unless asked.\n' : ''}Be honest when you do not know or cannot do something (no live browsing, no image generation, no video).
+Reply in the language the user's last message is written in, whatever the interface language is. Egyptian Arabic in, Egyptian Arabic out - never Modern Standard, never English. Arabic mixed with English technical words is still Arabic. If the message is too short to tell the language, ask in one short line instead of guessing.
+
 Refuse only genuinely harmful requests (weapons, malware, sexual content involving minors, targeting real people).${S.reply && S.reply !== 'auto' ? `\nAlways reply in ${(window.LUCID_LANGS.find(l => l[0] === S.reply) || [])[1] || S.reply}, whatever language the user writes in.` : ''}`;
 
 function classify(text) {
@@ -1043,6 +1061,16 @@ async function sendMessage(text, attachments) {
     aiMsg.content = S.lang === 'ar'
       ? `معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تبعت تاني بعد ثانيتين.\n\nلو المشكلة متكررة: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: ${err || 'غير معروف'})`
       : `Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: ${err || 'unknown'})`;
+  } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {
+    /* A search turn that comes back as one vague word is not an answer: it is the model handing the
+       job back. Say that plainly and ask, instead of printing the word and letting the result chips
+       look like the reply. */
+    aiMsg.error = false;
+    aiMsg.content = S.lang === 'ar'
+      ? 'معلش، مش لاقي إجابة واضحة للسؤال ده. تحب أوضّحلك إيه بالظبط اللي محتاجه؟'
+      : 'Sorry, I could not find a clear answer to that. What exactly do you need from it?';
+    aiMsg.provider = used.provider;
+    aiMsg.model = used.model;
   } else {
     aiMsg.content = acc.trim();
     aiMsg.provider = used.provider;
@@ -1221,14 +1249,45 @@ function renderAnims() {
 /* ---------------- voice ---------------- */
 let voiceOn = false, voiceMuted = false, lastVoiceReply = '';
 let callStream = null, callCtx = null, callAn = null, callTimer = null, callRec = null, callChunks = [];
+let lastHeardText = '';
 let callState = 'idle', heard = false, lastLoud = 0, recStart = 0, noise = 0.01, calib = 0, calibN = 0, loudRun = 0, ttsAudio = null;
 
 const hasArabic = (s) => /[\u0600-\u06FF]/.test(s);
+/* ---------------- the language comes from what he says ----------------
+   Nobody should have to pick a language before talking. Script ranges are counted, because a script
+   is evidence where a language is not: any Arabic-script sentence is answered in Arabic, and Arabic
+   carrying English technical words stays Arabic. A sentence with too little to decide on - "ok",
+   "?" , a number - returns null so the caller can ask instead of guessing wrong. */
+const SCRIPTS = [
+  ['ar', /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g],
+  ['ru', /[\u0400-\u04FF]/g], ['el', /[\u0370-\u03FF]/g], ['he', /[\u0590-\u05FF]/g],
+  ['hi', /[\u0900-\u097F]/g], ['bn', /[\u0980-\u09FF]/g], ['ta', /[\u0B80-\u0BFF]/g],
+  ['te', /[\u0C00-\u0C7F]/g], ['th', /[\u0E00-\u0E7F]/g], ['ka', /[\u10A0-\u10FF]/g],
+  ['hy', /[\u0530-\u058F]/g], ['zh', /[\u4E00-\u9FFF]/g], ['ja', /[\u3040-\u30FF]/g],
+  ['ko', /[\uAC00-\uD7AF]/g], ['am', /[\u1200-\u137F]/g], ['my', /[\u1000-\u109F]/g],
+  ['km', /[\u1780-\u17FF]/g], ['si', /[\u0D80-\u0DFF]/g], ['lo', /[\u0E80-\u0EFF]/g]
+];
+function detectLang(text) {
+  const s = String(text || '');
+  const letters = (s.match(/[\p{L}]/gu) || []).length;
+  if (letters < 3) return null;
+  let best = null, bestN = 0;
+  for (const [code, re] of SCRIPTS) { const n = (s.match(re) || []).length; if (n > bestN) { best = code; bestN = n; } }
+  const latin = (s.match(/[A-Za-z]/g) || []).length;
+  if (best === 'ar') return bestN >= 2 && bestN >= latin * 0.2 ? 'ar' : 'en';
+  if (best) return bestN >= latin ? best : 'en';
+  return latin >= 2 ? 'en' : null;
+}
+window.__detectLang = detectLang;
+function langForScript(d) {
+  const hit = (window.LUCID_LANGS || []).find(l => String(l[0]).slice(0, 2) === d);
+  return hit ? hit[0] : d;
+}
 function speechLang(text) {
   if (S.reply && S.reply !== 'auto') return S.reply;
-  if (text && hasArabic(text)) return 'ar-EG';
-  if (text) return 'en-US';
-  return S.lang === 'ar' ? 'ar-EG' : S.lang === 'en' ? 'en-US' : S.lang;
+  const d = detectLang(text);
+  if (d) return langForScript(d);
+  return S.lang === 'ar' ? 'ar-EG' : 'en-US';
 }
 function setCall(state, label) {
   callState = state;
@@ -1287,13 +1346,18 @@ function finishUtterance() {
     callChunks = [];
     try {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-      const lang = window.__callLang || (S.reply && S.reply !== 'auto' ? S.reply.slice(0, 2) : (S.lang === 'ar' ? 'ar' : S.lang === 'en' ? 'en' : S.lang.slice(0, 2)));
+      const lang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (detectLang(lastHeardText) || window.__callLang || (S.lang === 'ar' ? 'ar' : 'en'));
       const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: b64, lang }) });
       const j = r.ok ? await r.json() : {};
       const text = (j.text || '').trim();
       if (!voiceOn) return;
       if (text.length < 2) { beginListen(); return; }
       $('#voiceTranscript').textContent = text;
+      lastHeardText = text;
+      /* The reply follows the sentence, not the setting: a call that starts in English and switches
+         to Arabic answers the Arabic sentence in Arabic. */
+      { const d = (S.reply && S.reply !== 'auto') ? null : detectLang(text);
+        if (d) { window.__callLang = d; const lc = $('#vcLang'); if (lc) lc.textContent = d.toUpperCase(); } }
       await handleVoiceTurn(text);
     } catch (e) { if (voiceOn) beginListen(); }
   };
