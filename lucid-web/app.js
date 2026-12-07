@@ -972,7 +972,7 @@ async function* callProvider(provider, model, messages, signal) {
   if (provider === 'lucid') {
     const lastErr = [];
     const attempts = [
-      { url: '/api/chat', body: { messages, mode: S._mode } },
+      { url: '/api/chat', body: { messages, mode: S._mode, voice: voiceOn } },
       ...(PACKAGED ? [] : [
         { url: 'https://text.pollinations.ai/openai', body: { model: 'openai', messages, stream: false } },
         { url: 'https://text.pollinations.ai/openai', body: { model: 'mistral', messages, stream: false } }
@@ -1137,6 +1137,9 @@ async function sendMessage(text, attachments) {
         if (!acc) { md.innerHTML = ''; }
         acc += chunk;
         md.innerHTML = streamView(acc);
+        /* During a call the spoken answer starts as soon as the first sentence exists, instead of
+           waiting for the model to finish writing a whole paragraph first. */
+        if (window.__voiceSink) { try { window.__voiceSink(acc); } catch (e) {} }
         scrollBottom(false);
       }
       if (acc.trim()) { used = step; break; }
@@ -1370,7 +1373,7 @@ function renderAnims() {
 let voiceOn = false, voiceMuted = false, lastVoiceReply = '';
 let callStream = null, callCtx = null, callAn = null, callTimer = null, callRec = null, callChunks = [];
 let lastHeardText = '';
-let callState = 'idle', heard = false, lastLoud = 0, recStart = 0, noise = 0.01, calib = 0, calibN = 0, loudRun = 0, ttsAudio = null;
+let callState = 'idle', heard = false, lastLoud = 0, recStart = 0, noise = 0.01, calib = 0, calibN = 0, loudRun = 0, speakLoud = 0, ttsAudio = null;
 
 const hasArabic = (s) => /[\u0600-\u06FF]/.test(s);
 /* ---------------- the language comes from what he says ----------------
@@ -1502,6 +1505,14 @@ async function startVoice() {
     let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
     const rms = Math.sqrt(s / buf.length);
     $('#voiceOrb').style.setProperty('--lvl', Math.min(1, rms * 8).toFixed(2));
+    if (callState === 'speak') {
+      /* Interruption. A person does not wait politely for the other one to finish a paragraph, so
+         if he starts talking Lucid stops mid-sentence and listens. Echo cancellation keeps Lucid's
+         own voice out of the measurement, and it takes 300 ms of him to be sure. */
+      if (rms > Math.max(0.05, noise * 3.5)) { if (++speakLoud >= 6) { speakLoud = 0; stopSpeaking(); vqItems.length = 0; beginListen(); } }
+      else speakLoud = 0;
+      return;
+    }
     if (callState !== 'listen') return;
     if (calibN < 10) { calib += rms; calibN++; noise = Math.max(0.008, calib / calibN); return; }
     const thr = Math.max(0.03, noise * 3.2);
@@ -1523,9 +1534,10 @@ function beginListen() {
   } catch (e) { toast(t('voiceUnsupported')); endVoice(); return; }
   setCall('listen', t('listening'));
 }
-async function sttRequest(b64, lang) {
+async function sttRequest(b64, lang, mime) {
   try {
     const body = lang ? { audio: b64, lang } : { audio: b64 };
+    if (mime) body.mime = String(mime).split(';')[0];
     const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = r.ok ? await r.json() : {};
     return String(j.text || '').trim();
@@ -1544,10 +1556,10 @@ function finishUtterance() {
          sentence being spoken now instead of the one before it: the first sentence of a call used
          to be forced into the language of the screen. An override still pins it. */
       const override = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : null;
-      let text = await sttRequest(b64, override);
+      let text = await sttRequest(b64, override, blob.type);
       if (!override && text.length < 2) {
         const hint = detectLang(lastHeardText) || window.__callLang || (isAr() ? 'ar' : 'en');
-        text = await sttRequest(b64, hint);
+        text = await sttRequest(b64, hint, blob.type);
       }
       if (!voiceOn) return;
       if (text.length < 2) { beginListen(); return; }
@@ -1562,17 +1574,113 @@ function finishUtterance() {
   };
   try { rec.stop(); } catch (e) { beginListen(); }
 }
+/* ---- speaking a reply while it is still being written ----
+   A call is only natural if the answer starts quickly, so the reply is cut at sentence boundaries
+   and each sentence is fetched and played while the model writes the next one. One queue, one
+   voice run id, so an interruption stops everything at once. */
+let vqItems = [], vqBusy = false, vqSent = 0, vqRun = 0;
+function voiceClean(t) { return String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/[*#`>_\[\]]/g, '').replace(/\s+/g, ' '); }
+function voiceQReset() { vqItems = []; vqBusy = false; vqSent = 0; vqRun = ++ttsRun; stopSpeaking(); }
+function voiceFeed(acc) {
+  if (!voiceOn || voiceMuted) return;
+  const clean = voiceClean(acc);
+  let cut = 0;
+  /* Only sentence ends, never the Arabic comma: Arabic prose is full of it, and cutting there
+     made the speech choppy and spent one voice request per clause. */
+  for (let i = 0; i < clean.length; i++) { const ch = clean[i]; if (ch === '.' || ch === '!' || ch === '?' || ch === '\u061F' || ch === '\n') cut = i + 1; }
+  if (cut <= vqSent) return;
+  const seg = clean.slice(vqSent, cut).trim();
+  vqSent = cut;
+  if (seg.length > 1) { vqItems.push(seg); voiceQPump(); }
+}
+function voiceFlush() {
+  const c = activeChat();
+  const last = c && [...c.messages].reverse().find(m => m.role === 'assistant');
+  const clean = voiceClean(last && last.content);
+  const rest = clean.slice(vqSent).trim();
+  vqSent = clean.length;
+  if (rest.length > 1) { vqItems.push(rest); voiceQPump(); }
+}
+async function voiceQPump() {
+  if (vqBusy || !voiceOn) return;
+  vqBusy = true;
+  try {
+    while (vqItems.length && voiceOn) {
+      const seg = vqItems.shift();
+      setCall('speak', t('speaking'));
+      const lang = speechLang(seg);
+      try { await playChunk(seg, lang.slice(0, 2), vqRun); }
+      catch (e) {
+        if (vqRun !== ttsRun || !voiceOn) break;
+        window.__tts && window.__tts.push('server-fail');
+        if (pickVoice(lang)) await speakNative(seg, lang);
+      }
+    }
+  } finally { vqBusy = false; }
+}
+async function voiceQWait() {
+  const started = Date.now();
+  while ((vqBusy || vqItems.length) && voiceOn && Date.now() - started < 60000) {
+    await new Promise(r => setTimeout(r, 120));
+  }
+}
+/* Speech proof for a device run: a 200 from /api/tts says the route answered, not that anything
+   was heard. This plays a real clip through the same audio stack the call uses and samples the
+   output, so the answer is "sound came out" or "it did not". It also asks the native bridge whether
+   Android's mixer has audio active, because a silent WebView can still decode happily.
+   Test hook only: nothing calls this unless a device gate asks for it. */
+window.__probeTTS = async function (text, lang) {
+  const out = { ok: false, peak: 0, loudFrames: 0, frames: 0, audioActive: null, why: '' };
+  try {
+    const say = String(text || 'اختبار الصوت').slice(0, 80);
+    const L = String(lang || 'ar-EG').slice(0, 2);
+    const r = await fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(L) + '&text=' + encodeURIComponent(say)));
+    if (!r.ok) { out.why = 'tts ' + r.status; return out; }
+    const buf = await r.arrayBuffer();
+    if (!buf || buf.byteLength < 500) { out.why = 'short clip ' + (buf ? buf.byteLength : 0); return out; }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    try { await ctx.resume(); } catch (e) {}
+    const audio = await ctx.decodeAudioData(buf.slice(0));
+    const src = ctx.createBufferSource();
+    src.buffer = audio;
+    const an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    src.connect(an); an.connect(ctx.destination);
+    const data = new Float32Array(an.fftSize);
+    src.start();
+    await new Promise((res) => {
+      const t0 = Date.now();
+      const tick = () => {
+        an.getFloatTimeDomainData(data);
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > peak) peak = v; }
+        out.frames++;
+        if (peak > out.peak) out.peak = peak;
+        if (peak > 0.02) out.loudFrames++;
+        if (Date.now() - t0 > Math.min(4000, audio.duration * 1000 + 600)) { res(); return; }
+        setTimeout(tick, 50);
+      };
+      tick();
+    });
+    try { if (window.LucidAndroid && window.LucidAndroid.audioActive) out.audioActive = !!window.LucidAndroid.audioActive(); } catch (e) {}
+    out.ok = out.peak > 0.02 && out.loudFrames >= 3;
+    try { ctx.close(); } catch (e) {}
+    return out;
+  } catch (e) { out.why = String(e && e.message || e); return out; }
+};
 async function handleVoiceTurn(text) {
-  await sendMessage(text);
+  voiceQReset();
+  window.__voiceSink = voiceFeed;
+  try { await sendMessage(text); } finally { window.__voiceSink = null; }
   if (!voiceOn) return;
   const c = activeChat();
   const last = c && [...c.messages].reverse().find(m => m.role === 'assistant');
   if (!last || !last.content) { beginListen(); return; }
   lastVoiceReply = last.content;
   $('#voiceTranscript').textContent = last.content.replace(/[*#`>_]/g, '').slice(0, 300);
-  if (voiceMuted) { beginListen(); return; }
-  setCall('speak', t('speaking'));
-  await speak(last.content);
+  if (voiceMuted) { vqItems.length = 0; beginListen(); return; }
+  voiceFlush();
+  await voiceQWait();
   if (voiceOn) beginListen();
 }
 let ttsEl = null, ttsRun = 0;
@@ -1650,24 +1758,23 @@ function speakNative(clean, lang) {
   });
 }
 async function speak(text) {
-  const clean = text.replace(/```[\s\S]*?```/g, hasArabic(text) ? ' كود. ' : ' code. ').replace(/https?:\/\/\S+/g, '').replace(/[*#`>_\[\]]/g, '').slice(0, 900);
+  const clean = text.replace(/```[\s\S]*?```/g, hasArabic(text) ? ' كود. ' : ' code.').replace(/https?:\/\/\S+/g, '').replace(/[*#`>_\[\]]/g, '').slice(0, 900);
   const lang = speechLang(clean);
   const run = ++ttsRun;
-  const chunks = splitSpeech(clean).slice(0, 8);
-  if (lang.slice(0, 2) === 'ar' && pickVoice(lang)) {
-    for (const c of chunks) { if (run !== ttsRun || !voiceOn) return; await speakNative(c, lang); }
-    return;
-  }
+  /* The server voice is the modern one: a neural voice that speaks Egyptian Arabic. The device
+     voice is the fallback now, not the default - on his phone it is the MSA read-aloud that made
+     the call sound like 2019. And one reply is one request: the free voice allows three a minute,
+     so splitting an answer into eight sentences spent the whole minute on a single reply. */
+  const chunks = clean.length > 600 ? splitSpeech(clean).slice(0, 2) : [clean];
   try {
     for (const c of chunks) { if (run !== ttsRun || !voiceOn) return; await playChunk(c, lang.slice(0, 2), run); }
     return;
   } catch (e) {
     window.__tts && window.__tts.push('server-fail');
   }
-  if (run === ttsRun && voiceOn) {
-    const ok = await speakNative(clean, lang);
-    if (!ok) toast(t('Could not speak the reply, read the text'));
-  }
+  if (run !== ttsRun || !voiceOn) return;
+  if (!pickVoice(lang)) { toast(t('Could not speak the reply, read the text')); return; }
+  for (const c of chunks) { if (run !== ttsRun || !voiceOn) return; await speakNative(c, lang); }
 }
 function stopSpeaking() {
   ttsRun++;
