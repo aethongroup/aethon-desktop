@@ -290,5 +290,11 @@ window.LUCIDTR['ar-SA'] = {
   "Hi {name}": "أهلاً {name}",
   "Listening in Arabic": "أسمعك بالعربية",
   "Listening in English": "أسمعك بالإنجليزية",
-  "Warning: {n} file(s) could not be cached for offline use.": "تحذير: {n} ملف لم يُحفظ للعمل دون اتصال."
+  "Warning: {n} file(s) could not be cached for offline use.": "تحذير: {n} ملف لم يُحفظ للعمل دون اتصال.",
+  "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})": "لم أتمكّن من الرد الآن. المزوّد المجاني مشغول أو انقطع الاتصال. أعد المحاولة بعد ثانيتين.\n\nإن تكرّر الأمر: أضف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: {error})",
+  "Sorry, I could not find a clear answer to that. What would you like me to clarify?": "عذرًا، لم أجد إجابة واضحة لهذا السؤال. ما الذي تريد أن أوضّحه لك بالتحديد؟",
+  "This file type cannot be read in the browser. Send it as text or CSV.": "(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)",
+  "Delete {name}?": "هل تحذف \"{name}\"؟",
+  "That language is not translated yet - the interface stays English until it is": "هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة",
+  "Canvas {n}": "لوحة {n}"
 };

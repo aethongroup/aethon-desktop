@@ -621,7 +621,7 @@ function renderChats() {
 
 function chatRow(c) {
   const row = el('div', 'chat-item' + (c.id === S.activeChat ? ' active' : ''));
-  row.innerHTML = `<span class="t">${esc(c.title)}</span>${c.pinned ? '<span class="pin">★</span>' : ''}<button class="more" title="خيارات">⋯</button>`;
+  row.innerHTML = `<span class="t">${esc(c.title)}</span>${c.pinned ? '<span class="pin">★</span>' : ''}<button class="more" title="${t('Options')}">⋯</button>`;
   row.onclick = (e) => { if (e.target.classList.contains('more')) { openChatMenu(c.id); } else { setActive(c.id); closeSidebar(); } };
   return row;
 }
@@ -1068,15 +1068,15 @@ async function sendMessage(text, attachments) {
   if (!acc.trim()) {
     aiMsg.error = true;
     aiMsg.content = isAr()
-      ? `معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تبعت تاني بعد ثانيتين.\n\nلو المشكلة متكررة: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: ${err || 'غير معروف'})`
-      : `Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: ${err || 'unknown'})`;
+      ? t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' })
+      : t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' });
   } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {
     /* A search turn that comes back as one vague word is not an answer: it is the model handing the
        job back. Say that plainly and ask, instead of printing the word and letting the result chips
        look like the reply. */
     aiMsg.error = false;
     aiMsg.content = isAr()
-      ? 'عذرًا، لم أجد إجابة واضحة لهذا السؤال. ما الذي تريد أن أوضّحه لك بالتحديد؟'
+      ? t('Sorry, I could not find a clear answer to that. What would you like me to clarify?')
       : 'Sorry, I could not find a clear answer to that. What exactly do you need from it?';
     aiMsg.provider = used.provider;
     aiMsg.model = used.model;
@@ -1144,7 +1144,7 @@ async function readFile(f) {
     } catch (e) {}
     return { name: f.name, thumb, text: desc ? '[Image the user attached. Automatic description: ' + desc + ']' : '(Image attached but could not be analyzed right now. Tell the user briefly.)', size: f.size, image: true };
   }
-  return { name: f.name, text: '(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)', size: f.size };
+  return { name: f.name, text: t('This file type cannot be read in the browser. Send it as text or CSV.'), size: f.size };
 }
 
 /* ---------------- chat menu ---------------- */
@@ -1154,7 +1154,7 @@ function openChatMenu(id) {
     [t('rename'), () => { const v = prompt(t('rename'), c.title); if (v) { c.title = v.slice(0, 80); save(); renderAll(); } }],
     [c.pinned ? t('unpin') : t('pin'), () => { c.pinned = !c.pinned; save(); renderAll(); }],
     [t('exportChat'), () => exportChat(c)],
-    [t('del'), () => { if (askConfirm(t('del') + ' "' + c.title + '"؟')) delChat(id); }, true],
+    [t('del'), () => { if (askConfirm(t('Delete {name}?', { name: c.title }))) delChat(id); }, true],
   ];
   const sheet = el('div', 'sheet');
   sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x>✕</button></div><div class="model-list"></div>
@@ -1581,8 +1581,7 @@ function wire() {
        declaration in LUCID_HAVE is the honest question: does a pack exist on disk. */
     const declared = window.LUCID_HAVE || ['en'];
     if (code !== 'en' && declared.indexOf(code) < 0) {
-      toast(isAr() ? 'هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة'
-                   : 'That language is not translated yet - the interface stays English until it is');
+      toast(t('That language is not translated yet - the interface stays English until it is'));
     }
   };
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto (same as your message)')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
@@ -1670,7 +1669,7 @@ let cvState = null, cvFile = 'html', cvMode = 'split', cvTimer = null;
 function cvBlank(n) {
   return {
     id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 99),
-    name: (isAr() ? 'لوحة ' : 'Canvas ') + (n || 1),
+    name: t('Canvas {n}', { n: n || 1 }),
     updated: Date.now(),
     files: {
       html: '<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>My page</title>\n</head>\n<body>\n  <h1>Hello from Lucid</h1>\n  <p>Edit the code, then tap Run.</p>\n  <button id="b">Tap me</button>\n</body>\n</html>\n',
