@@ -70,8 +70,10 @@ const t0 = Date.now();
 await page.goto(URL_ARG, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await new Promise((r) => setTimeout(r, 9000));
 const order = await page.evaluate(() => window.__order);
+const openState = await page.evaluate(() => window.__prismOpen || null);
 try { await cdp.send('Page.stopScreencast'); } catch (e) {}
-fs.writeFileSync(`${OUT}/order.json`, JSON.stringify({ frames, order, navCommittedEpoch, elapsed: Date.now() - t0 }, null, 1));
+fs.writeFileSync(`${OUT}/order.json`, JSON.stringify({ frames, order, openState, navCommittedEpoch, elapsed: Date.now() - t0 }, null, 1));
+console.log('overlay state: ' + JSON.stringify(openState));
 await browser.close();
 
 const bad = [];
