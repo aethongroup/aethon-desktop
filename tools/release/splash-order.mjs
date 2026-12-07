@@ -82,9 +82,17 @@ await page.evaluateOnNewDocument(() => {
     // that looks at only one of them reports "no mark" while the other is carrying it.
     // Find covering layers by what they are, not by a guessed id: the overlay's id is 'prismopen'
     // (lowercase) and looking for 'prismOpen' silently found nothing for several runs.
-    const candidates = [...document.body.children].concat(
-      ['prismboot', 'prismopenboot', 'prismopen'].map((id) => document.getElementById(id)).filter(Boolean));
-    const layers = candidates.filter((el) => { const st = layerState(el); return st && st.full && st.opaque; });
+    // A cover is full-viewport, opaque AND stacked above the app - the overlay sits at z-index
+    // 2147483000. Without the z-index test the app's own full-viewport container reads as a cover and
+    // the run fails with "the layer was still covering the app" while the app is simply on screen.
+    const known = ['prismboot', 'prismopenboot', 'prismopen']
+      .map((id) => document.getElementById(id)).filter(Boolean);
+    const candidates = [...document.body.children].concat(known);
+    const layers = candidates.filter((el) => {
+      const st = layerState(el);
+      const z = parseInt(getComputedStyle(el).zIndex, 10);
+      return st && st.full && st.opaque && (known.includes(el) || (z >= 1000000));
+    });
     const coverEl = layers[0] || null;
     const covering = layerState(coverEl);
     // Promoted descendants inside the cover are the SENTRIX failure: the compositor can paint the fill
@@ -120,7 +128,10 @@ await page.evaluateOnNewDocument(() => {
     }
     // The animated stage is built late and lives briefly, so a 250 ms cadence misses it. While it is in
     // the document, sample every 100 ms: that window is when its tiles are at their peak.
-    const stageUp = [...document.body.children].some((el) => { const st = layerState(el); return st && st.full && st.opaque && el.id && el.id !== 'prismboot'; });
+    const stageUp = [...document.body.children].some((el) => {
+      const st = layerState(el);
+      return st && st.full && st.opaque && parseInt(getComputedStyle(el).zIndex, 10) >= 1000000 && el.id !== 'prismboot';
+    });
     if (stageUp && now - window.__order.lastStage >= 100) {
       window.__order.lastStage = now;
       window.__order.stage.push({ t: now, cover, app, promoted, marks, staticMarks, kids });
