@@ -17,6 +17,11 @@ in_front() {
 
 dump_diagnostics() {
   echo "--- diagnostics"
+  echo "--- power, keyguard, focus, display"
+  adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness|mScreenOffTimeout' | head -4 || true
+  adb shell dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -4 || true
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+  adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 || true
   adb shell pidof "$PKG" > /tmp/almahdy-pid.txt 2>&1 || true
   echo "pid: $(cat /tmp/almahdy-pid.txt 2>/dev/null)"
   adb shell dumpsys activity activities > /tmp/almahdy-activities.txt 2>/dev/null || true
@@ -51,6 +56,12 @@ echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -
 # flash in the app. Keep it awake for the whole session.
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+# Awake for the whole run, not just while charging on a charger the emulator may
+# not report: stay-on for every power source, the keyguard dismissed, and the
+# screen woken once, before anything is launched.
+adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 # The app is full screen, so Android raises its "Viewing full screen / To exit,
 # swipe down from the top" bubble over the first launch. It is a system overlay
 # in a blue of its own (#495d92) covering the top of the screen, and in run
@@ -79,6 +90,17 @@ echo "--- cold start frames"
 # when `am start` fires, which is the ordering that decides whether the
 # launch window is in the strip at all.
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
+
+# The state of the device the strip was taken on, captured while it is still the
+# state of the run. A single black frame followed by a live launcher with the app
+# resumed is a display or keyguard question before it is an app question, and
+# these four answers settle it: was the screen awake, was the keyguard up, what
+# had focus, and which display was the picture taken from.
+echo "--- device state at the strip"
+adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness|mScreenOffTimeout' | head -4 || true
+adb shell dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -4 || true
+adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 || true
 
 # The start, frame by frame, so "one screen and then the app" is a strip of
 # pictures rather than a claim: every frame the gate caught, side by side, in
