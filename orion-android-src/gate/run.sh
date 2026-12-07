@@ -29,6 +29,16 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
   done
   printf '%s' "$L"
 }
+
+check_fit() {  # check_fit <label>: every control on the desktop must be reachable here
+  FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+  echo "  fit at $1: ${FIT:-no answer}"
+  printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
+  if ! printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" >/dev/null 2>&1; then
+    echo "FAIL: at $1 the desktop does not fit the phone: ${FIT:-the page did not answer}"
+    exit 1
+  fi
+}
 # Before any emulator time: prove the version check fails when it should.
 # ORION 0.4.9 published with a version line that said the update check failed
 # and this gate passed it, so the check is tested with that exact line planted.
@@ -85,6 +95,7 @@ if [ "$UA" != "mobile" ]; then
   exit 1
 fi
 echo "PASS: upright phone layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
+check_fit "the native phone screen"
 
 if adb shell dumpsys window | grep -q 'com.aethon.orion/com.aethon.orion.MainActivity'; then
   echo "PASS: the ORION activity is the one in front"
@@ -422,6 +433,7 @@ for SIZE in 390x844 360x800; do
     exit 1
   fi
   echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
+  check_fit "$SIZE"
 done
 
 echo "--- the app stays upright when the phone is turned"
