@@ -56,14 +56,14 @@
       /* the mark is wide (about 1.45:1), so the short side is its width */
       var W0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var H0 = Math.round(W0 * 311 / 451);
-      var DUR = calm ? 1.05 : 1.95;
+      var DUR = 1.15;   /* the shared AETHON rhythm: settled .50, fade .70-.90, gone 1.15 */
 
       root = document.createElement('div');
       root.id = 'sentrixopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
+        ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .20s ease;will-change:opacity';
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
       var NS = 'http://www.w3.org/2000/svg';
@@ -169,7 +169,7 @@
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
-          }, 430);
+          }, 60);
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
@@ -180,30 +180,30 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, DUR - 0.40, DUR);
-        var grow = eio(sg(t, 0.20, 1.15));
+        var fade = 1 - sg(t, 0.70, 0.90);
+        var grow = eio(sg(t, 0.08, 0.50));
         var S = 1 + 0.42 * grow;
 
         box.style.transform = 'scale(' + S + ')';
-        glow.style.opacity = 0.95 * eo(sg(t, 0.18, 1.05));
+        glow.style.opacity = 0.95 * eo(sg(t, 0.06, 0.45));
 
         for (var k = 0; k < lines.length; k++) {
-          var d = eo(sg(t, 0.16 + k * 0.10, 0.95 + k * 0.10));
+          var d = eo(sg(t, 0.06 + k * 0.05, 0.40 + k * 0.05));
           var len = lines[k].getTotalLength ? lines[k].getTotalLength() : 200;
           lines[k].setAttribute('stroke-dashoffset', String(len * (1 - d)));
-          lines[k].setAttribute('opacity', d > 0 ? String(0.85 * (1 - sg(t, 1.25, 1.75))) : '0');
+          lines[k].setAttribute('opacity', d > 0 ? String(0.85 * (1 - sg(t, 0.50, 0.70))) : '0');
         }
         for (var n = 0; n < nodes.length; n++) {
-          var q = sg(t, 0.45 + n * 0.12, 0.90 + n * 0.12);
+          var q = sg(t, 0.15 + n * 0.05, 0.35 + n * 0.05);
           var pulse = 1 + 0.25 * Math.sin(q * Math.PI);
-          nodes[n].setAttribute('opacity', q > 0 ? String(0.95 * (1 - sg(t, 1.25, 1.75))) : '0');
+          nodes[n].setAttribute('opacity', q > 0 ? String(0.95 * (1 - sg(t, 0.50, 0.70))) : '0');
           var base = Number(nodes[n].getAttribute('data-r') || 5);
           nodes[n].setAttribute('r', String(base * (q > 0 ? pulse : 1)));
         }
 
         if (idx === 2) {
           /* the scan line rides the middle wire, then slides off */
-          var s = sg(t, 0.10, 1.10);
+          var s = sg(t, 0.05, 0.48);
           mk.style.filter = 'brightness(' + (1 + 0.45 * Math.sin(cl(s, 0, 1) * Math.PI)) + ')';
         } else {
           mk.style.filter = 'none';
@@ -215,7 +215,7 @@
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 4000);   /* safety: never block the app */
+      hard = setTimeout(finish, 2000);   /* safety: never block the app */
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
