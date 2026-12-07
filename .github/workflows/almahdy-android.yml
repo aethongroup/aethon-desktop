@@ -272,6 +272,31 @@ jobs:
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.
 
+      - name: The page he will open, read again at the end of this run
+        if: always()
+        shell: bash
+        env:
+          PAGE_MD5: ${{ inputs.page_md5 }}
+        run: |
+          set -e
+          # This APK loads the live page, so a green build proves the icon and the
+          # version and nothing about what he sees. The page is read again here, at
+          # the end, and its digest is printed next to the one the build was ordered
+          # with: a version number and the page that version opens are then tied
+          # together in one report. If the site moved during the run, this says so
+          # instead of the build looking green over a page nobody checked.
+          curl -fsS -o /tmp/page-end.html "$SITE/" || { echo "FAIL: the store could not be read at the end of this run"; exit 1; }
+          END=$(md5sum /tmp/page-end.html | cut -d' ' -f1)
+          echo "page at the end of this run: $(stat -c%s /tmp/page-end.html) bytes md5 $END"
+          echo "page this build was ordered with: $PAGE_MD5"
+          test -n "$PAGE_MD5" || { echo "FAIL: no page digest was given, so this build cannot be tied to a page"; exit 1; }
+          if [ "$END" = "$PAGE_MD5" ]; then
+            echo "PASS: the page the app opens is the page this build was made against"
+          else
+            echo "FAIL: the store now serves $END, not the $PAGE_MD5 this build was ordered with - the app opens a page nobody checked"
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -340,7 +365,10 @@ jobs:
           # every frame out of the recording, with the app's own fills passed
           # in. pre12.sh was a second screencap loop and is deleted - a second
           # copy of a capture is how the same defect survives a fix.
-          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 bash almahdy-android-src/gate/opening.sh
+          # CAPTURE_MODE=marks: one frame as the app starts, one at the instant the app
+          # reports its page paint, and two at fixed offsets after it - not a 40-frame
+          # loop that costs 35 s and dates the page to whatever frame came next.
+          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 CAPTURE_MODE=marks bash almahdy-android-src/gate/opening.sh
       - name: Save the frames
         if: always()
         uses: actions/upload-artifact@v4

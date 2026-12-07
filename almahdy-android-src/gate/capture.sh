@@ -92,6 +92,48 @@ if [ "$MODE" = "video" ]; then
     echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the recording"
   fi
 fi
+if [ "$MODE" = "marks" ]; then
+  # One frame at each event the app itself reports, instead of a loop that costs
+  # more than the launch it watches: ALMAHDY 1.0.13 (run 47874395569) took 40
+  # frames over 35 s, and the page's own paint - 2214 ms by the app's log - was
+  # 17 s away from the frame that carried it, so the budget was read off the
+  # instrument. Here the strip is: one frame as the app starts (the launch
+  # surface), one at the instant logcat reports the page's paint, and two more at
+  # fixed offsets after it. Every frame is written on the device - piping PNG
+  # through adb costs about 2.7 s a frame - and stamped from /proc/uptime before
+  # the screencap starts.
+  adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
+  adb shell mkdir -p /sdcard/frames >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  U0=$(adb shell cut -d' ' -f1 /proc/uptime | tr -d '\r')
+  : > /tmp/frames/ts.raw
+  snap() {  # snap <n>
+    adb shell "UB=\$(cut -d' ' -f1 /proc/uptime); screencap -p /sdcard/frames/f$1.png; UA=\$(cut -d' ' -f1 /proc/uptime); echo $1 \$UB \$UA" 2>/dev/null | tr -d '\r' >> /tmp/frames/ts.raw
+  }
+  # The launch surface goes up about 260 ms after the start, so this frame is
+  # fired before the app is: waiting for `am start -W` to return lands after it.
+  ( snap 01 ) &
+  SNAP=$!
+  sleep 0.05
+  adb shell am start -W -n "$ACT" $AM_EXTRA >/tmp/amstart.txt 2>&1 || true
+  grep -E "Status|Activity|TotalTime|WaitTime" /tmp/amstart.txt | tr '\n' ' ' | sed 's/^/capture: am start said: /'
+  echo
+  wait $SNAP 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 100 ]; do
+    if adb logcat -d 2>/dev/null | grep -q 'pagepaint ms='; then break; fi
+    i=$((i + 1))
+    sleep 0.2
+  done
+  echo "capture: pagepaint seen after ${i} waits of 200 ms"
+  snap 02
+  sleep 0.3; snap 03
+  sleep 0.6; snap 04
+  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+  if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/f*.png /tmp/frames/ 2>/dev/null || true; fi
+  awk -v u0="$U0" '{printf "%d %d %d\n", $1, ($2-u0)*1000, ($3-u0)*1000}' /tmp/frames/ts.raw > /tmp/frames/ts.txt 2>/dev/null || true
+  echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames at the app's own marks"
+fi
 if [ "$MODE" != "video" ] || [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
   # The app was started once already, in the video attempt. A loop launched
   # against a running app photographs a resume, not a cold start, so the package
@@ -128,8 +170,10 @@ if [ -n "${FIRST_MS:-}" ] && [ "$FIRST_MS" -gt 2500 ] 2>/dev/null; then
   mkdir -p ev 2>/dev/null || true
   echo "first frame at +${FIRST_MS} ms" > ev/strip-late.txt 2>/dev/null || true
 fi
-if [ "$N" -lt 6 ]; then
-  echo "NOTE: the loop produced $N frames; recording video as a fallback"
+MIN_FRAMES=6
+[ "$MODE" = "marks" ] && MIN_FRAMES=4
+if [ "$N" -lt "$MIN_FRAMES" ]; then
+  echo "NOTE: the capture produced $N frames; recording video as a fallback"
   adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
   adb shell screenrecord --size 360x640 --bit-rate 2000000 --time-limit 14 /sdcard/launch.mp4 >/dev/null 2>&1 &
   REC=$!
@@ -143,7 +187,7 @@ if [ "$N" -lt 6 ]; then
   fi
 fi
 N=$(ls /tmp/frames/f*.png /tmp/frames/v*.png 2>/dev/null | wc -l)
-if [ "$N" -lt 6 ]; then
+if [ "$N" -lt "$MIN_FRAMES" ]; then
   echo "NOT MEASURED: the capture produced $N frames, too thin to be a cold-start strip; nothing about the launch was seen"
   exit 3
 fi
