@@ -123,3 +123,19 @@ v194's installers were first checked with the naive offset and produced a hash t
 which reads like "the build is wrong". The tell is the first byte: a shifted slice starts one byte into
 `<!DOCTYPE`, so it begins with `0x82` instead of `<`. Anchor on the sentinel (`<!DOCTYPE html>`) before
 trusting any hash from an asar, and prefer extracting with `@electron/asar` when it is available.
+
+## Signing identity: the APK says Sentrix, the product says PRISM
+
+PRISM Android is signed with the shared Sentrix key (CN=Sentrix, O=Aethon Group, C=EG,
+SHA-256 fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76). That is deliberate
+for now: it is the certificate 1.0.60 onward already carries, so in-place updates keep working, and
+changing it would break every installed copy. The rename to a PRISM-specific identity is a decision for
+a deliberate pass, not a side effect of a build.
+
+## A state that means "not started" must never look like "failed"
+
+The Drive consent chain self-test passed by luck until each case was isolated. drive-auth answers a
+second start with "already-running" while the first consent is still waiting, and the panel renders
+that reason with the same card a real failure gets, so a case that never ran looked like a case that
+failed. Each case now has its own stub servers and ports, its own Chrome profile awaited to exit, and
+a pass requires that case's own authorize hit. See tools/drive-chain-selftest.js.
