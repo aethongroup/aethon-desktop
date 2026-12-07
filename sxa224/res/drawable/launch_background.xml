@@ -4,5 +4,5 @@
 <drawable class="app.sentrix.SplashMarkDrawable"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/splash_mark"
-    fillColor="#06070d"
+    fillColor="@color/splash_bg"
     fraction="0.296" />

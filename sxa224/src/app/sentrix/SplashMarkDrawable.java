@@ -1,6 +1,7 @@
 package app.sentrix;
 import android.content.Context;
 import android.content.res.Resources;
+import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -12,43 +13,47 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+import java.io.IOException;
 
 /**
  * The pre-Android-12 starting window, sized at draw time instead of in dp.
  *
- * A layer-list with a bitmap draws the bitmap at its intrinsic dp size, so the mark is a fixed size
- * on every phone while the opening screen's box scales with the short side. On a 360dp phone that is
- * exact, on 390dp the native mark is about 7% small and on 411dp about 12% small, which is a visible
- * size step at hand-over. This Drawable paints the fill and then the mark inside a square box of
- * round(fraction x the shorter side), rounded exactly as the page rounds it, contained and never
- * stretched, so the hand-over is exact on any screen.
+ * A layer-list with a bitmap draws the bitmap at its intrinsic dp size, so the mark is a fixed size on
+ * every phone while the opening screen's box scales with the short side. This Drawable paints the fill
+ * and then the mark inside a square box of round(fraction x the shorter side), rounded exactly as the
+ * page rounds it, contained and never stretched, so the hand-over is exact on any screen.
  *
- * TWO WAYS TO USE IT. ONLY THE FIRST ONE WORKS FOR THE STARTING WINDOW.
+ * THE INFLATER DOES NOT USE THE (Context, AttributeSet) CONSTRUCTOR. A <drawable class="..."> is created
+ * with the no-argument constructor, then inflate(Resources, XmlPullParser, AttributeSet, Theme) is
+ * called on it. A class with only argument constructors throws NoSuchMethodException when the theme is
+ * inflated. All three constructors below are needed: no-arg for the framework, (Context, AttributeSet)
+ * for direct construction, and the programmatic one for the case below.
  *
- * 1. From XML, which the system inflates before your activity exists. This is the one that puts the
- *    drawable in the starting window. Put this in res/drawable/launch_background.xml, with the
- *    class attribute naming this class in your own package:
+ * 1. From XML, which the system inflates before your activity exists. This is the only path that puts
+ *    the drawable in the starting window. res/drawable/launch_background.xml already is that XML:
  *
  *        <drawable class="app.yourname.SplashMarkDrawable"
  *            xmlns:android="http://schemas.android.com/apk/res/android"
  *            android:src="@drawable/splash_mark"
- *            fillColor="#06070d"
+ *            fillColor="@color/splash_bg"
  *            fraction="0.296" />
  *
- *    then set that drawable as the window background of the theme your manifest names:
+ *    and the theme your manifest names points its windowBackground at it:
  *
  *        <item name="android:windowBackground">@drawable/launch_background</item>
  *
- * 2. From code, new SplashMarkDrawable(context, R.drawable.splash_mark, 0xFF06070d, 0.296f), passed
- *    to getWindow().setBackgroundDrawable(). This is NOT the starting window: by the time onCreate
- *    runs the system has already built and shown the starting window, so on this path the person
- *    still sees whatever the theme's windowBackground was first. Use it only if you set the theme's
- *    windowBackground to the same thing as well.
+ *    fillColor takes a colour or a @color reference; the reference is the better choice, because then
+ *    values-night/colors.xml decides the night fill and this file never hard-codes a colour.
+ *
+ * 2. From code, new SplashMarkDrawable(context, R.drawable.splash_mark, 0xFF000000, 0.296f), passed to
+ *    getWindow().setBackgroundDrawable(). This is NOT the starting window: by the time onCreate runs the
+ *    system has already built and shown the starting window. Use it only if the theme's windowBackground
+ *    is set to the same thing as well.
  *
  * On Android 12 and above the platform draws the system splash in its own 288dp box, so neither path
  * applies; res/values-v31/styles.xml is used instead and its tolerance is stated in the README.
- *
- * Keep fraction at 0.296 for every program; only the mark bitmap and the fill differ.
  */
 public class SplashMarkDrawable extends Drawable {
 
@@ -63,29 +68,55 @@ public class SplashMarkDrawable extends Drawable {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
 
-    /** The constructor XML and the starting window need. Reads android:src, fillColor and fraction. */
-    public SplashMarkDrawable(Context context, AttributeSet attrs) {
-        this(context, attrs, 0);
+    /** The framework needs this one. It calls inflate() straight after. */
+    public SplashMarkDrawable() {
     }
 
-    public SplashMarkDrawable(Context context, AttributeSet attrs, int defStyleAttr) {
-        Resources res = context.getResources();
-        if (attrs != null) {
-            int src = attrs.getAttributeResourceValue(ANDROID_NS, "src", 0);
-            if (src != 0) mark = BitmapFactory.decodeResource(res, src);
-            String fillStr = attrs.getAttributeValue(null, "fillColor");
-            if (fillStr != null) {
-                try { fill = Color.parseColor(fillStr); } catch (Exception ignored) { }
-            }
-            fraction = attrs.getAttributeFloatValue(null, "fraction", DEFAULT_FRACTION);
+    /** Direct construction from an AttributeSet. */
+    public SplashMarkDrawable(Context context, AttributeSet attrs) {
+        if (context != null && attrs != null) {
+            readAttrs(context.getResources(), attrs, context.getTheme());
         }
     }
 
-    /** The programmatic constructor. Not the starting window - see the class comment. */
+    /** Programmatic construction. Not the starting window - see the class comment. */
     public SplashMarkDrawable(Context context, int markRes, int fillColor, float fraction) {
-        this.mark = BitmapFactory.decodeResource(context.getResources(), markRes);
+        if (context != null) {
+            this.mark = BitmapFactory.decodeResource(context.getResources(), markRes);
+        }
         this.fill = fillColor;
         this.fraction = fraction;
+    }
+
+    @Override
+    public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
+            throws XmlPullParserException, IOException {
+        super.inflate(r, parser, attrs, theme);
+        readAttrs(r, attrs, theme);
+    }
+
+    private void readAttrs(Resources r, AttributeSet attrs, Resources.Theme theme) {
+        if (attrs == null) return;
+        TypedArray a = r.obtainAttributes(attrs, new int[] { android.R.attr.src });
+        try {
+            int src = a.getResourceId(0, 0);
+            if (src != 0) mark = BitmapFactory.decodeResource(r, src);
+        } finally {
+            a.recycle();
+        }
+        int fillRes = attrs.getAttributeResourceValue(null, "fillColor", 0);
+        if (fillRes != 0) {
+            fill = (theme != null) ? r.getColor(fillRes, theme) : r.getColor(fillRes);
+        } else {
+            String fillStr = attrs.getAttributeValue(null, "fillColor");
+            if (fillStr != null && fillStr.startsWith("#")) {
+                try { fill = Color.parseColor(fillStr); } catch (Exception ignored) { }
+            }
+        }
+        String frac = attrs.getAttributeValue(null, "fraction");
+        if (frac != null) {
+            try { fraction = Float.parseFloat(frac); } catch (Exception ignored) { }
+        }
     }
 
     @Override
