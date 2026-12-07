@@ -78,6 +78,18 @@
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
+      /* The deadline cannot depend on this script's own loop. Measured on the emulator in run
+         47731923008: the main thread was blocked while the shell loaded, the loop got ONE frame, and
+         the ceiling callback ran at 5.07 s - so the overlay was still on screen four seconds after the
+         deadline even though the code was correct. A CSS animation runs on the compositor, so the fade
+         (0.70 -> 0.90) and the hide happen on time whether or not JavaScript gets to run; the DOM
+         removal is left to the loop or the ceiling whenever they can. The mark's own motion stays in
+         the loop: a still mark on a blocked thread is the same mark in the same box. */
+      var st = document.createElement('style');
+      st.textContent = '@keyframes prismopenOut{from{opacity:1}to{opacity:0;visibility:hidden}}';
+      (document.head || document.documentElement).appendChild(st);
+      root.style.animation = 'prismopenOut .45s linear .70s forwards';
+
       var box = document.createElement('div');
       box.style.cssText =
         'position:absolute;left:50%;top:50%;width:' + S0 + 'px;height:' + S0 + 'px;margin:' +

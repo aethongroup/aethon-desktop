@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PRISM's pre-Android-12 window background, inflated by the system before the activity exists, so it
-     is what the person sees first. SplashMarkDrawable paints the fill and then the mark inside a square
-     box of 0.296 of the short side, contained and never stretched - the same box the page draws - so the
-     hand-over from the starting window to the opening screen shows no size step on a phone whose aspect
-     is not the bitmap's own. fillColor is @color/splash_bg, not a literal, so a night configuration can
-     change it. The layer-list form is kept beside this as launch_background_static.xml. -->
-<drawable class="dev.aethongroup.prism.SplashMarkDrawable"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/splash_mark"
-    fillColor="@color/splash_bg"
-    fraction="0.296" />
+<!-- PRISM's pre-Android-12 starting window. It must be static XML: the system builds the starting
+     window in its own process, with its own class loader, so a <drawable class="..."> naming an app
+     class fails there with InflateException / ClassNotFoundException - measured on API 30 in run
+     47731923008, frames and logcat in prism-launch-legacy. SplashMarkDrawable is used from the activity
+     instead, where it is inflated in-process.
+
+     The starting window: the program's own fill, with splash_mark centred at its intrinsic size.
+     splash_mark.png is a square canvas of 0.296 x the short side with the mark contained inside it,
+     exactly the box the opening screen draws, so the hand-over shows no size step. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item>
+        <bitmap android:src="@drawable/splash_mark" android:gravity="center" />
+    </item>
+</layer-list>

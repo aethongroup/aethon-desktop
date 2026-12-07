@@ -58,10 +58,16 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        /* Below Android 12 the starting window is built from the theme before this method runs, so the
-           mark is sized there, not here: PrismTheme's windowBackground is @drawable/launch_background,
-           which is SplashMarkDrawable inflated from XML. Setting a background in code here would be a
-           no-op on the window the person actually sees first. */
+        /* Below Android 12 the starting window itself is static XML - the system builds it in its own
+           process and cannot load this app's classes, so a <drawable class="..."> there fails with
+           InflateException (measured on API 30, run 47731923008). What this does is the window behind
+           the WebView, which is the frame the person looks at while the shell loads: drawn at the
+           page's own rule, a square box of 0.296 of the short side with the mark contained, instead of
+           a bitmap the system stretches to a window of a different aspect. */
+        if (Build.VERSION.SDK_INT < 31) {
+            getWindow().setBackgroundDrawable(
+                    new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF07040A, 0.296f));
+        }
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07040a"));
