@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v29";
+var CACHE_VERSION = "v30";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -18,7 +18,11 @@ var PRODUCTS = {
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/overdrive", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
-  orion: { desk: ["orion-sim-v"], mac: null, android: ["orion-android-v"], web: null }
+  orion: { desk: ["orion-sim-v"], mac: null, android: ["orion-android-v"], web: null },
+  // CORTEX full is a published Android build that is not the default. It gets a route so the
+  // file is reachable and its tag validates, and it is hidden so it never becomes a second
+  // button on the download page: reachable and unadvertised.
+  "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true }
 };
 
 var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
@@ -523,6 +527,7 @@ export default {
       for (var pi = 0; pi < allProducts.length; pi++) {
         var prod = allProducts[pi];
         var cfg = PRODUCTS[prod];
+        if (cfg.hidden) continue;
         var allPre = [];
         ["desk", "mac", "android", "web"].forEach(function (k) {
           (cfg[k] || []).forEach(function (x) { if (allPre.indexOf(x) === -1) allPre.push(x); });
