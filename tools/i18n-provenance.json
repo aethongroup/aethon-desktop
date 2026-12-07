@@ -5,5 +5,47 @@
     "gate": "tools/i18n-pack-gate.mjs",
     "keys": 296,
     "at": "2026-12-07"
+  },
+  "es-ES": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 296,
+    "at": "2026-12-07"
+  },
+  "de-DE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 296,
+    "at": "2026-12-07"
+  },
+  "bs-BA": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 150,
+    "at": "2026-12-07"
+  },
+  "pt-BR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 120,
+    "at": "2026-12-07"
+  },
+  "sw-KE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 120,
+    "at": "2026-12-07"
+  },
+  "th-TH": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 90,
+    "at": "2026-12-07"
   }
 }
