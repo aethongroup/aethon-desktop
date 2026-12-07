@@ -56,14 +56,9 @@ jobs:
             V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "2.2.5"
             adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
             # A launch issued straight after an install can be dropped, and a shot taken while the
-            # app is not in front measures the home screen instead of the app - which is how a pixel
-            # check can pass or fail on wallpaper. Wait for the app to actually be resumed.
-            for i in 1 2 3 4 5 6; do
-              if adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix'; then break; fi
-              echo "launch attempt $i: the app is not resumed yet"
-              adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
-              sleep 5
-            done
+            # app is not in front measures the home screen instead of the app. Wait for the app to be
+            # resumed. One command per line: the emulator runner executes this script line by line.
+            for i in 1 2 3 4 5 6; do adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix' && break; echo "launch attempt $i: the app is not resumed yet"; adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 5; done
             adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
             adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix' || { echo 'FAIL: the app never came to the foreground after the install, so nothing after this point would be measuring the app'; exit 1; }
             sleep 16
