@@ -4,64 +4,27 @@
 ;
 ; The old data folder is carried over, not dropped: %APPDATA%\Sentrix\data holds the flows
 ; database (sentrix.db) and sentrix.json, and the rest is the Chromium profile behind the saved
-; language and window state. It is copied to %APPDATA%\IDENT first, and only then is the old
-; folder removed. Nothing is overwritten in the new folder: only files that are missing there,
-; or older than the old copy, are written.
+; language and window state. It is copied to %APPDATA%\IDENT first, and the old folder is only
+; removed when that copy succeeded.
+;
+; The work is done by a script written to %TEMP% and run once, rather than by NSIS instructions
+; in this hook: the installer's own registers and stack belong to electron-builder's template,
+; and enumerating registry keys from inside its init routine crashed the payload.
+
+Var identMig
 
 !macro customInit
-  ; a running old build holds its files open
-  nsExec::ExecToLog 'taskkill /IM Sentrix.exe /F'
+  FileOpen $identMig "$TEMP\ident-migrate.ps1" w
+  FileWrite $identMig "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
+  FileWrite $identMig "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
+  FileWrite $identMig "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  FileWrite $identMig "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ if($$p.UninstallString){ $$u=($$p.UninstallString -replace '\"','').Trim(); Start-Process -FilePath $$u -ArgumentList '/S' -Wait -ErrorAction SilentlyContinue }; Remove-Item $$_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }$\r$\n"
+  FileWrite $identMig "$$old=$$env:APPDATA+'\Sentrix'; $$new=$$env:APPDATA+'\IDENT'$\r$\n"
+  FileWrite $identMig "if(Test-Path $$old){ New-Item -ItemType Directory -Force $$new | Out-Null; robocopy $$old $$new /E /XO /NFL /NDL /NJH /NJS | Out-Null; if($$LASTEXITCODE -lt 8){ Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue } }$\r$\n"
+  FileWrite $identMig "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $identMig "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileClose $identMig
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1"'
   Pop $0
-
-  StrCpy $R0 0
-  ident_sx_hkcu:
-    EnumRegKey $R1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall" $R0
-    StrCmp $R1 "" ident_sx_hklm
-    ReadRegStr $R2 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "DisplayName"
-    StrCpy $R3 $R2 7
-    StrCmp $R3 "Sentrix" 0 ident_sx_hkcu_next
-      ReadRegStr $R4 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "UninstallString"
-      StrCmp $R4 "" ident_sx_hkcu_next
-        nsExec::ExecToLog '"$R4" /S'
-        Pop $0
-      DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1"
-    ident_sx_hkcu_next:
-    IntOp $R0 $R0 + 1
-    Goto ident_sx_hkcu
-
-  ident_sx_hklm:
-  StrCpy $R0 0
-  ident_sx_hklm_loop:
-    EnumRegKey $R1 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall" $R0
-    StrCmp $R1 "" ident_sx_migrate
-    ReadRegStr $R2 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "DisplayName"
-    StrCpy $R3 $R2 7
-    StrCmp $R3 "Sentrix" 0 ident_sx_hklm_next
-      ReadRegStr $R4 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "UninstallString"
-      StrCmp $R4 "" ident_sx_hklm_next
-        nsExec::ExecToLog '"$R4" /S'
-        Pop $0
-      DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1"
-    ident_sx_hklm_next:
-    IntOp $R0 $R0 + 1
-    Goto ident_sx_hklm_loop
-
-  ; carry the old data over before anything is removed. The old folder is only deleted when the
-  ; copy came back clean: a failed copy leaves it in place, because a second folder is a fault a
-  ; person can see and a lost flows database is not.
-  ident_sx_migrate:
-  CreateDirectory "$APPDATA\IDENT"
-  nsExec::ExecToLog 'cmd /c if exist "$APPDATA\Sentrix" xcopy /E /I /H /Y /D "$APPDATA\Sentrix" "$APPDATA\IDENT"'
-  Pop $0
-  StrCmp $0 "0" 0 ident_sx_keep
-  RMDir /r "$APPDATA\Sentrix"
-  Goto ident_sx_folders
-
-  ident_sx_keep:
-  ; the copy did not finish, so the old folder stays
-
-  ; whatever the old uninstaller left behind, now that the data has a home
-  ident_sx_folders:
-  RMDir /r "$LOCALAPPDATA\Programs\Sentrix"
-  RMDir /r "$LOCALAPPDATA\Sentrix"
+  Delete "$TEMP\ident-migrate.ps1"
 !macroend
