@@ -80,6 +80,8 @@ final class Updater {
         askedThisRun = false;
         noteRes = 0;
         noteArg = null;
+        stateName = "checking";
+        stateError = "";
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             @Override
@@ -100,16 +102,29 @@ final class Updater {
                         if (act.isFinishing()) return;
                         if (failed || found == null) {
                             Log.i(TAG, "manual check: could not reach the release list");
+                            stateName = "error";
+                            stateError = err == null ? "no release published yet" : err;
+                            stateAt = System.currentTimeMillis();
                             note(R.string.update_check_failed, null);
                             applyNote(act);
                             Toast.makeText(act, R.string.update_unreachable, Toast.LENGTH_LONG).show();
                         } else if (isNewer(found.version, BuildConfig.VERSION_NAME)) {
                             Log.i(TAG, "manual check: update available " + found.version);
+                            stateName = "available";
+                            stateVersion = found.version;
+                            stateUrl = found.apkUrl;
+                            stateError = "";
+                            stateAt = System.currentTimeMillis();
                             note(R.string.update_available_note, found.version);
                             applyNote(act);
                             prompt(act, found);
                         } else {
                             Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME);
+                            stateName = "current";
+                            stateVersion = found.version;
+                            stateUrl = found.apkUrl;
+                            stateError = "";
+                            stateAt = System.currentTimeMillis();
                             Toast.makeText(act, act.getString(R.string.update_current,
                                     BuildConfig.VERSION_NAME), Toast.LENGTH_LONG).show();
                         }
@@ -132,6 +147,15 @@ final class Updater {
         install(act, apk);
     }
 
+    /* A cold boot can ask before the phone has a network. On the first launch of
+       0.5.1 the name did not resolve, the check logged UnknownHostException, and the
+       version line read "update check failed" for the rest of that session. One
+       failure at the wrong moment is not an answer, so the quiet check waits and asks
+       again; only when every attempt has failed does the line say so, and it says so
+       quietly, because a check that did not happen must never read as "you are up to
+       date". */
+    private static final long[] RETRY_MS = {0L, 6000L, 20000L};
+
     /**
      * autoUpdate exists for the build gate only: when the app is started with
      * the extra orion_auto_update, it takes the update without waiting for the
@@ -144,28 +168,55 @@ final class Updater {
         checking = true;
         noteRes = 0;
         noteArg = null;
+        stateName = "checking";
+        stateError = "";
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             @Override
             public void run() {
                 Release rel = null;
-                try {
-                    rel = newestRelease();
-                } catch (Throwable t) {
-                    Log.i(TAG, "update check skipped: " + t);
+                Throwable last = null;
+                for (int attempt = 0; attempt < RETRY_MS.length; attempt++) {
+                    if (RETRY_MS[attempt] > 0) {
+                        try {
+                            Thread.sleep(RETRY_MS[attempt]);
+                        } catch (InterruptedException stop) {
+                            checking = false;
+                            return;
+                        }
+                    }
+                    try {
+                        rel = newestRelease();
+                        last = null;
+                        break;
+                    } catch (Throwable t) {
+                        last = t;
+                        Log.i(TAG, "update check attempt " + (attempt + 1) + " failed: " + t);
+                    }
+                }
+                stateAt = System.currentTimeMillis();
+                if (last != null) {
+                    stateName = "error";
+                    stateError = String.valueOf(last);
                     note(R.string.update_check_failed, null);
                 }
                 checking = false;
                 if (rel == null) {
                     if (noteRes == 0) note(R.string.update_none_found, null);
+                    if ("idle".equals(stateName) || "checking".equals(stateName)) stateName = "none";
                     applyNote(act);
                     return;
                 }
+                stateVersion = rel.version;
+                stateUrl = rel.apkUrl;
+                stateError = "";
                 if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) {
+                    stateName = "current";
                     note(R.string.update_up_to_date, null);
                     applyNote(act);
                     return;
                 }
+                stateName = "available";
                 note(R.string.update_available_note, rel.version);
                 applyNote(act);
                 Log.i(TAG, "update available " + rel.version + " (installed "
@@ -185,6 +236,27 @@ final class Updater {
     private static String verBase = "";
     private static int noteRes;
     private static String noteArg;
+
+    /* What the last check found, in the page's own terms. The page cannot ask the
+       release list itself: it runs from file:///android_asset, where fetch cannot read
+       a file: URL at all, and a cross-origin fetch out of a file page is refused before
+       CORS applies. So the wrapper owns the check and hands the page the answer through
+       window.ORION_HOST.updateState(), and the page stays quiet instead of running the
+       web's own exe branch, which compared the site's desktop version with this app's. */
+    private static volatile String stateName = "idle";
+    private static volatile String stateVersion = "";
+    private static volatile String stateUrl = "";
+    private static volatile String stateError = "";
+    private static volatile long stateAt = 0L;
+
+    static String stateJson() {
+        return "{\"state\":" + JSONObject.quote(stateName)
+                + ",\"installed\":" + JSONObject.quote(BuildConfig.VERSION_NAME)
+                + ",\"version\":" + JSONObject.quote(stateVersion)
+                + ",\"url\":" + JSONObject.quote(stateUrl)
+                + ",\"at\":" + stateAt
+                + ",\"error\":" + JSONObject.quote(stateError) + "}";
+    }
 
     /**
      * The version line is the only place this app can tell him that an update

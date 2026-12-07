@@ -218,6 +218,23 @@ public class MainActivity extends Activity {
                     Log.i(TAG, "save failed: " + t);
                 }
             }
+
+            /* The page cannot check for updates itself: it runs from file:///android_asset,
+               where fetch cannot read a file: URL at all, and a cross-origin request out of a
+               file page is refused before CORS applies. So the wrapper owns the check and the
+               page asks here instead of running the web's own exe branch, which compared the
+               site's desktop version with this app's. */
+            @JavascriptInterface
+            public String updateState() {
+                return Updater.stateJson();
+            }
+
+            /* The page's own "check now", when it wants one, runs the wrapper's check rather
+               than a fetch it cannot make. */
+            @JavascriptInterface
+            public void checkForUpdate() {
+                Updater.checkNow(MainActivity.this);
+            }
         }, "ORION_HOST");
 
         web.setWebChromeClient(new WebChromeClient() {

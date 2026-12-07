@@ -112,10 +112,23 @@ def local_name(u):
     return u
 
 
+# A srcset carries a list, not one value: "orbs-16.png 16w, orbs-24.png 24w". The
+# dock asks for its orb that way, and only the 48 px file was ever packed, so the
+# phone asked for orbs-32.png and got nothing. Read every candidate in the list.
+SRCSET = re.compile(r'srcset\s*=\s*["\']([^"\']+)["\']', re.I)
+
+
 def names_in(text):
     out = []
-    for m in list(ATTR.finditer(text)) + list(CSSURL.finditer(text)):
-        n = local_name(m.group(1))
+    cands = [m.group(1) for m in ATTR.finditer(text)]
+    cands += [m.group(1) for m in CSSURL.finditer(text)]
+    for m in SRCSET.finditer(text):
+        for part in m.group(1).split(','):
+            bits = part.strip().split()
+            if bits:
+                cands.append(bits[0])
+    for c in cands:
+        n = local_name(c)
         if n and n not in out:
             out.append(n)
     return out
@@ -175,6 +188,82 @@ for line in served:
 if gone:
     raise SystemExit('FAIL: the page names files that did not reach the APK: %s'
                      % ', '.join(gone))
+
+# ---------- the icon families, which the page builds at runtime ----------
+# orion-icons.js names none of its files anywhere a scan of the markup can see it:
+# it builds every tile as BASE + family + '/' + id + '-' + theme + '.svg' at the
+# moment the tile is painted. So the bundle carried no assets/ directory at all,
+# every launcher tile and every dock icon in 0.5.1 asked for a file that was not
+# there, and the page's own image guard turned each failure into a grey square
+# reading "OR" - a missing asset that looks like a design choice on the screen.
+# The family list and the id list are read out of the script itself, so a family
+# added on the site arrives here without an edit to this file, and a family the
+# site cannot serve stops the build instead of shipping.
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build')
+
+icons_src = open(DEST + '/orion-icons.js', encoding='utf-8', errors='replace').read()
+families = re.findall(r"\{\s*key:\s*'([^']+)'", icons_src)
+ids_m = re.search(r"var IDS\s*=\s*\[([^\]]*)\]", icons_src)
+icon_ids = re.findall(r"'([^']+)'", ids_m.group(1)) if ids_m else []
+if not families or not icon_ids:
+    raise SystemExit('FAIL: orion-icons.js does not list its families and ids where this '
+                     'build can read them (%d families, %d ids), so the bundle cannot be '
+                     'made complete' % (len(families), len(icon_ids)))
+
+want_icons = ['assets/%s/%s-%s.svg' % (fam, i, theme)
+              for fam in families for theme in ('l', 'd') for i in icon_ids]
+
+
+def take(name):
+    """One asset from the site: (name, bytes or None, why not)."""
+    try:
+        req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
+                                     headers={'User-Agent': UA, 'Accept': '*/*'})
+        with OPENER.open(req, timeout=30) as r:
+            return name, r.read(), None
+    except Exception as exc:
+        return name, None, str(exc)
+
+
+from concurrent.futures import ThreadPoolExecutor
+
+with ThreadPoolExecutor(max_workers=16) as pool:
+    got = list(pool.map(take, want_icons))
+
+bad = []
+icon_bytes = 0
+for name, body, why in got:
+    if body is None:
+        bad.append('%s (%s)' % (name, why))
+        continue
+    head = body[:200].lstrip().lower()
+    if not (head.startswith(b'<svg') or head.startswith(b'<?xml')):
+        bad.append('%s (the site answered with %d bytes that are not an SVG)'
+                   % (name, len(body)))
+        continue
+    path = DEST + '/' + name
+    parent = os.path.dirname(path)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent)
+    with open(path, 'wb') as f:
+        f.write(body)
+    icon_bytes += len(body)
+
+print('icon families: %d families x %d ids x 2 themes = %d files, %d bytes'
+      % (len(families), len(icon_ids), len(want_icons), icon_bytes))
+if bad:
+    raise SystemExit('FAIL: %d of the %d icon files the page asks for are not in the '
+                     'bundle, so the launcher would draw fallbacks instead:\n  %s'
+                     % (len(bad), len(want_icons), '\n  '.join(bad[:40])))
+
+# Nothing the page can build from a string may be absent. A bundle that passes while
+# every tile is a fallback is the same vacuous gate the rest of this build has been
+# killing all night, so the files are counted on disk, not assumed from the fetch.
+missing_icons = [n for n in want_icons if not os.path.isfile(DEST + '/' + n)]
+if missing_icons:
+    raise SystemExit('FAIL: %d icon files were fetched but are not on disk: %s'
+                     % (len(missing_icons), ', '.join(missing_icons[:20])))
 
 # ---------- the language corpus ----------
 # The page loads lang/index.json and then one lang/<code>.json at a time over

@@ -1,0 +1,69 @@
+"""Every file the page asks its own bundle for must be in the bundle.
+
+On 0.5.1 the launcher drew 28 grey squares reading "OR". Nothing in the build
+noticed, because nothing asked what the page actually requested: orion-icons.js
+builds every tile path at runtime, the bundle carried no assets/ directory, every
+request came back ERR_FILE_NOT_FOUND, and the page's own image guard turned each
+one into something that looked like a design choice. A picture of that screen
+cannot tell a missing icon from an ugly icon, so the gate reads the WebView's own
+request log instead (netcapture.py writes it).
+
+The failure that matters is a request to the bundle's own origin that did not
+come back. That catches the assets someone enumerated and the ones nobody did.
+
+The absence of the log is a FAIL, not a pass: an empty capture, a capture of a
+different page, or a log with no local requests in it means this check did not
+run, and a check that did not run cannot be green.
+"""
+import json
+import sys
+
+OWN = 'file:///android_asset/www/'
+
+
+def fail(msg):
+    print('FAIL: ' + msg)
+    raise SystemExit(1)
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else 'ev/netlog.json'
+    try:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f)
+    except Exception as exc:
+        fail('no request log at %s (%s), so the bundle was never checked' % (path, exc))
+
+    page = str(d.get('page') or '')
+    if not page.endswith('/android_asset/www/index.html'):
+        fail('the request log is of %r, not of the app\'s own page, so it says nothing '
+             'about this bundle' % (page or 'nothing'))
+
+    requests = [r for r in (d.get('requests') or []) if str(r.get('url', '')).startswith(OWN)]
+    if not requests:
+        fail('the page asked its own bundle for nothing in this capture, which cannot be '
+             'true of a loaded page; the capture did not work')
+
+    failed = {}
+    for f in d.get('failed') or []:
+        u = str(f.get('url') or '')
+        if u.startswith(OWN):
+            failed[u] = f.get('error') or 'failed'
+    for k, v in (d.get('responses') or {}).items():
+        u = str(v.get('url') or '')
+        if u.startswith(OWN) and int(v.get('status') or 0) >= 400:
+            failed.setdefault(u, 'HTTP %s' % v.get('status'))
+
+    if failed:
+        print('the page asked for %d files it did not get:' % len(failed))
+        for u in sorted(failed):
+            print('  %s  %s' % (failed[u], u[len(OWN):]))
+        fail('%d of the %d files the page asked its own bundle for are missing from it'
+             % (len(failed), len(requests)))
+
+    print('PASS: the page asked its own bundle for %d files and got every one'
+          % len(requests))
+
+
+if __name__ == '__main__':
+    main()
