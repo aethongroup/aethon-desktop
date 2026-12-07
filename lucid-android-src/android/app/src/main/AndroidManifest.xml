@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -41,4 +42,9 @@
     <!-- The page records the user's voice with getUserMedia. Without this the request is
          refused before the app can ask, and the voice button does nothing. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- android.permission.DUMP is not ours and we never call it. It arrives from a library manifest
+         at merge time and it lets an app read other apps' diagnostics, which is exactly what Play
+         Protect and Play review flag. Removed here rather than trusted to stay out: the check is the
+         built APK's own manifest, read from inside the archive. -->
+    <uses-permission android:name="android.permission.DUMP" tools:node="remove" />
 </manifest>
