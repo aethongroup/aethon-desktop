@@ -40,7 +40,7 @@ done
 adb logcat -c >/dev/null 2>&1 || true
 rm -rf /tmp/frames /tmp/launch.mp4
 adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
-adb shell screenrecord --time-limit 14 --bit-rate 12000000 /sdcard/launch.mp4 >/dev/null 2>&1 &
+adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 14 /sdcard/launch.mp4 >/dev/null 2>&1 &
 REC=$!
 sleep 2
 adb shell am start -n "$ACT" >/dev/null 2>&1 || true
@@ -58,7 +58,15 @@ else
   adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
   if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames/* /tmp/frames/ 2>/dev/null || true; fi
 fi
-echo "frames: $(ls /tmp/frames | wc -l)" 
+N=$(ls /tmp/frames 2>/dev/null | wc -l)
+echo "frames: $N"
+# The emulator's screenrecord drops frames under load: a 14 s recording that
+# kept 24 frames samples at 1.7 fps and a one-second launch can fall between
+# two of them (LUCID, run 47733525177). Say so loudly rather than failing the
+# app for a thin capture.
+if [ "$N" -lt 60 ]; then
+  echo "NOTE: the recording kept only $N frames for 14 s - the launch can fall between frames"
+fi 
 adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|launch surface|lifecycle" /tmp/opening-log.txt | tail -12 || true
 

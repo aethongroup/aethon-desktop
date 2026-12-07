@@ -75,7 +75,7 @@ rm -rf /tmp/frames /tmp/frames-pull
 # and this gate failed Mahdy for "no cold-start frame shows the launch mark"
 # for that reason (run 47733177129).
 adb shell rm -f /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 || true
-adb shell screenrecord --time-limit 14 --bit-rate 12000000 /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 &
+adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 14 /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 &
 REC=$!
 sleep 2
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true

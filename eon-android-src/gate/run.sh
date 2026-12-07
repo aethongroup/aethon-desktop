@@ -63,7 +63,7 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   adb logcat -c >/dev/null 2>&1 || true
   rm -rf "$dir" && mkdir -p "$dir"
   adb shell rm -f /sdcard/eon-start.mp4 >/dev/null 2>&1 || true
-  adb shell screenrecord --time-limit 16 --bit-rate 12000000 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
+  adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 16 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 2
   adb shell am start -n "$ACT" >/dev/null 2>&1 || true
