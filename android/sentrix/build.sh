@@ -7,7 +7,12 @@
 # Needs JAVA_HOME, an Android SDK with build-tools 34.0.0 and platform android-34, and the
 # release keystore. Set SDK, KS and KS_PASS_FILE if they are not in the usual places.
 set -e
-export JAVA_HOME=${JAVA_HOME:-$HOME/jdk}; export PATH=$JAVA_HOME/bin:$PATH
+# Use $JAVA_HOME only when it is a real JDK; a stale path here silently hands javac and d8
+# different runtimes, and d8 crashes with an R8 NullPointerException instead of a clear error.
+JAVA_HOME=${JAVA_HOME:-$HOME/jdk}
+[ -x "$JAVA_HOME/bin/javac" ] || { echo "FAIL: no JDK at $JAVA_HOME, set JAVA_HOME to a JDK 17"; exit 1; }
+export JAVA_HOME; export PATH=$JAVA_HOME/bin:$PATH
+java -version 2>&1 | head -1
 SDK=${SDK:-${ANDROID_HOME:-$HOME/sdk}}
 BT=$SDK/build-tools/34.0.0
 AJ=$SDK/platforms/android-34/android.jar
