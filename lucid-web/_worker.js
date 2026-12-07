@@ -621,6 +621,69 @@ function limitReply(l, body) {
   return new Response(JSON.stringify({ error: 'daily_limit', message: msg, limit: l.limit, resets_in_minutes: l.hours * 60 + l.minutes }), { status: 429, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': String(l.hours * 3600 + l.minutes * 60) } });
 }
 
+/* ---------- Memory ----------
+   What LUCID remembers about a person, stored in the D1 binding LUCID_DB and readable by them.
+   There are no accounts yet, so the owner is a random key the browser makes once and keeps in
+   localStorage; only its hash is stored, so the key cannot be recovered from the database.
+   Nothing is inferred on the way out: what comes back is exactly the text that was written.
+   When the store cannot answer, the endpoint says so with a code the client translates, rather
+   than returning an empty list that would read as "nothing remembered". */
+const MEM_MAX_ITEMS = 200, MEM_MAX_CHARS = 1000;
+async function memOwner(req) {
+  const raw = String(req.headers.get('x-lucid-mem') || '').trim();
+  if (!/^[A-Za-z0-9-]{16,80}$/.test(raw)) return null;
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lucid-mem|' + raw));
+  return Array.from(new Uint8Array(d)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+let memReady = false;
+async function memEnsure(env) {
+  if (memReady) return;
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS mem (o TEXT NOT NULL, id TEXT NOT NULL, t TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (o, id))').run();
+  memReady = true;
+}
+async function handleMemory(req, env) {
+  const out = (o, code) => new Response(JSON.stringify(o), { status: code || 200, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type,x-lucid-mem' } });
+  if (req.method !== 'POST') return out({ error: 'method' }, 405);
+  const owner = await memOwner(req);
+  if (!owner) return out({ error: 'no_device' }, 400);
+  if (!env || !env.LUCID_DB) return out({ error: 'unavailable' }, 503);
+  let body = {};
+  try { body = await req.json(); } catch (e) { return out({ error: 'bad_json' }, 400); }
+  const op = String(body.op || '');
+  try {
+    await memEnsure(env);
+    if (op === 'list') {
+      const r = await env.LUCID_DB.prepare('SELECT id, t, ts FROM mem WHERE o = ?1 ORDER BY ts DESC LIMIT ?2').bind(owner, MEM_MAX_ITEMS).all();
+      const items = (r.results || []).map(x => ({ id: x.id, text: x.t, ts: x.ts }));
+      return out({ items, count: items.length, max: MEM_MAX_ITEMS });
+    }
+    if (op === 'save') {
+      const text = String(body.text == null ? '' : body.text).trim();
+      if (!text) return out({ error: 'empty' }, 400);
+      if (text.length > MEM_MAX_CHARS) return out({ error: 'too_long', max: MEM_MAX_CHARS }, 400);
+      const n = await env.LUCID_DB.prepare('SELECT count(*) AS n FROM mem WHERE o = ?1').bind(owner).first();
+      if (n && n.n >= MEM_MAX_ITEMS) return out({ error: 'full', max: MEM_MAX_ITEMS }, 409);
+      const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16), ts = Date.now();
+      await env.LUCID_DB.prepare('INSERT INTO mem (o, id, t, ts) VALUES (?1, ?2, ?3, ?4)').bind(owner, id, text, ts).run();
+      return out({ ok: true, item: { id, text, ts } });
+    }
+    if (op === 'forget') {
+      const id = String(body.id || '');
+      if (!id) return out({ error: 'no_id' }, 400);
+      const r = await env.LUCID_DB.prepare('DELETE FROM mem WHERE o = ?1 AND id = ?2').bind(owner, id).run();
+      return out({ ok: true, removed: (r && r.meta && r.meta.changes) || 0 });
+    }
+    if (op === 'clear') {
+      const r = await env.LUCID_DB.prepare('DELETE FROM mem WHERE o = ?1').bind(owner).run();
+      return out({ ok: true, removed: (r && r.meta && r.meta.changes) || 0 });
+    }
+    return out({ error: 'unknown_op' }, 400);
+  } catch (e) {
+    return out({ error: 'unavailable' }, 503);
+  }
+}
+
 /* ---------- Telegram bot ----------
    Same brain as the web app (brain() above), no second prompt. Secrets come from the Pages
    environment only: TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET. Memory and the rate limit use
@@ -737,6 +800,7 @@ export default {
     if (url.pathname === '/api/search') return handleSearch(url);
     if (url.pathname === '/api/tts') return handleTts(url, env);
     if (url.pathname === '/api/health') return handleHealth(url, env);
+    if (url.pathname === '/api/memory') return handleMemory(req, env);
     if (url.pathname === '/api/stt') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
