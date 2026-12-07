@@ -30,8 +30,16 @@ adb logcat -d > ev/legacy-logcat.txt || true
 adb shell dumpsys activity activities | grep -i "$pkg" > ev/legacy-activity.txt || true
 
 echo "== did the theme inflate?"
-if grep -qE 'NoSuchMethodException|FATAL EXCEPTION|ClassNotFoundException|InflateException' ev/legacy-logcat.txt; then
-  grep -nE 'NoSuchMethodException|FATAL EXCEPTION|ClassNotFoundException|InflateException' ev/legacy-logcat.txt | head -5
+# Scoped to this app on purpose. Run 47734776093 failed this job on a false positive: three
+# "NoSuchMethodException: sun.misc.Unsafe.copyMemory" warnings from UnsafeUtil, which is Google Play
+# services falling back to safer methods on API 30 and has nothing to do with the theme. A gate that
+# fails on a benign line is the same defect as one that passes a broken build, so the check is for
+# these exceptions naming THIS package or THIS drawable - which is exactly how the real failure on
+# 1.0.71 read ("Class not found dev.aethongroup.prism.SplashMarkDrawable").
+hits=$(grep -nE 'InflateException|ClassNotFoundException|NoSuchMethodException|FATAL EXCEPTION' ev/legacy-logcat.txt \
+        | grep -iE 'aethongroup|prism|SplashMarkDrawable' || true)
+if [ -n "$hits" ]; then
+  echo "$hits" | head -5
   echo "VERDICT FAIL [legacy]: the pre-12 launch path threw"
   exit 1
 fi
