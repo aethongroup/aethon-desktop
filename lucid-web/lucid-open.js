@@ -13,9 +13,14 @@
  * Three motion styles, rotated on every open (rise, pulse, tilt) — the user's choice, 2026-11-30:
  * "احنا نعمل التلاتة كل مرة تتغير".
  *
- * Never blocks: one tap skips, any error removes it, and a hard 4s timeout takes it away even if
- * the animation loop never runs. It keeps moving under prefers-reduced-motion by design (standing
- * rule), but it is shorter there.
+ * When it goes: on the app's first paint, not on a timer. The overlay used to fade at a fixed
+ * 0.9s, which meant that on a slow phone the person looked at a black window while the page was
+ * still loading - and every instrument we had called that green, because the splash was gone. Now
+ * the fade starts when the browser reports first-contentful-paint (or when the app says
+ * `lucid:firstpaint`), with a 2.5s ceiling so a page that never paints cannot hold the mark
+ * forever. One tap skips it; any error removes it.
+ *
+ * It keeps moving under prefers-reduced-motion by design (standing rule), but it is shorter there.
  */
 (function () {
   var STYLE_KEY = 'lucid.open.style';
@@ -41,6 +46,8 @@
   var eo = function (x) { return 1 - Math.pow(1 - x, 3); };
   var eio = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 
+  var current = null;
+
   function play(o) {
     o = o || {};
     var done = false, root = null, raf = 0, t0 = 0, hard = 0;
@@ -56,8 +63,10 @@
       /* Geometry: identical to the Android launch drawable. */
       var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var S1 = Math.round(S0 * 1.52);
-      var DUR = calm ? 1.05 : 1.15;   /* motion + fade; shorter under prefers-reduced-motion */
-      var FADE_AT = calm ? 0.60 : 0.70;   /* the compositor fade starts here */
+      var DUR = calm ? 1.05 : 1.15;   /* the mark's motion settles here, then it holds still */
+      /* The overlay does not hide on a timer: it hides when the app has painted. This ceiling is
+         the only timer left, and it exists so a page that never paints cannot keep the mark up. */
+      var CEILING = 2.5;
 
       root = document.createElement('div');
 
@@ -67,7 +76,8 @@
 
           var st = document.createElement('style'); st.id = 'ae-splash-css';
 
-          st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
+          st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}' +
+            '@keyframes ae-splash-ceiling{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
 
           (document.head || document.documentElement).appendChild(st);
 
@@ -77,7 +87,7 @@
       root.id = 'lucidopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'will-change:opacity;transform:translateZ(0);animation:ae-splash-out .20s linear ' + FADE_AT + 's forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'will-change:opacity;transform:translateZ(0);animation:ae-splash-ceiling .20s linear ' + (CEILING - 0.20) + 's forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Aurora glow: violet, with LUCID's cyan rim as a second, smaller bloom. Both start at zero
@@ -131,22 +141,73 @@
         full.src = icon;
       } catch (e) {}
 
+      var fading = false;
+      function fadeNow() {
+        if (fading || done) return;
+        fading = true;
+        /* the fade itself is the compositor's job; this only decides when it starts */
+        try { root.style.animation = 'ae-splash-out .20s linear 0s forwards'; }
+        catch (e) { try { root.style.opacity = '0'; } catch (e2) {} }
+        setTimeout(finish, 240);
+      }
+
       function finish() {
         if (done) return;
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);
-        try {
-          root.style.opacity = '0';
-          setTimeout(function () {
-            try { root.remove(); } catch (e) {}
-            if (o.onDone) o.onDone();
-          }, 30);
-        } catch (e) { if (o.onDone) o.onDone(); }
+        try { root.remove(); } catch (e) {}
+        if (o.onDone) { try { o.onDone(); } catch (e) {} }
       }
 
-      root.addEventListener('click', finish);
-      root.addEventListener('touchstart', finish, { passive: true });
+      /* The app's first paint. first-contentful-paint is not usable here: the overlay's own fill
+         counts as content, so it fires before the app has drawn anything and would hide the mark
+         over an empty page. So the signal is the app's own shell: its paint time from Element
+         Timing when the browser reports one (the #app element carries elementtiming), otherwise
+         two frames after #app is laid out with content in it. */
+      var signalled = false;
+      function appPainted() {
+        if (signalled) return;
+        signalled = true;
+        fadeNow();
+      }
+      try {
+        if (window.PerformanceObserver) {
+          var po = new PerformanceObserver(function (list) {
+            var es = list.getEntries();
+            for (var i = 0; i < es.length; i++) {
+              if (es[i].identifier === 'lucid-app') {
+                try { po.disconnect(); } catch (e) {}
+                appPainted();
+                return;
+              }
+            }
+          });
+          po.observe({ type: 'element', buffered: true });
+        }
+      } catch (e) {}
+      try { window.addEventListener('lucid:firstpaint', appPainted); } catch (e) {}
+
+      var shellFrames = 0;
+      function watchShell() {
+        if (signalled) return;
+        var app = document.getElementById('app');
+        var laidOut = !!(app && app.getBoundingClientRect().width > 0 &&
+          (app.innerText || '').replace(/\s+/g, '').length > 20);
+        shellFrames = laidOut ? shellFrames + 1 : 0;
+        if (shellFrames >= 2) { appPainted(); return; }
+        requestAnimationFrame(watchShell);
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(watchShell); });
+      } else {
+        requestAnimationFrame(watchShell);
+      }
+
+      current = { fade: fadeNow };
+
+      root.addEventListener('click', fadeNow);
+      root.addEventListener('touchstart', fadeNow, { passive: true });
 
       var frame = function (now) {
         if (done) return;
@@ -188,17 +249,22 @@
           rings[k].style.opacity = (q > 0 && q < 1) ? (1 - q) * 0.7 : 0;
           rings[k].style.transform = 'scale(' + (0.99 + q * 1.32) + ')';
         }
-        if (t >= DUR) { finish(); return; }
+        if (t >= DUR) { raf = 0; return; }   /* settled: hold this frame until the app paints */
         raf = requestAnimationFrame(frame);
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 4000);   /* safety: never block the app */
+      hard = setTimeout(fadeNow, CEILING * 1000);   /* safety: never hold the app's screen */
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
     }
   }
 
-  window.LUCIDOpen = { play: play, nextStyle: nextStyle };
+  window.LUCIDOpen = {
+    play: play,
+    nextStyle: nextStyle,
+    /* the app calls this when its own shell has painted; the overlay fades on it */
+    painted: function () { try { if (current) current.fade(); } catch (e) {} }
+  };
 })();
