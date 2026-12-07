@@ -95,6 +95,18 @@ jobs:
           npm ci --no-audit --no-fund
           ls node_modules/@capacitor | tr '\n' ' '; echo
 
+      - name: Take the live EON web, and record which payload this build ships
+        shell: bash
+        run: |
+          set -e
+          # The tree in eon-android-src/www is a copy and it drifted: the published
+          # 1.12.7 APK carried a 1,564-byte index.html with no build stamp while the
+          # live shell was 25 KB. Take the live bytes, refuse anything that is not
+          # what the page resolves, and record the hashes and the stamp this build
+          # ships so the APK's own page can be compared with them.
+          python3 eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev eon-android-src/www
+          cat eon-android-src/live-pins.json
+
       - name: Stamp the web shell, then copy it into the Android project
         shell: bash
         run: |
@@ -214,9 +226,17 @@ jobs:
           echo "worker: $(grep -o "var CACHE = '[^']*'" /tmp/apk-sw.js), precaching the packaged shell"
           # The page must be able to say which build it is: an APK whose page carries
           # no build identity can only be identified by its filename.
-          unzip -p "$APK" assets/public/index.html | grep -qE '<meta name="build" content="[0-9.]+\+[0-9a-f]{8}">' \
+          unzip -p "$APK" assets/public/index.html | grep -qE '<meta name="build" content="[^"]*[0-9a-f]{8}">' \
             || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -oE '<meta name="build"[^>]*>'
+          # The stamp inside the APK has to be the stamp of the payload this build
+          # fetched: the packaged page and the live page are compared through it.
+          WANTSTAMP=$(python3 -c "import json;print(json.load(open('eon-android-src/live-pins.json'))['stamp'])")
+          GOTSTAMP=$(unzip -p "$APK" assets/public/index.html \
+            | grep -oE '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"$//')
+          echo "build stamp: live $WANTSTAMP, packaged $GOTSTAMP"
+          test "$GOTSTAMP" = "$WANTSTAMP" \
+            || { echo "FAIL: the packaged page says build $GOTSTAMP, the payload fetched was $WANTSTAMP"; exit 1; }
           echo "opening screen: $TREEOPEN, the tree's own"
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
