@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The starting window, and it has to be static: the system builds that window in its own process
+     with its own class loader, so a <drawable class="..."> naming our class fails to inflate there
+     (InflateException / ClassNotFoundException on API 30) and the window shows no mark at all - the
+     app still launches, which is what makes it look fine. So the starting window is this layer-list:
+     the #06060d fill and splash_mark at its intrinsic size, centred. SplashMarkDrawable is used in
+     onCreate for the activity's own window, where it inflates in-process and gets the exact box. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item>
+        <bitmap android:src="@drawable/splash_mark" android:gravity="center" />
+    </item>
+</layer-list>

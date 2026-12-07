@@ -39,9 +39,13 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        /* the launch surface is the theme, not this method: AppTheme.NoActionBarLaunch points its
-           windowBackground at splash_mark_window.xml, which is inflated before the system builds the
-           starting window. Setting a drawable here would come too late to be seen. */
+        /* the starting window is the theme's static layer-list, which the system process can inflate.
+           This is the activity's own window background, set in-process, so the mark is drawn inside a
+           box of round(0.296 x the short side) at the real size of this screen rather than at the
+           bitmap's fixed dp size. */
+        getWindow().setBackgroundDrawable(
+            new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, 0.296f));
+
 
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
