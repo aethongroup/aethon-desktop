@@ -22,3 +22,48 @@ make-payload fails on it.
 `capacitor.config.json` still says `webDir: "www"`, so a manual `npx cap copy` would put
 this directory into the app and wipe the real web. Do not run it; the workflow does the
 copy explicitly and checks the result.
+
+## The launch surface, and why it is closed the way it is
+
+Settled 2026-12-07, after the opening-screen standard came round. Do not re-open it without new
+evidence about the artwork itself.
+
+What the launch shows, in order:
+
+1. Android's own system splash (12 and up). It draws `windowSplashScreenAnimatedIcon`, and with that
+   unset it draws the launcher icon. `AppTheme.NoActionBarLaunch` sets only
+   `windowSplashScreenBackground` (#06060D) and `android:background` (@drawable/splash).
+2. The app window, whose background is built in `MainActivity.onCreate` before `super.onCreate`:
+   `#06060D` with `splash_mark.png` at 0.296 of the screen's short side, centred.
+3. The page's opening screen, `lucid-web/lucid-open.js`, whose first painted frame is the orb at
+   `S0 = round(min(innerWidth, innerHeight) * 0.296)` with both aurora glows at opacity 0. It holds
+   that frame until t=0.18s, then grows to `S1 = S0 * 1.52`.
+
+So frames 2 and 3 are the same size to within a couple of pixels, and the hand-over between them
+does not step. That was measured, not assumed: the splash drawable's ink is 282/960, 378/1280 and
+210/720, and the page's S0 is 0.296.
+
+Frame 1 is a different render of the same orb, at a different size, for a few hundred milliseconds.
+That is accepted, on purpose:
+
+- The system splash cannot be sized from code. It takes its drawable and its background from theme
+  resources, and for an adaptive or non-adaptive icon the platform picks the drawn size inside a
+  288dp box (864px at 3x, 1152px at 4x).
+- No asset we hold is big enough to fill that box honestly. The splash orb tops out at 378px of ink,
+  the launcher foreground at 432px, `lucid-ball.webp` at 360px, `source-mark.png` at 465px.
+  `icon.svg` is a vector but it is a different drawing - a plain violet sphere - and `icon-1024.png`
+  is the launcher artwork, not the splash orb.
+- Unifying on one mark therefore means either changing the opening screen the user has already seen
+  and approved, or changing the icon in his app drawer. Both are more visible than two renders of
+  the same orb in sequence, and the orb is a soft gradient that survives an upscale far better than a
+  hard-edged logo would.
+
+Consequences, so nobody "fixes" them later:
+
+- `windowSplashScreenAnimatedIcon` is deliberately unset. Setting it to `icon-1024.png` would change
+  the mark; setting it to `splash_mark.png` would draw 378px of ink in a 1152px box.
+- `splash_mark.png` is trimmed to its ink (canvas == ink), so the 0.296 fraction is what gets drawn.
+  If a padded export is ever substituted, the fraction has to be recomputed, not inflated.
+- 0.482 of the short side is wrong for this app. That number came from a headless screenshot taken
+  with a virtual-time budget, which lands well past the 0.18s mark with the aurora bloom already up.
+  The orb is 0.296 at the first frame.
