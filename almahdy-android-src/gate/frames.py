@@ -244,6 +244,18 @@ if launch_marks and inapp_marks:
     b = (strict.get(inapp_marks[0][0]) or inapp_marks[0][2])[0] / DENSITY
     print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
           '(the hand-over is %s)' % (a, b, abs(a - b), os.path.basename(inapp_marks[0][1])))
+    if len(inapp_marks) == 1:
+        # The app's opening mark is animated: it scales as it plays, so one frame of it is one
+        # sample of a moving size, and two runs catch it at different points (LUCID 1.9.26 read
+        # 122.0 dp on run 47743693532 and 107.3 dp on run 47744254965, against the same 114.0 dp
+        # splash). The splash's number is the fixed one; the app's is where the strip caught it.
+        print('NOTE: the app\'s own mark is one frame of an animation (it scales as it plays), so %.1f dp '
+              'is where this strip caught it, not a settled size' % b)
+    elif inapp_marks:
+        print('NOTE: the app\'s own mark was caught in %d frames: %s dp - it scales as it plays, so the '
+              'first of them is the hand-over and the last is the settled size'
+              % (len(inapp_marks),
+                 ', '.join('%.1f' % ((strict.get(m[0]) or m[2])[0] / DENSITY) for m in inapp_marks)))
     if abs(a - b) > MARK_AGREEMENT_DP:
         bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
                    'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'

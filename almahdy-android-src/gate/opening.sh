@@ -88,13 +88,18 @@ grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreat
 PAINT_RC=0
 python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt > /tmp/paint.txt 2>&1 || PAINT_RC=$?
 cat /tmp/paint.txt | tee -a "$EV/verdict.txt"
+# Both instruments report before either decides the gate. Stopping at the clock left the strip
+# unclassified in the artifact of run 47744254965, so the next person could not tell a blank
+# window from a pass - and the strip is the half that shows what a person saw.
+PAINT_BAD=0
+PAINT_NM=0
 if [ "$PAINT_RC" = 1 ]; then
   echo "FAIL: the app's own clock puts the opening screen outside its ceiling or before its own paint" | tee -a "$EV/verdict.txt"
-  exit 1
+  PAINT_BAD=1
 fi
 if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
   echo "NOT MEASURED: this gate requires the cold start's own numbers (both halves and the overlay's clock) and the app did not report them" | tee -a "$EV/verdict.txt"
-  exit 3
+  PAINT_NM=1
 fi
 
 # The density the FRAMES were taken at, not the phone's own. capture.sh sets the screen to
@@ -106,5 +111,11 @@ D=$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')
 [ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
-FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit $?
+FRAME_RC=0
+FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 ls -l "$EV"/*.png | head
+[ "$PAINT_BAD" = "0" ] || exit 1
+[ "$FRAME_RC" != "1" ] || exit 1
+[ "$PAINT_NM" = "0" ] || exit 3
+[ "$FRAME_RC" != "3" ] || exit 3
+exit 0
