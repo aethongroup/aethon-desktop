@@ -200,11 +200,17 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/wf" || true
           # Line endings are not web content. A Windows shell can hand the list back with CRLF, and the
           # diff then reports every line as changed while the bytes are identical - which is what it did.
-          tr -d '\r' < "$GITHUB_WORKSPACE/wf/web-files.txt" > /tmp/payload-web.txt
-          tr -d '\r' < /tmp/pkg-web.txt > /tmp/pkg-web-lf.txt
+          # Compare as a set of "hash path" lines, sorted, with line endings and blank lines normalised
+          # away. Text diffing kept reporting all 256 lines as changed with identical-looking text -
+          # an offset or a stray blank line makes every line differ while the files are the same.
+          tr -d '\r' < "$GITHUB_WORKSPACE/wf/web-files.txt" | grep -v '^[[:space:]]*$' | LC_ALL=C sort > /tmp/payload-web.txt
+          tr -d '\r' < /tmp/pkg-web.txt | grep -v '^[[:space:]]*$' | LC_ALL=C sort > /tmp/pkg-web-lf.txt
           echo "packaged web files: $(wc -l < /tmp/pkg-web-lf.txt), payload: $(wc -l < /tmp/payload-web.txt)"
-          if ! diff -u /tmp/payload-web.txt /tmp/pkg-web-lf.txt > /tmp/web-diff.txt; then
-            head -30 /tmp/web-diff.txt
+          echo "payload first: $(head -1 /tmp/payload-web.txt)"
+          echo "package first: $(head -1 /tmp/pkg-web-lf.txt)"
+          if ! cmp -s /tmp/payload-web.txt /tmp/pkg-web-lf.txt; then
+            echo "only in payload:"; comm -23 /tmp/payload-web.txt /tmp/pkg-web-lf.txt | head -5
+            echo "only in package:"; comm -13 /tmp/payload-web.txt /tmp/pkg-web-lf.txt | head -5
             echo "FAIL: the packaged web bytes are not the payload's web bytes"
             exit 1
           fi
