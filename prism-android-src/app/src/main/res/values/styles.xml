@@ -1,6 +1,9 @@
 <resources>
+    <!-- The window behind the WebView is PRISM's own opening frame, not a flat colour: the mark is
+         already in place on the very first Android frame, so the handover to the web opening screen
+         (which draws the same mark at the same 29.6% of the short side) reads as one screen. -->
     <style name="PrismTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#07040a</item>
+        <item name="android:windowBackground">@drawable/splash</item>
         <item name="android:colorBackground">#07040a</item>
         <item name="android:statusBarColor">#07040a</item>
         <item name="android:navigationBarColor">#07040a</item>

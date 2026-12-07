@@ -1,0 +1,17 @@
+<resources>
+    <!-- Android 12+ draws its own launch screen from the theme before the window exists. Left alone it
+         uses the app icon, which would be a second, different mark. These are the platform's own splash
+         attributes, so the system launch screen is PRISM's frame - same near-black, same mark - and the
+         window drawable that follows is that same frame again. No extra library and no theme swap at
+         runtime, which is why this is a values-v31 override rather than a Theme.SplashScreen parent. -->
+    <style name="PrismTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:colorBackground">#07040a</item>
+        <item name="android:statusBarColor">#07040a</item>
+        <item name="android:navigationBarColor">#07040a</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#07040a</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/prism_mark</item>
+        <item name="android:windowSplashScreenAnimationDuration">200</item>
+    </style>
+</resources>

@@ -1,0 +1,226 @@
+/* PRISM opening screen — the one screen between the launcher and the app.
+ *
+ * One screen, then the app. PRISM's launch is currently the shared aethon-splash.js overlay: an
+ * icon in a soft circle of glow, the same motion every AETHON program uses. This is PRISM's own.
+ *
+ * Identity: PRISM is the video and design studio — magenta #FF2D95 into coral #FF6A3D on near
+ * black #07040A, sharp corners, butt caps, no soft round glow. So the opening screen is built out
+ * of light splitting into colour: a chromatic split that opens and closes, a hard magenta-to-coral
+ * bar that sweeps the mark, and crop-frame brackets that snap out from the mark's box. Nothing in
+ * it is round and nothing in it is shared with another program.
+ *
+ * The first frame is the same picture as the Android launch drawable (res/drawable-port-xxhdpi/
+ * splash.png): flat #07040A, the PRISM mark dead centre at 29.6% of the short side, fully opaque.
+ * The native window and this screen hand over with no cut, and every motion starts from that
+ * settled still, so the mark never blinks out and comes back.
+ *
+ * Three motion styles, rotated on every open (split, sweep, cut) — the user's choice, 2026-11-30:
+ * "احنا نعمل التلاتة كل مرة تتغير".
+ *
+ * Never blocks: one tap skips, any error removes it, a hard 4s timeout takes it away even if the
+ * animation loop never runs. It keeps moving under prefers-reduced-motion by design (standing
+ * rule), but it is shorter there.
+ */
+(function () {
+  var STYLE_KEY = 'prism.open.style';
+  var COUNT = 3;
+
+  /* The mark at 96px, inline: on screen in the very first web frame, no wait for a network image.
+     The full-size PNG replaces it as soon as it is ready. */
+  var THUMB = 'data:image/webp;base64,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';
+
+  function nextStyle() {
+    var last = -1;
+    try {
+      var v = parseInt(localStorage.getItem(STYLE_KEY), 10);
+      if (v >= 0 && v < COUNT) last = v;
+    } catch (e) {}
+    var i = last < 0 ? Math.floor(Math.random() * COUNT) : (last + 1) % COUNT;
+    try { localStorage.setItem(STYLE_KEY, String(i)); } catch (e) {}
+    return i;
+  }
+
+  var cl = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  var sg = function (t, a, b) { return cl((t - a) / (b - a), 0, 1); };
+  var eo = function (x) { return 1 - Math.pow(1 - x, 3); };
+  var eio = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+  function play(o) {
+    o = o || {};
+    var done = false, root = null, raf = 0, t0 = 0, hard = 0;
+
+    try {
+      var calm = false;
+      try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+      var idx = (typeof o.style === 'number') ? o.style : nextStyle();
+      var mark = o.mark || 'prism-mark.png';
+      var BG = '#07040a';
+
+      /* Geometry: identical to the Android launch drawable. */
+      var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
+      var S1 = Math.round(S0 * 1.55);
+      var DUR = calm ? 1.05 : 1.95;
+
+      root = document.createElement('div');
+      root.id = 'prismopen';
+      root.setAttribute('aria-hidden', 'true');
+      root.style.cssText =
+        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
+
+      var box = document.createElement('div');
+      box.style.cssText =
+        'position:absolute;left:50%;top:50%;width:' + S0 + 'px;height:' + S0 + 'px;margin:' +
+        (-S0 / 2) + 'px 0 0 ' + (-S0 / 2) + 'px;perspective:' + (S0 * 3) + 'px;will-change:transform';
+
+      function layer(css) {
+        var d = document.createElement('div');
+        d.style.cssText = 'position:absolute;inset:0;background:url(' + THUMB + ') center/contain no-repeat;' + css;
+        box.appendChild(d);
+        return d;
+      }
+
+      var whole = layer('opacity:1');                        /* the settled mark */
+      var halfL = layer('opacity:0;clip-path:inset(0 50% 0 0);will-change:transform,opacity');
+      var halfR = layer('opacity:0;clip-path:inset(0 0 0 50%);will-change:transform,opacity');
+      var tintM = layer('opacity:0;mix-blend-mode:screen;will-change:transform,opacity');
+      var tintO = layer('opacity:0;mix-blend-mode:screen;will-change:transform,opacity');
+      /* the two chromatic copies carry PRISM's colours, not the mark's own */
+      tintM.style.background = 'none';
+      tintM.style.backgroundColor = 'transparent';
+      tintM.style.maskImage = 'url(' + THUMB + ')';
+      tintM.style.webkitMaskImage = 'url(' + THUMB + ')';
+      tintM.style.maskSize = 'contain';
+      tintM.style.webkitMaskSize = 'contain';
+      tintM.style.maskRepeat = 'no-repeat';
+      tintM.style.webkitMaskRepeat = 'no-repeat';
+      tintM.style.maskPosition = 'center';
+      tintM.style.webkitMaskPosition = 'center';
+      tintM.style.background = 'linear-gradient(140deg,#FF2D95,#FF2D95)';
+      tintO.style.background = 'none';
+      tintO.style.maskImage = 'url(' + THUMB + ')';
+      tintO.style.webkitMaskImage = 'url(' + THUMB + ')';
+      tintO.style.maskSize = 'contain';
+      tintO.style.webkitMaskSize = 'contain';
+      tintO.style.maskRepeat = 'no-repeat';
+      tintO.style.webkitMaskRepeat = 'no-repeat';
+      tintO.style.maskPosition = 'center';
+      tintO.style.webkitMaskPosition = 'center';
+      tintO.style.background = 'linear-gradient(140deg,#FF6A3D,#FF6A3D)';
+
+      /* the hard light bar that sweeps the mark */
+      var bar = document.createElement('div');
+      bar.style.cssText =
+        'position:absolute;top:-6%;bottom:-6%;width:34%;left:-40%;opacity:0;pointer-events:none;' +
+        'background:linear-gradient(90deg,rgba(255,45,149,0),rgba(255,45,149,.85),rgba(255,106,61,.9),rgba(255,106,61,0));' +
+        'filter:blur(1px);mix-blend-mode:screen;will-change:transform,opacity';
+      box.appendChild(bar);
+
+      /* crop-frame brackets: four short sharp corners that snap out from the mark's box */
+      var frameEl = document.createElement('div');
+      frameEl.style.cssText =
+        'position:absolute;left:50%;top:50%;width:' + S0 + 'px;height:' + S0 + 'px;margin:' +
+        (-S0 / 2) + 'px 0 0 ' + (-S0 / 2) + 'px;opacity:0;pointer-events:none;will-change:transform,opacity';
+      var brackets = [['top', 'left'], ['bottom', 'left'], ['top', 'right'], ['bottom', 'right']].map(function (c) {
+        var b = document.createElement('div');
+        b.style.cssText =
+          'position:absolute;width:22%;height:22%;' + c[0] + ':0;' + c[1] + ':0;' +
+          'border-' + c[0] + ':2px solid rgba(255,45,149,.85);border-' + c[1] + ':2px solid rgba(255,45,149,.85)';
+        frameEl.appendChild(b);
+        return b;
+      });
+
+      root.appendChild(frameEl);
+      root.appendChild(box);
+      document.body.appendChild(root);
+
+      /* full-resolution mark once it decodes; same artwork, nothing moves */
+      try {
+        var full = new Image();
+        full.onload = function () {
+          [whole, halfL, halfR].forEach(function (n) {
+            try { n.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {}
+          });
+        };
+        full.src = mark;
+      } catch (e) {}
+
+      function finish() {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        clearTimeout(hard);
+        try {
+          root.style.opacity = '0';
+          setTimeout(function () {
+            try { root.remove(); } catch (e) {}
+            if (o.onDone) o.onDone();
+          }, 430);
+        } catch (e) { if (o.onDone) o.onDone(); }
+      }
+
+      root.addEventListener('click', finish);
+      root.addEventListener('touchstart', finish, { passive: true });
+
+      var frame = function (now) {
+        if (done) return;
+        if (!t0) t0 = now;
+        var t = (now - t0) / 1000;
+        var fade = 1 - sg(t, DUR - 0.40, DUR);
+        var grow = eio(sg(t, 0.18, 1.10));
+        var S = S0 + (S1 - S0) * grow;
+        var half = S / 2;
+
+        box.style.width = S + 'px';
+        box.style.height = S + 'px';
+        box.style.margin = (-half) + 'px 0 0 ' + (-half) + 'px';
+
+        var brk = 0;
+        if (idx === 0) {
+          /* split: two chromatic copies open out of the mark and close back onto it */
+          var open = Math.sin(cl(sg(t, 0.16, 1.05), 0, 1) * Math.PI);
+          var off = open * S * 0.085;
+          tintM.style.opacity = 0.85 * open;
+          tintO.style.opacity = 0.85 * open;
+          tintM.style.transform = 'translateX(' + (-off) + 'px)';
+          tintO.style.transform = 'translateX(' + off + 'px)';
+          brk = eo(sg(t, 0.26, 0.80));
+        } else if (idx === 1) {
+          /* sweep: a hard magenta-to-coral bar crosses the mark */
+          var sw = sg(t, 0.22, 1.02);
+          bar.style.opacity = (sw > 0 && sw < 1) ? 0.9 : 0;
+          bar.style.transform = 'translateX(' + (sw * S * 3.2) + 'px) skewX(-12deg)';
+          brk = eo(sg(t, 0.20, 0.72));
+        } else {
+          /* cut: the mark splits on a hard vertical cut and the halves turn in 3D, then close */
+          var c = Math.sin(cl(sg(t, 0.14, 1.08), 0, 1) * Math.PI);
+          whole.style.opacity = 1 - Math.min(1, c * 1.6);
+          halfL.style.opacity = Math.min(1, c * 1.6);
+          halfR.style.opacity = Math.min(1, c * 1.6);
+          halfL.style.transform = 'translateX(' + (-c * S * 0.10) + 'px) rotateY(' + (c * 34) + 'deg)';
+          halfR.style.transform = 'translateX(' + (c * S * 0.10) + 'px) rotateY(' + (-c * 34) + 'deg)';
+          brk = eo(sg(t, 0.30, 0.86));
+        }
+
+        frameEl.style.width = S + 'px';
+        frameEl.style.height = S + 'px';
+        frameEl.style.margin = (-half) + 'px 0 0 ' + (-half) + 'px';
+        frameEl.style.opacity = (brk > 0 && brk < 1) ? brk * 0.9 : 0;
+        frameEl.style.transform = 'scale(' + (1 + (1 - brk) * 0.5) + ')';
+
+        root.style.opacity = fade;
+        if (t >= DUR) { finish(); return; }
+        raf = requestAnimationFrame(frame);
+      };
+
+      raf = requestAnimationFrame(frame);
+      hard = setTimeout(finish, 4000);   /* safety: never block the app */
+    } catch (err) {
+      try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
+      if (o.onDone) { try { o.onDone(); } catch (e) {} }
+    }
+  }
+
+  window.PRISMOpen = { play: play, nextStyle: nextStyle };
+})();

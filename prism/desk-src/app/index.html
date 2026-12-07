@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#07040a">
+<style>/* PRISM paints its own dark from the first frame: no white or light flash between the
+   Android launch drawable and the web layer, and nothing to see if a stylesheet is slow. */
+html{background:#07040a}</style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
@@ -460,9 +463,12 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 </style>
 </head>
 <body>
-<script src="aethon-splash.js"></script>
+<script src="prism-open.js?v=75"></script>
 <script src="aethon-auth.js?v=6" defer></script>
-<script>window.AethonSplash&&AethonSplash.play({icon:"icon-512.png",bg:(localStorage.getItem("prism-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"))==="light"?"#f6eef2":"#07040a",glow:"rgba(255,45,149,.6)",onDone:function(){window.__prismSplashDone=true;try{window.dispatchEvent(new Event("prism-splash-done"));}catch(e){}}});</script>
+<script>/* One screen, then the app. The opening screen is always PRISM's dark, whatever theme is
+   saved, because the Android launch drawable is that same dark frame - a light opening screen
+   after a dark native window would read as two screens. */</script>
+<script>(function(){try{PRISMOpen.play({mark:"prism-mark.png"})}catch(e){}})();</script>
 
 <div id="app">
   <header id="topbar">
