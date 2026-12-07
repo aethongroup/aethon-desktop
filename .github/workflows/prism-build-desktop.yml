@@ -198,8 +198,12 @@ jobs:
           # content, and counting them would fail a package that is otherwise identical to the payload.
           ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > /tmp/pkg-web.txt
           ls -l "$GITHUB_WORKSPACE/wf" || true
-          echo "packaged web files: $(wc -l < /tmp/pkg-web.txt), payload: $(wc -l < "$GITHUB_WORKSPACE/wf/web-files.txt")"
-          if ! diff -u "$GITHUB_WORKSPACE/wf/web-files.txt" /tmp/pkg-web.txt > /tmp/web-diff.txt; then
+          # Line endings are not web content. A Windows shell can hand the list back with CRLF, and the
+          # diff then reports every line as changed while the bytes are identical - which is what it did.
+          tr -d '\r' < "$GITHUB_WORKSPACE/wf/web-files.txt" > /tmp/payload-web.txt
+          tr -d '\r' < /tmp/pkg-web.txt > /tmp/pkg-web-lf.txt
+          echo "packaged web files: $(wc -l < /tmp/pkg-web-lf.txt), payload: $(wc -l < /tmp/payload-web.txt)"
+          if ! diff -u /tmp/payload-web.txt /tmp/pkg-web-lf.txt > /tmp/web-diff.txt; then
             head -30 /tmp/web-diff.txt
             echo "FAIL: the packaged web bytes are not the payload's web bytes"
             exit 1
