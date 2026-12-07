@@ -11,20 +11,18 @@
 ; in this hook: the installer's own registers and stack belong to electron-builder's template,
 ; and enumerating registry keys from inside its init routine crashed the payload.
 
-Var identMig
-
 !macro customInit
-  FileOpen $identMig "$TEMP\ident-migrate.ps1" w
-  FileWrite $identMig "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
-  FileWrite $identMig "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
-  FileWrite $identMig "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
-  FileWrite $identMig "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
-  FileWrite $identMig "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$u=''; if($$p.UninstallString){ $$u=($$p.UninstallString -replace '\"','').Trim() }; if($$u -and $$self -and ($$u -ieq $$self)){ Write-Output ('skip uninstaller: it is this installer, '+$$u) } elseif($$u){ Start-Process -FilePath $$u -ArgumentList '/S' -Wait -ErrorAction SilentlyContinue }; Remove-Item $$_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }$\r$\n"
-  FileWrite $identMig "$$old=$$env:APPDATA+'\Sentrix'; $$new=$$env:APPDATA+'\IDENT'$\r$\n"
-  FileWrite $identMig "if(Test-Path $$old){ New-Item -ItemType Directory -Force $$new | Out-Null; robocopy $$old $$new /E /XO /NFL /NDL /NJH /NJS | Out-Null; if($$LASTEXITCODE -lt 8){ Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue } }$\r$\n"
-  FileWrite $identMig "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
-  FileWrite $identMig "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
-  FileClose $identMig
+  FileOpen $9 "$TEMP\ident-migrate.ps1" w
+  FileWrite $9 "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
+  FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
+  FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  FileWrite $9 "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$u=''; if($$p.UninstallString){ $$u=($$p.UninstallString -replace '\"','').Trim() }; if($$u -and $$self -and ($$u -ieq $$self)){ Write-Output ('skip uninstaller: it is this installer, '+$$u) } elseif($$u){ Start-Process -FilePath $$u -ArgumentList '/S' -Wait -ErrorAction SilentlyContinue }; Remove-Item $$_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } } }$\r$\n"
+  FileWrite $9 "$$old=$$env:APPDATA+'\Sentrix'; $$new=$$env:APPDATA+'\IDENT'$\r$\n"
+  FileWrite $9 "if(Test-Path $$old){ New-Item -ItemType Directory -Force $$new | Out-Null; robocopy $$old $$new /E /XO /NFL /NDL /NJH /NJS | Out-Null; if($$LASTEXITCODE -lt 8){ Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue } }$\r$\n"
+  FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  FileClose $9
   nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1"'
   Pop $0
   Delete "$TEMP\ident-migrate.ps1"
