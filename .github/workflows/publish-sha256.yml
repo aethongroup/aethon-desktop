@@ -1,0 +1,30 @@
+name: Publish checksum for a release asset
+# Writes <asset>.sha256 from the asset that is actually published, not from a local file.
+# The hash ships next to the file it describes: one file per artifact, named after it, containing
+# only that file's hash and its bare filename. Run this after a release asset exists; it downloads
+# the asset back from its release URL, hashes what came down, uploads the checksum, and then checks
+# the published checksum against a fresh download.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'owner/repo that owns the release'
+        default: 'aethongroup/aethon-desktop'
+        required: true
+      tag:
+        description: 'release tag, for example sentrix-android-v2.2.10'
+        required: true
+      asset:
+        description: 'exact asset filename as published, for example Sentrix-Android-2.2.10.apk'
+        required: true
+permissions:
+  contents: write
+jobs:
+  checksum:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write and verify the published checksum
+        run: bash tools/release/sha256-from-release.sh "${{ inputs.repo }}" "${{ inputs.tag }}" "${{ inputs.asset }}"
