@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   var root = document.documentElement;
-  var ar = function () { return root.lang === 'ar'; };
+  /* ar-EG and ar-SA are Arabic too: testing for the legacy code 'ar' left the account block and
+     the download labels in English for every Arabic interface that ships today. */
+  var ar = function () { return /^ar/i.test(String(root.lang || '')); };
   var $ = function (s) { return document.querySelector(s); };
   var tx = { listen: ['Listen', 'اسمع'], stop: ['Stop', 'وقّف'], quote: ['Quote', 'اقتبس'], keys: [
     'Shortcuts: Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, / focus message, Esc stop or close, Ctrl/Cmd+, settings',
@@ -178,7 +180,7 @@
   var arch = null;   // null means this browser did not say, not that the Mac is unknown
   function macHref() { return arch === 'x86' ? '/dl/mac-intel' : '/dl/mac'; }
   function label() {
-    var isAr = document.documentElement.lang === 'ar';
+    var isAr = /^ar/i.test(String(document.documentElement.lang || ''));
     var base = isAr ? (OS_AR[os] || '') : (NAMES[os] || '');
     if (os === 'mac' && arch && CHIP[arch]) base += ' · ' + CHIP[arch];
     return base;

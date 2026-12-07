@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v772">
-<meta name="build" content="v772">
+<meta name="lucid-build" content="v773">
+<meta name="build" content="v773">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -46,7 +46,7 @@ html{background:#06060d}</style>
    A title that mixes an Arabic run into an LTR document is reordered by the bidi algorithm - the
    window bar then reads "DATUM من LUCID — Lucid" and looks like the brand came first. One
    language per document, and the Arabic form only when the interface is Arabic. */
-(function(){try{var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;if(l!=='ar')return;
+(function(){try{var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;/* any ar* code, not the legacy 'ar' only: ar-EG and ar-SA are the packs people actually run, and this test left the Arabic interface with an English title */if(!/^ar/i.test(String(l||'')))return;
 document.title='LUCID — Lucid من DATUM';
 /* the description meta is parsed after this script, so it is set once the document is ready */
 document.addEventListener('DOMContentLoaded',function(){var d=document.querySelector('meta[name=description]');
@@ -310,7 +310,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=113"></script>
+<script src="app.js?v=114"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal
@@ -323,11 +323,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   var node=null,pending=false,reg=null,auto=null;
   function lang(){var l='en';try{l=(JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang)||'en'}catch(e){}return l}
   /* a string the packs already carry, so no new source string and no retranslation */
-  function tr(en,ar){var l=lang();if(l==='ar')return ar;if(window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf(en);if(i>-1&&window.LUCID_PACK[i])return window.LUCID_PACK[i]}return en}
+  function isArCode(v){return /^ar/i.test(String(v||''))}
+  function tr(en,ar){var l=lang();if(isArCode(l))return ar;if(window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf(en);if(i>-1&&window.LUCID_PACK[i])return window.LUCID_PACK[i]}return en}
   function word(){var l=lang();
     /* desktop: the button downloads an installer, so it says Update rather than Refresh */
     if(window.aethonDesktop&&window.aethonDesktop.update){var gi=window.LUCID_SRC?window.LUCID_SRC.indexOf('Close'):-1;var xx=(l==='ar')?'إغلاق':((gi>-1&&window.LUCID_PACK&&window.LUCID_PACK[gi])||'Close');return {go:tr('Update','تحديث'),x:xx,name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
-    if(l==='ar')return {go:'تحديث',x:'إغلاق',name:'نسخة جديدة',again:'إعادة المحاولة',fail:'تعذّر تثبيت التحديث.'};
+    if(isArCode(l))return {go:'تحديث',x:'إغلاق',name:'نسخة جديدة',again:'إعادة المحاولة',fail:'تعذّر تثبيت التحديث.'};
     if(l!=='en'&&window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf('Refresh');if(i>-1&&window.LUCID_PACK[i])return {go:window.LUCID_PACK[i],x:(window.LUCID_SRC.indexOf('Close')>-1&&window.LUCID_PACK[window.LUCID_SRC.indexOf('Close')])||'Close',name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
     return {go:tr('Update','تحديث'),x:tr('Close','إغلاق'),name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}
   function snap(){return JSON.parse(JSON.stringify(state))}

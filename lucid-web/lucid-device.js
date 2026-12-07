@@ -25,7 +25,7 @@
       webOff: 'متمنوع. غيّره من أيقونة القفل جنب العنوان في المتصفح وبعدين دوس تحديث.', refresh: 'تحديث', saved: 'اتحفظ في ', saveFail: 'معرفتش أحفظ الملف',
       deskOff: 'النظام مانعه. افتح الإعدادات واسمح لـ LUCID وبعدين دوس تحديث.', linuxHint: 'النظام بيسأل عن الميكروفون لما المكالمة تبدأ.' }
   };
-  function L() { return T[root.lang === 'ar' ? 'ar' : 'en']; }
+  function L() { return /^ar/i.test(String(root.lang || '')) ? T.ar : T.en; }
   function TT(x) { try { return typeof trText === 'function' ? trText(x) : x; } catch (e) { return x; } }
   function say(m) { try { if (typeof window.toast === 'function') return window.toast(m); } catch (e) {} }
 
