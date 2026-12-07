@@ -273,12 +273,12 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 if (!pageCommitted) {
-                    Log.i(TAG, "page shown without a commit signal, after 8 s");
+                    Log.i(TAG, "page shown without a commit signal, after 2.5 s");
                     pageCommitted = true;
                     revealPage();
                 }
             }
-        }, 8000);
+        }, 2500);
 
         // The release check is a network call; it waits until the store is on
         // screen instead of competing with the first paint.

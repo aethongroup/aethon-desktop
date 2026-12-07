@@ -231,6 +231,20 @@ if pages:
 else:
     print('NOTE: no frame caught page content; the strip ends before the page drew')
 
+# 5. Both halves of the opening screen, from PRISM's chrome check: the mark
+# must be gone within 2.5 s, and what is left must be the app. A splash that
+# hides on time over a black window passes "gone by 1.15 s" and fails the
+# person looking at it, so "the splash is gone" is never on its own a pass.
+CEILING_MS = float(os.environ.get('FRAME_CEILING_MS', '2500'))
+if marks and ts:
+    first, last = ts.get(marks[0][0]), ts.get(marks[-1][0])
+    if last is not None and first is not None and (last - first) > CEILING_MS:
+        bad.append('FAIL: the mark is still up at +%dms, past the %.0f ms ceiling; a page that '
+                   'never paints must not hold the mark' % (last, CEILING_MS))
+if marks and rows and rows[-1][2] == 'fill':
+    bad.append('FAIL: the last frame is a uniform fill with no app on it: the splash is gone and '
+               'the app is not up')
+
 if marks and len(sys.argv) > 2:
     subprocess.run(['cp', marks[0][1], sys.argv[2]])
     print('first launch frame: %s -> %s' % (os.path.basename(marks[0][1]), sys.argv[2]))
