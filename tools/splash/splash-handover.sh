@@ -39,25 +39,16 @@ sleep 2
 echo "== device"; adb shell getprop ro.build.version.release; adb shell wm size
 command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
 
-analyse() { # analyse <name> <mp4>
-  local name="$1" mp4="$2"
+analyse() { # analyse <name> <mp4> <width>x<height>
+  local name="$1" mp4="$2" size="${3:-540x1200}"
   local dir="$OUT/$name-frames"
   rm -rf "$dir"; mkdir -p "$dir"
-  ffmpeg -hide_banner -loglevel error -i "$mp4" -vsync 0 "$dir/f%05d.png" || true
+  # Decode straight to raw grayscale: the container's timestamps repeat, and
+  # the image2 muxer refuses frames with a duplicate dts, which is how the
+  # first two runs ended up with zero frames read.
+  ffmpeg -hide_banner -loglevel error -i "$mp4" -f rawvideo -pix_fmt gray "$dir/raw.gray" || true
   ffprobe -v error -select_streams v -show_entries frame=best_effort_timestamp_time -of csv=p=0 "$mp4" > "$dir/times.txt" 2>/dev/null || true
-  local n
-  n=$(ls "$dir"/f*.png 2>/dev/null | wc -l)
-  echo "  frames: $n"
-  if [ "$n" -eq 0 ]; then echo "  FAIL: no frames read from $mp4"; return 1; fi
-  magick "$dir"/f*.png -format "%f %[fx:standard_deviation] %[fx:mean]\n" info: > "$dir/stats.txt" 2>/dev/null || true
-  python3 "$(dirname "$0")/frame-timeline.py" "$dir" "$name" "$OUT" || return 1
-  local marks k=1 idx f
-  marks=$(grep -oE '(launch begins at frame|first non-starting-window frame:|first content frame:) [0-9]+' "$OUT/$name-summary.txt" | grep -oE '[0-9]+$' | tr '\n' ' ')
-  for idx in $marks; do
-    f=$(printf "%s/f%05d.png" "$dir" "$((idx+1))")
-    if [ -f "$f" ]; then cp "$f" "$OUT/$name-frame$k-$idx.png"; k=$((k+1)); fi
-  done
-  ls -l "$OUT"/"$name"-frame*.png 2>/dev/null | head -5 || true
+  python3 "$(dirname "$0")/frame-timeline.py" "$dir" "$name" "$OUT" "$size" || return 1
 }
 
 mapfile -t SPECS < <(printf '%s\n' "$APPS")
@@ -96,7 +87,7 @@ for spec in "${SPECS[@]}"; do
   wait "$REC" || true
   adb pull "/sdcard/$name.mp4" "$OUT/$name.mp4" > /dev/null 2>&1 || echo "pull failed"
   ls -l "$OUT/$name.mp4" || true
-  analyse "$name" "$OUT/$name.mp4"
+  analyse "$name" "$OUT/$name.mp4" "${CAPTURE_SIZE:-540x1200}"
 
   adb shell screencap -p "/sdcard/$name-settled.png" || true
   adb pull "/sdcard/$name-settled.png" "$OUT/$name-settled.png" >/dev/null 2>&1 || true
