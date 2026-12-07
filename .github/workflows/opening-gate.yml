@@ -66,6 +66,11 @@ jobs:
       ACT: ${{ inputs.activity }}
       FRACTION: ${{ inputs.fraction }}
       FRAME_FILL: ${{ inputs.fill }}
+      # A smaller screen makes the on-device screencap faster; the launch
+      # surface is up for a few hundred ms and 1080x2220 costs about a second
+      # a frame. The app is unchanged - the phone's screen is smaller.
+      CAPTURE_SIZE: '540x960'
+      CAPTURE_DENSITY: '240' 
     steps:
       - uses: actions/checkout@v4
       - name: Take the built APK from that run
