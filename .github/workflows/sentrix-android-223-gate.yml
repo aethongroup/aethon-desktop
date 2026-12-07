@@ -26,6 +26,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Python helpers for the checks
+        run: |
+          pip install --break-system-packages --quiet websocket-client pillow numpy 2>/dev/null || pip install --quiet websocket-client pillow numpy
+          python3 -c "import PIL, numpy, websocket; print('helpers import ok')"
       - name: Install, launch and shoot 2.2.2 then 2.2.3 on a notched phone
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -70,21 +74,30 @@ jobs:
             python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" | tee ev/after-landscape-metrics.txt || true
             adb shell settings put system user_rotation 0
             sleep 4
-            echo '--- the opening sequence, frame by frame (clean launch, hint already dismissed)'
-            adb shell am force-stop app.sentrix; sleep 2
+            echo '--- the opening sequence, recorded (clean launch, hint already dismissed)'
+            adb shell am force-stop app.sentrix; adb shell input keyevent 3; sleep 3
+            adb shell rm -f /sdcard/launch.mp4
+            ( adb shell screenrecord --time-limit 8 --bit-rate 8000000 /sdcard/launch.mp4 >/dev/null 2>&1 & )
+            sleep 2
             adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
-            for i in $(seq -w 1 18); do adb exec-out screencap -p > ev/launch-$i.png; done
-            sleep 6
-            adb exec-out screencap -p > ev/launch-19-settled.png
+            sleep 9
+            adb pull /sdcard/launch.mp4 ev/launch.mp4
+            ls -l ev/launch.mp4
             adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt || true
       - name: The app must not draw under the status bar or the gesture bar
         run: |
-          pip install pillow numpy --quiet
-          python3 tools/release/android_safearea.py | tee ev/safearea.txt
+          python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
+          cat ev/safearea.txt
+      - name: Cut the launch recording into frames
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          command -v ffmpeg >/dev/null || { echo 'FAIL: no ffmpeg, so the launch recording cannot be read'; exit 1; }
+          ffmpeg -hide_banner -loglevel error -ss 1.2 -i ev/launch.mp4 -vf fps=10 ev/rec-%03d.png
+          ls ev/rec-*.png | wc -l
       - name: The opening sequence must be one screen, then the app
         run: |
-          pip install pillow numpy --quiet
-          python3 tools/release/launch_phases.py 'ev/launch-*.png' | tee ev/launch-phases.txt
+          python3 tools/release/launch_phases.py 'ev/rec-*.png' > ev/launch-phases.txt 2>&1 || { cat ev/launch-phases.txt; exit 1; }
+          cat ev/launch-phases.txt
       - name: Save evidence
         if: always()
         run: |
