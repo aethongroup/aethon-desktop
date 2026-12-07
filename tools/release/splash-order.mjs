@@ -77,18 +77,23 @@ await page.evaluateOnNewDocument(() => {
     };
   };
   const tick = () => {
-    const coverEl = [document.getElementById('prismOpenBoot'), document.getElementById('prismOpen')]
-      .find((el) => { const st = layerState(el); return st && st.full && st.opaque; }) || null;
+    // Every layer that is actually covering the viewport, not one guessed id: the static boot layer
+    // (#prismBoot, the mark of record) and the animated stage (#prismOpen) can both be up, and a probe
+    // that looks at only one of them reports "no mark" while the other is carrying it.
+    const layers = ['prismBoot', 'prismOpenBoot', 'prismOpen']
+      .map((id) => document.getElementById(id))
+      .filter((el) => { const st = layerState(el); return st && st.full && st.opaque; });
+    const coverEl = layers[0] || null;
     const covering = layerState(coverEl);
     // Promoted descendants inside the cover are the SENTRIX failure: the compositor can paint the fill
     // without the mark while the main thread is busy. Count them, and count the mark separately so
     // "nothing is promoted" cannot be confused with "the mark is gone".
     let promoted = 0, marks = 0, staticMarks = 0;
-    if (coverEl) {
-      promoted = window.__promotionCount ? window.__promotionCount(coverEl) : 0;
+    if (layers.length) {
+      promoted = window.__promotionCount ? window.__promotionCount(layers[0]) : 0;
       // The question is not "is anything promoted" but "is there a mark that is NOT promoted". A mark
       // that is animated is a decoration; a cover whose only mark is animated can go blank under load.
-      const stack = [coverEl, ...coverEl.querySelectorAll('*')];
+      const stack = layers.flatMap((l) => [l, ...l.querySelectorAll('*')]);
       for (const el of stack) {
         const cs = getComputedStyle(el);
         const bi = cs.backgroundImage || '';
