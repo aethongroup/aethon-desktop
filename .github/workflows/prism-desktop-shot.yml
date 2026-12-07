@@ -1,0 +1,59 @@
+name: PRISM desktop shell, photographed
+
+# Two faults that only exist in pixels: where the three dots physically land when the page is laid out
+# right-to-left, and what happens to their shape when the window is wide. Neither can be checked by reading
+# markup, so this launches the real shell, switches it to Arabic, and captures what it draws.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The libraries Electron needs on a bare runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 libgbm1 fonts-noto-core fonts-noto-arabic || \
+            sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2 libgbm1 fonts-noto-core
+
+      - name: Install the shell's own dependencies
+        working-directory: prism/desk-src
+        run: npm ci --no-audit --no-fund
+
+      - name: Photograph the shell in Arabic and in English, at desktop and phone width
+        working-directory: prism/desk-src
+        run: |
+          set -e
+          shot () { # lang widthxheight outfile
+            echo "=== $1 at $2 -> $3"
+            PRISM_SHOT_LANG="$1" PRISM_SHOT_SIZE="$2" PRISM_SHOT_FILE="$PWD/$3" PRISM_PROBE_FILE="$PWD/${3%.png}.txt" \
+              timeout 120 xvfb-run -a --server-args="-screen 0 1600x1000x24" npx electron . --no-sandbox --disable-gpu 2>&1 | tail -20 || true
+            echo "--- probe lines"
+            cat "${3%.png}.txt" 2>/dev/null || echo "no probe lines"
+          }
+          shot ar 1280x800 shot-ar-1280.png
+          shot en 1280x800 shot-en-1280.png
+          shot ar 390x844 shot-ar-390.png
+          ls -l shot-*.png shot-*.txt
+
+      - name: Say what the numbers are, and refuse to pass without them
+        working-directory: prism/desk-src
+        run: python3 ../../tools/release/shot-verdict.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-desktop-shots
+          path: |
+            prism/desk-src/shot-*.png
+            prism/desk-src/shot-*.txt
