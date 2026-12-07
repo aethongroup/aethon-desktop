@@ -1,8 +1,32 @@
 #!/usr/bin/env bash
-# Runs inside the emulator gate: install the built APK, open it, and prove it
-# laid the shell out at the desktop width rather than the phone width.
+# Runs inside the emulator gate: install the built APK, open it, and prove it came
+# up upright at a phone width, in the shell's own phone layout, with the version
+# line, the update channel and the four bridges all working on the device.
 set -euo pipefail
 mkdir -p ev
+
+# The app logs one layout line per page load and per window-size change:
+#   layout=w=411 sw=411 h=914 sh=1820 ua=mobile (page finished)
+# w is the CSS width the page took, sw the width its content wants, h and sh its
+# height. The gate asserts those numbers, never a layout mode name.
+layout_line() {
+  adb logcat -d -s ORION:I 2>/dev/null \
+    | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' | tail -1 || true
+}
+lf() {  # lf "<layout line>" w -> that field's value, empty when the line has none
+  printf '%s' "$1" | grep -o "$2=[0-9a-z]*" | cut -d= -f2 || true
+}
+wait_layout() {  # the first layout line after a (re)start, or nothing
+  local L=""
+  local i
+  for i in $(seq 1 25); do
+    L=$(layout_line)
+    if [ -n "$L" ]; then break; fi
+    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    sleep 3
+  done
+  printf '%s' "$L"
+}
 # Before any emulator time: prove the version check fails when it should.
 # ORION 0.4.9 published with a version line that said the update check failed
 # and this gate passed it, so the check is tested with that exact line planted.
@@ -11,6 +35,12 @@ bash "$(dirname "$0")/version-check-test.sh"
 APK=$(ls ORION-Android-*.apk | head -1)
 echo "installing $APK"
 adb install -r "$APK"
+# The app asks for POST_NOTIFICATIONS on launch and the system dialog lands over
+# the shell: on run 47889096318 it was still the window in front 45 s later, so the
+# accessibility dump never saw the version line and the gate failed a build whose
+# layout was already proven. Grant it before the app opens instead of tapping it.
+adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
 adb shell am start -W -n com.aethon.orion/.MainActivity | tail -5
 sleep 25
@@ -26,24 +56,33 @@ echo "--- app log"
 adb logcat -d -s ORION:I | tail -40
 
 # The probe is a JS round trip on a page that may still be loading, and on a cold emulator it has
-# come back 0. Read it until it answers rather than failing on one slow sample.
-W=""
-for i in $(seq 1 15); do
-  W=$(adb logcat -d -s ORION:I | grep -o 'viewport=[0-9]*' | tail -1 | cut -d= -f2)
-  if [ -n "$W" ] && [ "$W" -ge 1 ] 2>/dev/null; then break; fi
-  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-  sleep 3
-done
-echo "web view innerWidth: $W"
-# The shell switches to its phone layout at 640 CSS px and below. Anything
-# above that is the real desktop shell: same launcher, same taskbar, same
-# windows, at native resolution.
-if [ -n "$W" ] && [ "$W" -ge 641 ]; then
-  echo "PASS: the shell is in its desktop layout at $W CSS px wide, unscaled"
-else
-  echo "FAIL: the shell fell into its phone layout (innerWidth $W)"
+# come back empty. Read it until it answers rather than failing on one slow sample.
+L=$(wait_layout)
+echo "layout: ${L:-not measured}"
+[ -n "$L" ] || { echo "FAIL: the app never reported its layout"; exit 1; }
+W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
+echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
+# He asked for the phone app upright and phone-shaped on 2026-12-07: the shell
+# takes its phone branch at 640 CSS px and below, and above that it is the desktop
+# shell in a narrow window, which is what he does not want. Content wider than the
+# viewport is a sideways scroll on the phone, which is also a failure.
+if [ -z "$W" ] || [ "$W" -lt 300 ] || [ "$W" -gt 640 ]; then
+  echo "FAIL: the page is not at a phone width (innerWidth ${W:-none})"
   exit 1
 fi
+if [ "$H" -le "$W" ]; then
+  echo "FAIL: the page is wider than it is tall (${W}x${H}); the app is not upright"
+  exit 1
+fi
+if [ "$SW" -gt $((W + 1)) ]; then
+  echo "FAIL: the page scrolls sideways: content is $SW px wide in a $W px viewport"
+  exit 1
+fi
+if [ "$UA" != "mobile" ]; then
+  echo "FAIL: the page was not given a phone user agent (it reports ${UA:-none})"
+  exit 1
+fi
+echo "PASS: upright phone layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
 
 if adb shell dumpsys window | grep -q 'com.aethon.orion/com.aethon.orion.MainActivity'; then
   echo "PASS: the ORION activity is the one in front"
@@ -338,3 +377,67 @@ esac
 adb shell screencap -p /sdcard/orion-browser.png || true
 adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
 echo "PASS: window.open left the shell: $RESUMED"
+
+# --- portrait at the two phone sizes he named, and upright when the phone turns ---
+# Native 1080x1920 at 420 dpi is 411 CSS px wide, which is already a phone; these
+# two are the sizes he named, set as logical pixels at density 160 so that one
+# device pixel is one CSS pixel and the width the page reports is the width asked
+# for. The page has to render at that width with nothing spilling sideways.
+echo "--- portrait phone layout at 390x844 and 360x800"
+for SIZE in 390x844 360x800; do
+  PW=${SIZE%x*}; PH=${SIZE#*x}
+  adb shell wm size "$SIZE" >/dev/null 2>&1
+  adb shell wm density 160 >/dev/null 2>&1
+  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+  L=$(wait_layout)
+  echo "  $SIZE: ${L:-no layout line}"
+  if [ -z "$L" ]; then echo "FAIL: the app reported no layout at $SIZE"; exit 1; fi
+  W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h)
+  adb shell screencap -p "/sdcard/orion-$SIZE.png" >/dev/null 2>&1 || true
+  adb pull "/sdcard/orion-$SIZE.png" "ev/orion-portrait-$SIZE.png" >/dev/null 2>&1 || true
+  D=$((W - PW))
+  if [ "$D" -lt 0 ]; then D=$((-D)); fi
+  if [ "$D" -gt 1 ]; then echo "FAIL: $SIZE renders at $W CSS px wide, not $PW"; exit 1; fi
+  if [ "$H" -le "$W" ]; then echo "FAIL: $SIZE is not portrait (${W}x${H})"; exit 1; fi
+  if [ "$SW" -gt $((W + 1)) ]; then
+    echo "FAIL: $SIZE scrolls sideways: content is $SW px wide in a $W px viewport"
+    exit 1
+  fi
+  echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
+done
+
+echo "--- the app stays upright when the phone is turned"
+adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
+sleep 4
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+L=$(wait_layout)
+echo "  turned to landscape: ${L:-no layout line}"
+if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone turned"; exit 1; fi
+W=$(lf "$L" w); H=$(lf "$L" h)
+if [ "$H" -le "$W" ]; then
+  echo "FAIL: turning the phone turned the app (${W}x${H}); it is not portrait-locked"
+  exit 1
+fi
+adb shell screencap -p /sdcard/orion-turned.png >/dev/null 2>&1 || true
+adb pull /sdcard/orion-turned.png ev/orion-turned-landscape.png >/dev/null 2>&1 || true
+echo "PASS: the phone was turned to landscape and the app stayed upright at ${W}x${H}"
+adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+adb shell wm size reset >/dev/null 2>&1 || true
+adb shell wm density reset >/dev/null 2>&1 || true
+
+# --- the app updates itself, proven before this build publishes -----------------
+# His requirement, 2026-12-07: every update lands inside the app and he never
+# downloads a file again. The published pair proves the channel before this build
+# publishes - install the older release, let it find the newer one on the real
+# version list, take the update from the app's own prompt, and read the installed
+# version back from the package. The proof for updating *to* this build runs after
+# it publishes, in the updater job, on the same script.
+if [ -n "${PRE_PUBLISH_UPDATE_FROM:-}" ]; then
+  echo "--- the update channel, proven on the published pair"
+  bash "$(dirname "$0")/updater-proof.sh" "$PRE_PUBLISH_UPDATE_FROM" "${PRE_PUBLISH_UPDATE_TO:?}"
+fi

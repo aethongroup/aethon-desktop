@@ -44,9 +44,11 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 /**
- * ORION for Android: the ORION shell, bundled, laid out at desktop width and
- * scaled to the screen. Everything the shell needs is inside the APK, so it
- * opens with no network; the app checks for its own updates on start.
+ * ORION for Android: the ORION shell, bundled, upright and phone-shaped. The
+ * web view reports a phone width in portrait, so the shell renders its own phone
+ * layout instead of the desktop shell shrunk into a narrow window (his ask on
+ * 2026-12-07). Everything the shell needs is inside the APK, so it opens with no
+ * network; the app checks for its own updates on start.
  */
 public class MainActivity extends Activity {
 
@@ -55,11 +57,13 @@ public class MainActivity extends Activity {
     /** The view the platform insets are padded onto: the root, so the WebView shrinks inside it. */
     private View padTarget;
 
-    // A desktop browser identity, so anything in the shell that sniffs the user
-    // agent sees a computer, not a phone.
-    static final String DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-          + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    // A phone browser identity, so anything in the shell that sniffs the user
+    // agent gets a phone and serves the page's own mobile layout. It has to say
+    // Mobile: the shell picks its branch from the width it is given, and a phone
+    // UA keeps the page from being served a desktop document inside a phone frame.
+    static final String PHONE_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
+          + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
     private WebView web;
 
@@ -113,7 +117,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
+        s.setLoadWithOverviewMode(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -121,7 +125,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(DESKTOP_UA + " ORION-Android/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(PHONE_UA + " ORION-Android/" + BuildConfig.VERSION_NAME);
         /* With this on, window.open and target=_blank come to onCreateWindow below instead of being
            dropped; that hands them to the system browser. */
         s.setSupportMultipleWindows(true);
@@ -297,14 +301,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                // Proof for the build gate that the shell is laying out at the
-                // desktop width rather than the phone width.
-                view.evaluateJavascript("window.innerWidth", new ValueCallback<String>() {
-                    @Override
-                    public void onReceiveValue(String value) {
-                        Log.i(TAG, "viewport=" + value);
-                    }
-                });
+                logLayout("page finished");
             }
         });
 
@@ -353,6 +350,7 @@ public class MainActivity extends Activity {
         ver.setPadding(18, 8, 18, 8);
         ver.setBackgroundColor(Color.parseColor("#99000000"));
         ver.setContentDescription("orion-version-line");
+        Log.i(TAG, "version-line=" + ver.getText());
         ver.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -658,6 +656,50 @@ public class MainActivity extends Activity {
             }, 1500);
         } catch (Throwable t) {
             Log.i(TAG, "lifecycle bring back failed: " + t);
+        }
+    }
+
+    /* What the page actually laid out at: the width it took, the width its
+       content wants (scrollWidth, so a page wider than the viewport shows up as a
+       horizontal scroll on the phone), and whether it is taller than wide. The
+       build gate asserts these numbers instead of trusting the layout mode. */
+    private void logLayout(final String why) {
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript(
+                "(function(){try{var d=document.documentElement;"
+              + "return 'w='+window.innerWidth+' sw='+d.scrollWidth"
+              + "+' h='+window.innerHeight+' sh='+d.scrollHeight"
+              + "+' ua='+(navigator.userAgent.indexOf('Mobile')>=0?'mobile':'desktop')"
+              + "}catch(e){return 'err '+e}})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        String v = value == null ? "" : value.replace("\"", "");
+                        Log.i(TAG, "layout=" + v + " (" + why + ")");
+                        java.util.regex.Matcher m =
+                                java.util.regex.Pattern.compile("w=([0-9]+)").matcher(v);
+                        if (m.find()) {
+                            Log.i(TAG, "viewport=" + m.group(1));
+                        }
+                    }
+                });
+    }
+
+    /* A window size change (the gate sets the phone's logical size) keeps this
+       activity alive because it handles the change itself, so the page is asked
+       again rather than waiting for a reload that never comes. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (web != null) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    logLayout("configuration changed");
+                }
+            }, 1200);
         }
     }
 

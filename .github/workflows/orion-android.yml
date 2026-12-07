@@ -1,6 +1,7 @@
 name: ORION Android build, gate and publish
-# ORION for Android: the ORION shell bundled in the APK, laid out at desktop
-# width, with the app updating itself in place.
+# ORION for Android: the ORION shell bundled in the APK, upright and phone-shaped
+# (portrait-locked, phone-width viewport, the shell's own phone layout), with the
+# app updating itself in place.
 #
 # Signing: the APK is signed from the dedicated ORION release key secrets
 # (ORION_KEYSTORE_BASE64, ORION_KEYSTORE_PASSWORD, ORION_KEY_ALIAS,
@@ -72,7 +73,7 @@ jobs:
           rm -rf "$WWW" && mkdir -p "$WWW"
           python3 orion-android-src/gate/fetch-web.py "$SITE" "$WWW"
           test -f "$WWW/index.html" || { echo "FAIL: the site served no index.html"; exit 1; }
-          python3 orion-android-src/gate/desktop-viewport.py "$WWW/index.html"
+          python3 orion-android-src/gate/viewport.py "$WWW/index.html"
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
           echo "index.html is $(stat -c%s "$WWW/index.html") bytes"
           # The picker promises every language the site offers. Inside the APK the
@@ -186,8 +187,35 @@ jobs:
           python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
           python3 -c "import websocket; print('websocket-client', websocket.__version__)"
 
-      - name: Install, open and prove the desktop layout on an emulator
-        timeout-minutes: 35
+      - name: The published pair the in-app update is proven on
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # His rule, 2026-12-07: every update lands inside the app, and nothing
+          # publishes before that path is proven on a device. The pair below is the
+          # last two published ORION Android releases: the emulator installs the
+          # older one, the version list already offers the newer one, and the app
+          # has to update itself from its own prompt. If the list is serving a
+          # different build the pair is stale, and the proof would be measuring the
+          # wrong thing, so this fails instead of skipping.
+          FROM=orion-android-v0.4.7
+          TO=0.4.12
+          LIVE=$(curl -s "https://aethon-dl.aethongroup.workers.dev/dl/versions?refresh=1" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);print(((d.get('products') or {}).get('orion') or {}).get('android',{}).get('version',''))")
+          echo "the version list offers ORION android $LIVE"
+          test "$LIVE" = "$TO" || {
+            echo "FAIL: the update proof pair is stale: the list offers $LIVE, the pair's newer build is $TO"
+            exit 1
+          }
+          mkdir -p /tmp/old
+          gh release download "$FROM" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
+          ls -l /tmp/old
+          echo "PRE_PUBLISH_UPDATE_FROM=$FROM" >> "$GITHUB_ENV"
+          echo "PRE_PUBLISH_UPDATE_TO=$TO" >> "$GITHUB_ENV"
+
+      - name: Install, open and prove the portrait phone layout on an emulator
+        timeout-minutes: 45
         uses: ./.github/actions/android-emu
         with:
           script: bash orion-android-src/gate/run.sh
