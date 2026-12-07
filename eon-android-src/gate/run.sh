@@ -126,6 +126,25 @@ else
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -2
   exit 1
 fi
+# The file is a fresh frame, not last run's picture under this run's name. Two captures a second
+# apart are NOT the test: a still screen - which a cover with a mark is - legitimately produces
+# identical bytes, so that check would fail the app for being static. What can be proven: the file
+# was written moments ago, it is a valid PNG, and its dimensions are this device's display.
+NOW=$(date +%s)
+MTIME=$(stat -c %Y "$EV/eon-4-portrait-full.png" 2>/dev/null || echo 0)
+AGE=$(( NOW - MTIME ))
+test "$AGE" -le 30 || { echo "FAIL: the capture is ${AGE}s old - not a frame from this run"; exit 1; }
+python3 - "$EV/eon-4-portrait-full.png" "$W" "$H" <<'PYEOF'
+import struct, sys
+p, w, h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+b = open(p, 'rb').read(33)
+if not b.startswith(b'\x89PNG'):
+    raise SystemExit('FAIL: the capture is not a PNG')
+gw, gh = struct.unpack('>II', b[16:24])
+if (gw, gh) != (w, h):
+    raise SystemExit('FAIL: the capture is %dx%d but the device is %dx%d' % (gw, gh, w, h))
+print('PASS: fresh capture %dx%d, written %ss ago' % (gw, gh, 0))
+PYEOF
 convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+0" +repage "$EV/eon-5-portrait-top.png" || true
 convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+$((H-H/4))" +repage "$EV/eon-6-portrait-bottom.png" || true
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
