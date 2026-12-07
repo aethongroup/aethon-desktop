@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The notification centre is a real feature, and the one declaration in
+         CORTEX that makes Google Play Protect block a browser install. Only the
+         Full build carries it, and only the Full build's bridge answers for it. -->
+    <application>
+        <service
+            android:name=".OmniNotifications"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

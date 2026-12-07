@@ -21,6 +21,11 @@ on:
         required: true
         default: 'https://omniverse-6av.pages.dev'
         type: string
+      edition:
+        description: 'plain (no notification listener, installs from a browser) or full (notification centre, own package id)'
+        required: true
+        default: 'plain'
+        type: string
 
 permissions:
   contents: read
@@ -33,6 +38,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       VCODE: ${{ inputs.version_code }}
       SITE: ${{ inputs.site }}
+      EDITION: ${{ inputs.edition }}
     steps:
       - uses: actions/checkout@v4
 
@@ -106,41 +112,62 @@ jobs:
           export KEYSTORE_FILE="$PWD/cortex-android-src/release.jks"
           cd cortex-android-src
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" "$GITHUB_WORKSPACE/CORTEX-Android-$VERSION-release.apk"
-          ls -l "$GITHUB_WORKSPACE"/CORTEX-Android-*.apk
+          CAP=$(echo "$EDITION" | sed 's/^./\U&/')
+          ./gradlew --no-daemon ":app:assemble${CAP}Release"
+          APK=$(ls app/build/outputs/apk/"$EDITION"/release/*.apk | head -1)
+          test -f "$APK" || { echo "FAIL: no APK for edition $EDITION"; exit 1; }
+          if [ "$EDITION" = "full" ]; then
+            OUT="$GITHUB_WORKSPACE/CORTEX-Full-Android-$VERSION-release.apk"
+          else
+            OUT="$GITHUB_WORKSPACE/CORTEX-Android-$VERSION-release.apk"
+          fi
+          cp "$APK" "$OUT"
+          ls -l "$OUT"
           rm -f release.jks
 
       - name: Read the APK back
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-Android-*.apk | head -1)
+          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           head -3 /tmp/badging.txt
-          grep -q "package: name='com.aethon.omniverse'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
+          # The plain build is the app everyone already has, under its own id, so
+          # it installs as an update. The full build is a second app on purpose.
+          if [ "$EDITION" = "full" ]; then
+            PKG="com.aethon.omniverse.full"; LABEL="CORTEX Full"
+          else
+            PKG="com.aethon.omniverse"; LABEL="CORTEX"
+          fi
+          grep -q "package: name='$PKG'" /tmp/badging.txt || { echo "FAIL: expected package $PKG"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
-          grep -q "application-label:'CORTEX'" /tmp/badging.txt || { echo "FAIL: the label is not CORTEX"; exit 1; }
+          grep -q "application-label:'$LABEL'" /tmp/badging.txt || { echo "FAIL: the label is not $LABEL"; exit 1; }
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
-          grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the key the installed CORTEX uses"; exit 1; }
-          # Every permission the old APK declares must still be here.
-          for p in INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO \
-                   MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE \
-                   REQUEST_DELETE_PACKAGES BIND_NOTIFICATION_LISTENER_SERVICE; do
+          grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the Sentrix key"; exit 1; }
+          # Every permission the old APK declares must still be here, except the
+          # notification listener, which is the whole point of the plain build.
+          WANT="INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE REQUEST_DELETE_PACKAGES"
+          if [ "$EDITION" = "full" ]; then WANT="$WANT BIND_NOTIFICATION_LISTENER_SERVICE"; fi
+          for p in $WANT; do
             grep -q "android.permission.$p" /tmp/badging.txt || { echo "FAIL: $p was dropped from the manifest"; exit 1; }
           done
-          echo "11 permissions carried forward"
-          unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'com.aethon.omniverse.OmniNotifications' \
-            || { echo "FAIL: the notification listener service is gone"; exit 1; }
+          if [ "$EDITION" = "plain" ]; then
+            if grep -q 'BIND_NOTIFICATION_LISTENER_SERVICE' /tmp/badging.txt; then
+              echo "FAIL: the plain build declares the notification listener; Play Protect blocks browser installs over it"; exit 1
+            fi
+            if unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'OmniNotifications'; then
+              echo "FAIL: the plain build still declares the notification listener service"; exit 1
+            fi
+            echo "plain: no notification listener, so no Play Protect block"
+          else
+            unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'com.aethon.omniverse.OmniNotifications' \
+              || { echo "FAIL: the full build lost the notification listener service"; exit 1; }
+            echo "full: notification listener present"
+          fi
           unzip -l "$APK" | grep -q 'assets/index.html' || { echo "FAIL: the APK carries no web layer"; exit 1; }
           if "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -qi debuggable; then echo "FAIL: debuggable"; exit 1; fi
-          # resources.arsc itself, not aapt2's dump: the dump printed a
-          # resource line and nothing under it, and this check called two
-          # drawables that were in the APK "not in the APK" (run 47732530032,
-          # which had in fact built and signed correctly with FA:3EA50E...4E76).
           python3 almahdy-android-src/gate/splashsize.py cortex-android-src/app/src/main/res
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           sha256sum "$APK" | tee /tmp/apk.sha256
@@ -148,7 +175,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cortex-android-${{ inputs.version }}-release
+          name: cortex-${{ inputs.edition }}-android-${{ inputs.version }}-release
           path: |
-            CORTEX-Android-*.apk
+            CORTEX-*Android-*.apk
           if-no-files-found: warn

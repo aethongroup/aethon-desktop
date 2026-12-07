@@ -13,8 +13,28 @@ android {
         // signing key is the one that APK already uses (the Sentrix key).
         minSdk 23
         targetSdk 34
-        versionCode 51
-        versionName "5.16.3"
+        versionCode 52
+        versionName "5.16.4"
+    }
+
+    // Two editions from one source. plain is what everyone installs from a
+    // browser: no notification listener, so Play Protect does not block it.
+    // full keeps the notification centre and carries its own id and label so
+    // the two can live side by side and update independently.
+    flavorDimensions "edition"
+    productFlavors {
+        plain {
+            dimension "edition"
+        }
+        full {
+            dimension "edition"
+            applicationIdSuffix ".full"
+        }
+    }
+
+    buildFeatures {
+        // The wrapper reads BuildConfig.FLAVOR to decide which bridge to register.
+        buildConfig true
     }
 
     compileOptions {

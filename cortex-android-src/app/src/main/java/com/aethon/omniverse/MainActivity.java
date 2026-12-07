@@ -190,6 +190,16 @@ public class MainActivity extends Activity {
         Native() {
         }
 
+        /**
+         * Whether this build has a notification centre at all. The plain build
+         * answers false, and its bridge has no notification methods, so the page
+         * can say what it is instead of showing a panel that can never fill.
+         */
+        @JavascriptInterface
+        public boolean hasNotificationCentre() {
+            return false;
+        }
+
         @JavascriptInterface
         public boolean isTv() {
             return MainActivity.this.isTvDevice();
@@ -300,7 +310,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean appInfo(String str) {
             try {
-                MainActivity.this.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + str)).addFlags(268435456));
+                // The page names the package it was built for. The Full build has
+                // its own id, so the page's hardcoded name would open the other
+                // app's info screen; the running package always wins.
+                String pkg = (str == null || str.isEmpty() || str.equals("com.aethon.omniverse"))
+                        ? MainActivity.this.getPackageName() : str;
+                MainActivity.this.startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + pkg)).addFlags(268435456));
                 return true;
             } catch (Exception e) {
                 return false;
@@ -563,42 +578,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean hasNotificationAccess() {
-            String string = Settings.Secure.getString(MainActivity.this.getContentResolver(), "enabled_notification_listeners");
-            return string != null && string.contains(MainActivity.this.getPackageName());
-        }
-
-        @JavascriptInterface
-        public boolean requestNotificationAccess() {
-            try {
-                MainActivity.this.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(268435456));
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
-        }
-
-        @JavascriptInterface
-        public String listNotifications() {
-            return OmniNotifications.list(MainActivity.this.getPackageManager(), MainActivity.this.getPackageName());
-        }
-
-        @JavascriptInterface
-        public boolean openNotification(String str) {
-            return OmniNotifications.open(str);
-        }
-
-        @JavascriptInterface
-        public boolean dismissNotification(String str) {
-            return OmniNotifications.dismiss(str);
-        }
-
-        @JavascriptInterface
-        public boolean dismissAllNotifications() {
-            return OmniNotifications.dismissAll();
-        }
-
-        @JavascriptInterface
         public boolean openSettings() {
             try {
                 MainActivity.this.startActivity(new Intent("android.settings.SETTINGS").addFlags(268435456));
@@ -793,7 +772,7 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(0);
         settings.setUserAgentString(settings.getUserAgentString() + " OmniApp/1.0");
         this.web.addJavascriptInterface(new Bridge(), "OmniApp");
-        Native r0 = new Native();
+        Native r0 = "full".equals(BuildConfig.FLAVOR) ? new NativeFull() : new Native();
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
@@ -957,4 +936,58 @@ public class MainActivity extends Activity {
             moveTaskToBack(true);
         }
     }
+    /**
+     * The notification-centre half of the bridge. It lives in its own class so
+     * the plain build can register a bridge that does not answer for it at all:
+     * the page decides what to show from whether these methods exist, and a
+     * method that exists but cannot work is a control that leads nowhere.
+     */
+    class NativeFull extends Native {
+        NativeFull() {
+        }
+
+        @Override
+        @JavascriptInterface
+        public boolean hasNotificationCentre() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean hasNotificationAccess() {
+            String string = Settings.Secure.getString(MainActivity.this.getContentResolver(), "enabled_notification_listeners");
+            return string != null && string.contains(MainActivity.this.getPackageName());
+        }
+
+        @JavascriptInterface
+        public boolean requestNotificationAccess() {
+            try {
+                MainActivity.this.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(268435456));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String listNotifications() {
+            return OmniNotifications.list(MainActivity.this.getPackageManager(), MainActivity.this.getPackageName());
+        }
+
+        @JavascriptInterface
+        public boolean openNotification(String str) {
+            return OmniNotifications.open(str);
+        }
+
+        @JavascriptInterface
+        public boolean dismissNotification(String str) {
+            return OmniNotifications.dismiss(str);
+        }
+
+        @JavascriptInterface
+        public boolean dismissAllNotifications() {
+            return OmniNotifications.dismissAll();
+        }
+
+    }
+
 }
