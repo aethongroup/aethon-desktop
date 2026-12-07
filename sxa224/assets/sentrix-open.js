@@ -62,8 +62,8 @@
       root.id = 'sentrixopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;animation:sentrixOpenOut 1.15s linear forwards;will-change:opacity';
+        'transform:translateZ(0);animation:ae-splash-out .20s linear .70s forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity';
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
       var NS = 'http://www.w3.org/2000/svg';
@@ -99,10 +99,10 @@
       /* The fade and the hide are a CSS animation on the compositor, not a JS timer: if the main
          thread is blocked while the shell loads, the loop cannot run and a timer-driven screen stays
          up. The mark's own motion stays in the loop. 60.9% of 1.15 s is 0.70 s, 78.3% is 0.90 s. */
-      if (!document.getElementById('sentrixopen-css')) {
+      if (!document.getElementById('ae-splash-css')) {
         var st = document.createElement('style');
-        st.id = 'sentrixopen-css';
-        st.textContent = '@keyframes sentrixOpenOut{0%,60.9%{opacity:1}78.3%{opacity:0}100%{opacity:0;visibility:hidden}}';
+        st.id = 'ae-splash-css';
+        st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
         (document.head || document.documentElement).appendChild(st);
       }
       (document.body || document.documentElement).appendChild(root);
