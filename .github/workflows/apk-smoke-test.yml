@@ -1,0 +1,165 @@
+name: APK smoke test (install, launch, full logcat, screen, what it wrote)
+# For an APK that has never run: does it install, does it start, what does it say, and what did it
+# put on the device. Nothing is filtered. The first error-level line after the launch is printed
+# whether or not it looks related - that is usually where a downloader dies.
+#
+# The package id and the launch activity are read from the APK when they are not given, so the only
+# inputs that must be right are the release tag and the asset name.
+on:
+  workflow_dispatch:
+    inputs:
+      release_repo:
+        description: owner/repo holding the release (defaults to this repository)
+        required: false
+        default: ''
+        type: string
+      release_tag:
+        description: Release tag holding the APK
+        required: true
+        type: string
+      release_asset:
+        description: Asset name (empty takes the first .apk)
+        required: false
+        default: ''
+        type: string
+      pkg:
+        description: Package id (empty reads it from the APK)
+        required: false
+        default: ''
+        type: string
+      activity:
+        description: Launch activity, e.g. com.example/.MainActivity (empty reads the launcher activity)
+        required: false
+        default: ''
+        type: string
+      seconds:
+        description: How long to let the app run before the capture
+        required: false
+        default: '40'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the APK from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          REPO="${{ inputs.release_repo }}"; [ -n "$REPO" ] || REPO="${{ github.repository }}"
+          if [ -n "${{ inputs.release_asset }}" ]; then PATTERN="${{ inputs.release_asset }}"; else PATTERN='*.apk'; fi
+          mkdir -p apk
+          gh release download "${{ inputs.release_tag }}" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
+          APK=$(find apk -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: ${{ inputs.release_tag }} carries no APK matching $PATTERN"; exit 1; }
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          echo "--- testing $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+
+      - name: Read its identity out of the APK
+        run: |
+          set -e
+          mkdir -p ev
+          APK=$(ls ./*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          "$BT/aapt" dump badging "$APK" > ev/badging.txt 2>/dev/null || true
+          head -3 ev/badging.txt
+          PKG="${{ inputs.pkg }}"
+          [ -n "$PKG" ] || PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          ACT="${{ inputs.activity }}"
+          [ -n "$ACT" ] || ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          [ -n "$ACT" ] && case "$ACT" in */*) : ;; *) ACT="$PKG/$ACT" ;; esac
+          test -n "$PKG" || { echo "FAIL: no package id in the APK and none given"; exit 1; }
+          test -n "$ACT" || { echo "FAIL: the APK declares no launcher activity and none was given"; exit 1; }
+          echo "--- package $PKG, launch $ACT"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+          echo "ACT=$ACT" >> "$GITHUB_ENV"
+          grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:" ev/badging.txt | head -20 || true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, launch, and read what it did
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -u
+            mkdir -p ev
+            adb shell svc power stayon true >/dev/null 2>&1 || true
+            adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+            adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+            adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+            adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+            echo "--- device: $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            adb shell df -h /data | tail -1
+
+            APK=$(ls ./*.apk | head -1)
+            echo "--- installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+            adb install -r "$APK" > ev/install.txt 2>&1 || adb install "$APK" >> ev/install.txt 2>&1
+            tail -3 ev/install.txt
+            grep -q "Success" ev/install.txt || { echo "FAIL: the APK did not install; see ev/install.txt"; exit 1; }
+
+            adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|firstInstallTime" | head -3
+            adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+            sleep 2
+            adb logcat -c >/dev/null 2>&1 || true
+            START=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
+            echo "--- launch: $START"
+            case "$START" in *"Status: ok"*) : ;; *) echo "FAIL: the app did not start; the launch line is above"; adb logcat -d > ev/logcat.txt 2>/dev/null || true; exit 1;; esac
+
+            PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+            echo "--- pid: ${PID:-none}"
+            sleep "${{ inputs.seconds }}"
+
+            adb logcat -d > ev/logcat.txt 2>/dev/null || true
+            adb logcat -d -b crash > ev/crash.txt 2>/dev/null || true
+            echo "--- logcat lines: $(wc -l < ev/logcat.txt)"
+            echo "--- first error-level line after the launch:"
+            grep -m1 -E "^[0-9]{2}-[0-9]{2} [0-9:.]+ +[0-9]+ +[0-9]+ E " ev/logcat.txt || echo "(none)"
+            echo "--- crash buffer:"
+            grep -m5 -E "FATAL|Exception" ev/crash.txt || echo "(empty)"
+
+            PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+            echo "--- pid after ${{ inputs.seconds }}s: ${PID2:-none (the app is gone)}"
+            if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
+              echo "PASS: the app is the focused window at the capture"
+            else
+              echo "NOTE: the app is not the focused window at the capture:"
+              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2
+            fi
+
+            adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
+            adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /'
+
+            echo "--- what it wrote (its own data dir, if it is debuggable)"
+            adb shell run-as "$PKG" ls -R /data/data/"$PKG" > ev/data-dir.txt 2>&1 || echo "(not readable: not debuggable)" | tee ev/data-dir.txt
+            head -40 ev/data-dir.txt
+            echo "--- what it wrote (shared storage)"
+            { adb shell ls -l /sdcard/Android/data/"$PKG"/files 2>&1; adb shell ls -l /sdcard/Download 2>&1; } | tee ev/shared.txt | head -30
+
+            echo "--- app's own log lines (tag or pid), last 40:"
+            { [ -n "$PID2" ] && adb logcat -d --pid="$PID2" | tail -40; } || echo "(no pid)"
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-smoke-evidence
+          path: ev/
+          if-no-files-found: warn
