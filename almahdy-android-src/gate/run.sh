@@ -61,14 +61,27 @@ adb logcat -c >/dev/null 2>&1 || true
 echo "--- cold start frames"
 rm -rf /tmp/frames && mkdir -p /tmp/frames
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+: > /tmp/frames/ts.txt
+T0=$(date +%s%N)
 for i in $(seq 1 24); do
   adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
+  echo "$i $(( ($(date +%s%N) - T0) / 1000000 ))" >> /tmp/frames/ts.txt
 done
 # The start, frame by frame, so "one screen and then the app" is a strip of
-# pictures rather than a claim: the first ten frames the gate caught, side by
-# side, in the order they were painted.
-montage /tmp/frames/f0[1-9].png /tmp/frames/f10.png -tile 5x2 -geometry +4+4 \
-  -background '#111111' ev/almahdy-15-start-sequence.png 2>/dev/null || true
+# pictures rather than a claim: every frame the gate caught, side by side, in
+# the order they were painted, each labelled with its number and its time.
+rm -rf /tmp/frames/lab && mkdir -p /tmp/frames/lab
+while read -r n ms; do
+  f=$(printf '/tmp/frames/f%02d.png' "$n")
+  [ -s "$f" ] || continue
+  magick "$f" -resize 240x -gravity south -background '#111111' -splice 0x22 \
+    -fill '#ffd479' -pointsize 18 -annotate +0+2 "f$(printf '%02d' "$n")  +${ms}ms" \
+    "/tmp/frames/lab/l$(printf '%02d' "$n").png" 2>/dev/null || true
+done < /tmp/frames/ts.txt
+montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
+  ev/almahdy-15-start-sequence.png 2>/dev/null \
+  || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \
+       ev/almahdy-15-start-sequence.png 2>/dev/null || true
 if ! python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
