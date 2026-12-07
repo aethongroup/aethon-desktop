@@ -163,6 +163,9 @@ jobs:
       - name: Prove the Windows exe names the app version, not Electron's
         if: matrix.target == 'win'
         shell: pwsh
+        # the pack step runs in desk/, so dist/ is desk/dist - a guard that searches the repo
+        # root finds no exe and fails for a reason that has nothing to do with the version
+        working-directory: desk
         run: |
           $ErrorActionPreference = 'Stop'
           # Where the unpacked exe lands depends on the target electron-builder picked, so find it rather than
