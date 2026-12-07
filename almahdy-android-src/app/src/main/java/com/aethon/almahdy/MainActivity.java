@@ -119,12 +119,12 @@ public class MainActivity extends Activity {
         // sheet over the WebView does the same job.
         holdSplashUntilPageDraws();
 
-        // The opening screen's mark is the theme's window background
-        // (@drawable/launch_mark -> SplashMarkDrawable, 0.296 of the short
-        // side, drawn at draw time). It is deliberately not set here: the
-        // system builds the starting window from the theme before this method
-        // runs, so a background set in onCreate is never the window anyone
-        // looks at.
+        // The starting window is the theme's windowBackground, which is a
+        // static layer-list (@drawable/launch_background_static): the system
+        // builds it in its own process, where an app's <drawable class> cannot
+        // be inflated. The SplashMarkDrawable is used here instead, on the
+        // cover this activity holds over the WebView until the page draws, so
+        // the mark's box is 0.296 of the short side on any screen size.
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));

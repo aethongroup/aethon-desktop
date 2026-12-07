@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The starting window on every phone, and the only kind of drawable that can
+     be one.
+
+     The system builds the starting window in its own process with its own
+     class loader, so it cannot inflate a <drawable class="..."> that belongs to
+     this app. On Android 11 that throws InflateException /
+     ClassNotFoundException in system_server, the mark is simply absent, and the
+     app still launches - which is what makes it dangerous. PRISM's API 30 gate
+     photographed exactly that (run 47731923008). A layer-list has nothing to
+     load, so it draws on every version.
+
+     The mark is the brick at its own size for the density bucket (0.296 of the
+     short side, cut at five densities), so the box is the same fraction of the
+     screen without anything being scaled at draw time. The fill is a reference,
+     so values-night decides the night fill. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_mark" />
+    </item>
+</layer-list>

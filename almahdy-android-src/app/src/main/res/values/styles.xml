@@ -2,9 +2,10 @@
     <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
         <!-- The launch surface: the shop's own fill (#f4efe8 light, #12161b in
              the night theme) with its own brick mark centred in a square box of
-             0.296 of the short side. The first painted frame is this drawable,
-             so there is one screen before the app and it is the shop's. -->
-        <item name="android:windowBackground">@drawable/launch_background</item>
+             0.296 of the short side. It is a static layer-list on purpose: the
+             system inflates the starting window in its own process, so a
+             <drawable class> from this app throws there and leaves no mark. -->
+        <item name="android:windowBackground">@drawable/launch_background_static</item>
         <item name="android:colorBackground">@color/splash_bg</item>
         <!-- The store draws edge to edge: no bar colours of its own, and it is
              allowed under a notch or a hole punch on every side. -->

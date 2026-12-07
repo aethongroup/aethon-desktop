@@ -14,7 +14,7 @@ cd "$ROOT"
 PKG=${PKG:-com.aethon.almahdy}
 ACT=${ACT:-$PKG/.MainActivity}
 FRACTION=${FRACTION:-0.296}
-APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk 2>/dev/null | head -1)}
+APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk "$ROOT"/*.apk 2>/dev/null | head -1)}
 EV=ev
 mkdir -p "$EV"
 echo "--- opening gate, pre-12: $APK"

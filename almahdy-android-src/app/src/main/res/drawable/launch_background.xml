@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The one screen before the app: the shop's own fill and its own brick mark
      in a square box of 0.296 of the short side, drawn at draw time so the box
-     is the same fraction on a 360, 390 or 411 dp phone. This is the theme's
-     windowBackground, so the system inflates it for the starting window before
-     any of the app's code runs. fillColor is a reference, so values-night
-     decides the night fill. -->
+     is the same fraction on a 360, 390 or 411 dp phone. It is used in-process
+     only, as the cover the activity puts over the WebView until the page has
+     drawn: it cannot be the theme's windowBackground, because the system
+     builds the starting window with its own class loader and throws on an app
+     class (see launch_background_static.xml). fillColor is a reference, so
+     values-night decides the night fill. -->
 <drawable class="com.aethon.almahdy.SplashMarkDrawable"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/splash_mark"

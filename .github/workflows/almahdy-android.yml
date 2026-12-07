@@ -99,18 +99,32 @@ jobs:
             || { echo "FAIL: the light fill is not #f4efe8"; exit 1; }
           grep -q 'name="splash_bg">#12161b<' "$RES/values-night/colors.xml" \
             || { echo "FAIL: the night fill is not #12161b"; exit 1; }
+          # The class drawable is the in-process cover only (never the theme).
           grep -q 'class="com.aethon.almahdy.SplashMarkDrawable"' "$RES/drawable/launch_background.xml" \
-            || { echo "FAIL: the launch drawable is not the mark drawable"; exit 1; }
+            || { echo "FAIL: the cover drawable is not the mark drawable"; exit 1; }
           grep -q '@color/splash_bg' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the launch drawable does not paint the fill"; exit 1; }
           grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the launch drawable has no mark on it"; exit 1; }
           grep -q 'fraction="0.296"' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the box is not 0.296 of the short side"; exit 1; }
-          grep -q '@drawable/launch_background' "$RES/values/styles.xml" \
-            || { echo "FAIL: the theme's window background is not the mark drawable"; exit 1; }
-          grep -q '@drawable/launch_background' "$RES/values-v31/styles.xml" \
-            || { echo "FAIL: the Android 12+ window background is not the mark drawable"; exit 1; }
+          # The starting window is the static layer-list, in both themes. A
+          # <drawable class> from this app cannot be inflated by the system's
+          # own process: on Android 11 it throws there, leaves no mark, and the
+          # app launches anyway. PRISM's API 30 gate proved that (47731923008).
+          grep -q '@drawable/launch_background_static' "$RES/values/styles.xml" \
+            || { echo "FAIL: the theme's window background is not the static layer-list"; exit 1; }
+          grep -q '@drawable/launch_background_static' "$RES/values-v31/styles.xml" \
+            || { echo "FAIL: the Android 12+ window background is not the static layer-list"; exit 1; }
+          grep -q '<layer-list' "$RES/drawable/launch_background_static.xml" \
+            || { echo "FAIL: the starting window is not a layer-list"; exit 1; }
+          if grep -q 'class=' "$RES/drawable/launch_background_static.xml"; then
+            echo "FAIL: the starting window is a <drawable class>, which the system's own process cannot inflate on Android 11"; exit 1
+          fi
+          grep -q '@color/splash_bg' "$RES/drawable/launch_background_static.xml" \
+            || { echo "FAIL: the starting window paints no fill"; exit 1; }
+          grep -q '@drawable/splash_mark' "$RES/drawable/launch_background_static.xml" \
+            || { echo "FAIL: the starting window has no mark on it"; exit 1; }
           grep -q 'public SplashMarkDrawable()' "$SRC/SplashMarkDrawable.java" \
             || { echo "FAIL: SplashMarkDrawable has no no-argument constructor, so the framework cannot inflate it"; exit 1; }
           grep -q 'public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs' "$SRC/SplashMarkDrawable.java" \
@@ -234,34 +248,42 @@ jobs:
           import re, sys
           want = {'splash_mark': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'],
                   'splash_icon': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']}
+          # aapt2 dump resources prints a `resource 0x... drawable/name` line and
+          # then one line per configuration. The shape of those lines has changed
+          # between build-tools, so read the density out of the block rather than
+          # matching one exact layout: the first version of this check looked for
+          # `config (...)` and reported "no configurations" for resources that
+          # were plainly there.
+          tok = re.compile(r'(?<![a-z])(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(?![a-z])')
           blocks, cur = {}, None
           for line in open('/tmp/res.txt', errors='replace'):
-              stripped = line.strip()
-              if stripped.startswith('resource '):
+              s = line.rstrip('\n')
+              if s.startswith('resource '):
                   cur = None
                   for name in want:
-                      if 'drawable/' + name in stripped:
+                      if re.search(r'\bdrawable/' + name + r'\b', s):
                           cur = name
                           blocks.setdefault(name, [])
-                          print('found:', stripped)
+                          print('found:', s.strip())
                           break
                   continue
               if cur:
-                  m = re.search(r'config\s*\(([^)]*)\)', stripped)
-                  if m:
-                      blocks[cur].append(m.group(1))
+                  blocks[cur].append(s)
           ok = True
           for name, dens in want.items():
-              cfgs = blocks.get(name) or []
-              print(f'drawable/{name}: {len(cfgs)} configurations {cfgs}')
-              if not cfgs:
-                  print(f'FAIL: drawable/{name} has no configurations in the APK resource table')
+              lines = blocks.get(name) or []
+              found = sorted({m.group(1) for m in tok.finditer('\n'.join(lines))})
+              print(f'drawable/{name}: {len(lines)} lines, densities {found}')
+              for l in lines[:7]:
+                  print('   |', l.strip())
+              if not lines:
+                  print(f'FAIL: drawable/{name} is not in the APK resource table at all')
                   ok = False
                   continue
-              for d in dens:
-                  if not any(d in c for c in cfgs):
-                      print(f'FAIL: drawable/{name} has no {d} version in the APK')
-                      ok = False
+              missing = [d for d in dens if d not in found]
+              if missing:
+                  print(f'FAIL: drawable/{name} has no {missing} version in the APK')
+                  ok = False
           if not ok:
               sys.exit(1)
           print('opening screen: splash_mark and splash_icon are in the APK at all five densities')
