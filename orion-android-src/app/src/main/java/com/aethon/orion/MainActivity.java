@@ -33,6 +33,9 @@ public class MainActivity extends Activity {
 
     static final String TAG = "ORION";
 
+    /** The view the platform insets are padded onto: the root, so the WebView shrinks inside it. */
+    private View padTarget;
+
     // A desktop browser identity, so anything in the shell that sniffs the user
     // agent sees a computer, not a phone.
     static final String DESKTOP_UA =
@@ -129,62 +132,75 @@ public class MainActivity extends Activity {
            the platform reports as a bar or a cutout is padded onto the root view, which puts the
            WebView inside it: the page then sees a zero safe area of its own and nothing is counted
            twice. The line it logs is what the safe-area gate reads. */
+        padTarget = rootView;
         rootView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
-            @SuppressWarnings("deprecation")
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                final boolean statusShown;
-                final boolean navShown;
-                final int navBottom;
-                final int gesture;
-                final int ime;
-                final int cutTop;
-                final int cutLeft;
-                final int cutRight;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    statusShown = insets.isVisible(WindowInsets.Type.statusBars());
-                    navShown = insets.isVisible(WindowInsets.Type.navigationBars());
-                    navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
-                    gesture = insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
-                    ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
-                    cutTop = insets.getInsets(WindowInsets.Type.displayCutout()).top;
-                    cutLeft = insets.getInsets(WindowInsets.Type.displayCutout()).left;
-                    cutRight = insets.getInsets(WindowInsets.Type.displayCutout()).right;
-                } else {
-                    statusShown = insets.getSystemWindowInsetTop() > 0;
-                    navShown = insets.getSystemWindowInsetBottom() > 0;
-                    navBottom = insets.getSystemWindowInsetBottom();
-                    gesture = navBottom;
-                    ime = 0;
-                    cutTop = 0;
-                    cutLeft = 0;
-                    cutRight = 0;
-                }
-                final int padBottom = Math.max(ime, Math.max(navBottom, gesture));
-                Log.i(TAG, "insets status=" + statusShown + " nav=" + navShown
-                        + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gesture
-                        + " cutoutTop=" + cutTop + " cutoutLeft=" + cutLeft
-                        + " cutoutRight=" + cutRight + " padBottom=" + padBottom
-                        + " padTop=" + cutTop);
-                v.setPadding(cutLeft, cutTop, cutRight, padBottom);
-                if (statusShown || navShown) {
-                    v.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            goFullScreen();
-                        }
-                    });
-                }
+                applyInsets(insets);
                 return insets;
             }
         });
 
         setContentView(rootView);
+        rootView.requestApplyInsets();
         web.loadUrl("file:///android_asset/www/index.html");
 
         goFullScreen();
         Updater.checkQuietly(this, getIntent() != null
                 && getIntent().getBooleanExtra("orion_auto_update", false));
+    }
+
+    /**
+     * What the platform reports as a bar or a cutout is padded onto the root view, which puts the
+     * WebView inside it: the page then sees a zero safe area of its own and nothing is counted
+     * twice. The line it logs is what the safe-area gate reads, so it has to be logged from both the
+     * listener and the focus change - the listener alone can go unserved on a window that is created
+     * full screen.
+     */
+    private void applyInsets(WindowInsets insets) {
+        if (insets == null || padTarget == null) return;
+        final boolean statusShown;
+        final boolean navShown;
+        final int navBottom;
+        final int gesture;
+        final int ime;
+        final int cutTop;
+        final int cutLeft;
+        final int cutRight;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            statusShown = insets.isVisible(WindowInsets.Type.statusBars());
+            navShown = insets.isVisible(WindowInsets.Type.navigationBars());
+            navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+            gesture = insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
+            ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            cutTop = insets.getInsets(WindowInsets.Type.displayCutout()).top;
+            cutLeft = insets.getInsets(WindowInsets.Type.displayCutout()).left;
+            cutRight = insets.getInsets(WindowInsets.Type.displayCutout()).right;
+        } else {
+            statusShown = insets.getSystemWindowInsetTop() > 0;
+            navShown = insets.getSystemWindowInsetBottom() > 0;
+            navBottom = insets.getSystemWindowInsetBottom();
+            gesture = navBottom;
+            ime = 0;
+            cutTop = 0;
+            cutLeft = 0;
+            cutRight = 0;
+        }
+        final int padBottom = Math.max(ime, Math.max(navBottom, gesture));
+        Log.i(TAG, "insets status=" + statusShown + " nav=" + navShown
+                + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gesture
+                + " cutoutTop=" + cutTop + " cutoutLeft=" + cutLeft
+                + " cutoutRight=" + cutRight + " padBottom=" + padBottom
+                + " padTop=" + cutTop);
+        padTarget.setPadding(cutLeft, cutTop, cutRight, padBottom);
+        if (statusShown || navShown) {
+            padTarget.post(new Runnable() {
+                @Override
+                public void run() {
+                    goFullScreen();
+                }
+            });
+        }
     }
 
     private void goFullScreen() {
@@ -209,7 +225,11 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) goFullScreen();
+        if (hasFocus) {
+            goFullScreen();
+            WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+            if (wi != null) applyInsets(wi);
+        }
     }
 
     @Override
