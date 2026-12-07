@@ -163,6 +163,18 @@ jobs:
           grep -i "verified using" /tmp/certs.txt || true
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: The update must not lose a permission the installed app has
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk | head -1)
+          BASE="$RUNNER_TEMP/baseline.apk"
+          curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/orion/android
+          test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
+          echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
+          ALLOW=""
+          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
+            --label "ORION $VERSION" $ALLOW
+
       - name: Install, open and prove the desktop layout on an emulator
         timeout-minutes: 35
         uses: ./.github/actions/android-emu

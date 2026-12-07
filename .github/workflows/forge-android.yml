@@ -205,6 +205,18 @@ jobs:
           grep -i "SHA-256 digest" /tmp/certs.txt | head -2
           sha256sum "$APK" | tee "$APK.sha256"
 
+      - name: The update must not lose a permission the installed app has
+        run: |
+          set -e
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          BASE="$RUNNER_TEMP/baseline.apk"
+          curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/forge/android
+          test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
+          echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
+          ALLOW=""
+          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
+            --label "FORGE $VERSION" $ALLOW
+
       - name: Install, open and measure the running app
         if: env.RUN_GATE == '1'
         timeout-minutes: 35
