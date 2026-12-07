@@ -21,14 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Stamp the build into the pages the app serves
-        working-directory: work
-        run: node scripts/stamp-build.js 2.2.11
       - name: Build unsigned dmg (x64 + arm64)
         run: |
           set -e
           rm -rf work && cp -r sentrix-desk-src work
           cd work
+          node scripts/stamp-build.js 2.2.11
           npm install
           node -e "const f='package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='2.2.11';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'aethontechgroup@gmail.com'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never
