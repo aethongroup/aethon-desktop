@@ -214,8 +214,29 @@
         raf = requestAnimationFrame(frame);
       };
 
-      raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 4000);   /* safety: never block the app */
+      /* The clock does not start until the surface is actually on screen. A desktop window is created
+         hidden and shown on ready-to-show, and this script runs at document load, so starting here
+         meant the animation had already been running for the whole time the window was hidden: the
+         mark was on screen for a fraction of its duration and, on a slow machine, the ceiling could
+         fire before the window was ever visible and the opening screen would be skipped entirely.
+         While the document is hidden nothing is armed - not the animation and not the ceiling. */
+      var begin = function () {
+        if (begun) return;
+        begun = true;
+        raf = requestAnimationFrame(frame);
+        hard = setTimeout(finish, 4000);   /* safety: never block the app, once it is visible */
+      };
+      var begun = false;
+      if (document.visibilityState === 'visible') {
+        begin();
+      } else {
+        var onVis = function () {
+          if (document.visibilityState !== 'visible') return;
+          document.removeEventListener('visibilitychange', onVis);
+          begin();
+        };
+        document.addEventListener('visibilitychange', onVis);
+      }
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
