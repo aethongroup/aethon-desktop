@@ -1,0 +1,98 @@
+name: Opening screen gate (any wrapper, any API level)
+# One screen before the app, photographed on a real phone. Takes a built APK
+# from a previous run's artifact, installs it, records the cold start frame by
+# frame on the device and checks what the first screen is: the fill, the mark in
+# its box, centred, one size, before the page.
+#
+# API 30 is the phone that matters for the pre-12 path: there the theme's
+# windowBackground is the only launch screen. API 34 shows the system splash
+# from values-v31 instead.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name
+        required: true
+        type: string
+      package:
+        description: Android package id
+        required: true
+        type: string
+      activity:
+        description: Activity to launch (package/.Activity)
+        required: true
+        type: string
+      api_level:
+        description: API level of the phone (30 for the pre-12 path, 34 for the system splash)
+        required: true
+        default: '30'
+        type: string
+      profile:
+        description: Emulator device profile
+        required: true
+        default: 'pixel_2'
+        type: string
+      fraction:
+        description: Box as a fraction of the short side (0.296 square box, ORION uses its own pair)
+        required: true
+        default: '0.296'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  opening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PKG: ${{ inputs.package }}
+      ACT: ${{ inputs.activity }}
+      FRACTION: ${{ inputs.fraction }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the built APK from that run
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it
+        run: |
+          set -e
+          ls -l apk
+          APK=$(find apk -name '*.apk' | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+          sha256sum "$GITHUB_WORKSPACE"/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install ImageMagick
+        run: |
+          command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          command -v magick
+      - name: Cold start, frame by frame
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          disable-animations: true
+          script: bash almahdy-android-src/gate/opening.sh
+      - name: Save the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opening-frames-api${{ inputs.api_level }}
+          path: ev/
+          if-no-files-found: warn

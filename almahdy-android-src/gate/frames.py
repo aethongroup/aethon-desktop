@@ -29,7 +29,8 @@ LIGHT = (244, 239, 232)
 NIGHT = (18, 22, 27)
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
 SHORT_DP = float(os.environ.get('FRAME_SHORT_DP', '360'))
-BOX_DP = round(SHORT_DP * 0.296)
+FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
+BOX_DP = round(SHORT_DP * FRACTION)
 
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
 if not frames:
@@ -169,7 +170,7 @@ for k, path, box, when in marks:
           '(the package box at that width is %d dp)'
           % (os.path.basename(path),
              'start' if when is None else '+%dms' % when,
-             bw, bh, bw / DENSITY, short, round(short * 0.296)))
+             bw, bh, bw / DENSITY, short, round(short * FRACTION)))
 
 if pages:
     print('FIRST CONTENT FRAME: %s (frame %d of %d)%s'
