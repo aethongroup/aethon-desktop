@@ -496,14 +496,24 @@ fi
 # phone is asked to show one, and the window is photographed top and bottom
 # with it on. A picture of the running app, not a reading of the layout.
 echo "--- safe area proof"
-SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | awk '{print $3}')
+# `wm size` prints the physical line and, once an override is set above, a
+# second line. Take the last size on screen, or the arithmetic below breaks.
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
-CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | head -1 | awk '{print $1}')
+# The list prints "[x] package.name". The name is the second field, and the
+# emulator's tallest cutout is the one that must be cleared.
+CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' \
+  | grep -i tall | head -1)
+[ -n "$CUT" ] || CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' | head -1)
 if [ -n "$CUT" ]; then
   echo "cutout emulation overlay: $CUT"
-  adb shell cmd overlay enable "$CUT" >/dev/null 2>&1 || true
-  sleep 2
+  adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation "$CUT" >/dev/null 2>&1 \
+    || adb shell cmd overlay enable "$CUT" >/dev/null 2>&1 || true
+  sleep 3
+  echo "cutout overlay now: $(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | head -4 | tr '\n' ' ')"
 fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -511,14 +521,25 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 12
 adb exec-out screencap -p > ev/almahdy-20-safe-full.png 2>/dev/null || true
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png 2>/dev/null || true
-convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png 2>/dev/null || true
+convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"
+convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-safe.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
 CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/')
 PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/')
 echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
+if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
+  echo "PASS: a ${CT}px notch is emulated and the window reserves it above the page"
+else
+  echo "NOTE: no cutout inset was reported; the top crop shows whether the header sits clear"
+fi
+if [ "${PB:-0}" -gt 0 ] 2>/dev/null; then
+  echo "PASS: the gesture bar area is reserved below the page (${PB}px)"
+else
+  echo "NOTE: no bottom inset was reported"
+fi
+ls -l ev/almahdy-2[0-4]-*.png 2>/dev/null || true
 
 # The keyboard must lift the page, not sit on top of its bottom row.
 echo "--- keyboard safe area"
@@ -527,7 +548,7 @@ sleep 2
 adb shell am start -W -n "$ACT" --ez almahdy_ime_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
 sleep 16
 adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
-convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png 2>/dev/null || true
+convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/')
