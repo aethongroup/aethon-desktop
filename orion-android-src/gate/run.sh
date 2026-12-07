@@ -110,3 +110,38 @@ adb shell input swipe 714 700 714 150 400 || true
 sleep 5
 adb shell screencap -p /sdcard/orion-home.png || true
 adb pull /sdcard/orion-home.png ev/orion-3-home.png || true
+
+# --- safe area ---------------------------------------------------------------------------------
+# The user's rule, 2026-12-07 02:31: in every program nothing is drawn under the phone's status bar
+# and nothing is clipped by the navigation or gesture bar. ORION hides both bars and swipes them back
+# over the page, so the wrapper pads the root view by the insets the platform reports and logs the
+# line this reads. The app's own line wins; otherwise the window frame decides. A window that is the
+# whole display and an app that reports nothing is NOT MEASURED, never a pass.
+adb shell dumpsys window windows > /tmp/orion-dumpsys-windows.txt 2>/dev/null || true
+cp /tmp/orion-dumpsys-windows.txt ev/safe-dumpsys-windows.txt 2>/dev/null || true
+adb shell wm size > /tmp/orion-wm-size.txt 2>/dev/null || true
+adb logcat -d > /tmp/orion-insets-all.txt 2>/dev/null || true
+grep -E "insets status=" /tmp/orion-insets-all.txt > /tmp/orion-insets.txt 2>/dev/null || true
+cat /tmp/orion-insets.txt | tail -3
+adb exec-out screencap -p > ev/safe-full.png 2>/dev/null || true
+if [ -s ev/safe-full.png ]; then
+  SW=$(magick identify -format '%w' ev/safe-full.png 2>/dev/null || echo 0)
+  SH=$(magick identify -format '%h' ev/safe-full.png 2>/dev/null || echo 0)
+  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+    magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+0" +repage ev/safe-top.png 2>/dev/null || true
+    magick ev/safe-full.png -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage ev/safe-bottom.png 2>/dev/null || true
+    echo "safe area evidence: ev/safe-top.png and ev/safe-bottom.png (top and bottom sixth of $SW x $SH)"
+  fi
+fi
+SAFE_RC=0
+python3 tools/release/safearea.py --dumpsys /tmp/orion-dumpsys-windows.txt \
+  --size "$(tr -d '\r' < /tmp/orion-wm-size.txt 2>/dev/null)" --density "${D:-420}" --pkg com.aethon.orion \
+  --insets /tmp/orion-insets.txt || SAFE_RC=$?
+if [ "$SAFE_RC" = "1" ]; then
+  echo "FAIL: the safe area is not respected - see the SAFE AREA lines above for the numbers"
+  exit 1
+fi
+if [ "$SAFE_RC" = "3" ]; then
+  echo "NOT MEASURED: the app reported nothing and the window frame could not be read; not a pass"
+  exit 1
+fi
