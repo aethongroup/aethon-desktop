@@ -493,6 +493,11 @@ for SIZE in 390x844 360x800; do
     exit 1
   fi
   echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
+  # The shell agent needs the numbers it cannot see from Chrome, on the build being
+  # gated rather than on an older one: the grid box and its bottom, what surrounds it by
+  # its own ids, and the visual viewport. Printed, not judged here; the fit check is the
+  # judge and it runs next.
+  echo "  heights at $SIZE: $(python3 "$(dirname "$0")/bridges.py" heights 2>&1)"
   check_fit "$SIZE" "ev/fit-$SIZE.json"
   for THEME in dark light; do
     check_theme "$SIZE" "$THEME"

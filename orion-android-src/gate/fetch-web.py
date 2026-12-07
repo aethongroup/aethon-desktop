@@ -42,6 +42,17 @@ OPENER = urllib.request.build_opener(Follow308)
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build')
 
+def take(name):
+    """One asset from the site: (name, bytes or None, why not)."""
+    try:
+        req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
+                                     headers={'User-Agent': UA, 'Accept': '*/*'})
+        with OPENER.open(req, timeout=30) as r:
+            return name, r.read(), None
+    except Exception as exc:
+        return name, None, str(exc)
+
+
 FILES = {
     'index.html': (b'<!doctype html', 200_000),
     'manifest.webmanifest': (b'{', 0),
@@ -221,8 +232,15 @@ except Exception as exc:
     print('no %s on the site (%s)' % (MANIFEST, exc))
 
 if manifest:
+    # lang/<code>.json is inlined into lang-bundle.js below, because fetch cannot read a
+    # file: URL at all; packing the 98 tables again would double the bundle for nothing.
+    inlined = [n for n in manifest if n.startswith('lang/')]
     todo = [n for n in manifest
-            if n not in FILES and not os.path.isfile(DEST + '/' + n)]
+            if n not in FILES and not n.startswith('lang/')
+            and not os.path.isfile(DEST + '/' + n)]
+    if inlined:
+        print('%d language tables in the list are inlined into lang-bundle.js, not packed'
+              % len(inlined))
     listed = {}
     with ThreadPoolExecutor(max_workers=16) as pool:
         for name, body, why in pool.map(take, todo):
@@ -241,12 +259,23 @@ if manifest:
                 f.write(body)
     print('from the file list: packed %d paths, %d were not served'
           % (len(todo) - len(listed), len(listed)))
-    if listed:
-        for name in sorted(listed)[:40]:
-            print('  %s (%s)' % (name, listed[name]))
-        raise SystemExit('FAIL: the site lists %d paths in %s that it does not serve, '
+    # A path the tree lists and the deploy does not serve is only a build failure when it
+    # is something the page loads. The rest - _headers, the test pages, notes - are listed
+    # by the tree but are not the app's, and the site answers them with its own page
+    # because it is a single-page app. They are reported and not packed; an asset is not.
+    LOADED = ('.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.json', '.webmanifest',
+              '.woff', '.woff2', '.js', '.css')
+    blocking = [n for n in listed if n.lower().endswith(LOADED)]
+    noted = [n for n in listed if n not in blocking]
+    for name in sorted(noted):
+        print('  listed but not served, not an asset the page loads: %s (%s)'
+              % (name, listed[name]))
+    if blocking:
+        for name in sorted(blocking)[:40]:
+            print('  MISSING ASSET: %s (%s)' % (name, listed[name]))
+        raise SystemExit('FAIL: the site lists %d assets in %s that it does not serve, '
                          'so the tree and the deploy disagree'
-                         % (len(listed), MANIFEST))
+                         % (len(blocking), MANIFEST))
 
 # ---------- the icon families, which the page builds at runtime ----------
 # orion-icons.js names none of its files anywhere a scan of the markup can see it:
@@ -270,17 +299,6 @@ if not families or not icon_ids:
 
 want_icons = ['assets/%s/%s-%s.svg' % (fam, i, theme)
               for fam in families for theme in ('l', 'd') for i in icon_ids]
-
-
-def take(name):
-    """One asset from the site: (name, bytes or None, why not)."""
-    try:
-        req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
-                                     headers={'User-Agent': UA, 'Accept': '*/*'})
-        with OPENER.open(req, timeout=30) as r:
-            return name, r.read(), None
-    except Exception as exc:
-        return name, None, str(exc)
 
 
 with ThreadPoolExecutor(max_workers=16) as pool:
