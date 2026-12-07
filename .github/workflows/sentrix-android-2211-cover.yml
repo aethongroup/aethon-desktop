@@ -1,4 +1,4 @@
-name: Sentrix Android 2.2.11 opening-cover gate
+name: Sentrix Android opening-cover gate
 # The opening screen must be a real view above the app. It used to live in the window background
 # and the theme's starting window, both behind an opaque WebView, so the mark was visible only while
 # the system splash was up and the app's own load showed a flat dark rectangle.
@@ -15,6 +15,11 @@ concurrency:
 
 on:
   workflow_dispatch:
+    inputs:
+      apk:
+        description: 'APK path in the tree'
+        default: 'sxa229/Sentrix-Android-2.2.12.apk'
+        required: true
 permissions:
   contents: read
 jobs:
@@ -45,7 +50,7 @@ jobs:
           script: |
             set -e
             mkdir -p ev
-            adb install -r sxa229/Sentrix-Android-2.2.11.apk
+            adb install -r "${{ inputs.apk }}"
             adb logcat -c
             adb shell am force-stop app.sentrix || true
             # shoot as fast as the shell allows from the moment of launch, so a frame exists inside
