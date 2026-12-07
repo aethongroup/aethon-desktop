@@ -79,16 +79,14 @@ jobs:
           HAS_ORION_B: ${{ inputs.orion_b_url != '' }}
         run: |
           set -e
-          APPS="cortex|com.aethon.omniverse|com.aethon.omniverse.MainActivity|CORTEX-Android-5.16.5-release.apk
-orion|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.11-release.apk"
+          : > /tmp/apps.txt
+          echo 'cortex|com.aethon.omniverse|com.aethon.omniverse.MainActivity|CORTEX-Android-5.16.5-release.apk' >> /tmp/apps.txt
+          echo 'orion|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.11-release.apk' >> /tmp/apps.txt
           if [ "$HAS_ORION_B" = "true" ]; then
-            APPS="$APPS
-orionb|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.12-release.apk"
+            echo 'orionb|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.12-release.apk' >> /tmp/apps.txt
           fi
-          APPS="$APPS
-redline|group.aethon.overdrive|group.aethon.overdrive.MainActivity|REDLINE-android.apk
-forge|dev.aethongroup.forge|dev.aethongroup.forge.MainActivity|FORGE-Android-1.0.9-release.apk"
-          echo "$APPS" > /tmp/apps.txt
+          echo 'redline|group.aethon.overdrive|group.aethon.overdrive.MainActivity|REDLINE-android.apk' >> /tmp/apps.txt
+          echo 'forge|dev.aethongroup.forge|dev.aethongroup.forge.MainActivity|FORGE-Android-1.0.9-release.apk' >> /tmp/apps.txt
           cat /tmp/apps.txt
 
       - name: Launch each app cold and read the frames
