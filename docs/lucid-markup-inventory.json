@@ -1,0 +1,272 @@
+{
+ "/* The title and the description are visible copy, so they follow the interface language.\n   A title that mixes an Arabic run into an LTR document is reordered by the bidi algorithm - the\n   window bar then reads \"DATUM من LUCID — Lucid\" and looks like the brand came first. One\n   language per document, and the Arabic form only when the interface is Arabic. */\n(function(){try{var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;if(l!=='ar')return;\ndocument.title='LUCID — Lucid من DATUM';\n/* the description meta is parsed after this script, so it is set once the document is ready */\ndocument.addEventListener('DOMContentLoaded',function(){var d=document.querySelector('meta[name=description]');\nif(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من DATUM. محادثات، كود، ملفات وصوت.');});\n}catch(e){}})();": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "من DATUM": {
+  "kind": "text",
+  "count": 2,
+  "mapped": "by DATUM"
+ },
+ "محادثة جديدة": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "New chat"
+ },
+ "نزّل التطبيق": {
+  "kind": "text",
+  "count": 2,
+  "mapped": "Download app"
+ },
+ "أوفلاين: بتقدر تقرأ محادثاتك، لكن الردود محتاجة إنترنت.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Offline: you can read your chats, but replies need internet."
+ },
+ "أهلاً، أنا Lucid": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "اسألني أي حاجة: كود، كتابة، تحليل، ترجمة. أو ابدأ من واحدة من دول.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Ask me anything: code, writing, analysis, translation. Or start with one of these."
+ },
+ "الإعدادات": {
+  "kind": "text",
+  "count": 3,
+  "mapped": "Settings"
+ },
+ "عام": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "General"
+ },
+ "الشكل": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Appearance"
+ },
+ "البيانات": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Data"
+ },
+ "عن Lucid": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "About Lucid"
+ },
+ "لغة الواجهة": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Interface language"
+ },
+ "العربية": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "لغة ردود Lucid (98 لغة)": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Lucid reply language (98 languages)"
+ },
+ "اسمك": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Your name"
+ },
+ "الوضع": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Mode"
+ },
+ "داكن": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Dark"
+ },
+ "فاتح": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Light"
+ },
+ "حسب النظام": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "System"
+ },
+ "حجم الخط": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Font size"
+ },
+ "اللون": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Color"
+ },
+ "حركة الانتظار": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Waiting animation"
+ },
+ "معاينة": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Preview"
+ },
+ "كل حاجة محفوظة على جهازك (متصفحك). مفيش حساب سحابي لسه، فالمحادثات مش بتتزامن بين الأجهزة.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices."
+ },
+ "الإصدار": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "نسخة احتياطية": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Backup"
+ },
+ "تصدير JSON": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Export JSON"
+ },
+ "استرجاع": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Restore"
+ },
+ "استيراد JSON": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Import JSON"
+ },
+ "مسح كل البيانات": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Erase all data"
+ },
+ "مسح": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Erase"
+ },
+ "0 توكن": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "توجيه تلقائي": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Auto routing"
+ },
+ "من DATUM. نسخة الويب 1.0 — مبنية من الأول بعيد عن Lovable.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "by DATUM. Web 1.0, built from scratch."
+ },
+ "الشات والستريمنج والكود: شغالين فعلاً.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Chat, streaming and code: working."
+ },
+ "الصوت: مكالمة حية. صوتك بيروح لخدمة الكلام المجانية بتاعتنا والرد بيتنطق. مش مكالمة تليفون.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call."
+ },
+ "الحسابات: حساب محلي على الجهاز، مش سحابي.": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Accounts: local on this device, not cloud."
+ },
+ "بتسمع…": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Listening…"
+ },
+ "كتم الرد": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "Mute replies"
+ },
+ "إنهاء": {
+  "kind": "text",
+  "count": 1,
+  "mapped": "End"
+ },
+ "-1&&window.LUCID_PACK[window.LUCID_SRC.indexOf('Close')])||'Close',name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}\n    return {go:tr('Update','تحديث'),x:tr('Close','إغلاق'),name:'Update',again:tr('Try again','إعادة المحاولة'),fail:tr('Could not install the update.','تعذّر تثبيت التحديث.')}}\n  function snap(){return JSON.parse(JSON.stringify(state))}\n  function paint(){\n    var w=word();\n    if(!node){\n      node=document.createElement('div');node.id='otacard';node.setAttribute('role','status');node.setAttribute('aria-live','polite');\n      node.innerHTML='": {
+  "kind": "text",
+  "count": 1,
+  "mapped": null
+ },
+ "إغلاق": {
+  "kind": "title",
+  "count": 1,
+  "mapped": "Close"
+ },
+ "ابحث في المحادثات": {
+  "kind": "placeholder",
+  "count": 1,
+  "mapped": "Search chats"
+ },
+ "القائمة": {
+  "kind": "aria-label",
+  "count": 1,
+  "mapped": "Menu"
+ },
+ "الموديل": {
+  "kind": "title",
+  "count": 1,
+  "mapped": "Model"
+ },
+ "تصدير": {
+  "kind": "title",
+  "count": 2,
+  "mapped": "Export"
+ },
+ "المظهر": {
+  "kind": "title",
+  "count": 2,
+  "mapped": "Theme"
+ },
+ "بحث في الويب": {
+  "kind": "title",
+  "count": 2,
+  "mapped": null
+ },
+ "إرفاق": {
+  "kind": "title",
+  "count": 2,
+  "mapped": "Attach"
+ },
+ "اكتب رسالتك…": {
+  "kind": "placeholder",
+  "count": 1,
+  "mapped": "Message Lucid…"
+ },
+ "مكالمة صوتية": {
+  "kind": "title",
+  "count": 2,
+  "mapped": "Voice call"
+ },
+ "إرسال": {
+  "kind": "title",
+  "count": 1,
+  "mapped": "Send"
+ },
+ "اسمك (اختياري)": {
+  "kind": "placeholder",
+  "count": 1,
+  "mapped": "Your name (optional)"
+ }
+}
