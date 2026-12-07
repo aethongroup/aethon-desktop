@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.8 - 2026-12-07
+- One opening screen, not two: inside the desktop app the page no longer draws a second mark after the window's own, and the mark leaves on a timer instead of on an animation frame, so a busy moment at startup cannot leave it sitting there // شاشة بداية واحدة مش اتنين: جوه تطبيق الديسكتوب الصفحة مابقتش ترسم علامة تانية بعد علامة الشباك، والعلامة بتمشي بمؤقت مش بفريم أنيميشن، فمش هتفضل واقفة لو الجهاز كان مشغول
+
 ## 2.2.7 - 2026-12-07
 - The opening screen gets out of the way of your first click: moving the mouse, scrolling or pressing a key takes it away before the click lands, so the app gets the click you were aiming at // شاشة البداية بتوسّع لضربتك الأولى: حركة الماوس أو التمرير أو أي زرار بيشيلها قبل ما الضغطة توصل، فالتطبيق بياخد الضغطة اللي كنت قاصدها
 

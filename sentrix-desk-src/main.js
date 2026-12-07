@@ -33,7 +33,7 @@ async function createWindow() {
   const langFile = require('path').join(require('path').dirname(process.execPath), 'setup-language.txt');
   let wizLang = ''; try { wizLang = fs.readFileSync(langFile, 'utf8').trim(); } catch {}
   wizLang = wizLang.toLowerCase().replace(/^([a-z]{2,3})-([a-z0-9]+)$/, (m, a, b) => a + '-' + b.toUpperCase());
-  await sh.content.webContents.loadURL(origin + '/');
+  await sh.content.webContents.loadURL(origin + '/?shell=1');
   if (wizLang) {
     const js = wizLang === 'en' ? "localStorage.setItem('sx-lang','en');localStorage.removeItem('sx-tl')"
       : wizLang === 'ar' ? "localStorage.setItem('sx-lang','ar');localStorage.removeItem('sx-tl')"
