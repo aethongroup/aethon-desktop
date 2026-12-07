@@ -943,10 +943,22 @@ new MutationObserver(function(){fix()}).observe(document.documentElement,{childL
 loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
 /* the opening screen leaves when the app has actually painted, not on a timer: two frames after the
    first render, so the person sees chrome rather than a dark window */
-try{requestAnimationFrame(function(){requestAnimationFrame(function(){/* the app's own report that it is up, on the page's navigation clock; the activity reads it
-   out and logs `appup nav=`, which is what the opening screen's ceiling is measured against */
-try{window.__eonAppUp=Math.round(performance.now())}catch(e){}try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
-try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}})})}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+/* The app's own report that it is up, on the page's navigation clock; the activity reads it out and
+   logs `appup nav=`, which is what the opening screen's ceiling is measured against. Two presented
+   frames after the first render is the fast path, but it cannot be the only one: requestAnimationFrame
+   is not serviced while the WebView hands over, and a long task starves it on a desktop too, while
+   timers keep running. Whichever arrives first sends the report once. Frames decide nothing. */
+try{
+  var upSent=false;
+  var sendUp=function(){
+    if(upSent)return;upSent=true;
+    try{window.__eonAppUp=Math.round(performance.now())}catch(e){}
+    try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
+    try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}
+  };
+  requestAnimationFrame(function(){requestAnimationFrame(sendUp)});
+  setTimeout(sendUp,700);
+}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
 window.__EON={DB:function(){return DB},create:createEntity,sign:sign,verify:verify};
 /* offline support: web only (the Android and desktop apps already ship their files) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!window.eonAndroid&&!isDesk()){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}

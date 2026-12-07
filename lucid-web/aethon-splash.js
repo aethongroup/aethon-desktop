@@ -57,6 +57,10 @@
         if(t>=2.1){finish();return}
         raf=requestAnimationFrame(frame)};
       raf=requestAnimationFrame(frame);
+      /* The hide is this timer, not the loop: rAF is not serviced while the WebView hands over, and a
+         long task does the same on a desktop, so a loop that stops would otherwise hold the screen
+         until the safety below. The loop moves the mark; the clock takes the screen down. */
+      setTimeout(finish,2100);
       setTimeout(finish,3500);  /* hard safety: never block the app */
     }catch(err){try{root&&root.remove()}catch(e){}}
   }

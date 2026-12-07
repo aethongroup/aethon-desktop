@@ -36,6 +36,7 @@
   }
   function play(o){o=o||{};
     var done=false,root,raf,t0,style;
+    var tplay=(window.performance&&performance.now())||Date.now();
     try{
       var idx=(typeof o.style==='number')?o.style:next();
       var au=assetUrl(idx);
@@ -108,8 +109,20 @@
         var ok=true;try{ok=document.readyState==='complete'}catch(e){}
         if(!ok){setTimeout(waitPaint,60);return}
         requestAnimationFrame(function(){requestAnimationFrame(function(){painted=true})});
+        /* and a timer, because those two frames are not delivered while the WebView hands over or
+           while a long task runs: with only the frames, `painted` stayed false and the mark sat
+           until the 8 s backstop */
+        setTimeout(function(){painted=true},1200);
       })();
       raf=requestAnimationFrame(frame);
+      /* The hide is decided here, on a timer, not inside the frame loop: the loop moves the mark, and
+         a starved loop must not be able to keep the screen up. Same 0.6 s floor. */
+      var pollHide=setInterval(function(){
+        if(done){clearInterval(pollHide);return}
+        if(!painted)return;
+        var now=(window.performance&&performance.now())||Date.now();
+        if(now-tplay>=600)finish();
+      },100);
       setTimeout(finish,8000);  /* the backstop: a page that never paints, not pacing */
     }catch(err){try{root&&root.remove()}catch(e){}}
   }
