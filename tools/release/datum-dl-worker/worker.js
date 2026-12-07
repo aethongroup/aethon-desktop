@@ -1,187 +1,616 @@
-const REPO = 'aethongroup/aethon-desktop';
-// Public host advertised in /version responses. Fixed on purpose: the worker is
-// also called through a service binding from the old aethon-dl hostname, where
-// request origin is not a real public URL.
-const PUBLIC_ORIGIN = 'https://datum-dl.aethongroup.workers.dev';
-const CACHE_KEY = 'https://datum-dl.edge-cache/v22/releases';
-// Per-product release tag prefixes in the aethon-desktop repo.
-const PRODUCTS = {
-  forge:   { desk: 'forge-desktop-v',   mac: 'forge-mac-v',   android: 'forge-v',          web: 'forge-web-v' },
-  eon:     { desk: 'eon-desktop-v',     mac: 'eon-mac-v',     android: 'eon-android-v',    web: 'eon-web-v' },
-  lucid:   { desk: 'lucid-desktop-v',   mac: 'lucid-mac-v',   android: 'lucid-android-v',  web: 'lucid-web-v' },
-  sentrix: { desk: 'sentrix-v',         mac: 'sentrix-v',            android: 'sentrix-android-v', web: 'sentrix-web-v' },
-  prism:   { desk: 'prism-v',           mac: 'prism-mac-v',   android: 'prism-android-v',  web: 'prism-web-v' },
-  cortex:  { desk: 'cortex-desktop-v',  mac: null,            android: 'cortex-android-v', web: null },
-};
-const OS_ASSET = {
-  windows: { test: (n) => /(Setup|x64).*\.exe$/i.test(n) },
-  linux: { test: (n) => /\.AppImage$/i.test(n) },
-  'linux-deb': { test: (n) => /\.deb$/i.test(n) },
-  mac: { test: (n) => /arm64.*\.dmg$/i.test(n), fallback: (n) => /\.dmg$/i.test(n) && !/x64|intel/i.test(n) },
-  'mac-intel': { test: (n) => /(x64|intel).*\.dmg$/i.test(n), fallback: (n) => /\.dmg$/i.test(n) && !/arm64/i.test(n) },
-  android: { test: (n) => /\.apk$/i.test(n) },
-  web: { test: (n) => /\.zip$/i.test(n) },
+// AETHON / DATUM download router.
+// /gh/<owner>/<repo>/<tag>/<file>  stream a GitHub release asset
+// /latest/<product>/<os>           302 to the newest release that really has an asset for that OS
+// /version/<product>/<os>          JSON: resolved version, file, url, sha256 sidecar
+// /version/<product>               JSON: every platform at once
+// A download route never falls back to an HTML page: a missing asset is a JSON 404.
+
+var REPO_DEFAULT = "aethongroup/aethon-desktop";
+var CACHE_VERSION = "v28";
+
+// Per product: which release tag prefixes carry each platform, and which repo they live in.
+var PRODUCTS = {
+  forge: { desk: ["forge-desktop-v"], mac: ["forge-mac-v"], android: ["forge-android-v", "forge-v"], web: ["forge-web-v"] },
+  eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
+  lucid: { desk: ["lucid-desktop-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
+  sentrix: { desk: ["sentrix-v"], mac: ["sentrix-mac-v", "sentrix-v"], android: ["sentrix-android-v"], web: ["sentrix-web-v"] },
+  prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
+  cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
+  redline: { repo: "aethongroup/overdrive", desk: ["v"], mac: ["v"], android: ["v"], web: null },
+  almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
+  orion: { desk: null, mac: null, android: ["orion-android-v"], web: null }
 };
 
-async function releases(env, refresh) {
-  /* ?refresh=1 skips the read and repopulates below. Without it, a release published a minute ago is
-     invisible for up to 600s, and a run that checks the route right after publishing is checking a
-     cache and calling it the site. This is also what tools/release/verify-published.mjs warms with. */
-  const hit = refresh ? null : await caches.default.match(CACHE_KEY);
-  if (hit) return hit.json();
-  /* One page of 60 is not the whole repo. Every payload tag we cut pushes an older product release
-     out of the window, and when cortex's and forge's tags fell out their routes started answering
-     "no published release" - a 404 that looked like the product was gone rather than the feed being
-     short. Page until GitHub returns a short page, with a cap so a runaway feed cannot hang a request. */
-  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-dl-latest', ...(env && env.GH_TOKEN ? { authorization: 'Bearer ' + env.GH_TOKEN } : {}) };
-  const all = [];
-  for (let page = 1; page <= 5; page++) {
-    const res = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100&page=' + page, {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error('release feed answered ' + res.status);
-    const batch = await res.json();
-    all.push(...batch);
-    if (batch.length < 100) break;
+var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
+
+// Platforms a product has stopped building. Checked before resolution, so a new
+// release can never silently bring a retired route back to life.
+var RETIRED = {
+  redline: {
+    mac: "REDLINE does not build a macOS app. The last mac build was 0.8.7, twenty releases ago, so this route is retired rather than serving that old file.",
+    "mac-intel": "REDLINE does not build a macOS app. The last mac build was 0.8.7, twenty releases ago, so this route is retired rather than serving that old file."
   }
-  // The GitHub feed is not reliably ordered by date, so sort newest-first ourselves.
-  const list = all
-    .filter((r) => !r.draft && !r.prerelease)
-    .map((r) => ({ tag: r.tag_name, url: r.html_url, assets: r.assets.map((a) => a.name), at: Date.parse(r.published_at || r.created_at) || 0 }))
-    .sort((a, b) => b.at - a.at);
-  await caches.default.put(CACHE_KEY, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }));
-  return list;
+};
+
+function retiredFor(product, os) {
+  var r = RETIRED[product];
+  return (r && r[os]) || null;
 }
 
-function latestResponse(product, os, env, refresh) {
-  return releases(env, refresh).then((list) => {
-    const p = PRODUCTS[product];
-    const want = OS_ASSET[os];
-    if (!p || !want) return null;
-    const prefix = os === 'android' ? p.android : (os === 'mac' || os === 'mac-intel' ? p.mac : p.desk);
-    if (!prefix) return null;
-    const fits = (r) => r.tag.startsWith(prefix) && (r.assets.some((n) => want.test(n)) || (want.fallback && r.assets.some(want.fallback)));
-    const rel = list.find(fits) || list.find((r) => r.tag.startsWith(prefix));
-    if (!rel) return null;
-    const asset = rel.assets.find((n) => want.test(n)) || (want.fallback ? rel.assets.find((n) => want.fallback(n)) : null);
-    /* No asset for this os in the release that owns the prefix: say so. Redirecting to the release
-       page answered 302 for a download that does not exist, which reads as success to every client
-       that follows redirects. Same shape as /version's no_asset so both endpoints agree. */
-    if (!asset) return jsonOut({ error: 'not_available', product, os, tag: rel.tag }, 404);
-    const loc = '/gh/' + REPO + '/' + encodeURIComponent(rel.tag) + '/' + asset.split('/').map(encodeURIComponent).join('/');
-    return new Response(null, { status: 302, headers: { location: loc, 'cache-control': 'public, max-age=300' } });
-  }).catch(() => null);
+// People and gates say "deb", "appimage", "apk", "exe". Accept those as the platform they mean.
+function normOs(os) {
+  var v = String(os || "").toLowerCase();
+  if (v === "deb" || v === "debian" || v === "ubuntu") return "linux-deb";
+  if (v === "appimage" || v === "tar" || v === "targz" || v === "tar.gz") return "linux";
+  if (v === "apk") return "android";
+  if (v === "exe" || v === "win" || v === "win64") return "windows";
+  if (v === "macos" || v === "osx" || v === "darwin") return "mac";
+  return v;
 }
 
-function prefixFor(p, os) {
-  if (os === 'android') return p.android;
-  if (os === 'mac' || os === 'mac-intel') return p.mac;
-  if (os === 'web') return p.web;
+function prefixesFor(p, os) {
+  if (os === "android") return p.android;
+  if (os === "mac" || os === "mac-intel") return p.mac;
+  if (os === "web") return p.web;
   return p.desk;
 }
 
-// /version/<product>/<os> -> what the newest published build is, for in-app update checks.
-function versionResponse(product, os, env, origin, refresh) {
-  return releases(env, refresh).then((list) => {
-    const p = PRODUCTS[product];
-    const want = OS_ASSET[os];
-    if (!p || !want) return jsonOut({ error: 'unknown_product_or_os', product, os }, 404);
-    const prefix = prefixFor(p, os);
-    if (!prefix) return jsonOut({ error: 'not_available', product, os }, 404);
-    const fits = (r) => r.tag.startsWith(prefix) && (r.assets.some((n) => want.test(n)) || (want.fallback && r.assets.some(want.fallback)));
-    const rel = list.find(fits) || list.find((r) => r.tag.startsWith(prefix));
-    if (!rel) return jsonOut({ error: 'no_release', product, os }, 404);
-    const asset = rel.assets.find((n) => want.test(n)) || (want.fallback ? rel.assets.find((n) => want.fallback(n)) : null);
-    if (!asset) return jsonOut({ error: 'no_asset', product, os, tag: rel.tag }, 404);
-    const sha = rel.assets.find((n) => n.toLowerCase() === (asset + '.sha256').toLowerCase())
-      || rel.assets.find((n) => /\.sha256$/i.test(n) && asset && n.toLowerCase().startsWith(asset.toLowerCase().replace(/\.[^.]+$/, '')))
-      || rel.assets.find((n) => /\.sha256$/i.test(n)) || null;
-    const fileUrl = origin + '/gh/' + REPO + '/' + encodeURIComponent(rel.tag) + '/' + asset.split('/').map(encodeURIComponent).join('/');
-    const shaUrl = sha ? origin + '/gh/' + REPO + '/' + encodeURIComponent(rel.tag) + '/' + sha.split('/').map(encodeURIComponent).join('/') : null;
-    return jsonOut({
-      product,
-      os,
-      version: rel.tag.slice(prefix.length),
-      tag: rel.tag,
-      file: asset,
-      url: fileUrl,
-      sha256: shaUrl,
-      assets: rel.assets,
-    }, 200);
-  }).catch((e) => jsonOut({ error: 'feed', message: String(e && e.message) }, 502));
+// Score an asset name for a platform. 0 = does not fit, higher = better fit.
+function scoreAsset(name, os) {
+  var n = String(name || "");
+  if (/\.sha256$|\.sha256sum$|\.sig$|\.txt$|\.json$|\.yml$|\.blockmap$/i.test(n)) return 0;
+  if (os === "windows") {
+    if (!/\.exe$/i.test(n)) return 0;
+    if (/setup/i.test(n)) return 3;
+    if (/x64|x86_64|win/i.test(n)) return 2;
+    return 1;
+  }
+  if (os === "linux") return /\.AppImage$/i.test(n) ? 3 : 0;
+  if (os === "linux-deb") return /\.deb$/i.test(n) ? 3 : 0;
+  if (os === "android") return /\.apk$/i.test(n) ? 3 : 0;
+  if (os === "web") return /\.zip$/i.test(n) ? 3 : 0;
+  if (os === "mac") {
+    if (!/\.dmg$/i.test(n)) return 0;
+    if (/arm64|aarch64/i.test(n)) return 3;
+    if (/x64|intel|amd64|x86_64/i.test(n)) return 0;
+    return 2;
+  }
+  if (os === "mac-intel") {
+    if (!/\.dmg$/i.test(n)) return 0;
+    if (/x64|intel|amd64|x86_64/i.test(n)) return 3;
+    if (/arm64|aarch64/i.test(n)) return 0;
+    return 2;
+  }
+  return 0;
 }
 
-function jsonOut(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'public, max-age=300',
-      'access-control-allow-origin': '*',
-    },
+function bestAsset(assets, os) {
+  var best = null, bestScore = 0;
+  for (var i = 0; i < assets.length; i++) {
+    var s = scoreAsset(assets[i], os);
+    if (s > bestScore) { bestScore = s; best = assets[i]; }
+  }
+  return best;
+}
+
+function repoFor(product) {
+  var p = PRODUCTS[product];
+  return (p && p.repo) || REPO_DEFAULT;
+}
+
+function releases(env, repo, refresh) {
+  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/" + repo + "/releases";
+  var cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
+    if (hit) return hit.json();
+    var headers = { accept: "application/vnd.github+json", "user-agent": "datum-dl-latest" };
+    if (env && env.GH_TOKEN) headers.authorization = "Bearer " + env.GH_TOKEN;
+    var all = [];
+    function page(n) {
+      return fetch("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + n, { headers: headers, signal: AbortSignal.timeout(8000) })
+        .then(function (res) {
+          if (!res.ok) throw new Error("release feed answered " + res.status);
+          return res.json();
+        })
+        .then(function (batch) {
+          for (var i = 0; i < batch.length; i++) all.push(batch[i]);
+          if (batch.length === 100 && n < 3) return page(n + 1);
+          return null;
+        });
+    }
+    return page(1).then(function () {
+      var list = all
+        .filter(function (r) { return !r.draft && !r.prerelease; })
+        .map(function (r) {
+          var digs = {};
+          (r.assets || []).forEach(function (a) {
+            if (a && a.name && a.digest && /^sha256:/i.test(a.digest)) digs[a.name] = String(a.digest).split(":")[1].toLowerCase();
+          });
+          return {
+            tag: r.tag_name,
+            url: r.html_url,
+            assets: (r.assets || []).map(function (a) { return a.name; }),
+            digests: digs,
+            at: Date.parse(r.published_at || r.created_at) || 0
+          };
+        })
+        .sort(function (a, b) { return b.at - a.at; });
+      var body = new Response(JSON.stringify(list), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
+      if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return list; });
+      return list;
+    });
   });
 }
 
-/* A refresh answer must not be stored by the edge on its way out either, or the next plain read is
-   answered from the refresh's own cache entry. */
-function noStore(r) {
-  const h = new Headers(r.headers);
-  h.set('cache-control', 'no-store');
-  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+// ---- tag lookup -------------------------------------------------------------------
+// The release feed is a moving window: a product built rarely falls out of it and then
+// looks like it was never built. matching-refs asks GitHub for that product's tags
+// directly, so the newest tag is found no matter how fast the repo grows.
+
+function semverParts(tag, prefix) {
+  var m = String(tag).slice(String(prefix).length).match(/\d+(?:\.\d+)*/);
+  return m ? m[0].split(".").map(Number) : null;
+}
+
+function cmpTagsDesc(a, b, prefix) {
+  var x = semverParts(a, prefix), y = semverParts(b, prefix);
+  if (x && y) {
+    var n = Math.max(x.length, y.length);
+    for (var i = 0; i < n; i++) {
+      var p1 = x[i] || 0, q1 = y[i] || 0;
+      if (p1 !== q1) return q1 - p1;
+    }
+    return 0;
+  }
+  return a < b ? 1 : a > b ? -1 : 0;
+}
+
+function ghHeaders(env) {
+  var h = { accept: "application/vnd.github+json", "user-agent": "datum-dl-latest" };
+  if (env && env.GH_TOKEN) h.authorization = "Bearer " + env.GH_TOKEN;
+  return h;
+}
+
+function edgeCache() {
+  return (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+}
+
+function cachedJson(key, refresh, produce) {
+  var cache = edgeCache();
+  return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
+    if (hit) return hit.json();
+    return produce().then(function (out) {
+      var body = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
+      if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return out; });
+      return out;
+    });
+  });
+}
+
+// {ok:true, tags:[newest first]} | {ok:false, message}
+function tagsFor(env, repo, prefix, refresh) {
+  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/tags/" + repo + "/" + prefix;
+  return cachedJson(key, refresh, function () {
+    return fetch("https://api.github.com/repos/" + repo + "/git/matching-refs/tags/" + encodeURIComponent(prefix), { headers: ghHeaders(env), signal: AbortSignal.timeout(8000) })
+      .then(function (res) {
+        if (!res.ok) throw new Error("matching-refs " + prefix + " answered " + res.status);
+        return res.json();
+      })
+      .then(function (refs) {
+        var tags = (refs || [])
+          .map(function (r) { return String((r && r.ref) || "").replace("refs/tags/", ""); })
+          .filter(function (t) { return t.indexOf(prefix) === 0; });
+        tags.sort(function (a, b) { return cmpTagsDesc(a, b, prefix); });
+        return { ok: true, tags: tags };
+      })
+      .catch(function (e) { return { ok: false, message: String((e && e.message) || e) }; });
+  });
+}
+
+// {ok:true, rel:{tag,url,assets,at}} | {ok:false, message}
+function releaseByTag(env, repo, tag, refresh) {
+  var key = "https://dl.edge-cache/" + CACHE_VERSION + "/rel/" + repo + "/" + tag;
+  return cachedJson(key, refresh, function () {
+    return fetch("https://api.github.com/repos/" + repo + "/releases/tags/" + encodeURIComponent(tag), { headers: ghHeaders(env), signal: AbortSignal.timeout(8000) })
+      .then(function (res) {
+        if (!res.ok) throw new Error("release " + tag + " answered " + res.status);
+        return res.json();
+      })
+      .then(function (r) {
+        var digs = {};
+        (r.assets || []).forEach(function (a) {
+          if (a && a.name && a.digest && /^sha256:/i.test(a.digest)) digs[a.name] = String(a.digest).split(":")[1].toLowerCase();
+        });
+        return { ok: true, rel: { tag: r.tag_name, url: r.html_url, assets: (r.assets || []).map(function (a) { return a.name; }), digests: digs, at: Date.parse(r.published_at || r.created_at) || 0 } };
+      })
+      .catch(function (e) { return { ok: false, message: String((e && e.message) || e) }; });
+  });
+}
+
+// Feed plus the newest tag of every prefix the feed cannot reach, so nothing is invisible.
+// A prefix with any release inside the feed needs no tag lookup at all: the feed is
+// date-ordered, so what is inside it is newer than what fell out of it. Only prefixes the
+// feed never reaches cost a call, which keeps a single invocation inside the subrequest cap.
+function candidateList(env, repo, prefixes, refresh, memo) {
+  var uniq = [];
+  (prefixes || []).forEach(function (x) { if (uniq.indexOf(x) === -1) uniq.push(x); });
+  var BUDGET = 12;
+  var feedP;
+  if (memo && memo[repo]) {
+    feedP = memo[repo];
+  } else {
+    feedP = releases(env, repo, refresh).then(
+      function (l) { return { ok: true, list: l }; },
+      function (e) { return { ok: false, message: String((e && e.message) || e) }; }
+    );
+    if (memo) memo[repo] = feedP;
+  }
+  return feedP.then(function (feed) {
+    var list = feed.ok ? feed.list.slice() : [];
+    var known = {}, counts = {}, present = {};
+    list.forEach(function (r) { known[r.tag] = true; });
+    uniq.forEach(function (pre) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].tag.indexOf(pre) === 0) { present[pre] = true; counts[pre] = 1; break; }
+      }
+    });
+    var needRefs = uniq.filter(function (pre) { return !present[pre]; });
+    return Promise.all(needRefs.map(function (pre) {
+      return tagsFor(env, repo, pre, refresh).then(function (r) { return { prefix: pre, r: r }; });
+    })).then(function (refs) {
+      var failures = [], tagCount = 0, need = [];
+      refs.forEach(function (x) {
+        if (!x.r || !x.r.ok) { failures.push({ prefix: x.prefix, message: (x.r && x.r.message) || "lookup failed" }); return; }
+        counts[x.prefix] = x.r.tags.length;
+        tagCount += x.r.tags.length;
+        var newest = x.r.tags[0];
+        if (!newest || known[newest]) return;
+        if (need.length >= BUDGET) { failures.push({ prefix: x.prefix, tag: newest, message: "lookup budget exhausted" }); return; }
+        need.push(newest);
+      });
+      return Promise.all(need.map(function (t) { return releaseByTag(env, repo, t, refresh); })).then(function (got) {
+        got.forEach(function (g) {
+          if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
+          else if (g && !g.ok) failures.push({ tag: "", message: g.message });
+        });
+        list.sort(function (a, b) { return b.at - a.at; });
+        return { list: list, feedError: feed.ok ? null : feed.message, failures: failures, tagCount: tagCount, counts: counts, prefixes: uniq };
+      });
+    });
+  });
+}
+
+// Newest published release whose tag carries one of the prefixes AND really contains an asset for this OS.
+function resolve(list, prefixes, os) {
+  var firstPrefixed = null;
+  for (var i = 0; i < list.length; i++) {
+    var rel = list[i];
+    var prefix = null;
+    for (var j = 0; j < prefixes.length; j++) {
+      if (rel.tag.indexOf(prefixes[j]) === 0) { prefix = prefixes[j]; break; }
+    }
+    if (!prefix) continue;
+    if (!firstPrefixed) firstPrefixed = { rel: rel, prefix: prefix };
+    var asset = bestAsset(rel.assets, os);
+    if (asset) return { rel: rel, prefix: prefix, asset: asset };
+  }
+  return { rel: null, prefix: null, asset: null, sawTag: firstPrefixed };
+}
+
+// Which file in the release carries the hash for this asset, and in what shape.
+// kind: "sidecar" = a .sha256 file (possibly covering several assets),
+//       "sums" = a combined SHA256SUMS.txt. null = the release publishes no hash.
+function hashSource(assets, asset, os, digests) {
+  var src = hashSourceFile(assets, asset, os);
+  if (src) return src;
+  var d = digests && digests[asset];
+  return d ? { name: "github asset digest", kind: "digest", hash: d } : null;
+}
+
+function hashSourceFile(assets, asset, os) {
+  var lower = function (s) { return String(s).toLowerCase(); };
+  var exact = assets.find(function (n) { return lower(n) === lower(asset) + ".sha256"; });
+  if (exact) return { name: exact, kind: "sidecar" };
+  var stem = lower(asset).replace(/\.[^.]+$/, "");
+  var near = assets.find(function (n) { return /\.sha256$/i.test(n) && lower(n).indexOf(stem) === 0; });
+  if (near) return { name: near, kind: "sidecar" };
+  var sums = assets.find(function (n) { return /^(sha256sums?\.txt|sha256sums|checksums\.txt)$/i.test(n); });
+  if (sums) return { name: sums, kind: "sums" };
+  var hint = os === "windows" ? /win/i : os === "mac" || os === "mac-intel" ? /mac/i : os === "android" ? /android/i : os === "linux" || os === "linux-deb" ? /linux/i : null;
+  if (hint) {
+    var hinted = assets.find(function (n) { return /\.sha256$/i.test(n) && hint.test(n); });
+    if (hinted) return { name: hinted, kind: "sidecar" };
+  }
+  var any = assets.find(function (n) { return /\.sha256$/i.test(n); });
+  return any ? { name: any, kind: "sidecar" } : null;
+}
+
+function sidecarFor(assets, asset, os) {
+  var s = hashSourceFile(assets, asset, os);
+  return s ? s.name : null;
+}
+
+// Pull the line for one exact file out of a sidecar or a combined checksum file.
+// A single-line file is that file's hash even when the name written inside it is wrong.
+function pickLine(text, asset) {
+  var want = String(asset).toLowerCase();
+  var lines = String(text).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^#/.test(l); });
+  for (var i = 0; i < lines.length; i++) {
+    var m = lines[i].match(/^([0-9a-fA-F]{64})\s+\*?(.+)$/);
+    if (!m) continue;
+    var name = m[2].trim().split("/").pop();
+    if (name.toLowerCase() === want) return m[1].toLowerCase();
+  }
+  if (lines.length === 1) {
+    var one = lines[0].match(/^([0-9a-fA-F]{64})/);
+    if (one) return one[1].toLowerCase();
+  }
+  return null;
+}
+
+function textOut(body, status) {
+  return new Response(body, {
+    status: status || 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "access-control-allow-origin": "*"
+    }
+  });
+}
+
+// One line that is true for the exact file being downloaded, or a loud JSON 404.
+async function hashLine(env, product, os, refresh) {
+  var p = PRODUCTS[product];
+  if (!p) return jsonOut({ error: "unknown_product", product: product, products: Object.keys(PRODUCTS) }, 404);
+  var retired = retiredFor(product, os);
+  if (retired) return jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404);
+  var prefixes = prefixesFor(p, os);
+  if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404);
+  var repo = repoFor(product);
+  var c = await candidateList(env, repo, prefixes, refresh);
+  var r = resolve(c.list, prefixes, os);
+  if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
+  var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
+  if (!hs) {
+    return jsonOut({ error: "no_hash", product: product, os: os, tag: r.rel.tag, file: r.asset, message: "this release publishes no hash file at all" }, 404);
+  }
+  if (hs.kind === "digest") return textOut(hs.hash + "  " + r.asset + "\n", 200);
+  var upstream = "https://github.com/" + repo + "/releases/download/" + encodeURIComponent(r.rel.tag) + "/" + hs.name.split("/").map(encodeURIComponent).join("/");
+  var res;
+  try {
+    res = await fetch(upstream, { headers: { "user-agent": "datum-dl-hash" }, redirect: "follow" });
+  } catch (e) {
+    return jsonOut({ error: "hash_fetch_failed", tag: r.rel.tag, source: hs.name, message: String((e && e.message) || e) }, 502);
+  }
+  if (!res.ok) return jsonOut({ error: "hash_fetch_failed", tag: r.rel.tag, source: hs.name, status: res.status }, 502);
+  var text = await res.text();
+  var hash = pickLine(text, r.asset);
+  if (!hash) {
+    return jsonOut({ error: "no_hash_line", product: product, os: os, tag: r.rel.tag, file: r.asset, source: hs.name, message: "the hash file has no line for this file" }, 404);
+  }
+  return textOut(hash + "  " + r.asset + "\n", 200);
+}
+
+function jsonOut(obj, status) {
+  return new Response(JSON.stringify(obj, null, 2), {
+    status: status || 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "access-control-allow-origin": "*"
+    }
+  });
+}
+
+// no_release = the product has no tag at all. lookup_failed = we could not ask GitHub.
+// no_asset = a release exists but carries no build for this OS. Three different facts.
+function missingOut(product, os, repo, prefixes, c, r) {
+  if (c.failures.length && !c.list.length) {
+    return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures }, 502);
+  }
+  var anyTags = (c.tagCount > 0) || prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
+  if (!c.failures.length && !anyTags) {
+    return jsonOut({ error: "no_release", product: product, os: os, repo: repo, prefixes: prefixes, message: "no tag with these prefixes exists in " + repo }, 404);
+  }
+  if (r && r.sawTag) {
+    return jsonOut({ error: "no_asset", product: product, os: os, repo: repo, tag: r.sawTag.rel.tag, assets: r.sawTag.rel.assets }, 404);
+  }
+  return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, prefixes: prefixes, failures: c.failures, feed_error: c.feedError }, 502);
+}
+
+function rowFor(origin, repo, prod, pl, c) {
+  var retired = retiredFor(prod, pl);
+  if (retired) return { error: "no_asset", retired: true, message: retired };
+  var prefixes = prefixesFor(PRODUCTS[prod], pl);
+  if (!prefixes) return null;
+  if (c.failures.length && !c.list.length) return { error: "lookup_failed" };
+  var haveTag = prefixes.some(function (pre) { return (c.counts && c.counts[pre]) > 0; });
+  if (!haveTag) return { error: "no_release" };
+  var r = resolve(c.list, prefixes, pl);
+  if (!r.rel) return { error: "no_asset", tag: r.sawTag ? r.sawTag.rel.tag : null };
+  if (!r.asset) return { error: "no_asset", tag: r.rel.tag };
+  var encv = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
+  return {
+    version: r.rel.tag.slice(r.prefix.length),
+    tag: r.rel.tag,
+    file: r.asset,
+    url: origin + "/gh/" + repo + "/" + encodeURIComponent(r.rel.tag) + "/" + encv(r.asset)
+  };
+}
+
+function describe(product, os, env, origin, refresh) {
+  var p = PRODUCTS[product];
+  if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: Object.keys(PRODUCTS) }, 404));
+  var retired = retiredFor(product, os);
+  if (retired) {
+    return Promise.resolve(jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404));
+  }
+  var prefixes = prefixesFor(p, os);
+  if (!prefixes) {
+    return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404));
+  }
+  var repo = repoFor(product);
+  return candidateList(env, repo, prefixes, refresh).then(function (c) {
+    var r = resolve(c.list, prefixes, os);
+    if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
+    if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
+    var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
+    var filePath = "/gh/" + repo + "/" + encodeURIComponent(r.rel.tag) + "/" + enc(r.asset);
+    var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
+    return jsonOut({
+      product: product,
+      os: os,
+      version: r.rel.tag.slice(r.prefix.length),
+      tag: r.rel.tag,
+      repo: repo,
+      file: r.asset,
+      url: origin + filePath,
+      sha256: hs ? origin + "/sha256/" + product + "/" + os : null,
+      sha256_source: hs ? hs.kind : "none",
+      sha256_asset: hs ? hs.name : null,
+      published_at: new Date(r.rel.at).toISOString(),
+      assets: r.rel.assets
+    }, 200);
+  }).catch(function (e) {
+    return jsonOut({ error: "lookup_failed", product: product, os: os, repo: repo, message: String((e && e.message) || e) }, 502);
+  });
+}
+
+function sniffOs(request) {
+  var ua = request.headers.get("user-agent") || "";
+  if (/android/i.test(ua)) return "android";
+  if (/iphone|ipad|ipod/i.test(ua)) return "ios";
+  if (/windows/i.test(ua)) return "windows";
+  if (/macintosh|mac os/i.test(ua)) return "mac";
+  if (/linux|cros/i.test(ua)) return "linux";
+  return "";
 }
 
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const refresh = url.searchParams.get('refresh') === '1';
-    const vm = url.pathname.match(/^\/version\/([a-z0-9-]+)\/?([a-z-]+)?$/);
+  async fetch(request, env) {
+    var url = new URL(request.url);
+    var refresh = url.searchParams.get("refresh") === "1";
+    var origin = url.origin;
+    // /dl/version/... and /dl/sha256/... mean the same as /version/... and /sha256/...
+    var path = url.pathname.replace(/^\/dl\/(?=(?:version|sha256)\/)/, "/");
+
+    var vm = path.match(/^\/version\/([a-z0-9-]+)\/?([a-z-]*)$/);
     if (vm) {
-      const r = await versionResponse(vm[1].toLowerCase(), (vm[2] || '').toLowerCase(), env, PUBLIC_ORIGIN, refresh);
-      return refresh ? noStore(r) : r;
-    }
-    const lm = url.pathname.match(/^\/latest\/([a-z0-9-]+)\/?([a-z-]+)?$/);
-    if (lm) {
-      const product = lm[1].toLowerCase();
-      let os = (lm[2] || '').toLowerCase();
+      var product = vm[1].toLowerCase();
+      var os = normOs(vm[2]);
       if (!os) {
-        const ua = request.headers.get('user-agent') || '';
-        os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : /windows/i.test(ua) ? 'windows' : /macintosh|mac os/i.test(ua) ? 'mac' : /linux|cros/i.test(ua) ? 'linux' : '';
+        var p = PRODUCTS[product];
+        if (!p) return jsonOut({ error: "unknown_product", product, products: Object.keys(PRODUCTS) }, 404);
+        var out = {};
+        var jobs = PLATFORMS.map(function (pl) {
+          return describe(product, pl, env, origin, refresh).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
+        });
+        await Promise.all(jobs);
+        return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
       }
-      if (os === 'ios' || !os) {
-        return new Response(product + ': no iOS app. Products: ' + Object.keys(PRODUCTS).join(', ') + '. OS: windows, mac, mac-intel, linux, linux-deb, android.', { status: 200, headers: { 'content-type': 'text/plain' } });
-      }
-      const r = await latestResponse(product, os, env, refresh);
-      if (r) return refresh ? noStore(r) : r;
-      try { const dbg = await releases(env, refresh).then(l=>l.length+' releases, first tags: '+l.slice(0,6).map(r=>r.tag).join(', ')); return new Response('no published ' + product + ' release for ' + os + ' | ' + dbg, { status: 404 }); } catch(e2) { return new Response('no published ' + product + ' release for ' + os + ' | feed error: ' + e2.message, { status: 404 }); }
+      return describe(product, os, env, origin, refresh);
     }
-    const m = url.pathname.match(/^\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([^/]+)\/(.+)$/);
+
+    var dvm = path.match(/^\/dl\/versions(?:\.json)?\/?$/);
+    if (dvm) {
+      var allProducts = Object.keys(PRODUCTS);
+      var table = {};
+      var problems = [];
+      var diag = [];
+      var feedMemo = {};
+      for (var pi = 0; pi < allProducts.length; pi++) {
+        var prod = allProducts[pi];
+        var cfg = PRODUCTS[prod];
+        var allPre = [];
+        ["desk", "mac", "android", "web"].forEach(function (k) {
+          (cfg[k] || []).forEach(function (x) { if (allPre.indexOf(x) === -1) allPre.push(x); });
+        });
+        if (!allPre.length) { table[prod] = null; continue; }
+        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo);
+        if (c.failures.length) problems.push({ product: prod, failures: c.failures });
+        if (url.searchParams.get("debug")) {
+          diag.push({ product: prod, listLen: c.list.length, tagCount: c.tagCount, counts: c.counts, failures: c.failures, feedError: c.feedError, prefixes: allPre });
+        }
+        var row = {};
+        for (var pli = 0; pli < PLATFORMS.length; pli++) {
+          row[PLATFORMS[pli]] = rowFor(origin, repoFor(prod), prod, PLATFORMS[pli], c);
+        }
+        table[prod] = row;
+      }
+      var payload = { generated: new Date().toISOString(), ok: problems.length === 0, products: table };
+      if (problems.length) payload.lookup_failures = problems;
+      if (diag.length) payload.diag = diag;
+      var dvOut = jsonOut(payload, problems.length ? 502 : 200);
+      dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=300");
+      return dvOut;
+    }
+
+    var hm = path.match(/^\/sha256\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    if (hm) {
+      var hp = hm[1].toLowerCase();
+      var ho = normOs(hm[2]) || sniffOs(request);
+      if (PLATFORMS.indexOf(ho) === -1) {
+        return jsonOut({ error: "unknown_os", product: hp, os: ho, platforms: PLATFORMS }, 404);
+      }
+      return await hashLine(env, hp, ho, refresh);
+    }
+
+    var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z-]*)$/);
+    if (lm) {
+      var product2 = lm[1].toLowerCase();
+      var os2 = normOs(lm[2]) || sniffOs(request);
+      if (os2 === "ios") {
+        return jsonOut({ error: "not_available", product: product2, os: "ios", message: "No iOS build. Products: " + Object.keys(PRODUCTS).join(", ") }, 404);
+      }
+      if (!os2) {
+        return jsonOut({ error: "os_required", product: product2, products: Object.keys(PRODUCTS), os: PLATFORMS }, 400);
+      }
+      if (PLATFORMS.indexOf(os2) === -1) {
+        return jsonOut({ error: "unknown_os", product: product2, os: os2, platforms: PLATFORMS }, 404);
+      }
+      var resolved = await describe(product2, os2, env, origin, refresh);
+      if (resolved.status !== 200) return resolved;
+      var body = await resolved.json();
+      var headers = { location: body.url.replace(origin, "") + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
+      return new Response(null, { status: 302, headers: headers });
+    }
+
+    var m = path.match(/^\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([^/]+)\/(.+)$/);
     if (!m) {
-      return new Response('DATUM downloads. Path: /gh/<owner>/<repo>/<tag>/<file>, /latest/<product>/<os> or /version/<product>/<os>. Add ?refresh=1 to bypass the 600s release cache.', { status: 404 });
+      return jsonOut({
+        error: "bad_path",
+        message: "Use /gh/<owner>/<repo>/<tag>/<file>, /latest/<product>/<os>, /version/<product>/<os> or /sha256/<product>/<os>.",
+        products: Object.keys(PRODUCTS),
+        os: PLATFORMS
+      }, 404);
     }
-    const [, owner, repo, tag, asset] = m;
-    const upstream = 'https://github.com/' + owner + '/' + repo + '/releases/download/' + encodeURIComponent(tag) + '/' + asset.split('/').map(encodeURIComponent).join('/');
-    const headers = new Headers();
-    for (const h of ['range', 'if-range', 'if-modified-since', 'if-none-match', 'user-agent', 'accept']) {
-      const v = request.headers.get(h);
-      if (v) headers.set(h, v);
-    }
-    const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
-    let resp;
+    var owner = m[1], repo2 = m[2], tag = m[3], asset = m[4];
+    var upstream = "https://github.com/" + owner + "/" + repo2 + "/releases/download/" + encodeURIComponent(tag) + "/" + asset.split("/").map(encodeURIComponent).join("/");
+    var reqHeaders = new Headers();
+    ["range", "if-range", "if-modified-since", "if-none-match", "user-agent", "accept"].forEach(function (h) {
+      var v = request.headers.get(h);
+      if (v) reqHeaders.set(h, v);
+    });
+    var method = request.method === "HEAD" ? "HEAD" : "GET";
+    var resp;
     try {
-      resp = await fetch(upstream, { method, headers, redirect: 'follow' });
+      resp = await fetch(upstream, { method: method, headers: reqHeaders, redirect: "follow" });
     } catch (e) {
-      return new Response('Upstream fetch failed', { status: 502 });
+      return jsonOut({ error: "upstream_fetch_failed", tag: tag, file: asset }, 502);
     }
-    const out = new Headers();
-    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']) {
-      const v = resp.headers.get(h);
+    if (resp.status === 404) {
+      return jsonOut({ error: "asset_not_found", owner: owner, repo: repo2, tag: tag, file: asset }, 404);
+    }
+    var out = new Headers();
+    ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"].forEach(function (h) {
+      var v = resp.headers.get(h);
       if (v) out.set(h, v);
-    }
-    if (!out.get('accept-ranges')) out.set('accept-ranges', 'bytes');
-    out.set('cache-control', 'no-store');
-    const fname = asset.split('/').pop();
-    out.set('content-disposition', resp.headers.get('content-disposition') || ('attachment; filename="' + fname + '"'));
+    });
+    if (!out.get("accept-ranges")) out.set("accept-ranges", "bytes");
+    out.set("cache-control", "no-store");
+    var fname = asset.split("/").pop();
+    out.set("content-disposition", resp.headers.get("content-disposition") || 'attachment; filename="' + fname + '"');
     return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: out });
   }
-}
+};
