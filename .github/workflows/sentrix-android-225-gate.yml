@@ -99,6 +99,12 @@ jobs:
         # instrument called it green. Both halves are checked here: the overlay gone within the 2.5 s
         # ceiling, and the app's own chrome actually on screen.
         run: |
+          # This step needs its own clean launch: the steps before it start and stop the app for
+          # their own shots, and a launch without the devtools flag leaves nothing to read. A
+          # fresh start is also the only launch whose overlay timing means anything.
+          adb shell am force-stop app.sentrix; sleep 2
+          adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
+          sleep 10
           # The devtools socket is not instant, so ask again for a few seconds rather than
           # reading once and calling a slow socket a fault. The record itself is written by
           # the app at hide time, so a late answer is still the answer.
