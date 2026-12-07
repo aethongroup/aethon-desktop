@@ -55,7 +55,21 @@ for (const f of files) {
 const want = arg('lang', null);
 const shown = want ? rows.filter(r => r.code === want) : rows;
 const completeFile = join(dir, 'complete.json');
-const declared = existsSync(completeFile) ? (JSON.parse(readFileSync(completeFile, 'utf8')).languages || []) : [];
+/* Two sources of "this language is claimed complete", because either one alone leaves the gate
+   checking nothing: complete.json, and window.LUCID_HAVE in i18n.js - the list the picker actually
+   offers. complete.json said ["en"] while the picker was offering ar-EG and ar-SA as complete, so
+   the completeness check covered English and nothing else; emptying every pack still passed. */
+function haveList() {
+  const t = readFileSync(join(ROOT, 'i18n.js'), 'utf8');
+  const m = t.match(/window\.LUCID_HAVE\s*=\s*\[([^\]]*)\]/s);
+  return m ? m[1].split(',').map(x => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : [];
+}
+const fromFile = existsSync(completeFile) ? (JSON.parse(readFileSync(completeFile, 'utf8')).languages || []) : [];
+const declared = [...new Set([...fromFile, ...haveList()])];
+if (has('gate') && declared.filter(c => c !== 'en').length === 0) {
+  console.log('FAIL: nothing is claimed complete and no pack is offered - this gate would pass on an empty reading');
+  process.exit(1);
+}
 
 if (has('json')) {
   console.log(JSON.stringify({ total: TOTAL, floor: FLOOR, languages: shown, declared, declaredIncomplete: declared.filter(c => !(rows.find(r => r.code === c) || {}).complete) }, null, 1));
