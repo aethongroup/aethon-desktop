@@ -86,6 +86,7 @@ jobs:
             adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app is not in the foreground after rotating back'; exit 1; }
             echo '--- the opening sequence, recorded (clean launch, hint already dismissed)'
             adb shell am force-stop app.sentrix; adb shell input keyevent 3; sleep 3
+            adb exec-out screencap -p > ev/launcher-ref.png
             adb shell rm -f /sdcard/launch.mp4
             ( adb shell screenrecord --time-limit 8 --bit-rate 8000000 /sdcard/launch.mp4 >/dev/null 2>&1 & )
             sleep 2
@@ -123,7 +124,7 @@ jobs:
           ls ev/rec-*.png | wc -l
       - name: The opening sequence must be one screen, then the app
         run: |
-          python3 tools/release/launch_phases.py 'ev/rec-*.png' > ev/launch-phases.txt 2>&1 || { cat ev/launch-phases.txt; exit 1; }
+          python3 tools/release/launch_phases.py 'ev/rec-*.png' ev/launcher-ref.png > ev/launch-phases.txt 2>&1 || { cat ev/launch-phases.txt; exit 1; }
           cat ev/launch-phases.txt
       - name: Save evidence
         if: always()
