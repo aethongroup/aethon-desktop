@@ -23,8 +23,9 @@ jobs:
       - name: The libraries Electron needs on a bare runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 libgbm1 fonts-noto-core fonts-noto-arabic || \
-            sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libasound2 libgbm1 fonts-noto-core
+          sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libgbm1 fonts-noto-core
+          # The ALSA package is renamed on newer Ubuntu images; take whichever name the image has.
+          sudo apt-get install -y -qq libasound2t64 || sudo apt-get install -y -qq libasound2
 
       - name: Install the shell's own dependencies
         working-directory: prism/desk-src
