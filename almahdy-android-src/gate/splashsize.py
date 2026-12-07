@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The mark is 83 dp of ink. Check every density of it, from the PNG headers.
 
-Usage: splashsize.py <res-dir> [<res-dir> ...]
+Usage: SPLASH_DP=107 splashsize.py <res-dir> [<res-dir> ...]   (default 83 dp)
 
 83 dp of ink in the app's own launch drawable, and the same 83 dp of ink inside
 the 288 dp Android 12+ canvas. A fraction of the short side cannot match a
@@ -12,7 +12,12 @@ import os
 import struct
 import sys
 
-DP = 83.0
+# The mark's size is the app's own number, not a gate constant. Mahdy draws 83 dp
+# of ink; EON draws 107 dp, which is 0.296 of a 360 dp short side - the same
+# fraction its opening screen draws (frames.py measures the box that way on the
+# device). A gate that hard-coded one app's number reported EON's own launch
+# drawable as a fault (run 47739699220), so the size is an argument now.
+DP = float(os.environ.get('SPLASH_DP', '83'))
 CANVAS_DP = 288.0
 SCALE = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0}
 TOL = 0.6
@@ -46,9 +51,9 @@ def main(dirs):
                       % (d, w, h, w / scale, 'ok' if ok else 'FAIL'))
                 bad += 0 if ok else 1
     if bad:
-        print('FAIL: %d size(s) are not 83 dp of ink in a 288 dp canvas' % bad)
+        print('FAIL: %d size(s) are not %.0f dp of ink in a 288 dp canvas' % (bad, DP))
         return 1
-    print('PASS: 83 dp of ink in the launch drawable and in the 288 dp splash canvas')
+    print('PASS: %.0f dp of ink in the launch drawable and in the 288 dp splash canvas' % DP)
     return 0
 
 

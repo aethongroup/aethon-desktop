@@ -168,7 +168,9 @@ jobs:
           # resources.arsc itself, not aapt2's dump: the dump prints a resource
           # line and can print nothing under it, which is how a check reports
           # "no configurations" for a drawable that is right there.
-          python3 almahdy-android-src/gate/splashsize.py eon-android-src/android/app/src/main/res
+          # EON's mark is 107 dp of ink: 0.296 of a 360 dp short side, the same
+          # fraction the opening screen draws and frames.py measures on the device.
+          SPLASH_DP=107 python3 almahdy-android-src/gate/splashsize.py eon-android-src/android/app/src/main/res
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           "$AAPT" dump resources "$APK" > /tmp/resources.txt
           for r in launch_background launch_background_drawable; do
