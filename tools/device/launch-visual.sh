@@ -58,7 +58,12 @@ for off in 600 1400 1900 2400 3500 5200 6500 8000; do
   # did the overlay hide" - the same build gave 1939 and 4084 ms depending on which instrument was
   # asked (run 47738996742). These lines come from performance.now() inside the page and are the timing
   # answer; the frames answer whether the mark was actually drawn.
-  adb logcat -d 2>/dev/null | grep -F "PRISMCLOCK" | sed 's/^.*PRISMCLOCK/PRISMCLOCK/' | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
+  # Epoch-prefixed, so the page's marks and the capture window are on one timeline: logcat stamps the
+  # line when MainActivity writes it, and visual-times.txt already holds each capture window in the same
+  # epoch. Without that, the clock and the strip cannot be compared at all - which is how a stale capture
+  # and a late hide looked identical.
+  adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" | sed 's/^.*PRISMCLOCK/PRISMCLOCK/' \
+    | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
 done
 
 mark_rc=0
