@@ -190,7 +190,11 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void openSettings(final String k) {
       runOnUiThread(new Runnable() { public void run() {
         try {
-                      else if ("notifications".equals(k)) {
+          // 386bf01 removed the notifaccess branch and left its `else if`
+          // standing, so this file has not compiled since 14:08 today and the
+          // FORGE APK could not be rebuilt at all. The remaining branch is the
+          // notifications one; it is an `if` again.
+          if ("notifications".equals(k)) {
             try {
               Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
               i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
