@@ -578,7 +578,7 @@ function delChat(id) {
 
 function titleFrom(text) {
   const clean = text.replace(/\s+/g, ' ').trim();
-  return clean.length > 46 ? clean.slice(0, 46) + '…' : clean || 'محادثة';
+  return clean.length > 46 ? clean.slice(0, 46) + '…' : clean || t('Chat');
 }
 
 /* ---------------- rendering ---------------- */
@@ -597,7 +597,7 @@ function renderChats() {
   const folders = $('#folders'); folders.innerHTML = '';
   folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('all'))), { onclick: () => { filterFolder = null; renderChats(); } }));
   for (const f of S.folders) {
-    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(isAr() ? ({ Work: 'شغل', Study: 'دراسة' }[f.name] || f.name) : f.name)), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
+    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(t(f.name))), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
 
   let chats = S.chats.slice();
@@ -678,7 +678,7 @@ function renderSuggest() {
 }
 
 function providerLabel() {
-  if (S.autoRoute) return 'توجيه تلقائي';
+  if (S.autoRoute) return t('Auto routing');
   const p = S.models.provider || 'lucid';
   return PROVIDERS[p] ? PROVIDERS[p].name : 'Lucid';
 }
@@ -749,7 +749,7 @@ async function artAction(btn) {
     try {
       const link = await publishLink(html);
       const box = btn.closest('.artifact').querySelector('.art-link'); box.hidden = false;
-      box.innerHTML = `<a href="${link}" target="_blank" rel="noopener">${link.slice(0, 48)}…</a><button data-art="copy" data-link="1">${ar ? 'نسخ' : 'Copy'}</button><button data-art="share" data-link="1">${ar ? 'مشاركة' : 'Share'}</button>`;
+      box.innerHTML = `<a href="${link}" target="_blank" rel="noopener">${link.slice(0, 48)}…</a><button data-art="copy" data-link="1">${t('Copy')}</button><button data-art="share" data-link="1">${ar ? 'مشاركة' : 'Share'}</button>`;
       box.dataset.link = link;
       try { await navigator.clipboard.writeText(link); toast(ar ? 'الرابط اتنسخ' : 'Link copied'); } catch (e) {}
     } catch (e) { toast(ar ? 'مقدرتش أعمل الرابط' : 'Could not make the link'); }
@@ -1179,7 +1179,7 @@ function openChatMenu(id) {
 }
 
 function exportChat(c) {
-  const md = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === 'user' ? 'أنت' : 'Lucid'}** (${m.time || ''})\n\n${m.content}\n`).join('\n---\n\n');
+  const md = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === 'user' ? t('You') : 'Lucid'}** (${m.time || ''})\n\n${m.content}\n`).join('\n---\n\n');
   download(`${c.title.replace(/[^\w\u0600-\u06FF -]/g, '') || 'lucid-chat'}.md`, md, 'text/markdown');
 }
 function download(name, text, type) {
@@ -1564,7 +1564,7 @@ function wire() {
   $('#voiceEnd').onclick = endVoice;
   $('#voiceOrb').onclick = () => { if (callState === 'speak') { stopSpeaking(); } };
   { const lc = $('#vcLang'); if (lc) lc.onclick = () => { window.__callLang = window.__callLang === 'ar' ? 'en' : 'ar'; lc.textContent = window.__callLang.toUpperCase(); toast(window.__callLang === 'ar' ? 'بسمعك بالعربي' : 'Listening in English'); }; }
-  $('#voiceMute').onclick = () => { voiceMuted = !voiceMuted; stopSpeaking(); toast(voiceMuted ? 'الرد الصوتي مقفول' : 'الرد الصوتي شغال'); };
+  $('#voiceMute').onclick = () => { voiceMuted = !voiceMuted; stopSpeaking(); toast(voiceMuted ? t('Voice replies muted') : t('Voice replies on')); };
 
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
   $('#settingsBtn').onclick = () => { openSettings('general'); closeSidebar(); };
@@ -1607,10 +1607,10 @@ function wire() {
     try {
       const j = JSON.parse(await f.text());
       if (!j.chats) throw new Error('bad file');
-      S = Object.assign(DEFAULT(), j); await adoptInlineImages(S); written.clear(); saveNow(); applyTheme(); renderAll(); toast('اتسترجع');
+      S = Object.assign(DEFAULT(), j); await adoptInlineImages(S); written.clear(); saveNow(); applyTheme(); renderAll(); toast(t('Restored'));
     } catch (err) { toast('الملف ليس نسخة احتياطية صالحة'); }
   };
-  $('#wipeAll').onclick = async () => { if (askConfirm('هتمسح كل المحادثات والإعدادات من الجهاز. متأكد؟')) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast('اتمسح'); } };
+  $('#wipeAll').onclick = async () => { if (askConfirm(t('This erases all chats and settings from this device. Sure?'))) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast(t('Erased')); } };
 
   document.addEventListener('click', (e) => {
     const chd = e.target.closest('.has-art .code-head'); if (chd && !e.target.closest('button')) chd.parentElement.classList.toggle('open');
