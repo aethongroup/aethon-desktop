@@ -14,6 +14,15 @@ payload at build time; it is not the source.
 Build and ship: `make-payload.mjs` from this directory, then the web zip (this directory, zipped at
 its root) is deployed to the `lucid-aethon` Pages project.
 
+## Deploying: the tree must be at or after a1da145
+
+A deploy assembled from an older working copy silently reverts whatever landed after it. The last
+fix that must not be lost is commit `a1da145` (build v764): the call language is detected per
+sentence, the manual pick sticks, and a message too short to tell gets a question instead of a
+guess. Before you deploy, `git log --oneline -1` in this directory must show `a1da145` or a
+commit after it, and the page must answer `v764` or higher in `<meta name="build">`. If it does
+not, you are about to publish the older behaviour - rebuild from main first.
+
 ## The two files a rebuild from the site loses
 
 `_worker.js` and `_headers` are config. The site never serves them as files, so a deploy assembled
