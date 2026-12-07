@@ -109,7 +109,23 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
 sleep 12
+# What is actually in front, and is the screen awake, at the moment of the capture. The last run
+# measured a screenshot of the launcher and called the wallpaper's edge the app's edge; a capture
+# is only evidence if the app is the thing in it.
+{
+  echo "--- at the portrait capture"
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -2
+  adb shell dumpsys power | grep -E "mWakefulness=" | head -1
+  adb shell dumpsys activity activities | grep -E "topResumedActivity" | head -2
+} | tee -a "$EV/eon-focus.txt"
 adb exec-out screencap -p > "$EV/eon-4-portrait-full.png" 2>/dev/null || true
+if adb shell dumpsys window | grep -E "mCurrentFocus" | grep -q "$PKG"; then
+  echo "PASS: the app is the focused window at the capture"
+else
+  echo "FAIL: the app is not the focused window at the capture - this screenshot is not evidence"
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -2
+  exit 1
+fi
 convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+0" +repage "$EV/eon-5-portrait-top.png" || true
 convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+$((H-H/4))" +repage "$EV/eon-6-portrait-bottom.png" || true
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
