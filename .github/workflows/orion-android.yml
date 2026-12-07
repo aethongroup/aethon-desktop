@@ -239,13 +239,20 @@ jobs:
           cat "$APK.sha256"
           CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt || true)
           WEB=$(cat /tmp/web.sha256)
+          # The build stamp has to be readable from the running app, and the release is
+          # where a stranger looks first, so read it out of the APK that is about to be
+          # published rather than trusting the source tree.
+          STAMP=$(unzip -p "$APK" assets/www/index.html | grep -o 'orion-web-v[0-9]\+' | head -1 || true)
+          test -n "$STAMP" || { echo "FAIL: the packaged page carries no orion-web-vNNN build stamp"; exit 1; }
+          echo "packaged build stamp: $STAMP"
           NOTES=$(mktemp)
           {
             echo "ORION for Android $VERSION."
             echo ""
-            echo "The ORION shell is bundled inside the APK and laid out at the phone's own landscape width, so it runs its desktop layout at native resolution. It opens with no network."
+            echo "The ORION shell is bundled inside the APK and laid out at the phone's own portrait width, so the app runs the phone layout: portrait only, no sideways scrolling at 360 or 390 px. It opens with no network."
             echo "The app checks for its own updates and installs them inside the app."
             echo ""
+            echo "build stamp: $STAMP"
             echo "web index.html: $WEB"
             echo "signing: $CERT"
           } > "$NOTES"
