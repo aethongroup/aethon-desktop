@@ -232,5 +232,7 @@ window.LUCIDTR['ar-EG'] = {
   "by DATUM": "من DATUM",
   "Version": "الإصدار",
   "Search the web": "بحث في الويب",
-  "0 tokens": "0 وحدة"
+  "0 tokens": "0 وحدة",
+  "No provider connected": "مفيش مزوّد متصل",
+  "Offline": "أوفلاين"
 };

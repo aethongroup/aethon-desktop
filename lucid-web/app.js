@@ -237,19 +237,9 @@ async function exportState() {
 
 /* ---------------- i18n ---------------- */
 const DICT = {
-  ar: {
-    newChat: 'محادثة جديدة', searchChats: 'ابحث في المحادثات', typeMsg: 'اكتب رسالتك…',
-    welcomeH1: 'أهلاً، أنا Lucid', welcomeP: 'اسألني أي حاجة: كود، كتابة، تحليل، ترجمة. أو ابدأ من واحدة من دول.',
-    today: 'النهاردة', earlier: 'أقدم', pinned: 'مثبتة', all: 'الكل',
-    emptyChats: 'لا توجد محادثات بعد. ابدأ محادثة.', copy: 'نسخ', copied: 'تم النسخ',
-    regen: 'إعادة', edit: 'تعديل', stop: 'إيقاف', send: 'إرسال',
-    thinking: 'بيفكر…', noKey: 'لا يوجد مزوّد متصل', offline: 'أوفلاين', tokens: 'توكن',
-    you: 'أنت', saved: 'اتحفظ', deleted: 'اتمسحت', rename: 'تغيير الاسم', del: 'حذف',
-    pin: 'تثبيت', unpin: 'إلغاء التثبيت', folder: 'مجلد', moveTo: 'حطها في',
-    noFolder: 'بدون مجلد', exportChat: 'تصدير المحادثة', micDenied: 'محتاج إذن الميكروفون',
-    voiceUnsupported: 'الصوت غير مدعوم في هذا المتصفح. جرّب Chrome.',
-    listening: 'بتسمع…', speaking: 'بيتكلم…', waitReply: 'بيفكر…'
-  },
+  /* DICT.ar used to hold the dialect strings here. Every one of them is in the ar-EG pack under
+     its English source now, and t() reads DICT.en for the key and then the pack for the language, so
+     leaving a second copy here is how the two drift apart. */
   en: {
     newChat: 'New chat', searchChats: 'Search chats', typeMsg: 'Message Lucid…',
     welcomeH1: "Hi, I'm Lucid", welcomeP: 'Ask me anything: code, writing, analysis, translation. Or start here.',
