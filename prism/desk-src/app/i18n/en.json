@@ -465,6 +465,7 @@
  "Folder": "Folder",
  "Disconnect": "Disconnect",
  "Sending to: {f} in your Drive": "Sending to: {f} in your Drive",
+ "PRISM will create a folder called {f} in your Drive.": "PRISM will create a folder called {f} in your Drive.",
  "Uploads": "Uploads",
  "Saved to Drive": "Saved to Drive",
  "Upload failed": "Upload failed",
