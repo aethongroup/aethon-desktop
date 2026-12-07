@@ -47,6 +47,9 @@ function load(web, code) {
   return { obj };
 }
 
+function provenance(code) {
+  try { return JSON.parse(readFileSync(join('tools', 'i18n-provenance.json'), 'utf8'))[code] || null; } catch (e) { return null; }
+}
 function check(web, code, sourceKeys) {
   const fails = [];
   const r = load(web, code);
@@ -55,6 +58,11 @@ function check(web, code, sourceKeys) {
   const obj = r.obj;
   const keys = Object.keys(obj);
   if (!keys.length) return ['pack is empty'];
+  const prov = provenance(code);
+  const raw = readFileSync(join(web, 'i18n', code + '.js'), 'utf8');
+  const marked = /MACHINE TRANSLATION, UNREVIEWED/.test(raw);
+  if (prov && prov.source === 'machine' && !marked) fails.push('provenance says machine but the file does not say MACHINE TRANSLATION, UNREVIEWED');
+  if (!prov && marked) fails.push('file claims machine provenance that tools/i18n-provenance.json does not record');
   const src = new Set(sourceKeys);
   const unknown = keys.filter(k => !src.has(k));
   if (unknown.length) fails.push(unknown.length + ' key(s) not in i18n-src.json, e.g. ' + JSON.stringify(unknown[0]).slice(0, 60));
@@ -88,7 +96,7 @@ function selftest() {
     const f = check(WEB, code, src);
     ok('the hand-written pack ' + code + ' passes', f.length === 0, f.join(' | ') || 'clean');
   }
-  const stub = check(WEB, 'fr-FR', src);
+  const stub = check(WEB, 'de-DE', src);
   ok('an empty stub is rejected', stub.length > 0, stub[0] || 'no reason given');
   /* a planted pack that is English with a French header: the failure this gate exists for */
   const plant = 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-XX\'] = {' + src.slice(0, 40).map(k => JSON.stringify(k) + ':' + JSON.stringify(k)).join(',') + '};\n';

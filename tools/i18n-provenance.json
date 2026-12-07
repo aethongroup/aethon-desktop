@@ -1,0 +1,9 @@
+{
+  "fr-FR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 296,
+    "at": "2026-12-07"
+  }
+}

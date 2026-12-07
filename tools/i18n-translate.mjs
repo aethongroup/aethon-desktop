@@ -20,6 +20,23 @@ const BATCH = Number(opt('batch', 30));
 const code = opt('code');
 if (!code) { console.log('need --code <xx-YY>'); process.exit(2); }
 
+
+/* Provenance: a machine pack must never look hand-checked. The header says so in the file itself and
+   tools/i18n-provenance.json records it per code, so the claim survives being copied around. */
+function header(code) {
+  return "/* " + code + " - LUCID interface strings.\n" +
+    "   MACHINE TRANSLATION, UNREVIEWED: produced in batches through the free chain and passed the\n" +
+    "   mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented\n" +
+    "   as if it were. Keys are the English source strings from i18n-src.json. */\n";
+}
+function record(code, have) {
+  const p = join('tools', 'i18n-provenance.json');
+  let all = {};
+  try { all = JSON.parse(readFileSync(p, 'utf8')); } catch (e) {}
+  all[code] = { source: 'machine', reviewed: false, gate: 'tools/i18n-pack-gate.mjs', keys: Object.keys(have).length, at: new Date().toISOString().slice(0, 10) };
+  writeFileSync(p, JSON.stringify(all, null, 2) + '\n');
+}
+
 const src = JSON.parse(readFileSync(join(WEB, 'i18n-src.json'), 'utf8')).keys;
 const path = join(WEB, 'i18n', code + '.js');
 let have = {};
@@ -65,7 +82,8 @@ for (let i = 0; i < todo.length; i += BATCH) {
   if (!got) { console.log('batch at ' + i + ' did not come back as JSON; leaving it for the next run'); break; }
   let n = 0;
   for (const k of keys) { const v = got[k]; if (typeof v === 'string' && v.trim()) { have[k] = v.trim(); n++; } }
-  writeFileSync(path, "/* " + code + " - LUCID interface strings, translated in batches and gated. */\nwindow.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['" + code + "'] = " + JSON.stringify(have, null, 1) + ";\n");
+  writeFileSync(path, header(code) + "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['" + code + "'] = " + JSON.stringify(have, null, 1) + ";\n");
+  record(code, have);
   console.log(code + ': ' + Object.keys(have).length + '/' + src.length + ' keys (' + n + ' this batch)');
   await new Promise(s => setTimeout(s, 1200));
 }
