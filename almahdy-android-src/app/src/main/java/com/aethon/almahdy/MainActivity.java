@@ -662,6 +662,12 @@ public class MainActivity extends Activity {
                     web.evaluateJavascript(
                             "(function(){try{"
                           + "var g=document.getElementById('pgx'),m=document.getElementById('md');"
+                          // A page timer of our own, so a frozen page is visible
+                          // as a frozen count even when the page itself is silent.
+                          + "window.__tk=window.__tk||0;"
+                          + "if(!window.__ti){window.__ti=setInterval(function(){window.__tk++},250);}"
+                          + "window.__to=window.__to||0;"
+                          + "if(!window.__tq){window.__tq=setTimeout(function(){window.__to=1},1000);}"
                           + "return 'vis='+document.visibilityState+' ready='+document.readyState"
                           + "+' pgx='+(g?('['+g.textContent+']'):'no-sheet')"
                           + "+' md='+(m?('['+(m.textContent||'').slice(0,70)+']'):'none')"
@@ -669,6 +675,7 @@ public class MainActivity extends Activity {
                           + "+' line='+(typeof lvLine==='function'?lvLine():'none')"
                           + "+' focus='+document.hasFocus()"
                           + "+' hdr='+(function(){var h=document.querySelector('header');return h?getComputedStyle(h).paddingTop:'none'})()"
+                          + "+' tk='+(window.__tk||0)+' to='+(window.__to||0)"
                           + "+' now='+Math.round(performance.now());"
                           + "}catch(e){return 'err '+e}})()",
                             v -> {
@@ -856,11 +863,15 @@ public class MainActivity extends Activity {
         super.onResume();
         Log.i(TAG, "lifecycle resume");
         // A page that came back from the camera has been through a pause, and a
-        // paused WebView can leave its own timers stopped. Resuming them costs
-        // nothing when they were never stopped.
+        // paused WebView can leave its own timers stopped. onResume() is what
+        // releases a paused WebView; resumeTimers() covers the case where the
+        // timers alone were stopped. Both are cheap when nothing was paused.
         try {
             if (web != null) {
+                web.onResume();
+                Log.i(TAG, "lifecycle web resumed");
                 web.resumeTimers();
+                Log.i(TAG, "lifecycle timers resumed");
             }
         } catch (Throwable ignored) {
         }
@@ -872,6 +883,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         Log.i(TAG, "lifecycle pause");
+        // Paired with onResume(), so the WebView's own pause is what the page
+        // sees, and its own resume is what brings the page back.
+        try {
+            if (web != null) {
+                web.onPause();
+                Log.i(TAG, "lifecycle web paused");
+            }
+        } catch (Throwable ignored) {
+        }
         super.onPause();
     }
 

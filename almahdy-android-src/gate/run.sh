@@ -487,6 +487,18 @@ else
   else
     echo "NOTE: the photo was not accepted back from the camera; the log above says why"
   fi
+  # The page's own clock: the sheet arms a 30 s fetch probe and a 65 s hard cap
+  # with setTimeout. If neither fires, the page's timers are stopped and no
+  # amount of waiting will produce a card. The app-side heartbeat counts page
+  # timer ticks, so this is measured, not inferred from the screen.
+  TK=$(adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
+  TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
+  echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
+  if [ -n "$TKF" ] && [ -n "$TKL" ] && [ "$TKL" -gt "$TKF" ] 2>/dev/null; then
+    echo "PASS: the page's own timers are still ticking after the camera"
+  else
+    echo "RED: the page's own timers are stopped after the camera (no tick between first and last probe)"
+  fi
 fi
 
 # The launcher icon in the APK itself: the old app's artwork, byte for byte,
