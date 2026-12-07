@@ -161,7 +161,7 @@ public class MainActivity extends BridgeActivity {
            This bridge is what the page's LucidNative.saveFile/shareFile call into: the bytes land in
            the phone's Downloads folder, and the same file can go to the system share sheet. */
         if (bridge != null && bridge.getWebView() != null) {
-            bridge.getWebView().addJavascriptInterface(new ExportBridge(), "LucidAndroid");
+            bridge.getWebView().addJavascriptInterface(new NativeBridge(), "LucidAndroid");
         }
 
         /* the insets arrive before the page has parsed its script, and again on rotation; these
@@ -286,7 +286,7 @@ public class MainActivity extends BridgeActivity {
 
     /* Files a browser download cannot deliver inside a WebView. Both methods arrive on the
        JavaScript bridge's background thread, so anything touching the UI is posted back. */
-    public class ExportBridge {
+    public class NativeBridge {
         private byte[] bytes(String b64) {
             try { return android.util.Base64.decode(b64, android.util.Base64.DEFAULT); }
             catch (Exception e) { return new byte[0]; }
@@ -316,6 +316,16 @@ public class MainActivity extends BridgeActivity {
                     Log.i(TAG, "export saved " + name + " bytes=" + data.length);
                 }
             } catch (Exception e) { Log.w(TAG, "export failed " + e); }
+        }
+
+        /* Whether Android's mixer actually has audio playing. A WebView can decode a clip and
+           produce no sound; this is the platform's own answer, not the page's. */
+        @android.webkit.JavascriptInterface
+        public boolean audioActive() {
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                return am != null && am.isMusicActive();
+            } catch (Exception e) { return false; }
         }
 
         @android.webkit.JavascriptInterface
