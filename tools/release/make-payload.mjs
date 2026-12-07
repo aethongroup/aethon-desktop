@@ -58,6 +58,23 @@ const walk = (dir, base = dir) => {
 };
 const copyTree = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const rel of walk(from)) { fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true }); fs.copyFileSync(path.join(from, rel), path.join(to, rel)); } };
 
+
+// The page can be asked which build it is, and the answer has to come from the build. The source tree
+// carries <meta name="build" content="unstamped">; every tree this script packages gets the real build
+// written into it, so the number cannot drift from the artifact. Products whose page carries no such meta
+// are left alone rather than failed - the stamp is a property of pages that opt in by carrying it.
+const stampPage = (dir, build) => {
+  const page = path.join(dir, 'index.html');
+  if (!fs.existsSync(page)) return null;
+  const html = fs.readFileSync(page, 'utf8');
+  const re = /<meta name="build" content="[^"]*">/;
+  if (!re.test(html)) return null;
+  const out = html.replace(re, `<meta name="build" content="${build}">`);
+  fs.writeFileSync(page, out);
+  const found = [...out.matchAll(/<meta name="build" content="([^"]*)">/g)].map((x) => x[1]);
+  if (found.length !== 1 || found[0] !== build) fail(`the build stamp in ${page} did not take: ${JSON.stringify(found)}`);
+  return build;
+};
 const PRODUCTS = JSON.parse(fs.readFileSync(path.join(HERE, 'products.json'), 'utf8'));
 // lucid is the default because it is the only product that was calling this before it took a name.
 const P = args.product || 'lucid';
@@ -164,6 +181,11 @@ if (CFG.android.layout === 'tree') {
 const nm = (key) => CFG.assets[key].replace('{p}', P).replace('{build}', BUILD);
 const webStage = path.join(OUT, '.web');
 copyTree(WEB, webStage);
+const stampedWeb = stampPage(webStage, BUILD);
+const stampedDesk = stampPage(path.join(stageDesk, CFG.desktop.web_dir), BUILD);
+if (stageAnd) stampPage(path.join(stageAnd, CFG.android.web_dir), BUILD);
+if (stampedWeb) console.log(`build stamp ${stampedWeb} written into the web and desktop trees`);
+else console.log('build stamp: this product\'s page carries no <meta name="build">, nothing stamped');
 execFileSync('zip', ['-qr', path.join(OUT, `${nm('web')}.zip`), '.'], { cwd: webStage });
 execFileSync('tar', ['czf', path.join(OUT, `${nm('web')}.tar.gz`), '.'], { cwd: webStage });
 execFileSync('tar', ['czf', path.join(OUT, `${nm('desktop')}.tar.gz`), './package.json', './preload.js', './main.js', `./${CFG.desktop.web_dir}`], { cwd: stageDesk });

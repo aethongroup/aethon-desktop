@@ -78,3 +78,16 @@ manifest treats as the build. Deploy and package from the stamped copy, not from
 
 `page-integrity` enforces both halves: run on the source it fails if the stamp is anything but the placeholder,
 run on a directory about to ship with `--require-stamp` it fails unless the stamp equals the cache name.
+
+Two notes that go with the stamp:
+
+**A stale sw.js read right after a deploy is edge lag, not a stale deploy.** Cloudflare Pages serves the new
+deployment at once but a PoP can keep answering the previous copy of a file for a few seconds. Tell them apart
+by reading the page as well: if index.html already carries the new build stamp while one of three sw.js reads
+still returns the old cache name, the deploy landed and the edge is catching up. A genuinely stale deploy shows
+the old stamp on the page too.
+
+**Payload v121 predates the stamp.** The desktop 1.0.68 and mac 1.0.68 builds were packaged from it, so their
+installers carry no `<meta name="build">`. `make-payload.mjs` now stamps every staged tree it packages, so v122
+onward carry it, and the mac/desktop readback proves the stamp inside the shipped app rather than only on the
+web.
