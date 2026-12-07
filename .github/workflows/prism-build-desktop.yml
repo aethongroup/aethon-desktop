@@ -32,9 +32,8 @@ on:
         required: true
         type: string
       publish:
-        description: Attach the installers to the release. Leave false to build and keep them as artifacts only.
+        description: Attach the built installers to the release (required: true publishes, false keeps them as artifacts).
         required: true
-        default: 'false'
         type: string
 
 jobs:
