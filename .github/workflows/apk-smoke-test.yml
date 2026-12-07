@@ -82,12 +82,18 @@ jobs:
             echo "NOTE: no expected sha256 given, so the bytes were not checked against anything"
           fi
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          # Absolute path, handed to every later step: run 47870370803 downloaded and
+          # verified the bytes, then the emulator script could not find them by a
+          # relative glob and installed "". The file this run checked is named here.
+          echo "APK_PATH=$GITHUB_WORKSPACE/$(basename "$APK")" >> "$GITHUB_ENV"
 
       - name: Read its identity out of the APK
         run: |
           set -e
           mkdir -p ev
-          APK=$(ls ./*.apk | head -1)
+          APK="${APK_PATH:-}"
+          [ -n "$APK" ] && [ -f "$APK" ] || APK=$(ls "$GITHUB_WORKSPACE"/*.apk 2>/dev/null | head -1)
+          test -n "$APK" || { echo "FAIL: the APK this run verified is not on this runner"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
           "$BT/aapt" dump badging "$APK" > ev/badging.txt 2>/dev/null || true
           head -3 ev/badging.txt
@@ -152,8 +158,11 @@ jobs:
             echo "--- device: $(adb shell getprop ro.product.cpu.abi | tr -d '\r'), $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
             adb shell df -h /data | tail -1
 
-            APK=$(ls ./*.apk | head -1)
-            echo "--- installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+            pwd
+            APK="${APK_PATH:-}"
+            [ -n "$APK" ] && [ -f "$APK" ] || APK=$(ls "$GITHUB_WORKSPACE"/*.apk 2>/dev/null | head -1)
+            test -n "$APK" || { echo "FAIL: no APK at $GITHUB_WORKSPACE - the file this run downloaded and verified is not here"; ls -l "$GITHUB_WORKSPACE" | head -20; exit 1; }
+            echo "--- installing $(basename "$APK") ($(stat -c%s "$APK") bytes) from $APK"
             adb install -r "$APK" > ev/install.txt 2>&1 || adb install "$APK" >> ev/install.txt 2>&1
             tail -3 ev/install.txt
             grep -q "Success" ev/install.txt || { echo "FAIL: the APK did not install; see ev/install.txt"; exit 1; }
