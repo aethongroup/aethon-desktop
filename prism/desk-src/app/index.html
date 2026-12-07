@@ -34,7 +34,7 @@ html{background:#07040a}
 @media (max-width:560px){#toast{bottom:calc(var(--toast-lift,56px) + var(--sab) + 12px)}}
 
 </style>
-<script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
+<script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);try{var a=JSON.parse(localStorage.getItem("prism-appearance")||"null");if(a){var K=["bg","panel","panel2","txt","dim","acc1","acc2","cut"];for(var i2=0;i2<K.length;i2++){if(a[K[i2]])r.style.setProperty("--"+K[i2],a[K[i2]]);}if(a.lineA!=null&&a.txt){var hx=String(a.txt).replace("#","");if(hx.length===3)hx=hx[0]+hx[0]+hx[1]+hx[1]+hx[2]+hx[2];r.style.setProperty("--line","rgba("+parseInt(hx.slice(0,2),16)+","+parseInt(hx.slice(2,4),16)+","+parseInt(hx.slice(4,6),16)+","+a.lineA+")");}}}catch(e){}var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -1740,7 +1740,7 @@ ramp:"Speed ramp",ramp_off:"Off",ramp_in:"Slow to fast",ramp_out:"Fast to slow",
 voice:"Voice",search:"Search",v_chipmunk:"Chipmunk",v_deep:"Deep",v_robot:"Robot",v_echo:"Echo",
 tp_neon:"Neon",tp_minimal:"Minimal",tp_shadow:"Shadow",tp_outline:"Outline",tp_box:"Boxed",
 grid:"Grid",
-projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",dlApp:"Download app",projectsEmpty:"No projects yet. Your work saves here on this device.",psSample:"Try a sample photo",introLead:"Cut video, add text and shapes, export. All on this device.",introOnce:"Shown once per device.",introGo:"Start",srtExport:"Export .srt",srtImport:"Import subtitles",srtBad:"Could not read this subtitle file",srtNone:"No text clips to export",fullPrev:"Fullscreen preview",close2:"Close","abPlayPause":"Play / Pause","abSplit":"Split","abDeleteClip":"Delete clip","abUndoRedo":"Undo / Redo","abNudgeClipShift1":"Nudge clip (Shift 1 s, Ctrl shorten / lengthen)","abMoveClipToAnother":"Move clip to another track","abTrimTheStartShift":"Trim the start (Shift 1 s)","abMarker":"Marker","abLoop":"Loop","abThisPanel":"This panel","abVideoDesignStudio":"Video & Design Studio","abAProductOfDatum":"A Product of DATUM Technology Group","abInstallApp":"Install app","abClose":"Close","abOnline":"Online","abOfflineYourWorkStays":"Offline: your work stays saved on this device","abCheckForUpdates":"Check for updates","expSplit":"Split into parts","expMinutes":"minutes","expSplitGo":"Split and export each part","expTotal":"total","expPart":"Rendering part","downloadAll":"Download all","t_splitNeed":"Enter a part length in minutes","capStudio":"Caption studio","capCount":"cues","capCountOne":"cue","capCountMany":"cues","capEmpty":"No captions yet. Add a cue at the playhead, or paste your script.","capAddCue":"+ Cue","capSplitCue":"Split","capDel":"Delete cue","capImport":"Import .srt","capExport":"Export .srt","capFont":"Font","capWeight":"Weight","capSize":"Size","capColour":"Colour","capBox":"Background","capBoxNone":"None","capBoxSolid":"Block","capBoxPill":"Pill","capOutline":"Outline","capPos":"Position","capTop":"Top","capMid":"Middle","capLow":"Lower third","capCaps":"Case","capCapsOn":"UPPERCASE","capCapsOff":"As typed","capApplies":"One style writes to every caption on the timeline. Tap a cue to jump to it.","capPaste":"Paste script","capPasteGo":"Add lines","capNoSel":"Select a cue first","capSeek":"Jump to this cue","capText":"Caption text"},
+projects:"Projects",projectsHint:"Saved on this device. Tap a project to open it.",newProject:"+ New project",openProject:"Open",duplicateP:"Duplicate",deleteP:"Delete",confirmDelP:"Delete this project? Its media files stay on this device.",t_pOpened:"Project opened",t_pDup:"Project duplicated",fitBlur:"Blur fill",duck:"Duck other audio",duckHint:"Lowers other audio while this clip plays",emojis:"Emoji",dlApp:"Download app",projectsEmpty:"No projects yet. Your work saves here on this device.",psSample:"Try a sample photo",introLead:"Cut video, add text and shapes, export. All on this device.",introOnce:"Shown once per device.",introGo:"Start",srtExport:"Export .srt",srtImport:"Import subtitles",srtBad:"Could not read this subtitle file",srtNone:"No text clips to export",fullPrev:"Fullscreen preview",close2:"Close","abPlayPause":"Play / Pause","abSplit":"Split","abDeleteClip":"Delete clip","abUndoRedo":"Undo / Redo","abNudgeClipShift1":"Nudge clip (Shift 1 s, Ctrl shorten / lengthen)","abMoveClipToAnother":"Move clip to another track","abTrimTheStartShift":"Trim the start (Shift 1 s)","abMarker":"Marker","abLoop":"Loop","abThisPanel":"This panel","abVideoDesignStudio":"Video & Design Studio","abAProductOfDatum":"A Product of DATUM Technology Group","abInstallApp":"Install app","abClose":"Close","abOnline":"Online","abOfflineYourWorkStays":"Offline: your work stays saved on this device","abCheckForUpdates":"Check for updates","expSplit":"Split into parts","expMinutes":"minutes","expSplitGo":"Split and export each part","expTotal":"total","expPart":"Rendering part","downloadAll":"Download all","t_splitNeed":"Enter a part length in minutes","moreAppearance":"Appearance","aprPreset":"Preset","aprColours":"Colours","aprLine":"Line strength","aprCut":"Corner cut","aprReset":"Reset","aprDone":"Done","aprSaved":"saved","aprUnsaved":"not saved","aprAccent":"Accent","aprAccent2":"Accent 2","aprBg":"Background","aprPanel":"Panel","aprText":"Text","aprLowBg":"text on background","aprLowPanel":"text on panel","aprWarn":"This combination is not readable: {pairs}. The minimum is 4.5:1. It is shown, but it is not saved, so the last readable setting stays.","capStudio":"Caption studio","capCount":"cues","capCountOne":"cue","capCountMany":"cues","capEmpty":"No captions yet. Add a cue at the playhead, or paste your script.","capAddCue":"+ Cue","capSplitCue":"Split","capDel":"Delete cue","capImport":"Import .srt","capExport":"Export .srt","capFont":"Font","capWeight":"Weight","capSize":"Size","capColour":"Colour","capBox":"Background","capBoxNone":"None","capBoxSolid":"Block","capBoxPill":"Pill","capOutline":"Outline","capPos":"Position","capTop":"Top","capMid":"Middle","capLow":"Lower third","capCaps":"Case","capCapsOn":"UPPERCASE","capCapsOff":"As typed","capApplies":"One style writes to every caption on the timeline. Tap a cue to jump to it.","capPaste":"Paste script","capPasteGo":"Add lines","capNoSel":"Select a cue first","capSeek":"Jump to this cue","capText":"Caption text"},
 ar:{presents:"DATUM تقدّم",tagline:"استوديو فيديو وتصميم",productOf:"منتج من مجموعة DATUM التقنية",
 new:"جديد",export:"تصدير",split:"تقسيم",dup:"نسخ",del:"حذف",addTrack:"+ مسار",addText:"T نص",
 dragHint:"اسحب على المعاينة لتحريك الطبقة المحددة",preparing:"جاري التجهيز…",cancel:"إلغاء",
@@ -1798,7 +1798,7 @@ ramp:"تدرج السرعة",ramp_off:"بدون",ramp_in:"من بطيء لسري
 voice:"تغيير الصوت",search:"بحث",v_chipmunk:"سنجاب",v_deep:"عميق",v_robot:"روبوت",v_echo:"صدى",
 tp_neon:"نيون",tp_minimal:"بسيط",tp_shadow:"بظل",tp_outline:"محدد",tp_box:"في صندوق",
 grid:"شبكة",
-projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",psSample:"جرّب صورة جاهزة",introLead:"اقطع الفيديو، ضيف نص وأشكال، وصدّر. كله على جهازك.",introOnce:"بتظهر مرة واحدة على الجهاز ده.",introGo:"ابدأ",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق","abPlayPause":"تشغيل / إيقاف","abSplit":"تقسيم","abDeleteClip":"حذف المقطع","abUndoRedo":"تراجع / إعادة","abNudgeClipShift1":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","abMoveClipToAnother":"نقل المقطع إلى مسار آخر","abTrimTheStartShift":"قصّ البداية (Shift = ثانية)","abMarker":"علامة","abLoop":"تكرار","abThisPanel":"هذه النافذة","abVideoDesignStudio":"استوديو فيديو وتصميم","abAProductOfDatum":"منتج من مجموعة DATUM للتقنية","abInstallApp":"تثبيت التطبيق","abClose":"إغلاق","abOnline":"متصل","abOfflineYourWorkStays":"غير متصل: شغلك محفوظ على جهازك","expSplit":"تقسيم إلى أجزاء","expMinutes":"دقيقة","expSplitGo":"اقسم وصدّر كل جزء","expTotal":"الإجمالي","expPart":"جارٍ تصدير الجزء","downloadAll":"نزّل الكل","t_splitNeed":"أدخل طول الجزء بالدقائق","capStudio":"استوديو الترجمة","capCount":"مقطع","capCountOne":"مقطع","capCountMany":"مقاطع","capEmpty":"مفيش ترجمة لسه. ضيف مقطع عند المؤشر أو الصق النص بتاعك.","capAddCue":"+ مقطع","capSplitCue":"تقسيم","capDel":"حذف المقطع","capImport":"استيراد .srt","capExport":"تصدير .srt","capFont":"الخط","capWeight":"السماكة","capSize":"الحجم","capColour":"اللون","capBox":"الخلفية","capBoxNone":"بدون","capBoxSolid":"بلوك","capBoxPill":"كبسولة","capOutline":"حدود","capPos":"الموضع","capTop":"أعلى","capMid":"وسط","capLow":"الثلث السفلي","capCaps":"الحالة","capCapsOn":"حروف كبيرة","capCapsOff":"كما هو مكتوب","capApplies":"ستايل واحد بيتكتب على كل الترجمات على التايم لاين. اضغط على مقطع تروح له.","capPaste":"الصق النص","capPasteGo":"أضف السطور","capNoSel":"اختار مقطع الأول","capSeek":"روح للمقطع ده","capText":"نص الترجمة"}};
+projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",psSample:"جرّب صورة جاهزة",introLead:"اقطع الفيديو، ضيف نص وأشكال، وصدّر. كله على جهازك.",introOnce:"بتظهر مرة واحدة على الجهاز ده.",introGo:"ابدأ",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق","abPlayPause":"تشغيل / إيقاف","abSplit":"تقسيم","abDeleteClip":"حذف المقطع","abUndoRedo":"تراجع / إعادة","abNudgeClipShift1":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","abMoveClipToAnother":"نقل المقطع إلى مسار آخر","abTrimTheStartShift":"قصّ البداية (Shift = ثانية)","abMarker":"علامة","abLoop":"تكرار","abThisPanel":"هذه النافذة","abVideoDesignStudio":"استوديو فيديو وتصميم","abAProductOfDatum":"منتج من مجموعة DATUM للتقنية","abInstallApp":"تثبيت التطبيق","abClose":"إغلاق","abOnline":"متصل","abOfflineYourWorkStays":"غير متصل: شغلك محفوظ على جهازك","expSplit":"تقسيم إلى أجزاء","expMinutes":"دقيقة","expSplitGo":"اقسم وصدّر كل جزء","expTotal":"الإجمالي","expPart":"جارٍ تصدير الجزء","downloadAll":"نزّل الكل","t_splitNeed":"أدخل طول الجزء بالدقائق","moreAppearance":"المظهر","aprPreset":"قالب","aprColours":"الألوان","aprLine":"قوة الخطوط","aprCut":"قطع الزاوية","aprReset":"إرجاع","aprDone":"تم","aprSaved":"محفوظ","aprUnsaved":"مش محفوظ","aprAccent":"اللون الأساسي","aprAccent2":"اللون الثاني","aprBg":"الخلفية","aprPanel":"اللوحة","aprText":"النص","aprLowBg":"النص على الخلفية","aprLowPanel":"النص على اللوحة","aprWarn":"التركيبة دي مش مقروءة: {pairs}. الحد الأدنى 4.5:1. بتظهر بس مش محفوظة، وآخر إعداد مقروء بيفضل.","capStudio":"استوديو الترجمة","capCount":"مقطع","capCountOne":"مقطع","capCountMany":"مقاطع","capEmpty":"مفيش ترجمة لسه. ضيف مقطع عند المؤشر أو الصق النص بتاعك.","capAddCue":"+ مقطع","capSplitCue":"تقسيم","capDel":"حذف المقطع","capImport":"استيراد .srt","capExport":"تصدير .srt","capFont":"الخط","capWeight":"السماكة","capSize":"الحجم","capColour":"اللون","capBox":"الخلفية","capBoxNone":"بدون","capBoxSolid":"بلوك","capBoxPill":"كبسولة","capOutline":"حدود","capPos":"الموضع","capTop":"أعلى","capMid":"وسط","capLow":"الثلث السفلي","capCaps":"الحالة","capCapsOn":"حروف كبيرة","capCapsOff":"كما هو مكتوب","capApplies":"ستايل واحد بيتكتب على كل الترجمات على التايم لاين. اضغط على مقطع تروح له.","capPaste":"الصق النص","capPasteGo":"أضف السطور","capNoSel":"اختار مقطع الأول","capSeek":"روح للمقطع ده","capText":"نص الترجمة"}};
 /* 98 languages: Arabic + English written by hand; the other 96 are machine-translated dictionaries
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
 const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
@@ -6661,6 +6661,239 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
   function boot(){
     var b=document.getElementById("addCaptions");
     if(b) b.onclick=function(){ open(); };
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
+})();
+</script>
+<style id="aprCss">
+#aprSt{position:fixed;inset:0;z-index:121;display:flex;flex-direction:column;background:var(--panel,#100c12);color:var(--txt,#f4eef8);font-family:inherit;padding-bottom:calc(4px + var(--sab,0px))}
+#aprSt *{box-sizing:border-box}
+#aprSt .apr-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line,#2e2530)}
+#aprSt .apr-head b{font-size:15px}
+#aprSt .apr-head span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim,#a89bb8)}
+#aprSt .apr-head button{margin-inline-start:auto;min-height:34px;padding:0 14px;border:1px solid var(--line,#2e2530);background:transparent;color:var(--txt,#f4eef8);font-size:14px}
+#aprSt .apr-body{flex:1 1 auto;overflow-y:auto;padding:10px 12px 20px}
+#aprSt .lab{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,#a89bb8);margin:14px 0 6px}
+#aprSt .presets{display:flex;gap:6px;flex-wrap:wrap}
+#aprSt .presets button{min-height:38px;padding:0 12px;border:1px solid var(--line,#2e2530);background:transparent;color:var(--txt,#f4eef8);font-size:12px;display:flex;align-items:center;gap:8px}
+#aprSt .presets button.on{border-color:var(--acc1,#ff2d95)}
+#aprSt .dot{width:12px;height:12px;display:inline-block}
+#aprSt .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+#aprSt .col{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#2e2530);padding:6px 8px}
+#aprSt .col span{font-size:11px;color:var(--dim,#a89bb8)}
+#aprSt input[type=color]{width:34px;height:28px;border:1px solid var(--line,#2e2530);background:transparent;padding:0}
+#aprSt input[type=range]{width:100%;accent-color:var(--acc1,#ff2d95)}
+#aprSt .warn{border:1px solid #ff5470;color:#ff5470;padding:8px 10px;font-size:12px;margin-top:10px;line-height:1.4}
+#aprSt .acts{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line,#2e2530)}
+#aprSt .acts button{flex:1;min-height:36px;border:1px solid var(--line,#2e2530);background:transparent;color:var(--txt,#f4eef8);font-size:12px}
+#aprSt .acts button.primary{border-color:var(--acc1,#ff2d95)}
+@media(min-width:900px){#aprSt{inset:4vh 0 auto 0;height:auto;max-height:90vh;width:min(760px,92vw);margin:0 auto;border:1px solid var(--line,#2e2530)}}
+</style>
+<script>
+/* ---------- Appearance studio ----------
+   The chrome reads nine custom properties, so the studio writes those nine and nothing else.
+   Every change applies live; a combination the reader could not read is shown but never saved,
+   and the last readable combination is what survives a reload. */
+(function(){
+  var KEY="prism-appearance";
+  var TOK=["bg","panel","panel2","line","txt","dim","acc1","acc2","cut"];
+  var PRESETS=[
+    {id:"studio",name:"Studio",st:{mode:"dark",bg:"#09070b",panel:"#100c12",panel2:"#171219",txt:"#f4eef8",dim:"#a89bb8",acc1:"#ff2d95",acc2:"#ff8a00",cut:"8px"}},
+    {id:"paper",name:"Paper",st:{mode:"light",bg:"#f3f4fa",panel:"#ffffff",panel2:"#eef0f7",txt:"#12152b",dim:"#5b6070",acc1:"#d6177a",acc2:"#e05a00",cut:"6px"}},
+    {id:"ink",name:"Ink",st:{mode:"dark",bg:"#0b0b0c",panel:"#131315",panel2:"#1b1b1e",txt:"#f2f2f2",dim:"#9a9aa2",acc1:"#8b5cf6",acc2:"#22d3ee",cut:"2px"}},
+    {id:"signal",name:"Signal",st:{mode:"dark",bg:"#070a0f",panel:"#0c1119",panel2:"#111826",txt:"#eaf2ff",dim:"#8fa3bf",acc1:"#3b82f6",acc2:"#00e0a4",cut:"10px"}}
+  ];
+  function L(k){ try{ return T(k); }catch(e){ return k; } }
+  function rgb(hex){
+    var h=String(hex||"").trim();
+    if(h[0]==="#"){ h=h.slice(1); if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+      if(h.length!==6) return null;
+      return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];
+    }
+    var m=h.match(/^rgba?\(([^)]+)\)$/i); if(!m) return null;
+    var p=m[1].split(",").map(function(x){return parseFloat(x);});
+    return p.length>=3?[p[0],p[1],p[2]]:null;
+  }
+  function lum(hex){
+    var c=rgb(hex); if(!c) return null;
+    var f=function(v){ v=v/255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); };
+    return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]);
+  }
+  function ratio(a,b){
+    var la=lum(a), lb=lum(b); if(la==null||lb==null) return null;
+    var hi=Math.max(la,lb), lo=Math.min(la,lb);
+    return (hi+0.05)/(lo+0.05);
+  }
+  function lineFor(txt,a){
+    var c=rgb(txt)||[255,255,255];
+    return "rgba("+c[0]+","+c[1]+","+c[2]+","+(Math.round(a*100)/100)+")";
+  }
+  function read(){
+    try{ var j=JSON.parse(localStorage.getItem(KEY)||"null"); return j&&typeof j==="object"?j:null; }catch(e){ return null; }
+  }
+  function paint(st){
+    var r=document.documentElement;
+    for(var i=0;i<TOK.length;i++){
+      var k=TOK[i];
+      if(k==="line"){ if(st.lineA!=null) r.style.setProperty("--line",lineFor(st.txt,st.lineA)); }
+      else if(st[k]) r.style.setProperty("--"+k,st[k]);
+      else r.style.removeProperty("--"+k);
+    }
+    if(st.mode){
+      r.setAttribute("data-theme",st.mode);
+      var m=document.querySelector('meta[name="theme-color"]');
+      if(m) m.content=st.mode==="light"?"#f3f4fa":"#07040a";
+    }
+  }
+  function failures(st){
+    var out=[];
+    var a=ratio(st.txt,st.bg); if(a!=null&&a<4.5) out.push([L("aprLowBg"),a]);
+    var b=ratio(st.txt,st.panel); if(b!=null&&b<4.5) out.push([L("aprLowPanel"),b]);
+    return out;
+  }
+  function save(st){
+    var bad=failures(st);
+    if(bad.length) return bad;
+    try{
+      var o={mode:st.mode}; for(var i=0;i<TOK.length;i++) if(st[TOK[i]]&&TOK[i]!=="line") o[TOK[i]]=st[TOK[i]];
+      if(st.lineA!=null) o.lineA=st.lineA;
+      localStorage.setItem(KEY,JSON.stringify(o));
+      localStorage.setItem("prism-theme",st.mode||"dark");
+    }catch(e){}
+    return [];
+  }
+  var cur=null, good=null, ov=null;
+  function startState(){
+    var saved=read();
+    if(saved){ return saved; }
+    var d=PRESETS[0].st;
+    var out={mode:document.documentElement.getAttribute("data-theme")||"dark"};
+    for(var i=0;i<TOK.length;i++){ var k=TOK[i]; if(k==="line") continue;
+      out[k]=getComputedStyle(document.documentElement).getPropertyValue("--"+k).trim()||d[k]; }
+    out.lineA=0.35;
+    return out;
+  }
+  function close(){ if(ov){ ov.remove(); ov=null; } }
+  function open(){
+    close();
+    cur=startState();
+    if(!cur.mode) cur.mode=document.documentElement.getAttribute("data-theme")||"dark";
+    if(cur.lineA==null) cur.lineA=0.35;
+    good=JSON.parse(JSON.stringify(cur));
+    ov=document.createElement("div"); ov.id="aprSt";
+    ov.setAttribute("role","dialog");
+    var head=document.createElement("div"); head.className="apr-head";
+    var b=document.createElement("b"); b.textContent=L("moreAppearance");
+    var s=document.createElement("span"); s.className="apr-note";
+    var x=document.createElement("button"); x.type="button"; x.textContent="\u2715"; x.setAttribute("aria-label",L("close2"));
+    x.onclick=function(){ close(); };
+    head.appendChild(b); head.appendChild(s); head.appendChild(x);
+    var body=document.createElement("div"); body.className="apr-body";
+    var acts=document.createElement("div"); acts.className="acts";
+    ov.appendChild(head); ov.appendChild(body); ov.appendChild(acts);
+    document.body.appendChild(ov);
+    ov._body=body; ov._note=s;
+
+    function lab(t){ var d=document.createElement("div"); d.className="lab"; d.textContent=t; body.appendChild(d); return d; }
+    function commit(){
+      paint(cur);
+      var bad=failures(cur);
+      if(bad.length){
+        ov._note.textContent=L("aprUnsaved");
+        var w=body.querySelector(".warn");
+        if(!w){ w=document.createElement("div"); w.className="warn"; body.appendChild(w); }
+        w.textContent=L("aprWarn").replace("{pairs}",bad.map(function(p){return p[0]+" "+p[1].toFixed(2)+":1";}).join(", "));
+      }else{
+        ov._note.textContent=L("aprSaved");
+        var w2=body.querySelector(".warn"); if(w2) w2.remove();
+        good=JSON.parse(JSON.stringify(cur));
+        save(cur);
+      }
+    }
+    lab(L("aprPreset"));
+    var pr=document.createElement("div"); pr.className="presets";
+    PRESETS.forEach(function(p){
+      var btn=document.createElement("button"); btn.type="button";
+      var d1=document.createElement("span"); d1.className="dot"; d1.style.background=p.st.acc1;
+      var d2=document.createElement("span"); d2.className="dot"; d2.style.background=p.st.acc2;
+      var nm=document.createElement("span"); nm.textContent=p.name;
+      btn.appendChild(d1); btn.appendChild(d2); btn.appendChild(nm);
+      btn.onclick=function(){
+        cur={mode:p.st.mode,lineA:cur.lineA==null?0.35:cur.lineA};
+        for(var i=0;i<TOK.length;i++){ var k=TOK[i]; if(k!=="line") cur[k]=p.st[k]; }
+        var bs=pr.querySelectorAll("button");
+        for(var j=0;j<bs.length;j++) bs[j].classList.toggle("on",bs[j]===btn);
+        syncInputs(); commit();
+      };
+      if(cur.bg===p.st.bg&&cur.acc1===p.st.acc1) btn.classList.add("on");
+      pr.appendChild(btn);
+    });
+    body.appendChild(pr);
+
+    lab(L("aprColours"));
+    var cols=document.createElement("div"); cols.className="cols";
+    var fields=[["acc1",L("aprAccent")],["acc2",L("aprAccent2")],["bg",L("aprBg")],["panel",L("aprPanel")],["txt",L("aprText")]];
+    var inputs={};
+    fields.forEach(function(f){
+      var wrap=document.createElement("div"); wrap.className="col";
+      var inp=document.createElement("input"); inp.type="color"; inp.setAttribute("aria-label",f[1]);
+      var sp=document.createElement("span"); sp.textContent=f[1];
+      wrap.appendChild(inp); wrap.appendChild(sp);
+      cols.appendChild(wrap); inputs[f[0]]=inp;
+      inp.oninput=function(){ cur[f[0]]=inp.value; commit(); };
+    });
+    body.appendChild(cols);
+
+    lab(L("aprLine"));
+    var rl=document.createElement("input"); rl.type="range"; rl.min="5" ; rl.max="60"; rl.step="1";
+    rl.value=String(Math.round((cur.lineA==null?0.35:cur.lineA)*100));
+    rl.setAttribute("aria-label",L("aprLine"));
+    rl.oninput=function(){ cur.lineA=(+rl.value)/100; commit(); };
+    body.appendChild(rl);
+
+    lab(L("aprCut"));
+    var rc=document.createElement("input"); rc.type="range"; rc.min="0"; rc.max="18"; rc.step="1";
+    rc.value=String(parseInt(cur.cut||"8",10)||0);
+    rc.setAttribute("aria-label",L("aprCut"));
+    rc.oninput=function(){ cur.cut=rc.value+"px"; commit(); };
+    body.appendChild(rc);
+
+    function syncInputs(){
+      for(var k in inputs){
+        var v=cur[k];
+        if(typeof v==="string"&&v[0]==="#") inputs[k].value=v.length===4?("#"+v[1]+v[1]+v[2]+v[2]+v[3]+v[3]):v;
+      }
+      rl.value=String(Math.round((cur.lineA==null?0.35:cur.lineA)*100));
+      rc.value=String(parseInt(cur.cut||"8",10)||0);
+    }
+    syncInputs();
+
+    var reset=document.createElement("button"); reset.type="button"; reset.textContent=L("aprReset");
+    reset.onclick=function(){
+      try{ localStorage.removeItem(KEY); }catch(e){}
+      var r=document.documentElement;
+      for(var i=0;i<TOK.length;i++) r.style.removeProperty("--"+TOK[i]);
+      cur=startState(); if(cur.lineA==null) cur.lineA=0.35;
+      syncInputs(); commit();
+    };
+    var done=document.createElement("button"); done.type="button"; done.className="primary"; done.textContent=L("aprDone");
+    done.onclick=function(){
+      var bad=failures(cur);
+      if(bad.length){ paint(good); save(good); }
+      close();
+    };
+    acts.appendChild(reset); acts.appendChild(done);
+    commit();
+  }
+  window.__APR={open:open,close:close,state:function(){return cur;},failures:failures,ratio:ratio,paint:paint,presets:PRESETS};
+  function boot(){
+    var pop=document.getElementById("morePop");
+    if(pop){
+      var b=document.createElement("button"); b.id="btnAppearance"; b.type="button"; b.textContent=L("moreAppearance");
+      b.dataset.i="moreAppearance";
+      b.addEventListener("click",function(){ open(); });
+      pop.appendChild(b);
+    }
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
 })();
