@@ -30,14 +30,22 @@ evidence about the artwork itself.
 
 What the launch shows, in order:
 
-1. Android's own system splash (12 and up). It draws `windowSplashScreenAnimatedIcon`, and with that
-   unset it draws the launcher icon. `AppTheme.NoActionBarLaunch` sets only
-   `windowSplashScreenBackground` (#06060D) and `android:background` (@drawable/splash).
+1. Android's own system splash (12 and up). It draws `windowSplashScreenAnimatedIcon`
+   (`@drawable/splash_icon`) inside a fixed 288dp box; the ink inside that icon is 0.400 of the box,
+   so the mark is **115dp on every device**.
 2. The app window, whose background is built in `MainActivity.onCreate` before `super.onCreate`:
-   `#06060D` with `splash_mark.png` at 0.296 of the screen's short side, centred.
-3. The page's opening screen, `lucid-web/lucid-open.js`, whose first painted frame is the orb at
-   `S0 = round(min(innerWidth, innerHeight) * 0.296)` with both aurora glows at opacity 0. It holds
-   that frame until t=0.18s, then grows to `S1 = S0 * 1.52`.
+   `#06060D` with `splash_mark.png` drawn at that same 115dp, centred (below Android 12 the starting
+   window is the layer-list, which draws `splash_mark.png` at its intrinsic **107dp**; the window and
+   the page follow it there).
+3. The page's opening screen, `lucid-web/lucid-open.js`, whose first painted frame is the orb at the
+   same size - 115dp on Android 12+, 107dp below it, read from the WebView's user agent - with both
+   aurora glows at opacity 0. It holds that frame until t=0.18s, then grows to `S1 = S0 * 1.52`.
+
+The size is a constant, not a fraction of the screen. It was 0.296 of the short side until 1.9.27,
+which made the page's mark 122dp on a 412dp-wide screen against the platform splash's 114dp: an 8dp
+step at the hand-over, then a 1.52x growth on top of it. Measured, not argued - the gate's own two
+numbers from the same run. A browser and the desktop shell have no splash to match and still use the
+fraction.
 
 So frames 2 and 3 are the same size to within a couple of pixels, and the hand-over between them
 does not step. That was measured, not assumed: the splash drawable's ink is 282/960, 378/1280 and

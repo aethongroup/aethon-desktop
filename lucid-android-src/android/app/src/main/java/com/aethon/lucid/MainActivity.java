@@ -40,6 +40,18 @@ public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "LUCID";
 
+    /* The mark's size on the screen the user sees first.
+     *
+     * Android 12+ draws the system splash icon inside a fixed 288dp box, and splash_icon.png carries
+     * 0.400 of that box as ink (measured: 346px of 864px at xxhdpi, 115 of 288 at mdpi), so the mark
+     * is 115dp on every device. Below Android 12 the starting window is a layer-list that draws
+     * splash_mark.png at its intrinsic size, 320px/3 = 107dp. Both are constants; neither scales with
+     * the screen. The page's opening screen and this activity's window both take their first frame
+     * from these numbers (lucid-open.js reads the Android version out of the WebView's user agent and
+     * applies the same two), so the hand-over has nothing to step. */
+    private static final float SPLASH_BOX_DP = 288f;
+    private static final float SPLASH_ICON_INK = 0.400f;
+
     private float density = 1f;
     private float t, b, l, r, ime;
 
@@ -72,11 +84,20 @@ public class MainActivity extends BridgeActivity {
         createdWall = System.currentTimeMillis();
         Log.i(TAG, "oncreate start wall=" + createdWall + " elapsed=" + createdMs);
         /* the starting window is the theme's static layer-list, which the system process can inflate.
-           This is the activity's own window background, set in-process, so the mark is drawn inside a
-           box of round(0.296 x the short side) at the real size of this screen rather than at the
-           bitmap's fixed dp size. */
+           This is the activity's own window background, set in-process, and it is drawn at the size the
+           platform splash draws the mark - not at 0.296 of the short side. Measured on an API 34
+           emulator, 412dp wide: the platform splash draws the mark at 114.0dp and this window and the
+           page's own opening screen drew it at 122.0dp, so the hand-over stepped by 8dp and then the
+           page grew it 1.52x. The splash's size is a constant, so the fraction is derived from the
+           screen here instead of being one. */
+        float dm0 = getResources().getDisplayMetrics().density;
+        float shortSideDp = Math.min(getResources().getDisplayMetrics().widthPixels,
+                getResources().getDisplayMetrics().heightPixels) / dm0;
+        float markDp = (Build.VERSION.SDK_INT >= 31)
+                ? SPLASH_BOX_DP * SPLASH_ICON_INK
+                : ContextCompat.getDrawable(this, R.drawable.splash_mark).getIntrinsicWidth() / dm0;
         getWindow().setBackgroundDrawable(
-            new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, 0.296f));
+            new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, markDp / shortSideDp));
 
 
         super.onCreate(savedInstanceState);
@@ -153,6 +174,12 @@ public class MainActivity extends BridgeActivity {
        navigation start, so navwall + fp is the instant the page painted on the
        same clock as everything above. Polled, because a page that has painted
        may still be running its first script. */
+    private boolean pageLogged = false, ovStartLogged = false, ovHideLogged = false;
+
+    /* The page's first paint, and the opening screen's own clock, read out of the page on the same
+     * bridge. lucid-open.js writes its two marks onto window.__lucidOverlay; a console.log from the
+     * WebView does not reach logcat here, so a device run could not answer the ceiling from the page's
+     * own clock until these were carried the same way pagepaint is. */
     private void pollPagePaint(final WebView web, final int attempt) {
         final String js = "(function(){try{"
                 + "var e=performance.getEntriesByType?performance.getEntriesByType('paint'):[];"
@@ -161,21 +188,41 @@ public class MainActivity extends BridgeActivity {
                 + "if(e[i].name==='first-contentful-paint')fcp=Math.round(e[i].startTime);}"
                 + "var o=(typeof performance.timeOrigin==='number')?performance.timeOrigin:"
                 + "((performance.timing&&performance.timing.navigationStart)||0);"
+                + "var ov=window.__lucidOverlay||{};"
                 + "return 'fp='+fp+' fcp='+fcp+' navwall='+Math.round(o)"
-                + "+' now='+Math.round(performance.now());"
-                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 err='+x}})()";
+                + "+' now='+Math.round(performance.now())"
+                + "+' ovstart='+(typeof ov.start==='number'?ov.start:-1)"
+                + "+' ovhide='+(typeof ov.hide==='number'?ov.hide:-1);"
+                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 ovstart=-1 ovhide=-1 err='+x}})()";
         web.evaluateJavascript(js, value -> {
             String v = value == null ? "" : value.replace("\"", "");
             boolean painted = v.matches(".*fp=\\d+.*") || v.matches(".*fcp=\\d+.*");
-            if (painted) {
+            if (painted && !pageLogged) {
+                pageLogged = true;
                 Log.i(TAG, "pagepaint ms=" + (SystemClock.uptimeMillis() - createdMs)
                         + " wall=" + System.currentTimeMillis() + " " + v);
-            } else if (attempt < 60) {
+            }
+            long ovStart = num(v, "ovstart"), ovHide = num(v, "ovhide");
+            if (!ovStartLogged && ovStart >= 0) {
+                ovStartLogged = true;
+                Log.i(TAG, "overlay start nav=" + ovStart);
+            }
+            if (!ovHideLogged && ovHide >= 0) {
+                ovHideLogged = true;
+                Log.i(TAG, "overlay hide nav=" + ovHide);
+            }
+            boolean all = pageLogged && ovStartLogged && ovHideLogged;
+            if (!all && attempt < 80) {
                 web.postDelayed(() -> pollPagePaint(web, attempt + 1), 250);
-            } else {
+            } else if (!pageLogged) {
                 Log.i(TAG, "pagepaint ms=-1 wall=0 none " + v);
             }
         });
+    }
+
+    private static long num(String v, String key) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(key + "=(-?\\d+)").matcher(v);
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
 
     private void push() {

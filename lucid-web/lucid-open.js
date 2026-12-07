@@ -69,8 +69,23 @@
       var idx = (typeof o.style === 'number') ? o.style : nextStyle();
       var BG = '#06060d';
 
-      /* Geometry: identical to the Android launch drawable. */
-      var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
+      /* Geometry: the size the platform splash draws the mark, not a fraction of the screen.
+         Android 12+ draws the splash icon inside a fixed 288dp box and splash_icon.png is 0.400 ink
+         inside it, so the mark is 115dp on every device; below Android 12 the starting window is a
+         layer-list that draws splash_mark.png at its intrinsic 107dp. Both are constants, and the
+         activity's own window background uses the same two numbers (MainActivity.SPLASH_BOX_DP and
+         SPLASH_ICON_INK). Measured on an API 34 emulator, 412dp wide: the splash drew the mark at
+         114.0dp while this overlay drew it at 122.0dp, and the hand-over stepped by 8dp before the
+         mark grew 1.52x. A browser and the desktop shell have no splash to match, so there the
+         fraction of the short side still decides. */
+      var SPLASH_DP = (function () {
+        var ua = '';
+        try { ua = navigator.userAgent || ''; } catch (e) {}
+        var m = /Android\s+(\d+)/i.exec(ua);
+        if (!m) return 0;
+        return Number(m[1]) >= 12 ? Math.round(288 * 0.400) : Math.round(320 / 3);
+      })();
+      var S0 = SPLASH_DP || Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var S1 = Math.round(S0 * 1.52);
       var DUR = calm ? 1.05 : 1.15;   /* the mark's motion settles here, then it holds still */
       /* The overlay does not hide on a timer: it hides when the app has painted. This ceiling is
@@ -147,7 +162,12 @@
          performance.now(), on the navigation clock the app's pagepaint marker uses, so the gate can
          subtract them from its own numbers instead of counting frames. */
       function clockMark(what, at) {
-        try { console.log('overlay ' + what + ' nav=' + Math.round(at === undefined ? performance.now() : at)); } catch (e) {}
+        var ms = Math.round(at === undefined ? performance.now() : at);
+        /* Read out of the page by the activity (MainActivity.pollPagePaint) and logged there: a
+           console.log from this WebView does not reach logcat, which is why the gate found no marks at
+           all on 1.9.26 even though these lines were being printed. */
+        try { (window.__lucidOverlay = window.__lucidOverlay || {})[what] = ms; } catch (e) {}
+        try { console.log('overlay ' + what + ' nav=' + ms); } catch (e) {}
       }
       clockMark('start');
 
@@ -283,9 +303,12 @@
           mark.style.filter = 'none';
           glow.style.opacity = 0.95 * eo(sg(t, 0.20, 1.05));
         } else if (idx === 1) {
-          /* pulse: a short dip, then the orb opens out with a bright ring travelling off it */
+          /* pulse: the orb swells and brightens, a ring travelling off it. It swells, it does not dip:
+             a scale below 1 puts the mark under the size the platform splash drew, and the gate caught
+             exactly that - 107.3dp on a frame taken mid-dip against the splash's 114.0dp. The first
+             frame is 1.0 and nothing in the animation goes under it. */
           var dip = Math.sin(cl(sg(t, 0.10, 0.62), 0, 1) * Math.PI);
-          mark.style.transform = 'scale(' + (1 - 0.075 * dip) + ')';
+          mark.style.transform = 'scale(' + (1 + 0.06 * dip) + ')';
           mark.style.filter = 'brightness(' + (1 + 0.25 * dip) + ')';
           glow.style.opacity = 0.95 * eo(sg(t, 0.26, 1.05));
         } else {
