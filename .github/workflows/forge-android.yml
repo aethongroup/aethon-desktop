@@ -1,0 +1,181 @@
+name: FORGE Android build, gate and publish
+# FORGE on Android: the Forge web app (forge-desk-src/app) packaged inside the
+# APK and served from the app's own assets, with the page's device-access rows
+# mapped to the real Android permissions.
+#
+# Permissions: the web app's ceiling, six of them - notifications, camera,
+# microphone, location, clipboard (needs no manifest entry), storage - plus
+# INTERNET. Contacts, overlay, battery-optimisation exemption and all-files
+# access were declared by 1.0.8 and nothing in the app used them; they are gone
+# from the manifest and from the wrapper's device-access map together, so the
+# page cannot offer a row the app cannot honour.
+#
+# Signing: 1.0.8 shipped signed by the Sentrix key (CN=Sentrix, O=Aethon Group,
+# SHA256 FA:3E:A5:0E:...:4E:76), which is what the FORGE_* secrets hold. An
+# update only installs over the old app with that same key, so the read-back
+# below fails the run if the certificate is anything else.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: versionName the APK must carry
+        required: true
+        default: '1.0.9'
+        type: string
+      version_code:
+        description: versionCode the APK must carry (higher than the published 9)
+        required: true
+        default: '10'
+        type: string
+      publish:
+        description: Publish the signed APK to its release
+        required: true
+        default: 'true'
+        type: string
+      gate:
+        description: 'Run the emulator gate (install, open, screenshot, safe area)'
+        required: false
+        default: '1'
+        type: string
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version || '1.0.9' }}
+      VCODE: ${{ inputs.version_code || '10' }}
+      PUBLISH: ${{ inputs.publish || 'false' }}
+      RUN_GATE: ${{ inputs.gate || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build-tools 34 and platform 34
+        shell: bash
+        run: |
+          set -e
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/34* 2>/dev/null | head -1 || true)
+          if [ -z "$BT" ] || [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then
+            yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+            "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          fi
+          ls -d "$ANDROID_HOME"/build-tools/34* "$ANDROID_HOME"/platforms/android-34
+
+      - name: The manifest declares the web app's permissions and nothing else
+        shell: bash
+        run: |
+          set -e
+          M=forge-android-src/AndroidManifest.xml
+          python3 - "$M" <<'PY'
+          import re, sys
+          s = open(sys.argv[1]).read()
+          got = sorted(re.findall(r'android:name="android\.permission\.([A-Z_]+)"', s))
+          want = sorted(['INTERNET','CAMERA','RECORD_AUDIO','ACCESS_FINE_LOCATION',
+                         'ACCESS_COARSE_LOCATION','POST_NOTIFICATIONS','WRITE_EXTERNAL_STORAGE'])
+          print('declared:', ', '.join(got))
+          missing = [p for p in want if p not in got]
+          extra = [p for p in got if p not in want]
+          if missing: print('FAIL: missing', ', '.join(missing)); sys.exit(1)
+          if extra: print('FAIL: still declared with nothing using it:', ', '.join(extra)); sys.exit(1)
+          print('manifest: the six the web app asks for, plus INTERNET')
+          PY
+          # The wrapper must not answer for a capability the manifest no longer
+          # declares: a device-access row that can never be granted is a lie on
+          # the page.
+          SRC=forge-android-src/src/dev/aethongroup/forge/MainActivity.java
+          for k in contacts allfiles overlay battery usage; do
+            if grep -q "\"$k\".equals(k)" "$SRC"; then
+              echo "FAIL: the wrapper still maps the $k row but the manifest does not declare it"; exit 1
+            fi
+          done
+          echo "wrapper: no dead device-access rows"
+
+      - name: Build the signed APK
+        id: build
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FORGE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+        run: |
+          set -e
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no FORGE keystore in secrets; refusing to build an APK that cannot install over 1.0.8"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/forge-release.jks"
+          echo "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/.ks-pass"
+          cd forge-android-src
+          SDK="$ANDROID_HOME" KS="$RUNNER_TEMP/forge-release.jks" \
+            KS_PASS_FILE="$RUNNER_TEMP/.ks-pass" ALIAS="$KEY_ALIAS" \
+            VC="$VCODE" VN="$VERSION" \
+            sh build.sh ../forge-desk-src/app
+          ls -l forge.apk
+          cp forge.apk "$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+
+      - name: Read the APK back
+        shell: bash
+        run: |
+          set -e
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          grep -q "package: name='dev.aethongroup.forge'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
+          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
+          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
+          echo "-- permissions in the built APK:"
+          "$AAPT" dump permissions "$APK" | sed -n '1,20p'
+          python3 tools/release/perm-audit.py "$APK" | tee /tmp/perms.txt
+          grep -q "READ_CONTACTS" /tmp/perms.txt && { echo "FAIL: contacts still in the built APK"; exit 1; } || true
+          grep -q "SYSTEM_ALERT_WINDOW" /tmp/perms.txt && { echo "FAIL: overlay still in the built APK"; exit 1; } || true
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt
+          grep -q "FA:3E:A5:0E:A7:48:47:AC" /tmp/certs.txt || { echo "FAIL: not signed by the key 1.0.8 shipped with, so it will not install over it"; cat /tmp/certs.txt; exit 1; }
+          grep -i "SHA-256 digest" /tmp/certs.txt | head -2
+          sha256sum "$APK" | tee "$APK.sha256"
+
+      - name: Install, open and measure the running app
+        if: env.RUN_GATE == '1'
+        timeout-minutes: 35
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash forge-android-src/gate/run.sh
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-android-evidence
+          path: |
+            ev/**
+            /tmp/badging.txt
+            /tmp/perms.txt
+            /tmp/certs.txt
+          if-no-files-found: warn
+
+      - name: Publish
+        if: success() && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          TAG="forge-android-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "FAIL: $TAG already exists; a published version is never overwritten"; exit 1
+          fi
+          gh release create "$TAG" "$APK" "$APK.sha256" \
+            --title "FORGE Android $VERSION" \
+            --notes "FORGE on Android $VERSION (versionCode $VCODE). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
+          gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
