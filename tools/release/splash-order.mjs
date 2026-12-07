@@ -42,19 +42,33 @@ cdp.on('Page.screencastFrame', async (f) => {
 
 await page.evaluateOnNewDocument(() => {
   window.__order = { changes: [], start: Math.round(performance.now()) };
-  const covers = (el) => {
-    if (!el) return false;
+  // A layer sitting at full opacity over a painted app is a handover that never happened, and a box
+  // size check cannot see it. Record what the layer actually is: full-viewport, opaque, on top, and
+  // how many children the app root already has underneath it.
+  const layerState = (el) => {
+    if (!el) return null;
     const r = el.getBoundingClientRect();
-    return r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9;
+    const cs = getComputedStyle(el);
+    return {
+      full: r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9,
+      opaque: cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05,
+      opacity: Number(cs.opacity),
+      z: cs.zIndex,
+    };
   };
   const tick = () => {
-    const cover = covers(document.getElementById('prismOpenBoot')) || covers(document.getElementById('prismOpen'));
+    const covering = [layerState(document.getElementById('prismOpenBoot')), layerState(document.getElementById('prismOpen'))]
+      .find((st) => st && st.full && st.opaque) || null;
+    const cover = !!covering;
     const top = document.getElementById('topbar');
     const app = !!(top && top.getBoundingClientRect().height > 0);
+    const kids = (document.getElementById('app') || document.body).children.length;
     const rec = window.__order.changes;
     const key = (cover ? '1' : '0') + (app ? '1' : '0');
     if (!rec.length || rec[rec.length - 1].key !== key) {
-      rec.push({ t: Math.round(performance.now()), key, cover, app });
+      rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids });
+    } else {
+      rec[rec.length - 1].kids = kids;
     }
     requestAnimationFrame(tick);
   };
@@ -79,7 +93,7 @@ await browser.close();
 const bad = [];
 const ch = order.changes || [];
 console.log(`recorded ${frames.length} screencast frames, ${ch.length} state changes in ${Date.now() - t0}ms`);
-for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app}`);
+for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app} opacity=${c.opacity ?? '-'} z=${c.z ?? '-'} appChildren=${c.kids}`);
 
 if (!ch.length) bad.push('the page never painted a frame');
 else {
@@ -91,6 +105,12 @@ else {
     }
   }
   if (!ch.some((c) => c.cover)) bad.push('no frame ever carried a full-viewport opening screen');
+  // CORTEX's failure, and the one a screenshot cannot distinguish from a slow load: the layer stays in
+  // the document at full opacity over a populated app, so nothing ever hands over.
+  const last = ch[ch.length - 1];
+  if (last && last.cover) {
+    bad.push(`covered screen, not a slow load: the opening layer was still covering the app at the end of the capture (t=${last.t}ms, opacity=${last.opacity}, z-index=${last.z}, app drawn=${last.app}, ${last.kids} children under it)`);
+  }
 }
 if (frames.length < 5) bad.push(`only ${frames.length} screencast frames, too few to call it`);
 

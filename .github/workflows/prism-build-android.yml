@@ -235,7 +235,10 @@ jobs:
           grep -q "https://datumhq.pages.dev/datum-account.js" /tmp/rb/assets/index.html || { echo "FAIL: the APK's index.html does not load the shared account script"; exit 1; }
           if [ -f /tmp/rb/assets/aethon-auth.js ]; then echo "FAIL: the APK still ships the old local auth client"; exit 1; fi
           echo "auth ok in the built APK: index.html loads the shared account script from datumhq"
-          sha256sum "$APK" | tee "$APK.sha256"
+          # The hash a person checks must be runnable where they sit: sha256sum writes the path it was
+          # given, and a runner path in the file makes "sha256sum -c" fail on their machine for a reason
+          # that has nothing to do with the download.
+          ( cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" ) | tee "$APK.sha256"
           if [ "${{ steps.build.outputs.signed }}" = "release" ]; then
             # The build-tools directory holds several versions, so the binary is picked the same way
             # aapt2 is: newest first, one path. A bare glob hands apksigner extra arguments and it
