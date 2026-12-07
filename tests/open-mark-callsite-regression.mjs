@@ -106,6 +106,73 @@ for (const [script, uses] of loaded) {
   }
 }
 
+// 3. The page's own Content-Security-Policy has to allow data: images. REDLINE's desktop
+// page had default-src 'self' with no img-src, so the embedded thumbnail could never
+// render: what the frames showed was the PNG fetched from disk, fast enough to land in
+// the first painted frame and look correct. They believed a code path that could not run.
+// Three independent ways the same fix has been dead tonight - a call site passing a path,
+// a self-start gated on an attribute, and a CSP that forbids the scheme. Each looked like
+// working code.
+// The content value contains single quotes ('self'), so it is matched by its own
+// delimiter: a value in double quotes may hold single quotes and the other way round.
+const META_CSP = /<meta[^>]+http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*content\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+
+function directives(csp) {
+  const out = {};
+  for (const part of csp.split(';')) {
+    const bits = part.trim().split(/\s+/);
+    if (bits[0]) out[bits[0].toLowerCase()] = bits.slice(1);
+  }
+  return out;
+}
+
+function allowsDataImages(csp) {
+  const d = directives(csp);
+  const src = d['img-src'] || d['default-src'];
+  if (!src) return true;                       // nothing restricts images
+  return src.some((t) => t.toLowerCase() === 'data:');
+}
+
+function headersCsp(pageDir) {
+  // Cloudflare Pages: _headers applies to every path in the directory it sits in, and to
+  // the directories under it. Walk up to the repo root and take the first one that sets it.
+  let dir = pageDir;
+  for (;;) {
+    const f = join(dir, '_headers');
+    if (existsSync(f)) {
+      for (const line of readFileSync(f, 'utf8').split('\n')) {
+        const m = line.match(/^\s*Content-Security-Policy:\s*(.+)$/i);
+        if (m) return m[1].trim();
+      }
+    }
+    if (dir === root || dir.length <= root.length) return null;
+    dir = dirname(dir);
+  }
+}
+
+const overlayPages = new Set();
+for (const uses of loaded.values()) for (const u of uses) overlayPages.add(u.page);
+for (const page of [...overlayPages].sort()) {
+  const rel = page.slice(root.length + 1);
+  const html = readFileSync(page, 'utf8');
+  const policies = [];
+  for (const m of html.matchAll(META_CSP)) policies.push({ where: 'meta', csp: m[1] ?? m[2] });
+  const h = headersCsp(dirname(page));
+  if (h) policies.push({ where: '_headers', csp: h });
+  if (!policies.length) {
+    console.log(`  no csp   ${rel}  (no policy, so data: images are allowed)`);
+    continue;
+  }
+  let ok = true;
+  for (const pol of policies) {
+    if (!allowsDataImages(pol.csp)) {
+      ok = false;
+      problems.push(`${rel}: its ${pol.where} policy does not allow data: images, so the embedded mark can never render - something else is drawing the mark and the first frame is waiting on it`);
+    }
+  }
+  console.log(`  ${ok ? 'csp ok  ' : 'csp BLOCKS'} ${rel}  (${policies.map((x) => x.where).join(', ')})`);
+}
+
 // Everything else that looks like an opening overlay, reported by name and not judged.
 const unused = files
   .filter((f) => extname(f) === '.js' && !loaded.has(f))

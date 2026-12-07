@@ -156,3 +156,25 @@ Recognise it by either of these:
 If a fix changes nothing, suspect the call site before the mechanism.
 `tests/open-mark-callsite-regression.mjs` refuses the shape: no call site may pass a mark
 that is not a data: URI.
+
+## Three ways the embedded mark has been dead, and one more number to report
+
+The same fix has been defeated three separate ways in one night, and each one looked
+like working code:
+
+  * a call site passing a mark path, so the overlay fetched the file it was supposed to
+    stop fetching (PRISM)
+  * a self-start gated on an attribute the loading tag did not carry, so the overlay
+    never ran at all - no error, no splash, the app just appeared (CORTEX desk)
+  * a Content-Security-Policy that forbids `data:` images, so the embedded URI could
+    never render and something else drew the mark - fast enough to look correct
+    (REDLINE: `default-src 'self'` with no img-src)
+
+`tests/open-mark-callsite-regression.mjs` covers all three: it reads the real script tags
+in the real pages, checks the self-start, and reads each page's policy from its meta tag
+and its `_headers`.
+
+On launch numbers: a fresh install on a CI machine measures the cold case, and the cold
+case is mostly not the app. REDLINE's 2.59 s to first paint was 2.35 s of Chromium getting
+a renderer going on an 82 MB app on a 2-core VM and 124 ms of their own code. Report a
+second launch on the same profile as well, and say which one is which.
