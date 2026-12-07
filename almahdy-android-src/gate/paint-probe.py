@@ -80,6 +80,7 @@ def parse(text):
     an fcp - the overlay's own fill satisfies first-contentful-paint, so an fcp is the splash painting
     itself, not the app being up. The caller refuses that instead of substituting it."""
     create = None
+    create_for_page = None
     first = None
     page = None
     used_fcp = False
@@ -109,7 +110,13 @@ def parse(text):
                     reported = None
                 if start >= 0 and navwall > 0:
                     page = (start, navwall, reported)
-    return create, first, page, used_fcp
+                    # The onCreate this paint belongs to: the last one logged before it. A wrapper
+                    # that logs a second onCreate (a recreated activity, or the gate's own relaunch)
+                    # would otherwise be paired with this page's paint and the subtraction comes out
+                    # negative - LUCID 1.9.32 printed "page first paint at +-25547 ms after onCreate"
+                    # because a second launch, 36 s later, had overwritten the start.
+                    create_for_page = create
+    return (create_for_page if create_for_page is not None else create), first, page, used_fcp
 
 
 def main(argv):
