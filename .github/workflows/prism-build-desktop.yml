@@ -130,7 +130,9 @@ jobs:
             target: linux
           - os: windows-latest
             target: win
-          - os: macos-latest
+          # Pinned, not macos-latest: a floating label that resolves to an image with no capacity queues
+          # until the queue timeout with runner_name empty, which looks exactly like "no runner available".
+          - os: macos-14
             target: mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
