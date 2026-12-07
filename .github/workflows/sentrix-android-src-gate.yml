@@ -159,14 +159,15 @@ jobs:
             set -e
             mkdir -p ev
             echo '--- the built APK must declare the install permission'
-            A2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1); echo "aapt2 at $A2"; "$A2" dump permissions apk/sentrix.apk | tee ev/permissions.txt
+            A2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1); [ -n "$A2" ] || { echo 'NOT MEASURED: aapt2 was not found on this runner, so the permission check never read the APK'; exit 1; }; echo "aapt2 at $A2"; "$A2" dump permissions apk/sentrix.apk > ev/permissions.txt 2>&1 || { echo 'NOT MEASURED: aapt2 could not read apk/sentrix.apk, so the permission check has no verdict'; cat ev/permissions.txt; exit 1; }
+            cat ev/permissions.txt
             grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' ev/permissions.txt || { echo 'FAIL: the APK does not declare REQUEST_INSTALL_PACKAGES, so the in-app update can never finish the install'; exit 1; }
             echo '--- build an older copy of the same source, so the app sees the published release as newer'
             echo "${{ secrets.SENTRIX_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/sentrix-release.jks"
             printf '%s' "${{ secrets.SENTRIX_KEYSTORE_PASSWORD }}" > "$HOME/.sx-ks-pass"
             chmod 600 "$HOME/.sx-ks-pass"
             ( cd android/sentrix && VC=20 VN=2.2.12 ./build.sh 2>&1 | tail -3 )
-            test -f android/sentrix/Sentrix-Android-2.2.12.apk || { echo 'FAIL: the older copy was not built, so the update card cannot be exercised'; exit 1; }
+            test -f android/sentrix/Sentrix-Android-2.2.12.apk || { echo 'NOT MEASURED: the older copy was not built, so the update card was never exercised'; exit 1; }
             adb install -r android/sentrix/Sentrix-Android-2.2.12.apk | tee ev/update-install-old.txt
             adb shell appops set app.sentrix REQUEST_INSTALL_PACKAGES allow || true
             adb shell am force-stop app.sentrix; sleep 2
