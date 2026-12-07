@@ -1,0 +1,440 @@
+{
+ "note": "Arabic string literals left in lucid-web/app.js, by line. english comes from the deleted LUCID_EN map where it had an entry; english_is_key means that site only needs t(key). Sites with no english need one written first. Check each site's scope before editing: a literal inside a top-level const is evaluated once at load, so t() there would freeze the language at first load.",
+ "count": 72,
+ "with_english": 30,
+ "already_keys": 13,
+ "strings": [
+  {
+   "line": 436,
+   "ar": "مجاني",
+   "english": "Free",
+   "english_is_key": false
+  },
+  {
+   "line": 437,
+   "ar": "مزوّد مجاني بدون مفتاح — أضعف من المدفوع لكنه شغال.",
+   "english": "Free provider with no key. Weaker than paid ones, but it works.",
+   "english_is_key": false
+  },
+  {
+   "line": 444,
+   "ar": "مفتاح",
+   "english": "Key",
+   "english_is_key": false
+  },
+  {
+   "line": 445,
+   "ar": "مفتاح مجاني من Google AI Studio.",
+   "english": "Free key from Google AI Studio.",
+   "english_is_key": false
+  },
+  {
+   "line": 449,
+   "ar": "مفتاح",
+   "english": "Key",
+   "english_is_key": false
+  },
+  {
+   "line": 450,
+   "ar": "مفتاح مجاني من console.groq.com — سريع جداً.",
+   "english": "Free key from console.groq.com. Very fast.",
+   "english_is_key": false
+  },
+  {
+   "line": 454,
+   "ar": "مفتاح",
+   "english": "Key",
+   "english_is_key": false
+  },
+  {
+   "line": 455,
+   "ar": "مفاتيح مجانية بموديلات :free.",
+   "english": "Free keys with :free models.",
+   "english_is_key": false
+  },
+  {
+   "line": 459,
+   "ar": "مدفوع",
+   "english": "Paid",
+   "english_is_key": false
+  },
+  {
+   "line": 460,
+   "ar": "مفتاحك من platform.openai.com.",
+   "english": "Your key from platform.openai.com.",
+   "english_is_key": false
+  },
+  {
+   "line": 464,
+   "ar": "مدفوع",
+   "english": "Paid",
+   "english_is_key": false
+  },
+  {
+   "line": 465,
+   "ar": "مفتاحك من console.anthropic.com.",
+   "english": "Your key from console.anthropic.com.",
+   "english_is_key": false
+  },
+  {
+   "line": 469,
+   "ar": "مدفوع",
+   "english": "Paid",
+   "english_is_key": false
+  },
+  {
+   "line": 470,
+   "ar": "مفتاحك من platform.deepseek.com.",
+   "english": "Your key from platform.deepseek.com.",
+   "english_is_key": false
+  },
+  {
+   "line": 474,
+   "ar": "مدفوع",
+   "english": "Paid",
+   "english_is_key": false
+  },
+  {
+   "line": 475,
+   "ar": "مفتاحك من console.x.ai.",
+   "english": "Your key from console.x.ai.",
+   "english_is_key": false
+  },
+  {
+   "line": 479,
+   "ar": "مدفوع",
+   "english": "Paid",
+   "english_is_key": false
+  },
+  {
+   "line": 480,
+   "ar": "مفتاحك من perplexity.ai — بيرد بمصادر.",
+   "english": "Your key from perplexity.ai. Answers with sources.",
+   "english_is_key": true
+  },
+  {
+   "line": 581,
+   "ar": "محادثة",
+   "english": "Chat",
+   "english_is_key": true
+  },
+  {
+   "line": 600,
+   "ar": "شغل",
+   "english": "Work",
+   "english_is_key": true
+  },
+  {
+   "line": 600,
+   "ar": "دراسة",
+   "english": "Study",
+   "english_is_key": true
+  },
+  {
+   "line": 658,
+   "ar": "اكتب لي صفحة هبوط كاملة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 658,
+   "ar": "HTML وCSS في ملف واحد، شكل نضيف",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 659,
+   "ar": "صلّح الخطأ في الكود",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 659,
+   "ar": "ابعت الكود وهقولك المشكلة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 660,
+   "ar": "اشرح لي فكرة معقدة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 660,
+   "ar": "بأبسط شكل ممكن",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 661,
+   "ar": "ارسم لي صورة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 661,
+   "ar": "وصف بسيط وأنا أرسمها",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 662,
+   "ar": "ترجم وحرّر النص",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 662,
+   "ar": "عربي ↔ إنجليزي بلهجة طبيعية",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 673,
+   "ar": ").textContent = S.name ? (isAr() ? `أهلاً ${S.name}` : `Hi ${S.name}`) : t(",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 681,
+   "ar": "توجيه تلقائي",
+   "english": "Auto routing",
+   "english_is_key": true
+  },
+  {
+   "line": 727,
+   "ar": "المعاينة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 730,
+   "ar": "ملء الشاشة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 731,
+   "ar": "تحميل HTML",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 732,
+   "ar": "تحميل ZIP",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 733,
+   "ar": "رابط للمشاركة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 742,
+   "ar": "اتحمّل",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 743,
+   "ar": "اتحمّل",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 752,
+   "ar": "نسخ",
+   "english": "Copy",
+   "english_is_key": true
+  },
+  {
+   "line": 752,
+   "ar": "مشاركة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 754,
+   "ar": "الرابط اتنسخ",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 755,
+   "ar": "مقدرتش أعمل الرابط",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 760,
+   "ar": "اتنسخ",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1014,
+   "ar": "محادثة",
+   "english": "Chat",
+   "english_is_key": true
+  },
+  {
+   "line": 1078,
+   "ar": "غير معروف",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1086,
+   "ar": "عذرًا، لم أجد إجابة واضحة لهذا السؤال. ما الذي تريد أن أوضّحه لك بالتحديد؟",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1154,
+   "ar": "(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1164,
+   "ar": "\"؟",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1182,
+   "ar": "أنت",
+   "english": "You",
+   "english_is_key": true
+  },
+  {
+   "line": 1220,
+   "ar": "العربية",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "كورة بتلعب",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "نقط بتنط",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "نبض",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "كتابة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "مدار",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "موجة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1255,
+   "ar": "توهج",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1479,
+   "ar": " كود. ",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1566,
+   "ar": "بسمعك بالعربي",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1567,
+   "ar": "الرد الصوتي مقفول",
+   "english": "Voice replies muted",
+   "english_is_key": true
+  },
+  {
+   "line": 1567,
+   "ar": "الرد الصوتي شغال",
+   "english": "Voice replies on",
+   "english_is_key": true
+  },
+  {
+   "line": 1589,
+   "ar": "هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1602,
+   "ar": "لا توجد محادثة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1610,
+   "ar": "اتسترجع",
+   "english": "Restored",
+   "english_is_key": true
+  },
+  {
+   "line": 1611,
+   "ar": "الملف ليس نسخة احتياطية صالحة",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 1613,
+   "ar": "هتمسح كل المحادثات والإعدادات من الجهاز. متأكد؟",
+   "english": "This erases all chats and settings from this device. Sure?",
+   "english_is_key": true
+  },
+  {
+   "line": 1613,
+   "ar": "اتمسح",
+   "english": "Erased",
+   "english_is_key": true
+  },
+  {
+   "line": 1678,
+   "ar": "لوحة ",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 2272,
+   "ar": "تحذير: ",
+   "english": null,
+   "english_is_key": false
+  },
+  {
+   "line": 2272,
+   "ar": " ملف لم يُحفظ للعمل دون اتصال.",
+   "english": null,
+   "english_is_key": false
+  }
+ ]
+}
