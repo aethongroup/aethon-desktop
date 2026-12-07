@@ -161,7 +161,7 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #timeLabel,#tlInfo{flex:0 0 auto;background:var(--panel);border-inline-start:1px solid var(--line);padding-inline:8px}
 #tlScroll{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
 #tlInner{position:relative;min-width:100%;height:100%}
-#ruler{position:sticky;top:0;height:20px;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);cursor:pointer}
+#ruler{position:sticky;top:0;height:20px;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);cursor:pointer;overflow:hidden}
 .tick{position:absolute;top:0;height:100%;border-inline-start:1px solid rgba(255,255,255,.14);font-size:9px;color:var(--dim);padding-inline-start:3px;line-height:20px}
 .mark{position:absolute;top:0;height:100%;font-size:10px;color:var(--acc2);padding-inline-start:2px;line-height:20px;cursor:pointer;z-index:2}
 #tlTracks{position:relative;padding:4px 0}
@@ -569,7 +569,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="abT"><div class="box"><div class="big" aria-hidden="true"></div><h2 id="abT">PRISM</h2><p><svg class="abdmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmA" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmB" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmC" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmA)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmB)"/><circle cx="30" cy="70" r="16" fill="url(#dmC)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmA)"/></svg><svg class="abdmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span class="ab-t">Video &amp; Design Studio</span> · <span class="ab-t">A Product of DATUM Technology Group</span></p>
 <table><tr><td><kbd>Space</kbd></td><td><span class="ab-t">Play / Pause</span></td></tr><tr><td><kbd>S</kbd></td><td><span class="ab-t">Split</span></td></tr><tr><td><kbd>Del</kbd></td><td><span class="ab-t">Delete clip</span></td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td><span class="ab-t">Undo / Redo</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td><span class="ab-t">Nudge clip (Shift 1 s, Ctrl shorten / lengthen)</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td><span class="ab-t">Move clip to another track</span></td></tr><tr><td><kbd>Alt</kbd>+<kbd>[</kbd> <kbd>]</kbd></td><td><span class="ab-t">Trim the start (Shift 1 s)</span></td></tr><tr><td><kbd>M</kbd></td><td><span class="ab-t">Marker</span></td></tr><tr><td><kbd>L</kbd></td><td><span class="ab-t">Loop</span></td></tr><tr><td><kbd>?</kbd></td><td><span class="ab-t">This panel</span></td></tr></table>
-<div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abLegal" style="font-size:12px;margin:0 0 10px"><a href="https://datum-legal.pages.dev/prism/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--dim);text-decoration:underline">الخصوصية · Privacy</a></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
+<div id="abBuild" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abNet" style="font-size:12px;color:var(--dim);margin-bottom:10px"></div><div id="abLegal" style="font-size:12px;margin:0 0 10px"><a href="https://datum-legal.pages.dev/prism/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--dim);text-decoration:underline">الخصوصية · Privacy</a></div><button id="btnInstall" class="accent" style="display:none"><span class="ab-t">Install app</span></button> <button id="btnLic"><span data-i="licences">Licences</span></button> <button id="btnAbClose"><span class="ab-t">Close</span></button><pre id="licPre" hidden style="margin:10px 0 0;max-height:34vh;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);text-align:start" dir="ltr"></pre></div></div>
 <script type="text/plain" id="licText">PRISM open-source licences
 
 1. mp4-muxer 5.2.0 (MIT licence), used to write MP4 files
@@ -2681,7 +2681,10 @@ function renderTimeline(){
   // ruler
   ruler.innerHTML="";ruler.style.width=W+"px";
   const step=S.pps>=48?1:S.pps>=20?2:S.pps>=10?5:10;
-  const end=Math.max(projectEnd()+10,30);
+  // Ticks stop where the ruler stops. The loop used to run to a fixed 30 seconds whatever the width, so
+  // on a phone the ruler was several screens wide inside a 412px box and the last visible label was cut
+  // through the middle of its digits at the screen edge. The last tick now has to fit with its label.
+  const end=Math.min(Math.max(projectEnd()+10,30),Math.floor((W-TLAB-44)/S.pps));
   for(let s=0;s<=end;s+=step){
     const d=document.createElement("div");d.className="tick";d.style.left=(TLAB+s*S.pps)+"px";
     d.textContent=fmtT(s);ruler.appendChild(d);
@@ -4524,6 +4527,20 @@ $("btnAbout").onclick=open;$("btnAbClose").onclick=close;ab.addEventListener("cl
 const AB_AR={"Licences":"التراخيص","Play / Pause":"تشغيل / إيقاف","Split":"تقسيم","Delete clip":"حذف المقطع","Undo / Redo":"تراجع / إعادة","Nudge clip (Shift 1 s, Ctrl shorten / lengthen)":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","Move clip to another track":"نقل المقطع إلى مسار آخر","Trim the start (Shift 1 s)":"قصّ البداية (Shift = ثانية)","Marker":"علامة","Loop":"تكرار","This panel":"هذه النافذة","Video & Design Studio":"استوديو فيديو وتصميم","A Product of DATUM Technology Group":"منتج من مجموعة DATUM للتقنية","Install app":"تثبيت التطبيق","Close":"إغلاق","Online":"متصل","Offline: your work stays saved on this device":"غير متصل: شغلك محفوظ على جهازك"};
 const abT=s=>bidiNum((()=>{if(LANG==="en")return s;if(LANG==="ar")return AB_AR[s]||s;if(XT){const v=XT[s];if(typeof v==="string"&&v)return v;}return s;})());
 const net=()=>{$("abNet").textContent=abT(navigator.onLine?"Online":"Offline: your work stays saved on this device");};net();
+/* The version and the update check live here, in the About surface, not in a badge floating over the
+   editor: a label drawn on top of the app is a label drawn on top of its controls. The shell hands its
+   version over as window.PRISM_NATIVE and answers PrismNative.checkUpdate(). */
+const abBuild=()=>{const b=$("abBuild");if(!b)return;const n=window.PRISM_NATIVE;
+  if(!n){b.textContent="";b.style.display="none";return;}
+  b.style.display="";
+  b.textContent=(n.platform==="android"?"PRISM for Android ":"PRISM ")+n.version;
+  if(window.PrismNative&&PrismNative.checkUpdate){
+    const a=document.createElement("a");a.href="#";a.textContent=" · "+abT("Check for updates");
+    a.style.color="var(--acc2)";a.style.textDecoration="underline";
+    a.onclick=e=>{e.preventDefault();try{PrismNative.checkUpdate();}catch(_){}};
+    b.appendChild(a);
+  }};
+abBuild();
 {const lb=$("btnLic");if(lb)lb.onclick=()=>{const pr=$("licPre");if(pr.hidden){pr.textContent=$("licText").textContent.trim();pr.hidden=false;pr.scrollTop=0;}else pr.hidden=true;};}
 const abFill=()=>{document.querySelectorAll("#about .ab-t").forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;el.textContent=abT(el.dataset.en);});net();};abFill();
 const _ai2=window.applyI18n;if(typeof _ai2==="function"){window.applyI18n=function(){const r=_ai2.apply(this,arguments);try{abFill();}catch(e){}return r;};}

@@ -69,10 +69,25 @@ grep -E 'PRISM ' ev/logcat-prism.txt | tail -5 || true
 adb exec-out screencap -p > ev/app-with-cutout.png
 ls -l ev/app-with-cutout.png
 
-echo "== the insets the page received"
-# The probe reads the page over the devtools socket, which needs websocket-client. It was dropped when
-# this script was rewritten and run 47726497743 came back with a traceback instead of a verdict.
+echo "== the rule, three ways: portrait, landscape, keyboard open"
+# The probe reads the page over the devtools socket, which needs websocket-client.
 pip install --quiet websocket-client
-# Last, and without a fallback: a page that never got the cutout inset is a failed run, and the
-# artifact upload below keeps the pictures either way.
-python3 tools/device/insets.py "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/insets.json
+rc=0
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+sleep 3
+adb exec-out screencap -p > ev/app-portrait.png
+python3 tools/device/insets.py portrait "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/verdict-portrait.txt || rc=1
+
+adb shell settings put system user_rotation 1
+sleep 4
+adb exec-out screencap -p > ev/app-landscape.png
+python3 tools/device/insets.py landscape "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/verdict-landscape.txt || rc=1
+
+adb shell settings put system user_rotation 0
+sleep 4
+python3 tools/device/insets.py keyboard "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/verdict-keyboard.txt || rc=1
+adb exec-out screencap -p > ev/app-keyboard.png
+adb shell input keyevent 4 || true
+adb shell settings put system accelerometer_rotation 1 || true
+exit $rc

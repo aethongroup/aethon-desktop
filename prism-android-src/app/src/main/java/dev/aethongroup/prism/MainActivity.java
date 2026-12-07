@@ -43,7 +43,6 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private WebView web;
-    private TextView versionLine;
 
     /* The window's real insets, in device pixels, and whether one has arrived yet. They are kept so
        they can be handed to the page again: the first insets land during the first layout, which is
@@ -76,6 +75,7 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(DESKTOP_UA + " PRISM-Android/" + BuildConfig.VERSION_NAME);
 
+        web.addJavascriptInterface(new NativeBridge(), "PrismNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -85,6 +85,8 @@ public class MainActivity extends Activity {
                 view.evaluateJavascript("window.AethonReturn=" + "'" + RETURN_URL + "'", null);
                 // Proof for the build gate that the shell is laying out at the
                 // desktop width rather than the phone width.
+                view.evaluateJavascript("window.PRISM_NATIVE={version:'" + BuildConfig.VERSION_NAME
+                        + "',platform:'android'}", null);
                 view.evaluateJavascript("window.innerWidth", new ValueCallback<String>() {
                     @Override
                     public void onReceiveValue(String value) {
@@ -94,43 +96,25 @@ public class MainActivity extends Activity {
                 // Now there is a document to hand the insets to, and the app's own bottom bar exists
                 // to dock the version line above. Both are repeated once the first paint has settled.
                 pushSafeAreas();
-                dockVersionLine();
                 view.postDelayed(new Runnable() {
                     @Override
-                    public void run() { pushSafeAreas(); dockVersionLine(); }
+                    public void run() { pushSafeAreas(); }
                 }, 600);
                 view.postDelayed(new Runnable() {
                     @Override
-                    public void run() { pushSafeAreas(); dockVersionLine(); }
+                    public void run() { pushSafeAreas(); }
                 }, 1800);
             }
         });
 
-        // The web view fills the window; the version line floats over its
-        // bottom-left corner, small and dim, so the desktop layout is untouched.
+        // The web view fills the window. Nothing is drawn over it: a version badge floating on the
+        // bottom-left corner sat on top of the editor's own controls, which is a defect no matter how
+        // small the label is. The version and the update check now live in the app's About surface,
+        // through window.PRISM_NATIVE and PrismNative.checkUpdate().
         FrameLayout rootView = new FrameLayout(this);
         rootView.setBackgroundColor(Color.parseColor("#07040a"));
         rootView.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        TextView ver = new TextView(this);
-        ver.setText(getString(R.string.version_line, BuildConfig.VERSION_NAME));
-        ver.setTextColor(Color.parseColor("#c8d0e0"));
-        ver.setTextSize(12f);
-        ver.setPadding(18, 8, 18, 8);
-        ver.setBackgroundColor(Color.parseColor("#99000000"));
-        ver.setContentDescription("prism-version-line");
-        ver.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Updater.checkNow(MainActivity.this);
-            }
-        });
-        FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.BOTTOM | android.view.Gravity.START);
-        vlp.setMargins(8, 0, 0, 8);
-        rootView.addView(ver, vlp);
-        versionLine = ver;
         setContentView(rootView);
         applySafeAreas(rootView);
         web.loadUrl("file:///android_asset/index.html");
@@ -156,11 +140,16 @@ public class MainActivity extends Activity {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // The mandatory gesture area is included on purpose: the shell hides the system
+                    // bars, so the navigation bar reports nothing, and without this the mode bar runs to
+                    // the last row of the screen and the gesture pill is drawn over it.
                     android.graphics.Insets i = insets.getInsets(
                             WindowInsets.Type.systemBars()
                           | WindowInsets.Type.displayCutout()
+                          | WindowInsets.Type.mandatorySystemGestures()
                           | WindowInsets.Type.ime());
                     insTop = i.top; insBottom = i.bottom; insLeft = i.left; insRight = i.right;
+                    Log.i(TAG, "insets t=" + insTop + " b=" + insBottom + " l=" + insLeft + " r=" + insRight);
                 } else {
                     insTop = insets.getSystemWindowInsetTop();
                     insBottom = insets.getSystemWindowInsetBottom();
@@ -169,7 +158,6 @@ public class MainActivity extends Activity {
                 }
                 insetsReady = true;
                 pushSafeAreas();
-                dockVersionLine();
                 return insets;
             }
         });
@@ -177,6 +165,8 @@ public class MainActivity extends Activity {
     }
 
     private void pushSafeAreas() {
+        Log.i(TAG, "pushSafeAreas ready=" + insetsReady + " web=" + (web != null)
+                + " t=" + insTop + " b=" + insBottom);
         if (web == null || !insetsReady) return;
         float d = getResources().getDisplayMetrics().density;
         String js = "(function(){var s=document.documentElement.style;"
@@ -186,30 +176,6 @@ public class MainActivity extends Activity {
                 + "s.setProperty('--native-sar','" + (insRight / d) + "px');"
                 + "window.dispatchEvent(new Event('resize'));})()";
         web.evaluateJavascript(js, null);
-    }
-
-    /* The version line docks above the app's own bottom bar instead of sitting on top of it: the bar's
-       height is measured in the page, not assumed, so no control is ever covered. It also stays above
-       the gesture bar, because the bottom inset is added to the same margin. */
-    private void dockVersionLine() {
-        if (web == null || versionLine == null) return;
-        final float d = getResources().getDisplayMetrics().density;
-        web.evaluateJavascript(
-            "(function(){var m=document.getElementById('modeBar');"
-          + "return m?Math.round(m.getBoundingClientRect().height):0;})()",
-            new ValueCallback<String>() {
-                @Override
-                public void onReceiveValue(String value) {
-                    int css = 0;
-                    try {
-                        css = (int) Math.round(Double.parseDouble(String.valueOf(value).trim()));
-                    } catch (Exception ignored) { }
-                    FrameLayout.LayoutParams p =
-                            (FrameLayout.LayoutParams) versionLine.getLayoutParams();
-                    p.bottomMargin = 8 + Math.round(css * d) + insBottom;
-                    versionLine.setLayoutParams(p);
-                }
-            });
     }
 
     private void goFullScreen() {
@@ -228,6 +194,18 @@ public class MainActivity extends Activity {
                   | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                   | View.SYSTEM_UI_FLAG_FULLSCREEN
                   | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    /* The page's own way to ask for an update check, so the version line does not have to be an
+       overlay on top of the editor. */
+    private class NativeBridge {
+        @android.webkit.JavascriptInterface
+        public void checkUpdate() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { Updater.checkNow(MainActivity.this); }
+            });
         }
     }
 
