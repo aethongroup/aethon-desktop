@@ -52,7 +52,7 @@ private void applyLaunchMark(){
  try{
   android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
   int shortSide=Math.min(dm.widthPixels,dm.heightPixels);
-  int w=Math.round(shortSide*0.296f), h=Math.round(w*309f/447f);
+  int w=Math.round(shortSide*0.296f), h=w;  /* square box, the mark is contained inside it */
   int id=getResources().getIdentifier("splash_mark","drawable",getPackageName());
   if(id==0) return;
   android.graphics.drawable.Drawable d=getResources().getDrawable(id,getTheme());

@@ -62,7 +62,7 @@
       root.id = 'sentrixopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:radial-gradient(60% 40% at 10% 0,rgba(91,124,250,.25),transparent),' + BG +
+        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
@@ -84,7 +84,8 @@
 
       var box = document.createElement('div');
       box.style.cssText =
-        'position:absolute;left:50%;top:50%;width:' + W0 + 'px;height:' + H0 + 'px;margin-top:' + (-H0 / 2) + 'px;margin-left:' + (-W0 / 2) + 'px;will-change:transform';
+        'position:absolute;left:50%;top:50%;width:' + W0 + 'px;height:' + H0 + 'px;margin:' +
+        (-W0 / 2) + 'px 0 0 ' + (-H0 / 2) + 'px;will-change:transform';
 
       var mk = document.createElement('div');
       mk.style.cssText =
