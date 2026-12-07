@@ -97,5 +97,11 @@ adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 python3 eon-android-src/gate/edges.py "$EV" || fail "the edges could not be read"
 adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
 grep -E 'FATAL EXCEPTION|ANR in com.aethon.eon' "$EV/eon-logcat.txt" && fail "the app crashed or stopped responding" || true
+# The page's own answer, not the wrapper's assumption: after the activity
+# resumes, the page must report itself visible.
+grep -E 'after resume ' "$EV/eon-logcat.txt" | tail -3 || true
+grep -q "after resume .*vis=visible hidden=false" "$EV/eon-logcat.txt" \
+  || fail "the page did not report itself visible after the activity resumed"
+echo "PASS: the page reports itself visible after resume"
 echo "PASS: the app started, ran for the whole session and did not crash"
 ls -l "$EV"/*.png | head -20
