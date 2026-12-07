@@ -39,8 +39,10 @@ final class Updater {
 
     private static final String TAG = "ALMAHDY";
     private static final String API =
-            "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=40";
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     private static final String PREFIX = "almahdy-android-v";
+    private static final int PER_PAGE = 100;
+    private static final int PAGES = 8;
 
     private static boolean askedThisRun = false;
     private static boolean checking = false;
@@ -83,7 +85,40 @@ final class Updater {
     }
 
     private static Release newestRelease() throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+        for (int page = 1; page <= PAGES; page++) {
+            JSONArray arr = releasesPage(page);
+            if (arr == null || arr.length() == 0) return null;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
+                String tag = o.optString("tag_name", "");
+                if (!tag.startsWith(PREFIX)) continue;
+                JSONArray assets = o.optJSONArray("assets");
+                if (assets == null) continue;
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject a = assets.getJSONObject(j);
+                    String name = a.optString("name", "");
+                    if (!name.toLowerCase().endsWith(".apk")) continue;
+                    Release rel = new Release();
+                    rel.version = tag.substring(PREFIX.length());
+                    rel.apkUrl = a.optString("browser_download_url", "");
+                    if (rel.apkUrl.isEmpty()) continue;
+                    return rel;
+                }
+            }
+            if (arr.length() < PER_PAGE) return null;
+        }
+        return null;
+    }
+
+    /**
+     * One page of the release list, newest first. The repo carries hundreds of
+     * releases for every product, so a single page stopped being enough to see
+     * this product at all; the walk stops at the first page that has it.
+     */
+    private static JSONArray releasesPage(int page) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(
+                API + "?per_page=" + PER_PAGE + "&page=" + page).openConnection();
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("User-Agent", "Almahdy-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
@@ -96,26 +131,7 @@ final class Updater {
         } finally {
             c.disconnect();
         }
-        JSONArray arr = new JSONArray(sb.toString());
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
-            String tag = o.optString("tag_name", "");
-            if (!tag.startsWith(PREFIX)) continue;
-            JSONArray assets = o.optJSONArray("assets");
-            if (assets == null) continue;
-            for (int j = 0; j < assets.length(); j++) {
-                JSONObject a = assets.getJSONObject(j);
-                String name = a.optString("name", "");
-                if (!name.toLowerCase().endsWith(".apk")) continue;
-                Release rel = new Release();
-                rel.version = tag.substring(PREFIX.length());
-                rel.apkUrl = a.optString("browser_download_url", "");
-                if (rel.apkUrl.isEmpty()) continue;
-                return rel;
-            }
-        }
-        return null;
+        return new JSONArray(sb.toString());
     }
 
     private static boolean isNewer(String candidate, String installed) {

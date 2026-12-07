@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
@@ -40,8 +41,10 @@ final class Updater {
 
     private static final String TAG = "ORION";
     private static final String API =
-            "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=40";
+            "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
     private static final String PREFIX = "orion-android-v";
+    private static final int PER_PAGE = 100;
+    private static final int PAGES = 8;
 
     private static boolean askedThisRun = false;
     private static boolean autoUpdateWanted = false;
@@ -70,6 +73,8 @@ final class Updater {
         if (act == null || act.isFinishing()) return;
         Toast.makeText(act, act.getString(R.string.update_checking), Toast.LENGTH_SHORT).show();
         askedThisRun = false;
+        noteRes = 0;
+        noteArg = null;
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             @Override
@@ -90,9 +95,13 @@ final class Updater {
                         if (act.isFinishing()) return;
                         if (failed || found == null) {
                             Log.i(TAG, "manual check: could not reach the release list");
+                            note(R.string.update_check_failed, null);
+                            applyNote(act);
                             Toast.makeText(act, R.string.update_unreachable, Toast.LENGTH_LONG).show();
                         } else if (isNewer(found.version, BuildConfig.VERSION_NAME)) {
                             Log.i(TAG, "manual check: update available " + found.version);
+                            note(R.string.update_available_note, found.version);
+                            applyNote(act);
                             prompt(act, found);
                         } else {
                             Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME);
@@ -128,6 +137,8 @@ final class Updater {
         if (askedThisRun || checking || act == null || act.isFinishing()) return;
         autoUpdateWanted = autoUpdate;
         checking = true;
+        noteRes = 0;
+        noteArg = null;
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             @Override
@@ -137,10 +148,21 @@ final class Updater {
                     rel = newestRelease();
                 } catch (Throwable t) {
                     Log.i(TAG, "update check skipped: " + t);
+                    note(R.string.update_check_failed, null);
                 }
                 checking = false;
-                if (rel == null) return;
-                if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) return;
+                if (rel == null) {
+                    if (noteRes == 0) note(R.string.update_none_found, null);
+                    applyNote(act);
+                    return;
+                }
+                if (!isNewer(rel.version, BuildConfig.VERSION_NAME)) {
+                    note(R.string.update_up_to_date, null);
+                    applyNote(act);
+                    return;
+                }
+                note(R.string.update_available_note, rel.version);
+                applyNote(act);
                 Log.i(TAG, "update available " + rel.version + " (installed "
                         + BuildConfig.VERSION_NAME + ")");
                 final Release found = rel;
@@ -154,8 +176,84 @@ final class Updater {
         }).start();
     }
 
+    private static TextView verView;
+    private static String verBase = "";
+    private static int noteRes;
+    private static String noteArg;
+
+    /**
+     * The version line is the only place this app can tell him that an update
+     * check went wrong. A quiet check that finds nothing and says nothing reads
+     * as "you are up to date", which is the one thing it must never imply when
+     * it does not know.
+     */
+    static void watchVersionLine(TextView v, String base) {
+        verView = v;
+        verBase = base;
+    }
+
+    private static void note(int res, String arg) {
+        noteRes = res;
+        noteArg = arg;
+    }
+
+    private static void applyNote(final Activity act) {
+        final TextView v = verView;
+        if (v == null || act == null) return;
+        final int res = noteRes;
+        final String arg = noteArg;
+        final String base = verBase;
+        final String text = res == 0 ? base
+                : base + " \u00b7 " + (arg == null ? act.getString(res) : act.getString(res, arg));
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                v.setText(text);
+            }
+        });
+    }
+
     private static Release newestRelease() throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+        for (int page = 1; page <= PAGES; page++) {
+            JSONArray arr = releasesPage(page);
+            if (arr == null || arr.length() == 0) return null;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
+                String tag = o.optString("tag_name", "");
+                if (!tag.startsWith(PREFIX)) continue;
+                JSONArray assets = o.optJSONArray("assets");
+                if (assets == null) continue;
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject a = assets.getJSONObject(j);
+                    String name = a.optString("name", "");
+                    if (!name.toLowerCase().endsWith(".apk")) continue;
+                    Release rel = new Release();
+                    rel.version = tag.substring(PREFIX.length());
+                    rel.apkUrl = a.optString("browser_download_url", "");
+                    if (rel.apkUrl.isEmpty()) continue;
+                    for (int k = 0; k < assets.length(); k++) {
+                        JSONObject s2 = assets.getJSONObject(k);
+                        if (name.concat(".sha256").equals(s2.optString("name", ""))) {
+                            rel.shaUrl = s2.optString("browser_download_url", "");
+                        }
+                    }
+                    return rel;
+                }
+            }
+            if (arr.length() < PER_PAGE) return null;
+        }
+        return null;
+    }
+
+    /**
+     * One page of the release list, newest first. The repo carries hundreds of
+     * releases for every product, so a single page stopped being enough to see
+     * this product at all; the walk stops at the first page that has it.
+     */
+    private static JSONArray releasesPage(int page) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(
+                API + "?per_page=" + PER_PAGE + "&page=" + page).openConnection();
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("User-Agent", "ORION-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
@@ -168,32 +266,7 @@ final class Updater {
         } finally {
             c.disconnect();
         }
-        JSONArray arr = new JSONArray(sb.toString());
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
-            String tag = o.optString("tag_name", "");
-            if (!tag.startsWith(PREFIX)) continue;
-            JSONArray assets = o.optJSONArray("assets");
-            if (assets == null) continue;
-            for (int j = 0; j < assets.length(); j++) {
-                JSONObject a = assets.getJSONObject(j);
-                String name = a.optString("name", "");
-                if (!name.toLowerCase().endsWith(".apk")) continue;
-                Release rel = new Release();
-                rel.version = tag.substring(PREFIX.length());
-                rel.apkUrl = a.optString("browser_download_url", "");
-                if (rel.apkUrl.isEmpty()) continue;
-                for (int k = 0; k < assets.length(); k++) {
-                    JSONObject s2 = assets.getJSONObject(k);
-                    if (name.concat(".sha256").equals(s2.optString("name", ""))) {
-                        rel.shaUrl = s2.optString("browser_download_url", "");
-                    }
-                }
-                return rel;
-            }
-        }
-        return null;
+        return new JSONArray(sb.toString());
     }
 
     private static boolean isNewer(String candidate, String installed) {

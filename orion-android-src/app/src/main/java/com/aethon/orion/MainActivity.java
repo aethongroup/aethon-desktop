@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         TextView ver = new TextView(this);
         ver.setText(getString(R.string.version_line, BuildConfig.VERSION_NAME));
+        Updater.watchVersionLine(ver, getString(R.string.version_line, BuildConfig.VERSION_NAME));
         ver.setTextColor(Color.parseColor("#c8d0e0"));
         ver.setTextSize(12f);
         ver.setPadding(18, 8, 18, 8);
@@ -123,6 +124,61 @@ public class MainActivity extends Activity {
                 android.view.Gravity.BOTTOM | android.view.Gravity.START);
         vlp.setMargins(8, 0, 0, 8);
         rootView.addView(ver, vlp);
+
+        /* The window is full screen, so the bars are hidden and swipe back in over the page. Whatever
+           the platform reports as a bar or a cutout is padded onto the root view, which puts the
+           WebView inside it: the page then sees a zero safe area of its own and nothing is counted
+           twice. The line it logs is what the safe-area gate reads. */
+        rootView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            @SuppressWarnings("deprecation")
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                final boolean statusShown;
+                final boolean navShown;
+                final int navBottom;
+                final int gesture;
+                final int ime;
+                final int cutTop;
+                final int cutLeft;
+                final int cutRight;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    statusShown = insets.isVisible(WindowInsets.Type.statusBars());
+                    navShown = insets.isVisible(WindowInsets.Type.navigationBars());
+                    navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                    gesture = insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
+                    ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                    cutTop = insets.getInsets(WindowInsets.Type.displayCutout()).top;
+                    cutLeft = insets.getInsets(WindowInsets.Type.displayCutout()).left;
+                    cutRight = insets.getInsets(WindowInsets.Type.displayCutout()).right;
+                } else {
+                    statusShown = insets.getSystemWindowInsetTop() > 0;
+                    navShown = insets.getSystemWindowInsetBottom() > 0;
+                    navBottom = insets.getSystemWindowInsetBottom();
+                    gesture = navBottom;
+                    ime = 0;
+                    cutTop = 0;
+                    cutLeft = 0;
+                    cutRight = 0;
+                }
+                final int padBottom = Math.max(ime, Math.max(navBottom, gesture));
+                Log.i(TAG, "insets status=" + statusShown + " nav=" + navShown
+                        + " ime=" + ime + " navBottom=" + navBottom + " gesture=" + gesture
+                        + " cutoutTop=" + cutTop + " cutoutLeft=" + cutLeft
+                        + " cutoutRight=" + cutRight + " padBottom=" + padBottom
+                        + " padTop=" + cutTop);
+                v.setPadding(cutLeft, cutTop, cutRight, padBottom);
+                if (statusShown || navShown) {
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            goFullScreen();
+                        }
+                    });
+                }
+                return insets;
+            }
+        });
+
         setContentView(rootView);
         web.loadUrl("file:///android_asset/www/index.html");
 

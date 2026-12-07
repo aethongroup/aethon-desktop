@@ -14,4 +14,8 @@
     <string name="install_title">Allow updates</string>
     <string name="install_explain">Android needs your permission before ORION can install its own update. Tap Open settings, turn on Allow from this source, then come back. The update installs automatically.</string>
     <string name="install_open_settings">Open settings</string>
+    <string name="update_check_failed">update check failed</string>
+    <string name="update_none_found">no release published yet</string>
+    <string name="update_up_to_date">up to date</string>
+    <string name="update_available_note">update %1$s available</string>
 </resources>
