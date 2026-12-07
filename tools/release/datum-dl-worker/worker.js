@@ -516,6 +516,7 @@ export default {
     if (dvm) {
       var allProducts = Object.keys(PRODUCTS);
       var table = {};
+      var lists = {};
       var problems = [];
       var diag = [];
       var feedMemo = {};
@@ -528,6 +529,7 @@ export default {
         });
         if (!allPre.length) { table[prod] = null; continue; }
         var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo);
+        lists[prod] = c.list;
         if (c.failures.length) problems.push({ product: prod, failures: c.failures });
         if (url.searchParams.get("debug")) {
           diag.push({ product: prod, listLen: c.list.length, tagCount: c.tagCount, counts: c.counts, failures: c.failures, feedError: c.feedError, prefixes: allPre });
@@ -539,6 +541,45 @@ export default {
         table[prod] = row;
       }
       var payload = { generated: new Date().toISOString(), ok: problems.length === 0, products: table };
+      // Debug only: tags that carry a build for a platform this product ships but match
+      // none of its configured prefixes. A workflow that starts publishing a new prefix
+      // strands its product with no error anywhere, so name it here.
+      if (url.searchParams.get("debug")) {
+        var stranded = [];
+        var seen = {};
+        for (var si = 0; si < allProducts.length; si++) {
+          var sp = allProducts[si];
+          var cfg2 = PRODUCTS[sp];
+          var pre2 = [];
+          ["desk", "mac", "android", "web"].forEach(function (k) {
+            (cfg2[k] || []).forEach(function (x) { if (pre2.indexOf(x) === -1) pre2.push(x); });
+          });
+          var ships = [];
+          PLATFORMS.forEach(function (pl) {
+            if (table[sp] && table[sp][pl] && table[sp][pl].version) ships.push(pl);
+          });
+          var rels = lists[sp] || [];
+          for (var ri = 0; ri < rels.length; ri++) {
+            var rel = rels[ri];
+            if (String(rel.tag).indexOf(sp) !== 0) continue;
+            var routed = false;
+            for (var pi2 = 0; pi2 < pre2.length; pi2++) {
+              if (String(rel.tag).indexOf(pre2[pi2]) === 0) { routed = true; break; }
+            }
+            if (routed) continue;
+            for (var pli2 = 0; pli2 < ships.length; pli2++) {
+              var a2 = bestAsset(rel.assets, ships[pli2]);
+              if (!a2) continue;
+              var key = sp + "|" + rel.tag + "|" + ships[pli2];
+              if (seen[key]) continue;
+              seen[key] = true;
+              stranded.push({ product: sp, tag: rel.tag, platform: ships[pli2], file: a2, why: "tag matches none of this product's prefixes" });
+            }
+          }
+        }
+        payload.stranded_tags = stranded;
+        if (stranded.length) payload.ok = false;
+      }
       if (problems.length) payload.lookup_failures = problems;
       if (diag.length) payload.diag = diag;
       var dvOut = jsonOut(payload, problems.length ? 502 : 200);
