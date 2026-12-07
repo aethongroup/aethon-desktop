@@ -3,6 +3,10 @@
     <!-- The notification centre is a real feature, and the one declaration in
          CORTEX that makes Google Play Protect block a browser install. Only the
          Full build carries it, and only the Full build's bridge answers for it. -->
+    <!-- Only the full build declares the listener, so only it names the
+         permission that goes with it. -->
+    <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
+
     <application>
         <service
             android:name=".OmniNotifications"

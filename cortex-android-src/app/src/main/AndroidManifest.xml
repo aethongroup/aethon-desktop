@@ -17,7 +17,9 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
+    <!-- In the shipped 5.16.3 APK but missing from this file, so the next build
+         would have dropped it silently: the gate caught it (run 47817861597). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <uses-feature android:name="android.hardware.touchscreen" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
