@@ -41,3 +41,16 @@ Line 37 runs before paint: it reads `localStorage["prism-theme"]`, falls back to
    so there is no flash on load, and a Reset that clears the key and removes the inline properties.
 5. Verified at 390 px and at 1280 px, in both modes, with a screenshot of each, and the contrast guard
    proven both ways: a planted low-contrast pair is refused, a planted high-contrast pair passes.
+
+## What Drive needs from the same file (found while reading the head)
+
+`_headers` ships a strict CSP that currently blocks every Google endpoint Drive needs:
+
+- `script-src` has no `https://accounts.google.com`, so the Identity Services client script is blocked.
+- `connect-src` has no `https://oauth2.googleapis.com` and no `https://www.googleapis.com`, so the token
+  exchange and every resumable upload request is blocked.
+- there is no `frame-src`, so `default-src 'self'` blocks the Google sign-in frame.
+
+Minimum change for feature 4: add `https://accounts.google.com` to `script-src`, add
+`https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com` to `connect-src`,
+and add `frame-src https://accounts.google.com`. Nothing else in the policy moves.
