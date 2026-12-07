@@ -4,10 +4,8 @@
 <meta name="lucid-build" content="v73">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/* The shell (Android) measures the system bars and writes the real insets here. In a browser this
-   never fires and the CSS falls back to env(safe-area-inset-*). */
-/* installed app: file:// (desktop shell) or Capacitor's localhost origin. Set before the
-   splash and first-open scripts run, so neither can show a second opening screen. */
+<script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
+   browser this never fires and the CSS falls back to env(safe-area-inset-*). */
 window.__lucidPackaged=(function(){try{return location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||!!window.Capacitor}catch(e){return false}})();
 window.__aethonInsets=function(i){try{if(!i)return;var r=document.documentElement.style;
 if(i.top!=null)r.setProperty('--sat',i.top+'px');
@@ -18,6 +16,9 @@ if(i.ime!=null)r.setProperty('--ime',i.ime+'px')}catch(e){}};
 </script>
 
 <meta name="theme-color" content="#07070c">
+<style>/* LUCID paints its own dark from the first frame: no white flash between the Android launch
+   drawable and the web layer, and nothing to see if a stylesheet is slow. */
+html{background:#06060d}</style>
 <script>/* Boot: put the saved theme, look and direction on the page before the first paint, so nothing flashes a default. */
 (function(){try{
   var d=document.documentElement, s={};
@@ -55,31 +56,6 @@ if(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من
 <link rel="icon" href="icon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-/* ---------- first open: Lucid says hello, once per device ---------- */
-#firstopen{position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;display:-webkit-box;display:flex;-webkit-box-orient:vertical;-webkit-box-direction:normal;flex-direction:column;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;padding:34px 26px;text-align:center;opacity:1;background-color:#06060d;background-image:radial-gradient(115% 78% at 50% 22%,rgba(124,92,255,.30),rgba(6,6,13,0) 62%);color:#f5f3ff;font-family:'Tajawal','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
-#firstopen.fo-light{background-color:#F6F7F9;background-image:radial-gradient(115% 78% at 50% 22%,rgba(124,92,255,.22),rgba(246,247,249,0) 62%);color:#14161A}
-#firstopen.fo-on{opacity:1}
-#firstopen .fo-glow{position:absolute;left:50%;top:50%;width:360px;height:360px;margin:-180px 0 0 -180px;border-radius:50%;background:radial-gradient(circle,rgba(124,92,255,.36),rgba(124,92,255,0) 64%);animation:fo-breathe 5.2s ease-in-out infinite;pointer-events:none}
-#firstopen.fo-light .fo-glow{background:radial-gradient(circle,rgba(124,92,255,.18),rgba(124,92,255,0) 64%)}
-#firstopen .fo-stage{position:relative;width:132px;height:132px;border-radius:50%;box-shadow:0 20px 64px rgba(124,92,255,.42);animation:fo-float 5.2s ease-in-out infinite;overflow:hidden;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 66%,rgba(0,0,0,0) 99%);mask-image:radial-gradient(circle at 50% 50%,#000 66%,rgba(0,0,0,0) 99%)}
-#firstopen .fo-ball{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;display:block}
-#firstopen .fo-film{position:absolute;left:0;top:0;width:100%;height:100%;-o-object-fit:cover;object-fit:cover;border-radius:50%;opacity:0;transition:opacity .4s ease;pointer-events:none;-webkit-transform:scale(1.42);transform:scale(1.42);-webkit-transform-origin:50% 50%;transform-origin:50% 50%}
-#firstopen .fo-film.on{opacity:1}
-#firstopen .fo-title{position:relative;margin:34px 0 0;font-size:27px;font-size:clamp(23px,6.6vw,30px);font-weight:700;line-height:1.35;letter-spacing:-.01em;}
-#firstopen .fo-body{position:relative;margin:14px 0 0;max-width:31ch;font-size:15.5px;line-height:1.85;color:rgba(245,243,255,.62);}
-#firstopen.fo-light .fo-body{color:rgba(23,20,43,.62)}
-#firstopen .fo-foot{position:absolute;left:0;right:0;bottom:38px;bottom:calc(38px + env(safe-area-inset-bottom,0px));display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column;-webkit-box-align:center;align-items:center;}
-#firstopen .fo-brand{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:rgba(245,243,255,.42)}
-#firstopen.fo-light .fo-brand{color:rgba(23,20,43,.42)}
-#firstopen .fo-brand i{font-style:normal;letter-spacing:.02em;text-transform:none;color:rgba(245,243,255,.32)}
-#firstopen.fo-light .fo-brand i{color:rgba(23,20,43,.36)}
-#firstopen .fo-line{display:block;width:132px;height:2px;margin-top:14px;border-radius:2px;background:rgba(245,243,255,.14);overflow:hidden}
-#firstopen.fo-light .fo-line{background:rgba(23,20,43,.12)}
-#firstopen .fo-line i{display:block;width:0;height:100%;border-radius:2px;background:linear-gradient(90deg,#7C5CFF,#C0ADFF);animation:fo-fill 5.2s linear forwards}
-@keyframes fo-breathe{0%,100%{opacity:.55;-webkit-transform:scale(.94);transform:scale(.94)}50%{opacity:1;-webkit-transform:scale(1.06);transform:scale(1.06)}}
-@keyframes fo-float{0%,100%{-webkit-transform:translateY(0);transform:translateY(0)}50%{-webkit-transform:translateY(-7px);transform:translateY(-7px)}}
-@keyframes fo-fill{from{width:0}to{width:100%}}
-@media (prefers-reduced-motion: reduce){#firstopen .fo-glow,#firstopen .fo-stage,#firstopen .fo-line i{animation:none}#firstopen .fo-line i{width:100%}}
 /* ---------- in-app update card ---------- */
 #otacard{position:fixed;left:50%;z-index:100001;width:420px;width:min(calc(100vw - 28px),420px);margin-left:-210px;margin-left:calc(min(calc(100vw - 28px),420px) / -2);bottom:118px;bottom:calc(118px + env(safe-area-inset-bottom,0px));display:none;-webkit-box-align:center;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;border:1px solid rgba(124,92,255,.30);background:rgba(16,14,26,.90);color:var(--txt,#ECECF1);box-shadow:0 18px 46px rgba(0,0,0,.42),0 0 0 1px rgba(124,92,255,.08) inset;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Tajawal','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
 html[data-theme="light"] #otacard{background:rgba(252,251,255,.94);border-color:rgba(124,92,255,.28);box-shadow:0 16px 40px rgba(30,26,60,.16)}
@@ -122,14 +98,11 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
   var v=m&&m.content?m.content:'v73';
   if(l!=='en'&&l!=='ar')document.write('<script src="l/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="aethon-splash.js?v=61"></script>
-<script>(function(){var th='dark';try{var s=JSON.parse(localStorage.getItem('lucid.v1')||'{}');th=s.theme||'dark';if(th==='system')th=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}
-var L=th==='light';
-/* An installed app already has one opening screen: the platform's. Playing a second one on top
-   of it is the double launch he asked to remove, so inside the app the page goes straight to
-   the interface and the first-open card is skipped too. In a browser nothing changes. */
-if(window.__lucidPackaged){if(document.documentElement.classList)document.documentElement.classList.add('packaged');}
-else{AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F6F7F9':'#06060d',glow:L?'rgba(124,92,255,.35)':'rgba(124,92,255,.55)',onDone:function(){if(window.__lucidFirstOpen)window.__lucidFirstOpen()}})}})()</script>
+<script src="lucid-open.js?v=74"></script>
+<script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
+   saved, because the Android launch drawable is that same dark frame - a light opening screen
+   after a dark native splash would read as two screens. */</script>
+<script>(function(){try{LUCIDOpen.play({icon:'lucid-ball.webp?v=29'})}catch(e){}})()</script>
 <script src="aethon-auth.js?v=5" defer></script>
 <script src="looks.js?v=61"></script>
 <script src="lucid-device.js?v=63"></script>
@@ -466,45 +439,6 @@ else{AethonSplash.play({icon:'lucid-ball.webp?v=29',bg:L?'#F6F7F9':'#06060d',glo
     window.addEventListener('aethon:update-ready',function(e){show('shell',e&&e.detail&&e.detail.version)});
     if(window.__aethonUpdateReady){show('shell',window.__aethonUpdate&&window.__aethonUpdate.version)}
   }catch(e){}
-})();</script>
-<script>/* First open, once per device. Never blocks: one tap, or it lets go by itself. */
-(function(){
-  var KEY='lucid.firstopen.v1';
-  function seen(){try{return localStorage.getItem(KEY)==='1'}catch(e){try{return sessionStorage.getItem(KEY)==='1'}catch(e2){return false}}}
-  function mark(){try{localStorage.setItem(KEY,'1')}catch(e){}try{sessionStorage.setItem(KEY,'1')}catch(e2){}}
-  function text(){
-    var lang='en';try{lang=(JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang)||'en'}catch(e){}
-    var t='Hi, I\'m Lucid',b='Ask me anything: code, writing, analysis, translation. Or start with one of these.';
-    if(lang==='ar'){t='أهلاً، أنا Lucid';b='اسألني أي حاجة: كود، كتابة، تحليل، ترجمة. أو ابدأ من واحدة من دول.'}
-    else if(lang!=='en'&&window.LUCID_SRC&&window.LUCID_PACK){var i=window.LUCID_SRC.indexOf(t);if(i>-1&&window.LUCID_PACK[i])t=window.LUCID_PACK[i];i=window.LUCID_SRC.indexOf(b);if(i>-1&&window.LUCID_PACK[i])b=window.LUCID_PACK[i]}
-    return {t:t,b:b,rtl:lang==='ar'||(window.LUCID_RTL||[]).indexOf(lang)>-1};
-  }
-  function theme(){var th='dark';try{th=JSON.parse(localStorage.getItem('lucid.v1')||'{}').theme||'dark'}catch(e){}if(th==='system'){try{th=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}}return th}
-  var node=null,timer=0,shown=false,kd=null;
-  function close(){if(!node)return;mark();clearTimeout(timer);if(kd){document.removeEventListener('keydown',kd);kd=null}var n=node;node=null;try{n.style.transition='opacity .28s ease';n.style.opacity='0'}catch(e){}setTimeout(function(){try{n.parentNode.removeChild(n)}catch(e){}},420)}
-  function show(){
-    if(shown||node||seen())return;shown=true;
-    var x=text(),d=document.createElement('div');
-    d.id='firstopen';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label',x.t);
-    if(x.rtl){d.setAttribute('dir','rtl')}
-    if(theme()==='light'){d.className='fo-light'}
-    var calm=false;try{calm=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
-    var film=calm?'':'<video class="fo-film" muted playsinline autoplay loop preload="auto" aria-hidden="true" src="'+(window.innerWidth<=520?'lucid-open-360.mp4?v=41':'lucid-open-512.mp4?v=41')+'"></video>';
-    d.innerHTML='<div class="fo-glow"></div><div class="fo-stage"><img class="fo-ball" src="lucid-ball.webp?v=29" alt="" aria-hidden="true">'+film+'</div><h2 class="fo-title"></h2><p class="fo-body"></p><div class="fo-foot"><span class="fo-brand">LUCID <i class="credit-mark">من DATUM</i></span><span class="fo-line"><i></i></span></div>';
-    d.querySelector('.fo-title').textContent=x.t;d.querySelector('.fo-body').textContent=x.b;
-    var v=d.querySelector('.fo-film');
-    if(v){v.addEventListener('playing',function(){v.className='fo-film on'});try{v.play().catch(function(){})}catch(e){}}
-    document.body.appendChild(d);node=d;
-        timer=setTimeout(close,5200);
-    d.addEventListener('click',close);
-    d.addEventListener('touchstart',close,false);
-    kd=function(){close()};document.addEventListener('keydown',kd);
-  }
-  window.__lucidFirstOpen=show;
-  if(window.__lucidPackaged)return;
-  if(seen())return;
-  if(document.readyState==='complete'){setTimeout(show,3200)}else{window.addEventListener('load',function(){setTimeout(show,3200)})}
-  setTimeout(show,6000);
 })();</script>
 <div class="privacy-row"><a href="https://datum-legal.pages.dev/lucid/privacy" rel="noopener">الخصوصية · Privacy</a></div></body>
 </html>
