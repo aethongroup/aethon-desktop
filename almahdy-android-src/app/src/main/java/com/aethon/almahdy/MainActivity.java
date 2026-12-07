@@ -872,15 +872,14 @@ public class MainActivity extends Activity {
      * content. It is the one screen before the app, and without this it hands
      * over to the WebView's black first surface. Reflection, because the call
      * exists only on API 31 and the app runs on 23 and up.
-     */
-    /**
+     /**
      * The opening screen's mark: the fill, and the mark in a square box of
      * 0.296 of the shorter side, contained. The same rule the page uses, so
      * the native screen and the page agree on size on any phone.
      */
     private SplashMarkDrawable splashMark() {
         return new SplashMarkDrawable(this, R.drawable.splash_mark,
-                ContextCompat.getColor(this, R.color.splash_bg), 0.296f);
+                getColor(R.color.splash_bg), 0.296f);
     }
 
     private void holdSplashUntilPageDraws() {

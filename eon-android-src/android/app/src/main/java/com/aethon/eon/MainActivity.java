@@ -73,14 +73,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         Log.i(TAG, "lifecycle resume");
         bringPageBack("resume");
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         Log.i(TAG, "lifecycle pause");
         super.onPause();
     }
