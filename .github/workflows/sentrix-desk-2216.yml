@@ -98,6 +98,8 @@ jobs:
                 $p.Kill()
               }
               if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Write-Host "--- host log"; $hlog = Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw; Write-Host $hlog; Remove-Item "$env:TEMP\aethon-setup-log.txt" }
+              if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
+              if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
               Write-Host "run $i attempt $attempt exit code: $($p.ExitCode)"
               Write-Host ("installed exe exists: " + (Test-Path "$env:RUNNER_TEMP\inst$i\${{ matrix.p }}.exe"))
               Get-ChildItem "evidence\run$i" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name $_.Length }
