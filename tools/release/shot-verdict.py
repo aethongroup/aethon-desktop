@@ -47,9 +47,27 @@ for f in files:
         g.get('dir'), g.get('lang'), g.get('vw'),
         [(d['x'], d['y'], d['w'], d['h']) for d in dots]))
 
+    # Nothing in the top bar may sit on top of anything else, and nothing may hang off the window. A row that
+    # overflows does not report itself; it just puts the export button on top of the projects button.
+    items = g.get('items') or []
+    vw = g.get('vw') or 0
+    boxes = [dict(it, id=it.get('id', '?')) for it in items]
+    boxes += [dict(d, id=d['cls'].split()[-1]) for d in dots]
+    for b in boxes:
+        if b['x'] < 0 or b['x'] + b['w'] > vw + 1:
+            bad.append('%s: %s sits outside the window (%s+%s > %s)' % (f, b['id'], b['x'], b['w'], vw))
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b = boxes[i], boxes[j]
+            ox = min(a['x'] + a['w'], b['x'] + b['w']) - max(a['x'], b['x'])
+            oy = min(a['y'] + a['h'], b['y'] + b['h']) - max(a['y'], b['y'])
+            if ox > 1 and oy > 1:
+                bad.append('%s: %s overlaps %s by %dx%d' % (f, a['id'], b['id'], ox, oy))
+    print('   items:', [(b['id'], b['x'], b['w']) for b in boxes])
+
 if bad:
     print('VERDICT FAIL [dots in RTL and at width]')
     for b in bad:
         print('  -', b)
     sys.exit(1)
-print('VERDICT PASS [dots in RTL and at width]: three round dots on the physical left in both reading directions and at both widths')
+print('VERDICT PASS [dots in RTL and at width]: three round dots on the physical left in both reading directions and at both widths, and nothing in the top bar overlaps or overflows')

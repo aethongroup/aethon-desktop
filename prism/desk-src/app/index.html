@@ -6,7 +6,25 @@
 <meta name="theme-color" content="#07040a">
 <style>/* PRISM paints its own dark from the first frame: no white or light flash between the
    Android launch drawable and the web layer, and nothing to see if a stylesheet is slow. */
-html{background:#07040a}</style>
+html{background:#07040a}
+/* Phone-width top bar: the row collapses to what fits instead of letting the export button sit on top of the
+   projects button. Secondary actions move behind one overflow control, which is the only thing that adds a
+   target at this width. Nothing here shrinks a control below a comfortable tap size. */
+#btnMore{display:none}
+#moreMenu{position:absolute;top:calc(100% + 6px);inset-inline-end:10px;z-index:60;min-width:172px;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--line);background:var(--panel,#0d0912);box-shadow:0 18px 44px rgba(0,0,0,.55)}
+#moreMenu[hidden]{display:none}
+#moreMenu button{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;background:transparent;border:0;color:inherit;font:inherit;text-align:start;width:100%}
+#moreMenu button:hover{background:rgba(255,255,255,.07)}
+#moreMenu button span:first-child{width:18px;text-align:center;opacity:.85}
+@media (max-width:560px){
+  #topbar .logo,#topbar .sub{display:none}
+  #btnUndo,#btnRedo,#btnTheme,#btnAbout{display:none}
+  #btnMore{display:inline-flex;align-items:center;justify-content:center}
+  #topbar{flex-wrap:nowrap;gap:6px}
+  #topbar #btnExport{padding-inline:10px}
+}
+
+</style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
@@ -546,6 +564,8 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
     <button id="btnProjects" data-i="projects">Projects</button>
     <button id="btnTheme" title="Light / dark mode" aria-label="Light / dark mode">◐</button>
     <button id="btnAbout" title="About &amp; shortcuts" aria-label="About and shortcuts">ⓘ</button>
+    <button id="btnMore" class="narrow-only" title="More" aria-label="More actions">⋯</button>
+    <div id="moreMenu" hidden><button data-more="btnUndo"><span>↶</span><span data-i="undo">Undo</span></button><button data-more="btnRedo"><span>↷</span><span data-i="redo">Redo</span></button><button data-more="btnTheme"><span>◐</span><span data-i="theme">Light / dark</span></button><button data-more="btnAbout"><span>ⓘ</span><span data-i="about">About</span></button></div>
     <select id="lsel" title="Language" aria-label="Language"></select>
     <button id="btnExport" class="accent" data-i="export">Export</button>
   </header>
@@ -6066,5 +6086,25 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
   } catch (e) {}
 })();
 </script>
+
+<script>
+/* Overflow control for the phone-width top bar. The buttons it stands in for keep their handlers; this only
+   forwards a click, so there is one implementation of undo, redo, theme and about. */
+(function(){
+  var more=document.getElementById('btnMore'), menu=document.getElementById('moreMenu');
+  if(!more||!menu) return;
+  var close=function(){ menu.hidden=true; more.setAttribute('aria-expanded','false'); };
+  more.addEventListener('click',function(e){ e.stopPropagation(); menu.hidden=!menu.hidden; more.setAttribute('aria-expanded', menu.hidden?'false':'true'); });
+  menu.addEventListener('click',function(e){
+    var b=e.target.closest('[data-more]'); if(!b) return;
+    var target=document.getElementById(b.getAttribute('data-more'));
+    close();
+    if(target) target.click();
+  });
+  document.addEventListener('click',function(e){ if(!menu.hidden && !menu.contains(e.target) && e.target!==more) close(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
+})();
+</script>
+
 </body>
 </html>

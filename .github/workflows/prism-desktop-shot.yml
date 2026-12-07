@@ -45,6 +45,9 @@ jobs:
           shot ar 1280x800 shot-ar-1280.png
           shot en 1280x800 shot-en-1280.png
           shot ar 390x844 shot-ar-390.png
+          shot en 390x844 shot-en-390.png
+          shot ar 360x800 shot-ar-360.png
+          shot en 360x800 shot-en-360.png
           ls -l shot-*.png shot-*.txt
 
       - name: Say what the numbers are, and refuse to pass without them
