@@ -84,7 +84,7 @@ jobs:
             adb shell rm -f /sdcard/launch.mp4
             ( adb shell screenrecord --time-limit 8 --bit-rate 8000000 /sdcard/launch.mp4 >/dev/null 2>&1 & )
             sleep 2
-            adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
             sleep 9
             adb pull /sdcard/launch.mp4 ev/launch.mp4
             ls -l ev/launch.mp4
@@ -99,7 +99,15 @@ jobs:
         # instrument called it green. Both halves are checked here: the overlay gone within the 2.5 s
         # ceiling, and the app's own chrome actually on screen.
         run: |
-          python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" | tee ev/after-open.txt
+          # The devtools socket is not instant, so ask again for a few seconds rather than
+          # reading once and calling a slow socket a fault. The record itself is written by
+          # the app at hide time, so a late answer is still the answer.
+          for i in 1 2 3 4 5; do
+            python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true
+            if grep -q '"openTiming"' ev/after-open.txt; then break; fi
+            echo "attempt $i: $(cat ev/after-open.txt)"; sleep 3
+          done
+          cat ev/after-open.txt
           python3 - <<'EOF'
           import json, re, sys
           t = open('ev/after-open.txt').read()
