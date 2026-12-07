@@ -6115,7 +6115,12 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     try {
       var n = document.querySelector('[data-datum-legal]');
       if (!n || (n.textContent || '').trim()) return;
-      var s = (typeof t === 'function') ? t('A PRODUCT OF DATUM TECHNOLOGY GROUP') : '';
+      /* T() is the app's own translator: it takes the short identifier and returns the string for the
+         current language, falling back to English. Calling a lowercase t() here was my mistake and left
+         the node empty in exactly the state this fallback exists for. */
+      var s = '';
+      try { s = (typeof T === 'function') ? T('productOf') : ''; } catch (e) { s = ''; }
+      if (!s) s = 'A PRODUCT OF DATUM TECHNOLOGY GROUP';
       if (s) n.textContent = s;
     } catch (e) {}
   }
