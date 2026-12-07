@@ -160,6 +160,19 @@ jobs:
           esac
           ls -l dist
 
+      - name: Prove the Windows exe names the app version, not Electron's
+        if: matrix.target == 'win'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = 'dist/win-unpacked/PRISM.exe'
+          if (-not (Test-Path $p)) { Write-Error "FAIL: no $p after packing"; exit 1 }
+          $v = (Get-Item $p).VersionInfo
+          Write-Host "exe product=$($v.ProductVersion) file=$($v.FileVersion) expected=${{ inputs.version }}"
+          if ($v.ProductVersion -ne '${{ inputs.version }}') {
+            Write-Error "FAIL: the exe reports $($v.ProductVersion) in Properties, not ${{ inputs.version }} - that is Electron's number, and it is what a Windows user sees"
+            exit 1
+          }
       - name: Read the produced artifact back
         shell: bash
         working-directory: desk

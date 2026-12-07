@@ -116,6 +116,11 @@ const PROBE = process.env.PRISM_LAUNCH_PROBE === '1';
    anything, and a dot that looks right and closes nothing is the same as no dot. Each click goes through the
    same ipc path a person's click does. */
 const WPROBE = process.env.PRISM_WINDOW_PROBE === '1';
+/* Screenshot mode: PRISM_SHOT_FILE=<png> launches the app, optionally in PRISM_SHOT_LANG, waits for the launch
+   overlay to leave, writes what the page actually draws to a PNG, prints the geometry of the three dots, and
+   quits. Layout faults that only show in another reading direction or at another width need pixels; an
+   assertion over the markup cannot see them. */
+const SHOT = !!process.env.PRISM_SHOT_FILE;
 function probe(tag, extra){
   if (!PROBE) return;
   const line = 'PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '');
@@ -138,6 +143,8 @@ function createWindow(){
     show: false,
     webPreferences: {contextIsolation: true, nodeIntegration: false, webSecurity: false}
   };
+  const shotSize = /^(\d+)x(\d+)$/.exec(process.env.PRISM_SHOT_SIZE || '');
+  if (shotSize) { opts.width = +shotSize[1]; opts.height = +shotSize[2]; opts.minWidth = 200; }
   // v53: frameless window; the app draws the full AETHON title bar (no OS buttons, no mac dots).
   opts.frame = false;
   opts.webPreferences.preload = path.join(__dirname, 'preload.js');
@@ -187,7 +194,48 @@ function createWindow(){
     };
     setTimeout(poll, 200);
   }
+  if (SHOT) shotRun(win);
   return win;
+}
+async function shotRun(win){
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const log = (line) => {
+    console.log('PRISMSHOT ' + line);
+    const f = process.env.PRISM_PROBE_FILE;
+    if (f) { try { fs.appendFileSync(f, 'PRISMSHOT ' + line + '\r\n'); } catch (e) {} }
+  };
+  try {
+    const lang = process.env.PRISM_SHOT_LANG || '';
+    if (lang) {
+      const applied = await js("(function(){try{localStorage.setItem('prism-lang'," + JSON.stringify(lang) + ");if(typeof setLang==='function'){setLang(" + JSON.stringify(lang) + ");return 'setLang';}return 'stored';}catch(e){return 'err:'+e.message;}})()");
+      log('lang=' + lang + ' applied=' + applied);
+    }
+    let hidden = false;
+    for (let i = 0; i < 60; i++) {
+      const raw = await js('JSON.stringify(window.__prismOpen||null)');
+      let op = null;
+      try { op = JSON.parse(raw); } catch (e) {}
+      if (op && op.t1) { log('overlay-hidden visible_ms=' + Math.round(op.t1 - op.t0)); hidden = true; break; }
+      await sleep(200);
+    }
+    if (!hidden) log('overlay-hidden NOT MEASURED');
+    await sleep(900);
+    const geo = await js("JSON.stringify((function(){" +
+      "var g=document.querySelector('#pTb'),r=g?g.getBoundingClientRect():null,cs=g?getComputedStyle(g):null;" +
+      "var b=Array.from(document.querySelectorAll('#pTb button')).map(function(x){var q=x.getBoundingClientRect(),c=getComputedStyle(x);return {cls:x.className,x:Math.round(q.left),y:Math.round(q.top),w:Math.round(q.width),h:Math.round(q.height),bg:c.backgroundColor};});" +
+      "var tb=document.getElementById('topbar'),t=null;" +
+      "if(tb){var tq=tb.getBoundingClientRect(),tc=getComputedStyle(tb);t={x:Math.round(tq.left),w:Math.round(tq.width),padL:tc.paddingLeft,padR:tc.paddingRight};}" +
+      "return {dir:document.documentElement.dir||'',lang:document.documentElement.lang||'',vw:innerWidth,vh:innerHeight,bar:r?{x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}:null,barDir:cs?cs.direction:null,dots:b,topbar:t};" +
+      "})())");
+    log('geometry ' + geo);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(process.env.PRISM_SHOT_FILE, img.toPNG());
+    log('wrote ' + process.env.PRISM_SHOT_FILE + ' bytes=' + fs.statSync(process.env.PRISM_SHOT_FILE).size);
+  } catch (e) {
+    log('error ' + (e && e.message));
+  }
+  setTimeout(() => { try { app.quit(); } catch (e) {} }, 200);
 }
 async function winProbe(win) {
   const js = (code) => win.webContents.executeJavaScript(code);
