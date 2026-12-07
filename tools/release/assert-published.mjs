@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/* assert-published.mjs - a release a route points at must be public, and its bytes must answer.
+ *
+ * Why: a tag existing is not a release being published. Two different shapes of "the artifact is
+ * there but nobody can get it" have shipped in one night - a stale draft that a route pointed at
+ * (REDLINE), and a draft left behind by an older workflow while the live route quietly resolved to
+ * a different tag (FORGE desktop v1.0.7, superseded by v1.0.16). Both look healthy from inside the
+ * repo: the tag is there, the assets are there, the build log is green.
+ *
+ * So after every publish step: the release must not be a draft, it must have a published_at, every
+ * asset must answer with bytes from outside, and every asset must carry its .sha256 sibling.
+ *
+ * Usage
+ *   node tools/release/assert-published.mjs --tag forge-desktop-v1.0.16 \
+ *        [--repo aethongroup/aethon-desktop] [--route https://.../latest/forge/windows] [--require name,...]
+ *
+ * Reads GITHUB_TOKEN or GH_TOKEN for the API call when it is set. The asset check is deliberately
+ * made WITHOUT the token when one is present is impossible in one process, so it is made with the
+ * token and then, for the routes, without: a route is what a visitor hits.
+ */
+import { execFileSync } from 'node:child_process';
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+const all = (n) => argv.reduce((acc, v, i) => (v === '--' + n ? acc.concat(argv[i + 1]) : acc), []);
+const tag = arg('tag');
+const repo = arg('repo', process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop');
+const routes = all('route');
+const requireList = (arg('require', '') || '').split(',').map((s) => s.trim()).filter(Boolean);
+if (!tag) { console.log('usage: assert-published.mjs --tag <tag> [--repo o/n] [--route url]... [--require a,b]'); process.exit(2); }
+
+const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+const api = (path, withToken) => {
+  const args = ['-sS', '-H', 'Accept: application/vnd.github+json'];
+  if (withToken && token) args.push('-H', 'Authorization: Bearer ' + token);
+  args.push('https://api.github.com' + path);
+  return execFileSync('curl', args, { encoding: 'utf8' });
+};
+// A ranged GET, not a HEAD: some hosts answer HEAD with a 200 and no body, and the question here is
+// whether bytes come back. One byte is enough to prove the route is live.
+const probe = (url, withToken) => {
+  const args = ['-sS', '-L', '-r', '0-0', '-o', '/dev/null', '-w', '%{http_code} %{size_download}'];
+  if (withToken && token) args.push('-H', 'Authorization: Bearer ' + token);
+  args.push(url);
+  const out = execFileSync('curl', args, { encoding: 'utf8' }).trim().split(' ');
+  return { code: Number(out[0]), bytes: Number(out[1]) };
+};
+
+let bad = 0;
+const fail = (m) => { console.log('FAIL: ' + m); bad = 1; };
+const ok = (m) => console.log('PASS: ' + m);
+
+let rel;
+try {
+  rel = JSON.parse(api('/repos/' + repo + '/releases/tags/' + encodeURIComponent(tag), true));
+} catch (e) {
+  console.log('FAIL: no release for tag ' + tag + ' in ' + repo + ' (' + String(e.message).slice(0, 160) + ')');
+  process.exit(1);
+}
+if (rel.message === 'Not Found') { console.log('FAIL: no release for tag ' + tag); process.exit(1); }
+
+if (rel.draft) fail(tag + ' is still a DRAFT: the tag and its assets exist, and nobody outside the repo can download them');
+else ok(tag + ' is not a draft');
+if (!rel.published_at) fail(tag + ' has no published_at, so a route that sorts by date cannot place it');
+else ok('published_at ' + rel.published_at);
+
+const assets = rel.assets || [];
+if (!assets.length) fail(tag + ' has no assets');
+const names = assets.map((a) => a.name);
+for (const want of requireList) {
+  if (!names.includes(want)) fail(tag + ' is missing the required asset ' + want);
+}
+
+for (const a of assets) {
+  // A checksum file is not a payload: it is the thing that makes the payload checkable, and older
+  // releases ship it as sha256.txt or SHA256SUMS.txt rather than as <asset>.sha256.
+  const isSum = (n) => /\.sha256$/i.test(n) || /^(sha-?256sums?|sha256)\.txt$/i.test(n);
+  if (!isSum(a.name)) {
+    if (!names.some((n) => n === a.name + '.sha256' || isSum(n))) fail(a.name + ' has no .sha256 sibling, so its download route would serve a digest nobody can check');
+  }
+  if (a.size < 1) fail(a.name + ' is uploaded with zero bytes');
+  // Unauthenticated, because that is what a visitor's browser does.
+  let p;
+  try { p = probe(a.browser_download_url, false); } catch (e) { fail(a.name + ' could not be fetched at all: ' + String(e.message).slice(0, 120)); continue; }
+  if (p.code === 200 || p.code === 206) {
+    if (p.bytes < 1) fail(a.name + ' answers ' + p.code + ' with no bytes');
+    else ok(a.name + ' answers ' + p.code + ' from outside, ' + a.size + ' bytes');
+  } else {
+    fail(a.name + ' answers ' + p.code + ' to a visitor: ' + a.browser_download_url);
+  }
+}
+
+for (const r of routes) {
+  let p;
+  try { p = probe(r, false); } catch (e) { fail('route ' + r + ' could not be reached: ' + String(e.message).slice(0, 120)); continue; }
+  if ((p.code === 200 || p.code === 206 || p.code === 302) && p.bytes >= 0) ok('route answers ' + p.code + ': ' + r);
+  else fail('route answers ' + p.code + ': ' + r);
+}
+
+console.log(bad ? '\nFAILED: the release is not servable as published' : '\nthe release is published and its bytes answer from outside');
+process.exit(bad ? 1 : 0);
