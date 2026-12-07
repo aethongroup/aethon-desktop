@@ -43,6 +43,15 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private WebView web;
+    private TextView versionLine;
+
+    /* The window's real insets, in device pixels, and whether one has arrived yet. They are kept so
+       they can be handed to the page again: the first insets land during the first layout, which is
+       before the page has a document, and evaluateJavascript into a page that is still loading is
+       dropped. Run 47725689081 came back with --native-sat empty and the first top-bar control 4px
+       from the top of the screen on a device with a 128px cutout. */
+    private int insTop, insBottom, insLeft, insRight;
+    private boolean insetsReady;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -82,6 +91,18 @@ public class MainActivity extends Activity {
                         Log.i(TAG, "viewport=" + value);
                     }
                 });
+                // Now there is a document to hand the insets to, and the app's own bottom bar exists
+                // to dock the version line above. Both are repeated once the first paint has settled.
+                pushSafeAreas();
+                dockVersionLine();
+                view.postDelayed(new Runnable() {
+                    @Override
+                    public void run() { pushSafeAreas(); dockVersionLine(); }
+                }, 600);
+                view.postDelayed(new Runnable() {
+                    @Override
+                    public void run() { pushSafeAreas(); dockVersionLine(); }
+                }, 1800);
             }
         });
 
@@ -109,8 +130,9 @@ public class MainActivity extends Activity {
                 android.view.Gravity.BOTTOM | android.view.Gravity.START);
         vlp.setMargins(8, 0, 0, 8);
         rootView.addView(ver, vlp);
+        versionLine = ver;
         setContentView(rootView);
-        applySafeAreas(rootView, ver);
+        applySafeAreas(rootView);
         web.loadUrl("file:///android_asset/index.html");
 
         handleReturn(getIntent());
@@ -123,39 +145,71 @@ public class MainActivity extends Activity {
        report env(safe-area-inset-*), so the real insets are measured here and handed to the page as CSS
        variables; index.html reads max(env(...), var(--native-sa*)), which keeps a browser and this shell
        on the same rule. The keyboard is included: when it is up, the bottom inset becomes its height, so
-       the mode bar and any input row sit above it instead of behind it. */
-    private void applySafeAreas(View root, final View versionLine) {
-        final FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) versionLine.getLayoutParams();
-        final int baseBottom = vlp.bottomMargin;
+       the mode bar and any input row sit above it instead of behind it.
+
+       The insets are device pixels and the page thinks in CSS pixels, so they are divided by the display
+       density before they are written: this shell lays the page out at the device width (viewport=412 on
+       a 1080px screen, density 2.625), where one CSS pixel is one density-independent pixel. Handing the
+       page "128px" for a 128-device-pixel cutout would have asked for a third of the screen. */
+    private void applySafeAreas(View root) {
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                int top, bottom, left, right;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     android.graphics.Insets i = insets.getInsets(
                             WindowInsets.Type.systemBars()
                           | WindowInsets.Type.displayCutout()
                           | WindowInsets.Type.ime());
-                    top = i.top; bottom = i.bottom; left = i.left; right = i.right;
+                    insTop = i.top; insBottom = i.bottom; insLeft = i.left; insRight = i.right;
                 } else {
-                    top = insets.getSystemWindowInsetTop();
-                    bottom = insets.getSystemWindowInsetBottom();
-                    left = insets.getSystemWindowInsetLeft();
-                    right = insets.getSystemWindowInsetRight();
+                    insTop = insets.getSystemWindowInsetTop();
+                    insBottom = insets.getSystemWindowInsetBottom();
+                    insLeft = insets.getSystemWindowInsetLeft();
+                    insRight = insets.getSystemWindowInsetRight();
                 }
-                String js = "(function(){var s=document.documentElement.style;"
-                        + "s.setProperty('--native-sat','" + top + "px');"
-                        + "s.setProperty('--native-sab','" + bottom + "px');"
-                        + "s.setProperty('--native-sal','" + left + "px');"
-                        + "s.setProperty('--native-sar','" + right + "px');"
-                        + "window.dispatchEvent(new Event('resize'));})()";
-                if (web != null) web.evaluateJavascript(js, null);
-                vlp.setMargins(vlp.leftMargin, vlp.topMargin, vlp.rightMargin, baseBottom + bottom);
-                versionLine.setLayoutParams(vlp);
+                insetsReady = true;
+                pushSafeAreas();
+                dockVersionLine();
                 return insets;
             }
         });
         root.requestApplyInsets();
+    }
+
+    private void pushSafeAreas() {
+        if (web == null || !insetsReady) return;
+        float d = getResources().getDisplayMetrics().density;
+        String js = "(function(){var s=document.documentElement.style;"
+                + "s.setProperty('--native-sat','" + (insTop / d) + "px');"
+                + "s.setProperty('--native-sab','" + (insBottom / d) + "px');"
+                + "s.setProperty('--native-sal','" + (insLeft / d) + "px');"
+                + "s.setProperty('--native-sar','" + (insRight / d) + "px');"
+                + "window.dispatchEvent(new Event('resize'));})()";
+        web.evaluateJavascript(js, null);
+    }
+
+    /* The version line docks above the app's own bottom bar instead of sitting on top of it: the bar's
+       height is measured in the page, not assumed, so no control is ever covered. It also stays above
+       the gesture bar, because the bottom inset is added to the same margin. */
+    private void dockVersionLine() {
+        if (web == null || versionLine == null) return;
+        final float d = getResources().getDisplayMetrics().density;
+        web.evaluateJavascript(
+            "(function(){var m=document.getElementById('modeBar');"
+          + "return m?Math.round(m.getBoundingClientRect().height):0;})()",
+            new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    int css = 0;
+                    try {
+                        css = (int) Math.round(Double.parseDouble(String.valueOf(value).trim()));
+                    } catch (Exception ignored) { }
+                    FrameLayout.LayoutParams p =
+                            (FrameLayout.LayoutParams) versionLine.getLayoutParams();
+                    p.bottomMargin = 8 + Math.round(css * d) + insBottom;
+                    versionLine.setLayoutParams(p);
+                }
+            });
     }
 
     private void goFullScreen() {

@@ -209,6 +209,10 @@ jobs:
           norm < "$GITHUB_WORKSPACE/wf/web-files.txt" > /tmp/payload-web.txt
           norm < /tmp/pkg-web.txt > /tmp/pkg-web-lf.txt
           echo "packaged web files: $(wc -l < /tmp/pkg-web-lf.txt), payload: $(wc -l < /tmp/payload-web.txt)"
+          # One number per side, over the same normalised sorted list: a single hash of the list is the
+          # whole comparison in one line, and it is what gets reported.
+          echo "payload web list sha256: $(sha256sum < /tmp/payload-web.txt | cut -d' ' -f1)"
+          echo "package web list sha256: $(sha256sum < /tmp/pkg-web-lf.txt | cut -d' ' -f1)"
           echo "payload first: $(head -1 /tmp/payload-web.txt)"
           echo "package first: $(head -1 /tmp/pkg-web-lf.txt)"
           if ! cmp -s /tmp/payload-web.txt /tmp/pkg-web-lf.txt; then

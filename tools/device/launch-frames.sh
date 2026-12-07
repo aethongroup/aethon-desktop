@@ -19,6 +19,10 @@ activity=$pkg/.MainActivity
 echo "== install"
 adb install -r -g apk/*.apk | tee ev/install.txt
 adb shell settings put global hide_error_dialogs 1
+# Android shows its own "Viewing full screen - To exit, swipe down from the top" notice the first time
+# an app hides the system bars. It is the system's, not ours, but it covers the app in every picture
+# until it is dismissed, so it is marked seen before the launch rather than photographed over the app.
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 
 echo "== a real display cutout, the same one a notched phone reports"
 adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || true
@@ -35,7 +39,7 @@ adb shell am force-stop $pkg || true
 sleep 1
 : > ev/frames.txt
 (
-  for i in $(seq -w 1 45); do
+  for i in $(seq -w 1 35); do
     ms=$(date +%s%3N)
     adb exec-out screencap -p > "ev/f-$i-$ms.png" 2>/dev/null || true
     echo "$i $ms" >> ev/frames.txt
@@ -48,7 +52,7 @@ wait $burst
 cat ev/start.txt
 echo "frames: $(ls ev/f-*.png | wc -l)"
 md5sum ev/f-*.png > ev/frames-md5.txt || true
-echo "distinct frames: $(cut -d" " -f1 ev/frames-md5.txt | sort -u | wc -l)"
+echo "distinct frames: $(cut -d' ' -f1 ev/frames-md5.txt | sort -u | wc -l)"
 
 echo "== what is on top afterwards"
 adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > ev/focus.txt || true
@@ -58,16 +62,14 @@ cat ev/resumed.txt
 adb shell pidof $pkg > ev/pid.txt || true
 echo "pid: $(cat ev/pid.txt)"
 
-echo "== the insets the page received"
-pip install --quiet websocket-client
-python3 tools/device/insets.py "$(tr -d '[:space:]' < ev/pid.txt)" > ev/insets.json 2> ev/insets.err || true
-cat ev/insets.json || true
-cat ev/insets.err || true
-
-echo "== device log"
 adb logcat -d -v time > ev/logcat.txt || true
-grep -iE 'PRISM|chromium|AndroidRuntime|FATAL|prism' ev/logcat.txt | tail -80 > ev/logcat-prism.txt || true
-cat ev/logcat-prism.txt || true
+grep -iE 'PRISM|chromium|AndroidRuntime|FATAL' ev/logcat.txt | tail -60 > ev/logcat-prism.txt || true
+grep -E 'PRISM ' ev/logcat-prism.txt | tail -5 || true
 
 adb exec-out screencap -p > ev/app-with-cutout.png
 ls -l ev/app-with-cutout.png
+
+echo "== the insets the page received"
+# Last, and without a fallback: a page that never got the cutout inset is a failed run, and the
+# artifact upload below keeps the pictures either way.
+python3 tools/device/insets.py "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/insets.json
