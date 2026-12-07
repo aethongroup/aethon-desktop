@@ -49,6 +49,7 @@
       var calm = false;
       try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
+      var startAt = Math.round(performance.now());
       var idx = (typeof o.style === 'number') ? o.style : nextStyle();
       var mark = o.mark || '/sentrix-mark.png';
       var BG = o.bg || '#06070d';
@@ -184,20 +185,53 @@
 
       /* The overlay hides when the app reports its first paint, not on a timer: a timer that fires
          before the app has painted leaves the person looking at a black window, and every instrument
-         calls that green. The ceiling at 2.5 s is only for a page that never paints. */
-      var hiding = false;
-      function hide() {
+         calls that green.
+         The 2.5 s ceiling is measured from the app's own paint, not from the overlay's start, so a
+         cold launch that takes 3.5 s keeps its mark for 3.5 s. The 8 s backstop is the last resort
+         for a page that never paints at all, and the gate treats a backstop hide as a failure.
+         A floor of 650 ms stops a fast launch from flashing the mark. */
+      var hiding = false, heldStill = false, backstopFired = false;
+
+      /* A mark still moving at four seconds looks stuck; a mark that has settled looks patient.
+         Freeze the motion, keep the mark. */
+      function settle() {
+        if (heldStill) return;
+        heldStill = true;
+        cancelAnimationFrame(raf);
+        try {
+          box.style.transform = 'scale(1.42)';
+          glow.style.opacity = '0.55';
+          mk.style.filter = 'none';
+          for (var q1 = 0; q1 < lines.length; q1++) lines[q1].setAttribute('opacity', '0');
+          for (var q2 = 0; q2 < nodes.length; q2++) nodes[q2].setAttribute('opacity', '0');
+        } catch (e) {}
+      }
+
+      function hide(fromPaint) {
         if (hiding || done) return;
+        var t = Math.round(performance.now());
+        if (fromPaint && t - startAt < 650) {
+          setTimeout(function () { hide(true); }, 650 - (t - startAt));
+          return;
+        }
         hiding = true;
-        try { window.__sentrixOpen = { hiddenAt: Math.round(performance.now()) }; } catch (e) {}
+        if (t - startAt > 2500) settle();
+        try {
+          window.__sentrixOpen = {
+            startAt: startAt,
+            paintedAt: (typeof window.__sentrixPaintedAt === 'number') ? window.__sentrixPaintedAt : null,
+            hiddenAt: t,
+            backstop: backstopFired
+          };
+        } catch (e) {}
         try { root.classList.add('sxo-out'); } catch (e) {}
         setTimeout(finish, 220);
       }
       window.SentrixOpen = window.SentrixOpen || {};
-      window.SentrixOpen.done = hide;
-      try { window.addEventListener('sentrix:painted', hide); } catch (e) {}
-      root.addEventListener('click', hide);
-      root.addEventListener('touchstart', hide, { passive: true });
+      window.SentrixOpen.done = function () { hide(true); };
+      try { window.addEventListener('sentrix:painted', function () { hide(true); }); } catch (e) {}
+      root.addEventListener('click', function () { hide(false); });
+      root.addEventListener('touchstart', function () { hide(false); }, { passive: true });
 
       var frame = function (now) {
         if (done) return;
@@ -236,7 +270,7 @@
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(hide, 2500);   /* ceiling only: a page that never paints cannot hold the mark */
+      hard = setTimeout(function () { backstopFired = true; hide(false); }, 8000);   /* last resort: a page that never paints cannot hold the mark at all */
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
