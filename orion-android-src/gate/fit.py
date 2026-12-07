@@ -68,6 +68,23 @@ else:
                      'bottom, which is a scroll position, not the resting screen: %s'
                      % (d['bottom_coveredN'], '; '.join(d.get('bottom_covered') or [])))
 
+# The dock: with four pins at whatever size the shell lands on, nothing may be clipped
+# and the pins row may not be at its scroll limit. His rule, 2026-12-08.
+pins = d.get('dockPins') or []
+if d.get('gridFound'):
+    if not pins:
+        bad.append('the dock exposed no pins, so the pins were not measured')
+    else:
+        cut = [p.get('t') for p in pins if p.get('cut')]
+        if cut:
+            bad.append('%d dock pin(s) clipped: %s' % (len(cut), ', '.join(cut)))
+    ov = d.get('dockOverflow')
+    if not ov:
+        bad.append('the dock did not report its own box, so its scroll limit was not measured')
+    elif ov.get('sw', 0) > ov.get('cw', 0) + 1 or ov.get('sh', 0) > ov.get('ch', 0) + 1:
+        bad.append('the dock is at its scroll limit (%sx%s of %sx%s), so a pin is out of reach'
+                   % (ov.get('sw'), ov.get('sh'), ov.get('cw'), ov.get('ch')))
+
 if d.get('chip') != 'clear':
     bad.append('the version chip %s' % d.get('chip'))
 
