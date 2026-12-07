@@ -628,7 +628,7 @@ function renderSuggest() {
 function providerLabel() {
   if (S.autoRoute) return 'توجيه تلقائي';
   const p = S.models.provider || 'lucid';
-  return PROVIDERS[p] ? PROVIDERS[p].name : 'Lucid Free';
+  return PROVIDERS[p] ? PROVIDERS[p].name : 'Lucid';
 }
 
 
