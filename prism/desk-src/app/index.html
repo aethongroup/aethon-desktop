@@ -6963,7 +6963,19 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     return gisP;
   }
   function needConnect(){ return !tok || Date.now()>tokExp-60000; }
+  var shellRes=null, shellRej=null;
+  /* In the Android shell the page is a WebView, and Google refuses OAuth there ("disallowed_useragent").
+     So the shell opens the real browser, listens on loopback for the return, exchanges the code itself and
+     hands the token back through _setToken. The page still owns the folder, the upload and the reconnect
+     state; only the consent step moves out. */
   function connect(){
+    if(window.PrismNative&&window.PrismNative.driveConnect){
+      return new Promise(function(res,rej){
+        shellRes=res; shellRej=rej;
+        try{ window.PrismNative.driveConnect(); }
+        catch(e){ shellRes=shellRej=null; rej(e); }
+      });
+    }
     return loadGis().then(function(){
       return new Promise(function(res,rej){
         var c=google.accounts.oauth2.initTokenClient({
@@ -7193,7 +7205,12 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     });
   }
   window.__DRIVE={open:open,close:close,state:function(){return {connected:!needConnect(),folderId:folderId,folderName:folderName,uploads:ups};},
-    upload:upload,start:start,connect:connect,_reset:function(){tok=null;tokExp=0;folderId=null;ups=[];},
+    upload:upload,start:start,connect:connect,
+    _setToken:function(t,ms){ tok=t; tokExp=Date.now()+(ms||3600000);
+      var r=shellRes; shellRes=shellRej=null; render(); if(r) r(t); },
+    _shellFail:function(m){ var j=shellRej; shellRes=shellRej=null;
+      render(); if(j) j(new Error(String(m||"shell-failed"))); },
+    _shell:function(){ return !!(window.PrismNative&&window.PrismNative.driveConnect); },_reset:function(){tok=null;tokExp=0;folderId=null;ups=[];},
     _fakeToken:function(ms){tok="test-token";tokExp=Date.now()+(ms||600000);}};
   function boot(){
     var pop=document.getElementById("morePop");

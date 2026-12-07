@@ -265,6 +265,15 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* Google Drive consent has to happen in the real browser: Google refuses OAuth in a WebView. */
+        @android.webkit.JavascriptInterface
+        public void driveConnect() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { DriveAuth.start(MainActivity.this, web); }
+            });
+        }
+
         /* The page reports which button a shell dialog got. 1 is the positive one, 0 anything else. */
         @android.webkit.JavascriptInterface
         public void uiResult(final String id, final int which) {
