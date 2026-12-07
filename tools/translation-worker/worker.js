@@ -134,6 +134,17 @@ const LANG_NAMES = {
   pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", sk: "Slovak", sr: "Serbian",
   sv: "Swedish", ta: "Tamil", te: "Telugu", th: "Thai", tr: "Turkish", uk: "Ukrainian",
   ur: "Urdu", vi: "Vietnamese", zh: "Chinese", zu: "Zulu",
+  // The rest of ORION's locales: named so the worker builds a real prompt for them.
+  af: "Afrikaans", am: "Amharic", az: "Azerbaijani", be: "Belarusian", bs: "Bosnian", ca: "Catalan",
+  ceb: "Cebuano", cy: "Welsh", eo: "Esperanto", et: "Estonian", eu: "Basque", fy: "Frisian",
+  ga: "Irish", gl: "Galician", gu: "Gujarati", ha: "Hausa", haw: "Hawaiian", hr: "Croatian",
+  ht: "Haitian Creole", hy: "Armenian", ig: "Igbo", is: "Icelandic", ka: "Georgian", kk: "Kazakh",
+  kn: "Kannada", ku: "Kurdish", ky: "Kyrgyz", la: "Latin", lb: "Luxembourgish", lt: "Lithuanian",
+  lv: "Latvian", mg: "Malagasy", mk: "Macedonian", ml: "Malayalam", mn: "Mongolian", mr: "Marathi",
+  mt: "Maltese", ne: "Nepali", ny: "Chichewa", pa: "Punjabi", ps: "Pashto", rw: "Kinyarwanda",
+  sd: "Sindhi", si: "Sinhala", sl: "Slovenian", sm: "Samoan", sn: "Shona", so: "Somali",
+  sq: "Albanian", sw: "Swahili", tg: "Tajik", tl: "Tagalog", uz: "Uzbek", xh: "Xhosa",
+  yi: "Yiddish", yo: "Yoruba",
 };
 
 function langName(code) { return LANG_NAMES[code] || code; }

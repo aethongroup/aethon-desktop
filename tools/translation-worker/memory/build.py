@@ -14,6 +14,9 @@ ROOTS = {
     "prism": "prism/desk-src/app/i18n",
     "cortex": "cortex/desk-src/app/i18n",
     "forge": "forge-desk-src/app/i18n",
+    # ORION's web shell keeps its packs in its own tree, not in this repo; point the build at a
+    # checkout with ORION_I18N=/path/to/lang. A missing directory is skipped by the glob.
+    "orion": os.environ.get("ORION_I18N", "../orion-web/lang"),
 }
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
