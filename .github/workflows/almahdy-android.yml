@@ -112,9 +112,11 @@ jobs:
           # <drawable class> from this app cannot be inflated by the system's
           # own process: on Android 11 it throws there, leaves no mark, and the
           # app launches anyway. PRISM's API 30 gate proved that (47731923008).
-          grep -q '@drawable/launch_background"' "$RES/values/styles.xml" \
+          # >@drawable/launch_background< and not launch_background_drawable:
+          # the theme's window background must be the layer-list.
+          grep -q '>@drawable/launch_background<' "$RES/values/styles.xml" \
             || { echo "FAIL: the theme's window background is not the static layer-list"; exit 1; }
-          grep -q '@drawable/launch_background"' "$RES/values-v31/styles.xml" \
+          grep -q '>@drawable/launch_background<' "$RES/values-v31/styles.xml" \
             || { echo "FAIL: the Android 12+ window background is not the static layer-list"; exit 1; }
           grep -q '<layer-list' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the starting window is not a layer-list"; exit 1; }
