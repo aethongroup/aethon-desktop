@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.ValueCallback;
@@ -139,29 +140,55 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    // The mandatory gesture area is included on purpose: the shell hides the system
-                    // bars, so the navigation bar reports nothing, and without this the mode bar runs to
-                    // the last row of the screen and the gesture pill is drawn over it.
-                    android.graphics.Insets i = insets.getInsets(
-                            WindowInsets.Type.systemBars()
-                          | WindowInsets.Type.displayCutout()
-                          | WindowInsets.Type.mandatorySystemGestures()
-                          | WindowInsets.Type.ime());
-                    insTop = i.top; insBottom = i.bottom; insLeft = i.left; insRight = i.right;
-                    Log.i(TAG, "insets t=" + insTop + " b=" + insBottom + " l=" + insLeft + " r=" + insRight);
-                } else {
-                    insTop = insets.getSystemWindowInsetTop();
-                    insBottom = insets.getSystemWindowInsetBottom();
-                    insLeft = insets.getSystemWindowInsetLeft();
-                    insRight = insets.getSystemWindowInsetRight();
-                }
-                insetsReady = true;
-                pushSafeAreas();
+                takeInsets(insets);
                 return insets;
             }
         });
+        // The listener above is the intended path, and in run 47727708421 it never fired: every line in
+        // the device log said ready=false, so the page never received a single inset and the mode bar
+        // ran into the gesture area. A layout listener reads the window's own insets and fires on every
+        // layout change, which is also what happens when the keyboard opens or the device rotates.
+        root.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() { readAndPush(); }
+                });
         root.requestApplyInsets();
+        readAndPush();
+    }
+
+    private void takeInsets(WindowInsets insets) {
+        if (insets == null) return;
+        int top, bottom, left, right;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // The mandatory gesture area is included on purpose: the shell hides the system bars, so the
+            // navigation bar reports nothing, and without it the mode bar runs to the last row of the
+            // screen with the gesture pill drawn over it.
+            android.graphics.Insets i = insets.getInsets(
+                    WindowInsets.Type.systemBars()
+                  | WindowInsets.Type.displayCutout()
+                  | WindowInsets.Type.mandatorySystemGestures()
+                  | WindowInsets.Type.ime());
+            top = i.top; bottom = i.bottom; left = i.left; right = i.right;
+        } else {
+            top = insets.getSystemWindowInsetTop();
+            bottom = insets.getSystemWindowInsetBottom();
+            left = insets.getSystemWindowInsetLeft();
+            right = insets.getSystemWindowInsetRight();
+        }
+        if (insetsReady && top == insTop && bottom == insBottom
+                && left == insLeft && right == insRight) return;
+        insTop = top; insBottom = bottom; insLeft = left; insRight = right;
+        insetsReady = true;
+        Log.i(TAG, "insets t=" + top + " b=" + bottom + " l=" + left + " r=" + right);
+        pushSafeAreas();
+    }
+
+    /* The window's own insets, read from the decor view. Independent of whether the listener fires. */
+    private void readAndPush() {
+        View decor = getWindow() != null ? getWindow().getDecorView() : null;
+        if (decor == null) return;
+        takeInsets(decor.getRootWindowInsets());
     }
 
     private void pushSafeAreas() {
@@ -250,8 +277,16 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        goFullScreen();
+        readAndPush();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        readAndPush();
         Updater.resumePendingInstall(this);
         Updater.checkQuietly(this);
     }

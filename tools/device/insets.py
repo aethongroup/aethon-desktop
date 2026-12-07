@@ -36,14 +36,15 @@ EXPR = r"""JSON.stringify((function(){
   var first=topbar?topbar.querySelector('button,select,input,a'):null;
   var fr=first?first.getBoundingClientRect():null;
   var mb=modeBar?modeBar.getBoundingClientRect():null;
+  var tb=topbar?topbar.getBoundingClientRect():null;
+  var r=function(b){return b?[Math.round(b.left),Math.round(b.top),Math.round(b.right),Math.round(b.bottom)]:null;};
   return {
     nativeSat:pick('--native-sat'), nativeSab:pick('--native-sab'),
     sat:pick('--sat'), sab:pick('--sab'),
     satPx:px(pick('--sat')), sabPx:px(pick('--sab')),
     innerWidth:innerWidth, innerHeight:innerHeight,
     screenWidth:screen.width, dpr:window.devicePixelRatio,
-    firstLeft:fr?Math.round(fr.left):null, firstTop:fr?Math.round(fr.top):null,
-    modeBarBottom:mb?Math.round(mb.bottom):null, modeBarLeft:mb?Math.round(mb.left):null,
+    firstRect:r(fr), topbarRect:r(tb), modeBarRect:r(mb),
     docReady:document.readyState
   };
 })())"""
@@ -92,6 +93,20 @@ def parse_window(dump, rotation):
     return {'insets': g[0:4], 'frame': g[8:12]}
 
 
+def app_frame(text):
+    """The app window's real frame, from dumpsys window windows. mDecorInsetsInfo describes a window
+    that fits the system bars; this app hides them, so its own frame is the truth about where its
+    content can be drawn."""
+    i = text.find('dev.aethongroup.prism/dev.aethongroup.prism.MainActivity')
+    if i < 0:
+        return None
+    seg = text[i:i + 8000]
+    m = re.search(r'mFrame=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)', seg)
+    if not m:
+        return None
+    return [int(x) for x in m.groups()]
+
+
 def parse_band(dump, kind):
     """A system band (navigationBars, mandatorySystemGestures, ime) that is currently visible."""
     best = None
@@ -107,6 +122,7 @@ def parse_band(dump, kind):
 
 
 def page(pid, expr):
+    subprocess.run(['adb', 'forward', '--remove', 'tcp:9222'], capture_output=True)
     subprocess.run(['adb', 'forward', 'tcp:9222',
                     'localabstract:webview_devtools_remote_' + pid],
                    check=True, capture_output=True)
@@ -171,9 +187,13 @@ def main():
         focus = None
 
     dump = window_dump()
+    windows = adb('shell', 'dumpsys', 'window', 'windows').stdout
     cut = parse_cutout(dump)
     rot = rotation_now(dump)
     win = parse_window(dump, rot)
+    real = app_frame(windows)
+    if real:
+        win = {'insets': win['insets'] if win else None, 'frame': real}
     nav = parse_band(dump, 'navigationBars')
     ges = parse_band(dump, 'mandatorySystemGestures')
     ime = parse_band(dump, 'ime')
@@ -190,48 +210,59 @@ def main():
         raise SystemExit(1)
     dpr = p['dpr'] or 1.0
     wx, wy = win['frame'][0], win['frame'][1]
-    absTop = wy + p['firstTop'] * dpr
-    absLeft = wx + p['firstLeft'] * dpr
-    absBottom = wy + p['modeBarBottom'] * dpr
 
+    def to_device(rect):
+        """A page rect (CSS px) in device pixels, offset by where the app window actually starts."""
+        if not rect:
+            return None
+        return (wx + rect[0] * dpr, wy + rect[1] * dpr, wx + rect[2] * dpr, wy + rect[3] * dpr)
+
+    def overlap(a, b):
+        if not a or not b:
+            return False
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+    topbar = to_device(p['topbarRect'])
+    first = to_device(p['firstRect'])
+    modebar = to_device(p['modeBarRect'])
     problems = []
     notes = []
-    # TOP: the notch. Whichever edge the cutout is on, the first control has to be past it.
-    if cut and cut['rect']:
-        cl, ct, cr, cb = cut['rect']
-        if ct > 0:
-            notes.append('cutout band y %d..%d, first control at y %.0f' % (0, cb, absTop))
-            if absTop < cb:
-                problems.append('the first top-bar control is under the cutout (%.0f < %d)' % (absTop, cb))
-        if cl > 0:
-            notes.append('cutout band x %d..%d, first control at x %.0f' % (0, cr, absLeft))
-            if absLeft < cr:
-                problems.append('the first top-bar control is under the cutout (%.0f < %d)' % (absLeft, cr))
-        if cr > 0 and cut['right'] == 0 and cut['left'] == 0:
-            notes.append('cutout at the right edge x %d..%d, mode bar right at %.0f'
-                         % (cr, cr + cut['right'], wx + (p['innerWidth'] - 0) * dpr))
 
-    # BOTTOM: the navigation bar when it is shown, the gesture area always.
-    limit = None
-    limit_name = None
+    # TOP: the display cutout. The band is a rectangle in device pixels, so the test is intersection.
+    if cut and cut['rect']:
+        notch = cut['rect']
+        notes.append('notch %s, top bar %s, first control %s'
+                     % (notch, tuple(round(v) for v in topbar) if topbar else None,
+                        tuple(round(v) for v in first) if first else None))
+        if overlap(notch, topbar) or overlap(notch, first):
+            problems.append('content sits inside the cutout %s' % (notch,))
+    else:
+        notes.append('no display cutout on this device')
+
+    # BOTTOM: the keyboard when it is up, else the navigation bar, else the gesture area.
+    band, band_name = None, None
     if ime:
-        limit, limit_name = ime[1], 'keyboard'
+        band, band_name = (ime[0], ime[1], ime[2], ime[3]), 'keyboard'
     elif nav:
-        limit, limit_name = nav[1], 'navigation bar'
+        band, band_name = (nav[0], nav[1], nav[2], nav[3]), 'navigation bar'
     elif ges:
-        limit, limit_name = ges[1], 'gesture area'
-    if limit is not None:
-        notes.append('mode bar bottom at y %.0f, %s starts at y %d' % (absBottom, limit_name, limit))
-        if absBottom > limit + 1:
-            problems.append('the mode bar runs into the %s (%.0f > %d)' % (limit_name, absBottom, limit))
+        band, band_name = (ges[0], ges[1], ges[2], ges[3]), 'gesture area'
+    if band and modebar:
+        notes.append('mode bar bottom %.0f, %s starts at y %d' % (modebar[3], band_name, band[1]))
+        if modebar[3] > band[1] + 1:
+            problems.append('the mode bar runs into the %s (%.0f > %d)'
+                            % (band_name, modebar[3], band[1]))
 
     for n in notes:
         print('NOTE ' + n)
     if problems:
         print('VERDICT FAIL [%s]: ' % case + '; '.join(problems))
         raise SystemExit(1)
-    print('VERDICT PASS [%s]: rotation %d, window frame x%d y%d, first control at (%.0f, %.0f), '
-          'mode bar bottom %.0f' % (case, rot, wx, wy, absLeft, absTop, absBottom))
+    print('VERDICT PASS [%s]: rotation %d, window origin (%d, %d), top bar %s, mode bar bottom %.0f, '
+          '%s starts at %s' % (case, rot, wx, wy,
+                               tuple(round(v) for v in topbar) if topbar else None,
+                               modebar[3] if modebar else -1, band_name,
+                               band[1] if band else 'n/a'))
 
 
 if __name__ == '__main__':
