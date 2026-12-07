@@ -2,6 +2,11 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.10 - 2026-12-07
+- Closing the window quits the app on Windows and Linux, so it no longer keeps running with no window you can reach, and on macOS the window hides and the dock brings it back // قفل الشباك بقى بيقفل التطبيق على ويندوز ولينكس، فمابقاش يفضل شغال من غير شباك تقدر توصله، وعلى ماك الشباك بيتخبى والأيقونة في الدوك بترجّعه
+- The opening screen stays fully opaque until it lifts away, instead of fading over the console // شاشة البداية بقت معتمة بالكامل لحد ما تتحرك وتشيل نفسها بدل ما تبهت فوق الكونسول
+- The console carries its own language packs and no longer loads an outside translator // الكونسول بقى شايل لغاته جواه ومابقاش بيحمّل مترجم خارجي
+
 ## 2.2.9 - 2026-12-07
 - A request that fails now says what happened in words instead of showing the server's status code where the list should be, and the light theme's glass shows the colour behind it instead of reading as a white box // الطلب اللي بيفشل بقى بيقول إيه اللي حصل بالكلام بدل ما يعرض كود الحالة من السيرفر مكان اللستة، وزجاج الثيم الفاتح بقى بيوري اللون اللي وراه بدل ما يبان كصندوق أبيض
 
