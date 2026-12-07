@@ -69,10 +69,31 @@ echo "--- cold start frames"
 # strip. The launch is issued in the same adb call, so the first frame lands a
 # few tens of milliseconds after it.
 rm -rf /tmp/frames /tmp/frames-pull
-adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
-adb shell "am start -n $ACT --ez almahdy_back_probe true >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
-  > /tmp/almahdy-coldframes.txt 2>&1 || true
-tail -6 /tmp/almahdy-coldframes.txt || true
+# Record from before the launch and cut every frame out of the recording. The
+# screencap loop started next to `am start` lands after the launch window: the
+# first captured frame was 12.6 s after the app's first frame (run 47732938448),
+# and this gate failed Mahdy for "no cold-start frame shows the launch mark"
+# for that reason (run 47733177129).
+adb shell rm -f /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 || true
+adb shell screenrecord --time-limit 14 --bit-rate 12000000 /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 &
+REC=$!
+sleep 2
+adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+wait $REC 2>/dev/null || true
+adb pull /sdcard/almahdy-launch.mp4 /tmp/almahdy-launch.mp4 >/dev/null 2>&1 || true
+mkdir -p /tmp/frames
+if [ -s /tmp/almahdy-launch.mp4 ] && command -v ffmpeg >/dev/null; then
+  echo "recording: $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/almahdy-launch.mp4 2>/dev/null)"
+  ffmpeg -loglevel error -y -i /tmp/almahdy-launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
+else
+  echo "NOTE: no recording; falling back to the on-device screencap loop"
+  adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
+  adb shell "am start -n $ACT --ez almahdy_back_probe true >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
+    > /tmp/almahdy-coldframes.txt 2>&1 || true
+  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+  if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames/* /tmp/frames/ 2>/dev/null || true; fi
+fi
+echo "frames: $(ls /tmp/frames | wc -l)"
 # adb pull puts the directory inside the destination when the destination
 # already exists, so pull to a name that does not and move it into place.
 adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true

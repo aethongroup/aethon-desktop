@@ -26,7 +26,7 @@ if not frames:
 def sample(path, x=0.5, y=0.6):
     """The colour at a fraction of the frame."""
     r = subprocess.run(
-        ['magick', path, '-format', '%[fx:int(w*%s)] %[fx:int(h*%s)]' % (x, y), 'info:'],
+        ['magick', path, '-format', '%%[fx:int(w*%s)] %%[fx:int(h*%s)]' % (x, y), 'info:'],
         capture_output=True, text=True)
     try:
         px, py = [int(v) for v in r.stdout.split()]

@@ -326,7 +326,11 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: bash almahdy-android-src/gate/pre12.sh
+          # One capture for every app: opening.sh records the launch and cuts
+          # every frame out of the recording, with the app's own fills passed
+          # in. pre12.sh was a second screencap loop and is deleted - a second
+          # copy of a capture is how the same defect survives a fix.
+          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' bash almahdy-android-src/gate/opening.sh
       - name: Save the frames
         if: always()
         uses: actions/upload-artifact@v4

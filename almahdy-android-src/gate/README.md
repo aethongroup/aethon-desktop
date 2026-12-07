@@ -4,17 +4,22 @@ One screen before the app, photographed from the app's own cold start.
 
 ## What the mark size is, and what it is not
 
-The mark is a **fixed 106.7 dp**. That is 0.296 of a 360 dp short side, and the
-0.296 describes the reference phone, not every phone.
+The mark is **83 dp of ink**, fixed, in a **115 dp box**. The same 83 dp of ink
+goes in the 288 dp Android 12+ splash canvas. The 0.296 / 0.213 / 0.7217
+figures describe a 390 dp reference phone and constrain nothing.
 
-A static layer-list is a bitmap at its own size for the density bucket, so it
-cannot be a fraction of the short side on every device: on a 411 dp-wide
-emulator the same 106.7 dp mark measures 0.26 of the short side, and on a
-tablet it measures less. That is correct behaviour, not a defect. A mark that
-measured 0.26 on a wide emulator is the mark working.
+Why 83: the platform lays its splash icon out on a 288 dp canvas, so the ink it
+draws is 288 x the icon's ink fraction, about 83 dp, on every phone. The app's
+own opening screen must draw the mark at that same 83 dp or the hand-over pops.
+REDLINE shipped exactly that fault - 0.200 of the short side in the launch
+window against 0.281 in the app's own opening screen, a 40 percent jump between
+two frames - while its web and Windows builds measured 0.213, which is 83 dp on
+a 390 dp window. The desktop side had the right number and only Android
+disagreed.
 
-Do not "fix" it. What matters is that every app carries the same dp, not that
-each one matches a fraction.
+A fraction of a screen cannot match a fixed-dp icon on any width but the one it
+was derived from. All nine carry 83 dp. A mark that measures 0.26 on a wide
+emulator is not a defect and must not be "fixed".
 
 ## Why the starting window is a static layer-list
 
