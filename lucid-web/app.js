@@ -2248,6 +2248,24 @@ function tmSave() {
 
 })();
 
+/* ---------- one cache, named after the build that is actually running ---------- */
+/* The worker derives its cache name from the bytes it serves, but a worker that outlives its deploy can
+   still write once more after activate has swept. The page is the one thing that is certainly the new
+   build, so it does the last sweep: any LUCID cache whose name is not this build's is deleted. */
+(function () {
+  if (!('caches' in window)) return;
+  var m = document.querySelector('meta[name=lucid-build]');
+  var b = m && m.content ? m.content : '';
+  if (!b) return;
+  var keep = 'lucid-' + b;
+  window.addEventListener('load', function () {
+    caches.keys().then(function (ks) {
+      ks.filter(function (k) { return k !== keep && /^(lucid-|v[0-9])/.test(k); })
+        .forEach(function (k) { caches.delete(k); });
+    }).catch(function () {});
+  });
+})();
+
 /* ---------- what the service worker could not cache ---------- */
 /* The worker reports the files it failed to precache. Console-only was the wrong place: a worker that
    fails to install silently disables offline use and cache eviction, and it did so here for days. */
