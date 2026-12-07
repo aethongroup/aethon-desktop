@@ -1,7 +1,6 @@
-const C = "v73zs";
+const C = "v73zu";
 const FILES = ["./",
-  "index.html",
-  "viewer.html",
+  "viewer",
   "app.js",
   "i18n.js",
   "looks.css",
@@ -124,8 +123,18 @@ const FILES = ["./",
   "l/zu-ZA.js"];
 const API = /^\/api\//;
 
-self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c =>
+  /* One entry that answers with a redirect or a 404 fails addAll and with it the whole install, and a
+     worker that never installs never activates, so the previous worker keeps serving and keeps writing
+     its own cache. Cache each file on its own and let the rest survive a bad one. */
+  Promise.allSettled(FILES.map(f => c.add(new Request(f, { cache: "reload" }))))
+    .then(rs => { const bad = rs.filter(r => r.status === "rejected"); if (bad.length) console.warn("sw: " + bad.length + " file(s) not cached"); }))
+  .then(() => self.skipWaiting())); });
+self.addEventListener("activate", e => { e.waitUntil(self.clients.claim().then(() => caches.keys())
+  /* Claim first, then delete. Deleting before claiming leaves a window in which the old worker is
+     still the controller and its next stale-while-revalidate write re-creates the cache that was
+     just deleted - the old name comes back and the new worker looks like it never took over. */
+  .then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); });
 
 self.addEventListener("fetch", e => {
   const req = e.request;
