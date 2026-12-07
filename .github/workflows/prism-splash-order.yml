@@ -28,6 +28,10 @@ jobs:
           set -e
           node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 390 844 frames-phone
           node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 1280 800 frames-desktop
+      - name: The very first painted frame is not white
+        run: |
+          pip install --quiet pillow
+          python3 tools/release/first-frame.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
