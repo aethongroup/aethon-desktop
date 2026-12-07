@@ -41,6 +41,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # A page that lists 'sha256-...' for its inline scripts stops running a script the moment its
+      # text changes, silently: the page still paints and nothing on it works. This checks the page
+      # against its own policy before anything is packed. It only reads - a build that rewrote the
+      # policy itself would bless whatever script happened to be in the file.
+      - name: The page's inline scripts must match its own CSP hashes
+        shell: bash
+        run: node tools/release/csp-hashes.mjs --check cortex/desk-src/app/index.html
       - name: Take the live CORTEX web at build time and record what was taken
         shell: bash
         env:
