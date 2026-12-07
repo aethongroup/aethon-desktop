@@ -161,8 +161,14 @@ def main(argv):
     page_ms = None
     navwall = None
     reported = None
+    fp_ms = None
     if page is not None:
         page_ms, navwall, reported = page
+        # The page's own first paint, on the page's navigation clock. Kept apart from `reported`
+        # (`now=`), which is the app saying it is up and can be seconds later: mixing the two put a
+        # navwall from one origin against an instant from another and printed
+        # "page first paint at +-38560 ms after onCreate" on LUCID 1.9.31.
+        fp_ms = page_ms
     if appup is not None:
         print("PAINT: the app reported itself up at %d ms (appup nav=), which is the signal the overlay "
               "hides on" % appup)
@@ -176,8 +182,8 @@ def main(argv):
               "is earlier than the app's report would be")
         app_ms = page_ms
 
-    if page_ms is not None:
-        page_wall = navwall + page_ms
+    if fp_ms is not None:
+        page_wall = navwall + fp_ms
         if create is not None:
             page_after_create = page_wall - create
         else:
@@ -186,10 +192,10 @@ def main(argv):
         print("PAINT: WebView first frame drawn at +%d ms after onCreate (wall %d)" % (first_ms, first_wall))
         if page_after_create is not None:
             print("PAINT: page first paint at +%d ms after onCreate (page's own first paint %d ms into its "
-                  "navigation)" % (page_after_create, page_ms))
+                  "navigation)" % (page_after_create, fp_ms))
         else:
             print("PAINT: page first paint %d ms into its navigation (no onCreate marker to measure from)"
-                  % page_ms)
+                  % fp_ms)
         if gap > 0:
             print("PAINT: the page had already painted %d ms before the WebView put a frame on screen" % gap)
         else:
