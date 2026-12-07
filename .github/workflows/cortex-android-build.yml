@@ -59,34 +59,21 @@ jobs:
           set -e
           RES=cortex-android-src/app/src/main/res
           SRC=cortex-android-src/app/src/main/java/com/aethon/omniverse
-          grep -q 'class="com.aethon.omniverse.SplashMarkDrawable"' "$RES/drawable/launch_background.xml" \
-            || { echo "FAIL: the launch drawable is not the mark drawable"; exit 1; }
+          grep -q '<layer-list' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the starting window is not a layer-list"; exit 1; }
+          if grep -q '<drawable class=' "$RES/drawable/launch_background.xml"; then
+            echo "FAIL: the starting window is a <drawable class>, which the system's own process cannot inflate on Android 11"; exit 1
+          fi
           grep -q '@color/splash_bg' "$RES/drawable/launch_background.xml" || { echo "FAIL: no fill"; exit 1; }
           grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" || { echo "FAIL: no mark"; exit 1; }
-          grep -q 'fraction="0.296"' "$RES/drawable/launch_background.xml" || { echo "FAIL: wrong box"; exit 1; }
+          grep -q 'class="com.aethon.omniverse.SplashMarkDrawable"' "$RES/drawable/launch_background_drawable.xml" \
+            || { echo "FAIL: the in-process cover drawable is not the mark drawable"; exit 1; }
+          grep -q 'fraction="0.296"' "$RES/drawable/launch_background_drawable.xml" || { echo "FAIL: wrong box"; exit 1; }
           grep -q 'name="splash_bg">#04100b<' "$RES/values/colors.xml" || { echo "FAIL: the fill is not #04100b"; exit 1; }
           grep -q '@drawable/launch_background' "$RES/values/styles.xml" || { echo "FAIL: AppTheme does not use the mark drawable"; exit 1; }
           grep -q 'windowSplashScreenAnimatedIcon' "$RES/values-v31/styles.xml" || { echo "FAIL: no 12+ splash icon"; exit 1; }
           grep -q '<style name="AppTheme"' "$RES/values-v31/styles.xml" || { echo "FAIL: the 12+ items are not under AppTheme"; exit 1; }
           grep -q 'public SplashMarkDrawable()' "$SRC/SplashMarkDrawable.java" || { echo "FAIL: no no-argument constructor"; exit 1; }
-          python3 - <<'PY'
-          import struct
-          want_mark = {'mdpi':109,'hdpi':164,'xhdpi':217,'xxhdpi':324,'xxxhdpi':430}
-          want_icon = {'mdpi':288,'hdpi':432,'xhdpi':576,'xxhdpi':864,'xxxhdpi':1152}
-          res='cortex-android-src/app/src/main/res'
-          for d,px in want_mark.items():
-              h=open(f'{res}/drawable-{d}/splash_mark.png','rb').read(33)
-              assert h.startswith(b'\x89PNG'), f'FAIL: {d} mark is not a PNG'
-              w,ht=struct.unpack('>II',h[16:24])
-              assert (w,ht)==(px,px), f'FAIL: {d} mark is {w}x{ht}, expected {px}x{px}'
-              print(f'splash_mark {d}: {w}x{ht}')
-          for d,px in want_icon.items():
-              h=open(f'{res}/drawable-{d}/splash_icon.png','rb').read(33)
-              w,ht=struct.unpack('>II',h[16:24])
-              assert (w,ht)==(px,px), f'FAIL: {d} splash_icon is {w}x{ht}, expected {px}x{px}'
-              print(f'splash_icon {d}: {w}x{ht}')
-          print('opening screen: five densities of each, the package\'s own sizes')
-          PY
 
       - name: Stamp the version
         run: |
@@ -150,32 +137,11 @@ jobs:
             || { echo "FAIL: the notification listener service is gone"; exit 1; }
           unzip -l "$APK" | grep -q 'assets/index.html' || { echo "FAIL: the APK carries no web layer"; exit 1; }
           if "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -qi debuggable; then echo "FAIL: debuggable"; exit 1; fi
-          "$AAPT" dump resources "$APK" > /tmp/res.txt
-          python3 - <<'PY'
-          import re, sys
-          want = {'splash_mark': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'],
-                  'splash_icon': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']}
-          blocks, cur = {}, None
-          for line in open('/tmp/res.txt', errors='replace'):
-              t = line.strip()
-              if t.startswith('resource '):
-                  cur = None
-                  for name in want:
-                      if 'drawable/' + name in t:
-                          cur = name; blocks.setdefault(name, []); print('found:', t); break
-                  continue
-              if cur:
-                  m = re.search(r'config\s*\(([^)]*)\)', t)
-                  if m: blocks[cur].append(m.group(1))
-          ok = True
-          for name, dens in want.items():
-              cfgs = blocks.get(name) or []
-              print(f'drawable/{name}: {len(cfgs)} configurations {cfgs}')
-              if not cfgs: print(f'FAIL: drawable/{name} is not in the APK'); ok = False; continue
-              for d in dens:
-                  if not any(d in c for c in cfgs): print(f'FAIL: drawable/{name} has no {d}'); ok = False
-          sys.exit(0 if ok else 1)
-          PY
+          # resources.arsc itself, not aapt2's dump: the dump printed a
+          # resource line and nothing under it, and this check called two
+          # drawables that were in the APK "not in the APK" (run 47732530032,
+          # which had in fact built and signed correctly with FA:3EA50E...4E76).
+          python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           sha256sum "$APK" | tee /tmp/apk.sha256
 
       - uses: actions/upload-artifact@v4

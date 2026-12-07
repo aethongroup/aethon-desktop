@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launch surface's own colour, and the three the app theme asks for.
-         The tree arrived without these three defined, so the resource link
-         would have failed; they are EON's own night and cyan. -->
     <color name="splash_bg">#030c1b</color>
-    <color name="colorPrimary">#030c1b</color>
-    <color name="colorPrimaryDark">#030c1b</color>
-    <color name="colorAccent">#70e0f0</color>
 </resources>

@@ -37,7 +37,7 @@
 
   function play(o) {
     o = o || {};
-    var done = false, root = null, raf = 0, t0 = 0, hard = 0;
+    var done = false, root = null, raf = 0, t0 = 0, hard = 0, prevOverflow = '';
 
     try {
       var calm = false;
@@ -49,33 +49,30 @@
 
       var H0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var W0 = Math.round(H0 * 303 / 337);
-      var DUR = calm ? 1.05 : 1.95;
+      var DUR = calm ? 0.60 : 0.90;   /* fade completes here */
+      var GONE = calm ? 0.80 : 1.15;  /* the overlay is removed here, so the app is up by 1.15s */
+      var SPEED = 1.95 / 1.15;        /* the motion windows were authored for a 1.95s screen */
 
-      /* The fade and the hiding are a CSS animation, not a value this loop
-         writes. The page's main thread can be blocked for seconds while the
-         shell loads (PRISM's API 30 gate measured 5072 ms from the first
-         painted frame to removal with one frame drawn), and a timeline that
-         cannot run is a screen that stays up. A compositor animation runs
-         regardless, and it ends in visibility:hidden, so the screen is gone at
-         DUR whether or not JavaScript ever runs. The mark's own motion stays in
-         the frame loop below, where a missed frame only costs motion. */
-      var fadeName = 'eonopen-out-' + Math.round(DUR * 1000);
-      if (!document.getElementById(fadeName)) {
-        var st = document.createElement('style');
-        st.id = fadeName;
-        st.textContent =
-          '@keyframes ' + fadeName + '{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}' +
-          '@keyframes eonopen-tap{0%{opacity:1}100%{opacity:0;visibility:hidden}}';
-        (document.head || document.documentElement).appendChild(st);
-      }
-
+      /* the overlay is fixed to the window: suppress the document scrollbar while it is up so a
+         desktop window does not shift the mark 7px left, then release it in finish() */
+      try {
+        prevOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+      } catch (e) {}
+      try {
+        if (!document.getElementById('eonopenCSS')) {
+          var st = document.createElement('style'); st.id = 'eonopenCSS';
+          st.textContent = '@keyframes eonopen-out{0%,60.8%{opacity:1;visibility:visible}78%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}';
+          (document.head || document.documentElement).appendChild(st);
+        }
+      } catch (e) {}
       root = document.createElement('div');
       root.id = 'eonopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity' +
-        ';animation:' + fadeName + ' ' + DUR + 's linear forwards';
+        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;' +
+        'animation:eonopen-out ' + (calm ? 0.80 : 1.15) + 's linear forwards';
 
       var NS = 'http://www.w3.org/2000/svg';
       var svg = document.createElementNS(NS, 'svg');
@@ -149,12 +146,13 @@
         cancelAnimationFrame(raf);
         clearTimeout(hard);
         try {
-          /* the CSS animation has already hidden it by DUR; this is the tap
-             path, so the screen is gone at once and never lingers as a second
-             screen */
-          root.style.animation = 'eonopen-tap .16s linear forwards';
+          /* the frame loop has already eased the opacity to 0 by DUR; this short fade is only for
+             a tap, so the screen is gone at ~1.95 s and never lingers as a second screen */
+          root.style.transition = 'opacity .16s ease';
+          root.style.opacity = '0';
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
+            try { document.documentElement.style.overflow = prevOverflow || ''; } catch (e) {}
             if (o.onDone) o.onDone();
           }, 190);
         } catch (e) { if (o.onDone) o.onDone(); }
@@ -165,27 +163,36 @@
 
       var frame = function (now) {
         if (done) return;
-        if (!t0) t0 = now;
+        /* the clock starts when the surface is actually visible, never at construction: a packaged
+           window can be painted while still hidden, and a ceiling armed then could fire before the
+           window is ever shown */
+        if (!t0) {
+          try { if (document.visibilityState === 'hidden') { raf = requestAnimationFrame(frame); return; } } catch (e) {}
+          t0 = now;
+          clearTimeout(hard);
+            }
         var t = (now - t0) / 1000;
-        var grow = eio(sg(t, 0.30, 1.15));
+        var fade = 1 - sg(t, calm ? 0.40 : 0.70, DUR);
+        var ta = t * SPEED;
+        var grow = eio(sg(ta, 0.30, 1.15));
         var S = 1 + 0.34 * grow;
 
         box.style.transform = 'scale(' + S + ')';
-        glow.style.opacity = 0.95 * eo(sg(t, 0.34, 1.15));
+        glow.style.opacity = 0.95 * eo(sg(ta, 0.34, 1.15));
 
         if (idx === 0) {
           /* orbit: the rings turn, one clockwise, one against it */
-          var a = eo(sg(t, 0.32, 1.10));
-          rings[0].setAttribute('opacity', a > 0 ? String(0.85 * (1 - sg(t, 1.30, 1.80))) : '0');
+          var a = eo(sg(ta, 0.32, 1.10));
+          rings[0].setAttribute('opacity', a > 0 ? String(0.85 * (1 - sg(ta, 1.30, 1.80))) : '0');
           rings[0].setAttribute('transform', 'rotate(' + (a * 46) + ' ' + cx + ' ' + cy + ')');
-          rings[1].setAttribute('opacity', a > 0 ? String(0.55 * (1 - sg(t, 1.30, 1.80))) : '0');
+          rings[1].setAttribute('opacity', a > 0 ? String(0.55 * (1 - sg(ta, 1.30, 1.80))) : '0');
           rings[1].setAttribute('transform', 'rotate(' + (-a * 34) + ' ' + cx + ' ' + cy + ')');
           mk.style.transform = 'none';
           beam.style.opacity = 0;
         } else if (idx === 1) {
           /* pulse: three rings leave the mark, staggered */
           for (var k = 0; k < 3; k++) {
-            var q = sg(t, 0.34 + k * 0.22, 1.05 + k * 0.22);
+            var q = sg(ta, 0.34 + k * 0.22, 1.05 + k * 0.22);
             var sc = 0.75 + q * 1.35;
             rings[k].setAttribute('opacity', (q > 0 && q < 1) ? String(0.8 * (1 - q)) : '0');
             rings[k].setAttribute('transform', 'translate(' + cx + ' ' + cy + ') scale(' + sc + ') translate(' + (-cx) + ' ' + (-cy) + ')');
@@ -194,18 +201,19 @@
           beam.style.opacity = 0;
         } else {
           /* beam: a light column opens behind the mark and the mark rises into it */
-          var b = eio(sg(t, 0.38, 1.15));
-          beam.style.opacity = String(0.9 * eo(sg(t, 0.38, 1.15)) * (1 - sg(t, 1.25, 1.80)));
+          var b = eio(sg(ta, 0.38, 1.15));
+          beam.style.opacity = String(0.9 * eo(sg(ta, 0.38, 1.15)) * (1 - sg(ta, 1.25, 1.80)));
           beam.style.transform = 'scaleX(' + (0.2 + 0.9 * b) + ')';
           mk.style.transform = 'none';
         }
 
-        if (t >= DUR) { finish(); return; }
+        /* the overlay's fade and hide belong to the CSS animation above; the loop only stops itself */
+        if (t >= GONE) { finish(); return; }
         raf = requestAnimationFrame(frame);
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 4000);
+      hard = setTimeout(finish, 1150);
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }

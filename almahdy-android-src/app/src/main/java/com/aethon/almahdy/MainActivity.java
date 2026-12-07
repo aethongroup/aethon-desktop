@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
         holdSplashUntilPageDraws();
 
         // The starting window is the theme's windowBackground, which is a
-        // static layer-list (@drawable/launch_background_static): the system
+        // static layer-list (@drawable/launch_background): the system
         // builds it in its own process, where an app's <drawable class> cannot
         // be inflated. The SplashMarkDrawable is used here instead, on the
         // cover this activity holds over the WebView until the page draws, so

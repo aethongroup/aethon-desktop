@@ -132,17 +132,31 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
-          grep -q "VER='0.72'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.72"; exit 1; }
-          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=5' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
+          grep -q "VER='0.77'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.77"; exit 1; }
+          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=7' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
+          # The opening screen's fade must be a compositor animation, not a
+          # value the frame loop writes: a blocked main thread cannot delay a
+          # CSS animation, and a screen that stays up for five seconds is a
+          # screen that stays up. The script is checked both in the tree and
+          # inside the APK.
+          grep -q 'animation:eonopen-out' eon-android-src/www/eon-open.js \
+            || { echo "FAIL: the opening screen's fade is not a CSS animation"; exit 1; }
+          unzip -p "$APK" assets/public/eon-open.js | grep -q 'animation:eonopen-out' \
+            || { echo "FAIL: the packaged opening screen's fade is not a CSS animation"; exit 1; }
+          unzip -p "$APK" assets/public/eon-open.js | grep -q 'visibility:hidden' \
+            || { echo "FAIL: the opening screen does not hide itself when the animation ends"; exit 1; }
           # A release APK renames its resource files, so the drawables are
           # checked by name in the compiled resource table, not by path.
+          # resources.arsc itself, not aapt2's dump: the dump prints a resource
+          # line and can print nothing under it, which is how a check reports
+          # "no configurations" for a drawable that is right there.
+          python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           "$AAPT" dump resources "$APK" > /tmp/resources.txt
-          for r in splash splash_mark splash_icon launch_background; do
+          for r in launch_background launch_background_drawable; do
             grep -q "drawable/$r" /tmp/resources.txt \
               || { echo "FAIL: drawable/$r is not in the APK"; exit 1; }
             echo "drawable/$r present"
           done
-          grep -c 'splash' /tmp/resources.txt | tee /tmp/splashes.txt
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt \

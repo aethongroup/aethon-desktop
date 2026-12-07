@@ -61,12 +61,13 @@ svg text{fill:var(--tx);font-size:11px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--sab));background:var(--bg2);border:1px solid var(--c1);padding:9px 16px;border-radius:12px;z-index:9;max-width:90%}
 .note{border:1px dashed var(--line);border-radius:12px;padding:8px 10px;color:var(--mu);font-size:12.5px}
 .orb .orbi{position:absolute;inset:34px;width:82px;height:82px;animation:pulse 3s ease-in-out infinite;filter:drop-shadow(0 0 14px var(--glow))}
-.stbar{display:flex;align-items:center;gap:8px;margin:0 0 10px}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:11px;letter-spacing:.1em;color:var(--mu)}.chip b{color:var(--c1)}/* Sized from the widest locale, not from Arabic: Kannada measures 179px at 18px, Greek 155,
+.stbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap;row-gap:4px}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:11px;letter-spacing:.1em;color:var(--mu)}.chip b{color:var(--c1)}/* Sized from the widest locale, not from Arabic: Kannada measures 179px at 18px, Greek 155,
    Amharic 151, Chinese Traditional 134. Above 360px the clock holds that width so the header
    keeps the same weight in every language; below it the space is not there, so it sizes to
    its own text and the 14px rule keeps it on one line. */
 .clk{margin-inline-start:auto;font:700 18px ui-monospace,monospace;color:var(--c1);letter-spacing:.06em;white-space:nowrap;text-align:end}
-@media(min-width:361px){.clk{min-width:180px}}
+.clk{min-width:0}
+@media(min-width:520px){.clk{min-width:180px}}
 @media(max-width:360px){.clk{font-size:14px;letter-spacing:.02em}}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mu)}.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.warn{background:var(--warn)}.dot.off{background:var(--mu);opacity:.5}
 .core .ct{font-size:30px;font-weight:800;letter-spacing:.5em;color:var(--c1);text-shadow:0 0 18px var(--glow);margin-inline-start:.5em}.core .cs{font-size:11px;letter-spacing:.22em;color:var(--mu);margin-top:2px}
@@ -240,3 +241,41 @@ svg{stroke-width:1}
 .ft{margin-top:26px;padding:16px 0 calc(6px + var(--sab));border-top:1px solid var(--line);text-align:center;font-size:12px}
 .ft a{color:var(--mu);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px}
 .ft a:hover,.ft a:focus-visible{color:var(--c1);border-bottom-color:currentColor;outline:none}
+
+/* ---------- keyboard and landscape ----------
+   The on-screen keyboard must never cover the field you are typing in, and a phone held sideways
+   must still show the app rather than one full-screen hero. --kb is the height the keyboard takes
+   from the layout viewport (0 on Android, where the layout viewport itself shrinks, and the real
+   inset on iOS, where only the visual viewport shrinks). */
+:root{--kb:0px}
+.wrap{padding-bottom:calc(96px + var(--sab) + var(--kb))}
+.chat{max-height:46vh;max-height:46dvh}
+@media(min-width:1000px){.wrap{padding-bottom:calc(110px + var(--sab) + var(--kb))}}
+@media (orientation:landscape) and (max-height:560px){
+  .wrap{padding-top:calc(8px + var(--sat));padding-bottom:calc(60px + var(--sab) + var(--kb))}
+  .top{padding:2px 0 8px}
+  .hero{padding:4px 8px 2px}
+  .orb{width:96px;height:96px;margin:2px auto 4px}
+  .orb .orbi{inset:21px;width:54px;height:54px}
+  .core .ct{font-size:22px}
+  .core .cs{font-size:10px;letter-spacing:.16em}
+  .grid{gap:8px}
+  .stat{padding:9px 10px}
+  .nav{padding:3px calc(4px + var(--sar)) calc(3px + var(--sab)) calc(4px + var(--sal))}
+  .nav a{font-size:10px;padding:2px 0}
+  .nav a svg{width:18px;height:18px;margin-bottom:1px}
+  .ft{margin-top:12px;padding:10px 0 calc(4px + var(--sab))}
+  .chat{max-height:52vh;max-height:52dvh}
+  h1{font-size:22px;margin:6px 0 8px}
+}
+
+/* long translations: a row of buttons wraps instead of pushing the page wider than the phone */
+.row{flex-wrap:wrap}
+.row>.btn,.row>button{min-width:0;flex:1 1 auto}
+@media(max-width:360px){.row>.btn,.row>button{flex:1 1 100%}}
+
+/* a single unbreakable translated word (Malayalam, Kyrgyz) must not widen the page */
+.btn,button,.chip,.qc,.nav a{overflow-wrap:anywhere}
+
+.pn{min-width:0;flex-wrap:wrap}
+.pn b,.pn em{min-width:0;overflow-wrap:anywhere}

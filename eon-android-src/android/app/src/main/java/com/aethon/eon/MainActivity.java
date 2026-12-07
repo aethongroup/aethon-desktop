@@ -13,9 +13,6 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.util.Log;
-import android.view.View;
-import android.webkit.WebView;
 import android.webkit.JavascriptInterface;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -24,67 +21,6 @@ import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
-    private static final String TAG = "EON";
-
-    /**
-     * Bring the page back to the front after another activity has covered it.
-     *
-     * A WebView behind the camera or a file chooser is told its view is not
-     * visible, and the browser freezes the page: timers stop, paint stops, and
-     * the page cannot bring itself back. The framework's own pause/resume pair
-     * is not enough for that, because the view never became visible again from
-     * the page's point of view. Toggling the view's visibility in one message
-     * tells the view hierarchy it is visible, which releases the frozen page,
-     * and no frame is drawn between the two calls.
-     *
-     * The page reports its own state 1.5 s later: this line, not the absence of
-     * a crash, is what says the page is alive.
-     */
-    private void bringPageBack(String why) {
-        final WebView web = getBridge() == null ? null : getBridge().getWebView();
-        if (web == null) {
-            return;
-        }
-        try {
-            web.onResume();
-            web.resumeTimers();
-            Log.i(TAG, "lifecycle web resumed (" + why + ")");
-            web.setVisibility(View.INVISIBLE);
-            web.setVisibility(View.VISIBLE);
-            web.requestFocus();
-            Log.i(TAG, "lifecycle page brought back (" + why + ")");
-            web.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    web.evaluateJavascript(
-                            "(function(){try{return 'vis='+document.visibilityState"
-                          + "+' hidden='+document.hidden}catch(e){return 'err '+e}})()",
-                            new android.webkit.ValueCallback<String>() {
-                                @Override
-                                public void onReceiveValue(String v) {
-                                    Log.i(TAG, "after " + why + " " + v);
-                                }
-                            });
-                }
-            }, 1500);
-        } catch (Throwable t) {
-            Log.i(TAG, "lifecycle bring back failed: " + t);
-        }
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        Log.i(TAG, "lifecycle resume");
-        bringPageBack("resume");
-    }
-
-    @Override
-    public void onPause() {
-        Log.i(TAG, "lifecycle pause");
-        super.onPause();
-    }
-
     private String[] runtimeFor(String id) {
         switch (id) {
             case "camera": return new String[]{Manifest.permission.CAMERA};

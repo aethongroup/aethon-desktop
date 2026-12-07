@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pre-Android-12 window background, inflated before the activity exists.
-     class= must name SplashMarkDrawable in YOUR package. -->
-<drawable class="com.aethon.omniverse.SplashMarkDrawable"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/splash_mark"
-    fillColor="@color/splash_bg"
-    fraction="0.296" />
+<!-- The starting window. A layer-list, because the system builds the starting
+     window in its own process with its own class loader: an app's
+     <drawable class> throws InflateException there on Android 11, draws no
+     mark, and the app launches anyway. The mark is the brick at its own size
+     for the density bucket; the fill is a reference so values-night decides. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item><bitmap android:src="@drawable/splash_mark" android:gravity="center" /></item>
+</layer-list>
