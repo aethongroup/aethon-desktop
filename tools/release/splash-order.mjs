@@ -16,11 +16,31 @@ const H = Number(process.argv[4] || 844);
 const OUT = process.argv[5] || 'frames';
 fs.mkdirSync(OUT, { recursive: true });
 
+// One counter, used by the real capture and by the planted control, so the control cannot drift from
+// the thing it validates. A node counts as promoted when it is animating a filter, a 3D matrix, an
+// opacity, or carries will-change / perspective / transform-style - not when one CSS property is set.
+const installPromotionCounter = () => {
+  window.__promotionCount = (el) => {
+    if (!el) return 0;
+    let promoted = 0;
+    for (const node of el.querySelectorAll('*')) {
+      const cs = getComputedStyle(node);
+      const tr = cs.transform || 'none';
+      const mid = cs.opacity !== '' && Number(cs.opacity) > 0.001 && Number(cs.opacity) < 0.999;
+      if ((cs.willChange && cs.willChange !== 'auto') || (cs.perspective && cs.perspective !== 'none') ||
+          (cs.transformStyle && cs.transformStyle !== 'flat') || (cs.filter && cs.filter !== 'none') ||
+          /matrix3d/.test(tr) || mid) promoted++;
+    }
+    return promoted;
+  };
+};
+
 const browser = await puppeteer.launch({
   headless: 'new',
   args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=${W},${H}`],
 });
 const page = await browser.newPage();
+await page.evaluateOnNewDocument(installPromotionCounter);
 await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
 const cdp = await page.createCDPSession();
 await cdp.send('Network.enable');
@@ -63,16 +83,22 @@ await page.evaluateOnNewDocument(() => {
     // Promoted descendants inside the cover are the SENTRIX failure: the compositor can paint the fill
     // without the mark while the main thread is busy. Count them, and count the mark separately so
     // "nothing is promoted" cannot be confused with "the mark is gone".
-    let promoted = 0, marks = 0;
+    let promoted = 0, marks = 0, staticMarks = 0;
     if (coverEl) {
-      for (const el of coverEl.querySelectorAll('*')) {
+      promoted = window.__promotionCount ? window.__promotionCount(coverEl) : 0;
+      // The question is not "is anything promoted" but "is there a mark that is NOT promoted". A mark
+      // that is animated is a decoration; a cover whose only mark is animated can go blank under load.
+      const stack = [coverEl, ...coverEl.querySelectorAll('*')];
+      for (const el of stack) {
         const cs = getComputedStyle(el);
-        if ((cs.willChange && cs.willChange !== 'auto') || (cs.perspective && cs.perspective !== 'none') || (cs.transformStyle && cs.transformStyle !== 'flat')) promoted++;
         const bi = cs.backgroundImage || '';
-        if (bi && bi !== 'none') marks++;
+        if (!bi || bi === 'none') continue;
+        marks++;
+        const tr = cs.transform || 'none';
+        const animating = (cs.willChange && cs.willChange !== 'auto') || (cs.filter && cs.filter !== 'none') ||
+          /matrix3d/.test(tr) || (cs.opacity !== '' && Number(cs.opacity) > 0.001 && Number(cs.opacity) < 0.999);
+        if (!animating) staticMarks++;
       }
-      const own = getComputedStyle(coverEl).backgroundImage || '';
-      if (own && own !== 'none') marks++;
     }
     const cover = !!covering;
     const top = document.getElementById('topbar');
@@ -81,7 +107,7 @@ await page.evaluateOnNewDocument(() => {
     const rec = window.__order.changes;
     const key = (cover ? '1' : '0') + (app ? '1' : '0');
     if (!rec.length || rec[rec.length - 1].key !== key) {
-      rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids, promoted, marks });
+      rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids, promoted, marks, staticMarks });
     } else {
       rec[rec.length - 1].kids = kids;
     }
@@ -94,6 +120,20 @@ await page.evaluateOnNewDocument(() => {
    Record when the main frame committed, so the frame check starts there rather than at the browser's canvas. */
 let navCommittedEpoch = 0;
 cdp.on('Page.frameNavigated', (e) => { if (!e.frame.parentId) navCommittedEpoch = Date.now() / 1000; });
+
+// The planted control: an animated filter on a child must read at least 1. A probe that cannot see
+// this cannot certify a zero on the product either.
+const ctl = await browser.newPage();
+await ctl.evaluateOnNewDocument(installPromotionCounter);
+await ctl.setContent('<style>@keyframes pl{from{filter:brightness(1)}to{filter:brightness(2)}}</style><div id="c" style="position:fixed;inset:0;background:#000"><div style="width:20px;height:20px;background:#f00;animation:pl 1s linear infinite"></div></div>');
+await new Promise((r) => setTimeout(r, 400));
+const ctlCount = await ctl.evaluate(() => window.__promotionCount(document.getElementById('c')));
+await ctl.close();
+console.log('planted control (animated filter on a child): promotedInside=' + ctlCount);
+if (!(ctlCount >= 1)) {
+  console.error('FAIL: the promotion counter cannot see an animated filter, so a zero on the product means nothing');
+  process.exit(1);
+}
 
 const t0 = Date.now();
 await page.goto(URL_ARG, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -108,7 +148,7 @@ await browser.close();
 const bad = [];
 const ch = order.changes || [];
 console.log(`recorded ${frames.length} screencast frames, ${ch.length} state changes in ${Date.now() - t0}ms`);
-for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app} opacity=${c.opacity ?? '-'} z=${c.z ?? '-'} appChildren=${c.kids} promotedInside=${c.promoted} marks=${c.marks}`);
+for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app} opacity=${c.opacity ?? '-'} z=${c.z ?? '-'} appChildren=${c.kids} promotedInside=${c.promoted} marks=${c.marks} staticMarks=${c.staticMarks}`);
 
 if (!ch.length) bad.push('the page never painted a frame');
 else {
@@ -123,8 +163,8 @@ else {
   // CORTEX's failure, and the one a screenshot cannot distinguish from a slow load: the layer stays in
   // the document at full opacity over a populated app, so nothing ever hands over.
   for (const c of ch) {
-    if (c.cover && c.promoted > 0) { bad.push(`the cover has ${c.promoted} promoted descendant(s) at t=${c.t}ms - the compositor can paint the fill without the mark under load`); break; }
     if (c.cover && c.marks === 0) { bad.push(`the cover at t=${c.t}ms carries no image at all - the mark is missing, not merely unpromoted`); break; }
+    if (c.cover && c.staticMarks === 0) { bad.push(`the cover at t=${c.t}ms has ${c.marks} mark(s) and none of them is static - every mark is animated, so a busy main thread can leave a blank fill`); break; }
   }
   const last = ch[ch.length - 1];
   if (last && last.cover) {

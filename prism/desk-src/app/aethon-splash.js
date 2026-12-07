@@ -17,7 +17,10 @@
       var bg=o.bg||'#05060a',glowC=o.glow||'rgba(130,140,255,.55)';
       root=document.createElement('div');
       root.setAttribute('aria-hidden','true');
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:'+bg+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
+      // The stage is transparent on purpose: the mark of record is the static one in the boot layer, and a
+      // transparent stage means a promoted child can never leave a blank fill over it - the worst case is
+      // the static mark showing through, which is the correct picture.
+      root.style.cssText='position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:transparent;overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
