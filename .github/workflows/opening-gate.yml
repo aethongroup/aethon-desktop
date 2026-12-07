@@ -47,6 +47,11 @@ on:
         required: true
         default: '0.296'
         type: string
+      capture_size:
+        description: Screen size for the capture (smaller writes frames faster); empty keeps the device's own
+        required: false
+        default: '540x960'
+        type: string
       fill:
         description: The launch fill(s) as hex, comma separated - the app's own splash_bg, light and night
         required: true
@@ -69,7 +74,7 @@ jobs:
       # A smaller screen makes the on-device screencap faster; the launch
       # surface is up for a few hundred ms and 1080x2220 costs about a second
       # a frame. The app is unchanged - the phone's screen is smaller.
-      CAPTURE_SIZE: '540x960'
+      CAPTURE_SIZE: ${{ inputs.capture_size }}
       CAPTURE_DENSITY: '240' 
     steps:
       - uses: actions/checkout@v4
