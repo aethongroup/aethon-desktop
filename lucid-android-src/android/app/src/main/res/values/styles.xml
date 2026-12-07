@@ -21,5 +21,12 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- The system splash on Android 12+ takes its background from here, not from the window
+             background: this is the colour every LUCID surface uses, so the system frame sits on the
+             same near-black as the splash drawable, the app window and the page. The animated icon is
+             deliberately left unset until there is a transparent export of the splash orb big enough
+             for the 288dp box (864px at 3x, 1152px at 4x); the only larger mark we have is a different
+             render, and swapping it in would change the artwork. -->
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
     </style>
 </resources>
