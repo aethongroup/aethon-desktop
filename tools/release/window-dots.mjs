@@ -264,6 +264,27 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     await C.sendT('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', buttons: 1, clickCount: 1 }, 6000);
     await C.sendT('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', buttons: 0, clickCount: 1 }, 6000);
   };
+  /* A maximize test needs somewhere to grow. On a runner whose display is barely larger than the
+     window, the window already fills the width, Maximize changes nothing, and the gate fails on a
+     behaviour it never exercised - that is exactly what happened on the 5.84.0 run, where the window
+     was 1024x728 on a 1024x768 display. --pre-size WxH puts the window in a known small size first and
+     reads it back before anything is clicked, so the test is deterministic on any display. */
+  const preSize = arg('pre-size', '');
+  if (preSize) {
+    const m = /^(\d+)x(\d+)$/.exec(String(preSize).trim());
+    if (!m) throw new Error('--pre-size wants WxH, got ' + preSize);
+    const pw = Number(m[1]), ph = Number(m[2]);
+    const wr = await C.sendT('Browser.getWindowForTarget', {}, 6000);
+    if (!wr || !wr.result || !wr.result.windowId) throw new Error('--pre-size: cannot address the window to size it');
+    await C.sendT('Browser.setWindowBounds', { windowId: wr.result.windowId, bounds: { windowState: 'normal', width: pw, height: ph } }, 6000);
+    await sleep(900);
+    const got = await bounds();
+    if (!got) throw new Error('--pre-size: the window size cannot be read back, so the test would not be deterministic');
+    if (got.state === 'minimized' || got.state === 'hidden') throw new Error('--pre-size left the window ' + got.state);
+    if (!(got.w <= pw + 60 && got.h <= ph + 60)) throw new Error('--pre-size did not take: wanted about ' + pw + 'x' + ph + ', window is ' + got.w + 'x' + got.h);
+    ok('pre-size: window set to ' + got.w + 'x' + got.h + ' so Maximize has room to grow');
+  }
+
   const b0 = await bounds();
   if (!b0 || b0.state === 'hidden' || b0.state === 'minimized') throw new Error('Action baseline must be readable and visible, got ' + JSON.stringify(b0));
   const pick = (want) => rest.find((x) => x.label.toLowerCase().startsWith(want.toLowerCase().slice(0, 5)));
