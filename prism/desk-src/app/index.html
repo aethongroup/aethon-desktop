@@ -8,22 +8,14 @@
    Android launch drawable and the web layer, and nothing to see if a stylesheet is slow. */
 html{background:#07040a}
 /* Phone-width top bar: the row collapses to what fits instead of letting the export button sit on top of the
-   projects button. Secondary actions move behind one overflow control, which is the only thing that adds a
-   target at this width. Nothing here shrinks a control below a comfortable tap size. */
-#btnMore{display:none}
-#moreMenu{position:absolute;top:calc(100% + 6px);inset-inline-end:10px;z-index:60;min-width:172px;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--line);background:var(--panel,#0d0912);box-shadow:0 18px 44px rgba(0,0,0,.55)}
-#moreMenu[hidden]{display:none}
-#moreMenu button{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;background:transparent;border:0;color:inherit;font:inherit;text-align:start;width:100%}
-#moreMenu button:hover{background:rgba(255,255,255,.07)}
-#moreMenu button span:first-child{width:18px;text-align:center;opacity:.85}
+   projects button. Undo and redo join the compact menu that already exists, the brand block leaves the bar, and
+   nothing shrinks below a comfortable tap size. */
 @media (max-width:560px){
-  #topbar .logo,#topbar .sub{display:none}
-  #btnUndo,#btnRedo,#btnTheme,#btnAbout{display:none}
-  #btnMore{display:inline-flex;align-items:center;justify-content:center}
-  #topbar{flex-wrap:nowrap;gap:6px}
-  #topbar #btnExport{padding-inline:10px}
+  #topbar>div:first-child{display:none}
+  #btnUndo,#btnRedo{display:none}
+  #topbar{gap:5px}
+  #topbar #btnExport{padding-inline:9px}
 }
-
 </style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -564,8 +556,6 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
     <button id="btnProjects" data-i="projects">Projects</button>
     <button id="btnTheme" title="Light / dark mode" aria-label="Light / dark mode">◐</button>
     <button id="btnAbout" title="About &amp; shortcuts" aria-label="About and shortcuts">ⓘ</button>
-    <button id="btnMore" class="narrow-only" title="More" aria-label="More actions">⋯</button>
-    <div id="moreMenu" hidden><button data-more="btnUndo"><span>↶</span><span data-i="undo">Undo</span></button><button data-more="btnRedo"><span>↷</span><span data-i="redo">Redo</span></button><button data-more="btnTheme"><span>◐</span><span data-i="theme">Light / dark</span></button><button data-more="btnAbout"><span>ⓘ</span><span data-i="about">About</span></button></div>
     <select id="lsel" title="Language" aria-label="Language"></select>
     <button id="btnExport" class="accent" data-i="export">Export</button>
   </header>
@@ -4843,6 +4833,11 @@ $("btnTheme").parentNode.insertBefore(mb,$("btnTheme"));
 const lab={btnTheme:"moreTheme",btnRec:"moreRec",btnAbout:"moreAbout"};
 for(const id in lab){const b=$(id);if(!b)continue;b.dataset.i=lab[id];b.textContent=T(lab[id]);pop.appendChild(b);}
 pop.appendChild($("lsel"));document.body.appendChild(pop);
+/* Undo and redo leave the bar on a phone width; they stay one click away inside this menu, and the menu
+   forwards the click so there is still a single implementation of each. */
+for(const id of ["btnUndo","btnRedo"]){const src=$(id);if(!src)continue;const fwd=document.createElement("button");
+  fwd.dataset.fwd=id;fwd.textContent=src.textContent+"  "+(src.title||"");fwd.title=src.title||"";
+  fwd.addEventListener("click",()=>{set(false);src.click();});pop.appendChild(fwd);}
 const set=o=>{pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
 mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
 document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
@@ -6087,24 +6082,6 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 })();
 </script>
 
-<script>
-/* Overflow control for the phone-width top bar. The buttons it stands in for keep their handlers; this only
-   forwards a click, so there is one implementation of undo, redo, theme and about. */
-(function(){
-  var more=document.getElementById('btnMore'), menu=document.getElementById('moreMenu');
-  if(!more||!menu) return;
-  var close=function(){ menu.hidden=true; more.setAttribute('aria-expanded','false'); };
-  more.addEventListener('click',function(e){ e.stopPropagation(); menu.hidden=!menu.hidden; more.setAttribute('aria-expanded', menu.hidden?'false':'true'); });
-  menu.addEventListener('click',function(e){
-    var b=e.target.closest('[data-more]'); if(!b) return;
-    var target=document.getElementById(b.getAttribute('data-more'));
-    close();
-    if(target) target.click();
-  });
-  document.addEventListener('click',function(e){ if(!menu.hidden && !menu.contains(e.target) && e.target!==more) close(); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
-})();
-</script>
 
 </body>
 </html>
