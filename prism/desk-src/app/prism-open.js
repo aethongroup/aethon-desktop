@@ -55,7 +55,7 @@
        screen, t1 is the moment the overlay is out of the document, and dur is the difference. Nothing is
        sent anywhere - it is a property on the page, read by devtools and by the device gate. */
     var T = (window.__prismOpen = { load: (window.performance && performance.now()) || 0, t0: 0, first: 0,
-      t1: 0, dur: 0, hidden: 0, reason: '', frames: 0 });
+      t1: 0, dur: 0, hidden: 0, reason: '', frames: 0, ready: 0 });
     /* The app's own clock, to logcat. A frame strip is slower than the thing it measures, so it cannot
        answer "when did the overlay hide": two attempts of the same build put the overlay's removal at
        1939 and 4084 ms depending on which instrument was asked (run 47738996742). These marks come from
@@ -81,7 +81,17 @@
          overlay gone by 1.15 s, and the ceiling armed at 1.15 s so nothing can hold the screen past it.
          Reduced motion keeps the same total and drops the gesture. */
       var DUR = 1.15;      /* the mark's own motion timeline: settled by 0.5 s, still by 1.15 s */
-      var CEIL = 2500;     /* the ceiling: a page that never paints cannot hold the mark forever */
+      /* The rule, as revised: the mark stays until the app has painted, the overlay is gone within
+         2500 ms of that paint, and an absolute backstop of 8000 ms from the overlay starting is the only
+         thing that can take a mark away from a page that never paints. A cold first launch takes ~3.5 s
+         to paint on the emulator, and the old 2500 ms ceiling measured from the overlay's start took the
+         mark away at 2.5 s and left a second of PRISM's fill with nothing on it - the blank window,
+         arriving by the other route (run 47744691256).
+         The mark also never flashes: if the app paints sooner than 650 ms, the mark is held to the floor.
+         And past DUR the mark is already still, so a mark that waits looks patient, not stuck. */
+      var CEIL = 2500;     /* grace after the app's first paint */
+      var BACKSTOP = 8000; /* absolute, from the overlay starting: the last resort, not pacing */
+      var FLOOR = 650;     /* the mark does not flash */
 
       root = document.createElement('div');
       root.id = 'prismopen';
@@ -105,7 +115,10 @@
       var st = document.createElement('style');
       st.textContent = '@keyframes prismopenOut{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
       (document.head || document.documentElement).appendChild(st);
-      root.style.animation = 'prismopenOut .25s linear 2.50s forwards';
+      /* Carried by the animation as well as the JS timeout, so a blocked main thread cannot hold the
+         mark past the backstop. It is a best effort, not immunity: we have NOT demonstrated that a CSS
+         animation advances while the main thread is blocked. */
+      root.style.animation = 'prismopenOut .25s linear 8.00s forwards';
 
       var box = document.createElement('div');
       box.style.cssText =
@@ -210,8 +223,15 @@
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
-      /* The app calls this on its first painted frame. It is the deadline now. */
-      readyHook = function () { finish('app-ready'); };
+      /* The app calls this on its first painted frame. That is the deadline now - but not before the
+         floor, so a fast launch does not flash the mark. */
+      readyHook = function () {
+        T.ready = (window.performance && performance.now()) || 0;
+        clock('app-ready-seen');
+        var held = T.ready - T.t0;
+        if (held >= FLOOR) { finish('app-ready'); return; }
+        setTimeout(function () { finish('app-ready-floor'); }, FLOOR - held);
+      };
 
       root.addEventListener('click', function () { finish('tap'); });
       root.addEventListener('touchstart', function () { finish('tap'); }, { passive: true });
@@ -281,7 +301,7 @@
         begun = true;
         T.t0 = (window.performance && performance.now()) || 0;
         raf = requestAnimationFrame(frame);
-        hard = setTimeout(function () { finish('ceiling'); }, CEIL);   /* safety: a stalled loop, not a longer animation */
+        hard = setTimeout(function () { finish('backstop'); }, BACKSTOP);   /* a page that never paints */
       };
       var begun = false;
       if (document.visibilityState === 'visible') {

@@ -107,4 +107,14 @@ if (metaCsp) {
   }
 }
 
+
+// 7. the timing rule: grace after the app's paint, an absolute backstop, a floor against flashing
+const openSrc = fs.readFileSync(path.join(app, 'prism-open.js'), 'utf8');
+const grab = (name) => { const m = openSrc.match(new RegExp('var ' + name + ' = (\\d+)')); return m ? Number(m[1]) : null; };
+if (grab('CEIL') !== 2500) fail('the grace after the app paint is not 2500 ms');
+if (grab('BACKSTOP') !== 8000) fail('the absolute backstop is not 8000 ms');
+if (grab('FLOOR') !== 650) fail('the floor against flashing is not 650 ms');
+if (!/overlay-hide-backstop/.test(openSrc) && !/finish\('backstop'\)/.test(openSrc)) fail('nothing ends the overlay at the backstop');
+if (!/app-ready-floor/.test(openSrc)) fail('the overlay does not hold to the floor when the app paints fast');
+
 console.log('PASS: the mark is in the page first frame and every policy allows it and matches prism-mark.png (' + digest.slice(0, 16) + ')');

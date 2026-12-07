@@ -39,15 +39,27 @@ This is the revised rule, and it replaces "gone by 1.15 s".
    `PRISMOpen.ready()` (or its own equivalent) from two `requestAnimationFrame` callbacks after the
    document is parsed: the first runs before the next paint, the second after it, so by then the app's
    own chrome has been on the screen at least once.
-2. **The ceiling is 2.5 s.** Two mechanisms carry it, and neither is claimed to be a guarantee: a CSS
-   animation on the overlay and a JS timeout, whichever gets there. **We have not demonstrated that a
+2. **The ceiling is 2.5 s, measured from the app's own first paint**, not from the overlay starting.
+   The mark stays until the app paints: on a cold first launch that is 3.5 s, and the mark is what tells
+   the person the app is coming, while a blank fill tells them it is broken. A ceiling measured from the
+   overlay's start did exactly that - on PRISM 1.0.79's cold launch the app painted 3.5 s in, the 2.5 s
+   ceiling took the mark away first, and left about a second of fill with nothing on it (run 47744691256).
+   **The absolute backstop is 8 s from the overlay starting**: a page that never paints has no first
+   paint to measure from, and the backstop is the last resort that keeps a stuck page from holding a mark
+   forever. It is not pacing.
+2b. **The mark does not flash.** If the app paints sooner than 650 ms, the mark is held to the floor.
+   And past 1.15 s the mark is already still, so a mark that waits looks patient rather than stuck.
+   Two mechanisms carry the backstop, and neither is claimed to be a guarantee: a CSS animation on the
+   overlay and a JS timeout, whichever gets there. **We have not demonstrated that a
    CSS animation advances while the main thread is blocked** - ORION tested it and found that in its
    browser a frozen thread froze opacity-only keyframes too, and that a read-back after a freeze is
    consistent with the overlay having been finished by the app-up path before the freeze. So the CSS
    animation is decoration and a best effort, not immunity. A blocked main thread is an app fault, not
    an overlay fault: the overlay cannot be punctual while the thread it lives on is not.
-3. **The app's chrome is on the screen by 1.15 s.** The mark's own motion settles by 0.5 s and is still
-   by 1.15 s; what the person must be looking at after that is the app, not a dark window.
+3. **The app's chrome is on the screen when the mark goes.** The mark's own motion settles by 0.5 s and
+   is still by 1.15 s; what the person must be looking at when the mark leaves is the app, not a dark
+   window. The gate checks the first capture without the mark, not a fixed early time - a slow but
+   correct app must not fail a deadline it cannot influence.
 4. The motion moves the mark. **Opacity belongs to the fade and has one owner.** A per-frame inline
    opacity on the same element a keyframe animates is two owners for one property, and which one wins
    is then the cascade's business rather than the design's.

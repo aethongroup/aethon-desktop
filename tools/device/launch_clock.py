@@ -5,11 +5,14 @@ A frame strip is slower than the thing it measures: on run 47741381818 the captu
 platform's first frame still showed the opening screen, while the page's own clock had removed it at
 3695 ms. Two instruments, each doing its own job:
 
-  - the clock (PRISMCLOCK lines from performance.now(), piped to logcat) answers WHEN
+  - the clock (PRISMCLOCK lines from performance.now(), piped to logcat with epochs) answers WHEN
   - the frames (mark_present.py) answer WHETHER the mark was actually drawn
 
-This script reads ev/visual-clock-*.txt and prints the timing verdict per launch. The rule it tests is
-the one in brand/README.md: the mark is gone within 2500 ms of the overlay's first paint.
+The rule, as revised 2026-12-07, is four checks:
+  1. the mark is gone within 2500 ms of the APP's first paint (the grace, not a deadline from overlay start)
+  2. the mark did not hide before the app painted
+  3. the app's first paint came within 8000 ms of the overlay starting (the absolute backstop)
+  4. on a fast launch the mark lasted at least 650 ms (it does not flash)
 
 Usage: launch_clock.py ev
 """
@@ -18,7 +21,9 @@ import os
 import re
 import sys
 
-CEIL = 2500
+GRACE = 2500
+BACKSTOP = 8000
+FLOOR = 650
 ev = sys.argv[1] if len(sys.argv) > 1 else 'ev'
 
 
@@ -29,34 +34,18 @@ def read(path):
     for line in open(path, errors='replace'):
         m = re.search(r'^\s*(\d+(?:\.\d+)?)\s+\S+\s+\d+\s+\d+\s+[A-Z]\s+\S+\s*:.*PRISMCLOCK (\S+) (\d+)', line)
         if not m:
-            m2 = re.search(r'^\s*(\d+(?:\.\d+)?).*PRISMCLOCK (\S+) (\d+)', line)
-            if not m2:
-                continue
-            epoch, tag, page = float(m2.group(1)), m2.group(2), int(m2.group(3))
-        else:
-            epoch, tag, page = float(m.group(1)), m.group(2), int(m.group(3))
+            m = re.search(r'^\s*(\d+(?:\.\d+)?).*PRISMCLOCK (\S+) (\d+)', line)
+        if not m:
+            continue
+        epoch, tag, page = float(m.group(1)), m.group(2), int(m.group(3))
         marks.setdefault(tag, (page, int(epoch * 1000) if epoch < 1e11 else int(epoch)))
     return marks
 
 
-rows = []
-for path in sorted(glob.glob(os.path.join(ev, 'visual-clock-*.txt')), key=lambda p: int(re.findall(r'\d+', os.path.basename(p))[0])):
-    off = int(re.findall(r'\d+', os.path.basename(path))[0])
-    marks = read(path)
-    fp = marks.get('overlay-first-paint')
-    first = fp[0] if fp else None
-    hide = None
-    hide_epoch = None
-    reason = ''
-    for k in ('overlay-hide-app-ready', 'overlay-hide-ceiling', 'overlay-hide-tap'):
-        if k in marks:
-            hide, hide_epoch = marks[k][0], marks[k][1]
-            reason = k.replace('overlay-hide-', '')
-    if first is None or hide is None:
-        rows.append((off, None, None, None, None))
-        continue
-    ready = marks.get('app-ready')
-    rows.append((off, hide - first, reason, ready[0] if ready else None, hide_epoch))
+def num(marks, tag):
+    v = marks.get(tag)
+    return v[0] if v else None
+
 
 # The capture window, from the same run, in the same epoch. A capture taken after the overlay hid, whose
 # pixels still show it, is a stale frame - a fact about the instrument, not about the launch.
@@ -71,28 +60,58 @@ if os.path.exists(times):
             except ValueError:
                 pass
 
-print('offset_ms  visible_ms  ended_by    app_first_paint_ms  capture_vs_hide  verdict')
-worst = None
-for off, dur, reason, ready, note in rows:
-    if dur is None:
-        print('%9d  %10s  %-10s  %17s  %15s  NOT MEASURED (no PRISMCLOCK lines)' % (off, '-', '-', '-', '-'))
+paths = sorted(glob.glob(os.path.join(ev, 'visual-clock-*.txt')),
+               key=lambda p: int(re.findall(r'\d+', os.path.basename(p))[0]))
+print('offset_ms  mark_visible_ms  app_paint_ms  grace_ms  ended_by            capture_vs_hide  checks')
+problems, measured = [], 0
+for path in paths:
+    off = int(re.findall(r'\d+', os.path.basename(path))[0])
+    marks = read(path)
+    start = num(marks, 'overlay-start')
+    fp = num(marks, 'overlay-first-paint')
+    ready = num(marks, 'app-ready-seen') or num(marks, 'app-ready')
+    hide, reason = None, ''
+    hide_epoch = None
+    for k in ('overlay-hide-app-ready', 'overlay-hide-app-ready-floor', 'overlay-hide-backstop',
+              'overlay-hide-tap', 'overlay-hide-ceiling'):
+        if k in marks:
+            hide, hide_epoch = marks[k][0], marks[k][1]
+            reason = k.replace('overlay-hide-', '')
+    if start is None or hide is None:
+        print('%9d  %15s  %12s  %8s  %-19s  %15s  NOT MEASURED (no clock lines yet)' % (off, '-', '-', '-', '-', '-'))
         continue
-    ok = dur <= CEIL
-    if worst is None or dur > worst:
-        worst = dur
+    measured += 1
+    visible = hide - start
+    grace = (hide - ready) if ready is not None else None
     rel = '-'
     w = windows.get(off)
     if w and hide_epoch:
-        # capture window start relative to the hide, in ms: negative means the frame was taken before the
-        # overlay left, so a mark in it is correct and says nothing about the hide being late.
         rel = '%+d' % (w[0] - hide_epoch)
-    print('%9d  %10d  %-10s  %17s  %15s  %s' % (off, dur, reason, ready if ready is not None else '-', rel,
-          'within %d ms' % CEIL if ok else 'OVER the %d ms ceiling by %d ms' % (CEIL, dur - CEIL)))
-if worst is None:
+    bad = []
+    if ready is None:
+        bad.append('no app paint')
+    else:
+        if hide < ready:
+            bad.append('hid %d ms before the app painted' % (ready - hide))
+        if grace > GRACE:
+            bad.append('grace %d ms over %d' % (grace, GRACE))
+        if (ready - start) > BACKSTOP:
+            bad.append('app painted %d ms after start, past the %d ms backstop' % (ready - start, BACKSTOP))
+        if (ready - start) < FLOOR and visible < FLOOR:
+            bad.append('flashed: visible %d ms, floor %d' % (visible, FLOOR))
+    if bad:
+        problems.append((off, bad))
+    print('%9d  %15d  %12s  %8s  %-19s  %15s  %s' % (
+        off, visible, ready - start if ready is not None else '-', grace if grace is not None else '-',
+        reason, rel, '; '.join(bad) if bad else 'ok'))
+
+if not measured:
     print('VERDICT NOT MEASURED [clock]: no launch produced a PRISMCLOCK overlay-hide line')
     raise SystemExit(1)
-if worst <= CEIL:
-    print('VERDICT PASS [clock]: the mark was gone within %d ms of the overlay\'s first paint in every launch (worst %d ms)' % (CEIL, worst))
-else:
-    print('VERDICT FAIL [clock]: the mark stayed %d ms after the overlay\'s first paint, %d ms over the ceiling' % (worst, worst - CEIL))
+if problems:
+    for off, bad in problems:
+        print('FAIL [clock] offset %d: %s' % (off, '; '.join(bad)))
+    print('VERDICT FAIL [clock]: %d of %d launches broke the rule' % (len(problems), measured))
     raise SystemExit(1)
+print('VERDICT PASS [clock]: every launch hid the mark after the app painted, within %d ms of it, '
+      'inside the %d ms backstop, and never before the %d ms floor' % (GRACE, BACKSTOP, FLOOR))
