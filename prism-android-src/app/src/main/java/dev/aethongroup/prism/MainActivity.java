@@ -94,7 +94,16 @@ public class MainActivity extends Activity {
         s.setUserAgentString(DESKTOP_UA + " PRISM-Android/" + BuildConfig.VERSION_NAME);
 
         web.addJavascriptInterface(new NativeBridge(), "PrismNative");
-        web.setWebChromeClient(new WebChromeClient());
+        /* Console messages reach logcat, so the launch gate can read the app's own clock instead of
+           inferring timings from a frame strip that is slower than the thing being measured. The page
+           logs PRISMCLOCK marks from performance.now(); this is the pipe. */
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

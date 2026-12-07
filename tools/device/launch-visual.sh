@@ -54,6 +54,11 @@ for off in 600 1400 1900 2400 3500 5200; do
   first_ms=$(awk -v f="${first:-}" 'BEGIN{ if (f=="") {print "none"} else {printf "%.0f", f*1000} }')
   echo "$off $t_before $t_after $first_ms" >> ev/visual-times.txt
   echo "offset ${off}ms  capture window $t_before..$t_after  first frame ${first_ms}"
+  # The app's own clock. A frame strip is slower than the thing it measures, so it cannot answer "when
+  # did the overlay hide" - the same build gave 1939 and 4084 ms depending on which instrument was
+  # asked (run 47738996742). These lines come from performance.now() inside the page and are the timing
+  # answer; the frames answer whether the mark was actually drawn.
+  adb logcat -d 2>/dev/null | grep -F "PRISMCLOCK" | sed 's/^.*PRISMCLOCK/PRISMCLOCK/' | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
 done
 
 python3 tools/device/mark_present.py ev/visual-times.txt ev

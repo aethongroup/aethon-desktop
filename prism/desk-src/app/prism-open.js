@@ -56,6 +56,15 @@
        sent anywhere - it is a property on the page, read by devtools and by the device gate. */
     var T = (window.__prismOpen = { load: (window.performance && performance.now()) || 0, t0: 0, first: 0,
       t1: 0, dur: 0, hidden: 0, reason: '', frames: 0 });
+    /* The app's own clock, to logcat. A frame strip is slower than the thing it measures, so it cannot
+       answer "when did the overlay hide": two attempts of the same build put the overlay's removal at
+       1939 and 4084 ms depending on which instrument was asked (run 47738996742). These marks come from
+       performance.now() inside the page and settle the timing; the frames answer only whether the mark
+       was actually drawn. */
+    var clock = function (tag) {
+      try { console.log('PRISMCLOCK ' + tag + ' ' + Math.round((window.performance && performance.now()) || 0) + ' frames=' + T.frames); } catch (e) {}
+    };
+    clock('overlay-start');
 
     try {
       var calm = false;
@@ -181,6 +190,7 @@
       });
 
       function finish(why) {
+        clock('overlay-hide-' + why);
         if (done) return;
         done = true;
         cancelAnimationFrame(raf);
@@ -208,7 +218,7 @@
 
       var frame = function (now) {
         T.frames++;
-        if (!T.first) T.first = now;
+        if (!T.first) { T.first = now; clock('overlay-first-paint'); }
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;

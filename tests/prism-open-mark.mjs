@@ -69,4 +69,14 @@ if (!/getElementById\('prismBoot'\)/.test(open) || !/removeChild\(boot\)/.test(o
 }
 if ((index.match(/PRISM-BOOT-START/g) || []).length !== 1) fail('the static boot block is not exactly one block');
 
+
+// 5. the overlay must use the embedded mark, not a path to the file
+if (/PRISMOpen\.play\(\s*\{[^}]*mark\s*:/.test(index)) {
+  fail('index.html hands play() a mark path, so the overlay fetches the file instead of using window.PRISM_MARK');
+}
+if (!/PRISMOpen\.play\(\{\}\)/.test(index)) fail('index.html does not call play() with no mark path');
+if (!/PRISMCLOCK/.test(index) || !/PRISMCLOCK/.test(open)) {
+  fail('the page and the overlay do not log PRISMCLOCK marks for the launch gate');
+}
+
 console.log('PASS: the mark is in the page first frame and matches prism-mark.png (' + digest.slice(0, 16) + ')');
