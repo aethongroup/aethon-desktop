@@ -268,6 +268,30 @@ jobs:
             || { echo "FAIL: the published APK does not carry versionCode ${{ inputs.version_code }}"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
           echo "$APK is on $TAG at $SZ bytes, sha256 $GOT, versionCode ${{ inputs.version_code }} - the bytes a gate reads are this run's build"
 
+      - name: Publish the release the verification just passed
+        # Without this step a green run only meant "a verified draft exists". The release is created
+        # as a draft, the assets are verified against this run's build, and then nothing cleared the
+        # draft, so the download worker kept handing out the previous version while the run was green.
+        # Publishing is the last thing that happens, and the step reads the release back: a draft that
+        # is still a draft after this point is a red run, not a green one.
+        if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          gh release edit "$TAG" --repo ${{ github.repository }} --draft=false --latest
+          for i in $(seq 1 30); do
+            D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
+            [ "$D" = "false" ] && break
+            echo "waiting for $TAG to leave draft ($i/30)"; sleep 5
+          done
+          [ "$D" = "false" ] || { echo "FAIL: $TAG is still a draft after publish"; exit 1; }
+          gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
+            | grep -qx "$TAG" || { echo "FAIL: $TAG is not in the published release list the download worker reads"; exit 1; }
+          echo "$TAG is published: the draft is cleared and the tag is in the list the download worker reads"
+
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'
         shell: bash
