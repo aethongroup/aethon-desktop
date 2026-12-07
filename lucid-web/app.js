@@ -1664,7 +1664,7 @@ function buildTools() {
   }
   $('#canvasBtn').querySelector('span').textContent = t('Code Canvas');
   $('#diffBtn').querySelector('span').textContent = t('File comparison');
-  const tb = $('#termBtn'); if (tb) tb.querySelector('span').textContent = TX('Terminal', 'تيرمينال');
+  const tb = $('#termBtn'); if (tb) tb.querySelector('span').textContent = t('Terminal');
 }
 
 /* ---------- Code Canvas ---------- */
@@ -1805,7 +1805,7 @@ function dfDiff(a, b) {
 }
 function dfRun() {
   const a = $('#dfA').value, b = $('#dfB').value, box = $('#dfOut');
-  if (!a.trim() && !b.trim()) { box.innerHTML = '<div class="df-empty">' + esc(TX('Paste two versions to compare.', 'الصق نسختين للمقارنة.')) + '</div>'; $('#dfStat').textContent = ''; return; }
+  if (!a.trim() && !b.trim()) { box.innerHTML = '<div class="df-empty">' + esc(t('Paste two versions to compare.')) + '</div>'; $('#dfStat').textContent = ''; return; }
   const rows = dfDiff(a, b);
   let add = 0, del = 0, html = '';
   for (const [k, line] of rows) {
@@ -1940,35 +1940,34 @@ function tmFileMap() {
 
 function tmHelp() {
   const lines = [
-    TX('/help — what exists', '/help — كل الأوامر'),
-    TX('/ls — list the files in this project', '/ls — يعرض ملفات المشروع'),
-    TX('/open index.html — print a whole file', '/open index.html — يطبع الملف كله'),
-    TX('/run — run this project in a sandbox', '/run — يشغّل المشروع في بيئة معزولة'),
-    TX('/diff — show the last change', '/diff — يعرض آخر تعديل'),
-    TX('/undo — take the last change back', '/undo — يرجّع آخر تعديل'),
-    TX('/save — save to this device', '/save — يحفظ على الجهاز'),
-    TX('Anything else is an instruction: it comes back as a whole file, with a diff and Undo.',
-      'أي حاجة تانية طلب: بيرجع ملف كامل، مع فرق وزرار تراجع.')
+    t('/help — what exists'),
+    t('/ls — list the files in this project'),
+    t('/open index.html — print a whole file'),
+    t('/run — run this project in a sandbox'),
+    t('/diff — show the last change'),
+    t('/undo — take the last change back'),
+    t('/save — save to this device'),
+    t('Anything else is an instruction: it comes back as a whole file, with a diff and Undo.')
   ];
   tmBlock('out', lines.join('\n'));
 }
 
 function tmLS() {
   const f = tmFileMap(), names = Object.keys(f);
-  if (!names.length) return tmBlock('err', TX('No project open. Start one in Code Canvas.', 'لا يوجد مشروع مفتوح. ابدأ واحدًا من نافذة الشيفرة.'));
+  if (!names.length) return tmBlock('err', t('No project open. Start one in Code Canvas.'));
   const rows = names.map(n => {
     const v = f[n], lines = v ? v.split('\n').length : 0;
     const kb = (v ? (new Blob([v]).size) : 0) / 1024;
     /* the unit is an RTL word sitting between two numbers in an LTR line: isolate it, or the
        bidi algorithm moves the numbers around it and the columns stop lining up */
-    const unit = '\u2067' + TX('lines', 'سطر') + '\u2069';
+    const unit = '\u2067' + t('lines') + '\u2069';
     return n + '  ' + lines + ' ' + unit + '  ' + kb.toFixed(1) + ' KB';
   });
   tmBlock('out', rows.join('\n'));
 }
 
 function tmOpen(name) {
-  if (!name) return tmBlock('err', TX('Name a file: /open index.html', 'اكتب اسم الملف: /open index.html'));
+  if (!name) return tmBlock('err', t('Name a file: /open index.html'));
   const f = tmFileMap(), key = String(name).toLowerCase();
   const alias = { html: 'index.html', css: 'style.css', js: 'app.js' };
   const real = f[key] !== undefined ? key : alias[key];
@@ -1976,7 +1975,7 @@ function tmOpen(name) {
   const v = f[real];
   if (!v.trim()) return tmBlock('out', TX(real + ' is empty.', real + ' فاضي.'));
   const cap = 12000;
-  const body = v.length > cap ? v.slice(0, cap) + '\n… ' + TX('cut here, the file is longer', 'اتقطع هنا، الملف أطول') : v;
+  const body = v.length > cap ? v.slice(0, cap) + '\n… ' + t('cut here, the file is longer') : v;
   tmBlock('out', body);
 }
 
@@ -2002,13 +2001,12 @@ function tmClose() {
 
 function openTerm() {
   tmBuild();
-  const h = $('#termTitle'); if (h) h.textContent = TX('Terminal', 'تيرمينال');
+  const h = $('#termTitle'); if (h) h.textContent = t('Terminal');
   const st = $('#termStop'); if (st) st.textContent = t('Stop');
   $('#term').hidden = false;
   document.body.classList.add('tm-open');
   if (!TM.blocks.length) {
-    tmBlock('note', TX('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.',
-      'بيئة معزولة. بتقرأ وتعدّل مشروع نافذة الكود على الجهاز ده، ومش بتلمس حاجة تانية.'));
+    tmBlock('note', t('Sandbox. It reads and edits the Code Canvas project on this device, nothing else.'));
     tmHelp();
   }
   const i = $('#termIn'); if (i) { try { i.focus(); } catch (e) {} }
@@ -2030,7 +2028,7 @@ function tmConfirm(msg) {
     const p = el('div', 'tm-asktext'); p.textContent = msg;
     const row = el('div', 'tm-askrow');
     const yes = el('button', 'tm-yes'); yes.type = 'button'; yes.textContent = t('Run');
-    const no = el('button', 'tm-no'); no.type = 'button'; no.textContent = TX('Cancel', 'إلغاء');
+    const no = el('button', 'tm-no'); no.type = 'button'; no.textContent = t('Cancel');
     row.appendChild(yes); row.appendChild(no); wrap.appendChild(p); wrap.appendChild(row);
     log.appendChild(wrap); log.scrollTop = log.scrollHeight;
     const done = v => { try { wrap.remove(); } catch (e) {} resolve(v); };
@@ -2059,32 +2057,30 @@ function tmBadge() {
   const log = $('#termLog'); if (!log) return;
   const cmds = log.querySelectorAll('.tm-cmd');
   const last = cmds[cmds.length - 1]; if (!last || last.querySelector('.tm-badge')) return;
-  const b = el('span', 'tm-badge'); b.textContent = TX('ran', 'اتشغّل');
+  const b = el('span', 'tm-badge'); b.textContent = t('ran');
   last.appendChild(document.createTextNode(' '));
   last.appendChild(b);
 }
 
 async function tmRunProject() {
-  if (TMRUN.busy) return tmBlock('note', TX('Already running. Stop it first.', 'شغّال بالفعل. أوقفه الأول.'));
+  if (TMRUN.busy) return tmBlock('note', t('Already running. Stop it first.'));
   let gated = false;
   try { gated = sessionStorage.getItem('lucid.term.gate') === '1'; } catch (e) {}
   if (!gated) {
-    const ok = await tmConfirm(TX('Run this project in a sandbox? It cannot read your files or reach the network.',
-      'هل نشغّل المشروع في بيئة معزولة؟ لن يقرأ ملفاتك ولن يتصل بالشبكة.'));
-    if (!ok) return tmBlock('note', TX('Cancelled. Nothing ran.', 'أُلغي. لم يُنفَّذ شيء.'));
+    const ok = await tmConfirm(t('Run this project in a sandbox? It cannot read your files or reach the network.'));
+    if (!ok) return tmBlock('note', t('Cancelled. Nothing ran.'));
     try { sessionStorage.setItem('lucid.term.gate', '1'); } catch (e) {}
   }
   const f = $('#termFrame'), prev = $('#termPrev');
   if (!f) return;
   let html = '';
-  try { html = cvCompose(cvCur()); } catch (e) { return tmBlock('err', TX('Could not read the project.', 'تعذّر قراءة المشروع.')); }
-  if (!html.trim()) return tmBlock('err', TX('The project is empty. Open Code Canvas and write something first.', 'المشروع فاضي. افتح نافذة الكود واكتب حاجة الأول.'));
+  try { html = cvCompose(cvCur()); } catch (e) { return tmBlock('err', t('Could not read the project.')); }
+  if (!html.trim()) return tmBlock('err', t('The project is empty. Open Code Canvas and write something first.'));
   html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tmBoot() + '</body>') : html + tmBoot();
   if (prev) prev.hidden = false;
   tmSetBusy(true);
   tmBadge();
-  tmBlock('note', TX('Running in the sandbox. Output appears below; Stop is next to the input.',
-    'بيشتغل في بيئة معزولة. الناتج بيظهر تحت، وزرار الإيقاف جنب خانة الكتابة.'));
+  tmBlock('note', t('Running in the sandbox. Output appears below; Stop is next to the input.'));
   f.srcdoc = html;
 }
 
@@ -2093,7 +2089,7 @@ function tmStop() {
   if (!TMRUN.busy) return;
   tmSetBusy(false);
   const pv = $('#termPrev'); if (pv) pv.hidden = true;
-  tmBlock('note', TX('Stopped.', 'اتوقف.'));
+  tmBlock('note', t('Stopped.'));
 }
 
 /* ---------- plain-language edits: the model returns a whole file, we apply it and show the diff ---------- */
@@ -2148,7 +2144,7 @@ function tmApplyEdit(parsed) {
     r.appendChild(mk); r.appendChild(tx); pre.appendChild(r);
   });
   const row = el('div', 'tm-diffrow');
-  const undo = el('button', 'tm-no'); undo.type = 'button'; undo.textContent = TX('Undo', 'تراجع');
+  const undo = el('button', 'tm-no'); undo.type = 'button'; undo.textContent = t('Undo');
   row.appendChild(undo);
   wrap.appendChild(h); wrap.appendChild(pre); wrap.appendChild(row);
   const log = $('#termLog'); if (log) { log.appendChild(wrap); log.scrollTop = log.scrollHeight; }
@@ -2161,7 +2157,7 @@ function tmApplyEdit(parsed) {
     try { cvSave(); cvSync(); } catch (e) {}
     wrap.classList.add('tm-undone');
     undo.disabled = true;
-    h.textContent = head + ' — ' + TX('undone', 'اتلغى');
+    h.textContent = head + ' — ' + t('undone');
   };
   return add + del;
 }
@@ -2202,19 +2198,19 @@ async function tmEdit(instruction) {
     }
     tmSetBusy(false);
     const parsed = tmParseEdit(buf);
-    if (!parsed) { block.className = 'tm-b tm-err'; block.textContent = TX('The reply did not contain a whole file, so nothing was applied.', 'الرد مفيهوش ملف كامل، فمفيش حاجة اتطبقت.'); return; }
+    if (!parsed) { block.className = 'tm-b tm-err'; block.textContent = t('The reply did not contain a whole file, so nothing was applied.'); return; }
     block.remove();
     tmApplyEdit(parsed);
   } catch (e) {
     tmSetBusy(false);
     block.className = 'tm-b tm-err';
-    block.textContent = (e && e.name === 'AbortError') ? TX('Stopped before the file came back.', 'اتوقف قبل ما الملف يرجع.') : TX('Could not get the edit: ' + (e.message || e), 'تعذّر جلب التعديل: ' + (e.message || e));
+    block.textContent = (e && e.name === 'AbortError') ? t('Stopped before the file came back.') : TX('Could not get the edit: ' + (e.message || e), 'تعذّر جلب التعديل: ' + (e.message || e));
   }
 }
 
 function tmUndo() {
   const e = TMEDIT.stack.pop();
-  if (!e) return tmBlock('note', TX('Nothing to undo.', 'لا يوجد ما يمكن التراجع عنه.'));
+  if (!e) return tmBlock('note', t('Nothing to undo.'));
   const q = cvCur(); q.files[e.key] = e.before; q.updated = Date.now();
   try { cvSave(); cvSync(); } catch (er) {}
   tmBlock('out', TX('Undid the last change to ' + e.name + '.', 'رجّعت آخر تعديل في ' + e.name + '.'));
@@ -2222,7 +2218,7 @@ function tmUndo() {
 
 function tmDiff() {
   const e = TMEDIT.last;
-  if (!e) return tmBlock('note', TX('No edit yet. Type an instruction in plain language.', 'لا يوجد تعديل بعد. اكتب طلبك بلغتك العادية.'));
+  if (!e) return tmBlock('note', t('No edit yet. Type an instruction in plain language.'));
   const cur = String((cvCur().files || {})[e.key] || '');
   const d = tmLineDiff(e.before, cur);
   const changed = d.filter(x => x.t !== ' ');
@@ -2232,7 +2228,7 @@ function tmDiff() {
 }
 
 function tmSave() {
-  try { cvSave(); tmBlock('out', TX('Saved to this device.', 'اتحفظ على الجهاز.')); }
+  try { cvSave(); tmBlock('out', t('Saved to this device.')); }
   catch (e) { tmBlock('err', TX('Could not save: ' + (e.message || e), 'تعذّر الحفظ: ' + (e.message || e))); }
 }
 
