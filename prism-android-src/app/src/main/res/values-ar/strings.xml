@@ -1,17 +1,21 @@
+<!-- Arabic for the PRISM shell. NOT REVIEWED by a native speaker: written by hand, not machine-translated,
+     so it can be wrong in wording. This file used to carry ORION's product name in four strings (it was copied
+     from ORION's table) and was missing update_install_manual, which made that dialog render English. -->
 <resources>
     <string name="app_name">PRISM</string>
     <string name="update_title">تحديث متاح</string>
-    <string name="update_message">في إصدار جديد من أوريون %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج، مش محتاج تنزّل حاجة بإيدك.</string>
+    <string name="update_message">في إصدار جديد من PRISM %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج، مش محتاج تنزّل حاجة بإيدك.</string>
     <string name="update_now">حدّث الآن</string>
     <string name="update_later">بعدين</string>
-    <string name="install_blocked">اسمح لأوريون إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
-    <string name="version_line">أوريون %1$s</string>
+    <string name="install_blocked">اسمح لPRISM إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
+    <string name="version_line">PRISM %1$s</string>
     <string name="update_checking">بيدوّر على تحديث…</string>
     <string name="update_unreachable">مقدرتش أوصل لسيرفر التحديثات. اتأكد من النت ودوس على رقم الإصدار تاني.</string>
     <string name="update_current">معاك أحدث إصدار، %1$s.</string>
     <string name="update_verified">التحديث اتفحص. بيتسطّب دلوقتي.</string>
     <string name="update_bad_checksum">التحديث اللي نزل مطابقش بصمته، فاتمسح ومااتسطّبش.</string>
     <string name="install_title">السماح بالتحديث</string>
-    <string name="install_explain">أندرويد لازم ياخد إذنك الأول عشان أوريون يسطّب تحديثه بنفسه. دوس «افتح الإعدادات»، فعّل «السماح من هذا المصدر»، وارجع للبرنامج. التحديث هيتسطّب لوحده.</string>
+    <string name="install_explain">أندرويد لازم ياخد إذنك الأول عشان PRISM يسطّب تحديثه بنفسه. دوس «افتح الإعدادات»، فعّل «السماح من هذا المصدر»، وارجع للبرنامج. التحديث هيتسطّب لوحده.</string>
     <string name="install_open_settings">افتح الإعدادات</string>
+    <string name="update_install_manual">PRISM %1$s في مجلد التنزيلات. افتح الإشعارات، أو «الملفات» وبعدها «التنزيلات»، ودوس عليه عشان يثبّت. PRISM مابيثبّتش أي حاجة لوحده.</string>
 </resources>
