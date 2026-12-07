@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.12 - 2026-12-07
+- The language picker on the empty screen offers only the five languages the console ships - English, Arabic, German, Persian, Uyghur - instead of twelve, nine of which could not load // قائمة اللغة في الشاشة الفاضية بقت بتوري الخمس لغات اللي الكونسول بيشيلها - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل اتناشر لغة، تسعة منهم مكانوش بيحملوا
+- Arabic now covers the console: about forty sentences that stayed English are Arabic, and the phrases that glue a name or a number onto a word read in Arabic too // العربي بقى مغطي الكونسول: حوالي أربعين جملة كانت بالإنجليزي بقت بالعربي، والعبارات اللي بتلزق اسم أو رقم في كلمة بقت عربي كمان
+
 ## 2.2.11 - 2026-12-07
 - The Workflows panel's three buttons sit on one line again instead of stacking on top of each other // زراير لوحة الـWorkflows رجعت على سطر واحد بدل ما تتراكم فوق بعضها
 - The tabs are visible before you log in, greyed out with a note saying to log in first, instead of a nearly empty page // التابات بقت ظاهرة قبل ما تسجل دخول، باهتة ومعاها ملاحظة إنك تسجل دخول الأول، بدل صفحة شبه فاضية
