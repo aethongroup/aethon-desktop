@@ -885,3 +885,12 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
    fills it; without a mount it loaded and did nothing, which reads as the product having no account. */
 .acct-mount{display:inline-flex;align-items:center;min-width:0}
 .acct-mount:empty{display:none}
+
+/* The update card is an app-level notice and it floats above everything by design (z-index 100001).
+   A sheet or a modal is a place the person went to on purpose, so the card steps aside rather than
+   sitting on top of it. Guarded: on a browser without :has the card simply behaves as before. */
+@supports selector(body:has(*)){
+  /* animation:none is load-bearing: the card's entrance animation runs with fill-mode both, and a
+     filled animation outranks a normal declaration, so opacity alone would be ignored. */
+  body:has(.sheet:not([hidden]),.modal:not([hidden]),.voice:not([hidden])) #otacard.up{opacity:0;pointer-events:none;animation:none}
+}

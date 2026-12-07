@@ -61,7 +61,7 @@
   function modal(title) {
     var root = document.createElement('div');
     root.className = 'un-modal';
-    root.innerHTML = '<div class="un-card"><div class="un-head"><h2></h2><button class="un-x" aria-label="close">✕</button></div><div class="un-body"></div></div>';
+    root.innerHTML = '<div class="un-card"><div class="un-head"><h2></h2><button class="un-x" aria-label="close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="un-body"></div></div>';
     $('.un-head h2', root).textContent = title;
     var api = { root: root, body: $('.un-body', root) };
     api.close = function () { root.remove(); };
@@ -647,7 +647,7 @@
       if (!tools || !bubble || tools.dataset.unAudio) return;
       tools.dataset.unAudio = '1';
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'tool-btn icon-tool'; b.textContent = '⤓';
+      b.type = 'button'; b.className = 'tool-btn icon-tool'; b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg>';
       b.setAttribute('title', t('تنزيل الصوت', 'Save audio'));
       b.setAttribute('aria-label', t('تنزيل الصوت', 'Save audio'));
       b.onclick = function () { downloadAudio(b, bubble); };

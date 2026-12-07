@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v750">
+<meta name="lucid-build" content="v754">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -86,7 +86,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=61">
-<link rel="stylesheet" href="styles.css?v=62">
+<link rel="stylesheet" href="styles.css?v=64">
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -131,7 +131,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 <script src="looks.js?v=61"></script>
 <script src="lucid-device.js?v=63"></script>
 <script src="lucid-extras.js?v=61"></script>
-<script src="lucid-union.js?v=61" defer></script>
+<script src="lucid-union.js?v=62" defer></script>
 <div class="app" id="app">
 
   <!-- ============ SIDEBAR ============ -->
@@ -218,7 +218,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 <!-- ============ SETTINGS ============ -->
 <div class="modal" id="settings" hidden>
   <div class="modal-card">
-    <div class="sheet-head"><h2 data-i18n="Settings">Settings</h2><button class="icon-btn" id="closeSettings">✕</button></div>
+    <div class="sheet-head"><h2 data-i18n="Settings">Settings</h2><button class="icon-btn" id="closeSettings" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="tabs" id="settingsTabs">
       <button class="tab active" data-tab="general" data-i18n="General">General</button>
       <button class="tab" data-tab="appearance" data-i18n="Appearance">Appearance</button>
@@ -302,7 +302,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=102"></script>
+<script src="app.js?v=103"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";
@@ -352,7 +352,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     /* nothing to press while the download is running or the installer is starting: a second press
        would download and launch the same artifact again */
     go.style.display=(state.status==='applying')?'none':'';
-    var x=node.querySelector('.ota-x');x.textContent='\u2715';x.setAttribute('aria-label',w.x);
+    var x=node.querySelector('.ota-x');x.innerHTML='<svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.setAttribute('aria-label',w.x);
     node.className=err?'up ota-failed':'up';
     state.visible=true;
   }

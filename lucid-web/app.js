@@ -621,7 +621,7 @@ function renderChats() {
 
 function chatRow(c) {
   const row = el('div', 'chat-item' + (c.id === S.activeChat ? ' active' : ''));
-  row.innerHTML = `<span class="t">${esc(c.title)}</span>${c.pinned ? '<span class="pin">★</span>' : ''}<button class="more" title="${t('Options')}">⋯</button>`;
+  row.innerHTML = `<span class="t">${esc(c.title)}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
   row.onclick = (e) => { if (e.target.classList.contains('more')) { openChatMenu(c.id); } else { setActive(c.id); closeSidebar(); } };
   return row;
 }
@@ -778,7 +778,7 @@ function msgNode(m, c) {
       <div class="msg-meta"><span>${esc(m.time || '')}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('edit')}</button></span></div></div>`;
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
-      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}">⤓ Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
+      ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
       <span class="msg-tools"><button class="tool-btn" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn" data-regen="${m.id}">${t('regen')}</button></span></div></div>`;
   }
@@ -1157,7 +1157,7 @@ function openChatMenu(id) {
     [t('del'), () => { if (askConfirm(t('Delete {name}?', { name: c.title }))) delChat(id); }, true],
   ];
   const sheet = el('div', 'sheet');
-  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x>✕</button></div><div class="model-list"></div>
+  sheet.innerHTML = `<div class="sheet-card"><div class="sheet-head"><h2>${esc(c.title)}</h2><button class="icon-btn" data-x aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="model-list"></div>
     <p class="hint">${trText(t('moveTo'))}: ${['<button class="folder-chip" data-f="">' + trText(t('noFolder')) + '</button>'].concat(S.folders.map(f => `<button class="folder-chip${c.folder === f.id ? ' on' : ''}" data-f="${f.id}">${esc(f.name)}</button>`)).join(' ')}</p></div>`;
   const list = sheet.querySelector('.model-list');
   items.forEach(([label, fn, danger]) => {
@@ -1711,14 +1711,14 @@ function cvBuild() {
       '<button type="button" class="tab" data-cvmode="split"></button>' +
       '<button type="button" class="tab" data-cvmode="preview"></button>' +
     '</div><button type="button" class="ghost-btn" id="cvRun"></button>' +
-    '<button type="button" class="icon-btn" id="cvClose">✕</button></div>' +
+    '<button type="button" class="icon-btn" id="cvClose" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="cv-files"><button type="button" class="tab" data-cvfile="html">index.html</button>' +
       '<button type="button" class="tab" data-cvfile="css">style.css</button>' +
       '<button type="button" class="tab" data-cvfile="js">app.js</button>' +
       '<span class="grow" style="flex:1"></span>' +
       '<select id="cvProj" data-notr></select>' +
-      '<button type="button" class="icon-btn" id="cvNew" aria-label="+">＋</button>' +
-      '<button type="button" class="icon-btn" id="cvDel" aria-label="-">🗑</button></div>' +
+      '<button type="button" class="icon-btn" id="cvNew" aria-label="New"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' +
+      '<button type="button" class="icon-btn" id="cvDel" aria-label="Delete"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V5.5h5V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/></svg></button></div>' +
     '<div class="cv-body" id="cvBody" data-mode="split">' +
       '<textarea id="cvCode" class="cv-code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" data-notr></textarea>' +
       '<iframe id="cvFrame" class="cv-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"></iframe></div>' +
@@ -1772,7 +1772,7 @@ function dfBuild() {
   const m = el('div', 'modal'); m.id = 'diff'; m.hidden = true;
   m.innerHTML = '<div class="modal-card wide">' +
     '<div class="sheet-head"><h2></h2><button type="button" class="ghost-btn" id="dfGo"></button>' +
-    '<button type="button" class="icon-btn" id="dfClose">✕</button></div>' +
+    '<button type="button" class="icon-btn" id="dfClose" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="df-grid"><textarea id="dfA" class="cv-code" spellcheck="false" data-notr placeholder="A"></textarea>' +
     '<textarea id="dfB" class="cv-code" spellcheck="false" data-notr placeholder="B"></textarea></div>' +
     '<div class="df-out" id="dfOut"></div>' +
@@ -1894,14 +1894,14 @@ function tmBuild() {
   if ($('#term')) return;
   const m = el('div', 'modal'); m.id = 'term'; m.hidden = true;
   m.innerHTML = '<div class="modal-card tm-card">' +
-    '<div class="sheet-head"><h2 id="termTitle"></h2><button type="button" class="icon-btn" id="termClose">✕</button></div>' +
+    '<div class="sheet-head"><h2 id="termTitle"></h2><button type="button" class="icon-btn" id="termClose" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="tm-prev" id="termPrev" hidden><iframe id="termFrame" class="tm-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"></iframe></div>' +
     '<div class="tm-log" id="termLog" data-notr></div>' +
     '<form class="tm-bar" id="termForm" autocomplete="off">' +
       '<span class="tm-prompt" aria-hidden="true">&gt;</span>' +
       '<input id="termIn" class="tm-in" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="send" data-notr>' +
       '<button class="tm-stop" type="button" id="termStop" hidden></button>' +
-      '<button class="tm-go" type="submit" id="termGo">↵</button>' +
+      '<button class="tm-go" type="submit" id="termGo" aria-label="Run"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6v6.5a3 3 0 0 1-3 3H6"/><path d="M10 12l-4 3.5 4 3.5"/></svg></button>' +
     '</form></div>';
   document.body.appendChild(m);
   m.addEventListener('click', e => { if (e.target === m) tmClose(); });
