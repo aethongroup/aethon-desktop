@@ -1932,6 +1932,11 @@ async function init() {
      it can take a second on a phone and none of it is in the first frame. The overlay hides on
      data-lucid-ready, which is set here, not after the chats load: a mark held for two seconds over a
      page that was ready in six hundred milliseconds is the same fault pointing the other way. */
+  /* A first visit has no stored language, so deviceLang() picks one - but the inline loader in
+     index.html writes a pack tag only for a STORED choice, and there is none yet. The result was an
+     Arabic phone opening in English until the second load. If the pack for the resolved language is
+     not in memory, load it now, before the first render. */
+  if (S.lang && S.lang !== 'en' && !(window.LUCIDTR && window.LUCIDTR[S.lang])) applyLang(S.lang);
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   markReady();
   await loadChats();
