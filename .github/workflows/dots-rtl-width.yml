@@ -1,0 +1,69 @@
+name: Window dots - physical left and 12x12, in English and Arabic, in the running build
+# Two faults CORTEX found in the same window code, both invisible to an English-only check:
+#  1. in RTL the dots laid out in reading order and landed on the physical right, close outermost;
+#  2. at 1280 wide the titlebar stretched them to 12x44.
+# This opens a published build, reads the dots' real rectangles in the title bar view, and checks
+# them in English and Arabic, narrow and at 1280. Screenshots come from the X root window, so the
+# evidence is the app as drawn, not the numbers alone.
+concurrency:
+  group: dots-rtl-${{ inputs.tag }}-${{ github.run_id }}
+  cancel-in-progress: false
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the AppImage (e.g. sentrix-v2.2.8)'
+        required: true
+        default: 'sentrix-v2.2.8'
+      port:
+        description: 'Debugging port'
+        required: false
+        default: '9352'
+permissions:
+  contents: read
+jobs:
+  dots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Open the published build and measure its dots
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p dl ev
+          gh release download "${{ inputs.tag }}" --repo aethongroup/aethon-desktop --pattern '*.AppImage' --dir dl --clobber
+          APP=$(ls dl/*.AppImage | head -1)
+          test -n "$APP" || { echo "FAIL: ${{ inputs.tag }} carries no AppImage to measure"; exit 1; }
+          echo "measuring $APP from ${{ inputs.tag }}"
+          ls -l "$APP"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb x11-utils openbox wmctrl imagemagick >/dev/null 2>&1 || true
+          command -v xdpyinfo >/dev/null || { echo "FAIL: xvfb tools did not install, so no window can be opened"; exit 1; }
+          command -v import >/dev/null || { echo "FAIL: imagemagick did not install, so there would be no screenshot"; exit 1; }
+          Xvfb :99 -screen 0 1600x1000x24 > /tmp/xvfb.log 2>&1 &
+          export DISPLAY=:99
+          for i in $(seq 1 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 1; done
+          openbox > /tmp/openbox.log 2>&1 &
+          sleep 2
+          pgrep openbox >/dev/null || { echo "FAIL: openbox did not stay running, so a resize would not reach the window"; exit 1; }
+          chmod +x "$APP"
+          export AETHON_NOGPU=1
+          ("$APP" --appimage-extract-and-run --remote-debugging-port=${{ inputs.port }} --no-sandbox > /tmp/app.log 2>&1 &)
+          npm install ws@8 --no-audit --no-fund 2>&1 | tail -1
+          sleep 10
+          wmctrl -lG 2>&1 | head -5
+          PORT=${{ inputs.port }} node tools/release/dots-audit.mjs ev
+          echo "--- app output"; tail -20 /tmp/app.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dots-rtl-evidence
+          path: ev
+          compression-level: 0
