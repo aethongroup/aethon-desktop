@@ -96,6 +96,7 @@ final class Updater {
                 }
                 final Release found = rel;
                 final boolean failed = err != null;
+                final String why = err;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
@@ -103,7 +104,7 @@ final class Updater {
                         if (failed || found == null) {
                             Log.i(TAG, "manual check: could not reach the release list");
                             stateName = "error";
-                            stateError = err == null ? "no release published yet" : err;
+                            stateError = why == null ? "no release published yet" : why;
                             stateAt = System.currentTimeMillis();
                             note(R.string.update_check_failed, null);
                             applyNote(act);
