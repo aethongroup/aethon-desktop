@@ -113,6 +113,13 @@
       var whole = layer('opacity:1');                        /* the settled mark */
       /* Set immediately, not on an image load: an overlay with nothing on it is a blank window. */
       [whole].forEach(function (n) { try { n.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {} });
+      /* The page's static boot screen (#prismBoot, in index.html) has been showing the same mark since
+         the first painted frame. This overlay takes over in the same task that creates it, so the boot
+         element is removed here and never a frame earlier: no gap, and no second mark underneath. */
+      try {
+        var boot = document.getElementById('prismBoot');
+        if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+      } catch (e) {}
       var halfL = layer('opacity:0;clip-path:inset(0 50% 0 0);will-change:transform,opacity');
       var halfR = layer('opacity:0;clip-path:inset(0 0 0 50%);will-change:transform,opacity');
       var tintM = layer('opacity:0;mix-blend-mode:screen;will-change:transform,opacity');

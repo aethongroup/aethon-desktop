@@ -52,4 +52,21 @@ if (!inline.includes(expected)) {
   fail('the embedded mark is not prism-mark.png - run tools/prism-open-mark.py');
 }
 
-console.log('PASS: the mark is embedded at creation and matches prism-mark.png (' + digest.slice(0, 16) + ')');
+
+// 4. the page itself paints the mark, before any script runs
+const index = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
+if (!/#prismBoot\{[^}]*background:[^;]*url\(data:image\/png;base64,/.test(index)) {
+  fail('index.html has no static #prismBoot rule with the mark as a data URI');
+}
+if (!/<div id="prismBoot"/.test(index)) fail('index.html has no static #prismBoot element');
+const bootAt = index.indexOf('id="prismBoot"');
+const scriptAt = index.indexOf('prism-open.js');
+if (!(bootAt > 0 && scriptAt > 0 && bootAt < scriptAt)) {
+  fail('the static mark is not in the markup before the scripts');
+}
+if (!/getElementById\('prismBoot'\)/.test(open) || !/removeChild\(boot\)/.test(open)) {
+  fail('prism-open.js does not take over from the static boot screen');
+}
+if ((index.match(/PRISM-BOOT-START/g) || []).length !== 1) fail('the static boot block is not exactly one block');
+
+console.log('PASS: the mark is in the page first frame and matches prism-mark.png (' + digest.slice(0, 16) + ')');
