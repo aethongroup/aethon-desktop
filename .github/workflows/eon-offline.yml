@@ -15,8 +15,18 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: The EON APK under test (must carry the fixed precache list)
-        required: true
+        description: The EON APK under test, as a URL. Leave empty to take it from a run artifact.
+        required: false
+        default: ''
+        type: string
+      apk_run:
+        description: Run id whose artifact holds the APK, when apk_url is empty
+        required: false
+        default: ''
+        type: string
+      apk_artifact:
+        description: Artifact name holding the APK, when apk_url is empty
+        required: false
         default: ''
         type: string
       previous_apk_url:
@@ -45,6 +55,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Take the APK from a run artifact
+        if: ${{ inputs.apk_url == '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apk_artifact }}
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+
       - name: Fetch the APKs
         env:
           APK_URL: ${{ inputs.apk_url }}
@@ -52,7 +71,13 @@ jobs:
         run: |
           set -e
           mkdir -p apks
-          curl -fsSL --retry 3 -o apks/eon-new.apk "$APK_URL"
+          if [ -n "$APK_URL" ]; then
+            curl -fsSL --retry 3 -o apks/eon-new.apk "$APK_URL"
+          else
+            APK=$(find artifact -name '*.apk' | head -1)
+            test -n "$APK" || { echo "FAIL: no APK in the artifact"; exit 1; }
+            cp "$APK" apks/eon-new.apk
+          fi
           echo "new $(stat -c%s apks/eon-new.apk) $(sha256sum apks/eon-new.apk | cut -c1-16)"
           if [ -n "$PREV_URL" ]; then curl -fsSL --retry 3 -o apks/eon-prev.apk "$PREV_URL"; echo "prev $(stat -c%s apks/eon-prev.apk) $(sha256sum apks/eon-prev.apk | cut -c1-16)"; fi
           ls -l apks
