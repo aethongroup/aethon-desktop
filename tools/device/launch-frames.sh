@@ -70,6 +70,9 @@ adb exec-out screencap -p > ev/app-with-cutout.png
 ls -l ev/app-with-cutout.png
 
 echo "== the insets the page received"
+# The probe reads the page over the devtools socket, which needs websocket-client. It was dropped when
+# this script was rewritten and run 47726497743 came back with a traceback instead of a verdict.
+pip install --quiet websocket-client
 # Last, and without a fallback: a page that never got the cutout inset is a failed run, and the
 # artifact upload below keeps the pictures either way.
 python3 tools/device/insets.py "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1 | tee ev/insets.json

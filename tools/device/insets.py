@@ -57,7 +57,10 @@ def evaluate(pid, expr):
     if not pages:
         raise SystemExit('no page target: ' + json.dumps(tabs)[:400])
     page = pages[0]
-    import websocket  # websocket-client
+    try:
+        import websocket  # websocket-client
+    except ImportError:
+        raise SystemExit('PROBE-UNAVAILABLE: websocket-client is not installed on the runner')
     ws = websocket.create_connection(page['webSocketDebuggerUrl'],
                                      suppress_origin=True, timeout=30)
     ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
