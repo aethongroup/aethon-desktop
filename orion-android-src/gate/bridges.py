@@ -75,6 +75,30 @@ JS = {
                   "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];"
                   "a[i][0].style.textShadow=a[i][2];}"
                   "window.__gbLabels=[];return 'restored '+a.length})()"),
+    # The shell agent asked for the four numbers it cannot see from Chrome (2026-12-08):
+    # the WebView's visualViewport height, the device pixel ratio, #desktop's clientHeight
+    # and the grid's own height. It measures 398 px for the grid at the same viewport and the
+    # device reported 420 and 452, and it will not keep tuning against a number it cannot
+    # reproduce. So the device prints all four, plus the grid's rows, row gap and padding, so
+    # a difference can be attributed rather than guessed at.
+    'heights': ("(function(){var g=document.getElementById('homegrid'),"
+                "d=document.getElementById('desktop');"
+                "var cs=g?getComputedStyle(g):null,vv=window.visualViewport;"
+                "return JSON.stringify({vw:innerWidth,vh:innerHeight,"
+                "vvW:vv?Math.round(vv.width*100)/100:null,"
+                "vvH:vv?Math.round(vv.height*100)/100:null,"
+                "vvScale:vv?vv.scale:null,vvTop:vv?vv.offsetTop:null,"
+                "dpr:window.devicePixelRatio||1,"
+                "desktopH:d?d.clientHeight:null,"
+                "desktopCSH:d?getComputedStyle(d).height:null,"
+                "gridClientH:g?g.clientHeight:null,"
+                "gridScrollH:g?g.scrollHeight:null,"
+                "gridCSH:cs?cs.height:null,"
+                "gridRectH:g?Math.round(g.getBoundingClientRect().height*100)/100:null,"
+                "gridTop:g?Math.round(g.getBoundingClientRect().top*100)/100:null,"
+                "rows:cs?cs.gridTemplateRows:null,rowGap:cs?cs.rowGap:null,"
+                "pad:cs?cs.padding:null,box:cs?cs.boxSizing:null,"
+                "ua:(navigator.userAgent||'').slice(0,120)})})()"),
     'fit': ("(async function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
             "function frame(){return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})})}"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"

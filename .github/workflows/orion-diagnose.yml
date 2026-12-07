@@ -1,4 +1,4 @@
-name: ORION device diagnosis (icons, update check)
+name: ORION device probe (one APK, one script)
 # The launcher icons render as the app's "OR" fallback on the phone and as full colour
 # tiles on the web, and the version line says the update check failed. Both are
 # device-only, so both need the device's own account of what it requested. This runs no
@@ -22,6 +22,10 @@ on:
         description: artifact name inside that run
         required: false
         default: orion-android-0.5.1-release
+      step_script:
+        description: what to run on the emulator once the APK is in place
+        required: false
+        default: bash orion-android-src/gate/diagnose.sh ORION.apk
 
 jobs:
   diagnose:
@@ -54,15 +58,15 @@ jobs:
           python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
           python3 -c "import websocket; print('websocket-client', websocket.__version__)"
 
-      - name: Install it and record what the WebView asks for
+      - name: The device step
         timeout-minutes: 25
         uses: ./.github/actions/android-emu
         with:
-          script: bash orion-android-src/gate/diagnose.sh ORION.apk
+          script: ${{ inputs.step_script }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: orion-diagnosis
+          name: orion-probe
           path: ev/
           if-no-files-found: warn
