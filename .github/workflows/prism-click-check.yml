@@ -1,0 +1,62 @@
+name: PRISM first-second click
+# An opening screen must never eat the first click. The overlay is pointer-events:none for its whole life,
+# so a tap inside the first second of launch has to reach the app and change something. This taps a mode tab
+# at 450 ms and requires the app's own selected tab to move - state from the page, not a screenshot diff.
+# REDLINE's Windows gate found the class fault this guards against: the mark was up, the mark took the
+# click as its own dismissal, and the app never saw it.
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: Release tag holding the APK to test (for example prism-android-v1.0.82)
+        required: true
+        type: string
+
+jobs:
+  click:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh release download "${{ inputs.apk_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir apk
+          sha256sum apk/*.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the APK and tap it inside the first second
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            python3 -m pip install --quiet websocket-client
+            adb install -r apk/*.apk
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            python3 tools/device/click_check.py | tee click.txt
+            grep -q 'VERDICT PASS \[click\]' click.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-click-check
+          path: click.txt
