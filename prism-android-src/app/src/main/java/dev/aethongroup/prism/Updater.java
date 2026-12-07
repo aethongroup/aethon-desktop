@@ -267,7 +267,7 @@ final class Updater {
         req.setMimeType("application/vnd.android.package-archive");
         req.setNotificationVisibility(
                 DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, fileName);
+        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
         final long id = dm.enqueue(req);
 
         BroadcastReceiver done = new BroadcastReceiver() {
@@ -278,7 +278,7 @@ final class Updater {
                     context.unregisterReceiver(this);
                 } catch (Throwable ignored) {
                 }
-                File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
                 File apk = new File(dir, fileName);
                 Log.i(TAG, "update downloaded " + (apk.exists() ? apk.length() : 0) + " bytes");
                 if (!apk.exists() || apk.length() == 0) {
@@ -358,23 +358,14 @@ final class Updater {
     private static void install(final Activity act, final File apk) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !act.getPackageManager().canRequestPackageInstalls()) {
-            pendingApk = apk;
-            Log.i(TAG, "install blocked: explaining the unknown-apps switch");
+            // PRISM does not declare REQUEST_INSTALL_PACKAGES, so it never asks Android for the right
+            // to install anything. The update sits in Downloads, where the person installs it with the
+            // system's own installer, the same way as any file he downloads.
+            Log.i(TAG, "install handed to the system: the update is in Downloads");
             new AlertDialog.Builder(act)
                     .setTitle(R.string.install_title)
-                    .setMessage(R.string.install_explain)
-                    .setPositiveButton(R.string.install_open_settings,
-                            new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface d, int which) {
-                                    Intent settings = new Intent(
-                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:" + act.getPackageName()));
-                                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                    act.startActivity(settings);
-                                }
-                            })
-                    .setNegativeButton(R.string.update_later, null)
+                    .setMessage(act.getString(R.string.update_install_manual, apk.getName()))
+                    .setPositiveButton(act.getString(R.string.update_later), null)
                     .show();
             return;
         }
