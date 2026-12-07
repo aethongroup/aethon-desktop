@@ -50,9 +50,19 @@ jobs:
           if (-not $p) { Write-Error 'PRISM.exe was not found after the installer ran'; exit 1 }
           $p.FullName | Out-File -Encoding utf8 exe-path.txt
           $v = (Get-Item $p.FullName).VersionInfo
-          $line = 'product=' + $v.ProductVersion + ' file=' + $v.FileVersion + ' path=' + $p.FullName
+          # Two independent places the installed build names itself. The exe's own VersionInfo is reported
+          # because it is what a person sees in Properties, but it has been Electron's version, not the
+          # app's, so the uninstall entry is read too and the verdict names whichever the app actually wrote.
+          $reg = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') |
+                   Where-Object { Test-Path $_ } |
+                   ForEach-Object { Get-ChildItem $_ | ForEach-Object { Get-ItemProperty $_.PSPath } } |
+                   Where-Object { $_.DisplayName -match 'PRISM' -and $_.DisplayVersion } | Select-Object -First 1
+          $regLine = if ($reg) { 'registry name=' + $reg.DisplayName + ' version=' + $reg.DisplayVersion } else { 'registry version=absent' }
+          $line = 'exe product=' + $v.ProductVersion + ' file=' + $v.FileVersion + ' path=' + $p.FullName
           $line | Out-File -Encoding utf8 exe-version.txt
+          $regLine | Out-File -Encoding utf8 -Append exe-version.txt
           Write-Host "installed: $line"
+          Write-Host "installed: $regLine"
 
       - name: Click the three dots in the installed app
         shell: pwsh
@@ -66,12 +76,32 @@ jobs:
           $env:PRISM_LAUNCH_PROBE = '1'
           $env:PRISM_WINDOW_PROBE = '1'
           $env:PRISM_PROBE_FILE = $log
-          $pr = Start-Process -FilePath $exe -PassThru
-          $deadline = (Get-Date).AddSeconds(120)
-          while (-not $pr.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          $out = Join-Path $env:TEMP 'prism-out.txt'
+          $err = Join-Path $env:TEMP 'prism-err.txt'
+          Remove-Item $out,$err -ErrorAction SilentlyContinue
+          $pr = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          # Wait on the probe file, not on the process: the app closing the window is the last click, and an
+          # app that dies before writing anything has to be reported with its exit code, not as a silence.
+          $deadline = (Get-Date).AddSeconds(150)
+          while (-not (Test-Path $log) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 2
+            if ($pr.HasExited) { Write-Host "app exited before writing the probe file, exit code $($pr.ExitCode)"; break }
+          }
+          if (Test-Path $log) {
+            $close = (Get-Date).AddSeconds(60)
+            while (-not $pr.HasExited -and (Get-Date) -lt $close) { Start-Sleep -Seconds 2 }
+          }
+          Write-Host "probe file: $(Test-Path $log)   still running: $(-not $pr.HasExited)"
           if (-not $pr.HasExited) {
             Write-Host 'the app did not exit on its own; stopping it'
             Stop-Process -Id $pr.Id -Force -ErrorAction SilentlyContinue
+          }
+          foreach ($f in @($out,$err)) { if (Test-Path $f) { Write-Host "--- $f"; Get-Content $f -Tail 40 } }
+          if (-not (Test-Path $log)) {
+            Write-Host '--- application event log, last 5 minutes'
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match 'PRISM|prism-desktop' } |
+              Select-Object -First 8 | ForEach-Object { Write-Host ($_.TimeCreated.ToString() + ' ' + $_.LevelDisplayName + ' ' + $_.ProviderName + ': ' + ($_.Message -split "`n")[0]) }
           }
           if (Test-Path $log) { Copy-Item $log probe.txt; Get-Content probe.txt } else { Write-Host 'NO PROBE FILE' }
 
