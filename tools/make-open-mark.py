@@ -26,19 +26,41 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# app: (overlay file, source mark, constant name, rendered size)
+# app: (overlay file, source mark, constant name, rendered size, webp quality)
+#
+# lucid: the source is the orb the opening screen draws (lucid-ball.webp), not the app icon - the
+# first frame of the overlay has to be the same picture as the Android launch drawable. 320px, not
+# 512: the mark is ~486 device px on a 360px phone at DPR 3, where a 320 and a 512 source are the
+# same picture to the eye, and 320 costs 12KB of base64 instead of 28KB on the path that blocks
+# first paint. Bigger sounds better and buys nothing. Do not raise it without a measurement.
+# The encoder is recorded per app: it is part of what the shipped bytes were made with, and swapping
+# it rewrites the blob for an app whose mark did not change. lucid is Pillow because ImageMagick
+# writes that source lossless (397KB against 12KB).
 APPS = {
-    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96),
-    'lucid': ('lucid-web/lucid-open.js', 'lucid-web/icon-512.png', 'THUMB', 96),
-    'cortex': ('cortex/desk-src/app/aethon-splash.js', 'cortex/desk-src/app/icon-512.png', 'INLINE_MARK', 96),
+    'eon': ('eon-android-src/www/eon-open.js', 'eon-android-src/www/eon-mark.png', 'THUMB', 96, 80, 'magick'),
+    'lucid': ('lucid-web/lucid-open.js', 'lucid-web/lucid-ball.webp', 'THUMB', 320, 82, 'pil'),
+    'cortex': ('cortex/desk-src/app/aethon-splash.js', 'cortex/desk-src/app/icon-512.png', 'INLINE_MARK', 96, 80, 'magick'),
 }
 HASHFILE = os.path.join(ROOT, 'tools', 'open-mark.hash')
 
 
-def webp_data_uri(path, size):
+def webp_data_uri(path, size, quality, encoder):
+    """Lossy WebP, small on purpose: these bytes sit on the path that blocks first paint.
+
+    Pillow first, ImageMagick second, and not the other way round: ImageMagick writes a lossless
+    WebP when the source has an alpha channel, whatever -quality says (measured: 397KB at 320px
+    against Pillow's 12KB for the same picture). Either encoder is fine as long as every box uses
+    the same one, because --check compares the bytes it would write with the bytes that are there.
+    """
     tmp = '/tmp/open-mark-%d.webp' % size
-    subprocess.run(['magick', os.path.join(ROOT, path), '-resize', '%dx%d' % (size, size),
-                    '-quality', '80', tmp], check=True)
+    src = os.path.join(ROOT, path)
+    if encoder == 'pil':
+        from PIL import Image
+        im = Image.open(src).convert('RGBA').resize((size, size), Image.LANCZOS)
+        im.save(tmp, 'WEBP', quality=quality, method=6)
+    else:
+        subprocess.run(['magick', src, '-resize', '%dx%d' % (size, size),
+                        '-quality', str(quality), tmp], check=True)
     with open(tmp, 'rb') as fh:
         return 'data:image/webp;base64,' + base64.b64encode(fh.read()).decode('ascii')
 
@@ -51,11 +73,17 @@ def main():
     hash_only = '--hash-only' in sys.argv
     hashes = {}
     stale = []
-    for app, (overlay, src, const, size) in APPS.items():
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == '--only' and i + 1 < len(sys.argv):
+            only = sys.argv[i + 1]
+    for app, (overlay, src, const, size, quality, encoder) in APPS.items():
+        if only and app != only:
+            continue
         src_path = os.path.join(ROOT, src)
         with open(src_path, 'rb') as fh:
             hashes[app] = hashlib.sha256(fh.read()).hexdigest()
-        uri = webp_data_uri(src, size)
+        uri = webp_data_uri(src, size, quality, encoder)
         overlay_path = os.path.join(ROOT, overlay)
         with open(overlay_path) as fh:
             text = fh.read()
@@ -88,9 +116,18 @@ def main():
             return 1
         return 0
 
+    old = {}
+    if os.path.exists(HASHFILE):
+        for line in open(HASHFILE).read().splitlines():
+            if ' ' in line:
+                h, p2 = line.split(' ', 1)
+                old[p2] = h
     with open(HASHFILE, 'w') as fh:
-        for app in sorted(hashes):
-            fh.write('%s %s\n' % (hashes[app], APPS[app][1]))
+        for app in sorted(APPS):
+            src2 = APPS[app][1]
+            h = hashes.get(app) or old.get(src2)
+            if h:
+                fh.write('%s %s\n' % (h, src2))
     print('wrote %s' % os.path.relpath(HASHFILE, ROOT))
     return 0
 

@@ -1663,6 +1663,13 @@ function initTools() {
 document.addEventListener('DOMContentLoaded', initTools);
 
 async function init() {
+  /* The chrome first. Everything the opening screen hands over to - the interface language, the
+     theme, the wiring and the empty shell - is painted before the chat list is read, because reading
+     it can take a second on a phone and none of it is in the first frame. The overlay hides on
+     data-lucid-ready, which is set here, not after the chats load: a mark held for two seconds over a
+     page that was ready in six hundred milliseconds is the same fault pointing the other way. */
+  applyTheme(); wire(); renderAll(); startTranslator();
+  markReady();
   await loadChats();
   /* Default folder names are words, not names. Seeding them in the interface language at creation
      is what makes a German user's folders born Arbeit and Lernen; painting them at render time
@@ -1681,7 +1688,26 @@ async function init() {
   if (!navigator.onLine) $('#netBanner').hidden = false;
 }
 
-document.addEventListener('DOMContentLoaded', init);
+/* The opening screen hides on this and on nothing else: "the app is built" is a claim only the app
+   can make. It is set two frames after the first render, so the chrome has been laid out and painted
+   at least once before the overlay is allowed to count frames on it. A paint the browser records
+   for a box is not this - the overlay once faded on one and left four empty frames behind it. */
+function markReady() {
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      try {
+        document.documentElement.setAttribute('data-lucid-ready', '1');
+        window.dispatchEvent(new Event('lucid:ready'));
+      } catch (e) {}
+    });
+  });
+}
+
+/* If boot throws, the overlay still has to be allowed to leave: the ceiling would fade it over
+   whatever is there, and a stuck mark over a broken app is worse than a broken app. */
+document.addEventListener('DOMContentLoaded', function () {
+  try { init().catch(function () { markReady(); }); } catch (e) { markReady(); }
+});
 
 /* ---------- Terminal sheet ----------
    A command surface that fits a phone. It works on the files of the active Code Canvas project

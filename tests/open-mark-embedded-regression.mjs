@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 
 const APPS = [
   { app: 'eon', overlay: 'eon-android-src/www/eon-open.js', src: 'eon-android-src/www/eon-mark.png', constant: 'THUMB' },
-  { app: 'lucid', overlay: 'lucid-web/lucid-open.js', src: 'lucid-web/icon-512.png', constant: 'THUMB' },
+  { app: 'lucid', overlay: 'lucid-web/lucid-open.js', src: 'lucid-web/lucid-ball.webp', constant: 'THUMB' },
   { app: 'cortex', overlay: 'cortex/desk-src/app/aethon-splash.js', src: 'cortex/desk-src/app/icon-512.png', constant: 'INLINE_MARK' },
 ];
 

@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+/*
+ * The opening screen may not hide on a signal its own fill can satisfy.
+ *
+ * Both wrong versions of this rule shipped: a fixed timer (the mark left over a blank page on a
+ * slow phone), then a paint signal - first-contentful-paint, then an Element Timing entry on #app.
+ * A paint entry is a paint the renderer recorded for a box, and on an Android WebView it can be
+ * recorded frames before anything is on the screen; the strip showed the mark leave and four empty
+ * frames follow. What is allowed to hide the overlay now is the app saying it is built, plus the
+ * app's own chrome surviving several presented frames. The mark's own checks (data URI, assigned
+ * where the layer is created, hash of the source) live in tests/open-mark-embedded-regression.mjs.
+ *
+ * Run: node tests/lucid-open-trigger.mjs
+ */
+import { readFileSync } from 'node:fs';
+
+const OPEN = readFileSync('lucid-web/lucid-open.js', 'utf8');
+const APP = readFileSync('lucid-web/app.js', 'utf8');
+
+const failures = [];
+const passed = [];
+
+function check(name, fn) {
+  try {
+    const detail = fn();
+    passed.push(`${name}${detail ? ' - ' + detail : ''}`);
+  } catch (e) {
+    failures.push(`${name} - ${e.message}`);
+  }
+}
+
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+
+check('no paint entry can hide the overlay', () => {
+  assert(!/PerformanceObserver/.test(OPEN),
+    'lucid-open.js observes paint entries - a renderer paint is not a frame on the screen');
+  assert(!/lucid:firstpaint/.test(OPEN),
+    'lucid-open.js still listens for lucid:firstpaint, a name any paint signal can satisfy');
+  const calls = (OPEN.match(/appPainted\(\)/g) || []).length;
+  assert(calls === 2, `appPainted() appears ${calls} times (expected the definition and one call)`);
+  const watch = OPEN.slice(OPEN.indexOf('function watchShell'), OPEN.indexOf('lucid:ready'));
+  assert(/appPainted\(\)/.test(watch), 'appPainted() is not called from the shell watch');
+  return 'the shell watch is the only path';
+});
+
+check('the hide waits for the app to say it is built', () => {
+  assert(/data-lucid-ready/.test(OPEN), 'lucid-open.js does not wait for data-lucid-ready');
+  assert(/data-lucid-ready/.test(APP), 'app.js never sets data-lucid-ready');
+  const init = APP.slice(APP.indexOf('async function init()'));
+  const marker = init.indexOf('markReady();');
+  assert(marker > -1, 'markReady() is not called in app.js init()');
+  const before = init.slice(0, marker);
+  assert(before.includes('renderAll()'), 'the chrome is not rendered before markReady()');
+  assert(before.includes('applyTheme()'), 'the language and theme are not applied before markReady()');
+  assert(!before.includes('await loadChats()'),
+    'markReady() waits for the chat list - the opening screen would hold for the database');
+  return 'after the chrome, before the chat list';
+});
+
+check('the hide waits for the app chrome over presented frames', () => {
+  assert(/function chromeShown\(/.test(OPEN), 'no chrome test in lucid-open.js');
+  const frames = OPEN.match(/HOLD_FRAMES = (\d+)/);
+  const ms = OPEN.match(/HOLD_MS = (\d+)/);
+  assert(frames && Number(frames[1]) >= 4, 'the chrome hold is shorter than 4 frames');
+  assert(ms && Number(ms[1]) >= 150, 'the chrome hold spans less than 150ms of frame time');
+  return `${frames[1]} frames / ${ms[1]}ms`;
+});
+
+check('the ceiling is still there, and is not a timer for the normal case', () => {
+  const ceiling = OPEN.match(/CEILING = ([\d.]+)/);
+  assert(ceiling && Number(ceiling[1]) === 2.5, 'the 2.5s ceiling changed - it is the backstop, not the rule');
+  assert(/setTimeout\(fadeNow, CEILING \* 1000\)/.test(OPEN), 'the ceiling is not wired to the fade');
+  return '2.5s';
+});
+
+for (const line of passed) console.log('  ok   ' + line);
+for (const line of failures) console.log('  FAIL ' + line);
+console.log(`\n${passed.length} passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);
