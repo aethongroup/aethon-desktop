@@ -41,7 +41,7 @@ on:
         required: true
         type: string
       publish:
-        description: Attach the built installers to the release (required: true publishes, false keeps them as artifacts).
+        description: "Attach the built installers to the release. true publishes, false keeps them as artifacts only."
         required: true
         type: string
 
