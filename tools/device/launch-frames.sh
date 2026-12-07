@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Runs on the emulator runner (reactivecircus/android-emulator-runner executes `script` line by line,
+# so the whole procedure lives in this file instead of inline in the workflow: a heredoc cannot
+# survive that split).
+#
+# What it proves, on a real Android runtime with a real display cutout:
+#   1. the installed APK's launch sequence, frame by frame, from the launcher to the app;
+#   2. the insets the window actually reports, and whether the page's layout respects them.
+#
+# Frames come from `adb exec-out screencap`, not `screenrecord`: the emulator's screenrecord encoder
+# froze on a stale surface in run 47725066633 and filmed the launcher for the whole launch, so it is
+# not evidence. screencap reads the framebuffer that is actually on screen.
+set -euo pipefail
+mkdir -p ev
+
+pkg=dev.aethongroup.prism
+activity=$pkg/.MainActivity
+
+echo "== install"
+adb install -r -g apk/*.apk | tee ev/install.txt
+adb shell settings put global hide_error_dialogs 1
+
+echo "== a real display cutout, the same one a notched phone reports"
+adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || true
+adb shell cmd overlay list | grep -i cutout > ev/cutout.txt || true
+cat ev/cutout.txt
+adb shell wm size | tee ev/wm-size.txt
+adb shell wm density | tee ev/wm-density.txt
+adb shell dumpsys window displays | grep -iE 'cutout|insets' > ev/insets-dump.txt || true
+cat ev/insets-dump.txt
+
+echo "== launch, filmed frame by frame"
+adb logcat -c || true
+adb shell am force-stop $pkg || true
+sleep 1
+: > ev/frames.txt
+(
+  for i in $(seq -w 1 45); do
+    ms=$(date +%s%3N)
+    adb exec-out screencap -p > "ev/f-$i-$ms.png" 2>/dev/null || true
+    echo "$i $ms" >> ev/frames.txt
+  done
+) &
+burst=$!
+sleep 0.4
+adb shell am start -W -n $activity > ev/start.txt 2>&1 || true
+wait $burst
+cat ev/start.txt
+echo "frames: $(ls ev/f-*.png | wc -l)"
+md5sum ev/f-*.png > ev/frames-md5.txt || true
+echo "distinct frames: $(cut -d" " -f1 ev/frames-md5.txt | sort -u | wc -l)"
+
+echo "== what is on top afterwards"
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > ev/focus.txt || true
+cat ev/focus.txt
+adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' > ev/resumed.txt || true
+cat ev/resumed.txt
+adb shell pidof $pkg > ev/pid.txt || true
+echo "pid: $(cat ev/pid.txt)"
+
+echo "== the insets the page received"
+pip install --quiet websocket-client
+python3 tools/device/insets.py "$(tr -d '[:space:]' < ev/pid.txt)" > ev/insets.json 2> ev/insets.err || true
+cat ev/insets.json || true
+cat ev/insets.err || true
+
+echo "== device log"
+adb logcat -d -v time > ev/logcat.txt || true
+grep -iE 'PRISM|chromium|AndroidRuntime|FATAL|prism' ev/logcat.txt | tail -80 > ev/logcat-prism.txt || true
+cat ev/logcat-prism.txt || true
+
+adb exec-out screencap -p > ev/app-with-cutout.png
+ls -l ev/app-with-cutout.png

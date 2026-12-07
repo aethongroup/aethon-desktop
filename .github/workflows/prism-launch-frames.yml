@@ -40,6 +40,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The emulator runner executes `script` line by line, which no heredoc survives, so the whole
+      # procedure lives in tools/device/launch-frames.sh and this step just runs that file.
       - name: Launch frames and real insets on a cutout device
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -48,72 +50,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            set -e
-            mkdir -p ev
-            adb install apk/*.apk
-            adb shell settings put global hide_error_dialogs 1
-
-            # A real display cutout, the same one a notched phone reports.
-            adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall || true
-            adb shell cmd overlay list | grep -i cutout | head -5 > ev/cutout.txt || true
-            cat ev/cutout.txt
-            adb shell dumpsys window displays | grep -iE 'cutout|insets' | head -10 > ev/insets-dump.txt || true
-            cat ev/insets-dump.txt
-
-            # Record the launch, then start the app inside the recording, so the first frame is on film.
-            adb shell rm -f /sdcard/launch.mp4
-            ( adb shell screenrecord --time-limit 8 --bit-rate 4000000 /sdcard/launch.mp4 & ) || true
-            sleep 2
-            adb shell am force-stop dev.aethongroup.prism
-            adb shell am start -W -n dev.aethongroup.prism/.MainActivity > ev/start.txt 2>&1 || true
-            cat ev/start.txt
-            sleep 9
-            adb pull /sdcard/launch.mp4 ev/launch.mp4 || true
-            ls -l ev/launch.mp4 || true
-            ffmpeg -y -i ev/launch.mp4 -vf fps=10 -frames:v 40 ev/frame-%03d.png > ev/ffmpeg.txt 2>&1 || true
-            ls ev/frame-*.png | wc -l
-
-            # The page's own view of the insets, read out of the running WebView.
-            sleep 2
-            adb shell pidof dev.aethongroup.prism > ev/pid.txt
-            cat > cdp.py <<'PYEOF'
-            import json,subprocess,sys,time,urllib.request,websocket
-            pid=''
-            for _ in range(40):
-                pr=subprocess.run(['adb','shell','pidof','dev.aethongroup.prism'],capture_output=True,text=True).stdout.split()
-                if pr: pid=pr[0]; break
-                time.sleep(3)
-            if not pid:
-                print('NO-PROCESS'); sys.exit(1)
-            subprocess.run(['adb','forward','tcp:9222','localabstract:webview_devtools_remote_'+pid],check=True,capture_output=True)
-            tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
-            page=[t for t in tabs if t.get('type')=='page'][0]
-            ws=websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=30)
-            ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':sys.argv[1],'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
-            while True:
-                m=json.loads(ws.recv())
-                if m.get('id')==1:
-                    print(json.dumps(m.get('result',{}).get('result',{}).get('value')))
-                    break
-            PYEOF
-            pip install --quiet websocket-client
-            python3 cdp.py "JSON.stringify((function(){var cs=getComputedStyle(document.documentElement);var tb=document.getElementById('topbar');var mb=document.getElementById('modeBar');var c=tb&&tb.querySelector('button,select');return {sat:cs.getPropertyValue('--sat').trim(),sab:cs.getPropertyValue('--sab').trim(),vw:innerWidth,vh:innerHeight,firstControlTop:c?Math.round(c.getBoundingClientRect().top):null,modeBarBottom:mb?Math.round(mb.getBoundingClientRect().bottom):null,openingScreen:!!document.getElementById('prismOpen')||!!document.querySelector('[id^=prismOpen]')};})())" > ev/insets.json || true
-            cat ev/insets.json || true
-            python3 - <<'PYEOF'
-            import json
-            d=json.load(open('ev/insets.json'))
-            print('sat',d['sat'],'sab',d['sab'],'vh',d['vh'],'firstControlTop',d['firstControlTop'],'modeBarBottom',d['modeBarBottom'])
-            def px(v):
-                try: return float(v.split(',')[-1].rstrip('px'))
-                except Exception: return 0.0
-            top=px(d['sat']); bot=px(d['sab'])
-            assert top>0, 'the window reported no top inset, so the cutout is not reaching the page'
-            assert d['firstControlTop']>=top-1, ('content sits under the top inset', d)
-            assert d['modeBarBottom']<=d['vh']-bot+1, ('bottom bar sits under the bottom inset', d)
-            print('insets reached the page and the layout respects them')
-            PYEOF
-            adb exec-out screencap -p > ev/app-with-cutout.png
+          script: bash tools/device/launch-frames.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
