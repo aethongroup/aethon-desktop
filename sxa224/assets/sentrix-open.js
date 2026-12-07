@@ -71,7 +71,7 @@
       svg.setAttribute('viewBox', '0 0 ' + innerWidth + ' ' + innerHeight);
       svg.setAttribute('width', innerWidth);
       svg.setAttribute('height', innerHeight);
-      svg.style.cssText = 'position:absolute;inset:0;overflow:visible;pointer-events:none';
+      svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:transparent;border-radius:0;overflow:visible;pointer-events:none';
 
       var cx = innerWidth / 2, cy = innerHeight / 2;
 
