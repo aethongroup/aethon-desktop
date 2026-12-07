@@ -119,16 +119,12 @@ public class MainActivity extends Activity {
         // sheet over the WebView does the same job.
         holdSplashUntilPageDraws();
 
-        // The opening screen's mark, sized at draw time. A layer-list with a
-        // bitmap draws it at a fixed dp size, so on a 390 or 411 dp phone it is
-        // a few per cent small and the hand-over to the page steps. This draws
-        // the same square box of 0.296 of the short side that the page draws,
-        // contained and never stretched. On Android 12 and later the platform's
-        // own splash does this job and res/values-v31 sets it.
-        if (Build.VERSION.SDK_INT < 31) {
-            getWindow().setBackgroundDrawable(splashMark());
-            Log.i(TAG, "launch surface: SplashMarkDrawable 0.296 on the pre-12 window");
-        }
+        // The opening screen's mark is the theme's window background
+        // (@drawable/launch_mark -> SplashMarkDrawable, 0.296 of the short
+        // side, drawn at draw time). It is deliberately not set here: the
+        // system builds the starting window from the theme before this method
+        // runs, so a background set in onCreate is never the window anyone
+        // looks at.
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));

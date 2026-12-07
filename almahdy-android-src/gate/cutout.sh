@@ -21,11 +21,28 @@ echo "screen: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
 echo "cutouts on this device: $(adb shell dumpsys display 2>/dev/null | grep -o 'DisplayCutout{[^}]*}' | head -2 | tr '\n' ' ')"
 echo "cutout overlays checked: $(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | grep '\[x\]' | tr '\n' ' ')"
 
+# The system's own "Viewing full screen" bubble sits over the top of the
+# screen on a first immersive launch and the app's first-launch permission
+# dialog dims the rest, so the first frame this gate took was the system's
+# notice over a scrim, not the app. Both are turned off before the launch:
+# the bubble by confirming immersive mode once, the dialog by granting what
+# the app would have asked for.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$APK" || { echo "FAIL: the APK did not install"; exit 1; }
+for p in android.permission.CAMERA android.permission.RECORD_AUDIO android.permission.POST_NOTIFICATIONS; do
+  adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || echo "NOTE: could not pre-grant $p"
+done
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$PKG/.MainActivity" --ez almahdy_live_probe true >/dev/null 2>&1 || true
-sleep 14
+# Photograph it once the page has actually painted, not after a fixed wait.
+PAINTED=no
+for i in $(seq 1 20); do
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q "pagepaint ms="; then PAINTED=yes; break; fi
+  sleep 2
+done
+echo "page painted: $PAINTED"
+sleep 3
 adb exec-out screencap -p > "$EV/almahdy-cutout-full.png" 2>/dev/null || true
 adb logcat -d -s ALMAHDY:I > /tmp/cutout-log.txt 2>/dev/null || true
 grep "insets status=" /tmp/cutout-log.txt | tail -2 || true

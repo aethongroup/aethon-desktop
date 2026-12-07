@@ -91,6 +91,7 @@ jobs:
         run: |
           set -e
           RES=almahdy-android-src/app/src/main/res
+          SRC=almahdy-android-src/app/src/main/java/com/aethon/almahdy
           # The opening package: the shop's fill (#f4efe8 light, #12161b night)
           # and its own brick mark in a square box of 0.296 of the short side,
           # on a 360/390/411 dp reference. Nothing here is redrawn at build time.
@@ -98,12 +99,24 @@ jobs:
             || { echo "FAIL: the light fill is not #f4efe8"; exit 1; }
           grep -q 'name="splash_bg">#12161b<' "$RES/values-night/colors.xml" \
             || { echo "FAIL: the night fill is not #12161b"; exit 1; }
+          grep -q 'class="com.aethon.almahdy.SplashMarkDrawable"' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the launch drawable is not the mark drawable"; exit 1; }
           grep -q '@color/splash_bg' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the launch drawable does not paint the fill"; exit 1; }
           grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the launch drawable has no mark on it"; exit 1; }
+          grep -q 'fraction="0.296"' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the box is not 0.296 of the short side"; exit 1; }
           grep -q '@drawable/launch_background' "$RES/values/styles.xml" \
-            || { echo "FAIL: the window background is not the launch drawable"; exit 1; }
+            || { echo "FAIL: the theme's window background is not the mark drawable"; exit 1; }
+          grep -q '@drawable/launch_background' "$RES/values-v31/styles.xml" \
+            || { echo "FAIL: the Android 12+ window background is not the mark drawable"; exit 1; }
+          grep -q 'public SplashMarkDrawable()' "$SRC/SplashMarkDrawable.java" \
+            || { echo "FAIL: SplashMarkDrawable has no no-argument constructor, so the framework cannot inflate it"; exit 1; }
+          grep -q 'public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs' "$SRC/SplashMarkDrawable.java" \
+            || { echo "FAIL: SplashMarkDrawable does not read its attributes on inflation"; exit 1; }
+          grep -q 'getWindow().setBackgroundDrawable' "$SRC/MainActivity.java" \
+            && { echo "FAIL: the window background is being set in code, which is too late for the starting window"; exit 1; } || true
           grep -q '@drawable/splash_icon' "$RES/values-v31/styles.xml" \
             || { echo "FAIL: Android 12+ would draw its own icon, not the mark"; exit 1; }
           grep -q '@color/splash_bg' "$RES/values-v31/styles.xml" \
@@ -273,8 +286,92 @@ jobs:
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: almahdy-android-${{ env.VERSION }}-${{ steps.build.outputs.signed }}
+          path: |
+            Almahdy-Android-*.apk
+            ev/
+            /tmp/badging.txt
+            /tmp/certs.txt
+            /tmp/almahdy-crash.txt
+            /tmp/almahdy-events-diag.txt
+          compression-level: 0
+          if-no-files-found: warn
+
+  # Android 11 has no system splash: the starting window is the theme's
+  # windowBackground, inflated by the system before onCreate. That is the only
+  # place the SplashMarkDrawable is what the person actually sees, so it gets
+  # its own phone and its own picture. Publishing waits for it.
+  opening-pre12:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          path: apk
+      - name: Name it
+        run: |
+          set -e
+          APK=$(find apk -name '*.apk' | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+          sha256sum "$GITHUB_WORKSPACE"/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install ImageMagick
+        run: |
+          command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          command -v magick
+      - name: Cold start on Android 11, frame by frame
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: bash almahdy-android-src/gate/pre12.sh
+      - name: Save the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: almahdy-pre12-opening
+          path: ev/
+          if-no-files-found: warn
+
+  publish:
+    needs: [android, opening-pre12]
+    runs-on: ubuntu-latest
+    if: inputs.publish == 'true'
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+      PUBLISH: ${{ inputs.publish || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: almahdy-android-${{ inputs.version || '1.0.0' }}-release
+          path: apk
+      - name: Name it
+        run: |
+          set -e
+          APK=$(find apk -name '*.apk' | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+          sha256sum "$GITHUB_WORKSPACE"/*.apk | tee /tmp/apk.sha256
       - name: Publish the APK to its release
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -284,7 +381,10 @@ jobs:
           APK="Almahdy-Android-$VERSION-release.apk"
           sha256sum "$APK" > "$APK.sha256"
           cat "$APK.sha256"
-          CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt || true)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' || true)
+          echo "$CERT"
+          test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
           NOTES=$(mktemp)
           {
             echo "المهدي $VERSION for Android."
@@ -297,7 +397,6 @@ jobs:
           gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
 
       - name: Verify the published bytes
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -313,16 +412,3 @@ jobs:
           test "$SZ" = "$(stat -c%s "$APK")" || { echo "FAIL: published size does not match"; exit 1; }
           echo "published: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK at $SZ bytes"
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: almahdy-android-${{ env.VERSION }}-${{ steps.build.outputs.signed }}
-          path: |
-            Almahdy-Android-*.apk
-            ev/
-            /tmp/badging.txt
-            /tmp/certs.txt
-            /tmp/almahdy-crash.txt
-            /tmp/almahdy-events-diag.txt
-          compression-level: 0
-          if-no-files-found: warn

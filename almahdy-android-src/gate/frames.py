@@ -27,9 +27,9 @@ import sys
 
 LIGHT = (244, 239, 232)
 NIGHT = (18, 22, 27)
-DENSITY = 3.0          # 1080 px over 360 dp
-SHORT_DP = 360.0
-BOX_DP = round(SHORT_DP * 0.296)   # 107
+DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
+SHORT_DP = float(os.environ.get('FRAME_SHORT_DP', '360'))
+BOX_DP = round(SHORT_DP * 0.296)
 
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
 if not frames:
@@ -163,12 +163,13 @@ if marks:
                       os.path.basename(frames[after[0] - 1])))
 
 for k, path, box, when in marks:
-    bw, bh = box[0], box[1]
+    bw, bh, _, _, w, h = box
+    short = min(w, h) / DENSITY
     print('LAUNCH MARK: %s at %s ink %dx%d px = %.1f dp on a %.0f dp short side '
-          '(package box %d dp)'
+          '(the package box at that width is %d dp)'
           % (os.path.basename(path),
              'start' if when is None else '+%dms' % when,
-             bw, bh, bw / DENSITY, SHORT_DP, BOX_DP))
+             bw, bh, bw / DENSITY, short, round(short * 0.296)))
 
 if pages:
     print('FIRST CONTENT FRAME: %s (frame %d of %d)%s'

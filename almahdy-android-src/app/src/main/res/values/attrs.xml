@@ -1,0 +1,9 @@
+<resources>
+    <!-- The opening screen's own knobs, read in SplashMarkDrawable.inflate() so
+         the drawable can be the theme's window background: the mark comes from
+         android:src, the fill and the box from these two. -->
+    <declare-styleable name="SplashMarkDrawable">
+        <attr name="fillColor" format="color" />
+        <attr name="fraction" format="float" />
+    </declare-styleable>
+</resources>

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/splash_bg" />
-    <item><bitmap android:src="@drawable/splash_mark" android:gravity="center" /></item>
-</layer-list>
+<!-- The one screen before the app: the shop's own fill and its own brick mark
+     in a square box of 0.296 of the short side, drawn at draw time so the box
+     is the same fraction on a 360, 390 or 411 dp phone. This is the theme's
+     windowBackground, so the system inflates it for the starting window before
+     any of the app's code runs. -->
+<drawable class="com.aethon.almahdy.SplashMarkDrawable"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:src="@drawable/splash_mark"
+    app:fillColor="@color/splash_bg"
+    app:fraction="0.296" />
