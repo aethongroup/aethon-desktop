@@ -155,6 +155,9 @@ try {
     `stt lang=${JSON.stringify((o.stt[0] || {}).lang)}`);
   ok('an English sentence does not move the label back while the override is on', o.label === 'AR',
     `label=${JSON.stringify(o.label)}`);
+  ok('while pinned, the reply prompt names the Arabic pack and nothing else',
+    o.chat.length >= 1 && /Always reply in العربية \(مصر\)/.test(o.chat[0]),
+    `prompt carries the pin: ${/Always reply in العربية \(مصر\)/.test(o.chat[0] || '')}`);
   await boot();
   o = await state();
   ok('the pick survives a reload', o.reply === 'ar-EG' && o.label === 'AR', `reply=${o.reply} label=${o.label}`);
