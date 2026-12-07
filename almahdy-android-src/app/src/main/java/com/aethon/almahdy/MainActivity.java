@@ -385,7 +385,10 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean onConsoleMessage(ConsoleMessage m) {
-            Log.i(TAG, "console " + m.message());
+            // Source and line, like PRISM and ORION: a message with no file is
+            // half a stack, and the page is the thing being debugged.
+            Log.i(TAG, "console " + m.message()
+                    + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
             return true;
         }
     }

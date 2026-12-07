@@ -826,6 +826,17 @@ public class MainActivity extends Activity {
         });
         this.web.setWebChromeClient(new WebChromeClient() { // from class: com.aethon.omniverse.MainActivity.4
             @Override // android.webkit.WebChromeClient
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                // Every line the page prints, in the log. A wrapper that hides its
+                // page's console cannot be debugged on a device: the shell reports
+                // its errors, its timings and its insets to the console, and none
+                // of it existed in logcat until this override.
+                android.util.Log.i("CORTEX", "console " + m.message()
+                        + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
+
+            @Override // android.webkit.WebChromeClient
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> valueCallback, WebChromeClient.FileChooserParams fileChooserParams) {
                 if (MainActivity.this.chooser != null) {
                     MainActivity.this.chooser.onReceiveValue(null);

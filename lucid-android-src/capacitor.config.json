@@ -3,6 +3,7 @@
   "appName": "LUCID",
   "webDir": "www",
   "bundledWebRuntime": false,
-  "android": { "allowMixedContent": false },
+  "android": {
+    "loggingBehavior": "production", "allowMixedContent": false },
   "server": { "androidScheme": "https" }
 }

@@ -3,6 +3,7 @@
  "appName": "EON",
  "webDir": "www",
  "android": {
+    "loggingBehavior": "production",
   "allowMixedContent": false,
   "backgroundColor": "#030c1b"
  },

@@ -314,6 +314,12 @@ public class MainActivity extends Activity {
       }
     });
     web.setWebChromeClient(new WebChromeClient() {
+      // Every line the page prints, in the log. Without this the wrapper hid the
+      // page's console completely, and a page error on a device was invisible.
+      @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+        android.util.Log.i("FORGE", "console " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+        return true;
+      }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (chooser != null) chooser.onReceiveValue(null);
         chooser = cb;
