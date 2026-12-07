@@ -35,7 +35,16 @@ jobs:
           cp -r sentrix-desk-src/. work/
           node work/scripts/stamp-build.js ${{ matrix.ver }}
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
-          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
+          ok=0
+          for a in 1 2 3; do if (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe); then ok=1; break; fi; echo "retry $a"; sleep 15; done
+          # A failed build used to pass here because any .exe in dist satisfied the check, and the
+          # run then carried a stale payload to the install steps and reported their failure as the
+          # fault. The build either produced the installer or this step fails.
+          if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
+          test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
+          psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
+          echo "payload bytes: $psize"
+          if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
