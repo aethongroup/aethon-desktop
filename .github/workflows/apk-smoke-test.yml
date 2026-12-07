@@ -37,6 +37,11 @@ on:
         required: false
         default: '40'
         type: string
+      expected_sha256:
+        description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -60,8 +65,23 @@ jobs:
           gh release download "${{ inputs.release_tag }}" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
           APK=$(find apk -name '*.apk' | head -1)
           test -n "$APK" || { echo "FAIL: ${{ inputs.release_tag }} carries no APK matching $PATTERN"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "--- downloaded $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
+          # The bytes this run installs are the bytes that get tested, so the digest is checked here,
+          # on the file that is actually on this runner - not on what the release page said.
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            if [ "$GOT" = "${{ inputs.expected_sha256 }}" ]; then
+              echo "PASS: the downloaded bytes are the verified bytes ($GOT)"
+            else
+              echo "FAIL: the download is not the verified file"
+              echo "      expected ${{ inputs.expected_sha256 }}"
+              echo "      got      $GOT"
+              exit 1
+            fi
+          else
+            echo "NOTE: no expected sha256 given, so the bytes were not checked against anything"
+          fi
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
-          echo "--- testing $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 
       - name: Read its identity out of the APK
         run: |
@@ -71,10 +91,26 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
           "$BT/aapt" dump badging "$APK" > ev/badging.txt 2>/dev/null || true
           head -3 ev/badging.txt
+          BADGE_PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          BADGE_ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          echo "--- aapt says package=$BADGE_PKG launch=$BADGE_ACT"
+          # What was asked for and what the APK declares have to agree: an APK that is not the one
+          # that was verified shows up here before anything is installed.
+          if [ -n "${{ inputs.pkg }}" ] && [ "${{ inputs.pkg }}" != "$BADGE_PKG" ]; then
+            echo "FAIL: the APK declares package $BADGE_PKG, not ${{ inputs.pkg }} - this is not the file that was verified"
+            exit 1
+          fi
+          if [ -n "${{ inputs.activity }}" ]; then
+            WANT_ACT="${{ inputs.activity }}"
+            case "$WANT_ACT" in */*) WANT_PKG=${WANT_ACT%%/*}; WANT_CLS=${WANT_ACT#*/};;
+              *) WANT_PKG=""; WANT_CLS="$WANT_ACT";; esac
+            [ -z "$WANT_PKG" ] || [ "$WANT_PKG" = "$BADGE_PKG" ] || { echo "FAIL: activity package $WANT_PKG is not the APK's $BADGE_PKG"; exit 1; }
+            [ "${WANT_CLS#.}" = "${BADGE_ACT#.}" ] || [ "$WANT_CLS" = "$BADGE_ACT" ] || { echo "FAIL: the APK's launch activity is $BADGE_ACT, not ${{ inputs.activity }}"; exit 1; }
+          fi
           PKG="${{ inputs.pkg }}"
-          [ -n "$PKG" ] || PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          [ -n "$PKG" ] || PKG="$BADGE_PKG"
           ACT="${{ inputs.activity }}"
-          [ -n "$ACT" ] || ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+          [ -n "$ACT" ] || ACT="$BADGE_ACT"
           [ -n "$ACT" ] && case "$ACT" in */*) : ;; *) ACT="$PKG/$ACT" ;; esac
           test -n "$PKG" || { echo "FAIL: no package id in the APK and none given"; exit 1; }
           test -n "$ACT" || { echo "FAIL: the APK declares no launcher activity and none was given"; exit 1; }
