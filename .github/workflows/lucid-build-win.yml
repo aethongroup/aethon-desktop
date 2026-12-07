@@ -197,6 +197,9 @@ jobs:
             gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID Desktop ${{ inputs.version }}" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn."
             echo "created $TAG as a draft: nothing is servable until a run that passed every check publishes it"
           fi
+          # A gate must never validate one build and ship another: if this release already carries an
+          # .exe, it is from an earlier attempt and may already have been downloaded and tested.
+          node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe work/dist/*.exe.sha256
           gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
       - name: Verify the published bytes
         shell: bash

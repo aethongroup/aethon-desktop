@@ -111,7 +111,9 @@ jobs:
           # update whose code is not higher than the installed one. So the floor is read from the APK
           # that is actually published, not typed in by whoever dispatches the run.
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 --json tagName --jq '.[].tagName' | grep -E '^lucid-android-v[0-9]' | sort -V | tail -1)
+          # --exclude-drafts: a draft for this very version would otherwise be read as "the published
+          # floor", and a re-run would compare this build against its own earlier attempt.
+          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' | grep -E '^lucid-android-v[0-9]' | sort -V | tail -1)
           echo "newest published Android release: $TAG"
           rm -rf /tmp/pubapk && mkdir -p /tmp/pubapk
           gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/pubapk
@@ -203,8 +205,31 @@ jobs:
         run: |
           set -e
           TAG="${{ inputs.tag }}"
+          APK=$(basename "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)")
+          WANT=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/$APK.sha256")
+          # A gate must never validate one build and ship another. If this version's release already
+          # carries an APK, that asset is from an earlier attempt and may already have been downloaded
+          # and tested; replacing it under the same tag is exactly how REDLINE's gate tested bytes that
+          # were not the bytes published. Identical bytes may be re-uploaded, because then nothing
+          # changes. Different bytes stop the run: delete that draft release or cut a new version.
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
-            echo "release $TAG exists; uploading the APK to it"
+            rm -rf /tmp/exist && mkdir -p /tmp/exist
+            gh release download "$TAG" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/exist --clobber || true
+            EXIST=$(ls /tmp/exist/*.apk 2>/dev/null | head -1 || true)
+            if [ -n "$EXIST" ]; then
+              GOT=$(sha256sum "$EXIST" | cut -d' ' -f1)
+              if [ "$GOT" != "$WANT" ]; then
+                echo "FAIL: $TAG already carries an APK with different bytes."
+                echo "      on the release: $GOT"
+                echo "      this build:     $WANT"
+                echo "      A gate that downloaded the existing asset tested bytes this run would replace. Nothing was uploaded."
+                echo "      Delete that release, or cut a new version."
+                exit 1
+              fi
+              echo "release $TAG already carries this exact APK ($WANT); re-uploading the same bytes"
+            else
+              echo "release $TAG exists without an APK; uploading this build"
+            fi
           else
             gh release create "$TAG" --repo ${{ github.repository }} --draft --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} on a GitHub runner."
           fi
@@ -219,13 +244,29 @@ jobs:
           set -e
           TAG="${{ inputs.tag }}"
           APK=$(basename "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)")
+          WANT=$(cut -d' ' -f1 "$GITHUB_WORKSPACE/$APK.sha256")
           for i in $(seq 1 30); do
             SZ=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq ".assets[]|select(.name==\"$APK\")|.size" 2>/dev/null || true)
             [ -n "$SZ" ] && [ "$SZ" != "null" ] && break
             echo "waiting for $APK to appear on $TAG ($i/30)"; sleep 10
           done
-          test "$SZ" = "$(stat -c%s "$GITHUB_WORKSPACE/$APK")" || { echo "FAIL: the published APK size does not match the built one"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
-          echo "$APK is on $TAG at $SZ bytes"
+          test -n "$SZ" && test "$SZ" != "null" || { echo "FAIL: $APK never appeared on $TAG"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
+          # Download what is actually at the URL and compare its sha256 with the built file. A size
+          # check cannot tell one build from another: same-length different bytes passed it.
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          gh release download "$TAG" --repo ${{ github.repository }} --pattern "$APK" --dir /tmp/pub --clobber
+          GOT=$(sha256sum "/tmp/pub/$APK" | cut -d' ' -f1)
+          if [ "$GOT" != "$WANT" ]; then
+            echo "FAIL: the bytes at $TAG/$APK are not this run's build."
+            echo "      published: $GOT"
+            echo "      built:     $WANT"
+            gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true
+            exit 1
+          fi
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "/tmp/pub/$APK" | head -1 | grep -q "versionCode='${{ inputs.version_code }}'" \
+            || { echo "FAIL: the published APK does not carry versionCode ${{ inputs.version_code }}"; gh release edit "$TAG" --repo ${{ github.repository }} --draft=true || true; exit 1; }
+          echo "$APK is on $TAG at $SZ bytes, sha256 $GOT, versionCode ${{ inputs.version_code }} - the bytes a gate reads are this run's build"
 
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'

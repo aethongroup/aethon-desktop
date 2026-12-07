@@ -187,6 +187,9 @@ jobs:
             gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --title "LUCID macOS ${{ inputs.version }}" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
             echo "created $TAG as a draft"
           fi
+          # A gate must never validate one build and ship another: if this release already carries a
+          # .dmg, it is from an earlier attempt and may already have been downloaded and tested.
+          node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" *.dmg *.dmg.sha256
           gh release upload "$TAG" *.dmg *.dmg.sha256 --repo aethongroup/aethon-desktop --clobber
       - name: The live site must report the build this app carries
         shell: bash
