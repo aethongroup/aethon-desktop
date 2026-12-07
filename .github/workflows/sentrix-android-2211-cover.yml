@@ -53,17 +53,37 @@ jobs:
             adb install -r "${{ inputs.apk }}"
             adb logcat -c
             adb shell am force-stop app.sentrix || true
+            # The subject, before anything is measured. A gate on EON shot the launcher twelve seconds
+            # after start and every check read the wallpaper instead of the app, so this gate records
+            # the launcher as a reference and then proves Sentrix is the focused, resumed, awake
+            # activity. The frames are measured only after that.
+            adb shell input keyevent 3 || true
+            sleep 3
+            adb exec-out screencap -p > ev/home.png
+            {
+              echo '--- before the launch'
+              adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
+              adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true
+              adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true
+            } > ev/focus.log
             # shoot as fast as the shell allows from the moment of launch, so a frame exists inside
             # the cover's lifetime as well as after it
             ( adb shell am start -W -n app.sentrix/.MainActivity > ev/start.txt 2>&1 ) &
             for i in 1 2 3 4 5 6 7 8 9 10; do adb exec-out screencap -p > ev/f$i.png 2>/dev/null || true; sleep 0.12; done
             wait || true
             sleep 4
+            {
+              echo '--- after the launch'
+              adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
+              adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true
+              adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true
+            } >> ev/focus.log
+            echo '--- focus'; cat ev/focus.log
             adb exec-out screencap -p > ev/after.png
             adb logcat -d -s SentrixCover:I > ev/cover.log || true
             echo '--- SentrixCover log'; cat ev/cover.log
             echo '--- start'; cat ev/start.txt
-      - name: Assert the cover, its signal, and the colour handover
+      - name: Assert the subject, the cover, its signal, and the colour handover
         run: python3 sxa229/gate-cover.py ev
       - name: Keep the evidence
         if: always()

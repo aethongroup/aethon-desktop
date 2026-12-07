@@ -61,6 +61,20 @@ def check_once(url, tag, footer_check):
         problems.append("empty body from " + url)
         return problems, {}
 
+    # The subject first: a check that reads the wrong document is worse than one that fails, because
+    # its output is quoted as proof. Assert this really is the Sentrix console, and that it was read
+    # from the canonical alias rather than a per-deploy pages.dev host.
+    host = re.sub(r"^https?://([^/]+).*$", r"\1", url).lower()
+    mt = re.search(r"<title[^>]*>(.*?)</title>", body, re.S | re.I)
+    title = mt.group(1).strip() if mt else ""
+    if "sentrix" not in title.lower():
+        problems.append("the served document's title is %r, not the Sentrix console" % title)
+    for marker, why in (('id="list"', "the workflow list"), ("SENTRIX", "the header wordmark")):
+        if marker not in body:
+            problems.append("the served document has no %s (%s): this is not the console" % (why, marker))
+    if host.endswith(".pages.dev"):
+        problems.append("read from %s: deploy checks read the canonical alias, never a pages.dev host" % host)
+
     csp = csp_of(head)
     if not csp:
         problems.append("no Content-Security-Policy header on the served page")
@@ -103,8 +117,8 @@ def check_once(url, tag, footer_check):
         elif status_of(base + "/sentrix-i18n.js") != "200":
             problems.append("/sentrix-i18n.js is not served")
 
-    print("[%s] inline=%d csp_hashes=%d body=%d chars problems=%d"
-          % (tag, len(inline), csp.count("sha256-"), len(body), len(problems)))
+    print("[%s] host=%s title=%r inline=%d csp_hashes=%d body=%d chars problems=%d"
+          % (tag, host, title, len(inline), csp.count("sha256-"), len(body), len(problems)))
     for n, h in hashes:
         print("   inline %6d chars  sha256-%s" % (n, h))
     return problems, {"inline": len(inline), "body": len(body)}
