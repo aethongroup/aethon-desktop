@@ -122,7 +122,7 @@ jobs:
             adb shell am force-stop app.sentrix || true
             sleep 2
             adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
-            sleep 7
+            sleep 9
             adb logcat -d -s SentrixInsets > ev/insets.txt 2>&1 || true
             cat ev/insets.txt
             adb shell wm density > ev/density.txt 2>&1 || true
