@@ -46,7 +46,9 @@ const check = (label, g, bad) => {
     line(c.id === 'c' && c.x < m.x && m.x < x.x, 'close is physically leftmost: x=' + c.x + ',' + m.x + ',' + x.x);
     const sizes = g.dots.map((d) => d.w + 'x' + d.h).join(' ');
     line(g.dots.every((d) => d.w >= 11 && d.w <= 13 && d.h >= 11 && d.h <= 13), 'every dot is 12x12, got ' + sizes);
-    line(g.group.x >= 6 && g.group.x <= 26, 'the group starts at the left edge, x=' + g.group.x + 'px');
+    // The group box starts at 0 because its 12px inset lives inside it as padding; the dot is what
+    // a person sees, so measure the first dot. The half-bar check below is the RTL guard.
+    line(c.x >= 8 && c.x <= 20, 'the first dot sits 12px from the physical left edge, x=' + c.x + 'px');
     line(g.group.x + g.group.w <= g.bar.w / 2, 'the group sits in the left half of the ' + g.bar.w + 'px bar');
     const gaps = [m.x - (c.x + c.w), x.x - (m.x + m.w)];
     line(gaps.every((v) => v >= 6 && v <= 10), 'gap between dots is 8px, got ' + gaps.join(' and '));
