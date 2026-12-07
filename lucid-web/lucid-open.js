@@ -115,7 +115,7 @@
       root.id = 'lucidopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'will-change:opacity;transform:translateZ(0);position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'will-change:opacity;transform:translateZ(0);position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Aurora glow: violet, with LUCID's cyan rim as a second, smaller bloom. Both start at zero
@@ -284,8 +284,6 @@
 
       current = { fade: fadeNow };
 
-      root.addEventListener('click', fadeNow);
-      root.addEventListener('touchstart', fadeNow, { passive: true });
 
       var frame = function (now) {
         if (done) return;

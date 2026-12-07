@@ -17,7 +17,7 @@
       var bg=o.bg||'#05060a',glowC=o.glow||'rgba(130,140,255,.55)';
       root=document.createElement('div');
       root.setAttribute('aria-hidden','true');
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+bg+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
+      root.style.cssText='position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:'+bg+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
@@ -33,7 +33,6 @@
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
       document.body.appendChild(root);
       var finish=function(){if(done)return;done=true;cancelAnimationFrame(raf);try{root.style.opacity='0';setTimeout(function(){root.remove();if(o.onDone)o.onDone()},470)}catch(e){}};
-      root.addEventListener('click',finish);
       var frame=function(now){
         if(done)return;if(!t0)t0=now;var t=(now-t0)/1000;
         var fade=1-sg(t,1.75,2.1);

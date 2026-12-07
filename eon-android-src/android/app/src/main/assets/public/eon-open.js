@@ -70,7 +70,7 @@
       root.id = 'eonopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;' +
         'animation:eonopen-out 2.5s linear forwards';
 
@@ -158,8 +158,6 @@
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
-      root.addEventListener('click', finish);
-      root.addEventListener('touchstart', finish, { passive: true });
 
       var frame = function (now) {
         if (done) return;

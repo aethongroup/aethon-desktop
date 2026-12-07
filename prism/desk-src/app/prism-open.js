@@ -97,7 +97,7 @@
       root.id = 'prismopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Two owners, two jobs, and neither depends on the other being punctual.
@@ -233,8 +233,6 @@
         setTimeout(function () { finish('app-ready-floor'); }, FLOOR - held);
       };
 
-      root.addEventListener('click', function () { finish('tap'); });
-      root.addEventListener('touchstart', function () { finish('tap'); }, { passive: true });
 
       var frame = function (now) {
         T.frames++;

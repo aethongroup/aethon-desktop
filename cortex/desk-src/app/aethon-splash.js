@@ -20,20 +20,18 @@
   function playAsset(url,bg,onDone){
     var root=document.createElement('div');
     root.setAttribute('aria-hidden','true');root.setAttribute('data-aethon-splash','1');
-    root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+(bg||'#000000')+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease;display:grid;place-items:center';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:'+(bg||'#000000')+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease;display:grid;place-items:center';
     var v=document.createElement('video');
     v.src=url;v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('muted','');
     v.style.cssText='width:100%;height:100%;object-fit:contain;-webkit-mask-image:radial-gradient(closest-side,#000 78%,transparent 100%);mask-image:radial-gradient(closest-side,#000 78%,transparent 100%)';
     root.appendChild(v);document.body.appendChild(root);
     var done=false;
     var finish=function(){if(done)return;done=true;try{root.style.opacity='0';setTimeout(function(){root.remove();onDone&&onDone()},400)}catch(e){}};
-    /* the app is already live behind it: nothing waits, a tap goes straight through */
-    setTimeout(function(){try{root.style.pointerEvents='none'}catch(e){}},500);
-    document.addEventListener('pointerdown',finish,true);
-    v.addEventListener('error',function(){document.removeEventListener('pointerdown',finish,true);finish()});
-    v.addEventListener('ended',function(){document.removeEventListener('pointerdown',finish,true);finish()});
+    /* the app is already live behind it and the layer takes no input: every touch goes to the app */
+    v.addEventListener('error',function(){finish()});
+    v.addEventListener('ended',function(){finish()});
     try{v.playbackRate=1.9;var pr=v.play();if(pr&&pr.catch)pr.catch(function(){finish()})}catch(e){finish()}
-    setTimeout(function(){document.removeEventListener('pointerdown',finish,true);finish()},2100);  /* never hold the app for a clip that runs long */
+    setTimeout(function(){finish()},2100);  /* never hold the app for a clip that runs long */
     return true;
   }
   function play(o){o=o||{};
@@ -45,7 +43,7 @@
       var bg=o.bg||'#05060a',glowC=o.glow||'rgba(130,140,255,.55)';
       root=document.createElement('div');
       root.setAttribute('aria-hidden','true');root.setAttribute('data-aethon-splash','1');
-      root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:'+bg+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
+      root.style.cssText='position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:'+bg+';overflow:hidden;touch-action:manipulation;transition:opacity .45s ease';
       var m=Math.min(innerWidth,innerHeight);
       var S=Math.round(m*.46);
       var glow=document.createElement('div');
@@ -66,7 +64,6 @@
       document.body.appendChild(root);
       var INLINE_MARK='data:image/webp;base64,UklGRtgDAABXRUJQVlA4WAoAAAAQAAAAXwAAXwAAQUxQSDQBAAABgFxt2/HoHfwF5M8KJWBpNMCOxmYNQQdGE3aytu18gz84J89yEBETQDtKzHehUm/ODnTeK4VuzRLaP6d/iw7YwQ+ib3puT2p3i4FsudX74M/LDGj5nN9J6VszqGufYgdjksFNGLcyFBjggnELRZxBjis28D4G2scLXTLYFwKaCq6KmohOnQy485RI20TW1BK9MOgvJI1hi0ntQ2xD+xMD/xRBFymhK/bQdefo5uzf/z8/ztHNuui6RXTFCLrIA7on6wDbwCqNYotK6AXbM5G2iaypJeJcyBynRKSu4Kqo6PslrgsSFAdQBcRCpExiSihps6mIqGCkbY1xPHEDbS/3rrGsPXLaVXRWRlI+E9EeVa4WipZLRfvl9O/x4eEN4+96jvYvsz0G0o3JoUwa6cCjTUY7AlZQOCB+AgAA0A4AnQEqYABgAD5tNJZHpCMiISnS6KCADYlAzgGlMaLRG9H98snvgG5w7oW7xn6AHSir+zABKpO9teUSRBKRyIyeEunZDgebOhuKow0Z/H6WdOfNwyG4cPv1IkTHAVXG9mQBXLveovCgtu0EdmvrLf1pKx3tVwGBFaFHbL3gAAD++df24XZIH+yejvqLCkxj+1bM5fF9U5WtZKS6mFNXGf/GPEDltE9iyUPbmboX8owiE+OSuZ9TD3KAsNaHot/+dY+8eLt9MLdXJFIF7GjK9ZZ4d2a+CaFb00S3wgCkg9VyOHD4gWX9qz8sZQUuFvJWGdae0y0wOgv90qqFJC+dXd+vPEbz9GYHUkCARothJWU7XzSz1tPgUqRULgoHbxG2dvyOOnkaUBy64bmkhpMHu6KMndCrtMAW4WbkntIKngdHhM9YYLu6PzLWQQRkdfWRCouqwPwyXDQklvznbldgqZ1BFx2dhuoHjveC5wdLLTN8N+jvAXv187dXDUUTH+pk168iVt919C7woOZRf9ibNl4F25v7343rOHyHvrP2k5uIpp/HY7uMAhEa88N1cwKW7ruvj21q576CwdP/mqp9Ocgz4WobCfdSNNSr97HtPhMJ0lE58pKuo2+yi5cxv5jpGZZiVpHDNS5LK6XqS3/e+AjPT5AQhnELebYYyg3UCKNRQNlqE6lhCc48NI3HBnnfQeucwDSEOYlDWHfHiusRVrB3JLwOHfNkiQj649V9Nd0KA4YpDfbsR8WENfVw0qeeK09G82BUT7bmmKTfutNQVY01ALKMMb9JWRoPhSAL7lg0KEL9ypaWt1PEOWCu4QL4mdSCJXLhi02zZ0cwAAA=';
       var finish=function(){if(done)return;done=true;cancelAnimationFrame(raf);try{root.style.opacity='0';setTimeout(function(){root.remove();if(o.onDone)o.onDone()},470)}catch(e){}};
-      root.addEventListener('click',finish);
       var frame=function(now){
         if(done)return;if(!t0)t0=now;var t=(now-t0)/1000*(o.speed||1);
         var fade=1-sg(t,1.75,2.1);
