@@ -277,7 +277,11 @@ def main():
         band, band_name = (ges[0], ges[1], ges[2], ges[3]), 'gesture area'
     if band and modebar:
         notes.append('mode bar bottom %.0f, %s starts at y %d' % (modebar[3], band_name, band[1]))
-        if modebar[3] > band[1] + 1:
+        # Two device pixels of tolerance: the page's viewport height is a CSS pixel value rounded from
+        # the window, so a content edge that sits exactly on the band boundary measures up to 1 device
+        # pixel inside it. 2 device px is 0.76 CSS px, below anything a person can see; anything larger
+        # is real.
+        if modebar[3] > band[1] + 2:
             problems.append('the mode bar runs into the %s (%.0f > %d)'
                             % (band_name, modebar[3], band[1]))
 
