@@ -3,7 +3,23 @@
 var SK='eon_v1',PK='eon_keys_v1',LK='eon_lang',TK='eon_theme';
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-var lang=localStorage.getItem(LK)||'en';
+/* No stored choice: the device's own language decides. Exact tag first (ar-EG finds ar-EG if we ship
+   it, ar-EG finds ar), then English only when nothing matches. A stored choice always wins, so anyone
+   who picked a language keeps it. Direction is read off this same variable below (RTLS), never a flag. */
+var lang=(function(){
+  var stored=null; try{stored=localStorage.getItem(LK)}catch(e){}
+  if(stored) return stored;
+  var tags=[]; try{tags=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];}catch(e){tags=['en'];}
+  var have={},i,k;
+  try{var L=window.EONLANGS||[];for(i=0;i<L.length;i++){have[String(L[i][0]).toLowerCase()]=L[i][0];}}catch(e){}
+  try{for(k in window.EONTR){if(Object.prototype.hasOwnProperty.call(window.EONTR,k))have[String(k).toLowerCase()]=k;}}catch(e){}
+  for(i=0;i<tags.length;i++){
+    var t=String(tags[i]||'').toLowerCase(); if(!t) continue;
+    if(have[t]) return have[t];
+    var b=t.split('-')[0]; if(have[b]) return have[b];
+  }
+  return 'en';
+})();
 var RTLS=['ar','he','fa','ur','ps','sd','ug','yi','dv'];
 var RTLX=/^(ar|he|fa|ur|ps|sd|ug|yi|dv|ku|ckb)$/;
 /* Neutral for bidi means ASCII punctuation and the Unicode dashes: an en dash between two
@@ -58,7 +74,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.82';
+var VER='0.83';
 var PRODUCT='1.12.7';   /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
@@ -770,9 +786,9 @@ window.addEventListener('online',function(){if(location.hash==='#/about')render(
 
 /* ---------- extra device permissions (web: camera, mic, location; app: the full Android/desktop list) ---------- */
 var PX={};
-var XD=[['camera',['Camera','الكاميرا'],['Used when a page asks for your camera.','تُستخدم عندما تطلب الصفحة الكاميرا.'],'web'],
- ['mic',['Microphone','الميكروفون'],['Used when a page asks for your microphone.','تُستخدم عندما تطلب الصفحة الميكروفون.'],'web'],
- ['geo',['Location','الموقع'],['Used when a page asks where you are.','تُستخدم عندما تطلب الصفحة موقعك.'],'web']];
+var XD=[['camera',['Camera','الكاميرا'],['Asked for only when you use it. Nothing opens it in the background.','تُطلب فقط عند استخدامها. لا شيء يفتحها في الخلفية.'],'web'],
+ ['mic',['Microphone','الميكروفون'],['Asked for only when you record. Nothing listens in the background.','تُطلب فقط عند التسجيل. لا شيء يستمع في الخلفية.'],'web'],
+ ['geo',['Location','الموقع'],['Reads your position only when you ask for it. Never in the background.','تقرأ موقعك فقط عندما تطلبه. أبداً في الخلفية.'],'web']];
 function isDesk(){return !!(window.aethonDesktop&&window.aethonDesktop.permStatus)}
 async function pxRead(){
   var m={};
@@ -805,9 +821,8 @@ function pxRows(){
   return XD.filter(function(d){return d[3]==='web'||(d[3]==='and'&&!!window.eonAndroid)}).map(function(d){
     var st=PX[d[0]]||'default';
     var chip='<span class="pill" style="color:var(--'+(st==='granted'?'ok':'mu')+')">'+(st==='granted'?L('ON','مفعّل'):st==='denied'?L('OFF (blocked)','مقفل (محظور)'):L('OFF','مقفل'))+'</span>';
-    var special=['allfiles','notifaccess','overlay','battery','usage','home'].indexOf(d[0])>=0;
     var b=st==='granted'?'<button class="btn g" data-px="open:'+d[0]+'">'+L('Settings','الإعدادات')+'</button>':
-      (special?'<button class="btn" data-px="open:'+d[0]+'">'+L('Open settings','فتح الإعدادات')+'</button>':
+      (
       st==='denied'?'<button class="btn g" data-px="open:'+d[0]+'">'+L('Open settings','فتح الإعدادات')+'</button><button class="btn g" data-px="ask:'+d[0]+'">'+L('Retry','إعادة المحاولة')+'</button>':
       '<button class="btn" data-px="ask:'+d[0]+'">'+L('Allow','سماح')+'</button>');
     return '<div class="tg"><div><b class="sm">'+L(d[1][0],d[1][1])+'</b><div class="mu sm">'+L(d[2][0],d[2][1])+'</div></div><div class="row" style="gap:8px;align-items:center">'+chip+b+'</div></div>'}).join('')
