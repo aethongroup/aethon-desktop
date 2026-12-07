@@ -209,8 +209,8 @@
       });
 
       function finish(why) {
-        clock('overlay-hide-' + why);
         if (done) return;
+        clock('overlay-hide-' + why);
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);
@@ -232,7 +232,12 @@
 
       /* The app calls this on its first painted frame. That is the deadline now - but not before the
          floor, so a fast launch does not flash the mark. */
+      var reported = false;
       readyHook = function () {
+        /* Two paths call this now - the app's own report and the attribute poll - so it must be idempotent.
+           The first call is the measurement; later ones would only relog it. */
+        if (reported) return;
+        reported = true;
         T.ready = (window.performance && performance.now()) || 0;
         clock('app-ready-seen');
         var held = T.ready - T.t0;
