@@ -38,6 +38,12 @@ LIGHT, NIGHT = (FILLS + ((244, 239, 232), (18, 22, 27)))[:2]
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
 SHORT_DP = float(os.environ.get('FRAME_SHORT_DP', '360'))
 FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
+# The window the app draws into is the screen minus the strip it keeps clear for
+# the gesture bar, so the middle of the window is not the middle of the screen.
+# ALMAHDY 1.0.11 (run 47839061286) put the mark at 540,1062 on a 1080x2220 screen:
+# (2220-96)/2 = 1062 exactly, with padBottom=96 in the app's own insets log. The
+# check called that "off centre" because it compared against the screen's middle.
+INSET_BOTTOM = float(os.environ.get('FRAME_INSET_BOTTOM', '0'))
 BOX_DP = round(SHORT_DP * FRACTION)
 
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
@@ -202,7 +208,7 @@ if not marks:
 for k, path, box, when in marks:
     bw, bh, bx, by, w, h = box
     cx, cy = bx + bw / 2.0, by + bh / 2.0
-    if abs(cx - w / 2.0) > 6 or abs(cy - h / 2.0) > 6:
+    if abs(cx - w / 2.0) > 6 or abs(cy - (h - INSET_BOTTOM) / 2.0) > 6:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.0f,%.0f on a %dx%d screen'
                    % (os.path.basename(path), cx, cy, w, h))
 

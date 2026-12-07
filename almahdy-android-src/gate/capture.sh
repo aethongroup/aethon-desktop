@@ -61,7 +61,7 @@ mkdir -p /tmp/frames
 #   comes from the app's own logcat markers, not from the frames.
 # loop (CAPTURE_MODE=loop): the on-device screencap loop, for a device where
 #   recording is unavailable.
-MODE=${CAPTURE_MODE:-video}
+MODE=${CAPTURE_MODE:-loop}
 N=0
 if [ "$MODE" = "video" ]; then
   VSIZE=${CAPTURE_SIZE:-540x960}
@@ -110,7 +110,12 @@ if [ "$MODE" != "video" ] || [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -l
     sleep 0.25
   done
   echo "capture: loop writing after ${i} waits of 250 ms; launching now"
-  adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
+  # -W waits for the activity to be drawn before this returns. The loop runs on
+  # the device, so waiting here costs the strip nothing, and it means the launch
+  # is reported as started rather than fired into the dark.
+  adb shell am start -W -n "$ACT" $AM_EXTRA >/tmp/amstart.txt 2>&1 || true
+  grep -E "Status|Activity|TotalTime|WaitTime" /tmp/amstart.txt | tr '\n' ' ' | sed 's/^/capture: am start said: /'
+  echo
   wait $CF 2>/dev/null || true
   adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
   if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi

@@ -109,7 +109,12 @@ save_strip() {
 }
 trap save_strip EXIT
 
-if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
+# The strip is judged against the window the app actually draws into. The app
+# logs its own insets, so the strip is read after the launch rather than before.
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2)
+echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
+if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
 sleep 8
