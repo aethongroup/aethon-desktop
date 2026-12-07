@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# EON Android gate: what the start looks like, and what the edges look like.
+#
+# Two rules, both proven from the running app rather than from the build log:
+#   1. One screen before the app. The launch theme draws the mark once and the
+#      system splash draws no icon of its own, so the sequence from the launcher
+#      is: dark window, the mark, the web opening screen. A second splash
+#      stacked on the first would show two marks, or a mark on top of a mark.
+#   2. Nothing drawn under the status bar, the notch or the gesture bar.
+#
+# The start is recorded, not sampled: screenrecord runs from before the launch,
+# and the frames come out of that video, so "the very first frame", "about one
+# second in" and "eleven seconds in" are exact offsets from the app's own first
+# frame. Portrait and landscape are recorded separately.
+set -u
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+PKG=com.aethon.eon
+ACT="$PKG/.MainActivity"
+APK=${APK:-$(ls "$ROOT"/EON-Android-*.apk 2>/dev/null | head -1)}
+EV=ev
+mkdir -p "$EV"
+echo "--- gate: $APK"
+
+fail() { echo "FAIL: $1"; adb logcat -d -s EON:I ActivityManager:E > /tmp/gate-log.txt 2>/dev/null || true; tail -40 /tmp/gate-log.txt 2>/dev/null || true; exit 1; }
+
+# The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
+adb shell wm size 1080x2220 >/dev/null 2>&1 || true
+adb shell wm density 480 >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+echo "screen: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') at $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
+
+# A phone with a notch. The emulator has none of its own, so it is asked for
+# the tallest one it can show; the same overlay is what the header has to clear.
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)
+W=${SIZE%x*}; H=${SIZE#*x}
+CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' | grep -i tall | head -1)
+[ -n "$CUT" ] || CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' | head -1)
+if [ -n "$CUT" ]; then
+  echo "cutout emulation overlay: $CUT"
+  adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation "$CUT" >/dev/null 2>&1 \
+    || adb shell cmd overlay enable "$CUT" >/dev/null 2>&1 || true
+  sleep 3
+  echo "cutout overlay now: $(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | head -4 | tr '\n' ' ')"
+else
+  echo "NOTE: no cutout overlay on this image; the start proof still holds, the notch proof does not"
+fi
+
+echo "--- fresh install"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install "$APK" || fail "the APK did not install"
+adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+
+record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
+  local rot=$1 dir=$2 tag=$3
+  adb shell settings put system user_rotation "$rot" >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
+  adb logcat -c >/dev/null 2>&1 || true
+  rm -rf "$dir" && mkdir -p "$dir"
+  adb shell rm -f /sdcard/eon-start.mp4 >/dev/null 2>&1 || true
+  adb shell screenrecord --time-limit 16 --bit-rate 12000000 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
+  local rec=$!
+  sleep 2
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  wait $rec 2>/dev/null || true
+  adb pull /sdcard/eon-start.mp4 "$EV/eon-start-$tag.mp4" >/dev/null 2>&1 || true
+  ffmpeg -loglevel error -y -i "$EV/eon-start-$tag.mp4" -vsync 0 "$dir/p%04d.png" 2>/dev/null || true
+  local n
+  n=$(ls "$dir"/p*.png 2>/dev/null | wc -l)
+  echo "$tag: recorded $n frames at $(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$EV/eon-start-$tag.mp4" 2>/dev/null || echo '?') fps"
+  python3 eon-android-src/gate/start.py "$dir" "$tag" "$EV" || fail "the start sequence could not be read"
+}
+
+echo "--- portrait start"
+record_start 0 "$EV/frames-port" port
+echo "--- landscape start"
+record_start 1 "$EV/frames-land" land
+adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+
+echo "--- the app's own edges, portrait and landscape"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 12
+adb exec-out screencap -p > "$EV/eon-4-portrait-full.png" 2>/dev/null || true
+convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+0" +repage "$EV/eon-5-portrait-top.png" || true
+convert "$EV/eon-4-portrait-full.png" -crop "${W}x$((H/4))+0+$((H-H/4))" +repage "$EV/eon-6-portrait-bottom.png" || true
+adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
+sleep 4
+adb exec-out screencap -p > "$EV/eon-7-landscape-full.png" 2>/dev/null || true
+adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+python3 eon-android-src/gate/edges.py "$EV" || fail "the edges could not be read"
+adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
+grep -E 'FATAL EXCEPTION|ANR in com.aethon.eon' "$EV/eon-logcat.txt" && fail "the app crashed or stopped responding" || true
+echo "PASS: the app started, ran for the whole session and did not crash"
+ls -l "$EV"/*.png | head -20
