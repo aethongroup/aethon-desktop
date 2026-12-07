@@ -294,5 +294,6 @@ window.LUCIDTR['ar-EG'] = {
   "This file type cannot be read in the browser. Send it as text or CSV.": "(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)",
   "Delete {name}?": "تحذف \"{name}\"؟",
   "That language is not translated yet - the interface stays English until it is": "اللغة دي لسه ما اترجمتش — الواجهة هتفضل إنجليزي لحد ما الترجمة توصل",
-  "Canvas {n}": "لوحة {n}"
+  "Canvas {n}": "لوحة {n}",
+  "The reply came back in the wrong script for that language. Ask again, or pick another language.": "الرد رجع بخط لغة تانية. جرّب تاني أو اختار لغة غيرها.",
 };

@@ -860,6 +860,53 @@ function availableChain(prompt) {
   return chain.map(p => ({ provider: p, model: (S.models[p] || (PROVIDERS[p] && PROVIDERS[p].models[0].id)) }));
 }
 
+/* ---------- reply script guard ----------
+   A model asked for a language it barely has will sometimes open in a different script: the Khmer
+   answer that began "ဆူစတီး!" is Burmese, and a person reading Khmer sees a broken reply. The chosen
+   language says which script to expect, so the first letters are checked against it, one retry goes
+   out with a firmer instruction, and if the retry still misses, the clean part of the reply is kept
+   instead of a mixed one. Nothing here changes the model; it refuses to ship its worst habit. */
+const SCRIPT = {
+  ar: /[\u0600-\u06FF\u0750-\u077F]/, fa: /[\u0600-\u06FF]/, ur: /[\u0600-\u06FF]/, ps: /[\u0600-\u06FF]/, sd: /[\u0600-\u06FF]/, ug: /[\u0600-\u06FF]/,
+  he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
+  am: /[\u1200-\u137F]/, ti: /[\u1200-\u137F]/,
+  bn: /[\u0980-\u09FF]/, my: /[\u1000-\u109F]/, km: /[\u1780-\u17FF]/, th: /[\u0E00-\u0E7F]/, lo: /[\u0E80-\u0EFF]/,
+  hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ne: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/,
+  gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/, si: /[\u0D80-\u0DFF]/, bo: /[\u0F00-\u0FFF]/,
+  ka: /[\u10A0-\u10FF]/, hy: /[\u0530-\u058F]/, ru: /[\u0400-\u04FF]/, uk: /[\u0400-\u04FF]/, bg: /[\u0400-\u04FF]/, sr: /[\u0400-\u04FF]/,
+  el: /[\u0370-\u03FF]/, zh: /[\u4E00-\u9FFF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/
+};
+const LATIN = /[A-Za-z\u00C0-\u024F]/;
+function scriptFor(lang) {
+  const k = String(lang || '').toLowerCase().split('-')[0];
+  return SCRIPT[k] || LATIN;
+}
+/* Only the opening letters are judged: a reply may legitimately quote another language later. */
+function opening(text) {
+  const body = String(text || '').replace(/[\s\d\p{P}\p{S}]/gu, '');
+  return body.slice(0, 24);
+}
+function scriptOk(text, lang) {
+  const head = opening(text);
+  if (!head) return true;
+  const re = scriptFor(lang);
+  let hit = 0;
+  for (const ch of head) if (re.test(ch)) hit++;
+  return hit / head.length >= 0.6;
+}
+/* Everything before the first character in the right script is another language's opening; the rest
+   is what the person can read. */
+function cleanScript(text, lang) {
+  const re = scriptFor(lang);
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) if (re.test(s[i])) return s.slice(i).replace(/^[\s\p{P}\p{S}]+/u, '').trim();
+  return '';
+}
+function firmInstruction(lang) {
+  const name = (window.LUCID_LANGS.find(l => l[0] === lang) || [])[1] || lang;
+  return { role: 'system', content: `The whole reply must be written in ${name} (${lang}) and in that language's own script from the first character. Do not open with a greeting in any other language or script. Do not mix scripts.` };
+}
+
 function buildMessages(chat, extra) {
   const hist = chat.messages.filter(m => m.role !== 'system' && m.content && !m.error).slice(-14);
   const msgs = [{ role: 'system', content: SYSTEM_PROMPT(S.lang) }];
@@ -1089,6 +1136,19 @@ async function sendMessage(text, attachments) {
     aiMsg.provider = used.provider;
     aiMsg.model = used.model;
   } else {
+    /* Script guard: the reply must open in the script of the language that was asked for. */
+    const wantLang = (S.reply && S.reply !== 'auto') ? S.reply : null;
+    if (wantLang && !scriptOk(acc, wantLang) && used) {
+      let retry = '';
+      try {
+        const ac2 = new AbortController(); currentAbort = ac2;
+        const msgs = buildMessages(c, firmInstruction(wantLang));
+        for await (const chunk of callProvider(used.provider, used.model, msgs, ac2.signal)) retry += chunk;
+      } catch (e) { retry = ''; }
+      currentAbort = null; generating = false; setSendState(false);
+      if (retry.trim() && scriptOk(retry, wantLang)) acc = retry;
+      else acc = cleanScript(retry, wantLang) || cleanScript(acc, wantLang) || t('The reply came back in the wrong script for that language. Ask again, or pick another language.');
+    }
     aiMsg.content = acc.trim();
     aiMsg.provider = used.provider;
     aiMsg.model = used.model;

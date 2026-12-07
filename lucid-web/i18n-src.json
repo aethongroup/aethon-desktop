@@ -292,6 +292,7 @@
     "This file type cannot be read in the browser. Send it as text or CSV.",
     "Delete {name}?",
     "That language is not translated yet - the interface stays English until it is",
-    "Canvas {n}"
+    "Canvas {n}",
+    "The reply came back in the wrong script for that language. Ask again, or pick another language."
   ]
 }
