@@ -1,0 +1,20 @@
+name: PRISM layout at narrow widths, in long languages
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/release/layout-widths.mjs'
+      - '.github/workflows/prism-layout-widths.yml'
+jobs:
+  widths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Chromium for the measurement
+        run: npm i --silent puppeteer
+      - name: Measure every long language at 320 and 360 px
+        run: node tools/release/layout-widths.mjs "https://prism-axd.pages.dev/?w=$GITHUB_RUN_ID"
