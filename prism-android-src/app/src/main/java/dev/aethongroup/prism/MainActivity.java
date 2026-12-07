@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#07090f"));
+        web.setBackgroundColor(Color.parseColor("#07040a"));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         // The web view fills the window; the version line floats over its
         // bottom-left corner, small and dim, so the desktop layout is untouched.
         FrameLayout rootView = new FrameLayout(this);
-        rootView.setBackgroundColor(Color.parseColor("#07090f"));
+        rootView.setBackgroundColor(Color.parseColor("#07040a"));
         rootView.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         TextView ver = new TextView(this);
@@ -110,12 +110,52 @@ public class MainActivity extends Activity {
         vlp.setMargins(8, 0, 0, 8);
         rootView.addView(ver, vlp);
         setContentView(rootView);
+        applySafeAreas(rootView, ver);
         web.loadUrl("file:///android_asset/index.html");
 
         handleReturn(getIntent());
         goFullScreen();
         Updater.checkQuietly(this, getIntent() != null
                 && getIntent().getBooleanExtra("prism_auto_update", false));
+    }
+
+    /* Nothing may be drawn under the status bar, the gesture bar or a camera cutout. A WebView does not
+       report env(safe-area-inset-*), so the real insets are measured here and handed to the page as CSS
+       variables; index.html reads max(env(...), var(--native-sa*)), which keeps a browser and this shell
+       on the same rule. The keyboard is included: when it is up, the bottom inset becomes its height, so
+       the mode bar and any input row sit above it instead of behind it. */
+    private void applySafeAreas(View root, final View versionLine) {
+        final FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) versionLine.getLayoutParams();
+        final int baseBottom = vlp.bottomMargin;
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top, bottom, left, right;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.graphics.Insets i = insets.getInsets(
+                            WindowInsets.Type.systemBars()
+                          | WindowInsets.Type.displayCutout()
+                          | WindowInsets.Type.ime());
+                    top = i.top; bottom = i.bottom; left = i.left; right = i.right;
+                } else {
+                    top = insets.getSystemWindowInsetTop();
+                    bottom = insets.getSystemWindowInsetBottom();
+                    left = insets.getSystemWindowInsetLeft();
+                    right = insets.getSystemWindowInsetRight();
+                }
+                String js = "(function(){var s=document.documentElement.style;"
+                        + "s.setProperty('--native-sat','" + top + "px');"
+                        + "s.setProperty('--native-sab','" + bottom + "px');"
+                        + "s.setProperty('--native-sal','" + left + "px');"
+                        + "s.setProperty('--native-sar','" + right + "px');"
+                        + "window.dispatchEvent(new Event('resize'));})()";
+                if (web != null) web.evaluateJavascript(js, null);
+                vlp.setMargins(vlp.leftMargin, vlp.topMargin, vlp.rightMargin, baseBottom + bottom);
+                versionLine.setLayoutParams(vlp);
+                return insets;
+            }
+        });
+        root.requestApplyInsets();
     }
 
     private void goFullScreen() {
