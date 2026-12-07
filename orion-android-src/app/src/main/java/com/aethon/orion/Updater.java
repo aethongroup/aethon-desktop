@@ -40,11 +40,16 @@ import java.security.MessageDigest;
 final class Updater {
 
     private static final String TAG = "ORION";
-    private static final String API =
-            "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
-    private static final String PREFIX = "orion-android-v";
-    private static final int PER_PAGE = 100;
-    private static final int PAGES = 8;
+    // The version list the whole family publishes to, served by our own
+    // download host: one entry per product and platform. The app asks this and
+    // nothing else. GitHub's API answered 404 to the app's own unauthenticated
+    // request (ORION 0.4.9 read "update check failed" on the phone), and a
+    // client that needs credentials to learn its own version is the wrong
+    // client for an app the person installs by hand.
+    private static final String VERSIONS =
+            "https://aethon-dl.aethongroup.workers.dev/dl/versions";
+    private static final String PRODUCT = "orion";
+    private static final String PLATFORM = "android";
 
     private static boolean askedThisRun = false;
     private static boolean autoUpdateWanted = false;
@@ -213,48 +218,15 @@ final class Updater {
         });
     }
 
-    private static Release newestRelease() throws Exception {
-        for (int page = 1; page <= PAGES; page++) {
-            JSONArray arr = releasesPage(page);
-            if (arr == null || arr.length() == 0) return null;
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
-                String tag = o.optString("tag_name", "");
-                if (!tag.startsWith(PREFIX)) continue;
-                JSONArray assets = o.optJSONArray("assets");
-                if (assets == null) continue;
-                for (int j = 0; j < assets.length(); j++) {
-                    JSONObject a = assets.getJSONObject(j);
-                    String name = a.optString("name", "");
-                    if (!name.toLowerCase().endsWith(".apk")) continue;
-                    Release rel = new Release();
-                    rel.version = tag.substring(PREFIX.length());
-                    rel.apkUrl = a.optString("browser_download_url", "");
-                    if (rel.apkUrl.isEmpty()) continue;
-                    for (int k = 0; k < assets.length(); k++) {
-                        JSONObject s2 = assets.getJSONObject(k);
-                        if (name.concat(".sha256").equals(s2.optString("name", ""))) {
-                            rel.shaUrl = s2.optString("browser_download_url", "");
-                        }
-                    }
-                    return rel;
-                }
-            }
-            if (arr.length() < PER_PAGE) return null;
-        }
-        return null;
-    }
-
     /**
-     * One page of the release list, newest first. The repo carries hundreds of
-     * releases for every product, so a single page stopped being enough to see
-     * this product at all; the walk stops at the first page that has it.
+     * The newest ORION Android build, as the download host reports it. One
+     * request, one product, no pagination: the host answers with the version,
+     * the tag it came from and the URL the APK is served at.
      */
-    private static JSONArray releasesPage(int page) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(
-                API + "?per_page=" + PER_PAGE + "&page=" + page).openConnection();
-        c.setRequestProperty("Accept", "application/vnd.github+json");
+    private static Release newestRelease() throws Exception {
+        Log.i(TAG, "release list: " + VERSIONS);
+        HttpURLConnection c = (HttpURLConnection) new URL(VERSIONS).openConnection();
+        c.setRequestProperty("Accept", "application/json");
         c.setRequestProperty("User-Agent", "ORION-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
@@ -266,7 +238,30 @@ final class Updater {
         } finally {
             c.disconnect();
         }
-        return new JSONArray(sb.toString());
+        JSONObject root = new JSONObject(sb.toString());
+        JSONObject products = root.optJSONObject("products");
+        if (products == null) throw new Exception("the version list carries no products");
+        JSONObject product = products.optJSONObject(PRODUCT);
+        if (product == null) throw new Exception("the version list carries no " + PRODUCT);
+        JSONObject entry = product.optJSONObject(PLATFORM);
+        if (entry == null) {
+            Log.i(TAG, "release list: no " + PRODUCT + " " + PLATFORM + " build is listed");
+            return null;
+        }
+        String version = entry.optString("version", "");
+        String url = entry.optString("url", "");
+        if (version.isEmpty() || url.isEmpty()) {
+            throw new Exception("the " + PRODUCT + " " + PLATFORM
+                    + " entry carries no version or no url");
+        }
+        Release rel = new Release();
+        rel.version = version;
+        rel.apkUrl = url;
+        // The host serves the release's own checksum beside the APK, so the
+        // digest is read from the same place as the bytes it describes.
+        rel.shaUrl = url + ".sha256";
+        Log.i(TAG, "release list: " + PRODUCT + " " + PLATFORM + " " + version + " at " + url);
+        return rel;
     }
 
     private static boolean isNewer(String candidate, String installed) {

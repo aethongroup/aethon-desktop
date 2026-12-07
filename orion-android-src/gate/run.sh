@@ -3,6 +3,10 @@
 # laid the shell out at the desktop width rather than the phone width.
 set -euo pipefail
 mkdir -p ev
+# Before any emulator time: prove the version check fails when it should.
+# ORION 0.4.9 published with a version line that said the update check failed
+# and this gate passed it, so the check is tested with that exact line planted.
+bash "$(dirname "$0")/version-check-test.sh"
 
 APK=$(ls ORION-Android-*.apk | head -1)
 echo "installing $APK"
@@ -100,22 +104,40 @@ PY
 done
 echo "version line node: ${VL:-not found}"
 [ -n "$VL" ] || { echo "FAIL: the version line is not on screen"; exit 1; }
-echo "PASS: a version line is on screen: ${VL#*|}"
+LINE="${VL#*|}"
+echo "PASS: a version line is on screen: $LINE"
+# A line that reports a failed update check is a failed gate, not a passed one:
+# ORION 0.4.9 shipped with "ORION 0.4.9 · update check failed" and this gate called
+# it green. Match the failure itself, not the presence of a line.
+case "$LINE" in
+  *"update check failed"*)
+    echo "FAIL: the version line reports a failed update check: $LINE"
+    exit 1
+    ;;
+esac
 adb logcat -c >/dev/null 2>&1 || true
 adb shell input tap ${VL%%|*}
 sleep 3
 adb shell screencap -p /sdcard/orion-check.png || true
 adb pull /sdcard/orion-check.png ev/orion-5-update-check.png || true
 sleep 6
-adb logcat -d -s ORION:I | grep -E "manual check|update " | tail -5 || true
-if adb logcat -d -s ORION:I | grep -q "manual check: up to date"; then
-  echo "PASS: tapping the version line checked for updates and reported this build is the newest"
-elif adb logcat -d -s ORION:I | grep -q "manual check: could not reach"; then
-  echo "NOTE: the manual check ran but could not reach the release list from this runner"
-else
-  echo "FAIL: tapping the version line did not run an update check"
-  exit 1
-fi
+adb logcat -d -s ORION:I > /tmp/orion-log.txt 2>/dev/null || true
+tail -12 /tmp/orion-log.txt || true
+# The check rewrites the line, and the rewritten line is what he sees on the
+# phone, so read it again rather than judging the line from before the tap.
+LINE2=""
+for i in $(seq 1 8); do
+  adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/v.xml > /tmp/v.xml 2>/dev/null || true
+  LINE2=$(python3 "$(dirname "$0")/version-line.py" /tmp/v.xml)
+  if [ -n "$LINE2" ]; then break; fi
+  sleep 2
+done
+echo "version line after the check: ${LINE2:-not found}"
+# One verdict from the line he sees and the log the app wrote: the failure
+# string fails it, a missing read of the download host fails it, and a check
+# that never completed fails it.
+bash "$(dirname "$0")/version-check.sh" "${LINE2:-$LINE}" /tmp/orion-log.txt
 
 # The launcher icon, as the phone draws it: the app's own info page shows the
 # icon large on a dark plate, which is the clearest read of what shipped.
