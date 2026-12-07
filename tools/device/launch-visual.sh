@@ -68,14 +68,14 @@ for off in 600 1400 1900 2400 3500 5200 6500 8000; do
   # 47742964134.
   adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" \
     | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
-  # The first capture is the cold launch - first start after install, the only one that pays for a fresh
-  # renderer - and at 600 ms its overlay-hide line has not been written yet. Read the buffer again a few
-  # seconds later, before the next launch clears it, so the cold number is measured rather than assumed.
-  if [ "$off" = "600" ]; then
-    sleep 3
-    adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" \
-      | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms (later)  /" || true
-  fi
+  # Every capture is taken at a fixed offset, and at the early ones the page has not written its
+  # overlay-hide line yet - that is the point of capturing early. Read the buffer again a few seconds
+  # later, before the next launch clears it, so every launch is measured rather than only the late ones.
+  # The 600 ms capture is the cold launch (first start after install, the only one that pays for a fresh
+  # renderer); the rest are warm.
+  sleep 3
+  adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" \
+    | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms (later)  /" || true
 done
 
 mark_rc=0
