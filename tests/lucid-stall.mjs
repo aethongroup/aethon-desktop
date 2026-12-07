@@ -21,6 +21,9 @@ import { join, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const ROOT = 'lucid-web';
+/* LUCID_BASE runs the same stall against a deployed site instead of the working copy: the bytes a
+   person's browser actually downloads are the ones under test. */
+const BASE = process.env.LUCID_BASE || `http://127.0.0.1:${PORT}`;
 const PORT = 8905;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
@@ -84,7 +87,7 @@ try {
     if (lang) await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('lucid.v1', JSON.stringify({ lang: ${JSON.stringify(lang)} })); } catch (e) {}` });
     await send('Page.navigate', { url: 'about:blank' });
     await new Promise(r => setTimeout(r, 100));
-    await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html` });
+    await send('Page.navigate', { url: BASE + '/index.html' });
     await new Promise(r => setTimeout(r, 2200));
     return inj.result.identifier;
   };
