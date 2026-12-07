@@ -285,6 +285,27 @@ def main():
             problems.append('the mode bar runs into the %s (%.0f > %d)'
                             % (band_name, modebar[3], band[1]))
 
+    # MEASURED LAUNCH: the opening screen times itself. window.__prismOpen carries the page's own
+    # clock - t0 at the first painted frame, t1 when the overlay left the document - so the duration
+    # is measured in the page rather than inferred from screencaps taken while the emulator is under
+    # the load of the burst itself. Reported, not enforced: a screencap burst starves the render loop
+    # and a loaded emulator is not a phone, so the number is printed and flagged when it is over the
+    # 1.15 s deadline, and the verdict stays about geometry.
+    try:
+        op = page(pid, 'JSON.stringify(window.__prismOpen||null)')
+    except SystemExit as e:
+        op = None
+        notes.append('the page would not answer for __prismOpen: %s' % (e,))
+    if op:
+        notes.append('launch: %.0f ms from the first painted frame to the overlay leaving the document'
+                     ' (%.0f -> %.0f), %d frames, ended by %s, hidden for %.0f ms'
+                     % (op.get('dur') or 0, op.get('t0') or 0, op.get('t1') or 0,
+                        op.get('frames') or 0, op.get('reason') or '?', op.get('hidden') or 0))
+        if (op.get('dur') or 0) > 1150:
+            notes.append('launch: OVER the 1.15 s deadline by %.0f ms' % ((op.get('dur') or 0) - 1150))
+    else:
+        notes.append('launch: the page did not report __prismOpen')
+
     for n in notes:
         print('NOTE ' + n)
     if problems:

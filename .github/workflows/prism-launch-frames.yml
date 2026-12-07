@@ -34,6 +34,28 @@ jobs:
           ls -l apk
           sha256sum apk/*.apk
 
+      # The launch resources have to be inside the built APK, not only in the source tree: a res/
+      # directory that Gradle never compiled looks the same in git. aapt2 reads the built table, so
+      # this is the APK's own answer, density by density.
+      - name: Prove splash_mark and splash_icon are in the APK at all five densities
+        run: |
+          set -e
+          mkdir -p ev
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          echo "aapt2: $AAPT"
+          "$AAPT" dump resources apk/*.apk > ev/resources.txt
+          for r in splash_mark splash_icon; do
+            awk -v want="drawable/$r" '$0 ~ want {f=1} f && /^resource/ && $0 !~ want {f=0} f' \
+              ev/resources.txt > "ev/res-$r.txt"
+            echo "== drawable/$r"
+            cat "ev/res-$r.txt"
+            for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              grep -q "res/drawable-$d/" "ev/res-$r.txt" \
+                || { echo "FAIL: drawable/$r has no $d file in the APK"; exit 1; }
+            done
+          done
+          echo "PASS: splash_mark and splash_icon are in the APK at mdpi hdpi xhdpi xxhdpi xxxhdpi"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
