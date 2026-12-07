@@ -38,6 +38,8 @@ EXPR = r"""JSON.stringify((function(){
   var mb=modeBar?modeBar.getBoundingClientRect():null;
   var tb=topbar?topbar.getBoundingClientRect():null;
   var r=function(b){return b?[Math.round(b.left),Math.round(b.top),Math.round(b.right),Math.round(b.bottom)]:null;};
+  var padB=modeBar?parseFloat(getComputedStyle(modeBar).paddingBottom)||0:0;
+  var padT=topbar?parseFloat(getComputedStyle(topbar).paddingTop)||0:0;
   return {
     nativeSat:pick('--native-sat'), nativeSab:pick('--native-sab'),
     sat:pick('--sat'), sab:pick('--sab'),
@@ -45,16 +47,19 @@ EXPR = r"""JSON.stringify((function(){
     innerWidth:innerWidth, innerHeight:innerHeight,
     screenWidth:screen.width, dpr:window.devicePixelRatio,
     firstRect:r(fr), topbarRect:r(tb), modeBarRect:r(mb),
+    modeBarPadBottom:padB, topbarPadTop:padT,
     docReady:document.readyState
   };
 })())"""
 
 FOCUS_EXPR = r"""JSON.stringify((function(){
-  var el=document.querySelector('#panel input[type=text],#panel input:not([type]),#panel textarea')
+  var el=document.querySelector('#panel input:not([type=range]):not([type=checkbox]),#panel textarea')
        || document.querySelector('input[type=text],textarea');
   if(!el) return {focused:false, reason:'no text field in the panel'};
   el.focus();
-  return {focused:document.activeElement===el, id:el.id||el.name||el.className};
+  var b=el.getBoundingClientRect();
+  return {focused:document.activeElement===el, id:el.id||el.name||el.className,
+          cx:Math.round(b.left+b.width/2), cy:Math.round(b.top+b.height/2), dpr:window.devicePixelRatio};
 })())"""
 
 
@@ -194,6 +199,24 @@ def main():
     real = app_frame(windows)
     if real:
         win = {'insets': win['insets'] if win else None, 'frame': real}
+    if case == 'keyboard' and focus and focus.get('focused') and win:
+        # Focusing from script does not raise the keyboard on the emulator; a real tap does. The page's
+        # coordinates are CSS pixels from its own origin, so they are offset by where the window starts.
+        dd = focus.get('dpr') or 1.0
+        adb('shell', 'input', 'tap',
+            str(int(win['frame'][0] + focus['cx'] * dd)), str(int(win['frame'][1] + focus['cy'] * dd)))
+        time.sleep(3)
+        dump = window_dump()
+        windows = adb('shell', 'dumpsys', 'window', 'windows').stdout
+        cut = parse_cutout(dump)
+        rot = rotation_now(dump)
+        win = parse_window(dump, rot) or win
+        real = app_frame(windows)
+        if real:
+            win = {'insets': win['insets'], 'frame': real}
+        nav = parse_band(dump, 'navigationBars')
+        ges = parse_band(dump, 'mandatorySystemGestures')
+        ime = parse_band(dump, 'ime')
     nav = parse_band(dump, 'navigationBars')
     ges = parse_band(dump, 'mandatorySystemGestures')
     ime = parse_band(dump, 'ime')
@@ -225,6 +248,11 @@ def main():
     topbar = to_device(p['topbarRect'])
     first = to_device(p['firstRect'])
     modebar = to_device(p['modeBarRect'])
+    # The mode bar's own background is meant to reach the edge of the screen; its padding is what keeps
+    # the labels off the gesture pill. So the thing that must clear the band is the bar's content.
+    if modebar:
+        modebar = (modebar[0], modebar[1], modebar[2],
+                   modebar[3] - p['modeBarPadBottom'] * dpr)
     problems = []
     notes = []
 
