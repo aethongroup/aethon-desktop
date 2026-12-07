@@ -149,12 +149,26 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
+          # The web app's version is not pinned here: it belongs to the tree. What
+          # is checked is that the bundle inside the APK is the tree's own, so a
+          # build that packaged a stale or wrong www fails rather than a build
+          # that moved with the app. (This line used to pin 0.78 and failed the
+          # 1.12.10 build for carrying 0.83, the tree's real version.)
+          TREEVER=$(grep -o "VER='[0-9.]*'" eon-android-src/www/eon.js | head -1)
+          test -n "$TREEVER" || { echo "FAIL: the tree's eon.js carries no VER"; exit 1; }
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
-          grep -q "VER='0.78'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.78"; exit 1; }
+          grep -qx "$TREEVER" /tmp/webver.txt || { echo "FAIL: the packaged web app ($(cat /tmp/webver.txt)) is not the tree's ($TREEVER)"; exit 1; }
+          echo "packaged web app: $TREEVER, the tree's own"
           # The tag moved with the overlay's bytes (v=8: pointer-events:none for the layer's whole
           # life and no tap-to-dismiss), so this reads the tag the tree actually ships rather than a
           # number that went stale when the overlay changed.
-          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=8' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
+          # Same rule as the web app's version: the opening-screen build number
+          # belongs to the tree. Pinned at v=8 it failed the 1.12.10 build, whose
+          # index loads v=9.
+          TREEOPEN=$(grep -o "eon-open\.js?v=[0-9]*" eon-android-src/www/index.html | head -1)
+          test -n "$TREEOPEN" || { echo "FAIL: the tree's index does not load the opening screen"; exit 1; }
+          unzip -p "$APK" assets/public/index.html | grep -q "$TREEOPEN" || { echo "FAIL: the packaged index does not load the opening screen ($TREEOPEN)"; exit 1; }
+          echo "opening screen: $TREEOPEN, the tree's own"
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
           # CSS animation, and a screen that stays up for five seconds is a
@@ -257,7 +271,7 @@ jobs:
             fi
           else
             gh release create eon-android-v$VERSION --repo ${{ github.repository }} \
-              --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app 0.78."
+              --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app $(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")."
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
             gh release upload "$TAG" EON-Android-$VERSION.apk EON-Android-$VERSION.sha256 \
