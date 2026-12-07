@@ -214,6 +214,7 @@
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);
+        clearInterval(readyPoll);
         T.t1 = (window.performance && performance.now()) || 0;
         T.dur = T.t1 - T.t0;
         T.reason = why || '';
@@ -309,6 +310,17 @@
         raf = requestAnimationFrame(frame);
         hard = setTimeout(function () { finish('backstop'); }, BACKSTOP);   /* a page that never paints */
       };
+      /* The second path to the hide, and the one a starved frame loop cannot take away. On a real
+         device the WebView produces no frames while the activity hands over, so the app's ready call
+         can arrive into a stopped loop; this poll reads the attribute the app sets in the same
+         statement it reports, so the mark still goes when the report is missed. It decides nothing
+         about pacing - the floor and the ceiling are the timer's and the app's, as before. */
+      var readyPoll = setInterval(function () {
+        try {
+          if (document.documentElement && document.documentElement.hasAttribute('data-prism-ready')) readyHook && readyHook();
+        } catch (e) {}
+      }, 100);
+
       var begun = false;
       if (document.visibilityState === 'visible') {
         begin();

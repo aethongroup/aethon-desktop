@@ -27,6 +27,8 @@ jobs:
         with:
           node-version: '20'
       - name: The mark is embedded at creation and matches the mark file
-        run: node tests/prism-open-mark.mjs
+        run: |
+          node tests/prism-open-mark.mjs
+          node tests/prism-hide-without-frames.mjs
       - name: The generator agrees with the tree
         run: python3 tools/prism-open-mark.py --check

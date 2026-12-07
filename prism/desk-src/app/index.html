@@ -465,7 +465,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 <body>
 <link rel="preload" as="image" href="prism-mark.png" fetchpriority="high">
 <script src="prism-mark-inline.js?v=1"></script>
-<script src="prism-open.js?v=82"></script>
+<script src="prism-open.js?v=83"></script>
 <script src="aethon-auth.js?v=6" defer></script>
 <script>/* One screen, then the app. The opening screen is always PRISM's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
@@ -482,9 +482,26 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
    after the activity was displayed, the screen was the fill with no mark and no editor chrome.
    PRISMOpen keeps its own 2.5 s ceiling for a page that never gets here. */
 (function(){
-  var fire=function(){ try{ console.log('PRISMCLOCK app-ready '+(performance.now()|0)); }catch(e){}
-    try{ if(window.PRISMOpen&&PRISMOpen.ready) PRISMOpen.ready(); }catch(e){} };
-  var go=function(){ requestAnimationFrame(function(){ requestAnimationFrame(fire); }); };
+  var fired=false;
+  var fire=function(){
+    if(fired) return; fired=true;
+    /* The attribute is the second path: the overlay polls it, so a report that is never heard still
+       hides the mark. Set before the call, so the poll cannot lose a race with a late listener. */
+    try{ document.documentElement.setAttribute('data-prism-ready','1'); }catch(e){}
+    try{ console.log('PRISMCLOCK app-ready '+(performance.now()|0)); }catch(e){}
+    try{ if(window.PRISMOpen&&PRISMOpen.ready) PRISMOpen.ready(); }catch(e){}
+  };
+  /* THE HIDE MUST NOT DEPEND ON A FRAME. rAF is starved during the activity hand-off on a real
+     device - LUCID measured the app's ready event arriving at 1760 ms into a loop that had already
+     stopped after three callbacks, while its interval ran 71 ticks over the same 8 seconds - so a
+     double-rAF alone can stall for the whole backstop and still pass every local test, because a
+     local browser always runs rAF. The timer is the path that survives; the double-rAF is kept only
+     as the earlier one, and it still gives the "app has painted at least once" ordering when frames
+     are flowing. 700 ms is past the overlay's 650 ms floor, so neither path can flash the mark. */
+  var go=function(){
+    setTimeout(fire, 700);
+    try{ requestAnimationFrame(function(){ requestAnimationFrame(fire); }); }catch(e){}
+  };
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', go, {once:true});
   else go();
 })();</script>
