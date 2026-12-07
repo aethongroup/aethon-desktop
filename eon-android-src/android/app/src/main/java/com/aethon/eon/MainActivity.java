@@ -153,7 +153,40 @@ public class MainActivity extends BridgeActivity {
             public void openSettings() { open("notif"); }
             @JavascriptInterface
             public void mark(final String name) { MainActivity.mark("js-" + name); }
+            /* The page's own answer, printed where the gate reads it. The resume check used to
+               grep for a line nothing in this tree emitted, so it could never pass and proved
+               nothing; this is the line it reads now. */
+            @JavascriptInterface
+            public void log(final String text) { Log.i("EONSTART", String.valueOf(text)); }
         }, "eonAndroid");
         mark("onCreate-done");
+    }
+
+    /* Coming back from the background is its own path, and the gate now exercises it: HOME, then
+       start again. The page answers for itself - what it thinks its visibility is, whether the
+       cover is still up, and whether the app has reported its first paint - and if the app is not
+       painted the cover goes back up rather than leaving a half-drawn screen. The cover is the
+       page's own node, so the page is what puts it back: EONOpen.recover() is the hook, and the
+       wrapper only asks for it. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        mark("onResume");
+        try {
+            getBridge().getWebView().evaluateJavascript(
+                "(function(){try{"
+                + "var vis=(document.visibilityState||'unknown');"
+                + "var cover=document.getElementById('eon-open')||document.querySelector('.eon-open');"
+                + "var up=!!(window.__eonAppUpAt);"
+                + "var showing=!!cover&&cover.style.display!=='none'&&!cover.classList.contains('gone');"
+                + "var line='after resume vis='+vis+' hidden='+(up?'false':'true')"
+                + "  +' cover='+(showing?'up':'gone')+' painted='+(up?'1':'0');"
+                + "if(window.eonAndroid&&eonAndroid.log)eonAndroid.log(line);"
+                + "if(!up&&window.EONOpen&&typeof EONOpen.recover==='function')EONOpen.recover();"
+                + "}catch(e){if(window.eonAndroid&&eonAndroid.log)eonAndroid.log('after resume vis=unknown hidden=true error='+e);}})()",
+                null);
+        } catch (Throwable t) {
+            mark("no-resume-probe");
+        }
     }
 }

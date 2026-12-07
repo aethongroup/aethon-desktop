@@ -121,6 +121,14 @@ adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
 grep -E 'FATAL EXCEPTION|ANR in com.aethon.eon' "$EV/eon-logcat.txt" && fail "the app crashed or stopped responding" || true
 # The page's own answer, not the wrapper's assumption: after the activity
 # resumes, the page must report itself visible.
+# A resume needs something to resume from. The sequence above is force-stop then start, which is a
+# cold start and never fires onResume, so this check could not pass whatever the app did. Exercise
+# a real cycle: send the app home, wait, and bring it back.
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 4
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
 grep -E 'after resume ' "$EV/eon-logcat.txt" | tail -3 || true
 grep -q "after resume .*vis=visible hidden=false" "$EV/eon-logcat.txt" \
   || fail "the page did not report itself visible after the activity resumed"
