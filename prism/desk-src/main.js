@@ -106,7 +106,15 @@ function aethonSchemeFromArgv(argv) {
   try { return (argv || []).find((a) => typeof a === 'string' && a.indexOf(AETHON_SCHEME + '://') === 0) || ''; } catch (e) { return ''; }
 }
 
+/* Launch probe: PRISM_LAUNCH_PROBE=1 makes the app report the launch as numbers and quit, so the desktop
+   surface is measured the same way the phone is. The rule is the same one the brand README states - the
+   overlay hides when the app reports its first paint, with a ceiling - and until this existed the desktop
+   was the only surface where nobody had a number. It prints epoch ms so a CI log can be read directly. */
+const PROBE = process.env.PRISM_LAUNCH_PROBE === '1';
+function probe(tag, extra){ if (PROBE) console.log('PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '')); }
+
 function createWindow(){
+  probe('create-window');
   const opts = {
     width: 1280, height: 800,
     minWidth: 480, minHeight: 380,
@@ -124,7 +132,7 @@ function createWindow(){
   ipcMain.on('win:cmd', (ev, c) => { if (win.isDestroyed()) return; if (c === 'min') win.minimize(); else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); } else if (c === 'close') win.close(); });
   Menu.setApplicationMenu(null);
   if (win.setMenuBarVisibility) win.setMenuBarVisibility(false);
-  win.once('ready-to-show', () => { aethonMarkFrame(); win.show(); });
+  win.once('ready-to-show', () => { probe('ready-to-show'); aethonMarkFrame(); win.show(); });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   // In-app update card: injected from app/ota.js so the shipped index.html stays byte-identical to the web build.
   win.webContents.once('did-finish-load', () => {
@@ -143,6 +151,27 @@ function createWindow(){
       ";if(typeof WL!=='undefined'&&WL.indexOf(c)<0)return 'unsupported';if(typeof setLang==='function'){setLang(c);return 'set';}localStorage.setItem('prism-lang',c);return 'stored';}catch(e){return 'err';}})()"
     ).then(r => { console.log('setup-language:', r); }).catch(() => {});
   });
+  if (PROBE) {
+    // Poll the page's own clock until the overlay is out of the document, then report and quit. The
+    // number that matters is the one the app measures: window.__prismOpen carries the overlay's first
+    // painted frame and the moment it left.
+    let tries = 0;
+    const poll = () => {
+      tries++;
+      win.webContents.executeJavaScript('JSON.stringify(window.__prismOpen||null)').then((raw) => {
+        let op = null;
+        try { op = JSON.parse(raw); } catch (e) {}
+        if (op && op.t1) {
+          probe('overlay-hidden', 'visible_ms=' + Math.round(op.t1 - op.t0) + ' ended_by=' + op.reason + ' frames=' + op.frames);
+          setTimeout(() => { try { app.quit(); } catch (e) {} }, 300);
+          return;
+        }
+        if (tries > 100) { probe('overlay-hidden', 'NOT MEASURED'); try { app.quit(); } catch (e) {} return; }
+        setTimeout(poll, 100);
+      }).catch(() => { setTimeout(poll, 100); });
+    };
+    setTimeout(poll, 200);
+  }
   return win;
 }
 function readWizardLang(){

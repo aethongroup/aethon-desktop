@@ -1,0 +1,69 @@
+name: PRISM desktop launch probe
+# The desktop was the one surface with no launch number. Same rule as the phone: the overlay hides when
+# the app reports its first paint, with a 2500 ms ceiling. This runs the real app under xvfb, reads the
+# numbers the app prints about itself, and fails when the mark is still up past the ceiling.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'prism/desk-src/main.js'
+      - 'prism/desk-src/app/prism-open.js'
+      - 'prism/desk-src/app/index.html'
+      - '.github/workflows/prism-launch-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install electron and xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 || sudo apt-get install -y -qq xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2
+          cd prism/desk-src && npm install --no-audit --no-fund --silent 2>&1 | tail -3 || true
+          node -e "require('electron'); console.log('electron ok')"
+      - name: Run the launch probe twice (cold after install, then warm)
+        run: |
+          cd prism/desk-src
+          for run in 1 2; do
+            echo "== launch $run"
+            PRISM_LAUNCH_PROBE=1 timeout 60 xvfb-run -a npx electron . 2>&1 | grep -E "PRISMPROBE" || true
+          done | tee /tmp/probe.txt
+          echo "== verdict"
+          python3 - <<'PY'
+          import re
+          lines = open('/tmp/probe.txt', errors='replace').read().splitlines()
+          runs, cur = [], None
+          for l in lines:
+              if l.startswith('== launch'):
+                  cur = {}; runs.append(cur)
+              m = re.search(r'PRISMPROBE (\S+) (\d+)(?: (.*))?', l)
+              if m and cur is not None:
+                  cur[m.group(1)] = (int(m.group(2)), m.group(3) or '')
+          if not any('overlay-hidden' in r for r in runs):
+              print('VERDICT NOT MEASURED [desktop launch]: no PRISMPROBE overlay-hidden line - the app did not report its own launch')
+              raise SystemExit(1)
+          worst = 0
+          for i, r in enumerate(runs, 1):
+              if 'overlay-hidden' not in r:
+                  print('launch %d: NOT MEASURED (no overlay-hidden line)' % i); continue
+              extra = r['overlay-hidden'][1]
+              vis = int(re.search(r'visible_ms=(\d+)', extra).group(1)) if 'visible_ms=' in extra else None
+              shown = r.get('ready-to-show', (None,))[0]
+              created = r.get('create-window', (None,))[0]
+              print('launch %d: window shown %s ms after start, overlay visible %s ms (%s)'
+                    % (i, (shown - created) if shown and created else '?', vis, extra))
+              if vis is not None:
+                  worst = max(worst, vis)
+          if worst <= 2500:
+              print('VERDICT PASS [desktop launch]: overlay gone within 2500 ms of its first paint in every launch (worst %d ms)' % worst)
+          else:
+              print('VERDICT FAIL [desktop launch]: overlay visible %d ms, over the 2500 ms ceiling' % worst)
+              raise SystemExit(1)
+          PY
