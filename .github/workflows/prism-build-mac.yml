@@ -139,8 +139,12 @@ jobs:
           // for the bar to appear, then read it.
           let settled = null;
           for (let i = 0; i < 60; i++) {
-            settled = await ev(`({ state: document.readyState, bar: !!document.getElementById('pTb'), nodes: document.querySelectorAll('*').length, bodyKids: document.body ? document.body.children.length : -1 })`);
-            if (settled && settled.state === 'complete' && settled.bar) break;
+            // The bar element appears before its buttons do, so waiting for the bar alone read a working
+            // build as broken: "traffic lights are "", not pbc,pbm,pbx" on the third cut of 1.0.63. The
+            // assertion is unchanged - the buttons must exist, in order, at the right size - the probe
+            // just waits for the thing it is about to assert instead of for its container.
+            settled = await ev(`({ state: document.readyState, bar: !!document.getElementById('pTb'), dots: document.querySelectorAll('#pTb button').length, nodes: document.querySelectorAll('*').length, bodyKids: document.body ? document.body.children.length : -1 })`);
+            if (settled && settled.state === 'complete' && settled.bar && settled.dots >= 3) break;
             await sleep(500);
           }
           console.log('settled:', JSON.stringify(settled));
