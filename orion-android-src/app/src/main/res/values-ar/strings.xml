@@ -1,21 +1,21 @@
 <resources>
     <string name="app_name">ORION</string>
     <string name="update_title">تحديث متاح</string>
-    <string name="update_message">في إصدار جديد من أوريون %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج، مش محتاج تنزّل حاجة بإيدك.</string>
+    <string name="update_message">يتوفر إصدار جديد من ORION %1$s. إصدارك الحالي %2$s. يثبّت ORION تحديثاته بنفسه، ويطلب أندرويد إذنك مرة واحدة للسماح بالتثبيت من هذا التطبيق.</string>
     <string name="update_now">حدّث الآن</string>
-    <string name="update_later">بعدين</string>
-    <string name="install_blocked">اسمح لأوريون إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
-    <string name="version_line">أوريون %1$s</string>
-    <string name="update_checking">بيدوّر على تحديث…</string>
-    <string name="update_unreachable">مقدرتش أوصل لسيرفر التحديثات. اتأكد من النت ودوس على رقم الإصدار تاني.</string>
-    <string name="update_current">معاك أحدث إصدار، %1$s.</string>
-    <string name="update_verified">التحديث اتفحص. بيتسطّب دلوقتي.</string>
-    <string name="update_bad_checksum">التحديث اللي نزل مطابقش بصمته، فاتمسح ومااتسطّبش.</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="install_blocked">اسمح لـ ORION بتثبيت التحديثات من الإعدادات، ثم اضغط «حدّث الآن» مرة أخرى.</string>
+    <string name="version_line">ORION %1$s</string>
+    <string name="update_checking">جارٍ التحقق من التحديث…</string>
+    <string name="update_unreachable">تعذّر الوصول إلى خادم التحديثات. تحقّق من الاتصال ثم اضغط رقم الإصدار مرة أخرى.</string>
+    <string name="update_current">لديك أحدث إصدار، %1$s.</string>
+    <string name="update_verified">تم التحقق من التحديث. جارٍ التثبيت.</string>
+    <string name="update_bad_checksum">التحديث الذي نُزّل لم يطابق بصمته، فتم حذفه ولم يُثبَّت.</string>
     <string name="install_title">السماح بالتحديث</string>
-    <string name="install_explain">أندرويد لازم ياخد إذنك الأول عشان أوريون يسطّب تحديثه بنفسه. دوس «افتح الإعدادات»، فعّل «السماح من هذا المصدر»، وارجع للبرنامج. التحديث هيتسطّب لوحده.</string>
-    <string name="install_open_settings">افتح الإعدادات</string>
+    <string name="install_explain">يحتاج أندرويد إلى إذنك قبل أن يثبّت ORION تحديثه بنفسه. اضغط «فتح الإعدادات»، فعّل «السماح من هذا المصدر»، ثم ارجع إلى التطبيق. سيُثبَّت التحديث تلقائيًا.</string>
+    <string name="install_open_settings">فتح الإعدادات</string>
     <string name="update_check_failed">فشل التحقق من التحديث</string>
     <string name="update_none_found">لم يتم العثور على تحديث</string>
     <string name="update_up_to_date">أنت على أحدث إصدار</string>
-    <string name="update_available_note">يتوفر تحديث جديد. لن يقوم ORION بإعادة التشغيل من تلقاء نفسه؛ ثبته عندما تكون مستعداً.</string>
+    <string name="update_available_note">يتوفر تحديث %1$s. لن يقوم ORION بإعادة التشغيل من تلقاء نفسه؛ ثبته عندما تكون مستعداً.</string>
 </resources>
