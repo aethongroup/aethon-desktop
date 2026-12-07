@@ -56,13 +56,28 @@
       /* Geometry: identical to the Android launch drawable. */
       var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var S1 = Math.round(S0 * 1.52);
-      var DUR = calm ? 1.05 : 1.95;   /* motion + fade */
+      var DUR = calm ? 1.05 : 1.15;   /* motion + fade; shorter under prefers-reduced-motion */
+      var FADE_AT = calm ? 0.60 : 0.70;   /* the compositor fade starts here */
 
       root = document.createElement('div');
+
+      try {
+
+        if (!document.getElementById('ae-splash-css')) {
+
+          var st = document.createElement('style'); st.id = 'ae-splash-css';
+
+          st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
+
+          (document.head || document.documentElement).appendChild(st);
+
+        }
+
+      } catch (e) {}
       root.id = 'lucidopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'will-change:opacity;transform:translateZ(0);animation:ae-splash-out .20s linear ' + FADE_AT + 's forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Aurora glow: violet, with LUCID's cyan rim as a second, smaller bloom. Both start at zero
@@ -126,7 +141,7 @@
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
-          }, 430);
+          }, 30);
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
@@ -137,7 +152,6 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, DUR - 0.40, DUR);
         var grow = eio(sg(t, 0.18, 1.10));
         var S = S0 + (S1 - S0) * grow;
         var half = S / 2;
@@ -174,8 +188,6 @@
           rings[k].style.opacity = (q > 0 && q < 1) ? (1 - q) * 0.7 : 0;
           rings[k].style.transform = 'scale(' + (0.99 + q * 1.32) + ')';
         }
-
-        root.style.opacity = fade;
         if (t >= DUR) { finish(); return; }
         raf = requestAnimationFrame(frame);
       };
