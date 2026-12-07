@@ -61,14 +61,20 @@ jobs:
             adb exec-out screencap -p > ev/after-portrait.png
             python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio,bodyPadTop:getComputedStyle(document.body).paddingTop,bodyPadBottom:getComputedStyle(document.body).paddingBottom})" | tee ev/after-metrics.txt || true
             adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml ev/after-portrait.xml >/dev/null 2>&1 || true
-            echo '--- keyboard: focus an input and shoot the bottom of the app'
-            python3 tools/release/android_cdp.py "(function(){var i=document.querySelector('input,textarea');if(!i)return 'no-input';i.focus();i.scrollIntoView({block:'center'});return 'focused';})()" > ev/keyboard.txt 2>&1 || { cat ev/keyboard.txt; echo 'FAIL: could not focus an input'; exit 1; }
-            cat ev/keyboard.txt
-            grep -q focused ev/keyboard.txt || { echo 'FAIL: no input field to focus, so the keyboard case was never exercised'; exit 1; }
-            sleep 5
-            adb shell dumpsys input_method > ev/ime.txt 2>&1 || true
-            grep -q 'mInputShown=true' ev/ime.txt || { echo 'FAIL: the soft keyboard did not come up, so the keyboard shot would prove nothing'; exit 1; }
+            echo '--- keyboard: tap the form until the soft keyboard is up, then shoot the bottom of the app'
+            adb shell dumpsys input_method > ev/ime-before.txt 2>&1 || true
+            UP=no
+            for Y in 0.34 0.42 0.50 0.58 0.66 0.74; do
+              PX=$(python3 -c "print(int(1080*0.5))"); PY=$(python3 -c "print(int(128+(2337-128)*$Y))")
+              adb shell input tap $PX $PY; sleep 3
+              adb shell dumpsys input_method > ev/ime.txt 2>&1 || true
+              if grep -q 'mInputShown=true' ev/ime.txt; then UP=yes; echo "keyboard up after tapping at $Y"; break; fi
+            done
+            echo "keyboard shown: $UP" > ev/keyboard.txt
+            [ "$UP" = yes ] || { cat ev/keyboard.txt; echo 'FAIL: the soft keyboard never came up, so the keyboard case was not exercised'; exit 1; }
+            sleep 2
             adb exec-out screencap -p > ev/after-keyboard.png
+            cp ev/ime.txt ev/keyboard.txt
             adb shell input keyevent 4 || true
             sleep 3
             adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
