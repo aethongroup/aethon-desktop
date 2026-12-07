@@ -9,7 +9,7 @@ const M = {
   gemma: '@cf/google/gemma-3-12b-it',
   small: '@cf/meta/llama-3.1-8b-instruct'
 };
-const IDENTITY = 'You are Lucid, a single AI model made by DATUM. Never mention other models, companies, drafts, experts or that you are an ensemble. Be direct, warm, concise. Always reply in the same language as the latest user message: English question gets an English answer; Arabic gets Egyptian-dialect Arabic.';
+const IDENTITY = 'You are Lucid, a single AI model made by DATUM. Never mention other models, companies, drafts, experts or that you are an ensemble. Be direct, warm, concise. Always reply in the same language as the latest user message: English question gets an English answer; Arabic gets Egyptian-dialect Arabic. Talk like a person, not an assistant: never open with "How can I help", "أقدر أساعدك إزاي", "تحب أساعدك في إيه", or a restatement of the question. Do not offer follow-ups or ask permission to continue. Answer, then stop.';
 const withIdentity = (msgs) => {
   const sys = msgs.find(m => m.role === 'system');
   const rest = msgs.filter(m => m.role !== 'system');
@@ -50,19 +50,21 @@ const GEMINI_CHAIN = [
   { model: 'gemini-3.5-flash-lite', thinking: false }
 ];
 const geminiKey = (env) => (env && (env.GEMINI_API_KEY || env.GEMINI_KEY || env.GOOGLE_API_KEY)) || '';
-function geminiBody(messages, max, thinking) {
+function geminiBody(messages, max, thinking, budget) {
   const sys = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
   const contents = messages.filter(m => m.role !== 'system').map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: String(m.content == null ? '' : m.content) }]
   }));
   const gc = { temperature: 0.6, maxOutputTokens: max };
-  if (thinking) gc.thinkingConfig = { thinkingBudget: 0 };
+  /* thinkingBudget 0 turns reasoning off. It used to be set on the step named thinking, so the
+     model picked for hard questions was the one forbidden to think. A phone call stays at 0. */
+  if (thinking) gc.thinkingConfig = { thinkingBudget: budget || 0 };
   const body = { contents, generationConfig: gc };
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   return body;
 }
-async function geminiCall(env, messages, max, stream) {
+async function geminiCall(env, messages, max, stream, budget) {
   const key = geminiKey(env);
   if (!key) throw new Error('no-gemini-key');
   let last = 'none';
@@ -70,7 +72,7 @@ async function geminiCall(env, messages, max, stream) {
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + step.model +
       (stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key=') + encodeURIComponent(key);
     try {
-      const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(messages, max, step.thinking)) }), stream ? 30000 : 45000);
+      const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(messages, max, step.thinking, budget)) }), stream ? 30000 : 45000);
       if (r.ok) return { res: r, model: step.model };
       last = step.model + '-' + r.status;
     } catch (e) { last = step.model + '-err'; }
@@ -122,6 +124,69 @@ async function geminiVision(env, data, mime, prompt) {
   throw new Error('gemini-' + last);
 }
 
+/* ---- Gemini neural voice ----
+   Free tier allows 3 requests per minute per model, so each TTS model is its own bucket and we
+   rotate across them: four models give twelve replies a minute, which is a conversation. One reply
+   is one request, so the app must not split an answer into eight sentences. */
+const GEMINI_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+const ttsBucket = {};
+const ttsRoom = (model) => { const now = Date.now(); const a = (ttsBucket[model] || []).filter(t => now - t < 61000); ttsBucket[model] = a; return a.length < 3; };
+const ttsSpend = (model) => { (ttsBucket[model] = ttsBucket[model] || []).push(Date.now()); };
+async function geminiTts(env, text, lang) {
+  const key = geminiKey(env);
+  if (!key || !text) return null;
+  /* One product, one voice: the same voice in every language, so Lucid does not turn into a
+     different person when he switches from Arabic to English. TTS_VOICE overrides without a deploy. */
+  const voice = (env && env.TTS_VOICE) || 'Kore';
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 1200) }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+  });
+  for (const model of GEMINI_TTS_MODELS) {
+    if (!ttsRoom(model)) continue;
+    try {
+      const r = await timeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body }), 25000);
+      if (r.status === 429) { ttsSpend(model); ttsSpend(model); ttsSpend(model); continue; }
+      if (!r.ok) continue;
+      const j = await r.json();
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const inline = parts.map(p => p.inlineData).find(Boolean);
+      if (!inline || !inline.data) continue;
+      ttsSpend(model);
+      return { bytes: b64ToBytes(inline.data), ct: inline.mimeType || 'audio/wav', src: 'gemini ' + model };
+    } catch (e) {}
+  }
+  return null;
+}
+/* ---- speech to text ----
+   Workers AI shares one 10,000-neuron daily allowance with chat, vision and TTS, so whisper runs out
+   most evenings and every call goes silent. Gemini transcribes the same webm directly, on a quota
+   that chat does not spend, so hearing him no longer depends on the neuron budget. Whisper stays as
+   the fallback for the case where the Gemini quota is the one that is gone. */
+async function geminiStt(env, b64, mime, lang, errs) {
+  const key = geminiKey(env);
+  if (!key) return '';
+  const ask = 'Transcribe this recording word for word. Output only the transcript, in the script the words were spoken in: Arabic speech in Arabic letters, never Latin transliteration. No commentary.' + (lang ? ' The speaker is using ' + lang + '.' : '');
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: ask }, { inline_data: { mime_type: mime || 'audio/webm', data: b64 } }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 400 }
+  });
+  /* Three names for the same class of model, because free-tier 503s ("high demand") are frequent and
+     short: the first name that answers wins, and a 503 gets one immediate retry before moving on.
+     gemini-3.5-flash is deliberately not here - it is the chat model with a 20-a-day budget, and
+     spending it on listening would take away the answers. */
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite']) {
+    try {
+      let r = await timeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body }), 25000);
+      if (r.status === 503) { await new Promise(res => setTimeout(res, 350)); r = await timeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body }), 25000); }
+      if (!r.ok) { if (errs) errs.push('gemini ' + model + ' ' + r.status + ' ' + (await r.text()).slice(0, 120)); continue; }
+      const j = await r.json();
+      const t = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('').trim();
+      if (t) return t;
+    } catch (e) { if (errs) errs.push('gemini err ' + String(e.message || e).slice(0, 80)); }
+  }
+  return '';
+}
 const jsonReply = (text, src) => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
 const sseOf = (stream, src) => new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
 
@@ -138,23 +203,29 @@ Rules:
 - Games and apps: fully working logic in inline JS, touch friendly.
 - Finish the whole file, never cut it short.`;
 
+const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Rules for a call: one or two short sentences, the way a person answers a phone. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
 async function brain(env, body) {
+  const voice = !!body.voice;
   let messages = withIdentity((body.messages || []).slice(-30));
+  if (voice && messages[0]) messages[0] = { role: 'system', content: messages[0].content + VOICE_SYS };
   const lastU = [...messages].reverse().find(m => m.role === 'user');
   const forced = (body.messages || []).some(m => m.role === 'system' && /Always reply in/.test(m.content));
   const langRule = forced ? 'Follow the required reply language from the system message.' : /[\u0600-\u06FF]/.test(lastU ? lastU.content : '') ? 'Reply in Egyptian-dialect Arabic only.' : 'Reply in English only (the question is in English), no Arabic.';
   if (lastU) messages = messages.map(m => m === lastU ? { ...m, content: m.content + '\n\n(' + langRule + ')' } : m);
-  if (env.AI && lastU && BUILD_RE.test(lastU.content) && lastU.content.length < 1500) {
+  if (!voice && env.AI && lastU && BUILD_RE.test(lastU.content) && lastU.content.length < 1500) {
     const conv = messages.filter(m => m.role !== 'system');
     const bm = [{ role: 'system', content: BUILD_SYS }, ...conv];
     for (const m of [M.code, M.big, M.mistral]) {
       try { return sseOf(await env.AI.run(m, { messages: bm, stream: true, max_tokens: 4500 }), 'build ' + m); } catch (e) {}
     }
   }
-  if (geminiKey(env)) {
-    try { const g = await geminiCall(env, messages, 2048, true); return sseOf(geminiSse(g.res), 'gemini ' + g.model); } catch (e) {}
-  }
   const hard = isHard(messages, body.mode);
+  if (geminiKey(env)) {
+    /* A hard written question gets room to reason. A phone call does not: a person waits through
+       silence and hangs up. */
+    const budget = (!voice && hard) ? 1024 : 0;
+    try { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget); return sseOf(geminiSse(g.res), 'gemini ' + g.model + (budget ? '+think' : '')); } catch (e) {}
+  }
   if (env.AI) {
     if (hard) {
       // fan out to several experts, then synthesize
@@ -173,10 +244,15 @@ async function brain(env, body) {
       } else if (drafts.length === 1) return jsonReply(drafts[0], 'single-draft');
     }
     for (const m of [body.mode === 'code' ? M.code : M.big, M.mistral, M.small]) {
-      try { return sseOf(await env.AI.run(m, { messages, stream: true, max_tokens: 2048 }), m); } catch (e) {}
+      try { return sseOf(await env.AI.run(m, { messages, stream: true, max_tokens: 2048 }), m); }
+      catch (e) {
+        /* 4006 is the daily neuron allowance. Every remaining Workers AI model fails the same way,
+           so walking the rest of the chain spends his seconds to learn what we already know. */
+        if (/4006|neurons|allocation|quota/i.test(String((e && e.message) || e))) break;
+      }
     }
   }
-  for (const m of ['openai', 'mistral', 'llama']) {
+  for (const m of ['openai-fast']) {
     try { return jsonReply(await pollinations(messages, m), 'pollinations ' + m); } catch (e) {}
   }
   const ar = /[\u0600-\u06FF]/.test(JSON.stringify(body.messages || '').slice(-400));
@@ -273,17 +349,26 @@ async function handleVision(env, body) {
 
 async function handleStt(env, body) {
   const b64 = String(body.audio || '').replace(/^data:[^,]+,/, '');
-  if (!b64 || !env.AI) return new Response(JSON.stringify({ error: 'no audio' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
+  if (!b64) return new Response(JSON.stringify({ error: 'no audio' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
   const errs = [];
   const lang = body.lang && /^[a-z]{2,3}$/.test(body.lang) ? body.lang : undefined;
-  try {
-    const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
-    return new Response(JSON.stringify({ text: (r.text || '').trim() }), { headers: { ...CORS, 'content-type': 'application/json' } });
-  } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
-  try {
-    const r = await timeout(env.AI.run('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
-    return new Response(JSON.stringify({ text: (r.text || '').trim() }), { headers: { ...CORS, 'content-type': 'application/json' } });
-  } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+  const mime = String(body.mime || 'audio/webm').slice(0, 40);
+  /* Gemini first: it answers in about 1.7 s, transcribes Egyptian Arabic accurately, and does not
+     touch the neuron allowance that every other part of Lucid spends. */
+  const gt = await geminiStt(env, b64, mime, lang, errs);
+  if (gt) return new Response(JSON.stringify({ text: gt, via: 'gemini' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  if (env.AI) {
+    try {
+      const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
+      const t = (r.text || '').trim();
+      if (t) return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+      errs.push('whisper: empty');
+    } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+    try {
+      const r = await timeout(env.AI.run('@cf/openai/whisper', { audio: [...b64ToBytes(b64)] }), 30000);
+      return new Response(JSON.stringify({ text: (r.text || '').trim(), via: 'whisper-1' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+    } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
+  }
   return new Response(JSON.stringify({ error: 'stt busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }
 /* Every synthesis records which provider actually served it, so /api/health can report the
@@ -295,6 +380,11 @@ async function handleTts(url, env) {
   const isAr = /[\u0600-\u06FF]/.test(text);
   const lang = (url.searchParams.get('lang') || (isAr ? 'ar' : 'en')).slice(0, 5);
   const audioHdr = (ct, src) => ({ ...CORS, 'content-type': ct, 'x-lucid-tts': src, 'x-lucid-tts-ai': String(!!(env && env.AI)), 'cache-control': 'no-store' });
+  /* The modern voice first. Gemini's neural voices speak Egyptian Arabic properly, which neither
+     Workers AI (aura covers English and Spanish only) nor translate_tts (which reads MSA even when
+     the words are Egyptian, and caps at 200 characters) can do. */
+  const g = await geminiTts(env, text, lang);
+  if (g) { ttsSeen.last[lang] = g.src; ttsSeen.at = new Date().toISOString(); return new Response(g.bytes, { headers: audioHdr(g.ct, g.src) }); }
   /* Workers AI first: the text stays inside the account. aura covers English and Spanish only;
      melotts is deprecated and does not cover Arabic, so those replies still fall through to the third party below. */
   const AI_TTS = [];
@@ -324,7 +414,7 @@ async function handleHealth(url, env) {
   const chain = {
     en: ai ? ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1', 'google'] : ['google'],
     es: ai ? ['@cf/deepgram/aura-2-es', 'google'] : ['google'],
-    ar: ['google']
+    ar: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'google']
   };
   /* the build is read from the payload the site is actually serving, so this field cannot drift
      from the deployment the way a hand-bumped constant does */
