@@ -62,7 +62,11 @@ for off in 600 1400 1900 2400 3500 5200 6500 8000; do
   # line when MainActivity writes it, and visual-times.txt already holds each capture window in the same
   # epoch. Without that, the clock and the strip cannot be compared at all - which is how a stale capture
   # and a late hide looked identical.
-  adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" | sed 's/^.*PRISMCLOCK/PRISMCLOCK/' \
+  # The epoch prefix is kept, not stripped: it is what puts these marks on the same timeline as the
+  # capture windows. Stripping it (the first cut did) leaves launch_clock.py with durations and no way
+  # to compare them to a frame, and the gate then reports NOT MEASURED - which is what happened on run
+  # 47742964134.
+  adb logcat -d -v epoch 2>/dev/null | grep -F "PRISMCLOCK" \
     | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
 done
 
