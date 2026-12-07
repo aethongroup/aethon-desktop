@@ -552,7 +552,7 @@ function mdBlocks(s) {
 const activeChat = () => S.chats.find(c => c.id === S.activeChat) || null;
 
 function newChat(folder = null) {
-  const c = { id: uid(), title: isAr() ? 'محادثة جديدة' : 'New chat', folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
+  const c = { id: uid(), title: t('New chat'), folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
   S.chats.unshift(c);
   S.activeChat = c.id;
   save(); renderAll(); focusInput();
@@ -766,7 +766,7 @@ function streamView(acc) {
   const closed = /```html[\s\S]*?\n```/i.test(rest);
   if (closed) return mdToHtml(acc) + '<span class="caret"></span>';
   const kb = Math.round(rest.length / 102.4) / 10;
-  return mdToHtml(pre) + `<div class="building"><span class="wait anim-${S.anim}"><i></i><i></i><i></i></span> <span>${isAr() ? 'بجهّز الموقع…' : 'Building your site…'} ${kb} KB</span></div>`;
+  return mdToHtml(pre) + `<div class="building"><span class="wait anim-${S.anim}"><i></i><i></i><i></i></span> <span>${t('Building your site…')} ${kb} KB</span></div>`;
 }
 function renderMessages() {
   const c = activeChat(); const box = $('#messages');
@@ -1025,7 +1025,7 @@ async function sendMessage(text, attachments) {
   generating = true; setSendState(true);
   const md = node.querySelector('.md');
   if (wantWeb && !imageIntent(text)) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (isAr() ? 'بدوّر على النت…' : 'Searching the web…');
+    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (t('Searching the web…'));
     const res = await webSearch(text.replace(/^\/(search|web)\s+/i, ''));
     if (res.length) { userMsg.webctx = webContext(res); aiMsg.sources = res; }
     else {
@@ -1037,12 +1037,12 @@ async function sendMessage(text, attachments) {
   }
   const ip = imageIntent(text);
   if (ip) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (isAr() ? 'برسم…' : 'Drawing…');
+    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (t('Drawing…'));
     try {
       const g = await generateImage(ip);
-      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = isAr() ? 'تفضّل. أخبرني بما تريد تغييره.' : 'Here you go. Tell me what to change.';
+      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = t('Here you go. Tell me what to change.');
     } catch (e) {
-      aiMsg.error = true; aiMsg.content = isAr() ? 'عذرًا، توليد الصور مشغول الآن. حاول بعد قليل.' : 'Sorry, image generation is busy right now. Try again in a moment.';
+      aiMsg.error = true; aiMsg.content = t('Sorry, image generation is busy right now. Try again in a moment.');
     }
     aiMsg.provider = 'lucid'; aiMsg.time = nowTime(); currentAbort = null; generating = false; setSendState(false);
     S.usage.msgs += 1; c.updatedAt = Date.now(); saveNow(); renderAll(); renderUsage(); scrollBottom(true);
@@ -1403,7 +1403,7 @@ let ttsEl = null, ttsRun = 0;
 function audioSelfTest(ctx) {
   /* short soft two-note chime so the user knows sound works; warns when the browser keeps audio blocked */
   try {
-    if (ctx.state !== 'running') { toast(isAr() ? 'الصوت متقفل. دوس على الشاشة وجرب تاني' : 'Sound is blocked. Tap the screen and try again'); window.__audioBlocked = true; return; }
+    if (ctx.state !== 'running') { toast(t('Sound is blocked. Tap the screen and try again')); window.__audioBlocked = true; return; }
     const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(ctx.destination);
     [[660, 0], [880, 0.14]].forEach(([f, t0]) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(ctx.currentTime + t0); o.stop(ctx.currentTime + t0 + 0.13); });
     g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
@@ -1490,7 +1490,7 @@ async function speak(text) {
   }
   if (run === ttsRun && voiceOn) {
     const ok = await speakNative(clean, lang);
-    if (!ok) toast(isAr() ? 'تعذّر نطق الرد، اقرأه في النص' : 'Could not speak the reply, read the text');
+    if (!ok) toast(t('Could not speak the reply, read the text'));
   }
 }
 function stopSpeaking() {
@@ -1557,7 +1557,7 @@ function wire() {
     for (const f of [...e.target.files]) pending.push(await readFile(f));
     e.target.value = ''; renderAttachments();
   };
-  { const wc = $('#webChip'); const wcLbl = wc.querySelector('span'); if (wcLbl) wcLbl.textContent = isAr() ? 'الويب' : 'Web'; const sync = () => wc.classList.toggle('on', !!S.web); sync(); wc.onclick = () => { S.web = !S.web; save(); sync(); toast(S.web ? 'Web search on' : 'Web search off'); }; }
+  { const wc = $('#webChip'); const wcLbl = wc.querySelector('span'); if (wcLbl) wcLbl.textContent = t('Web'); const sync = () => wc.classList.toggle('on', !!S.web); sync(); wc.onclick = () => { S.web = !S.web; save(); sync(); toast(S.web ? 'Web search on' : 'Web search off'); }; }
   $('#micBtn').onclick = () => { unlockAudio(); (voiceOn ? endVoice() : startVoice()); };
   $('#voiceEnd').onclick = endVoice;
   $('#voiceOrb').onclick = () => { if (callState === 'speak') { stopSpeaking(); } };
@@ -1588,7 +1588,7 @@ function wire() {
                    : 'That language is not translated yet - the interface stays English until it is');
     }
   };
-  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(isAr() ? 'تلقائي (نفس لغة رسالتك)' : 'Auto (same as your message)') + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(isAr() ? 'اتحفظ' : 'Saved'); }; }
+  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto (same as your message)')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
   $('#setFont').oninput = (e) => { S.font = +e.target.value; save(); applyTheme(); };
@@ -1662,8 +1662,8 @@ function buildTools() {
     $('#diffBtn').onclick = () => { try { $('#sideClose').click(); } catch (e) {} setTimeout(openDiff, 60); };
     $('#termBtn').onclick = () => { try { $('#sideClose').click(); } catch (e) {} setTimeout(openTerm, 60); };
   }
-  $('#canvasBtn').querySelector('span').textContent = TX('Code Canvas', 'نافذة الكود');
-  $('#diffBtn').querySelector('span').textContent = TX('File comparison', 'مقارنة ملفات');
+  $('#canvasBtn').querySelector('span').textContent = t('Code Canvas');
+  $('#diffBtn').querySelector('span').textContent = t('File comparison');
   const tb = $('#termBtn'); if (tb) tb.querySelector('span').textContent = TX('Terminal', 'تيرمينال');
 }
 
@@ -1764,8 +1764,8 @@ function cvRun() {
 }
 function openCanvas() {
   cvBuild(); cvLoad();
-  const h = $('#canvas .sheet-head h2'); if (h) h.textContent = TX('Code Canvas', 'نافذة الكود');
-  const run = $('#cvRun'); if (run) run.textContent = TX('Run', 'تشغيل');
+  const h = $('#canvas .sheet-head h2'); if (h) h.textContent = t('Code Canvas');
+  const run = $('#cvRun'); if (run) run.textContent = t('Run');
   document.querySelectorAll('#canvas [data-cvmode]').forEach(b => b.textContent = TX(b.dataset.cvmode === 'code' ? 'Code' : b.dataset.cvmode === 'split' ? 'Split' : 'Preview', b.dataset.cvmode === 'code' ? 'الكود' : b.dataset.cvmode === 'split' ? 'جنب لجنب' : 'معاينة'));
   $('#canvas').hidden = false;
   cvSync(); cvRun();
@@ -1813,12 +1813,12 @@ function dfRun() {
     html += '<div class="df-row ' + (k === '+' ? 'add' : k === '-' ? 'del' : 'same') + '"><span class="m">' + (k === ' ' ? '·' : k) + '</span><span>' + (esc(line) || ' ') + '</span></div>';
   }
   box.innerHTML = html;
-  $('#dfStat').textContent = TX('Added', 'متضاف') + ': ' + add + '  ·  ' + TX('Removed', 'متشال') + ': ' + del;
+  $('#dfStat').textContent = t('Added') + ': ' + add + '  ·  ' + t('Removed') + ': ' + del;
 }
 function openDiff() {
   dfBuild();
-  const h = $('#diff .sheet-head h2'); if (h) h.textContent = TX('File comparison', 'مقارنة ملفات');
-  const g = $('#dfGo'); if (g) g.textContent = TX('Compare', 'قارن');
+  const h = $('#diff .sheet-head h2'); if (h) h.textContent = t('File comparison');
+  const g = $('#dfGo'); if (g) g.textContent = t('Compare');
   $('#diff').hidden = false;
   dfRun();
 }
@@ -2003,7 +2003,7 @@ function tmClose() {
 function openTerm() {
   tmBuild();
   const h = $('#termTitle'); if (h) h.textContent = TX('Terminal', 'تيرمينال');
-  const st = $('#termStop'); if (st) st.textContent = TX('Stop', 'إيقاف');
+  const st = $('#termStop'); if (st) st.textContent = t('Stop');
   $('#term').hidden = false;
   document.body.classList.add('tm-open');
   if (!TM.blocks.length) {
@@ -2029,7 +2029,7 @@ function tmConfirm(msg) {
     const wrap = el('div', 'tm-b tm-ask');
     const p = el('div', 'tm-asktext'); p.textContent = msg;
     const row = el('div', 'tm-askrow');
-    const yes = el('button', 'tm-yes'); yes.type = 'button'; yes.textContent = TX('Run', 'شغّل');
+    const yes = el('button', 'tm-yes'); yes.type = 'button'; yes.textContent = t('Run');
     const no = el('button', 'tm-no'); no.type = 'button'; no.textContent = TX('Cancel', 'إلغاء');
     row.appendChild(yes); row.appendChild(no); wrap.appendChild(p); wrap.appendChild(row);
     log.appendChild(wrap); log.scrollTop = log.scrollHeight;
