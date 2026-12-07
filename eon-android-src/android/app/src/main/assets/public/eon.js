@@ -719,14 +719,7 @@ window.addEventListener('online',function(){if(location.hash==='#/about')render(
 var PX={};
 var XD=[['camera',['Camera','الكاميرا'],['Not used yet. Listed so you control it.','غير مستخدمة حالياً. معروضة للتحكم بها.'],'web'],
  ['mic',['Microphone','الميكروفون'],['Not used yet. Listed so you control it.','غير مستخدم حالياً. معروض للتحكم به.'],'web'],
- ['geo',['Location','الموقع'],['Not used yet. Listed so you control it.','غير مستخدم حالياً. معروض للتحكم به.'],'web'],
- ['contacts',['Contacts','جهات الاتصال'],['Not used yet. Android only.','غير مستخدمة حالياً. أندرويد فقط.'],'and'],
- ['media',['Photos, media and files','الصور والوسائط والملفات'],['Not used yet. Android only.','غير مستخدمة حالياً. أندرويد فقط.'],'and'],
- ['allfiles',['All files access','الوصول لكل الملفات'],['Not used yet. Android only.','غير مستخدم حالياً. أندرويد فقط.'],'and'],
- ['notifaccess',['Notification access','الوصول للإشعارات'],['Not used yet. Android only.','غير مستخدم حالياً. أندرويد فقط.'],'and'],
- ['overlay',['Display over other apps','العرض فوق التطبيقات'],['Not used yet. Android only.','غير مستخدم حالياً. أندرويد فقط.'],'and'],
- ['battery',['Battery optimization off','تجاهل توفير البطارية'],['Not used yet. Android only.','غير مستخدم حالياً. أندرويد فقط.'],'and'],
- ['usage',['Usage access','الوصول لاستخدام التطبيقات'],['Not used yet. Android only.','غير مستخدم حالياً. أندرويد فقط.'],'and'],
+ ['geo',['Location','الموقع'],['Not used yet. Listed so you control it.','غير مستخدم حالياً. معروض للتحكم به.'],'web'],,,,,,,,
  ['home',['Default home app','تطبيق الشاشة الرئيسية'],['Not used. Android only.','غير مستخدم. أندرويد فقط.'],'and']];
 function isDesk(){return !!(window.aethonDesktop&&window.aethonDesktop.permStatus)}
 async function pxRead(){
