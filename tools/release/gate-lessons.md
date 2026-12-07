@@ -1,0 +1,36 @@
+# Gate lessons
+
+Rules learned from a gate that passed or failed for the wrong reason. Each one is here because a run
+produced a confident number that meant something other than what it looked like.
+
+## A gate that clears the log and then reads it is measuring its own housekeeping
+
+ORION 0.4.8, 2026-12-07. The safe-area check grepped logcat for the app's `insets status=` line, but
+the update-check step earlier in the same script ran `adb logcat -c`. The launch line was already
+gone, so the run reported NOT MEASURED on a build that had measured 84 px two runs earlier. Worse, it
+was intermittent: a later navigation made the app take focus again and the line reappeared, so the
+same build measured and did not measure depending on timing.
+
+Fix, in `orion-android-src/gate/run.sh`: the block that needs the line force-stops and cold-starts the
+app itself, then reads what that launch logged. Any gate that greps logcat has to own the moment the
+line was written.
+
+## Read a single JS round trip until it answers
+
+Same gate, same day. `innerWidth` came back 0 on a cold emulator while the page was still loading, and
+the run failed a layout check on a shell that was laying out correctly. The probe now polls for up to
+45 seconds. One sample of an asynchronous value is not a measurement.
+
+## The opening screen has to be in the first HTML, and its mark has to be in the document
+
+A splash inserted by JavaScript after the app mounts is always too late, however fast it runs: there
+is a frame in which the interface is visible without it, which is exactly what people see as the app
+flashing and then an animation on top.
+
+A splash that paints immediately can still show a blank surface while its own logo downloads, when the
+mark is `<img src="/icon-512.png">`. Embed the mark as a data URI (256 px, about 5 KB) so it arrives
+with the document, and drop entrance animations on the mark: a scale-in from 0.92 reads as hesitation.
+
+The bar, measured on an app that passes: the mark is present on the second painted frame, with at most
+one frame of background before it. Prove it with a throttled cold load captured frame by frame; a
+screenshot taken after load proves nothing about this.
