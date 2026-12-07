@@ -34,6 +34,16 @@ restore_size() {
 }
 trap restore_size EXIT
 
+# The phone must be awake and past its keyguard before the launch, or the
+# strip is the lock screen and the app never starts: CORTEX on both API levels
+# photographed a "Swipe up to unlock" screen with the app behind it (runs
+# 47735615937 and 47735618080).
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+sleep 1
+adb shell svc power stayon true >/dev/null 2>&1 || true
+
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
 adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 || true
