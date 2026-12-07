@@ -432,8 +432,17 @@ jobs:
             const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
             const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
             return {ev:ev,close:()=>{try{ws.close()}catch(e){}}};};
-          const mouse=(x,y,click)=>cp.execFileSync('powershell',['-NoProfile','-NonInteractive','-Command',
-            'Add-Type -Name U -Namespace W -MemberDefinition \'[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,int e);[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);\';[W.U]::SetCursorPos('+x+','+y+');'+(click?'Start-Sleep -Milliseconds 60;[W.U]::mouse_event(2,0,0,0,0);[W.U]::mouse_event(4,0,0,0,0)':'')],{stdio:'inherit'});
+          // One PowerShell session for the whole test, warmed before the clock starts: every execFileSync
+          // paid a fresh ~2 s start and a fresh Add-Type compile, which put the click at 4324 ms in the 2.2.8
+          // run and made the measurement useless. Here the helper is started once, compiles once, and each
+          // action is a line on its stdin, so the numbers are the input's real arrival time.
+          const ps=cp.spawn('powershell',['-NoProfile','-NonInteractive','-Command','-'],{stdio:['pipe','pipe','inherit']});
+          let psOut='';ps.stdout.on('data',d=>{psOut+=d.toString();});
+          const psSend=s=>ps.stdin.write(s+'\n');
+          const psMs=k=>{const m=new RegExp(k+'=(\\d+)').exec(psOut);return m?Number(m[1]):null;};
+          const psWait=async ms=>{const end=Date.now()+ms;while(Date.now()<end&&psMs('ready')===null)await sleep(50);return psMs('ready')!==null;};
+          psSend('Add-Type -Name U -Namespace W -MemberDefinition \'[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,int e);[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);\';Write-Output ("ready=" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())');
+          process.on('exit',()=>{try{ps.stdin.end()}catch(e){}try{ps.kill()}catch(e){}});
           (async()=>{
             let app=null,bar=null;
             for(let i=0;i<250;i++){
@@ -451,19 +460,26 @@ jobs:
             console.log('chip='+JSON.stringify(chip)+' window='+JSON.stringify(before));
             if(!chip.ok){console.log('FIRSTCLICK FAIL the title bar has no maximize chip to aim at');process.exit(1);}
             const x=before.sx+chip.rx, y=before.sy+chip.ry;
-            let w=350-(Date.now()-t0); if(w>0) await sleep(w);
-            const movedAt=Date.now()-t0;
-            mouse(x,y,false);
-            w=700-(Date.now()-t0); if(w>0) await sleep(w);
-            const clickedAt=Date.now()-t0;
-            mouse(x,y,true);
+            if(!await psWait(15000)){console.log('FIRSTCLICK FAIL the input helper never became ready, so no input was sent');process.exit(1);}
+            // Anchor both actions to the moment the helper was ready, not to the script start: its own start
+            // and compile take about two seconds and must not sit inside the measured latency.
+            const readyAt=psMs('ready');
+            let w=(readyAt+50)-Date.now(); if(w>0) await sleep(w);
+            psSend('SetCursorPos('+x+','+y+');Write-Output ("move=" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())');
+            w=(readyAt+250)-Date.now(); if(w>0) await sleep(w);
+            psSend('[W.U]::mouse_event(2,0,0,0,0);[W.U]::mouse_event(4,0,0,0,0);Write-Output ("click=" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())');
             await sleep(1200);
             const after=JSON.parse(await A.ev('JSON.stringify({w:innerWidth,h:innerHeight})'));
             let rec=null; try{rec=JSON.parse(fs.readFileSync(process.env.SX_OPEN_RECORD,'utf8'));}catch(e){}
-            console.log('movedAt='+movedAt+'ms clickedAt='+clickedAt+'ms at '+x+','+y);
+            await sleep(600);
+            const movedAt=psMs('move')!==null?psMs('move')-t0:null;
+            const clickedAt=psMs('click')!==null?psMs('click')-t0:null;
+            console.log('movedAt='+movedAt+'ms clickedAt='+clickedAt+'ms at '+x+','+y+' (one helper session, no process start in the number)');
+            if(movedAt===null||clickedAt===null)console.log('FIRSTCLICK NOTE the input helper never reported when it moved and clicked');
             console.log('before='+JSON.stringify(before)+' after='+JSON.stringify(after));
             console.log('record='+JSON.stringify(rec));
             let bad=[];
+            if(movedAt===null||clickedAt===null) bad.push('the input helper never reported when it moved and clicked, so the first input was not measured');
             if(!rec) bad.push('no opening-screen record was written');
             else{
               if(!rec.by||rec.by.indexOf('input')!==0) bad.push('the opening screen was not taken away by the input, by='+rec.by+' (the paint or the floor took it, so the first input was never measured)');
