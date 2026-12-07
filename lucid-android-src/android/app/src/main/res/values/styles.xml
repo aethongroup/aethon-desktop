@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- the window behind the WebView is the same near-black as the splash and the app, so
+             nothing flashes white between the launch screen and the first frame of the page -->
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
     </style>
 
 
