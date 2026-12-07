@@ -33,43 +33,41 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO; do
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || echo "NOTE: could not pre-grant $p"
 done
 
-# Record video from before the launch and cut every frame out of it. A
-# screencap loop started next to `am start` missed the launch entirely (the
-# first captured frame was 12.6 s after the app's first frame, run
-# 47732938448), and a capture slower than the thing captured can never show it.
+# Two captures, because each has failed on this emulator for a different
+# reason. The screencap loop runs ON the device and is started BEFORE the
+# launch, so it is already going when the starting window appears; the earlier
+# version started it next to `am start` and its first frame landed 12.6 s after
+# the app's first frame. The video is the fallback, and on this emulator it
+# keeps only about 1.6 fps whatever size it is asked for (22 frames for 14 s,
+# run 47734153985), so a one-second launch can fall between its frames.
 adb logcat -c >/dev/null 2>&1 || true
-rm -rf /tmp/frames /tmp/launch.mp4
-adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
-adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 14 /sdcard/launch.mp4 >/dev/null 2>&1 &
-REC=$!
-sleep 2
-adb shell am start -n "$ACT" >/dev/null 2>&1 || true
-wait $REC 2>/dev/null || true
-adb pull /sdcard/launch.mp4 /tmp/launch.mp4 >/dev/null 2>&1 || true
+rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
-if [ -s /tmp/launch.mp4 ] && command -v ffmpeg >/dev/null; then
-  FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 /tmp/launch.mp4 2>/dev/null | head -1)
-  echo "recording: $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/launch.mp4 2>/dev/null) at ${FPS:-?} fps"
-  ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
-else
-  echo "NOTE: no recording; falling back to the on-device screencap loop"
-  adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
-  adb shell "am start -n $ACT >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" >/tmp/pre12-frames.txt 2>&1 || true
-  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
-  if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames/* /tmp/frames/ 2>/dev/null || true; fi
+adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
+adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
+adb shell "sh /sdcard/coldframes.sh 40" >/tmp/coldframes.txt 2>&1 &
+CF=$!
+sleep 1
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+wait $CF 2>/dev/null || true
+adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
+N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
+echo "screencap loop: $N frames"
+if [ "$N" -lt 6 ]; then
+  echo "NOTE: the on-device loop produced $N frames; recording video as a fallback"
+  adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
+  adb shell screenrecord --size 360x640 --bit-rate 2000000 --time-limit 14 /sdcard/launch.mp4 >/dev/null 2>&1 &
+  REC=$!
+  sleep 2
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  wait $REC 2>/dev/null || true
+  adb pull /sdcard/launch.mp4 /tmp/launch.mp4 >/dev/null 2>&1 || true
+  if [ -s /tmp/launch.mp4 ] && command -v ffmpeg >/dev/null; then
+    ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/v%04d.png 2>/dev/null || true
+    echo "video frames: $(ls /tmp/frames/v*.png 2>/dev/null | wc -l)"
+  fi
 fi
-N=$(ls /tmp/frames 2>/dev/null | wc -l)
-echo "frames: $N"
-# The emulator's screenrecord drops frames under load: a 14 s recording that
-# kept 24 frames samples at 1.7 fps and a one-second launch can fall between
-# two of them (LUCID, run 47733525177). Say so loudly rather than failing the
-# app for a thin capture.
-if [ "$N" -lt 60 ]; then
-  echo "NOTE: the recording kept only $N frames for 14 s - the launch can fall between frames"
-fi 
-adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
-grep -E "firstframe|pagepaint|launch surface|lifecycle" /tmp/opening-log.txt | tail -12 || true
-
 D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
