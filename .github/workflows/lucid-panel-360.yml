@@ -1,0 +1,64 @@
+name: LUCID panel at 360px
+# The Memory panel shipped twice tonight while looking right in the diff and wrong on a phone:
+# v775 never rendered and v777 duplicated every saved line. This runs the gate that looks at the
+# thing - a real browser at 360x800, both themes, two rows and six, Clear all driven through its
+# dialog - and it also runs the gate against a page that has no panel at all, because a check that
+# cannot go red is not evidence.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Page to check
+        required: false
+        default: https://lucid-aethon.pages.dev/
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'lucid-web/app.js'
+      - 'lucid-web/index.html'
+      - 'lucid-web/styles.css'
+      - 'lucid-web/i18n.js'
+      - 'lucid-web/i18n-src.json'
+      - 'tools/release/panel-360-gate.mjs'
+      - '.github/workflows/lucid-panel-360.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-panel-360-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The browser this gate looks with
+        run: |
+          set -e
+          command -v google-chrome || command -v chromium || command -v chromium-browser || {
+            echo 'FAIL: no browser on the runner, so this gate could only pretend to look'; exit 1; }
+      - name: The Memory panel renders, deletes and clears at 360x800
+        run: |
+          set -e
+          node tools/release/panel-360-gate.mjs --url "${{ inputs.url || 'https://lucid-aethon.pages.dev/' }}" --out panel360
+      - name: The same gate must go red on a page with no panel
+        run: |
+          set -e
+          if node tools/release/panel-360-gate.mjs --url https://example.com/ --out /tmp/panel360-bad; then
+            echo 'FAIL: the gate passed on a page with no LUCID panel, so it is not checking anything'; exit 1
+          fi
+          echo 'the gate went red on a page with no panel, as it must'
+      - name: Keep the frames it looked at
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-panel-360
+          path: panel360/*.png
+          if-no-files-found: warn
