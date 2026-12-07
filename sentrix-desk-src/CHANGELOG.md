@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.4 - 2026-12-07
+- The opening screen runs the same rhythm as every other AETHON program: the mark on #06070d, settled by half a second, gone in 1.15 seconds // شاشة البداية بقت بنفس إيقاع كل برامج AETHON: العلامة على #06070d، بتستقر في نص ثانية، وبتختفي في 1.15 ثانية
+
 ## 2.2.3 - 2026-12-07
 - Nothing is drawn under the phone status bar and nothing is clipped by the navigation or gesture bar: the console pads itself by the real safe-area insets // مفيش حاجة بتترسم تحت شريط الحالة ولا بيتقطع منها حاجة بسبب شريط التنقل أو الإيماءة: الكونسول بيحترم مساحات الأمان الحقيقية
 
