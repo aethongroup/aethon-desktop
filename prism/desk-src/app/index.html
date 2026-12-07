@@ -22,6 +22,15 @@ html{background:#07040a}
   #btnProjects{display:none}
   #topbar{gap:4px}
 }
+
+/* Toast: it carries the only word the app says about what just happened, so it sits clear of the tool area
+   instead of on top of it, and its text is white on its own dark fill rather than inheriting a dim colour.
+   Uppercase and letter-spacing are dropped here because they do nothing for Arabic and hurt its joins. */
+#toast{color:#fff;background:#120d14;border:1px solid var(--acc1);text-transform:none;letter-spacing:0;
+  font-size:13px;line-height:1.4;max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center;
+  padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+@media (max-width:560px){#toast{bottom:calc(112px + var(--sab))}}
+
 </style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">

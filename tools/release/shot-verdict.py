@@ -8,6 +8,7 @@ the only way to see that without trusting the CSS.
 """
 import glob
 import json
+import re
 import sys
 
 bad = []
@@ -64,6 +65,42 @@ for f in files:
             if ox > 1 and oy > 1:
                 bad.append('%s: %s overlaps %s by %dx%d' % (f, a['id'], b['id'], ox, oy))
     print('   items:', [(b['id'], b['x'], b['w']) for b in boxes])
+
+    # The toast is the only thing that tells a person what just happened. It has to be inside the window, clear
+    # of the tool area at phone width, and its text has to clear 4.5:1 against its own fill.
+    def rgb(v):
+        nums = [float(x) for x in re.findall(r'[\d.]+', v or '')][:4]
+        if len(nums) < 3:
+            return None
+        if len(nums) == 4 and nums[3] < 1:
+            a = nums[3]
+            nums = [nums[i] * a + (7, 4, 10)[i] * (1 - a) for i in range(3)]
+        return nums[:3]
+
+    def lum(c):
+        def ch(v):
+            v = v / 255.0
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+
+    to = g.get('toast')
+    if not to:
+        print('   toast: not on screen in this capture')
+    else:
+        print('   toast: %s box=%s text=%r' % (to.get('color'), (to['x'], to['y'], to['w'], to['h']), to.get('text')))
+        if to['x'] < 0 or to['x'] + to['w'] > (g.get('vw') or 0) + 1 or to['y'] + to['h'] > (g.get('vh') or 0) + 1:
+            bad.append('%s: the toast is cut by the window edge (%s+%s of %s)' % (f, to['x'], to['w'], g.get('vw')))
+        if (g.get('vw') or 0) <= 560 and ((g.get('vh') or 0) - (to['y'] + to['h'])) < 90:
+            bad.append('%s: the toast sits over the tool area, only %dpx from the bottom' % (f, (g.get('vh') or 0) - (to['y'] + to['h'])))
+        fg, bg = rgb(to.get('color')), rgb(to.get('bg'))
+        if not fg or not bg:
+            bad.append('%s: the toast has no measurable colour pair' % f)
+        else:
+            l1, l2 = sorted([lum(fg), lum(bg)], reverse=True)
+            ratio = (l1 + 0.05) / (l2 + 0.05)
+            print('   toast contrast: %.2f:1' % ratio)
+            if ratio < 4.5:
+                bad.append('%s: the toast text is %.2f:1 against its own fill, below 4.5:1' % (f, ratio))
 
 if bad:
     print('VERDICT FAIL [dots in RTL and at width]')
