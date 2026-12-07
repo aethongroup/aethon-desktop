@@ -122,9 +122,9 @@ public class MainActivity extends Activity {
         // The starting window is the theme's windowBackground, which is a
         // static layer-list (@drawable/launch_background): the system
         // builds it in its own process, where an app's <drawable class> cannot
-        // be inflated. The SplashMarkDrawable is used here instead, on the
-        // cover this activity holds over the WebView until the page draws, so
-        // the mark's box is 0.296 of the short side on any screen size.
+        // be inflated. The cover this activity holds over the WebView until the
+        // page draws is the same layer-list, so both Android surfaces carry the
+        // same 83 dp of ink and nothing pops at the hand-over.
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));
