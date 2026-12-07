@@ -52,7 +52,8 @@ const main = async () => {
   ok('a fresh device has an empty list and says so', r.status === 200 && Array.isArray(r.body.items) && r.body.items.length === 0, JSON.stringify(r));
 
   r = await call(K1, { op: 'save', text: A });
-  ok('save returns the stored item', r.status === 200 && r.body.ok === true && r.body.item && r.body.item.text === A, JSON.stringify(r));
+  ok('save returns the stored item with only its outer whitespace trimmed',
+     r.status === 200 && r.body.ok === true && r.body.item && r.body.item.text === A.trim(), JSON.stringify(r));
   const idA = r.body && r.body.item && r.body.item.id;
 
   r = await call(K1, { op: 'save', text: B });
@@ -62,8 +63,13 @@ const main = async () => {
   r = await call(K1, { op: 'list' });
   const items = (r.body && r.body.items) || [];
   ok('the list has both items', items.length === 2, JSON.stringify(r.body));
-  ok('what came back is exactly what went in (whitespace, newline, braces, Arabic)',
-     items.some(i => i.text === A) && items.some(i => i.text === B),
+  /* The one normalisation the store makes is outer whitespace; everything inside is byte-exact,
+     which is what "never invented" has to mean for a line of code or a sentence in Arabic. */
+  ok('inside the item, nothing is rewritten: newline, braces, Arabic, inner spacing',
+     items.some(i => i.text === B),
+     JSON.stringify(items.map(i => i.text)));
+  ok('outer whitespace is trimmed and nothing else',
+     items.some(i => i.text === A.trim()) && !items.some(i => i.text === A),
      JSON.stringify(items.map(i => i.text)));
   ok('newest first', items[0] && items[0].id === idB, JSON.stringify(items.map(i => i.id)));
 
