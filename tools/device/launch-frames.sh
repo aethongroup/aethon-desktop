@@ -90,4 +90,11 @@ python3 tools/device/insets.py keyboard "$(tr -d '[:space:]' < ev/pid.txt)" 2>&1
 adb exec-out screencap -p > ev/app-keyboard.png
 adb shell input keyevent 4 || true
 adb shell settings put system accelerometer_rotation 1 || true
+
+# How long the opening screen is actually on the screen, measured from single captures anchored to the
+# compositor's first presented frame for this app's layer - not from a burst, which starves the renderer
+# and lies in both directions.
+echo "== how long the opening screen stays up"
+bash tools/device/launch-visual.sh 2>&1 | tee ev/verdict-visual.txt || rc=1
+
 exit $rc
