@@ -20,3 +20,48 @@ How to prove a label works before spending a build on it: dispatch and check `ru
 count within a minute. A job that is going to queue forever has zero steps a minute in.
 
 Rule: pin platform jobs to a concrete image. Never `-latest`, for any OS.
+## A grep cannot find a URL that is assembled somewhere else
+
+Symptom: every load of the app requested a Google Fonts stylesheet that our own CSP blocked. No literal
+match for `googleapis`, `css2`, `family=` or any of the three family names existed anywhere in the deployed
+bytes. The request's initiator was `about:client`, which reads like an environment artefact.
+
+What it was, on 2026-12-07: a third-party script we load (`datumhq.pages.dev/auth-modal.v1.js`) builds the
+import as a CSS string inside its own code. Grepping our files could never find it, because the string is not
+in our files.
+
+How to tell an environment artefact from a product defect: load a site that is not ours in the same browser.
+Zero such requests there and one on ours means it is ours, whatever the initiator says. Then log every
+request in order and read what came just before it: the offending request followed our third-party script
+one line later.
+
+Rule: a console gate catches what a source scan cannot. Keep one, and treat "no literal match" as a fact about
+the scan, not about the product.
+
+## A service worker's precache can be filled from the HTTP cache
+
+Symptom: after a deploy the cache name advanced (`prism-static-v163` to `prism-static-v164`) while the document
+the browser served was still the previous deploy's bytes. Every check that reads the server passed.
+
+What it was: `cache.addAll()` and a plain `fetch()` inside a service worker can both be answered from the
+browser's HTTP cache. The new worker installed, opened its new cache, and filled it with the old page.
+
+Fix: `cache:'no-store'` on the precache fetches (fetch and `put` per entry, and fail the install on any non-ok
+response), on the navigation fetch, and on the code fetch.
+
+How to prove it: prime a real browser profile against the old build, swap the server underneath it, reload,
+and hash the document the browser actually serves, read from inside that profile. Not a separate HTTP client:
+that never touches the cache it is meant to be testing. Both directions matter - the same harness must fail on
+the old worker and pass on the fixed one, or it is measuring nothing.
+
+## A payload pins one version for every shell built from it
+
+Symptom: a mac build died in its first step with `manifest version 1.0.68 is not the version this run was
+asked to build (1.0.66)`.
+
+What it was: the payload was built with the desktop shell's version, and mac and desktop are the same shell
+tree. The workflow refuses the mismatch rather than shipping an app whose reported version is not the number
+on the release.
+
+Rule: one shell, one number, across every platform built from it. Do not give two trains separate numbers for
+code that is identical - that is a thing to explain to a user forever.
