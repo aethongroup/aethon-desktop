@@ -29,7 +29,9 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 function deviceLang() {
   const langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map(x => String(x).toLowerCase());
   const list = window.LUCID_LANGS || [];
-  const norm = (code) => (code === 'en-US' ? 'en' : code === 'ar-EG' ? 'ar' : code);
+  /* Every code the picker offers must come back as itself. 'ar-EG' was normalised to 'ar', which is
+     not a code in LUCID_LANGS and has no pack, so an Arabic phone fell through to English. */
+  const norm = (code) => (code === 'en-US' ? 'en' : code);
   for (const tag of langs) { const hit = list.find(l => String(l[0]).toLowerCase() === tag); if (hit) return norm(hit[0]); }
   for (const tag of langs) { const base = tag.split('-')[0]; const hit = list.find(l => String(l[0]).toLowerCase().split('-')[0] === base); if (hit) return norm(hit[0]); }
   return 'en';
@@ -311,6 +313,10 @@ const BIDI_LATIN = /[A-Za-z0-9][A-Za-z0-9 .,:;\/#?&=+@%_~'\u2019\-*{}]*[A-Za-z0-
 const BIDI_NUM = /[vV]?[0-9\u0660-\u0669]+(?: ?[.,:\/\u2013\u2014\u2212+\-\u00d7\u00f7x*\u066b\u066c] ?[0-9\u0660-\u0669]+)*(?:\s?[A-Za-z%\u2030]{1,4}(?![A-Za-z]))?/;
 const BIDI_RUN = new RegExp(BIDI_PROTO.source + '|(?:' + BIDI_NUM.source + ')|' + BIDI_LATIN.source, 'g');
 const RTL_UI = /^(ar|fa|he|ur|ug|sd|ps|yi)\b/i;
+/* Arabic is one language with several tags, and the picker offers ar-EG and ar-SA. A bare equality
+   test against 'ar' made every Arabic check false for a phone whose tag is ar-EG: the folders stayed
+   "Work" and "Study" and the direction stayed ltr while the pack loaded fine. */
+function isAr() { return /^ar/i.test(String(S.lang || '')); }
 function isRtlUi() { return RTL_UI.test(String(S.lang || 'ar').split('-')[0] + ''); }
 function isolateLtr(s) {
   if (!s || !isRtlUi()) return s;
@@ -346,7 +352,7 @@ function trText(s) {
      change, translates again, and the page allocates until the renderer dies. Idempotence here
      is what makes the observer safe. */
   s = String(s).replace(/[\u2066-\u2069]/g, '');
-  if (S.lang === 'ar') return HAS_AR.test(s) ? isolateLtr(s) : isolateWhole(s);
+  if (isAr()) return HAS_AR.test(s) ? isolateLtr(s) : isolateWhole(s);
   if (HAS_AR.test(s)) { for (const [k, v] of EN_ENTRIES) { if (s.includes(k)) s = s.split(k).join(v); } }
   const out = S.lang === 'en' ? s : packText(s);
   /* Isolation marks are for a right-to-left interface mixing in a Latin run. On a left-to-right
@@ -358,7 +364,7 @@ function trText(s) {
 window.trText = trText;
 const SKIP_SEL = '.md,.bubble,.voice-transcript,textarea,[data-notr],.chat-list .t,.folder-chip,.preview-bubble';
 function trNode(n) {
-  if (S.lang === 'ar') return;
+  if (isAr()) return;
   if (n.nodeType === 3) { if ((hasPack() || HAS_AR.test(n.nodeValue)) && !(n.parentElement && n.parentElement.closest(SKIP_SEL))) { const v = trText(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
   if (n.nodeType !== 1) return;
   if (n.closest && n.closest(SKIP_SEL)) return;
@@ -491,7 +497,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-const nowTime = () => (() => { const lc = S.lang === 'ar' ? 'ar-EG' : S.lang === 'en' ? 'en-GB' : S.lang; try { return new Date().toLocaleTimeString(lc, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } })();
+const nowTime = () => (() => { const lc = isAr() ? 'ar-EG' : S.lang === 'en' ? 'en-GB' : S.lang; try { return new Date().toLocaleTimeString(lc, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } })();
 const estTokens = (s) => Math.max(1, Math.round((s || '').length / 4));
 
 function toast(msg) {
@@ -556,7 +562,7 @@ function mdBlocks(s) {
 const activeChat = () => S.chats.find(c => c.id === S.activeChat) || null;
 
 function newChat(folder = null) {
-  const c = { id: uid(), title: S.lang === 'ar' ? 'محادثة جديدة' : 'New chat', folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
+  const c = { id: uid(), title: isAr() ? 'محادثة جديدة' : 'New chat', folder, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), messages: [], draft: '' };
   S.chats.unshift(c);
   S.activeChat = c.id;
   save(); renderAll(); focusInput();
@@ -599,7 +605,7 @@ function renderChats() {
   const folders = $('#folders'); folders.innerHTML = '';
   folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === null ? ' on' : ''), trText(t('all'))), { onclick: () => { filterFolder = null; renderChats(); } }));
   for (const f of S.folders) {
-    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(S.lang === 'ar' ? ({ Work: 'شغل', Study: 'دراسة' }[f.name] || f.name) : f.name)), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
+    folders.appendChild(Object.assign(el('button', 'folder-chip' + (filterFolder === f.id ? ' on' : ''), esc(isAr() ? ({ Work: 'شغل', Study: 'دراسة' }[f.name] || f.name) : f.name)), { onclick: () => { filterFolder = filterFolder === f.id ? null : f.id; renderChats(); } }));
   }
 
   let chats = S.chats.slice();
@@ -667,12 +673,12 @@ const SUGGESTIONS = [
 function renderSuggest() {
   const box = $('#suggest'); box.innerHTML = '';
   for (const s of SUGGESTIONS) {
-    const [a, b] = S.lang === 'ar' ? s.ar : s.en;
+    const [a, b] = isAr() ? s.ar : s.en;
     const n = el('button', 'sug', `<b>${esc(a)}</b><span>${esc(b)}</span>`);
     n.onclick = () => { $('#input').value = s.fill || a; $('#composer').classList.add('has-text'); autosize(); focusInput(); };
     box.appendChild(n);
   }
-  $('#welcomeH1').textContent = S.name ? (S.lang === 'ar' ? `أهلاً ${S.name}` : `Hi ${S.name}`) : t('welcomeH1');
+  $('#welcomeH1').textContent = S.name ? (isAr() ? `أهلاً ${S.name}` : `Hi ${S.name}`) : t('welcomeH1');
   $('#welcomeP').textContent = t('welcomeP');
   const st = $('#heroState'); st.innerHTML = '';
   st.appendChild(el('span', 'pill', 'Lucid'));
@@ -724,7 +730,7 @@ const ART_CACHE = {};
 function artifactNode(m) {
   const html = extractHtml(m.content); if (!html) return null;
   ART_CACHE[m.id] = html;
-  const ar = S.lang === 'ar';
+  const ar = isAr();
   const d = el('div', 'artifact');
   d.innerHTML = `<div class="art-head"><b>${ar ? 'المعاينة' : 'Live preview'}</b><span>${Math.round(html.length / 1024 * 10) / 10} KB</span></div>
    <iframe class="art-frame" sandbox="allow-scripts allow-forms allow-popups allow-modals" loading="lazy"></iframe>
@@ -739,7 +745,7 @@ function artifactNode(m) {
 }
 async function artAction(btn) {
   const id = btn.dataset.id, html = ART_CACHE[id]; if (!html) return;
-  const ar = S.lang === 'ar';
+  const ar = isAr();
   const kind = btn.dataset.art;
   if (kind === 'html') { saveBlob(new Blob([html], { type: 'text/html' }), 'lucid-site.html'); toast(ar ? 'اتحمّل' : 'Downloaded'); }
   else if (kind === 'zip') { saveBlob(makeZip([['index.html', html], ['README.txt', 'Made with Lucid by DATUM. Open index.html in a browser.\n']]), 'lucid-site.zip'); toast(ar ? 'اتحمّل' : 'Downloaded'); }
@@ -770,7 +776,7 @@ function streamView(acc) {
   const closed = /```html[\s\S]*?\n```/i.test(rest);
   if (closed) return mdToHtml(acc) + '<span class="caret"></span>';
   const kb = Math.round(rest.length / 102.4) / 10;
-  return mdToHtml(pre) + `<div class="building"><span class="wait anim-${S.anim}"><i></i><i></i><i></i></span> <span>${S.lang === 'ar' ? 'بجهّز الموقع…' : 'Building your site…'} ${kb} KB</span></div>`;
+  return mdToHtml(pre) + `<div class="building"><span class="wait anim-${S.anim}"><i></i><i></i><i></i></span> <span>${isAr() ? 'بجهّز الموقع…' : 'Building your site…'} ${kb} KB</span></div>`;
 }
 function renderMessages() {
   const c = activeChat(); const box = $('#messages');
@@ -1029,7 +1035,7 @@ async function sendMessage(text, attachments) {
   generating = true; setSendState(true);
   const md = node.querySelector('.md');
   if (wantWeb && !imageIntent(text)) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (S.lang === 'ar' ? 'بدوّر على النت…' : 'Searching the web…');
+    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (isAr() ? 'بدوّر على النت…' : 'Searching the web…');
     const res = await webSearch(text.replace(/^\/(search|web)\s+/i, ''));
     if (res.length) { userMsg.webctx = webContext(res); aiMsg.sources = res; }
     else {
@@ -1041,12 +1047,12 @@ async function sendMessage(text, attachments) {
   }
   const ip = imageIntent(text);
   if (ip) {
-    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (S.lang === 'ar' ? 'برسم…' : 'Drawing…');
+    md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (isAr() ? 'برسم…' : 'Drawing…');
     try {
       const g = await generateImage(ip);
-      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = S.lang === 'ar' ? 'اتفضل. لو عايز تعديل قولّي أغيّر إيه.' : 'Here you go. Tell me what to change.';
+      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = isAr() ? 'اتفضل. لو عايز تعديل قولّي أغيّر إيه.' : 'Here you go. Tell me what to change.';
     } catch (e) {
-      aiMsg.error = true; aiMsg.content = S.lang === 'ar' ? 'معلش، رسم الصور مشغول دلوقتي. جرّب تاني بعد شوية.' : 'Sorry, image generation is busy right now. Try again in a moment.';
+      aiMsg.error = true; aiMsg.content = isAr() ? 'معلش، رسم الصور مشغول دلوقتي. جرّب تاني بعد شوية.' : 'Sorry, image generation is busy right now. Try again in a moment.';
     }
     aiMsg.provider = 'lucid'; aiMsg.time = nowTime(); currentAbort = null; generating = false; setSendState(false);
     S.usage.msgs += 1; c.updatedAt = Date.now(); saveNow(); renderAll(); renderUsage(); scrollBottom(true);
@@ -1076,7 +1082,7 @@ async function sendMessage(text, attachments) {
 
   if (!acc.trim()) {
     aiMsg.error = true;
-    aiMsg.content = S.lang === 'ar'
+    aiMsg.content = isAr()
       ? `معلش، مقدرتش أرد دلوقتي. المزوّد المجاني مشغول أو الشبكة بتقطع. جرّب تبعت تاني بعد ثانيتين.\n\nلو المشكلة متكررة: ضيف مفتاح Gemini أو Groq المجاني من الإعدادات ← متقدم.\n\n(تفاصيل تقنية: ${err || 'غير معروف'})`
       : `Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: ${err || 'unknown'})`;
   } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {
@@ -1084,7 +1090,7 @@ async function sendMessage(text, attachments) {
        job back. Say that plainly and ask, instead of printing the word and letting the result chips
        look like the reply. */
     aiMsg.error = false;
-    aiMsg.content = S.lang === 'ar'
+    aiMsg.content = isAr()
       ? 'معلش، مش لاقي إجابة واضحة للسؤال ده. تحب أوضّحلك إيه بالظبط اللي محتاجه؟'
       : 'Sorry, I could not find a clear answer to that. What exactly do you need from it?';
     aiMsg.provider = used.provider;
@@ -1247,7 +1253,7 @@ function syncSettings() {
 
 const ANIMS_AR = [['ball', 'كورة بتلعب'], ['bounce', 'نقط بتنط'], ['pulse', 'نبض'], ['typing', 'كتابة'], ['orbit', 'مدار'], ['wave', 'موجة'], ['glow', 'توهج']];
 const ANIMS_EN = { ball: 'Playful orb', bounce: 'Bouncing dots', pulse: 'Pulse', typing: 'Typing', orbit: 'Orbit', wave: 'Wave', glow: 'Glow' };
-const ANIMS = { map(fn) { return ANIMS_AR.map(([k, l]) => fn([k, S.lang === 'ar' ? l : ANIMS_EN[k]])); }, forEach(fn) { ANIMS_AR.forEach(([k, l]) => fn([k, S.lang === 'ar' ? l : ANIMS_EN[k]])); } };
+const ANIMS = { map(fn) { return ANIMS_AR.map(([k, l]) => fn([k, isAr() ? l : ANIMS_EN[k]])); }, forEach(fn) { ANIMS_AR.forEach(([k, l]) => fn([k, isAr() ? l : ANIMS_EN[k]])); } };
 function animHtml(kind) {
   if (kind === 'orbit') return '<span class="wait anim-orbit"><i></i><i></i></span>';
   if (kind === 'typing') return '<span class="wait anim-typing"></span>';
@@ -1305,7 +1311,7 @@ function speechLang(text) {
   if (S.reply && S.reply !== 'auto') return S.reply;
   const d = detectLang(text);
   if (d) return langForScript(d);
-  return S.lang === 'ar' ? 'ar-EG' : 'en-US';
+  return isAr() ? 'ar-EG' : 'en-US';
 }
 function setCall(state, label) {
   callState = state;
@@ -1317,7 +1323,7 @@ async function startVoice() {
   try { callStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) { toast(t('micDenied')); setTimeout(() => { try { const sb = $('#settingsBtn'); if (sb) sb.click(); setTimeout(() => { const d = document.querySelector('[data-tab="device"]'); if (d) d.click(); }, 250); } catch (x) {} }, 900); return; }
   voiceOn = true; voiceMuted = false;
-  window.__callLang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (S.lang === 'ar' ? 'ar' : S.lang === 'en' ? 'en' : S.lang.slice(0, 2));
+  window.__callLang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (isAr() ? 'ar' : S.lang === 'en' ? 'en' : S.lang.slice(0, 2));
   { const lc = $('#vcLang'); if (lc) lc.textContent = window.__callLang.toUpperCase(); }
   $('#voice').hidden = false; $('#voiceTranscript').textContent = '';
   callCtx = window.__preCtx || new (window.AudioContext || window.webkitAudioContext)(); window.__preCtx = null;
@@ -1364,7 +1370,7 @@ function finishUtterance() {
     callChunks = [];
     try {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-      const lang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (detectLang(lastHeardText) || window.__callLang || (S.lang === 'ar' ? 'ar' : 'en'));
+      const lang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (detectLang(lastHeardText) || window.__callLang || (isAr() ? 'ar' : 'en'));
       const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: b64, lang }) });
       const j = r.ok ? await r.json() : {};
       const text = (j.text || '').trim();
@@ -1398,7 +1404,7 @@ let ttsEl = null, ttsRun = 0;
 function audioSelfTest(ctx) {
   /* short soft two-note chime so the user knows sound works; warns when the browser keeps audio blocked */
   try {
-    if (ctx.state !== 'running') { toast(S.lang === 'ar' ? 'الصوت متقفل. دوس على الشاشة وجرب تاني' : 'Sound is blocked. Tap the screen and try again'); window.__audioBlocked = true; return; }
+    if (ctx.state !== 'running') { toast(isAr() ? 'الصوت متقفل. دوس على الشاشة وجرب تاني' : 'Sound is blocked. Tap the screen and try again'); window.__audioBlocked = true; return; }
     const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(ctx.destination);
     [[660, 0], [880, 0.14]].forEach(([f, t0]) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(ctx.currentTime + t0); o.stop(ctx.currentTime + t0 + 0.13); });
     g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
@@ -1485,7 +1491,7 @@ async function speak(text) {
   }
   if (run === ttsRun && voiceOn) {
     const ok = await speakNative(clean, lang);
-    if (!ok) toast(S.lang === 'ar' ? 'مش قادر أنطق الرد، اقرأه من النص' : 'Could not speak the reply, read the text');
+    if (!ok) toast(isAr() ? 'مش قادر أنطق الرد، اقرأه من النص' : 'Could not speak the reply, read the text');
   }
 }
 function stopSpeaking() {
@@ -1545,7 +1551,7 @@ function wire() {
     for (const f of [...e.target.files]) pending.push(await readFile(f));
     e.target.value = ''; renderAttachments();
   };
-  { const wc = $('#webChip'); const wcLbl = wc.querySelector('span'); if (wcLbl) wcLbl.textContent = S.lang === 'ar' ? 'الويب' : 'Web'; const sync = () => wc.classList.toggle('on', !!S.web); sync(); wc.onclick = () => { S.web = !S.web; save(); sync(); toast(S.web ? 'Web search on' : 'Web search off'); }; }
+  { const wc = $('#webChip'); const wcLbl = wc.querySelector('span'); if (wcLbl) wcLbl.textContent = isAr() ? 'الويب' : 'Web'; const sync = () => wc.classList.toggle('on', !!S.web); sync(); wc.onclick = () => { S.web = !S.web; save(); sync(); toast(S.web ? 'Web search on' : 'Web search off'); }; }
   $('#micBtn').onclick = () => { unlockAudio(); (voiceOn ? endVoice() : startVoice()); };
   $('#voiceEnd').onclick = endVoice;
   $('#voiceOrb').onclick = () => { if (callState === 'speak') { stopSpeaking(); } };
@@ -1559,7 +1565,7 @@ function wire() {
   $('#settingsTabs').onclick = (e) => { if (e.target.dataset.tab) switchTab(e.target.dataset.tab); };
 
   $('#setLang').onchange = (e) => applyLang(e.target.value);
-  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(S.lang === 'ar' ? 'تلقائي (نفس لغة رسالتك)' : 'Auto (same as your message)') + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(S.lang === 'ar' ? 'اتحفظ' : 'Saved'); }; }
+  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(isAr() ? 'تلقائي (نفس لغة رسالتك)' : 'Auto (same as your message)') + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(isAr() ? 'اتحفظ' : 'Saved'); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
   $('#setFont').oninput = (e) => { S.font = +e.target.value; save(); applyTheme(); };
@@ -1612,7 +1618,7 @@ function wire() {
 }
 
 /* ================= v34: Code Canvas + file comparison ================= */
-const TX = (en, ar) => (S.lang === 'ar' ? ar : (packOf(S.lang)[en] || en));
+const TX = (en, ar) => (isAr() ? ar : (packOf(S.lang)[en] || en));
 const TICO = {
   code: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
   diff: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16M4 8h6M14 16h6"/></svg>',
@@ -1645,7 +1651,7 @@ let cvState = null, cvFile = 'html', cvMode = 'split', cvTimer = null;
 function cvBlank(n) {
   return {
     id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 99),
-    name: (S.lang === 'ar' ? 'لوحة ' : 'Canvas ') + (n || 1),
+    name: (isAr() ? 'لوحة ' : 'Canvas ') + (n || 1),
     updated: Date.now(),
     files: {
       html: '<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>My page</title>\n</head>\n<body>\n  <h1>Hello from Lucid</h1>\n  <p>Edit the code, then tap Run.</p>\n  <button id="b">Tap me</button>\n</body>\n</html>\n',
