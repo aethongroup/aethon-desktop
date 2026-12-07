@@ -7,6 +7,16 @@
 // single web tree is the only source of web bytes, the build id is read out of that tree instead of
 // being typed in, and the android tree is compared against it before anything is written.
 //
+//
+// Two things that cost an hour each to learn, written here so they are not learned again:
+//   - A tar is not reproducible. tar.gz carries mtimes, so two runs over the same tree produce
+//     different bytes and different sha256s. The manifest and the assets must therefore come from
+//     the SAME run: re-upload one without the other and the workflow's hash check fails, correctly.
+//   - The payload release tag is lucide-payload-vNNN, with the 'e' in "lucide" - the same spelling
+//     as the other lucide-* releases. The manifest's own payload_tag field must equal that tag
+//     exactly; a run built with --tag lucid-payload-v73p (no 'e') produces a manifest that names a
+//     release nobody can download from.
+//
 // It is one script for every product. What differs between products - the web files a complete
 // build must carry, how that build names itself, which desktop shell wraps it, how the android
 // tree is shaped, what the published files are called - lives in products.json beside this file.
