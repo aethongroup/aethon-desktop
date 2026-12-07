@@ -48,6 +48,7 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
     let fading = false, backstopFired = false, frozen = false, paintedAt = null;
     const kill = () => { try { if (splash) { win.contentView.removeChildView(splash); splash.webContents.close(); } } catch (e) {} splash = null; };
     let dismissedBy = null;
+    const startAtRef = { get v() { return startAt; } };
     const record = (hiddenAt, by) => {
       dismissedBy = by || (backstopFired ? 'backstop' : 'paint');
       const rec = { startAt: startAt, paintedAt: paintedAt, hiddenAt: hiddenAt, backstop: backstopFired, by: dismissedBy };
@@ -68,8 +69,15 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
       try { splash.webContents.executeJavaScript("(document.getElementById('s')||{classList:{add:function(){}}}).classList.add('out')").catch(() => {}); } catch (e) {}
       setTimeout(kill, 220);
     };
+    /* An input only ends the opening screen once the screen has actually painted. A time window is a
+       guess about how slow a machine can be, and the machine people use is the slow one. An input that
+       arrives before that is not a person reaching for a button: the pointer sitting over a window
+       that has just appeared produces a move event on its own, and that event was taking the opening
+       screen away 0.4 s in, before the app had painted anything. If the paint report never arrives the
+       bounded fallback takes over and says so in the log. */
     const inputDismiss = (kind) => {
       if (!splash || fading) return;
+      if (!paintedAt) { console.log('[open] input ignored: the opening screen has not painted yet (' + kind + ')'); return; }
       const now = Date.now();
       fading = true;
       record(now, 'input:' + kind);
@@ -78,7 +86,16 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
     };
     splash.webContents.on('page-title-updated', (e, t) => { if (t === 'splash-input') { try { e.preventDefault(); } catch (x) {} inputDismiss('pointer'); } });
     splash.webContents.on('before-input-event', (e, input) => { if (input && (input.type === 'keyDown' || input.type === 'rawKeyDown')) inputDismiss('key'); });
-    content.webContents.once('did-finish-load', () => { paintedAt = Date.now(); fadeSplash(true); });
+    /* The page reports its own opening layer once that layer has painted. That report, not document
+       load, is the handover: document load fires before anything is on screen, so hiding the native
+       layer on it can uncover an interface the page has not drawn its own opening over yet. */
+    content.webContents.on('page-title-updated', (e, t) => {
+      if (t !== 'sx-splash-painted') return;
+      try { e.preventDefault(); } catch (x) {}
+      if (!paintedAt) paintedAt = Date.now();
+      fadeSplash(true);
+    });
+    content.webContents.once('did-finish-load', () => { if (!paintedAt) paintedAt = Date.now(); fadeSplash(true); });
     setTimeout(() => { backstopFired = true; fadeSplash(false); }, 8000);
   } catch (e) { splash = null; }
 
@@ -96,7 +113,14 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
   const ext = (url) => /^(https?:|mailto:)/.test(url) && !(externalOk && externalOk(url));
   content.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?:|mailto:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   content.webContents.on('will-navigate', (e, url) => { if (ext(url)) { e.preventDefault(); shell.openExternal(url); } });
-  if (!splash) { content.webContents.once('did-finish-load', () => win.show()); setTimeout(() => win.show(), 1500); } else setTimeout(() => win.show(), 2500);
+  /* The window stays hidden until there is something to show. Both paths are bounded and both say so
+     in the log: a silent fallback is how the next flash hides. */
+  if (!splash) {
+    content.webContents.once('did-finish-load', () => win.show());
+    setTimeout(() => { if (!win.isVisible()) { console.log('[open] show-fallback: no opening layer and the page did not load in 1500 ms, showing the window anyway'); try { win.show(); } catch (e) {} } }, 1500);
+  } else {
+    setTimeout(() => { if (!win.isVisible()) { console.log('[open] show-fallback: the opening layer never finished loading, showing the window anyway'); try { win.show(); } catch (e) {} } }, 2500);
+  }
   return { win, bar, content };
 }
 module.exports = { createShell, BAR };
