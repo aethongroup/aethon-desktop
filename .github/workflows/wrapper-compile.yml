@@ -1,0 +1,49 @@
+name: Wrapper compile check
+# Every wrapper on main, compiled on the push that lands it. No signing, no
+# packaging, no gate: the question is only "does this branch compile".
+#
+# It exists because commit 386bf01 left an `else` without its `if` in the FORGE
+# wrapper at 14:08 and the tree did not compile again until 16:47, when someone
+# happened to need an APK. A broken main is the branch's problem, not the next
+# person's.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'almahdy-android-src/**'
+      - 'cortex-android-src/**'
+      - 'orion-android-src/**'
+      - 'prism-android-src/**'
+      - 'eon-android-src/**'
+      - 'lucid-android-src/**'
+      - 'forge-android-src/**'
+      - 'android/sentrix/**'
+      - 'tools/ci/wrapper-compile.sh'
+      - '.github/workflows/wrapper-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        wrapper: [almahdy, cortex, orion, prism, eon, lucid, forge, sentrix]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: Compile ${{ matrix.wrapper }}
+        run: bash tools/ci/wrapper-compile.sh ${{ matrix.wrapper }}

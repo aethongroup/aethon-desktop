@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Compile every Android wrapper on main, without signing or packaging anything.
+#
+# The reason this exists: commit 386bf01 deleted an `if` and left its `else`
+# standing at 14:08 today, and the FORGE wrapper did not compile again until
+# 16:47, when someone happened to need an APK. A branch that cannot compile is
+# caught here on the push, not by the next person who needs a build.
+#
+# usage: bash tools/ci/wrapper-compile.sh [wrapper-name]
+# With no argument every wrapper is compiled; the exit status is non-zero if any
+# of them failed.
+set -u
+SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+AJ=$SDK/platforms/android-34/android.jar
+OUT=/tmp/wrapper-compile
+mkdir -p "$OUT"
+[ -f "$AJ" ] || { echo "FAIL: no android.jar at $AJ"; exit 1; }
+
+# javac-style wrappers: one source tree, compiled against android.jar alone.
+compile_javac() {
+  local name=$1
+  shift
+  local dir="$OUT/$name"
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  if javac -source 8 -target 8 -bootclasspath "$AJ" -d "$dir" "$@" >"$OUT/$name.log" 2>&1; then
+    echo "PASS: $name compiles"
+    return 0
+  fi
+  echo "FAIL: $name does not compile"
+  grep -E "error:|warning:" "$OUT/$name.log" | head -12
+  return 1
+}
+
+# gradle wrappers: the task the release build runs first.
+compile_gradle() {
+  local name=$1 project=$2 node=$3
+  if [ "$node" = "node" ]; then
+    ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ) \
+      || { echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1; }
+  fi
+  if ( cd "$project" && ./gradlew --no-daemon -q :app:compileReleaseJavaWithJavac >"$OUT/$name-gradle.log" 2>&1 ); then
+    echo "PASS: $name compiles"
+    return 0
+  fi
+  echo "FAIL: $name does not compile"
+  grep -E "error:|FAILURE|What went wrong" -A3 "$OUT/$name-gradle.log" | head -20
+  return 1
+}
+
+rc=0
+want=${1:-all}
+run() {
+  local n=$1
+  [ "$want" = "all" ] || [ "$want" = "$n" ] || return 0
+  shift
+  "$@" || rc=1
+}
+
+run almahdy compile_gradle almahdy almahdy-android-src no
+run cortex   compile_gradle cortex   cortex-android-src no
+run orion    compile_gradle orion    orion-android-src no
+run prism    compile_gradle prism    prism-android-src no
+run eon      compile_gradle eon      eon-android-src/android node
+run lucid    compile_gradle lucid    lucid-android-src/android node
+run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
+run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
+
+exit $rc
