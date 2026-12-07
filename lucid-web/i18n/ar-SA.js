@@ -232,5 +232,9 @@ window.LUCIDTR['ar-SA'] = {
   "Needs internet once to fetch the 3D library.": "يحتاج إنترنت مرة واحدة لتحميل مكتبة الأبعاد الثلاثة.",
   "No project": "لا مشروع",
   "Add": "إضافة",
-  "Tools": "الأدوات"
+  "Tools": "الأدوات",
+  "by DATUM": "من DATUM",
+  "Version": "الإصدار",
+  "Search the web": "بحث في الويب",
+  "0 tokens": "0 وحدة"
 };

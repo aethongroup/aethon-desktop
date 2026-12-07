@@ -141,7 +141,10 @@ if (has('gate')) {
   const perLang = new Map();
   for (const r of rows) {
     if (r.code === 'en') continue;
-    const primary = PRIMARY[r.code] || 'latin';
+    /* The script table is keyed by language, so a regional code it does not list falls through to
+       latin and then flags every value in the pack as wrong-script. ar-EG did exactly that: 226
+       failures, all of them correct Arabic. Resolve the base language before giving up. */
+    const primary = PRIMARY[r.code] || PRIMARY[String(r.code).split('-')[0]] || 'latin';
     for (const [key, val] of Object.entries(r.pack || {})) {
       const v = String(val);
       const add = (kind) => { fault++; perLang.set(r.code, (perLang.get(r.code) || 0) + 1); if (perLang.size <= 3 && (perLang.get(r.code) || 0) <= 1) console.log(`FAIL ${r.code} [${kind}] "${key.slice(0, 36)}"`); };

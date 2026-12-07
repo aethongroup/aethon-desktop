@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v73zq">
+<meta name="lucid-build" content="v73zr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -139,28 +139,28 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     <div class="side-top">
       <a class="brand" href="#" onclick="return false">
         <span class="orb orb-sm" aria-hidden="true"></span>
-        <span class="brand-txt"><b>LUCID</b><small class="credit-mark">من DATUM</small></span>
+        <span class="brand-txt"><b>LUCID</b><small class="credit-mark" data-i18n="by DATUM">by DATUM</small></span>
       </a>
-      <button class="icon-btn" id="sideClose" title="إغلاق" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="icon-btn" id="sideClose" title="Close" data-i18n-title="Close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <button class="new-chat" id="newChat">
-      <span class="plus"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span data-i18n="newChat">محادثة جديدة</span>
+      <span class="plus"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span data-i18n="newChat" data-i18n="New chat">New chat</span>
     </button>
 
     <div class="search-wrap">
       <span class="s-ico"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span>
-      <input id="chatSearch" type="search" placeholder="ابحث في المحادثات" data-i18n-ph="searchChats" autocomplete="off">
+      <input id="chatSearch" type="search" placeholder="Search chats" data-i18n-ph="Search chats" data-i18n-ph="searchChats" autocomplete="off">
     </div>
 
     <div class="folders" id="folders"></div>
     <div class="chat-list" id="chatList"></div>
 
-    <a class="dl-btn" data-dl href="/dl/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t">نزّل التطبيق</span><small class="dl-os"></small></a>
+    <a class="dl-btn" data-dl href="/dl/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t" data-i18n="Download app">Download app</span><small class="dl-os"></small></a>
       <div class="dl-arch" data-dl-arch hidden><a href="/dl/mac" data-arch="arm64">Apple silicon</a><a href="/dl/mac-intel" data-arch="x86">Intel</a></div>
     <div class="side-foot">
       <span data-datum-account class="acct-mount"></span>
-      <button class="icon-btn" id="settingsBtn" title="الإعدادات" aria-label="الإعدادات"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+      <button class="icon-btn" id="settingsBtn" title="Settings" data-i18n-title="Settings" aria-label="Settings" data-i18n-aria="Settings"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -168,26 +168,26 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   <!-- ============ MAIN ============ -->
   <main class="main">
     <header class="topbar">
-      <button class="icon-btn only-mobile" id="menuBtn" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-      <button class="model-chip" id="modelChip" title="الموديل">
+      <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menu" data-i18n-aria="Menu"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <button class="model-chip" id="modelChip" title="Model" data-i18n-title="Model">
         <span class="orb orb-xs"></span>
         <span id="modelChipTxt">Lucid</span>
         
       </button>
       <div class="top-title" id="chatTitle"></div>
       <div class="top-actions">
-        <button class="icon-btn" id="exportBtn" title="تصدير" aria-label="تصدير"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>
-        <button class="icon-btn" id="themeBtn" title="المظهر" aria-label="المظهر"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
+        <button class="icon-btn" id="exportBtn" title="Export" data-i18n-title="Export" aria-label="Export" data-i18n-aria="Export"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>
+        <button class="icon-btn" id="themeBtn" title="Theme" data-i18n-title="Theme" aria-label="Theme" data-i18n-aria="Theme"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
       </div>
     </header>
 
-    <div class="net-banner" id="netBanner" hidden>أوفلاين: بتقدر تقرأ محادثاتك، لكن الردود محتاجة إنترنت.</div>
+    <div class="net-banner" id="netBanner" hidden data-i18n="Offline: you can read your chats, but replies need internet.">Offline: you can read your chats, but replies need internet.</div>
 
     <!-- Welcome -->
     <section class="welcome" id="welcome">
       <div class="orb orb-hero" id="heroOrb" aria-hidden="true"></div>
-      <h1 id="welcomeH1">أهلاً، أنا Lucid</h1>
-      <p id="welcomeP">اسألني أي حاجة: كود، كتابة، تحليل، ترجمة. أو ابدأ من واحدة من دول.</p>
+      <h1 id="welcomeH1" data-i18n="Hi, I'm Lucid">Hi, I'm Lucid</h1>
+      <p id="welcomeP" data-i18n="Ask me anything: code, writing, analysis, translation. Or start with one of these.">Ask me anything: code, writing, analysis, translation. Or start with one of these.</p>
       <div class="suggest" id="suggest"></div>
       <div class="hero-state" id="heroState"></div>
     </section>
@@ -202,12 +202,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
     <div class="composer-wrap">
       <div class="attachments" id="attachments" hidden></div>
       <form class="composer" id="composer">
-        <button type="button" class="icon-btn web-chip" id="webChip" title="بحث في الويب" aria-label="بحث في الويب"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="vh">Web</span></button>
-        <button type="button" class="icon-btn" id="attachBtn" title="إرفاق" aria-label="إرفاق"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7.5"/></svg></button>
+        <button type="button" class="icon-btn web-chip" id="webChip" title="Search the web" data-i18n-title="Search the web" aria-label="Search the web" data-i18n-aria="Search the web"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="vh">Web</span></button>
+        <button type="button" class="icon-btn" id="attachBtn" title="Attach" data-i18n-title="Attach" aria-label="Attach" data-i18n-aria="Attach"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11l-8.5 8.5a5 5 0 01-7-7L13 4a3.5 3.5 0 015 5l-8.5 8.5a2 2 0 01-3-3L14 7.5"/></svg></button>
         <input type="file" id="fileInput" multiple hidden accept="image/*,.txt,.md,.json,.csv,.js,.ts,.html,.css,.py,.pdf,.docx,.xlsx">
-        <textarea id="input" rows="1" placeholder="اكتب رسالتك…" data-i18n-ph="typeMsg" autocomplete="off"></textarea>
-        <button type="button" class="call-btn" id="micBtn" title="مكالمة صوتية" aria-label="مكالمة صوتية"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
-        <button type="submit" class="send-btn" id="sendBtn" title="إرسال">
+        <textarea id="input" rows="1" placeholder="Message Lucid…" data-i18n-ph="Message Lucid…" data-i18n-ph="typeMsg" autocomplete="off"></textarea>
+        <button type="button" class="call-btn" id="micBtn" title="Voice call" data-i18n-title="Voice call" aria-label="Voice call" data-i18n-aria="Voice call"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+        <button type="submit" class="send-btn" id="sendBtn" title="Send" data-i18n-title="Send">
           <span id="sendIco"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6m0 0l-6 6m6-6l6 6"/></svg></span>
         </button>
       </form>
@@ -218,31 +218,31 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 <!-- ============ SETTINGS ============ -->
 <div class="modal" id="settings" hidden>
   <div class="modal-card">
-    <div class="sheet-head"><h2>الإعدادات</h2><button class="icon-btn" id="closeSettings">✕</button></div>
+    <div class="sheet-head"><h2 data-i18n="Settings">Settings</h2><button class="icon-btn" id="closeSettings">✕</button></div>
     <div class="tabs" id="settingsTabs">
-      <button class="tab active" data-tab="general">عام</button>
-      <button class="tab" data-tab="appearance">الشكل</button>
+      <button class="tab active" data-tab="general" data-i18n="General">General</button>
+      <button class="tab" data-tab="appearance" data-i18n="Appearance">Appearance</button>
       
-      <button class="tab" data-tab="data">البيانات</button>
-      <button class="tab" data-tab="about">عن Lucid</button>
+      <button class="tab" data-tab="data" data-i18n="Data">Data</button>
+      <button class="tab" data-tab="about" data-i18n="About Lucid">About Lucid</button>
     </div>
 
     <div class="tab-body" data-panel="general">
-      <label class="row"><span>لغة الواجهة</span>
+      <label class="row"><span data-i18n="Interface language">Interface language</span>
         <select id="setLang" data-notr><option value="en">English</option><option value="ar">العربية</option></select>
       </label>
-      <label class="row"><span>لغة ردود Lucid (98 لغة)</span>
+      <label class="row"><span data-i18n="Lucid reply language (98 languages)">Lucid reply language (98 languages)</span>
         <select id="setReply" data-notr></select>
       </label>
-      <label class="row"><span>اسمك</span><input id="setName" type="text" placeholder="اسمك (اختياري)"></label>
-      <label class="row"><span>الوضع</span>
-        <select id="setTheme"><option value="dark">داكن</option><option value="light">فاتح</option><option value="system">حسب النظام</option></select>
+      <label class="row"><span data-i18n="Your name">Your name</span><input id="setName" type="text" placeholder="Your name (optional)" data-i18n-ph="Your name (optional)"></label>
+      <label class="row"><span data-i18n="Mode">Mode</span>
+        <select id="setTheme"><option value="dark" data-i18n="Dark">Dark</option><option value="light" data-i18n="Light">Light</option><option value="system" data-i18n="System">System</option></select>
       </label>
-      <label class="row"><span>حجم الخط</span><input id="setFont" type="range" min="90" max="120" step="5" value="100"></label>
+      <label class="row"><span data-i18n="Font size">Font size</span><input id="setFont" type="range" min="90" max="120" step="5" value="100"></label>
     </div>
 
     <div class="tab-body" data-panel="appearance" hidden>
-      <div class="row"><span>اللون</span>
+      <div class="row"><span data-i18n="Color">Color</span>
         <div class="swatches" id="accents">
           <button data-accent="#7C5CFF" style="--c:#7C5CFF"></button>
           <button data-accent="#A78BFF" style="--c:#A78BFF"></button>
@@ -251,35 +251,35 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
           <button data-accent="#F59E0B" style="--c:#F59E0B"></button>
         </div>
       </div>
-      <div class="row col"><span>حركة الانتظار</span>
+      <div class="row col"><span data-i18n="Waiting animation">Waiting animation</span>
         <div class="anim-grid" id="animGrid"></div>
       </div>
-      <div class="row col"><span>معاينة</span><div class="preview-bubble" id="animPreview"><span class="orb orb-xs"></span><span class="wait-anim" id="waitPreview"></span></div></div>
+      <div class="row col"><span data-i18n="Preview">Preview</span><div class="preview-bubble" id="animPreview"><span class="orb orb-xs"></span><span class="wait-anim" id="waitPreview"></span></div></div>
     </div>
 
 
     <div class="tab-body" data-panel="data" hidden>
-      <p class="hint">كل حاجة محفوظة على جهازك (متصفحك). مفيش حساب سحابي لسه، فالمحادثات مش بتتزامن بين الأجهزة.</p>
-      <div class="row"><span>الإصدار</span><span id="verLine" class="ver-line" data-notr>—</span></div>
-      <div class="row"><span>نسخة احتياطية</span><button class="ghost-btn" id="exportAll">تصدير JSON</button></div>
-      <div class="row"><span>استرجاع</span><button class="ghost-btn" id="importAll">استيراد JSON</button><input type="file" id="importFile" accept="application/json" hidden></div>
-      <div class="row"><span>مسح كل البيانات</span><button class="danger-btn" id="wipeAll">مسح</button></div>
+      <p class="hint" data-i18n="Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.">Everything is stored on your device (your browser). There is no cloud account yet, so chats do not sync between devices.</p>
+      <div class="row"><span data-i18n="Version">Version</span><span id="verLine" class="ver-line" data-notr>—</span></div>
+      <div class="row"><span data-i18n="Backup">Backup</span><button class="ghost-btn" id="exportAll" data-i18n="Export JSON">Export JSON</button></div>
+      <div class="row"><span data-i18n="Restore">Restore</span><button class="ghost-btn" id="importAll" data-i18n="Import JSON">Import JSON</button><input type="file" id="importFile" accept="application/json" hidden></div>
+      <div class="row"><span data-i18n="Erase all data">Erase all data</span><button class="danger-btn" id="wipeAll" data-i18n="Erase">Erase</button></div>
     </div>
 
     <div class="tab-body" data-panel="about" hidden>
       <div class="about">
         <div class="orb orb-md"></div>
         <h3>LUCID</h3>
-        <div class="about-meta"><span id="tokenEst">0 توكن</span><span class="sep">·</span><span id="routeNote">توجيه تلقائي</span></div>
-        <div class="about-brand"><span class="brand-mini">LUCID <span class="credit-mark">من DATUM</span></span></div>
+        <div class="about-meta"><span id="tokenEst" data-i18n="0 tokens">0 tokens</span><span class="sep">·</span><span id="routeNote" data-i18n="Auto routing">Auto routing</span></div>
+        <div class="about-brand"><span class="brand-mini">LUCID <span class="credit-mark" data-i18n="by DATUM">by DATUM</span></span></div>
         <div class="privacy-row"><span data-datum-legal="lucid"></span></div>
-        <p class="credit-mark">من DATUM. نسخة الويب 1.0 — مبنية من الأول بعيد عن Lovable.</p>
+        <p class="credit-mark" data-i18n="by DATUM. Web 1.0, built from scratch.">by DATUM. Web 1.0, built from scratch.</p>
         <ul class="truth">
-          <li>الشات والستريمنج والكود: شغالين فعلاً.</li>
-          <li>الصوت: مكالمة حية. صوتك بيروح لخدمة الكلام المجانية بتاعتنا والرد بيتنطق. مش مكالمة تليفون.</li>
-          <li>الحسابات: حساب محلي على الجهاز، مش سحابي.</li>
+          <li data-i18n="Chat, streaming and code: working.">Chat, streaming and code: working.</li>
+          <li data-i18n="Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.">Voice: a live call. Your mic goes to our free speech service and the reply is spoken back. Not a phone call.</li>
+          <li data-i18n="Accounts: local on this device, not cloud.">Accounts: local on this device, not cloud.</li>
         </ul>
-        <a class="dl-btn" data-dl href="/dl/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t">نزّل التطبيق</span><small class="dl-os"></small></a>
+        <a class="dl-btn" data-dl href="/dl/android" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="dl-t" data-i18n="Download app">Download app</span><small class="dl-os"></small></a>
       <div class="dl-arch" data-dl-arch hidden><a href="/dl/mac" data-arch="arm64">Apple silicon</a><a href="/dl/mac-intel" data-arch="x86">Intel</a></div>
       </div>
     </div>
@@ -291,18 +291,18 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   <div class="voice-card">
     <div class="vc-top"><i></i><span>LUCID</span><b id="vcTimer">00:00</b><button type="button" id="vcLang" class="vc-lang" aria-label="Language">AR</button></div>
     <div class="voice-stage"><div class="orb orb-hero talking" id="voiceOrb"><span class="vwave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
-    <div class="voice-state" id="voiceState">بتسمع…</div>
+    <div class="voice-state" id="voiceState" data-i18n="Listening…">Listening…</div>
     <div class="voice-transcript" id="voiceTranscript"></div>
     <div class="voice-actions">
-      <button class="ghost-btn" id="voiceMute">كتم الرد</button>
-      <button class="danger-btn" id="voiceEnd">إنهاء</button>
+      <button class="ghost-btn" id="voiceMute" data-i18n="Mute replies">Mute replies</button>
+      <button class="danger-btn" id="voiceEnd" data-i18n="End">End</button>
     </div>
   </div>
 </div>
 
 <div class="toasts" id="toasts"></div>
-<script src="i18n.js?v=80"></script>
-<script src="app.js?v=89"></script>
+<script src="i18n.js?v=81"></script>
+<script src="app.js?v=90"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";

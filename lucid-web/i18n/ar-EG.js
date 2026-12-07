@@ -228,5 +228,9 @@ window.LUCIDTR['ar-EG'] = {
   "Needs internet once to fetch the 3D library.": "محتاج إنترنت مرة واحدة لتحميل مكتبة 3D.",
   "No project": "مفيش مشروع",
   "Add": "ضيف",
-  "Tools": "أدوات"
+  "Tools": "أدوات",
+  "by DATUM": "من DATUM",
+  "Version": "الإصدار",
+  "Search the web": "بحث في الويب",
+  "0 tokens": "0 وحدة"
 };

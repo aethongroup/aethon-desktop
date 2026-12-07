@@ -1528,6 +1528,13 @@ function applyTheme() {
   document.querySelector('meta[name=theme-color]').setAttribute('content', th === 'light' ? '#F6F7F9' : '#07070c');
   $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
   $$('[data-i18n-ph]').forEach(n => { n.placeholder = trText(t(n.dataset.i18nPh)); });
+  /* Every attribute that carries text a person can read goes through the same pass, so adding a
+     string to the markup is one attribute, not a new mechanism. A missed one now shows English in
+     the Arabic interface, which the first-screen gate catches rather than a user. */
+  $$('[data-i18n-title]').forEach(n => n.setAttribute('title', trText(t(n.dataset.i18nTitle))));
+  $$('[data-i18n-aria]').forEach(n => n.setAttribute('aria-label', trText(t(n.dataset.i18nAria))));
+  $$('[data-i18n-alt]').forEach(n => n.setAttribute('alt', trText(t(n.dataset.i18nAlt))));
+  $$('[data-i18n-value]').forEach(n => { n.value = trText(t(n.dataset.i18nValue)); });
 }
 
 function closeSidebar() { $('#sidebar').classList.remove('open'); $('#scrim').classList.remove('on'); }
