@@ -47,6 +47,10 @@ fail() {
 adb shell wm size 1080x2220 || true
 adb shell wm density 480 || true
 echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -d '\r')"
+# A screen that sleeps mid-capture photographs black and reads as a black
+# flash in the app. Keep it awake for the whole session.
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
 
 # A fresh install, so the launch below is a real first cold start.
 echo "fresh install: removing any copy first"

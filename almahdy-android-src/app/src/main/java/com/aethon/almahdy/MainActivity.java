@@ -82,6 +82,15 @@ public class MainActivity extends Activity {
     private WebChromeClient.FileChooserParams pendingCaptureParams;
     private long createdMs;
     private boolean firstPaintLogged;
+    // The WebView's own surface is black until the page draws its first frame,
+    // and the window's cream background is behind it. So the page stays hidden
+    // until it has content, and the system splash stays up until then: the
+    // start is one cream screen and then the store, never a black flash.
+    private volatile boolean pageCommitted;
+    // A cream sheet over the WebView until the page has content. The WebView
+    // stays visible (so it keeps compositing); the sheet is what the eye sees
+    // instead of its black first surface.
+    private View cover;
     private boolean firstRunAsked;
     private android.app.AlertDialog permDialog;
 
@@ -103,6 +112,26 @@ public class MainActivity extends Activity {
         // and the store's own background runs under the status bar, the
         // gesture bar and a notch.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        // Android 12's splash is the one screen before the app; it is held
+        // until the page has actually drawn, so it cannot hand over to a black
+        // window. On an older phone there is no system splash to hold, and the
+        // hidden WebView over the cream window does the same job.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                getSplashScreen().setKeepOnScreenCondition(
+                        new android.window.SplashScreen.KeepOnScreenCondition() {
+                            @Override
+                            public boolean shouldKeepOnScreen() {
+                                return !pageCommitted
+                                        && SystemClock.uptimeMillis() - createdMs < 12000;
+                            }
+                        });
+                Log.i(TAG, "splash held until the page draws");
+            } catch (Throwable t) {
+                Log.i(TAG, "splash could not be held: " + t);
+            }
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));
@@ -220,6 +249,9 @@ public class MainActivity extends Activity {
                     Log.i(TAG, "pagepaint ms=" + (SystemClock.uptimeMillis() - createdMs)
                             + " url=" + url);
                 }
+                pageCommitted = true;
+                revealPage();
+                Log.i(TAG, "page shown ms=" + (SystemClock.uptimeMillis() - createdMs));
             }
 
             @Override
@@ -231,7 +263,22 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        cover = new View(this);
+        cover.setBackgroundColor(Color.parseColor(PAGE_BG));
+        root.addView(cover, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         web.loadUrl(SITE);
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!pageCommitted) {
+                    Log.i(TAG, "page shown without a commit signal, after 8 s");
+                    pageCommitted = true;
+                    revealPage();
+                }
+            }
+        }, 8000);
 
         // The release check is a network call; it waits until the store is on
         // screen instead of competing with the first paint.
@@ -800,6 +847,26 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * Take the cream sheet off the WebView once the page has drawn.
+     */
+    private void revealPage() {
+        final View c = cover;
+        cover = null;
+        if (c == null) {
+            return;
+        }
+        c.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    root.removeView(c);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    /**
      * Immersive: both bars hidden, and an edge swipe brings them back for a
      * moment before they hide themselves again. Applied on every focus change,
      * so a dialog or the keyboard cannot leave the app in a windowed state.
@@ -807,8 +874,12 @@ public class MainActivity extends Activity {
     private void goFullScreen() {
         WindowInsetsControllerCompat c =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        c.setSystemBarsBehavior(
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        // Sticky immersive makes Android show its own "Viewing full screen /
+        // To exit, swipe down from the top / Got it" card over the app, which
+        // is a second screen between the launch screen and the store. The
+        // default behaviour hides the bars without it; a swipe still brings
+        // them back, and the insets listener hides them again.
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
         c.hide(WindowInsetsCompat.Type.systemBars());
     }
 
