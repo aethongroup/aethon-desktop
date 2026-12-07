@@ -28,15 +28,18 @@ jobs:
         shell: bash
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       # The opening overlay has to run at all, and its mark has to be the embedded one.
       # CORTEX's desk splash was loaded by a tag carrying no data-icon while the script
       # self-started only when data-icon was present, so the splash never ran and nothing
       # said so. This test reads the real script tags in the real pages.
       - name: The opening overlay runs, and its mark is embedded
-        # A "with: ref: main" block had been left on this run step. A run step takes no inputs, and
-        # GitHub refuses to parse the whole workflow over it - the dispatch came back 422 and nothing
-        # ran. It is removed; the checkout above is already on the ref being built.
+        # A "with: ref: main" block had once been left on this run step. A run step takes no inputs,
+        # and GitHub refuses to parse the whole workflow over it - the dispatch came back 422 and
+        # nothing ran. The block is gone from here, and the checkout above now names its ref itself,
+        # so this step cannot be handed one again.
         run: node tests/open-mark-callsite-regression.mjs
       - uses: actions/setup-node@v4
         with:
