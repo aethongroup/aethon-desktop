@@ -46,6 +46,10 @@ let html = readFileSync(index, "utf8");
 const sw = readFileSync(swPath, "utf8");
 
 const problems = [];
+// The page must be able to say which build it is, so an APK can be asked
+// rather than inferred from a filename. The value is the same identity the
+// worker's cache carries: <version>+<hash8>.
+const metaRe = /<meta name="build" content="([^"]*)">/;
 const hashes = {};
 for (const name of SHELL) {
   const bytes = readFileSync(join(ROOT, name));
@@ -78,12 +82,30 @@ if (!currentPrecache) {
 }
 
 // 3. cache name
-const nameHash = sha8(Buffer.from(stamped + "|" + SHELL.map((n) => hashes[n]).join(","), "utf8"));
+// The cache name and the page's build identity come from the build version and
+// the shell hashes only - never from the index text, which itself carries the
+// identity. Including the index would make the name depend on whether the meta
+// line was already there, so a second run would produce a different name.
+const nameHash = sha8(Buffer.from(build + "|" + SHELL.map((n) => hashes[n]).join(","), "utf8"));
 const cacheName = `eon-${build}-${nameHash}`;
 const cacheRe = /var CACHE = '[^']*';/;
 const currentCache = sw.match(cacheRe);
 if (!currentCache) problems.push("sw.js has no var CACHE");
 else if (currentCache[0] !== `var CACHE = '${cacheName}';`) problems.push(`sw.js cache name is ${currentCache[0]}, the stamped name is '${cacheName}'`);
+
+// 4. the build identity in the page
+const buildId = `${build}+${nameHash}`;
+const metaLine = `<meta name="build" content="${buildId}">`;
+const metaFound = stamped.match(metaRe);
+if (!metaFound) {
+  const anchor = /<meta name="theme-color"[^>]*>\n/;
+  if (anchor.test(stamped)) stamped = stamped.replace(anchor, (m) => m + metaLine + "\n");
+  else stamped = stamped.replace(/<head>/i, (m) => m + "\n" + metaLine);
+  problems.push(`index.html had no <meta name="build">, added ${buildId}`);
+} else if (metaFound[1] !== buildId) {
+  problems.push(`index.html says build ${metaFound[1]}, this build is ${buildId}`);
+  stamped = stamped.replace(metaRe, metaLine);
+}
 
 if (check) {
   if (problems.length) {
@@ -91,7 +113,7 @@ if (check) {
     for (const p of problems) console.error("  " + p);
     process.exit(1);
   }
-  console.log(`sync-builds: stamped - cache ${cacheName}`);
+  console.log(`sync-builds: stamped - cache ${cacheName}, build ${buildId}`);
   for (const n of SHELL) console.log(`  ${n}?v=${hashes[n]}`);
   process.exit(0);
 }
@@ -114,11 +136,12 @@ for (const name of SHELL) {
 }
 if (!verifySw.includes(`var CACHE = '${cacheName}';`)) stillWrong.push("sw.js did not take the cache name");
 if (!verifySw.includes(precache)) stillWrong.push("sw.js did not take the precache list");
+if (!verifyHtml.includes(metaLine)) stillWrong.push(`index.html did not take ${metaLine}`);
 if (stillWrong.length) {
   console.error("sync-builds: the written tree does not read back");
   for (const p of stillWrong) console.error("  " + p);
   process.exit(1);
 }
-console.log(`sync-builds: stamped - cache ${cacheName}`);
+console.log(`sync-builds: stamped - cache ${cacheName}, build ${buildId}`);
 for (const n of SHELL) console.log(`  ${n}?v=${hashes[n]}`);
 console.log(`  precache: ${urls.join(" ")}`);

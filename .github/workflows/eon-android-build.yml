@@ -211,6 +211,11 @@ jobs:
               || { echo "FAIL: the packaged worker does not precache $WANT"; exit 1; }
           done
           echo "worker: $(grep -o "var CACHE = '[^']*'" /tmp/apk-sw.js), precaching the packaged shell"
+          # The page must be able to say which build it is: an APK whose page carries
+          # no build identity can only be identified by its filename.
+          unzip -p "$APK" assets/public/index.html | grep -qE '<meta name="build" content="[0-9.]+\+[0-9a-f]{8}">' \
+            || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
+          unzip -p "$APK" assets/public/index.html | grep -oE '<meta name="build"[^>]*>'
           echo "opening screen: $TREEOPEN, the tree's own"
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a

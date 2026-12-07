@@ -1,6 +1,6 @@
 // EON offline support. The app shell is network-first (new versions apply immediately) and falls back to
 // the cache when offline. API calls are never intercepted or cached.
-var CACHE = 'eon-1.12.11-1eac9e52';
+var CACHE = 'eon-1.12.11-1b8a1e89';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     /* only paths that answer 200 directly. Cloudflare Pages redirects /index.html to / with a 308, and a
