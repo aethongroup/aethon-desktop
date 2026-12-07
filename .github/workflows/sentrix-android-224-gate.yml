@@ -93,6 +93,32 @@ jobs:
         run: |
           python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
           cat ev/safearea.txt
+      - name: The opening screen must be gone and the app must be painted
+        # "The splash is gone" is not "the app is up". PRISM found a build where the overlay hid on
+        # time, the app had not painted, and the person was looking at a flat dark window while every
+        # instrument called it green. Both halves are checked here: the overlay gone within the 2.5 s
+        # ceiling, and the app's own chrome actually on screen.
+        run: |
+          python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" | tee ev/after-open.txt
+          python3 - <<'EOF'
+          import json, re, sys
+          t = open('ev/after-open.txt').read()
+          m = re.search(r'\{.*\}', t, re.S)
+          if not m:
+              print('FAIL: the page did not answer with the opening-screen record'); sys.exit(1)
+          d = json.loads(m.group(0))
+          bad = []
+          if d.get('open'): bad.append('the opening overlay is still in the document')
+          h = (d.get('openTiming') or {}).get('hiddenAt')
+          if h is None: bad.append('the opening screen never recorded when it hid')
+          elif h > 2500: bad.append(f'the opening screen hid at {h} ms, past the 2.5 s ceiling')
+          if not d.get('painted'): bad.append('the app never reported its first paint')
+          if 'Workflows' not in (d.get('chrome') or ''): bad.append('the app chrome is not painted')
+          if bad:
+              print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          print(f"opening screen hidden at {h} ms, app reported its first paint at {d['painted']} ms")
+          EOF
+
       - name: The keyboard shot must show a keyboard and the landscape shot must be landscape
         run: |
           python3 - <<'EOF'
