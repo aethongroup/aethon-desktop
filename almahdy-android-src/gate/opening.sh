@@ -114,8 +114,51 @@ echo "density: ${D:-420} dpi = $DENSITY px per dp"
 FRAME_RC=0
 FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 ls -l "$EV"/*.png | head
+# --- safe area ---------------------------------------------------------------------------------
+# The user's rule, 2026-12-07 02:31: in every program nothing is drawn under the phone's status bar
+# and nothing is clipped by the navigation or gesture bar. Measured on the running app, from what the
+# device reports about it, with the top and bottom of the screen kept as pictures beside the numbers.
+# The app's own insets log wins when the wrapper writes one; otherwise the window frame decides. A
+# window that is the whole display and an app that reports nothing is NOT MEASURED, never a pass.
+adb shell dumpsys window > /tmp/gate-dumpsys.txt 2>/dev/null || true
+adb shell wm size > /tmp/gate-wm-size.txt 2>/dev/null || true
+INSETS_LOG=/tmp/gate-insets.txt
+adb logcat -d > /tmp/gate-insets-all.txt 2>/dev/null || true
+grep -E "insets status=" /tmp/gate-insets-all.txt > "$INSETS_LOG" 2>/dev/null || true
+adb exec-out screencap -p > "$EV/safe-full.png" 2>/dev/null || true
+if [ -s "$EV/safe-full.png" ]; then
+  SW=$(magick identify -format '%w' "$EV/safe-full.png" 2>/dev/null || echo 0)
+  SH=$(magick identify -format '%h' "$EV/safe-full.png" 2>/dev/null || echo 0)
+  if [ "${SW:-0}" -gt 0 ] 2>/dev/null; then
+    magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+0" +repage "$EV/safe-top.png" 2>/dev/null || true
+    magick "$EV/safe-full.png" -crop "${SW}x$((SH/6))+0+$((SH-SH/6))" +repage "$EV/safe-bottom.png" 2>/dev/null || true
+    echo "safe area evidence: $EV/safe-top.png and $EV/safe-bottom.png (top and bottom sixth of $SW x $SH)" | tee -a "$EV/verdict.txt"
+  fi
+fi
+SAFE_RC=0
+python3 almahdy-android-src/gate/safearea.py --dumpsys /tmp/gate-dumpsys.txt \
+  --size "$(tr -d '\r' < /tmp/gate-wm-size.txt 2>/dev/null)" --density "${D:-420}" --pkg "$PKG" \
+  --insets "$INSETS_LOG" > /tmp/safearea.txt 2>&1 || SAFE_RC=$?
+cat /tmp/safearea.txt | tee -a "$EV/verdict.txt"
+SAFE_BAD=0
+SAFE_NM=0
+if [ "$SAFE_RC" = "1" ]; then
+  echo "FAIL: the safe area is not respected - see the SAFE AREA lines above for the numbers" | tee -a "$EV/verdict.txt"
+  SAFE_BAD=1
+fi
+if [ "$SAFE_RC" = "3" ]; then
+  if [ "${SAFEAREA_REQUIRED:-0}" = "1" ]; then
+    echo "NOT MEASURED: this gate requires a safe-area measurement and the app reported nothing to measure" | tee -a "$EV/verdict.txt"
+    SAFE_NM=1
+  else
+    echo "NOTE: the safe area could not be measured on this run; it is not a pass" | tee -a "$EV/verdict.txt"
+  fi
+fi
+
 [ "$PAINT_BAD" = "0" ] || exit 1
 [ "$FRAME_RC" != "1" ] || exit 1
+[ "$SAFE_BAD" = "0" ] || exit 1
 [ "$PAINT_NM" = "0" ] || exit 3
 [ "$FRAME_RC" != "3" ] || exit 3
+[ "$SAFE_NM" = "0" ] || exit 3
 exit 0
