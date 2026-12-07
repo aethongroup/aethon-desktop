@@ -79,7 +79,6 @@ public class MainActivity extends Activity {
     private boolean backProbePushed;
     private android.widget.EditText probeField;
     private Uri cameraOutputUri;
-    private WebChromeClient.FileChooserParams pendingCaptureParams;
     private long createdMs;
     private boolean firstPaintLogged;
     // The WebView's own surface is black until the page draws its first frame,
@@ -367,16 +366,16 @@ public class MainActivity extends Activity {
                     + " accept=" + java.util.Arrays.toString(params.getAcceptTypes())
                     + " mode=" + params.getMode());
             if (capture) {
-                // A capture input (capture=environment) is the camera button:
-                // it must open a camera app, never the file picker.
-                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                    // No dead button: ask for the camera now, and carry the
-                    // capture on as soon as he answers.
-                    Log.i(TAG, "camera=needs permission, asking");
-                    pendingCaptureParams = params;
-                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_FIRST_RUN);
-                    return true;
-                }
+                // A capture input (capture=environment) is the camera button.
+                //
+                // The app's own CAMERA permission is NOT needed for this. The
+                // intent goes to a camera app, and that app holds its own
+                // permission; the only thing this app's CAMERA permission buys
+                // is the page's own getUserMedia, which asks through
+                // onPermissionRequest. Requiring it here is what turned the
+                // camera button into the gallery: when the permission was not
+                // held the capture fell through to the file picker, and a file
+                // picker shows the photos.
                 launchCamera(params);
                 return true;
             }
@@ -434,9 +433,31 @@ public class MainActivity extends Activity {
             launchPicker(params);
             return;
         }
-        cameraOutputUri = out;
         capture.putExtra(MediaStore.EXTRA_OUTPUT, out);
         capture.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // Name every app that can take the capture, before starting it. A log
+        // from a phone then says whether a camera app was there at all and
+        // which one answered - "it opened the photos" is a different bug from
+        // "there is no camera app", and the log is the only thing that tells
+        // them apart on a phone we cannot see.
+        java.util.List<android.content.pm.ResolveInfo> handlers =
+                getPackageManager().queryIntentActivities(capture, 0);
+        StringBuilder names = new StringBuilder();
+        for (android.content.pm.ResolveInfo ri : handlers) {
+            if (names.length() > 0) {
+                names.append(',');
+            }
+            names.append(ri.activityInfo.packageName).append('/').append(ri.activityInfo.name);
+        }
+        Log.i(TAG, "camera=handlers " + handlers.size() + " [" + names + "]");
+        if (handlers.isEmpty()) {
+            // Nothing on this phone can take a picture. The picker is the
+            // honest fallback then, and the log says why.
+            Log.i(TAG, "camera=none installed, showing the picker");
+            launchPicker(params);
+            return;
+        }
+        cameraOutputUri = out;
         Log.i(TAG, "camera=launch authority=" + out.getAuthority() + " uri=" + out);
         try {
             startActivityForResult(capture, REQ_CAMERA);
@@ -538,16 +559,8 @@ public class MainActivity extends Activity {
                 boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
                 Log.i(TAG, "first-run permission " + permissions[i] + " granted=" + ok);
             }
-            WebChromeClient.FileChooserParams waiting = pendingCaptureParams;
-            if (waiting != null) {
-                pendingCaptureParams = null;
-                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                    launchCamera(waiting);
-                } else {
-                    Log.i(TAG, "camera=refused, showing the picker so the button still works");
-                    launchPicker(waiting);
-                }
-            }
+            // The camera button no longer waits on this permission: it opens a
+            // camera app whatever this app was granted. Nothing to resume here.
             return;
         }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
