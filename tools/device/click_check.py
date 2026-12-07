@@ -125,6 +125,9 @@ def main():
     if not p:
         print('VERDICT NOT MEASURED [click]: the app never started')
         return 1
+    time.sleep(3.0)  # the layout has to be settled before its rects mean anything: read too early, the
+    # tabs report as a few pixels in the corner (13,233 on one run, 309,531 on the one before), and the tap
+    # then lands on nothing.
     ws = connect(p)
     if ws is None:
         print('VERDICT NOT MEASURED [click]: no CDP socket, so the app state cannot be read')
@@ -200,7 +203,13 @@ def main():
         late_idx = sel[0] if sel else -1
     print('control: the same tab tapped at 5000 ms -> selected index %d (started at %d)' % (late_idx, before))
     if late_idx == before:
-        print('NOTE [click]: the control tap did not move the selection either, so the target control is what is wrong here, not the first second')
+        # The third verdict. A check that cannot get its evidence must not blame the app: this one has not
+        # proved that the control it taps changes anything, so neither the early tap's silence nor a pass
+        # would mean what it says. It fails the gate and names the missing measurement.
+        print('VERDICT NOT MEASURED [click]: the late control tap did not move the selection either, so this '
+              'check has not shown that the control it taps changes state - the target, not the first second, '
+              'is what is wrong')
+        return 1
 
     ok = True
     if tap_ms < 0:
