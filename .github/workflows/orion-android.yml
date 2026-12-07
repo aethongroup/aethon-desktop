@@ -276,6 +276,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The version list must already offer this build
+        shell: bash
+        run: |
+          set -e
+          # The app reads the versions list, and the host caches it for 600s. If this run's
+          # release is not in that list yet, the installed build honestly reports "up to date"
+          # about a stale list, and the proof below fails for the wrong reason - or worse,
+          # passes for one. So the list must name this version before the emulator boots.
+          for i in $(seq 1 12); do
+            curl -s "https://aethon-dl.aethongroup.workers.dev/dl/versions?refresh=1" -o /tmp/versions.json
+            SEEN=$(python3 -c "import json;d=json.load(open('/tmp/versions.json'));print(((d.get('products') or {}).get('orion') or {}).get('android',{}).get('version',''))" 2>/dev/null || echo "")
+            echo "attempt $i: the version list says orion android ${SEEN:-nothing} (want $VERSION)"
+            if [ "$SEEN" = "$VERSION" ]; then
+              echo "PASS: the version list already offers $VERSION"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "FAIL: the version list never offered $VERSION; the updater proof would be measuring a stale list"
+          exit 1
+
       - name: Take the older published build
         shell: bash
         env:
