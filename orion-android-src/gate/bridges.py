@@ -79,7 +79,7 @@ JS = {
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
             "var grid=document.getElementById('homegrid');"
-            "var out={vw:vw,vh:vh,gridFound:!!grid,dpr:(window.devicePixelRatio||1)};"
+            "var out={vw:vw,vh:vh,gridFound:!!grid,dpr:(window.devicePixelRatio||1),lang:(document.documentElement.lang||''),ua:(navigator.userAgent||'').slice(0,160)};"
             "if(!grid){out.note='no #homegrid on this screen';}"
             "else{var clip=grid.getBoundingClientRect();"
             "var tiles=[].slice.call(grid.querySelectorAll('button,.lapp')).filter(function(e){"

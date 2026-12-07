@@ -59,7 +59,7 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   if [ -n "${RECORD_CONTRAST:-}" ]; then RC="--record"; fi
   python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "ev/bare-$1-$2.png" \
     --flat "ev/flat-$1-$2.png" \
-    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RC | sed 's/^/  /'
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" --record-missing $RC | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
   if [ "$CRC" -eq 2 ]; then
     echo "FAIL: at $1 in the $2 theme the label contrast could not be measured, so it is not a pass"

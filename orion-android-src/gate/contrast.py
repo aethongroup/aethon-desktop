@@ -77,6 +77,8 @@ def main():
                     help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
     ap.add_argument('--record', action='store_true')
+    ap.add_argument('--record-missing', action='store_true',
+                    help='record labels this baseline has never seen, and judge the rest')
     ap.add_argument('--where', default='')
     ap.add_argument('--floor', type=float, default=4.5)
     a = ap.parse_args()
@@ -113,7 +115,21 @@ def main():
             return 2
         flat = fi.load()
 
-    where = a.where or ('%sx%s/%s' % (d.get('vw'), d.get('vh'), d.get('theme')))
+    # The baseline key is built from the reading itself - size, theme and language - so the
+    # on-device gate and the live harness land on the same key for the same screen. A
+    # hand-written key would drift and the baseline would silently stop matching.
+    # The renderer is part of the key: a label's rect depends on the font the renderer
+    # picks, and Chrome on a desktop and the Android WebView are two different rulers.
+    # Comparing a device rect against a desktop rect would invent a layout shift.
+    ua = (d.get('ua') or '')
+    if not ua:
+        print('NOT MEASURED: the reading carries no user agent, so the renderer behind these '
+              'rects is unknown and a rect baseline could not be trusted')
+        return 2
+    tag = 'android' if ('Android' in ua or ' wv' in ua) else 'chrome'
+    key_prefix = '%sx%s-%s-%s-%s' % (d.get('vw'), d.get('vh'), d.get('theme'),
+                                     d.get('lang') or 'x', tag)
+    where = a.where or key_prefix
     rows = []
     for L in labels:
         col = parse_color(L.get('c'))
@@ -180,7 +196,24 @@ def main():
             baseline = json.load(open(a.baseline))
         except Exception:
             baseline = {}
-    key_prefix = where
+
+    if a.record_missing and a.baseline and not a.record:
+        added = 0
+        for r in rows:
+            k = '%s|%s' % (key_prefix, r['label'])
+            if k not in baseline:
+                baseline[k] = round(r['p05'], 3)
+                if r.get('flat') is not None:
+                    baseline['%s|flat|%s' % (key_prefix, r['label'])] = round(r['flat'], 3)
+                baseline['%s|rect|%s' % (key_prefix, r['label'])] = r['rect']
+                added += 1
+        if added:
+            json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
+            print('  recorded %d label(s) this baseline had never seen, under %s'
+                  % (added, key_prefix))
+            rows_unrecorded = []
+        else:
+            rows_unrecorded = []
 
     if a.record:
         if a.baseline:
