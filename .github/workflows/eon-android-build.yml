@@ -167,10 +167,14 @@ jobs:
         shell: bash
         run: |
           set -e
-          if ! command -v magick >/dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          fi
-          command -v ffmpeg >/dev/null && ffmpeg -version | head -1
+          # ffmpeg is not on the runner image, and probing for it with
+          # `command -v ffmpeg && ...` made the whole step fail when it was
+          # missing - a check failing in the failing direction, which cost a
+          # build (run 47732936374). Install what the gate needs, then probe.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick ffmpeg
+          (command -v magick || command -v convert) >/dev/null
+          ffmpeg -version | head -1
 
       - name: Record the start and photograph the edges on a notched phone
         timeout-minutes: 30
