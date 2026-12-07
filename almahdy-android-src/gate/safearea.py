@@ -53,9 +53,17 @@ def parse_frame(dumpsys, pkg):
         if "Window{" in line:
             cur_pkg = pkg in line
         if cur_pkg:
-            m = re.search(r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", line)
-            if m and best is None:
-                best = tuple(int(g) for g in m.groups())
+            # Three shapes are in the wild across API levels: `mFrame=[l,t][r,b]`,
+            # `mFrame=Rect(l, t - r, b)`, and `Frames: containing=[l,t][r,b]`. The first run of this
+            # check (2026-12-07) read "no window frame" on API 34, so the dump is kept in the
+            # artifact now and all three shapes are read.
+            for pat in (r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]",
+                        r"mFrame=Rect\((-?\d+),\s*(-?\d+)\s*-\s*(-?\d+),\s*(-?\d+)\)",
+                        r"containing=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"):
+                m = re.search(pat, line)
+                if m and best is None:
+                    best = tuple(int(g) for g in m.groups())
+                    break
     return best
 
 

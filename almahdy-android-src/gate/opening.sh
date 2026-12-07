@@ -121,6 +121,11 @@ ls -l "$EV"/*.png | head
 # The app's own insets log wins when the wrapper writes one; otherwise the window frame decides. A
 # window that is the whole display and an app that reports nothing is NOT MEASURED, never a pass.
 adb shell dumpsys window > /tmp/gate-dumpsys.txt 2>/dev/null || true
+# The dump goes in the artifact: the first safe-area runs (2026-12-07) could not find a window frame
+# on API 34 and there was no way to tell a parser gap from an app that was not in the foreground.
+cp /tmp/gate-dumpsys.txt "$EV/safe-dumpsys.txt" 2>/dev/null || true
+adb shell dumpsys window windows > /tmp/gate-dumpsys-windows.txt 2>/dev/null || true
+cp /tmp/gate-dumpsys-windows.txt "$EV/safe-dumpsys-windows.txt" 2>/dev/null || true
 adb shell wm size > /tmp/gate-wm-size.txt 2>/dev/null || true
 INSETS_LOG=/tmp/gate-insets.txt
 adb logcat -d > /tmp/gate-insets-all.txt 2>/dev/null || true
@@ -136,7 +141,7 @@ if [ -s "$EV/safe-full.png" ]; then
   fi
 fi
 SAFE_RC=0
-python3 almahdy-android-src/gate/safearea.py --dumpsys /tmp/gate-dumpsys.txt \
+python3 almahdy-android-src/gate/safearea.py --dumpsys /tmp/gate-dumpsys-windows.txt \
   --size "$(tr -d '\r' < /tmp/gate-wm-size.txt 2>/dev/null)" --density "${D:-420}" --pkg "$PKG" \
   --insets "$INSETS_LOG" > /tmp/safearea.txt 2>&1 || SAFE_RC=$?
 cat /tmp/safearea.txt | tee -a "$EV/verdict.txt"
