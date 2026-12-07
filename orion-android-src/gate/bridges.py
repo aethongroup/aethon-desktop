@@ -55,15 +55,25 @@ JS = {
     # theme does to the page. Nothing here touches the app's stored setting.
     'theme-light': "document.documentElement.classList.add('light');'light'",
     'theme-dark': "document.documentElement.classList.remove('light');'dark'",
+    # Two ways to take a label off the screen, because a shadow is painted from the glyph
+    # shape and stays behind after the glyph's colour goes. labels-off takes the glyph
+    # away and keeps the shadow: those are the pixels that really sit behind the text once
+    # the shell adds one. labels-flat takes the shadow away too, which is the stricter
+    # reading - the wallpaper with nothing of the label on it. The gate measures both.
     'labels-off': ("(function(){window.__gbLabels=[];"
                    "var g=document.getElementById('homegrid');if(!g)return 'no #homegrid';"
                    "var sp=[].slice.call(g.querySelectorAll('span'));var n=0;"
                    "for(var i=0;i<sp.length;i++){var e=sp[i],r=e.getBoundingClientRect();"
                    "if(r.width<4||r.height<4)continue;"
-                   "window.__gbLabels.push([e,e.style.color]);e.style.color='transparent';n++;}"
-                   "return 'hidden '+n})()"),
+                   "window.__gbLabels.push([e,e.style.color,e.style.textShadow]);"
+                   "e.style.color='transparent';n++;}"
+                   "return 'glyphs hidden, shadows kept '+n})()"),
+    'labels-flat': ("(function(){var a=window.__gbLabels||[];"
+                    "for(var i=0;i<a.length;i++){a[i][0].style.textShadow='none';}"
+                    "return 'shadows off '+a.length})()"),
     'labels-on': ("(function(){var a=window.__gbLabels||[];"
-                  "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];}"
+                  "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];"
+                  "a[i][0].style.textShadow=a[i][2];}"
                   "window.__gbLabels=[];return 'restored '+a.length})()"),
     'fit': ("(function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
@@ -151,8 +161,10 @@ JS = {
             "var sr2=sp2.getBoundingClientRect();"
             "if(sr2.height<4||sr2.width<4)continue;"
             "var col=getComputedStyle(sp2).color;"
+            "var cs2=getComputedStyle(sp2);"
             "out.labels.push({t:(sp2.textContent||'').trim().slice(0,24),"
-            "x:Math.round(sr2.left),y:Math.round(sr2.top),w:Math.round(sr2.width),h:Math.round(sr2.height),c:col});}"
+            "x:Math.round(sr2.left),y:Math.round(sr2.top),w:Math.round(sr2.width),h:Math.round(sr2.height),c:col,"
+            "sh:cs2.textShadow||'none',bg:cs2.backgroundColor||'',bgi:cs2.backgroundImage||'none'});}"
             "}"
             "var chip=null,all=[].slice.call(document.querySelectorAll('*'));"
             "for(var k=0;k<all.length;k++){var t=(all[k].textContent||'').replace(/\\s+/g,' ').trim();"

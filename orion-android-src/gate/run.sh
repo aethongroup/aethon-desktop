@@ -47,12 +47,18 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
   fi
   # The pixels behind the labels: same screen with the labels' colour set to transparent,
   # captured from the page's own surface so a label's rect and the pixels share a space.
+  # Two backgrounds, because a text shadow is painted from the glyph and survives the
+  # glyph's colour going away: one shot with the shadow kept (the pixels really behind the
+  # text) and one with it removed (the stricter wallpaper reading).
   python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
   python3 "$G/bridges.py" shot "ev/bare-$1-$2.png" >/dev/null 2>&1 || true
+  python3 "$G/bridges.py" labels-flat >/dev/null 2>&1 || true
+  python3 "$G/bridges.py" shot "ev/flat-$1-$2.png" >/dev/null 2>&1 || true
   python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
   RC=""
   if [ -n "${RECORD_CONTRAST:-}" ]; then RC="--record"; fi
   python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "ev/bare-$1-$2.png" \
+    --flat "ev/flat-$1-$2.png" \
     --baseline "$G/contrast-baseline.json" --where "$1/$2" $RC | sed 's/^/  /'
   CRC=${PIPESTATUS[0]}
   if [ "$CRC" -eq 2 ]; then

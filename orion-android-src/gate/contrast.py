@@ -69,7 +69,10 @@ def ratio(fg, bg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', required=True)
-    ap.add_argument('--bare', required=True)
+    ap.add_argument('--bare', required=True,
+                    help='the screen with the glyphs gone and their shadow kept')
+    ap.add_argument('--flat', default='',
+                    help='optional: the same screen with the shadow gone too')
     ap.add_argument('--scale', type=float, default=0.0,
                     help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
@@ -98,6 +101,17 @@ def main():
     img = Image.open(a.bare).convert('RGB')
     W, H = img.size
     px = img.load()
+    flat = None
+    if a.flat:
+        if not os.path.exists(a.flat):
+            print('NOT MEASURED: the flat screenshot (shadow removed) is missing')
+            return 2
+        fi = Image.open(a.flat).convert('RGB')
+        if fi.size != img.size:
+            print('NOT MEASURED: the two screenshots are different sizes (%s and %s)'
+                  % (img.size, fi.size))
+            return 2
+        flat = fi.load()
 
     where = a.where or ('%sx%s/%s' % (d.get('vw'), d.get('vh'), d.get('theme')))
     rows = []
@@ -117,22 +131,48 @@ def main():
             print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
             return 2
         rs = []
+        fs = []
         for y in range(y0, y1):
             for x in range(x0, x1):
                 br, bg_, bb = px[x, y]
                 r, g, b, al = col
                 fg = (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al))
                 rs.append(ratio(fg, (br, bg_, bb)))
+                if flat is not None:
+                    fr, fg_, fb = flat[x, y]
+                    ff = (r * al + fr * (1 - al), g * al + fg_ * (1 - al),
+                          b * al + fb * (1 - al))
+                    fs.append(ratio(ff, (fr, fg_, fb)))
         rs.sort()
+        if fs:
+            fs.sort()
         n = len(rs)
         rows.append({'label': L.get('t'), 'min': rs[0], 'p05': rs[int(n * 0.05)],
-                     'median': rs[n // 2], 'px': n, 'color': L.get('c')})
+                     'median': rs[n // 2], 'px': n, 'color': L.get('c'),
+                     'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')],
+                     'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
+                     'flat': (fs[int(len(fs) * 0.05)] if fs else None)})
 
     rows.sort(key=lambda r: r['p05'])
     print('contrast at %s (text colour against the pixels behind it)' % where)
     for r in rows:
-        print('  %-24s min %5.2f  p05 %5.2f  median %5.2f  (%d px, %s)'
-              % (r['label'], r['min'], r['p05'], r['median'], r['px'], r['color']))
+        extra = ''
+        if r.get('flat') is not None:
+            extra = '  without the shadow %5.2f' % r['flat']
+        print('  %-24s min %5.2f  p05 %5.2f  median %5.2f  (%d px, %s)%s'
+              % (r['label'], r['min'], r['p05'], r['median'], r['px'], r['color'], extra))
+
+    with_shadow = [r for r in rows if (r.get('sh') or 'none') != 'none']
+    with_bg = [r for r in rows
+               if (r.get('bg') or '').replace(' ', '') not in ('', 'rgba(0,0,0,0)',
+                                                              'transparent')
+               or (r.get('bgi') or 'none') != 'none']
+    print('  labels carrying a text shadow: %d of %d' % (len(with_shadow), len(rows)))
+    if with_bg:
+        print('  labels painting their own background: %s'
+              % ', '.join('%s %s' % (r['label'], r.get('bg')) for r in with_bg[:4]))
+    else:
+        print('  no label paints its own background')
 
     baseline = {}
     if a.baseline and os.path.exists(a.baseline):
@@ -146,6 +186,9 @@ def main():
         if a.baseline:
             for r in rows:
                 baseline['%s|%s' % (key_prefix, r['label'])] = round(r['p05'], 3)
+                if r.get('flat') is not None:
+                    baseline['%s|flat|%s' % (key_prefix, r['label'])] = round(r['flat'], 3)
+                baseline['%s|rect|%s' % (key_prefix, r['label'])] = r['rect']
             json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
             print('recorded %d ratio(s) into %s' % (len(rows), a.baseline))
         else:
@@ -155,6 +198,7 @@ def main():
     under = [r for r in rows if r['p05'] < a.floor]
     regressions = []
     unbaselined = []
+    moved = []
     for r in rows:
         k = '%s|%s' % (key_prefix, r['label'])
         if k in baseline:
@@ -163,12 +207,28 @@ def main():
                 regressions.append((r, was))
         else:
             unbaselined.append(r)
+        fk = '%s|flat|%s' % (key_prefix, r['label'])
+        if fk in baseline and r.get('flat') is not None:
+            if r['flat'] < baseline[fk] - 0.2:
+                regressions.append(({'label': r['label'] + ' (without the shadow)',
+                                     'p05': r['flat']}, baseline[fk]))
+        rk = '%s|rect|%s' % (key_prefix, r['label'])
+        if rk in baseline and baseline[rk] and r['rect']:
+            was = baseline[rk]
+            now = r['rect']
+            if any(abs(int(now[i]) - int(was[i])) > 1 for i in range(4)):
+                moved.append((r['label'], was, now))
 
     for r in under:
         print('under %s:1 - %s at %.2f' % (a.floor, r['label'], r['p05']))
     if unbaselined:
         print('%d label(s) have no baseline yet: %s'
               % (len(unbaselined), ', '.join(r['label'] for r in unbaselined)))
+    if moved:
+        print('FAIL: at %s %d label(s) moved, which a text shadow must not do: %s'
+              % (where, len(moved),
+                 '; '.join('%s %s was %s' % (t, n, w) for t, w, n in moved)))
+        return 1
     if regressions:
         print('FAIL: at %s %d label(s) regressed against the baseline: %s'
               % (where, len(regressions),
