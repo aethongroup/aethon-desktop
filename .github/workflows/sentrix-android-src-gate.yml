@@ -221,6 +221,13 @@ jobs:
           cat /tmp/v.json
           python3 -c "import json;d=json.load(open('/tmp/v.json'));v=d.get('version');u=d.get('url','');assert v,'no version in the answer';assert u.endswith('.apk'),'the version answer does not point at an apk: '+u;print('VERSION PASS: '+v+' at '+d['tag'])"
 
+      - name: Hand back the APK this gate tested
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentrix-apk
+          path: apk
+          compression-level: 0
       - name: Save evidence
         if: always()
         run: |
