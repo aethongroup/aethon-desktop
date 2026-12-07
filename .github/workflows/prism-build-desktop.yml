@@ -139,7 +139,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: prism-desk-webfiles
-          path: /tmp/wf
+          path: wf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -197,8 +197,9 @@ jobs:
           # macOS leaves .DS_Store in the bundle and Windows can leave Thumbs.db; neither is web
           # content, and counting them would fail a package that is otherwise identical to the payload.
           ( cd /tmp/x/app && find . -type f ! -name '.DS_Store' ! -name 'Thumbs.db' -exec sha256sum {} + | sed 's#\./##' | LC_ALL=C sort -k2 ) > /tmp/pkg-web.txt
-          echo "packaged web files: $(wc -l < /tmp/pkg-web.txt), payload: $(wc -l < /tmp/wf/web-files.txt)"
-          if ! diff -u /tmp/wf/web-files.txt /tmp/pkg-web.txt > /tmp/web-diff.txt; then
+          ls -l wf || true
+          echo "packaged web files: $(wc -l < /tmp/pkg-web.txt), payload: $(wc -l < wf/web-files.txt)"
+          if ! diff -u wf/web-files.txt /tmp/pkg-web.txt > /tmp/web-diff.txt; then
             head -30 /tmp/web-diff.txt
             echo "FAIL: the packaged web bytes are not the payload's web bytes"
             exit 1
