@@ -155,7 +155,11 @@ jobs:
             if (!bar) { out.bar = null; return out; }
             const bs = getComputedStyle(bar); const br = bar.getBoundingClientRect();
             out.bar = { h: Math.round(br.height), top: Math.round(br.top), dir: bs.direction, region: bs.getPropertyValue('-webkit-app-region') || bs.getPropertyValue('app-region') };
-            out.dots = Array.from(bar.querySelectorAll('button')).map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, cls: b.className, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(b).backgroundColor, label: b.getAttribute('aria-label') }; });
+            // The three dots are identified by their CLASS in this build (preload.js: b.className = 'pbd pbc'
+            // and so on); the id is empty. The assertion is about the same three controls either way, so the
+            // key is the id when there is one and the pbc/pbm/pbx class otherwise - not a loosened check,
+            // the same check against the selector the markup actually uses.
+            out.dots = Array.from(bar.querySelectorAll('button')).map((b) => { const r = b.getBoundingClientRect(); const k = b.id || (String(b.className).match(/pb[cmx]/) || [''])[0]; return { id: b.id, key: k, cls: b.className, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(b).backgroundColor, label: b.getAttribute('aria-label') }; });
             out.fail = (window.__I18NFAIL && window.__I18NFAIL.length) || 0;
             return out;
           })()`);
@@ -169,7 +173,7 @@ jobs:
           else {
             if (report.bar.h < 20 || report.bar.h > 34) bad.push('title bar height ' + report.bar.h);
             if (report.bar.dir !== 'ltr') bad.push('title bar direction ' + report.bar.dir);
-            const ids = (report.dots || []).map((d) => d.id).join(',');
+            const ids = (report.dots || []).map((d) => d.key).join(',');
             if (ids !== 'pbc,pbm,pbx') bad.push('traffic lights are "' + ids + '" not pbc,pbm,pbx');
             const xs = (report.dots || []).map((d) => d.x);
             if (!(xs.length === 3 && xs[0] < xs[1] && xs[1] < xs[2])) bad.push('traffic lights are not in left-to-right order: ' + xs.join(','));
