@@ -25,12 +25,12 @@ var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android",
 
 // Platforms a product has stopped building. Checked before resolution, so a new
 // release can never silently bring a retired route back to life.
-var RETIRED = {
-  redline: {
-    mac: "REDLINE does not build a macOS app. The last mac build was 0.8.7, twenty releases ago, so this route is retired rather than serving that old file.",
-    "mac-intel": "REDLINE does not build a macOS app. The last mac build was 0.8.7, twenty releases ago, so this route is retired rather than serving that old file."
-  }
-};
+// A retirement is a claim about what a product builds today, and it rots the moment the
+// product ships that platform again. REDLINE mac was retired on the strength of "does not
+// build a macOS app" and 0.8.34 shipped both dmgs hours later, so the claim is only kept
+// here while the feed agrees with it: ?debug=1 reports stranded_retired and sets ok false
+// for any retired platform whose newest release carries a matching asset.
+var RETIRED = {};
 
 function retiredFor(product, os) {
   var r = RETIRED[product];
@@ -579,6 +579,36 @@ export default {
         }
         payload.stranded_tags = stranded;
         if (stranded.length) payload.ok = false;
+
+        // Same shape as stranded_tags: a retired platform that the newest release for its
+        // product actually builds is a belief that has outlived its fact, and the route is
+        // telling users "does not build" over a file that exists.
+        var strandedRetired = [];
+        Object.keys(RETIRED).forEach(function (rp) {
+          var rels2 = lists[rp] || [];
+          var newest = null;
+          for (var k2 = 0; k2 < rels2.length; k2++) {
+            var r2 = rels2[k2];
+            var any = false;
+            for (var pj = 0; pj < PLATFORMS.length; pj++) {
+              if (bestAsset(r2.assets, PLATFORMS[pj])) { any = true; break; }
+            }
+            if (!any) {
+              var rkeys = Object.keys(RETIRED[rp]);
+              for (var rk = 0; rk < rkeys.length; rk++) {
+                if (bestAsset(r2.assets, rkeys[rk])) { any = true; break; }
+              }
+            }
+            if (any) { newest = r2; break; }
+          }
+          if (!newest) return;
+          Object.keys(RETIRED[rp]).forEach(function (rpl) {
+            var a3 = bestAsset(newest.assets, rpl);
+            if (a3) strandedRetired.push({ product: rp, platform: rpl, tag: newest.tag, file: a3, message: RETIRED[rp][rpl] });
+          });
+        });
+        payload.stranded_retired = strandedRetired;
+        if (strandedRetired.length) payload.ok = false;
       }
       if (problems.length) payload.lookup_failures = problems;
       if (diag.length) payload.diag = diag;
