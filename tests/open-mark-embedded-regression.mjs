@@ -1,55 +1,54 @@
-#!/usr/bin/env node
-// Two faults from one night, turned into a test so neither can come back quietly.
+// The two opening-screen faults of 2026-12-07 must not come back quietly.
 //
-// 1. The opening screen was up with nothing on it, because the mark's background was assigned inside an
-//    image load callback. Inlining the file does not fix that: inline plus a callback is still blank.
-//    So this asserts the background is assigned in the same block that creates the layer.
-// 2. The embedded mark can drift from the mark file. tools/make-open-mark.py writes both the base64 and
-//    the source's sha256; this fails when either is stale.
-//
-// Run: node tests/open-mark-embedded-regression.mjs   (also run by .github/workflows/prism-open-mark.yml)
-import fs from 'node:fs';
-import crypto from 'node:crypto';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// 1. The mark must be a data URI, not a file: a background image has to be
+//    fetched and decoded before the first overlay frame can contain it, and on
+//    a slow device that is an overlay up with no mark on it.
+// 2. The background must be assigned in the statement that creates the layer,
+//    not inside an onload. Inline plus a callback is still a blank overlay -
+//    that was PRISM's actual root cause, and inlining alone did not fix it.
+// 3. The mark file's sha256 must match the hash the embed was generated from,
+//    or the mark was changed in one place and not the other.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const app = path.join(root, 'prism', 'desk-src', 'app');
-const fail = (m) => { console.error('FAIL: ' + m); process.exit(1); };
+const APPS = [
+  { app: 'eon', overlay: 'eon-android-src/www/eon-open.js', src: 'eon-android-src/www/eon-mark.png', constant: 'THUMB' },
+  { app: 'lucid', overlay: 'lucid-web/lucid-open.js', src: 'lucid-web/icon-512.png', constant: 'THUMB' },
+  { app: 'cortex', overlay: 'cortex/desk-src/app/aethon-splash.js', src: 'cortex/desk-src/app/icon-512.png', constant: 'INLINE_MARK' },
+];
 
-const open = fs.readFileSync(path.join(app, 'prism-open.js'), 'utf8');
-const inlinePath = path.join(app, 'prism-mark-inline.js');
-if (!fs.existsSync(inlinePath)) fail('prism-mark-inline.js is missing');
-const inline = fs.readFileSync(inlinePath, 'utf8');
-
-// 1. the mark is a data URI
-if (!/window\.PRISM_MARK\s*=\s*"data:image\/png;base64,[A-Za-z0-9+/=]{1000,}"/.test(inline)) {
-  fail('window.PRISM_MARK is not a data URI of the mark');
+const hashes = new Map();
+for (const line of readFileSync('tools/open-mark.hash', 'utf8').trim().split('\n')) {
+  const [hash, path] = line.split(' ');
+  hashes.set(path, hash);
 }
 
-// 2. the background is assigned where the layer is created, not inside a load callback
-const create = open.indexOf('var whole = layer(');
-if (create < 0) fail('the settled mark layer is not created in prism-open.js');
-const after = open.slice(create, create + 400);
-if (!/backgroundImage\s*=\s*'url\(' \+ mark \+ '\)'/.test(after)) {
-  fail('the settled layer does not get its background in the statement that creates it');
-}
-const onloadBlock = open.slice(open.indexOf('full.onload'), open.indexOf('full.src'));
-if (/backgroundImage/.test(onloadBlock)) {
-  fail('the mark background is still assigned inside an image load callback');
-}
-if (!/window\.PRISM_MARK/.test(open)) fail('prism-open.js does not use the embedded mark');
+let failed = 0;
+const fail = (msg) => { console.log('FAIL: ' + msg); failed++; };
 
-// 3. the embed and the hash are not stale
-const src = fs.readFileSync(path.join(app, 'prism-mark.png'));
-const digest = crypto.createHash('sha256').update(src).digest('hex');
-const recorded = fs.readFileSync(path.join(root, 'tools', 'open-mark.hash'), 'utf8').trim();
-if (recorded !== digest) {
-  fail('tools/open-mark.hash is not the hash of prism-mark.png - run tools/make-open-mark.py');
-}
-const expected = Buffer.from(src).toString('base64');
-if (!inline.includes(expected)) {
-  fail('the embedded mark is not prism-mark.png - run tools/make-open-mark.py');
+for (const { app, overlay, src, constant } of APPS) {
+  const text = readFileSync(overlay, 'utf8');
+
+  const embed = new RegExp(`var ${constant}\\s*=\\s*'(data:image/webp;base64,[A-Za-z0-9+/=]+)'`).exec(text);
+  if (!embed) fail(`${app}: ${constant} is not an inline data URI - a mark that has to load is a blank overlay`);
+
+  // The statement that creates the layer must carry the background.
+  const creates = /style\.cssText\s*=[\s\S]{0,600}?background:url\(/.test(text)
+    || /background:url\(/.test(text.slice(text.indexOf('cssText'), text.indexOf('cssText') + 700));
+  if (!creates) fail(`${app}: the background is not assigned in the statement that creates the layer`);
+
+  // And it must not only be assigned inside a load callback.
+  const inCallback = /onload\s*=\s*function[\s\S]{0,200}?backgroundImage\s*=/.test(text);
+  const assignsAtCreation = /cssText[\s\S]{0,700}?background:url\(/.test(text);
+  if (inCallback && !assignsAtCreation) fail(`${app}: the mark's background is only assigned inside a load callback`);
+
+  const srcHash = createHash('sha256').update(readFileSync(src)).digest('hex');
+  const recorded = hashes.get(src);
+  if (!recorded) fail(`${app}: ${src} is not in tools/open-mark.hash`);
+  else if (recorded !== srcHash) {
+    fail(`${app}: ${src} changed since the embed was generated (${srcHash} != ${recorded}) - run tools/make-open-mark.py`);
+  }
 }
 
-console.log('PASS: the mark is embedded at creation and matches prism-mark.png (' + digest.slice(0, 16) + ')');
+if (failed) { console.log(`${failed} opening-mark check(s) failed`); process.exit(1); }
+console.log('PASS: every opening mark is inline, assigned at creation, and matches the file it was generated from');

@@ -232,6 +232,7 @@ else:
     print('NOTE: no frame caught page content; the strip ends before the page drew')
 
 CEILING_MS = float(os.environ.get('FRAME_CEILING_MS', '2500'))
+APP_PAINT_MS = float(os.environ.get('FRAME_APP_PAINT_MS', '2000'))
 
 # 4b. The frame after the mark must have the app on it. A strip can pass every
 # check above and still show a blank dark window where the mark was: LUCID
@@ -258,6 +259,17 @@ if marks:
                 blank += 1
             else:
                 break
+        # The app's own first paint, whatever the device: this is the number that
+        # matters to a person, and a slow app must fail the ship on its own
+        # merits rather than hide behind the overlay's ceiling.
+        page_k = nxt[blank][0] if blank < len(nxt) else None
+        if page_k is not None and ts.get(page_k) is not None:
+            paint = ts[page_k]
+            print('APP FIRST PAINT: %s at +%dms (%d frames after the mark)'
+                  % (os.path.basename(nxt[blank][1]), paint, blank))
+            if paint > APP_PAINT_MS:
+                bad.append('FAIL: the app paints its own content at +%dms, over the %.0f ms budget; '
+                           'the overlay is not at fault, the app is slow' % (paint, APP_PAINT_MS))
         if blank > 3:
             print('NOT MEASURED: the window is blank for %d frames after the mark (%s), and the page '
                   'only arrives at %s - this device is slower than the %.0f ms ceiling, so the strip '
