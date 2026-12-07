@@ -907,9 +907,20 @@ function firmInstruction(lang) {
   return { role: 'system', content: `The whole reply must be written in ${name} (${lang}) and in that language's own script from the first character. Do not open with a greeting in any other language or script. Do not mix scripts.` };
 }
 
+/* When the last message is too short to tell the language, ask one short question in the language
+   he is probably using instead of answering confidently in the wrong one. */
+function unsureLine(messages) {
+  if (S.reply && S.reply !== 'auto') return '';
+  const last = [...messages].reverse().find(m => m.role === 'user' && m.content);
+  if (!last || detectLang(last.content)) return '';
+  const ui = isAr() ? 'Arabic' : 'English';
+  return voiceOn
+    ? `\nHis last message was too short to tell which language he is speaking. Answer in ${ui}, and in one short spoken sentence ask him whether he wants Arabic or English - then continue in the one he answers with.`
+    : `\nHis last message was too short to tell which language he is writing. Reply in ${ui}, and in one short line ask him whether he wants Arabic or English - then continue in the one he answers with.`;
+}
 function buildMessages(chat, extra) {
   const hist = chat.messages.filter(m => m.role !== 'system' && m.content && !m.error).slice(-14);
-  const msgs = [{ role: 'system', content: SYSTEM_PROMPT(S.lang) }];
+  const msgs = [{ role: 'system', content: SYSTEM_PROMPT(S.lang) + unsureLine(chat.messages) }];
   for (const m of hist) {
     let content = m.content;
     if (m.attachments && m.attachments.length) {
@@ -1362,18 +1373,40 @@ const SCRIPTS = [
   ['ko', /[\uAC00-\uD7AF]/g], ['am', /[\u1200-\u137F]/g], ['my', /[\u1000-\u109F]/g],
   ['km', /[\u1780-\u17FF]/g], ['si', /[\u0D80-\u0DFF]/g], ['lo', /[\u0E80-\u0EFF]/g]
 ];
-function detectLang(text) {
-  const s = String(text || '');
-  const letters = (s.match(/[\p{L}]/gu) || []).length;
-  if (letters < 3) return null;
+const LATIN_WORD = /[A-Za-z\u00C0-\u024F]/g;
+function wordScript(w) {
   let best = null, bestN = 0;
-  for (const [code, re] of SCRIPTS) { const n = (s.match(re) || []).length; if (n > bestN) { best = code; bestN = n; } }
-  const latin = (s.match(/[A-Za-z]/g) || []).length;
-  if (best === 'ar') return bestN >= 2 && bestN >= latin * 0.2 ? 'ar' : 'en';
-  if (best) return bestN >= latin ? best : 'en';
-  return latin >= 2 ? 'en' : null;
+  const nL = (w.match(LATIN_WORD) || []).length;
+  if (nL > bestN) { best = 'en'; bestN = nL; }
+  for (const [code, re] of SCRIPTS) { const n = (w.match(re) || []).length; if (n > bestN) { best = code; bestN = n; } }
+  return best;
+}
+/* Decided by words, not by letters. A sentence whose words are overwhelmingly Latin is English
+   no matter what it quotes - "change the title to أهلاً" is an English instruction. An Arabic
+   instruction carrying English technical words stays Arabic, because the Arabic words still
+   carry the sentence. Letters only break ties inside a word. Too little to decide (a single word,
+   a number, an even split) returns null, so the caller asks instead of guessing wrong. */
+function detectLang(text) {
+  const words = String(text || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const counts = {};
+  let total = 0;
+  for (const w of words) {
+    if (!/\p{L}/u.test(w)) continue;
+    const sc = wordScript(w);
+    if (!sc) continue;
+    counts[sc] = (counts[sc] || 0) + 1; total++;
+  }
+  if (!total) return null;
+  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const top = ranked[0][0], n = ranked[0][1], second = ranked[1] ? ranked[1][1] : 0;
+  if (n < 2) return null;              // one word is not a language
+  if (n === second) return null;       // an even split is not a decision
+  if (n < total * 0.4) return null;    // no clear winner
+  return top;
 }
 window.__detectLang = detectLang;
+/* Test hook only: lets a headless run end an utterance without a microphone. */
+window.__finishUtterance = () => finishUtterance();
 function langForScript(d) {
   const hit = (window.LUCID_LANGS || []).find(l => String(l[0]).slice(0, 2) === d);
   return hit ? hit[0] : d;
@@ -1382,7 +1415,16 @@ function speechLang(text) {
   if (S.reply && S.reply !== 'auto') return S.reply;
   const d = detectLang(text);
   if (d) return langForScript(d);
+  if (window.__callLang) return langForScript(window.__callLang);
   return isAr() ? 'ar-EG' : 'en-US';
+}
+function syncCallLangLabel() {
+  const lc = $('#vcLang'); if (!lc) return;
+  const fixed = !!(S.reply && S.reply !== 'auto');
+  /* In auto the label still shows the language being heard right now, so a switch is visible;
+     the data flag says whether the language is a pick or detection. */
+  lc.textContent = fixed ? S.reply.slice(0, 2).toUpperCase() : (window.__callLang ? String(window.__callLang).slice(0, 2).toUpperCase() : t('Auto'));
+  lc.dataset.override = fixed ? '1' : '0';
 }
 function setCall(state, label) {
   callState = state;
@@ -1395,7 +1437,7 @@ async function startVoice() {
   catch (e) { toast(t('micDenied')); setTimeout(() => { try { const sb = $('#settingsBtn'); if (sb) sb.click(); setTimeout(() => { const d = document.querySelector('[data-tab="device"]'); if (d) d.click(); }, 250); } catch (x) {} }, 900); return; }
   voiceOn = true; voiceMuted = false;
   window.__callLang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (isAr() ? 'ar' : S.lang === 'en' ? 'en' : S.lang.slice(0, 2));
-  { const lc = $('#vcLang'); if (lc) lc.textContent = window.__callLang.toUpperCase(); }
+  syncCallLangLabel();
   $('#voice').hidden = false; $('#voiceTranscript').textContent = '';
   callCtx = window.__preCtx || new (window.AudioContext || window.webkitAudioContext)(); window.__preCtx = null;
   try { await Promise.race([callCtx.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
@@ -1432,6 +1474,14 @@ function beginListen() {
   } catch (e) { toast(t('voiceUnsupported')); endVoice(); return; }
   setCall('listen', t('listening'));
 }
+async function sttRequest(b64, lang) {
+  try {
+    const body = lang ? { audio: b64, lang } : { audio: b64 };
+    const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = r.ok ? await r.json() : {};
+    return String(j.text || '').trim();
+  } catch (e) { return ''; }
+}
 function finishUtterance() {
   if (callState !== 'listen') return;
   setCall('think', t('waitReply'));
@@ -1441,10 +1491,15 @@ function finishUtterance() {
     callChunks = [];
     try {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-      const lang = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : (detectLang(lastHeardText) || window.__callLang || (isAr() ? 'ar' : 'en'));
-      const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: b64, lang }) });
-      const j = r.ok ? await r.json() : {};
-      const text = (j.text || '').trim();
+      /* With no override the language is not sent at all, so the recogniser detects it on the
+         sentence being spoken now instead of the one before it: the first sentence of a call used
+         to be forced into the language of the screen. An override still pins it. */
+      const override = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : null;
+      let text = await sttRequest(b64, override);
+      if (!override && text.length < 2) {
+        const hint = detectLang(lastHeardText) || window.__callLang || (isAr() ? 'ar' : 'en');
+        text = await sttRequest(b64, hint);
+      }
       if (!voiceOn) return;
       if (text.length < 2) { beginListen(); return; }
       $('#voiceTranscript').textContent = text;
@@ -1452,7 +1507,7 @@ function finishUtterance() {
       /* The reply follows the sentence, not the setting: a call that starts in English and switches
          to Arabic answers the Arabic sentence in Arabic. */
       { const d = (S.reply && S.reply !== 'auto') ? null : detectLang(text);
-        if (d) { window.__callLang = d; const lc = $('#vcLang'); if (lc) lc.textContent = d.toUpperCase(); } }
+        if (d) { window.__callLang = d; syncCallLangLabel(); } }
       await handleVoiceTurn(text);
     } catch (e) { if (voiceOn) beginListen(); }
   };
@@ -1633,7 +1688,21 @@ function wire() {
   $('#micBtn').onclick = () => { unlockAudio(); (voiceOn ? endVoice() : startVoice()); };
   $('#voiceEnd').onclick = endVoice;
   $('#voiceOrb').onclick = () => { if (callState === 'speak') { stopSpeaking(); } };
-  { const lc = $('#vcLang'); if (lc) lc.onclick = () => { window.__callLang = window.__callLang === 'ar' ? 'en' : 'ar'; lc.textContent = window.__callLang.toUpperCase(); toast(window.__callLang === 'ar' ? t('Listening in Arabic') : t('Listening in English')); }; }
+  /* auto -> Arabic -> English -> auto. A choice here is the same setting as the reply selector:
+     it is saved, it wins for the rest of the call, and only going back to auto hands the language
+     back to detection. A manual pick that detection overwrote after one sentence was worse than
+     no control at all. */
+  { const lc = $('#vcLang'); if (lc) lc.onclick = () => {
+      const cycle = ['auto', 'ar-EG', 'en-US'];
+      const cur = (S.reply && S.reply !== 'auto') ? S.reply : 'auto';
+      const next = cycle[(cycle.indexOf(cur) < 0 ? 0 : cycle.indexOf(cur) + 1) % cycle.length];
+      S.reply = next;
+      save();
+      { const r = $('#setReply'); if (r) r.value = S.reply || 'auto'; }
+      window.__callLang = next === 'auto' ? (detectLang(lastHeardText) || (isAr() ? 'ar' : 'en')) : next.slice(0, 2);
+      syncCallLangLabel();
+      toast(next === 'auto' ? t('Auto') : (next.startsWith('ar') ? t('Listening in Arabic') : t('Listening in English')));
+    }; }
   $('#voiceMute').onclick = () => { voiceMuted = !voiceMuted; stopSpeaking(); toast(voiceMuted ? t('Voice replies muted') : t('Voice replies on')); };
 
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
