@@ -70,7 +70,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', required=True)
     ap.add_argument('--bare', required=True)
-    ap.add_argument('--scale', type=float, default=1.0)
+    ap.add_argument('--scale', type=float, default=0.0,
+                    help='pixels per CSS px; 0 reads it from the fit reading (dpr)')
     ap.add_argument('--baseline', default='')
     ap.add_argument('--record', action='store_true')
     ap.add_argument('--where', default='')
@@ -82,6 +83,11 @@ def main():
     except Exception as e:
         print('NOT MEASURED: the fit reading did not parse (%s), so no label was measured' % e)
         return 2
+    if not a.scale:
+        try:
+            a.scale = float(d.get('dpr') or 1)
+        except Exception:
+            a.scale = 1.0
     labels = d.get('labels') or []
     if not labels:
         print('NOT MEASURED: the fit probe reported no tile labels, so contrast was not measured')

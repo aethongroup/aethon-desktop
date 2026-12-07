@@ -50,6 +50,11 @@ JS = {
     # them. So the gate takes one screenshot with the labels painted and one with their
     # colour set to transparent - same layout, no glyphs - and measures the text colour
     # against what the second one shows. Restore puts the original colours back.
+    # The app's own applyTheme does exactly this: it toggles the `light` class on <html>.
+    # The wallpaper is chosen by CSS from that class, so setting it is what switching the
+    # theme does to the page. Nothing here touches the app's stored setting.
+    'theme-light': "document.documentElement.classList.add('light');'light'",
+    'theme-dark': "document.documentElement.classList.remove('light');'dark'",
     'labels-off': ("(function(){window.__gbLabels=[];"
                    "var g=document.getElementById('homegrid');if(!g)return 'no #homegrid';"
                    "var sp=[].slice.call(g.querySelectorAll('span'));var n=0;"
@@ -64,7 +69,7 @@ JS = {
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
             "var grid=document.getElementById('homegrid');"
-            "var out={vw:vw,vh:vh,gridFound:!!grid};"
+            "var out={vw:vw,vh:vh,gridFound:!!grid,dpr:(window.devicePixelRatio||1)};"
             "if(!grid){out.note='no #homegrid on this screen';}"
             "else{var clip=grid.getBoundingClientRect();"
             "var tiles=[].slice.call(grid.querySelectorAll('button,.lapp')).filter(function(e){"
@@ -195,8 +200,12 @@ def page(pid_):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in JS:
-        print('usage: bridges.py %s' % '|'.join(sorted(JS)))
+    if sys.argv[1:2] == ['shot']:
+        if len(sys.argv) != 3:
+            print('usage: bridges.py shot <file.png>')
+            return 2
+    elif len(sys.argv) != 2 or sys.argv[1] not in JS:
+        print('usage: bridges.py shot <file.png> | bridges.py %s' % '|'.join(sorted(JS)))
         return 2
     pid_ = pid()
     if not pid_:
@@ -208,6 +217,24 @@ def main():
         return 1
     ws = websocket.create_connection(target['webSocketDebuggerUrl'],
                                      suppress_origin=True, timeout=90)
+    if sys.argv[1] == 'shot':
+        # Page.captureScreenshot from the page's own socket: the WebView surface, 1:1
+        # with the CSS pixels the fit probe reports, so no status-bar offset can creep in.
+        import base64
+        ws.send(json.dumps({'id': 1, 'method': 'Page.captureScreenshot',
+                            'params': {'format': 'png'}}))
+        while True:
+            reply = json.loads(ws.recv())
+            if reply.get('id') == 1:
+                break
+        data = (reply.get('result') or {}).get('data')
+        if not data:
+            print('FAIL: the page did not return a screenshot, so nothing was captured')
+            return 1
+        with open(sys.argv[2], 'wb') as f:
+            f.write(base64.b64decode(data))
+        print('wrote %s' % sys.argv[2])
+        return 0
     ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
                         'params': {'expression': JS[sys.argv[1]], 'awaitPromise': True,
                                    'returnByValue': True, 'userGesture': True}}))

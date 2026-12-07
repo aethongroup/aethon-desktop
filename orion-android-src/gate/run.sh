@@ -30,6 +30,42 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
   printf '%s' "$L"
 }
 
+check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme, labels readable
+  G="$(dirname "$0")"
+  if ! python3 "$G/bridges.py" "theme-$2" >/dev/null 2>&1; then
+    echo "FAIL: the page did not answer when asked for the $2 theme at $1"
+    exit 1
+  fi
+  sleep 1
+  FIT=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+  echo "  fit at $1/$2: ${FIT:-no answer}"
+  printf '%s' "$FIT" > "ev/fit-$1-$2.json"
+  printf '%s' "$FIT" | python3 "$G/fit.py" | sed 's/^/  /'
+  if ! printf '%s' "$FIT" | python3 "$G/fit.py" >/dev/null 2>&1; then
+    echo "FAIL: at $1 in the $2 theme the phone layout or its wallpaper is wrong: ${FIT:-the page did not answer}"
+    exit 1
+  fi
+  # The pixels behind the labels: same screen with the labels' colour set to transparent,
+  # captured from the page's own surface so a label's rect and the pixels share a space.
+  python3 "$G/bridges.py" labels-off >/dev/null 2>&1 || true
+  python3 "$G/bridges.py" shot "ev/bare-$1-$2.png" >/dev/null 2>&1 || true
+  python3 "$G/bridges.py" labels-on >/dev/null 2>&1 || true
+  RC=""
+  if [ -n "${RECORD_CONTRAST:-}" ]; then RC="--record"; fi
+  python3 "$G/contrast.py" --labels "ev/fit-$1-$2.json" --bare "ev/bare-$1-$2.png" \
+    --baseline "$G/contrast-baseline.json" --where "$1/$2" $RC | sed 's/^/  /'
+  CRC=${PIPESTATUS[0]}
+  if [ "$CRC" -eq 2 ]; then
+    echo "FAIL: at $1 in the $2 theme the label contrast could not be measured, so it is not a pass"
+    exit 1
+  fi
+  if [ "$CRC" -ne 0 ]; then
+    echo "FAIL: at $1 in the $2 theme a tile label's contrast regressed against the baseline"
+    exit 1
+  fi
+}
+
+
 check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phone
   FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1: ${FIT:-no answer}"
@@ -435,6 +471,10 @@ for SIZE in 390x844 360x800; do
   fi
   echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
   check_fit "$SIZE" "ev/fit-$SIZE.json"
+  for THEME in dark light; do
+    check_theme "$SIZE" "$THEME"
+  done
+  python3 "$(dirname "$0")/bridges.py" theme-dark >/dev/null 2>&1 || true
 done
 
 echo "--- the app stays upright when the phone is turned"

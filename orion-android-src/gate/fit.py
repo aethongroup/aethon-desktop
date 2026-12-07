@@ -68,6 +68,25 @@ else:
                      'bottom, which is a scroll position, not the resting screen: %s'
                      % (d['bottom_coveredN'], '; '.join(d.get('bottom_covered') or [])))
 
+# The wallpaper has to be the one this theme asks for. The app picks it in CSS from the
+# `light` class on <html>, so a page that renders the dark file in the light theme is
+# telling us the theme did not reach the wallpaper. No wallpaper found is a FAIL: the
+# check was asked for and cannot pass on an absence.
+wp = d.get('wallpaper')
+if d.get('gridFound'):
+    theme = d.get('theme')
+    if theme not in ('dark', 'light'):
+        bad.append('the page reported no theme (%r), so the wallpaper could not be matched'
+                   % (theme,))
+    elif not wp or not (wp.get('url') or ''):
+        bad.append('the page resolved no wallpaper, so the %s wallpaper was not checked'
+                   % theme)
+    else:
+        url = wp['url']
+        if ('-%s' % theme) not in url:
+            bad.append('the %s theme resolved a wallpaper that is not the %s one: %s'
+                       % (theme, theme, url))
+
 # The dock: with four pins at whatever size the shell lands on, nothing may be clipped
 # and the pins row may not be at its scroll limit. His rule, 2026-12-08.
 pins = d.get('dockPins') or []
