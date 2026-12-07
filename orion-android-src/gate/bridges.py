@@ -98,6 +98,12 @@ JS = {
                 "gridTop:g?Math.round(g.getBoundingClientRect().top*100)/100:null,"
                 "rows:cs?cs.gridTemplateRows:null,rowGap:cs?cs.rowGap:null,"
                 "pad:cs?cs.padding:null,box:cs?cs.boxSizing:null,"
+                "deskKids:(function(){if(!d)return null;var o=[],i,e,r;"
+                "for(i=0;i<d.children.length;i++){e=d.children[i];r=e.getBoundingClientRect();"
+                "if(r.height<1)continue;"
+                "o.push({id:e.id||null,cls:(e.className||'').toString().slice(0,28),"
+                "top:Math.round(r.top*100)/100,h:Math.round(r.height*100)/100,"
+                "cs:getComputedStyle(e).height});}return o})(),"
                 "ua:(navigator.userAgent||'').slice(0,120)})})()"),
     'fit': ("(async function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
             "function frame(){return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})})}"
