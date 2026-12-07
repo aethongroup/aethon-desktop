@@ -105,7 +105,13 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
   for (const ev of ['focus', 'blur', 'restore']) win.on(ev, state);
   layout();
   const log = (m) => { if (process.env.SX_TEST) console.log('[tb]', m); };
-  ipcMain.on('tb:close', (e) => { if (e.sender === bar.webContents) { log('close'); win.close(); } });
+  /* Close means close. The shell is a BaseWindow with WebContentsViews, not a BrowserWindow, so
+     Electron's window-all-closed never fires and closing the window used to leave the whole app
+     alive with no window to reach it - measured on the packaged 2.2.9 AppImage: window gone at
+     +2s and +10s, 59 processes still running. macOS keeps the app in the dock, so there the
+     window hides and the dock brings it back; everywhere else closing the window quits. */
+  ipcMain.on('tb:close', (e) => { if (e.sender === bar.webContents) { log('close'); if (process.platform === 'darwin') { win.hide(); } else { win.close(); app.quit(); } } });
+  if (process.platform === 'darwin') app.on('activate', () => { if (!win.isDestroyed()) win.show(); });
   ipcMain.on('tb:minimize', (e) => { if (e.sender === bar.webContents) { log('minimize'); win.minimize(); } });
   ipcMain.on('tb:toggle', (e) => { if (e.sender === bar.webContents) { log('toggle'); win.isMaximized() ? win.unmaximize() : win.maximize(); } });
   bar.webContents.on('did-finish-load', () => { bar.webContents.send('tb:init', { title, icon: icon || null }); state(); });
