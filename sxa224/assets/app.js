@@ -115,3 +115,6 @@ function backup(v){
 window.addEventListener('online',()=>notice(T('Connected. Local work is ready; use Sync to copy workflows to your server.')));
 window.addEventListener('offline',()=>notice(T('Offline · Workflows, runs and approvals stay on this device.')));
 draw();
+/* The opening screen hides when the app reports its first paint, not on a timer. Two frames: the
+   first draw has to reach the screen before we say so. */
+try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.__sentrixPaintedAt=Math.round(performance.now());}catch(e){}if(window.SentrixOpen&&window.SentrixOpen.done)window.SentrixOpen.done();});});}catch(e){}

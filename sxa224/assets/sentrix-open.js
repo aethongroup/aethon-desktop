@@ -62,7 +62,7 @@
       root.id = 'sentrixopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'transform:translateZ(0);animation:ae-splash-out .20s linear .70s forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'transform:translateZ(0);position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity';
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
@@ -102,7 +102,7 @@
       if (!document.getElementById('ae-splash-css')) {
         var st = document.createElement('style');
         st.id = 'ae-splash-css';
-        st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
+        st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}.sxo-out{animation:ae-splash-out .20s linear forwards}';
         (document.head || document.documentElement).appendChild(st);
       }
       (document.body || document.documentElement).appendChild(root);
@@ -182,8 +182,22 @@
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
-      root.addEventListener('click', finish);
-      root.addEventListener('touchstart', finish, { passive: true });
+      /* The overlay hides when the app reports its first paint, not on a timer: a timer that fires
+         before the app has painted leaves the person looking at a black window, and every instrument
+         calls that green. The ceiling at 2.5 s is only for a page that never paints. */
+      var hiding = false;
+      function hide() {
+        if (hiding || done) return;
+        hiding = true;
+        try { window.__sentrixOpen = { hiddenAt: Math.round(performance.now()) }; } catch (e) {}
+        try { root.classList.add('sxo-out'); } catch (e) {}
+        setTimeout(finish, 220);
+      }
+      window.SentrixOpen = window.SentrixOpen || {};
+      window.SentrixOpen.done = hide;
+      try { window.addEventListener('sentrix:painted', hide); } catch (e) {}
+      root.addEventListener('click', hide);
+      root.addEventListener('touchstart', hide, { passive: true });
 
       var frame = function (now) {
         if (done) return;
@@ -217,12 +231,12 @@
           mk.style.filter = 'none';
         }
 
-        if (t >= DUR) { finish(); return; }
+        if (hiding) return;
         raf = requestAnimationFrame(frame);
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 2000);   /* safety: never block the app */
+      hard = setTimeout(hide, 2500);   /* ceiling only: a page that never paints cannot hold the mark */
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }
