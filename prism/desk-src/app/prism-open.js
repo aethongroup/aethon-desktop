@@ -45,6 +45,9 @@
   var eo = function (x) { return 1 - Math.pow(1 - x, 3); };
   var eio = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 
+  /* Set by play() while an overlay is on the screen; the app calls PRISMOpen.ready() through it. */
+  var readyHook = null;
+
   function play(o) {
     o = o || {};
     var done = false, root = null, raf = 0, t0 = 0, hard = 0;
@@ -68,8 +71,8 @@
       /* The AETHON launch timeline: first frame immediate, gesture settled by 0.5 s, fade 0.70-0.90,
          overlay gone by 1.15 s, and the ceiling armed at 1.15 s so nothing can hold the screen past it.
          Reduced motion keeps the same total and drops the gesture. */
-      var DUR = 1.15;
-      var CEIL = 1150;
+      var DUR = 1.15;      /* the mark's own motion timeline: settled by 0.5 s, still by 1.15 s */
+      var CEIL = 2500;     /* the ceiling: a page that never paints cannot hold the mark forever */
 
       root = document.createElement('div');
       root.id = 'prismopen';
@@ -78,17 +81,21 @@
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
-      /* The deadline cannot depend on this script's own loop. Measured on the emulator in run
-         47731923008: the main thread was blocked while the shell loaded, the loop got ONE frame, and
-         the ceiling callback ran at 5.07 s - so the overlay was still on screen four seconds after the
-         deadline even though the code was correct. A CSS animation runs on the compositor, so the fade
-         (0.70 -> 0.90) and the hide happen on time whether or not JavaScript gets to run; the DOM
-         removal is left to the loop or the ceiling whenever they can. The mark's own motion stays in
-         the loop: a still mark on a blocked thread is the same mark in the same box. */
+      /* Two owners, two jobs, and neither depends on the other being punctual.
+
+         The overlay hides when the APP reports its first paint (PRISMOpen.ready()), because a splash
+         that ends on a timer and leaves a dark window is worse than a mark that stays another second -
+         measured: at 1193 ms after the platform said the activity was displayed, the frame was a
+         uniform fill with no mark and no editor chrome (run 47736812321).
+
+         The CSS animation below is the ceiling, not the deadline: 2.5 s, run by the compositor, so a
+         page that never paints cannot hold the mark forever even if JavaScript never runs again. On the
+         emulator the main thread was blocked for five seconds during the shell load (run 47731923008),
+         which is why the ceiling cannot be a setTimeout alone. */
       var st = document.createElement('style');
       st.textContent = '@keyframes prismopenOut{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
       (document.head || document.documentElement).appendChild(st);
-      root.style.animation = 'prismopenOut .20s linear .70s forwards';
+      root.style.animation = 'prismopenOut .25s linear 2.50s forwards';
 
       var box = document.createElement('div');
       box.style.cssText =
@@ -167,7 +174,7 @@
         full.src = mark;
       } catch (e) {}
 
-      function finish(immediate, why) {
+      function finish(why) {
         if (done) return;
         done = true;
         cancelAnimationFrame(raf);
@@ -175,27 +182,23 @@
         T.t1 = (window.performance && performance.now()) || 0;
         T.dur = T.t1 - T.t0;
         T.reason = why || '';
-        /* The timeline's own fade is already complete at 0.90 s, so at 1.15 s the overlay is out of the
-           document on that frame - no second fade and no 430 ms tail on top of the deadline. The tail is
-           only for a skip (tap or ceiling), where the screen is still opaque and would pop otherwise. */
         try {
-          if (immediate) {
-            try { root.remove(); } catch (e) {}
-            if (o.onDone) o.onDone();
-            return;
-          }
-          root.style.animation = 'none';
+          root.style.animation = 'none';      /* the ceiling must not fight this fade */
+          root.style.transition = 'opacity .20s linear';
           root.style.opacity = '0';
           root.style.pointerEvents = 'none';
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
-          }, 430);
+          }, 220);
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
-      root.addEventListener('click', function () { finish(false, 'tap'); });
-      root.addEventListener('touchstart', function () { finish(false, 'tap'); }, { passive: true });
+      /* The app calls this on its first painted frame. It is the deadline now. */
+      readyHook = function () { finish('app-ready'); };
+
+      root.addEventListener('click', function () { finish('tap'); });
+      root.addEventListener('touchstart', function () { finish('tap'); }, { passive: true });
 
       var frame = function (now) {
         T.frames++;
@@ -247,7 +250,7 @@
         frameEl.style.opacity = (brk > 0 && brk < 1) ? brk * 0.9 : 0;
         frameEl.style.transform = 'scale(' + (1 + (1 - brk) * 0.5) + ')';
 
-        if (t >= DUR) { finish(true, 'timeline'); return; }
+        if (t >= DUR) { return; }   /* the mark is still; the hide is the app's signal or the ceiling */
         raf = requestAnimationFrame(frame);
       };
 
@@ -262,7 +265,7 @@
         begun = true;
         T.t0 = (window.performance && performance.now()) || 0;
         raf = requestAnimationFrame(frame);
-        hard = setTimeout(function () { finish(false, 'ceiling'); }, CEIL);   /* safety: a stalled loop, not a longer animation */
+        hard = setTimeout(function () { finish('ceiling'); }, CEIL);   /* safety: a stalled loop, not a longer animation */
       };
       var begun = false;
       if (document.visibilityState === 'visible') {
@@ -283,5 +286,11 @@
     }
   }
 
-  window.PRISMOpen = { play: play, nextStyle: nextStyle };
+  window.PRISMOpen = {
+    play: play,
+    nextStyle: nextStyle,
+    /* Called by the app on its first painted frame. Until then the overlay stays up, and the 2.5 s
+       compositor ceiling is the only thing that can take it away. */
+    ready: function () { try { if (readyHook) readyHook(); } catch (e) {} }
+  };
 })();

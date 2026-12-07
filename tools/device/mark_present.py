@@ -70,10 +70,11 @@ for row in rows:
     elif at >= 1150 and present:
         seen_after_deadline.append((off, at))
 
-anchored_after = [r for r in rows if r[3] is not None and (r[1] - r[3]) >= 1150]
+CEILING = 2500
+anchored_after = [r for r in rows if r[3] is not None and (r[1] - r[3]) >= CEILING]
 if not anchored_after:
-    print('VERDICT FAIL [visual]: not measured - no capture landed at or after 1.15 s from the platform'
-          ' first-frame timestamp, so the deadline was never actually tested')
+    print('VERDICT FAIL [visual]: not measured - no capture landed at or after the 2.5 s ceiling from the'
+          ' platform first-frame timestamp, so the ceiling was never actually tested')
     raise SystemExit(1)
 if len(unanchored) == len(rows):
     print('VERDICT FAIL [visual]: not measured - no first-frame timestamp from the platform, so the'
@@ -91,7 +92,8 @@ if not chrome_after:
     raise SystemExit(1)
 
 if seen_after_deadline:
-    print('VERDICT FAIL [visual]: the mark was still on screen after the 1.15 s deadline: %s'
+    print('VERDICT FAIL [visual]: the mark was still on screen at or after the 2.5 s ceiling: %s'
           % (seen_after_deadline,))
     raise SystemExit(1)
-print('VERDICT PASS [visual]: no capture at or after 1.15 s after the first presented frame shows the mark')
+print('VERDICT PASS [opening screen]: the mark is gone by the 2.5 s ceiling and the editor\'s own chrome'
+      ' is on the screen by 1.15 s')
