@@ -1,4 +1,8 @@
 name: CORTEX desktop 5.84.0 DATUM release (Windows)
+# The 5.82/5.83 release workflows are archived in .github/workflows-archive/: they were kept on
+# main with a `with:` block orphaned onto a `run:` step, which made them unparseable, and GitHub
+# created a failed run named after each of them on every push to main. History keeps them; the
+# Actions list no longer lies about them. This file is the current desktop release path.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -250,7 +254,7 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9345' -PassThru
           Start-Sleep -Seconds 12
           npm install ws@8 --no-audit --no-fund | Out-Null
-          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\dots --label CORTEX
+          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\dots --label CORTEX --pre-size 800x600
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'CORTEX' } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
