@@ -1,0 +1,112 @@
+name: Splash handover (cold start, frame by frame)
+# What a packaged app shows from the moment it is launched: the system's native
+# starting window, the first frame the WebView paints, and whether a blank
+# frame sits between them. Measured from a screen recording of a cold launch on
+# a real emulator, not from source, and reported as a frame timeline per app.
+#
+# Also reports the platform's cold-start numbers (am start -W, three runs) which
+# is what a cold-start delta between two builds is measured from.
+on:
+  workflow_dispatch:
+    inputs:
+      cortex_url:
+        description: CORTEX plain APK URL
+        required: true
+        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/cortex-android-v5.16.5/CORTEX-Android-5.16.5-release.apk'
+        type: string
+      orion_url:
+        description: ORION APK URL (build A)
+        required: true
+        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.4.11/ORION-Android-0.4.11-release.apk'
+        type: string
+      orion_b_url:
+        description: Optional second ORION APK URL (build B), for the cold-start delta
+        required: false
+        default: ''
+        type: string
+      redline_url:
+        description: REDLINE APK URL
+        required: true
+        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/overdrive/v0.8.35/REDLINE-android.apk'
+        type: string
+      forge_url:
+        description: FORGE APK URL
+        required: true
+        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/forge-android-v1.0.9/FORGE-Android-1.0.9-release.apk'
+        type: string
+      profile:
+        description: Emulator device profile
+        required: true
+        default: 'pixel_6'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  splash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the four APKs
+        env:
+          CORTEX_URL: ${{ inputs.cortex_url }}
+          ORION_URL: ${{ inputs.orion_url }}
+          ORION_B_URL: ${{ inputs.orion_b_url }}
+          REDLINE_URL: ${{ inputs.redline_url }}
+          FORGE_URL: ${{ inputs.forge_url }}
+        run: |
+          set -e
+          mkdir -p apks
+          get() { curl -fsSL --retry 3 -o "apks/$2" "$1"; echo "$2 $(stat -c%s "apks/$2") $(sha256sum "apks/$2" | cut -c1-16)"; }
+          get "$CORTEX_URL"  CORTEX-Android-5.16.5-release.apk
+          get "$ORION_URL"   ORION-Android-0.4.11-release.apk
+          if [ -n "$ORION_B_URL" ]; then get "$ORION_B_URL" ORION-Android-0.4.12-release.apk; fi
+          get "$REDLINE_URL" REDLINE-android.apk
+          get "$FORGE_URL"   FORGE-Android-1.0.9-release.apk
+          ls -l apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record the cold starts
+        env:
+          HAS_ORION_B: ${{ inputs.orion_b_url != '' }}
+        run: |
+          set -e
+          APPS="cortex|com.aethon.omniverse|com.aethon.omniverse.MainActivity|CORTEX-Android-5.16.5-release.apk
+orion|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.11-release.apk"
+          if [ "$HAS_ORION_B" = "true" ]; then
+            APPS="$APPS
+orionb|com.aethon.orion|com.aethon.orion.MainActivity|ORION-Android-0.4.12-release.apk"
+          fi
+          APPS="$APPS
+redline|group.aethon.overdrive|group.aethon.overdrive.MainActivity|REDLINE-android.apk
+forge|dev.aethongroup.forge|dev.aethongroup.forge.MainActivity|FORGE-Android-1.0.9-release.apk"
+          echo "$APPS" > /tmp/apps.txt
+          cat /tmp/apps.txt
+
+      - name: Launch each app cold and read the frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          disable-animations: true
+          script: |
+            export APPS="$(cat /tmp/apps.txt)"
+            bash tools/splash/splash-handover.sh
+
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: splash-handover-evidence
+          path: ev/
+          if-no-files-found: warn
