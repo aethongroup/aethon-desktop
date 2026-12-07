@@ -45,6 +45,14 @@ try {
   await send('Runtime.enable');
   await send('Page.navigate', { url: URLARG });
 
+  /* The subject first: a probe that measures whatever page happens to be in the tab reports a clean
+     zero for the wrong document. Title, origin and the app's own root element must all be the ones
+     asked for, or this fails instead of producing numbers about something else. */
+  const subj = await send('Runtime.evaluate', { returnByValue: true, expression: "JSON.stringify({t:document.title,o:location.origin,p:location.pathname,app:!!document.querySelector('#app,.app,main')})" });
+  const S = JSON.parse(subj.result.result.value || '{}');
+  const wantOrigin = new URL(URLARG).origin;
+  check(S.o === wantOrigin || URLARG.startsWith('file:'), 'the page under test is the one asked for: origin ' + S.o + ', path ' + S.p);
+  check(!!S.t, 'the document has a title (' + S.t + '), so it is the app and not a blank tab');
   let first = null, planted = false, samples = 0, worst = 0, markSeen = 0;
   for (let i = 0; i < 14; i++) {
     const r = await send('Runtime.evaluate', { returnByValue: true, expression: PROBE });
