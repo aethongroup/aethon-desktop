@@ -51,13 +51,13 @@ for (const p of parts) {
     const idx = p.indexOf('\r\n\r\n');
     const cut = idx === -1 ? p.indexOf('\n\n') : idx;
     if (cut === -1) continue;
-    live = p.slice(cut + (idx === -1 ? 2 : 4)).replace(/\r?\n-$/, '').replace(/\r?\n$/, '');
+    live = p.slice(cut + (idx === -1 ? 2 : 4)).replace(/\r?\n-$/, '').replace(/(\r?\n)+$/, '');
     break;
   }
 }
 if (live === null) notMeasured('the multipart answer carried no script part');
 
-const repo = fs.readFileSync(REPO_FILE, 'utf8').replace(/\r?\n$/, '');
+const repo = fs.readFileSync(REPO_FILE, 'utf8').replace(/(\r?\n)+$/, '');
 const liveBytes = Buffer.byteLength(live, 'utf8');
 const repoBytes = Buffer.byteLength(repo, 'utf8');
 if (live === repo) {
