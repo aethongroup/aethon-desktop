@@ -1,3 +1,5 @@
+package com.aethon.lucid;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -8,50 +10,48 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.util.AttributeSet;
 
 /**
  * The pre-Android-12 starting window, sized at draw time instead of in dp.
  *
- * A layer-list with a bitmap draws the bitmap at its intrinsic dp size, so the mark is a fixed
- * size on every phone while the opening screen's box scales with the short side. On a 360dp phone
- * that is exact, on 390dp the native mark is 7% small and on 411dp 12% small, which is a visible
- * size step at hand-over. This Drawable draws the fill and then the mark inside a square box of
- * round(`fraction` x the shorter side), rounded exactly as the page rounds it, contained and never stretched - the same rule the page uses - so
- * the hand-over is exact on any screen.
+ * A layer-list with a bitmap draws the bitmap at its intrinsic dp size, so the mark is a fixed size
+ * on every phone while the opening screen's box scales with the short side. On a 360dp phone that is
+ * exact, on 390dp the native mark is 7% small and on 411dp 12% small, which is a visible size step at
+ * hand-over. This Drawable draws the fill and then the mark inside a square box of round(fraction x
+ * the shorter side), contained and never stretched - the same rule the page uses.
  *
- * Use it for the pre-12 window background:
- *
- *     if (Build.VERSION.SDK_INT < 31) {
- *         getWindow().setBackgroundDrawable(
- *             new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06070d, 0.296f));
- *     }
- *
- * On Android 12 and above the platform draws the system splash in its own 288dp box, so nothing
- * here applies; res/values-v31/styles.xml is used instead and its tolerance is stated in the README.
- *
- * Replace 0xFF06070d with this program's fill and keep 0.296f as it is - the box is the same for
- * every program; only the mark's own bitmap and the fill differ.
+ * It is constructed from XML, not from code: a Drawable that needs constructor arguments cannot be
+ * inflated, and one set in onCreate is set after the system has already built the starting window,
+ * so the person would see the layer-list bitmap and never this. It is referenced as
+ * android:windowBackground by AppTheme.NoActionBarLaunch (see res/drawable/splash_mark_window.xml).
  */
 public class SplashMarkDrawable extends Drawable {
 
+    /** The page's box: 0.296 of the short side. The same number in the opening screen. */
+    private static final float BOX_FRACTION = 0.296f;
+    /** This program's fill. */
+    private static final int FILL = 0xFF06060D;
+
     private final Bitmap mark;
-    private final int fill;
-    private final float fraction;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
 
-    public SplashMarkDrawable(Context context, int markRes, int fillColor, float fraction) {
-        this.mark = BitmapFactory.decodeResource(context.getResources(), markRes);
-        this.fill = fillColor;
-        this.fraction = fraction;
+    public SplashMarkDrawable(Context context, AttributeSet attrs) {
+        int markRes = attrs == null ? 0
+                : attrs.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android", "src", 0);
+        this.mark = markRes == 0
+                ? null
+                : BitmapFactory.decodeResource(context.getResources(), markRes);
     }
 
     @Override
     public void draw(Canvas canvas) {
         Rect bounds = getBounds();
-        canvas.drawColor(fill);
+        canvas.drawColor(FILL);
         if (mark == null || mark.getWidth() == 0 || mark.getHeight() == 0) return;
-        float box = Math.round(Math.min(bounds.width(), bounds.height()) * fraction);
+        float box = Math.round(Math.min(bounds.width(), bounds.height()) * BOX_FRACTION);
         float scale = Math.min(box / mark.getWidth(), box / mark.getHeight());
         float w = mark.getWidth() * scale;
         float h = mark.getHeight() * scale;

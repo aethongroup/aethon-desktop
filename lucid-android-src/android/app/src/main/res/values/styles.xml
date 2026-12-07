@@ -19,16 +19,14 @@
     </style>
 
 
+    <!-- The theme the launch activity applies (see AndroidManifest). Everything that decides what
+         the person sees before the page paints hangs off this name, on every Android version. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <!-- the starting window: the #06060d fill with splash_mark centred in the 0.296 box, the same
-             box the opening screen draws (see OPENING-SCREEN.md) -->
-        <item name="android:background">@drawable/launch_background</item>
-        <!-- The system splash on Android 12+ takes its background from here, not from the window
-             background: this is the colour every LUCID surface uses, so the system frame sits on the
-             same near-black as the splash drawable, the app window and the page. The animated icon is
-             deliberately left unset until there is a transparent export of the splash orb big enough
-             for the 288dp box (864px at 3x, 1152px at 4x); the only larger mark we have is a different
-             render, and swapping it in would change the artwork. -->
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <!-- the starting window, before Android 12: the #06060d fill with splash_mark in the 0.296
+             box, drawn at the real short side of the screen instead of a fixed dp size -->
+        <item name="android:windowBackground">@drawable/splash_mark_window</item>
+        <!-- the colour every LUCID surface uses, so the frame Android draws under the app is the
+             same near-black as the splash, the window and the page -->
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
     </style>
 </resources>

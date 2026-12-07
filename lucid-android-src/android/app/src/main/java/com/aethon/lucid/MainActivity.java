@@ -39,12 +39,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        /* the launch surface: the mark is drawn inside a square box of round(0.296 x the short side)
-           at draw time, which is the box the page's own opening screen draws, so the hand-over from
-           the system splash to our window does not step in size on a phone whose short side is not
-           360dp. splash_mark.png is trimmed to its ink (canvas == ink). */
-        getWindow().setBackgroundDrawable(
-            new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, 0.296f));
+        /* the launch surface is the theme, not this method: AppTheme.NoActionBarLaunch points its
+           windowBackground at splash_mark_window.xml, which is inflated before the system builds the
+           starting window. Setting a drawable here would come too late to be seen. */
 
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
