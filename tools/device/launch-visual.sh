@@ -12,7 +12,13 @@ mkdir -p ev
 pkg=dev.aethongroup.prism
 activity=$pkg/.MainActivity
 
-layer=$(adb shell dumpsys SurfaceFlinger --list | tr -d '\r' | grep -F "$pkg" | grep -v Background | head -1)
+# The layer to time is the app's own window surface, not the input sink. Run 47734776093 picked
+# "ActivityRecordInputSink dev.aethongroup.prism/.MainActivity#166", which never presents a frame, so
+# every timestamp came back none and the check passed on nothing. All candidates are written to the
+# artifact so the choice can be audited.
+adb shell dumpsys SurfaceFlinger --list | tr -d '\r' > ev/visual-layers.txt
+layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | grep -E '#0$' | head -1)
+[ -n "$layer" ] || layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | head -1)
 echo "layer: $layer" | tee ev/visual-layer.txt
 
 for off in 800 1300 2000; do

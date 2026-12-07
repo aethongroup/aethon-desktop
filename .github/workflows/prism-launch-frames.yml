@@ -66,6 +66,11 @@ jobs:
 
       # The emulator runner executes `script` line by line, which no heredoc survives, so the whole
       # procedure lives in tools/device/launch-frames.sh and this step just runs that file.
+      # The pixel check needs to decode a PNG. Run 47734776093 came back PROBE-UNAVAILABLE because
+      # Pillow was not on the runner, which is a measurement that never happened.
+      - name: Pillow for the pixel check
+        run: python3 -m pip install --quiet pillow
+
       - name: Launch frames and real insets on a cutout device
         uses: reactivecircus/android-emulator-runner@v2
         with:

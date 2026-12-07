@@ -20,6 +20,7 @@ for line in open(times):
 
 print('offset_ms  capture_ms_after_first_presented  mark')
 seen_after_deadline = []
+unanchored = []
 for off, tb, ta, first in rows:
     path = os.path.join(ev, 'visual-%d.png' % off)
     im = Image.open(path).convert('L')
@@ -35,9 +36,18 @@ for off, tb, ta, first in rows:
     else:
         at = -1
     print('%9d  %10d  %s (%d bright px)' % (off, at, 'PRESENT' if present else 'absent', bright))
-    if at >= 1150 and present:
+    if at < 0:
+        unanchored.append((off, present))
+    elif at >= 1150 and present:
         seen_after_deadline.append((off, at))
 
+if len(unanchored) == len(rows):
+    print('VERDICT FAIL [visual]: not measured - no presented-frame timestamp for the app layer, so the'
+          ' capture offsets cannot be anchored to the first painted frame')
+    raise SystemExit(1)
+for off, present in unanchored:
+    print('NOTE visual: offset %d ms is unanchored (no presented timestamp); its pixels still count as'
+          ' evidence of what was on the screen at roughly that moment' % off)
 if seen_after_deadline:
     print('VERDICT FAIL [visual]: the mark was still on screen after the 1.15 s deadline: %s'
           % (seen_after_deadline,))
