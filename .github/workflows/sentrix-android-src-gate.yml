@@ -156,6 +156,41 @@ jobs:
             python3 tools/release/android_insets_assert.py ev/insets.txt "$DPI"
             adb exec-out screencap -p > ev/insets-shot.png
             ls -l ev/insets-shot.png
+            echo '--- the update path: an older build must reach the system installer'
+            set -e
+            BT=$ANDROID_HOME/build-tools/34.0.0
+            mkdir -p ev
+            echo '--- the built APK must declare the install permission'
+            $BT/aapt2 dump permissions apk/sentrix.apk | tee ev/permissions.txt
+            grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' ev/permissions.txt || { echo 'FAIL: the APK does not declare REQUEST_INSTALL_PACKAGES, so the in-app update can never finish the install'; exit 1; }
+            echo '--- build an older copy of the same source, so the app sees the published release as newer'
+            echo "${{ secrets.SENTRIX_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/sentrix-release.jks"
+            printf '%s' "${{ secrets.SENTRIX_KEYSTORE_PASSWORD }}" > "$HOME/.sx-ks-pass"
+            chmod 600 "$HOME/.sx-ks-pass"
+            ( cd android/sentrix && VC=20 VN=2.2.12 ./build.sh 2>&1 | tail -3 )
+            OLD=android/sentrix/Sentrix-Android-2.2.12.apk
+            test -f "$OLD" || { echo 'FAIL: the older copy was not built, so the update card cannot be exercised'; exit 1; }
+            adb install -r "$OLD" | tee ev/update-install-old.txt
+            adb shell appops set app.sentrix REQUEST_INSTALL_PACKAGES allow || true
+            adb shell am force-stop app.sentrix; sleep 2
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 16
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity' | tee ev/update-top-start.txt
+            grep -q 'app\.sentrix' ev/update-top-start.txt || { echo 'FAIL: the older build never came to the foreground, so the update card was not on screen'; exit 1; }
+            echo '--- the card must offer the update'
+            python3 tools/release/android_cdp.py "(function(){var t=document.body.innerText;var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /Update now|\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0622\u0646/.test(x.textContent)});return JSON.stringify({card:/Update available|\u062a\u062d\u062f\u064a\u062b \u0645\u062a\u0627\u062d/.test(t),buttons:b.length})})()" | tee ev/update-card.txt
+            grep -q '"card":true' ev/update-card.txt || { echo 'FAIL: the update card did not appear in the older build, so nothing about the update path was measured'; cat ev/update-card.txt; exit 1; }
+            echo '--- tapping Update now must reach the system installer'
+            python3 tools/release/android_cdp.py "(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /Update now|\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0622\u0646/.test(x.textContent)});if(!b.length)return 'no-button';b[0].click();return 'clicked'})()" | tee ev/update-click.txt
+            grep -q clicked ev/update-click.txt || { echo 'FAIL: the update button was not there to tap'; exit 1; }
+            echo '--- the installer must come to the front within a minute'
+            for i in $(seq 1 12); do sleep 5; adb shell dumpsys activity activities | grep -E 'topResumedActivity' > ev/update-top.txt 2>&1 || true; grep -qiE 'packageinstaller|PackageInstaller' ev/update-top.txt && { echo "INSTALLER PASS: the system installer opened"; break; }; done
+            grep -qiE 'packageinstaller|PackageInstaller' ev/update-top.txt || { echo 'FAIL: the update never reached the system installer within a minute'; cat ev/update-top.txt; exit 1; }
+            adb exec-out screencap -p > ev/update-installer.png
+            adb shell uiautomator dump /sdcard/up.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/up.xml ev/update-installer.xml >/dev/null 2>&1 || true
+            echo '--- what the system said on the installer screen (Play Protect wording is recorded, not judged, here: this image has no Play Protect)'
+            grep -io 'play protect\|unsafe\|blocked\|scanned\|install unknown apps' ev/update-installer.xml 2>/dev/null | sort | uniq -c || echo 'no Play Protect or unknown-sources wording on the installer screen'
+            adb shell input keyevent 4 || true
       - name: The built app must not report its paint from an animation frame
         run: |
           set -e
@@ -221,46 +256,6 @@ jobs:
           cat /tmp/v.json
           python3 -c "import json;d=json.load(open('/tmp/v.json'));v=d.get('version');u=d.get('url','');assert v,'no version in the answer';assert u.endswith('.apk'),'the version answer does not point at an apk: '+u;print('VERSION PASS: '+v+' at '+d['tag'])"
 
-      - name: The update path must reach the system installer
-        run: |
-          set -e
-          BT=$ANDROID_HOME/build-tools/34.0.0
-          mkdir -p ev
-          echo '--- the built APK must declare the install permission'
-          $BT/aapt2 dump permissions apk/sentrix.apk | tee ev/permissions.txt
-          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' ev/permissions.txt || { echo 'FAIL: the APK does not declare REQUEST_INSTALL_PACKAGES, so the in-app update can never finish the install'; exit 1; }
-          echo '--- build an older copy of the same source, so the app sees the published release as newer'
-          echo "${{ secrets.SENTRIX_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/sentrix-release.jks"
-          printf '%s' "${{ secrets.SENTRIX_KEYSTORE_PASSWORD }}" > "$HOME/.sx-ks-pass"
-          chmod 600 "$HOME/.sx-ks-pass"
-          ( cd android/sentrix && VC=20 VN=2.2.12 ./build.sh 2>&1 | tail -3 )
-          OLD=android/sentrix/Sentrix-Android-2.2.12.apk
-          test -f "$OLD" || { echo 'FAIL: the older copy was not built, so the update card cannot be exercised'; exit 1; }
-          adb install -r "$OLD" | tee ev/update-install-old.txt
-          adb shell appops set app.sentrix REQUEST_INSTALL_PACKAGES allow || true
-          adb shell am force-stop app.sentrix; sleep 2
-          adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 16
-          adb shell dumpsys activity activities | grep -E 'topResumedActivity' | tee ev/update-top-start.txt
-          grep -q 'app\.sentrix' ev/update-top-start.txt || { echo 'FAIL: the older build never came to the foreground, so the update card was not on screen'; exit 1; }
-          echo '--- the card must offer the update'
-          python3 tools/release/android_cdp.py "(function(){var t=document.body.innerText;var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /Update now|\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0622\u0646/.test(x.textContent)});return JSON.stringify({card:/Update available|\u062a\u062d\u062f\u064a\u062b \u0645\u062a\u0627\u062d/.test(t),buttons:b.length})})()" | tee ev/update-card.txt
-          grep -q '"card":true' ev/update-card.txt || { echo 'FAIL: the update card did not appear in the older build, so nothing about the update path was measured'; cat ev/update-card.txt; exit 1; }
-          echo '--- tapping Update now must reach the system installer'
-          python3 tools/release/android_cdp.py "(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /Update now|\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0622\u0646/.test(x.textContent)});if(!b.length)return 'no-button';b[0].click();return 'clicked'})()" | tee ev/update-click.txt
-          grep -q clicked ev/update-click.txt || { echo 'FAIL: the update button was not there to tap'; exit 1; }
-          echo '--- the installer must come to the front within a minute'
-          for i in $(seq 1 12); do
-            sleep 5
-            adb shell dumpsys activity activities | grep -E 'topResumedActivity' > ev/update-top.txt 2>&1 || true
-            if grep -qiE 'packageinstaller|PackageInstaller' ev/update-top.txt; then echo "INSTALLER PASS: the system installer opened"; break; fi
-          done
-          grep -qiE 'packageinstaller|PackageInstaller' ev/update-top.txt || { echo 'FAIL: the update never reached the system installer within a minute'; cat ev/update-top.txt; exit 1; }
-          adb exec-out screencap -p > ev/update-installer.png
-          adb shell uiautomator dump /sdcard/up.xml >/dev/null 2>&1 || true
-          adb pull /sdcard/up.xml ev/update-installer.xml >/dev/null 2>&1 || true
-          echo '--- what the system said on the installer screen (Play Protect wording is recorded, not judged, here: this image has no Play Protect)'
-          grep -io 'play protect\|unsafe\|blocked\|scanned\|install unknown apps' ev/update-installer.xml 2>/dev/null | sort | uniq -c || echo 'no Play Protect or unknown-sources wording on the installer screen'
-          adb shell input keyevent 4 || true
       - name: Hand back the APK this gate tested
         if: always()
         uses: actions/upload-artifact@v4
