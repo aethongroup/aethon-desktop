@@ -157,6 +157,13 @@ public class MainActivity extends BridgeActivity {
             watchFirstFrame(bridge.getWebView());
         }
 
+        /* A WebView ignores a blob: download, so an export started in the app wrote nothing at all.
+           This bridge is what the page's LucidNative.saveFile/shareFile call into: the bytes land in
+           the phone's Downloads folder, and the same file can go to the system share sheet. */
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().addJavascriptInterface(new ExportBridge(), "LucidAndroid");
+        }
+
         /* the insets arrive before the page has parsed its script, and again on rotation; these
            re-sends cover the page finishing its load without replacing Capacitor's web view client */
         for (long delay : new long[] {400L, 1200L, 3000L}) {
@@ -274,5 +281,59 @@ public class MainActivity extends BridgeActivity {
         final String js = "window.__aethonInsets&&window.__aethonInsets({top:" + t + ",bottom:" + b
                 + ",left:" + l + ",right:" + r + ",ime:" + ime + "})";
         bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(js, null));
+    }
+
+
+    /* Files a browser download cannot deliver inside a WebView. Both methods arrive on the
+       JavaScript bridge's background thread, so anything touching the UI is posted back. */
+    public class ExportBridge {
+        private byte[] bytes(String b64) {
+            try { return android.util.Base64.decode(b64, android.util.Base64.DEFAULT); }
+            catch (Exception e) { return new byte[0]; }
+        }
+
+        @android.webkit.JavascriptInterface
+        public void saveToDownloads(String name, String mime, String b64) {
+            byte[] data = bytes(b64);
+            if (data.length == 0) return;
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                    cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) { Log.w(TAG, "export: no Downloads row"); return; }
+                    java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                    if (os != null) { os.write(data); os.close(); Log.i(TAG, "export saved " + name + " bytes=" + data.length); }
+                } else {
+                    java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    if (!dir.exists()) dir.mkdirs();
+                    java.io.File f = new java.io.File(dir, name);
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                    fos.write(data); fos.close();
+                    android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{f.getAbsolutePath()}, null, null);
+                    Log.i(TAG, "export saved " + name + " bytes=" + data.length);
+                }
+            } catch (Exception e) { Log.w(TAG, "export failed " + e); }
+        }
+
+        @android.webkit.JavascriptInterface
+        public void shareFile(String name, String mime, String b64) {
+            byte[] data = bytes(b64);
+            if (data.length == 0) return;
+            try {
+                java.io.File f = new java.io.File(getCacheDir(), name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                fos.write(data); fos.close();
+                android.net.Uri u = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f);
+                android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(android.content.Intent.EXTRA_STREAM, u);
+                send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final android.content.Intent chooser = android.content.Intent.createChooser(send, name);
+                runOnUiThread(() -> { try { startActivity(chooser); Log.i(TAG, "share opened " + name); } catch (Exception e) { Log.w(TAG, "share failed " + e); } });
+            } catch (Exception e) { Log.w(TAG, "share failed " + e); }
+        }
     }
 }

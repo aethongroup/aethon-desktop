@@ -2,6 +2,7 @@ const C = "v765";
 const FILES = ["./",
   "viewer",
   "app.js",
+  "native.js",
   "i18n.js",
   "looks.css",
   "looks.js",

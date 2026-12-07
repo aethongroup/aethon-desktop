@@ -293,6 +293,7 @@
     "Delete {name}?",
     "That language is not translated yet - the interface stays English until it is",
     "Canvas {n}",
-    "The reply came back in the wrong script for that language. Ask again, or pick another language."
+    "The reply came back in the wrong script for that language. Ask again, or pick another language.",
+    "Saved to Downloads"
   ]
 }

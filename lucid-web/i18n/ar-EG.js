@@ -296,4 +296,5 @@ window.LUCIDTR['ar-EG'] = {
   "That language is not translated yet - the interface stays English until it is": "اللغة دي لسه ما اترجمتش — الواجهة هتفضل إنجليزي لحد ما الترجمة توصل",
   "Canvas {n}": "لوحة {n}",
   "The reply came back in the wrong script for that language. Ask again, or pick another language.": "الرد رجع بخط لغة تانية. جرّب تاني أو اختار لغة غيرها.",
+  "Saved to Downloads": "اتحفظ في التنزيلات",
 };

@@ -300,4 +300,5 @@ window.LUCIDTR['ar-SA'] = {
   "That language is not translated yet - the interface stays English until it is": "هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة",
   "Canvas {n}": "لوحة {n}",
   "The reply came back in the wrong script for that language. Ask again, or pick another language.": "جاء الرد بخط لغة أخرى. أعد المحاولة أو اختر لغة غيرها.",
+  "Saved to Downloads": "حُفظ في التنزيلات",
 };

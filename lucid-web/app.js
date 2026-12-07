@@ -706,7 +706,24 @@ function makeZip(files) {
   const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cl, true); end.setUint32(16, off, true);
   return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/zip' });
 }
+/* A blob: download is invisible to an Android WebView, so in the app the bytes go through the
+   native bridge into Downloads; on the web this falls straight through to the browser download. */
+function nativeSave(blob, name) {
+  const N = window.LucidNative;
+  if (!N || !N.canSave || !N.canSave()) return null;
+  return new Promise((res) => {
+    const r = new FileReader();
+    r.onload = () => { N.saveFile(name, blob.type || 'application/octet-stream', String(r.result)).then(() => res(true)).catch(() => res(false)); };
+    r.onerror = () => res(false);
+    r.readAsDataURL(blob);
+  });
+}
 function saveBlob(blob, name) {
+  const viaNative = nativeSave(blob, name);
+  if (viaNative) { viaNative.then((ok) => { if (ok) toast(t('Saved to Downloads')); else webDownload(blob, name); }); return; }
+  webDownload(blob, name);
+}
+function webDownload(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -1255,10 +1272,7 @@ function exportChat(c) {
   download(`${c.title.replace(/[^\w\u0600-\u06FF -]/g, '') || 'lucid-chat'}.md`, md, 'text/markdown');
 }
 function download(name, text, type) {
-  const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  saveBlob(new Blob([text], { type: type || 'text/plain;charset=utf-8' }), name);
 }
 
 /* ---------------- settings UI ---------------- */
