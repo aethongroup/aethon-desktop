@@ -30,7 +30,14 @@ for SIZE in 412x732 412x700 360x800; do
   done
   echo "== $SIZE (asked for ${PW}x${PH} CSS px at density 160)"
   echo "   app layout line: ${L:-none}"
-  H=$(python3 "$(dirname "$0")/bridges.py" heights 2>&1)
+  # The layout line can come from a configuration change before the desktop is drawn:
+  # at 412x732 the first probe found no #homegrid at all, so the grid numbers were null.
+  # Ask again until the grid is there, and say plainly if it never is.
+  H=""
+  for i in $(seq 1 15); do
+    H=$(python3 "$(dirname "$0")/bridges.py" heights 2>&1)
+    case "$H" in *'"gridClientH":null'*) sleep 2;; *) break;; esac
+  done
   echo "   heights: ${H:-the page did not answer}"
   adb shell screencap -p "/sdcard/h-$SIZE.png" >/dev/null 2>&1 || true
   adb pull "/sdcard/h-$SIZE.png" "ev/heights-$SIZE.png" >/dev/null 2>&1 || true
