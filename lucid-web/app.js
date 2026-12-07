@@ -2248,6 +2248,26 @@ function tmSave() {
 
 })();
 
+/* ---------- what the service worker could not cache ---------- */
+/* The worker reports the files it failed to precache. Console-only was the wrong place: a worker that
+   fails to install silently disables offline use and cache eviction, and it did so here for days. */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'precache-failed' || !d.files || !d.files.length) return;
+    var host = document.getElementById('aboutCacheWarn');
+    if (!host) {
+      var about = document.querySelector('[data-panel="about"]');
+      if (!about) return;
+      host = document.createElement('p');
+      host.id = 'aboutCacheWarn';
+      host.className = 'hint';
+      about.insertBefore(host, about.firstChild);
+    }
+    host.textContent = (isAr() ? 'تحذير: ' + d.files.length + ' ملف لم يُحفظ للعمل دون اتصال.' : 'Warning: ' + d.files.length + ' file(s) could not be cached for offline use.');
+  });
+})();
+
 /* ---------- running version + build id (read from the served bytes, never hardcoded) ---------- */
 (function () {
   function verSync() {

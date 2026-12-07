@@ -1,4 +1,4 @@
-const C = "v73zu";
+const C = "v73zv";
 const FILES = ["./",
   "viewer",
   "app.js",
@@ -128,7 +128,11 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c =>
      worker that never installs never activates, so the previous worker keeps serving and keeps writing
      its own cache. Cache each file on its own and let the rest survive a bad one. */
   Promise.allSettled(FILES.map(f => c.add(new Request(f, { cache: "reload" }))))
-    .then(rs => { const bad = rs.filter(r => r.status === "rejected"); if (bad.length) console.warn("sw: " + bad.length + " file(s) not cached"); }))
+    .then(rs => { const bad = FILES.filter((f, i) => rs[i].status === "rejected");
+      /* A console line is where nobody looks. Hand the list to the page so the app can say it, and keep
+         it for the next worker to read too. */
+      self.__precacheFailed = bad;
+      if (bad.length) { try { self.clients.matchAll({ includeUncontrolled: true }).then(cs => cs.forEach(c => c.postMessage({ type: "precache-failed", files: bad }))); } catch (e) {} } }))
   .then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(self.clients.claim().then(() => caches.keys())
   /* Claim first, then delete. Deleting before claiming leaves a window in which the old worker is
