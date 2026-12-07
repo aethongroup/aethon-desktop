@@ -23,8 +23,11 @@ them. A split that lasts past the next desktop change is a mistake, not a policy
 
 Android 1.9.22 (versionCode 23) is an internal build, not a file anyone downloads. Nothing on screen
 changes in it: the splash_mark drawables are the same box at the same ink, and the only edits are in
-the tree - `values-v31/styles.xml` no longer holds an unreferenced `SplashTheme` (it pointed at a
-`splash_icon` drawable that does not exist and broke the resource link), and instead carries a
-`values-v31` variant of `AppTheme.NoActionBarLaunch` with the platform `windowSplashScreenBackground`,
-so on Android 12+ the frame Android draws under the app comes from the theme the activity really
-uses. Its release is a draft and `/dl/android` keeps serving 1.9.21.
+the tree. `values-v31/styles.xml` no longer holds a separate `SplashTheme` that no activity
+referenced (the first version of it pointed at a `splash_icon` drawable that did not exist and broke
+the resource link). Instead the v31 variant of `AppTheme.NoActionBarLaunch` - the theme the launch
+activity really uses - carries the platform splash: `windowSplashScreenBackground` #06060d and
+`splash_icon` as the animated icon, sized for a 390dp reference (115dp of ink inside the platform's
+288dp box at every density). Below Android 12 the window background is `SplashMarkDrawable`, which
+draws the mark in a box of round(0.296 x the short side) at draw time instead of a fixed dp size.
+Its release is a draft and `/dl/android` keeps serving 1.9.21.

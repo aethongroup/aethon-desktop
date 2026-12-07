@@ -39,23 +39,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        /* the launch surface: the mark is sized from the real short side of this screen, not from a
-           fixed dp drawable, so the hand-over from the system splash to our own window does not step
-           in size on a phone whose short side is not 360dp. splash_mark.png is trimmed to its ink
-           (canvas == ink) and 0.294 is the fraction this app's own splash draws, measured on it.
-           It is read once here and held for the life of the window, so it cannot resize mid-launch. */
-        DisplayMetrics dm0 = getResources().getDisplayMetrics();
-        int shortSide = Math.min(dm0.widthPixels, dm0.heightPixels);
-        int markW = Math.round(shortSide * 0.294f);
-        int markH = Math.round(shortSide * 0.294f);
-        Drawable markSrc = ContextCompat.getDrawable(this, R.drawable.splash_mark);
-        if (markSrc instanceof BitmapDrawable) {
-            Bitmap scaled = Bitmap.createScaledBitmap(((BitmapDrawable) markSrc).getBitmap(), markW, markH, true);
-            Drawable mark = new BitmapDrawable(getResources(), scaled);
-            LayerDrawable launchBg = new LayerDrawable(new Drawable[]{ new ColorDrawable(Color.parseColor("#06060D")), mark });
-            launchBg.setLayerGravity(1, Gravity.CENTER);
-            getWindow().setBackgroundDrawable(launchBg);
-        }
+        /* the launch surface: the mark is drawn inside a square box of round(0.296 x the short side)
+           at draw time, which is the box the page's own opening screen draws, so the hand-over from
+           the system splash to our window does not step in size on a phone whose short side is not
+           360dp. splash_mark.png is trimmed to its ink (canvas == ink). */
+        getWindow().setBackgroundDrawable(
+            new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, 0.296f));
 
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
