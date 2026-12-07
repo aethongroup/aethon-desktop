@@ -89,19 +89,33 @@ function restore(text, tokens) {
 
 // ---------- guards ----------
 const LETTER = /\p{L}/u;
-function looksLatinOnly(s) {
-  const letters = [...s].filter((c) => LETTER.test(c));
-  if (!letters.length) return false;
-  const nonLatin = letters.filter((c) => !/\p{Script=Latin}/u.test(c));
-  return nonLatin.length === 0;
+// Scripts a locale must come back in. Latin-script locales are absent on purpose: an answer in
+// Latin letters is correct there, so there is nothing to assert. `ku` is absent because Kurdish is
+// written in both scripts. The worker has its own table; this one is the client's own check so a
+// wrong-script answer is refused even when the worker's guard does not cover the locale.
+const SCRIPTS = {
+  ar: /[\u0600-\u06FF]/, fa: /[\u0600-\u06FF]/, ur: /[\u0600-\u06FF]/, ps: /[\u0600-\u06FF]/, sd: /[\u0600-\u06FF]/,
+  he: /[\u0590-\u05FF]/, yi: /[\u0590-\u05FF]/,
+  ru: /[\u0400-\u04FF]/, uk: /[\u0400-\u04FF]/, bg: /[\u0400-\u04FF]/, sr: /[\u0400-\u04FF]/, mk: /[\u0400-\u04FF]/,
+  be: /[\u0400-\u04FF]/, kk: /[\u0400-\u04FF]/, ky: /[\u0400-\u04FF]/, tg: /[\u0400-\u04FF]/, mn: /[\u0400-\u04FF]/,
+  el: /[\u0370-\u03FF]/, hy: /[\u0530-\u058F]/, ka: /[\u10A0-\u10FF]/, am: /[\u1200-\u137F]/,
+  hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ne: /[\u0900-\u097F]/,
+  bn: /[\u0980-\u09FF]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/,
+  ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/,
+  si: /[\u0D80-\u0DFF]/, th: /[\u0E00-\u0E7F]/, lo: /[\u0E80-\u0EFF]/,
+  my: /[\u1000-\u109F\uAA60-\uAA7F]/, km: /[\u1780-\u17FF]/,
+  ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
+};
+function scriptOk(locale, out) {
+  const pat = SCRIPTS[locale.toLowerCase().split(/[-_]/)[0]];
+  return !pat || pat.test(out);
 }
 
 function judge(src, out, locale) {
   if (!out || !out.trim()) return "empty";
   if (out.trim() === src.trim() && LETTER.test(src)) return "identical";
   for (const b of BRANDS) if (src.includes(b) && !out.includes(b)) return "brand_lost:" + b;
-  // A Latin-script locale may legitimately return Latin text; a non-Latin locale may not.
-  if (!/^[a-z]{2}$/.test(locale) && looksLatinOnly(out) && LETTER.test(src)) return "wrong_script";
+  if (LETTER.test(src) && !scriptOk(locale, out)) return "wrong_script";
   return null;
 }
 

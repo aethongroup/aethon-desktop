@@ -48,6 +48,7 @@ const server = http.createServer((req, res) => {
       if (s === "Save changes") return { in: s, out: "Save changes" };            // identical -> refused
       if (s === "ORION is ready") return { in: s, out: "Bereit" };                // brand lost -> refused
       if (s === "Window @@0@@ closed") return { in: s, out: "Fenster @@0@@ geschlossen" };
+      if (s === "Quit") return { in: s, out: "Quit now" };
       return { in: s, out: "x" };                                                 // unreachable here
     });
     res.writeHead(200, { "content-type": "application/json" });
@@ -75,6 +76,32 @@ const pack = JSON.parse(fs.readFileSync(path.join(packs, "de.json"), "utf8"));
 const rep = JSON.parse(fs.readFileSync(report, "utf8"));
 const e = rep.locales.de || {};
 
+// Scenario 2: a Gujarati pack must refuse a Latin-only answer, because the script table says so.
+const packs2 = path.join(dir, "lang2");
+fs.mkdirSync(packs2, { recursive: true });
+fs.writeFileSync(path.join(packs2, "en.json"), JSON.stringify({ k9: "Quit" }, null, 1));
+fs.writeFileSync(path.join(packs2, "gu.json"), JSON.stringify({}, null, 1));
+const report2 = path.join(dir, "report2.json");
+const server2 = http.createServer((req, res) => {
+  let b = "";
+  req.on("data", (c) => (b += c));
+  req.on("end", () => {
+    const q = JSON.parse(b || "{}");
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ results: (q.strings || []).map((s) => ({ in: s, out: "Quit now" })) }));
+  });
+});
+await new Promise((r) => server2.listen(0, "127.0.0.1", r));
+const url2 = "http://127.0.0.1:" + server2.address().port;
+const child2 = spawn(process.execPath, [
+  path.join(import.meta.dirname, "translate-packs.mjs"),
+  "--packs", packs2, "--memory", mem, "--keys", "k9", "--locales", "gu", "--report", report2,
+], { env: { ...process.env, TW_URL: url2 } });
+await new Promise((r) => child2.on("close", r));
+server2.close();
+const pack2 = JSON.parse(fs.readFileSync(path.join(packs2, "gu.json"), "utf8"));
+const rep2 = JSON.parse(fs.readFileSync(report2, "utf8"));
+
 const checks = [
   ["memory answered before any request", pack.k1 === "Bildschirm eingeschaltet lassen"],
   ["filled value never overwritten", pack.k2 === "Speicher voll"],
@@ -85,6 +112,7 @@ const checks = [
   ["memory hit counted, not sent", e.from_memory === 1 && e.accepted === 1],
   ["wrote only the new keys", e.wrote === 2 && e.added_keys === 1],
   ["batch carried the English, not the key names", seen.length === 1 && seen[0].strings.join("|") === "Window @@0@@ closed|Save changes|ORION is ready"],
+  ["Latin answer refused for a Gujarati pack", pack2.k9 === undefined && rep2.locales.gu.rejected.wrong_script === 1],
 ];
 
 let failed = 0;
