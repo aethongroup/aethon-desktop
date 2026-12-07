@@ -9,17 +9,17 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
   const bar = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'titlebar-preload.js'), contextIsolation: true, sandbox: true } });
   const content = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, ...(contentPreload ? { preload: contentPreload } : {}) } }); content.setBackgroundColor(bg || '#0b0d12');
   win.contentView.addChildView(content); win.contentView.addChildView(bar);
-  // Icon-only 3D splash: a view over the whole window, removed after the spin.
+  // Opening screen: a view over the whole window, hidden when the app reports its first paint.
   var splash = null;
   try {
     const b64 = fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64');
-    /* The shared AETHON rhythm: first painted frame 0.00 (the mark in a square box of 0.296 of the
-       short side, contained, on the program's own #06070d), settled 0.50, fade 0.70-0.90, gone 1.15.
-       Both the motion and the fade are CSS animations, so the clock starts on the first painted frame
-       and never in a constructor, and a busy main process cannot hold the screen up. Motion moves the
+    /* The shared AETHON opening screen: the mark in a square box of 0.296 of the short side, contained,
+       on the program's own #06070d, settling by half a second. It is not hidden on a timer - it hides
+       when the app reports its first paint (ceiling 2.5 s), because a timer that fires before the app
+       has painted leaves a flat dark window that every instrument still calls green. Motion moves the
        mark; it never touches its opacity. */
     const html = '<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#06070d;overflow:hidden}'
-      + '#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;animation:fo .20s linear .70s forwards}'
+      + '#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}'+ '#s.out{animation:fo .20s linear forwards}'
       + '#b{width:29.6vmin;height:29.6vmin;display:flex;align-items:center;justify-content:center;animation:mv .50s cubic-bezier(.2,.7,.2,1) both}'
       + '#i{max-width:100%;max-height:100%;display:block}'
       + '@keyframes mv{0%{transform:translateY(6px) scale(.985)}100%{transform:none}}'
@@ -30,7 +30,20 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
     win.contentView.addChildView(splash);
     splash.webContents.once('did-finish-load', () => { try { win.show(); } catch (e) {} });
     splash.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    setTimeout(() => { try { win.contentView.removeChildView(splash); splash.webContents.close(); } catch (e) {} splash = null; }, 1150);
+    /* The splash hides when the app reports its first paint, not on a timer: a timer that fires
+       before the app has painted leaves a flat dark window, which reads as a broken launch even
+       though every instrument says the splash went away on time. Ceiling 2.5 s for a page that never
+       paints. */
+    let fading = false;
+    const kill = () => { try { if (splash) { win.contentView.removeChildView(splash); splash.webContents.close(); } } catch (e) {} splash = null; };
+    const fadeSplash = () => {
+      if (!splash || fading) return;
+      fading = true;
+      try { splash.webContents.executeJavaScript("(document.getElementById('s')||{classList:{add:function(){}}}).classList.add('out')").catch(() => {}); } catch (e) {}
+      setTimeout(kill, 220);
+    };
+    content.webContents.once('did-finish-load', fadeSplash);
+    setTimeout(fadeSplash, 2500);
   } catch (e) { splash = null; }
 
   const layout = () => { const b = win.getContentBounds(); if (typeof splash !== 'undefined' && splash) splash.setBounds({ x: 0, y: 0, width: b.width, height: b.height }); bar.setBounds({ x: 0, y: 0, width: b.width, height: BAR }); content.setBounds({ x: 0, y: BAR, width: b.width, height: Math.max(0, b.height - BAR) }); };
