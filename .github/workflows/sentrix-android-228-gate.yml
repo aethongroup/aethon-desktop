@@ -104,44 +104,33 @@ jobs:
             for i in 1 2 3 4 5; do grep -q '"openTiming"' ev/after-open.txt && break; sleep 3; python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true; done
             cat ev/after-open.txt
             python3 tools/release/android_open_assert.py ev/after-open.txt
-      - name: The opening screen must hide even when no frame ever arrives
+            echo '--- frames dead: the opening screen must still go'
+            # Inside this step on purpose: the emulator is shut down when this step ends, so a
+            # check in a later step finds no device and reports it as the app never answering.
+            python3 tools/release/android_cdp.py "(function(){window.requestAnimationFrame=function(){return 0};window.cancelAnimationFrame=function(){};return 'raf-dead'})()" > ev/raf-dead.txt 2>&1 || true
+            cat ev/raf-dead.txt
+            python3 tools/release/android_cdp.py "(function(){try{delete window.__sentrixOpen}catch(e){}window.SentrixOpen.play({});return 'playing'})()" > ev/raf-play.txt 2>&1 || true
+            cat ev/raf-play.txt
+            sleep 1
+            python3 tools/release/android_cdp.py "(function(){document.documentElement.setAttribute('data-sentrix-painted','1');return 'painted'})()" > ev/raf-paint.txt 2>&1 || true
+            sleep 2
+            python3 tools/release/android_cdp.py "(function(){try{return JSON.stringify(window.__sentrixOpen||null)}catch(e){return 'ERR '+e}})()" > ev/raf-open.txt 2>&1 || true
+            cat ev/raf-open.txt
+            python3 tools/release/android_raf_assert.py ev/raf-open.txt
+      - name: The built app must not report its paint from an animation frame
         run: |
           set -e
-          echo "--- the built app must not report its paint from an animation frame"
           mkdir -p ev
           unzip -p sxa228/Sentrix-Android-2.2.8.apk assets/app.js > ev/app.js
           unzip -p sxa228/Sentrix-Android-2.2.8.apk assets/sentrix-open.js > ev/sentrix-open.js
+          node --check ev/app.js || { echo "FAIL: app.js does not parse inside the built APK, so the console would render nothing"; exit 1; }
+          node --check ev/sentrix-open.js || { echo "FAIL: sentrix-open.js does not parse inside the built APK"; exit 1; }
           if grep -q 'requestAnimationFrame(function(){requestAnimationFrame(' ev/app.js; then
             echo "FAIL: the app still reports its first paint from two animation frames, which a real device starves during the launch hand-off"; exit 1
           fi
           grep -q "setAttribute('data-sentrix-painted','1')" ev/app.js || { echo "FAIL: the app never marks the document as painted, so the frame-free path has nothing to see"; exit 1; }
           grep -q "getAttribute('data-sentrix-painted')" ev/sentrix-open.js || { echo "FAIL: the opening screen has no frame-free path that notices the paint"; exit 1; }
-          echo "SOURCE PASS: the report is on a timer and the opening screen polls for it"
-          adb shell am force-stop app.sentrix || true
-          sleep 2
-          adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
-          sleep 6
-          echo "--- frames dead, then replay the opening screen and let the app's own mark arrive"
-          python3 tools/release/android_cdp.py "(function(){window.requestAnimationFrame=function(){return 0};window.cancelAnimationFrame=function(){};return 'raf-dead'})()" | tee ev/raf-dead.txt
-          python3 tools/release/android_cdp.py "(function(){try{delete window.__sentrixOpen}catch(e){}window.SentrixOpen.play({});return 'playing'})()" | tee ev/raf-play.txt
-          sleep 1
-          python3 tools/release/android_cdp.py "(function(){document.documentElement.setAttribute('data-sentrix-painted','1');return 'painted'})()" | tee ev/raf-paint.txt
-          sleep 2
-          python3 tools/release/android_cdp.py "(function(){try{return JSON.stringify(window.__sentrixOpen||null)}catch(e){return 'ERR '+e}})()" | tee ev/raf-open.txt
-          python3 - <<'PY'
-          import json, re
-          t = open('ev/raf-open.txt').read()
-          m = re.search(r'\{.*\}', t, re.S)
-          if not m:
-              print('FAIL: with every frame callback dead the opening screen never recorded a hide, so on a device it would sit until the backstop: ' + t.strip()); raise SystemExit(1)
-          r = json.loads(m.group(0))
-          print('record ' + json.dumps(r))
-          if r.get('backstop'): print('FAIL: the backstop hid the opening screen'); raise SystemExit(1)
-          if r.get('frames', 0) != 0: print('FAIL: frames were not actually dead (frames=' + str(r.get('frames')) + '), so this proved nothing'); raise SystemExit(1)
-          span = r['hiddenAt'] - r['startAt']
-          if span > 2500: print('FAIL: with frames dead the opening screen held ' + str(span) + ' ms, past the ceiling'); raise SystemExit(1)
-          print('FRAME-FREE PASS: hidden ' + str(span) + ' ms after it started with frames=0 and no backstop')
-          PY
+          echo "SOURCE PASS: the app parses, the report is on a timer, and the opening screen polls for it"
 
       - name: The app must not draw under the status bar or the gesture bar
         run: |
