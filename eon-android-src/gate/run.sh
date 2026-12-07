@@ -66,8 +66,22 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 16 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 2
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  # The start's own answer, kept. Run 47846060794 recorded sixteen seconds of the launcher and
+  # reported "the app is first painted at frame 1": the start had been thrown away with >/dev/null,
+  # so a launch that never happened and a launch that was covered looked the same. `am start -W`
+  # prints Status:, and the process check below says whether the app is running at all.
+  local start_out
+  start_out=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
+  echo "$tag: am start said: $start_out"
   wait $rec 2>/dev/null || true
+  local pid
+  pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  if [ -z "$pid" ]; then
+    echo "FAIL: $PKG is not running after the launch, so the recording is not the app"
+    adb logcat -d 2>/dev/null | grep -E "aethon.eon|AndroidRuntime|ActivityManager: |FATAL" | tail -30 || true
+    exit 1
+  fi
+  echo "$tag: $PKG is running, pid $pid"
   adb pull /sdcard/eon-start.mp4 "$EV/eon-start-$tag.mp4" >/dev/null 2>&1 || true
   ffmpeg -loglevel error -y -i "$EV/eon-start-$tag.mp4" -vsync 0 "$dir/p%04d.png" 2>/dev/null || true
   # Timestamps, frame by frame, from the recording's own presentation times. Without
