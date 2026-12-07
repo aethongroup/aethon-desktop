@@ -95,7 +95,8 @@ check('the mark stays until the app paints, and the backstop is the only timer',
   assert(freeze && Number(freeze[1]) === 2.5, 'the freeze point changed - the mark must settle, not keep moving');
   assert(floor && Number(floor[1]) >= 0.6 && Number(floor[1]) <= 0.7, 'the floor is outside 600-700ms');
   assert(backstop && Number(backstop[1]) === 8, 'the backstop is not 8s');
-  assert(/setTimeout\(fadeNow, BACKSTOP \* 1000\)/.test(CODE), 'the backstop is not wired to the fade');
+  assert(/setTimeout\(function \(\) \{ fadeNow\('backstop'\); \}, BACKSTOP \* 1000\)/.test(CODE),
+    'the backstop is not wired to the fade, or it does not name itself when it fires');
   /* The name, not the shorthand: `animation:ae-splash-ceiling` misses
      `root.style.animation = 'ae-splash-ceiling ...'`, which is how it was actually applied. */
   assert(!/ae-splash-ceiling/.test(CODE),
@@ -105,17 +106,33 @@ check('the mark stays until the app paints, and the backstop is the only timer',
   return `freeze ${freeze[1]}s, floor ${floor[1]}s, backstop ${backstop[1]}s`;
 });
 
+check('the hide line says which trigger fired, and what the overlay saw', () => {
+  /* Three builds in a row hid at start + 8000 on the device and no run said why. This line is the
+     difference between reading the device and inferring it: it names the trigger and reports the
+     event time, the attribute at init and at hide, and both the frame count and the timer count. */
+  assert(/function fadeNow\(via\)/.test(CODE), 'fadeNow does not take the trigger that called it');
+  assert(/fadeNow\('appup'\)/.test(CODE), 'the app-report path does not name itself');
+  assert(/fadeNow\('backstop'\)/.test(CODE), 'the backstop does not name itself');
+  assert(/hidewhy = why/.test(CODE), 'the hide line is not written onto window.__lucidOverlay for the activity to read');
+  for (const key of ['via=', 'evt=', 'init=', 'attr=', 'frames=', 'first=', 'ticks=']) {
+    assert(CODE.includes(key), `the hide line does not carry ${key}`);
+  }
+  assert(/setInterval\(function \(\) \{ diag\.ticks\+\+; \}, 100\)/.test(CODE),
+    'there is no timer witness next to the frame count - a starved frame loop would look like a broken attribute');
+  return 'via/evt/init/attr/frames/first/ticks';
+});
+
 check('the overlay reports its own clock in the gate format', () => {
   assert(/console\.log\('overlay ' \+ what \+ ' nav='/.test(CODE),
     'no overlay start/hide line: the gate cannot check the ceiling at a 1.2s-per-frame capture rate');
   assert(/clockMark\('start'\)/.test(CODE), 'the start line is not emitted where the overlay is created');
-  const fade = CODE.slice(CODE.indexOf('function fadeNow()'), CODE.indexOf('function finish()'));
+  const fade = CODE.slice(CODE.indexOf('function fadeNow(via)'), CODE.indexOf('function finish()'));
   assert(/clockMark\('hide'/.test(fade), 'the hide line is not emitted when the overlay starts to hide');
   return 'overlay start nav= / overlay hide nav=';
 });
 
 check('the hide line is the instant the cover goes, and a fast launch is not flashed away', () => {
-  const fade = CODE.slice(CODE.indexOf('function fadeNow()'), CODE.indexOf('function finish()'));
+  const fade = CODE.slice(CODE.indexOf('function fadeNow(via)'), CODE.indexOf('function finish()'));
   /* The gate reads hide - start as the mark's life and hide - paint as how long it lingered. Both are
      only true if the line carries the instant the fade actually started. A stale instant (the old
      ceiling path reported one) made a late hide read as punctual. */
@@ -123,7 +140,7 @@ check('the hide line is the instant the cover goes, and a fast launch is not fla
   assert(!/clockMark\('hide', ceilingAt\)/.test(fade), 'the hide line reports a stored instant, not the fade');
   /* The floor: defer the fade to 0.65s rather than skip it, so a 200ms launch still shows one screen. */
   assert(/now - t0 < FLOOR \* 1000/.test(fade), 'no floor: a fast paint would flash the mark away');
-  assert(/setTimeout\(fadeNow, Math\.ceil\(FLOOR \* 1000 - \(now - t0\)\)\)/.test(fade),
+  assert(/setTimeout\(function \(\) \{ fadeNow\(via\); \}, Math\.ceil\(FLOOR \* 1000 - \(now - t0\)\)\)/.test(fade),
     'the floor defers nothing - the fade is not re-armed for the floor');
   return 'hide at the fade instant, floor deferred not skipped';
 });

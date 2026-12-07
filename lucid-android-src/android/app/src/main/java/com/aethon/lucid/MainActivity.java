@@ -202,8 +202,9 @@ public class MainActivity extends BridgeActivity {
                 + "+' now='+Math.round(performance.now())"
                 + "+' appup='+(typeof window.__lucidAppUp==='number'?window.__lucidAppUp:-1)"
                 + "+' ovstart='+(typeof ov.start==='number'?ov.start:-1)"
-                + "+' ovhide='+(typeof ov.hide==='number'?ov.hide:-1);"
-                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 appup=-1 ovstart=-1 ovhide=-1 err='+x}})()";
+                + "+' ovhide='+(typeof ov.hide==='number'?ov.hide:-1)"
+                + "+' ovwhy='+((typeof ov.hidewhy==='string')?ov.hidewhy:'-');"
+                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 appup=-1 ovstart=-1 ovhide=-1 ovwhy=- err='+x}})()";
         web.evaluateJavascript(js, value -> {
             String v = value == null ? "" : value.replace("\"", "");
             boolean painted = v.matches(".*fp=\\d+.*") || v.matches(".*fcp=\\d+.*");
@@ -235,6 +236,11 @@ public class MainActivity extends BridgeActivity {
             if (!ovHideLogged && ovHide >= 0) {
                 ovHideLogged = true;
                 Log.i(TAG, "overlay hide nav=" + ovHide);
+                /* Which trigger actually fired, and what the overlay saw. 1.9.29 and 1.9.31 both hid
+                   at start + 8000 on the emulator - the backstop - and neither run said why, so the
+                   next three answers were guesses. This is the line that replaces them. */
+                java.util.regex.Matcher wm = java.util.regex.Pattern.compile("ovwhy=([^ ]*)").matcher(v);
+                if (wm.find()) Log.i(TAG, "overlay hidewhy " + wm.group(1));
             }
             boolean all = pageLogged && ovStartLogged && ovHideLogged && appUpLogged;
             if (!all && attempt < 80) {

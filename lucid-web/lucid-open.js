@@ -194,17 +194,23 @@
 
 
       var fading = false;
-      function fadeNow() {
+      function fadeNow(via) {
         if (fading || done) return;
         var now = performance.now();
         /* The floor. A launch whose app painted inside 650 ms would otherwise flash the mark for a
            quarter of a second, which reads as a glitch rather than an opening. The hide is deferred
            to the floor, not skipped, so the screen is still one screen. */
         if (now - t0 < FLOOR * 1000) {
-          setTimeout(fadeNow, Math.ceil(FLOOR * 1000 - (now - t0)));
+          setTimeout(function () { fadeNow(via); }, Math.ceil(FLOOR * 1000 - (now - t0)));
           return;
         }
         fading = true;
+        try { diag.attr = String(document.documentElement.getAttribute('data-lucid-ready')); } catch (e) {}
+        try { clearInterval(diagTimer); } catch (e) {}
+        var why = 'via=' + (via || 'unknown') + ';evt=' + diag.evt + ';init=' + diag.init + ';attr=' + diag.attr
+          + ';frames=' + diag.frames + ';first=' + diag.first + ';ticks=' + diag.ticks;
+        try { (window.__lucidOverlay = window.__lucidOverlay || {}).hidewhy = why; } catch (e) {}
+        try { console.log('overlay hidewhy ' + why); } catch (e) {}
         clockMark('hide', now);
         /* the fade itself is the compositor's job; this only decides when it starts */
         try { root.style.animation = 'ae-splash-out .20s linear 0s forwards'; }
@@ -235,9 +241,19 @@
       var HOLD_MS = 120;      /* and the frame time they have to span */
 
       var announcedAt = 0, held = 0;
+      /* One line at hide time says which of the three things actually happened on the device: the
+         announcement event arriving, the attribute being read, or the backstop timer. 1.9.29 and
+         1.9.31 both hid at start + 8000 on the gate's emulator, which is the backstop, and nothing in
+         either run said why - so this records it from inside the overlay instead of inferring it.
+         ticks is a setInterval witness next to the rAF frames: if frames is 0 and ticks is not, the
+         frame loop was starved and the attribute poll never ran; if both are 0, the watch never
+         started at all. */
+      var diag = { evt: -1, init: 'null', frames: 0, first: -1, ticks: 0, attr: 'null' };
+      try { diag.init = String(document.documentElement.getAttribute('data-lucid-ready')); } catch (e) {}
       function announced(now) {
         if (announcedAt) return;
         announcedAt = now || performance.now();
+        diag.evt = Math.round(announcedAt);
         try { console.log('overlay appup seen nav=' + Math.round(announcedAt)); } catch (e) {}
       }
       try { window.addEventListener('lucid:ready', function () { announced(); }); } catch (e) {}
@@ -246,14 +262,19 @@
       function appPainted() {
         if (signalled) return;
         signalled = true;
-        fadeNow();
+        fadeNow('appup');
       }
 
       /* The watch exists only to count presented frames after the announcement, because a layout is
          not a picture: the app can say it is built while the compositor is still rasterising. It
          also reads the attribute directly, in case the event fired before this script ran. */
+      var diagTimer = 0;
+      try { diagTimer = setInterval(function () { diag.ticks++; }, 100); } catch (e) {}
+
       function watchShell(now) {
         if (signalled) return;
+        diag.frames++;
+        if (diag.first < 0) diag.first = Math.round(now);
         if (!announcedAt) {
           try {
             if (document.documentElement.getAttribute('data-lucid-ready') === '1') announced(now);
@@ -325,7 +346,7 @@
       /* The backstop: 8 s from here, for a page that never paints at all. It is the last resort, not
          pacing - anything sooner would take the mark away from a launch that is merely slow, which is
          the one thing the mark exists to cover. */
-      hard = setTimeout(fadeNow, BACKSTOP * 1000);
+      hard = setTimeout(function () { fadeNow('backstop'); }, BACKSTOP * 1000);
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }

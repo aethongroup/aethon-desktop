@@ -50,5 +50,15 @@ check('the page mark is decoded inside the paint that draws it', () => {
   return 'img decoding=sync';
 });
 
+check('the activity reads the overlay\'s hide line out of the page', () => {
+  /* A console.log from this WebView does not reach logcat, so the overlay's own account of which
+     trigger fired has to come back through evaluateJavascript. Without this the next device run
+     says "hide = start + 8000" again and nothing about why. */
+  assert(/ovwhy=/.test(ACT), 'the activity does not ask the page for the hide line');
+  assert(/overlay hidewhy /.test(ACT), 'the activity never logs the hide line');
+  assert(/hidewhy/.test(OPEN), 'the overlay never writes the hide line');
+  return 'overlay hidewhy <via=...;evt=...;init=...;attr=...;frames=...;ticks=...>';
+});
+
 if (failed) { console.log(`${failed} hand-off check(s) failed`); process.exit(1); }
 console.log('PASS: the mark is on screen from the platform splash to the app, with no fill-only frame');
