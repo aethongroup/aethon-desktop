@@ -12,6 +12,8 @@
 ; and enumerating registry keys from inside its init routine crashed the payload.
 
 !macro customInit
+  ; $9 is a shared scratch register: keep the value across anything the hook calls
+  Push $9
   FileOpen $9 "$TEMP\ident-migrate.ps1" w
   FileWrite $9 "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
@@ -23,6 +25,7 @@
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileClose $9
+  Pop $9
   nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1"'
   Pop $0
   Delete "$TEMP\ident-migrate.ps1"
