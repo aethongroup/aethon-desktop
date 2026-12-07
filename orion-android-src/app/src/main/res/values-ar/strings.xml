@@ -14,4 +14,8 @@
     <string name="install_title">السماح بالتحديث</string>
     <string name="install_explain">أندرويد لازم ياخد إذنك الأول عشان أوريون يسطّب تحديثه بنفسه. دوس «افتح الإعدادات»، فعّل «السماح من هذا المصدر»، وارجع للبرنامج. التحديث هيتسطّب لوحده.</string>
     <string name="install_open_settings">افتح الإعدادات</string>
+    <string name="update_check_failed">فشل التحقق من التحديث</string>
+    <string name="update_none_found">لم يتم العثور على تحديث</string>
+    <string name="update_up_to_date">أنت على أحدث إصدار</string>
+    <string name="update_available_note">يتوفر تحديث جديد. لن يقوم ORION بإعادة التشغيل من تلقاء نفسه؛ ثبته عندما تكون مستعداً.</string>
 </resources>
