@@ -283,9 +283,50 @@ public class MainActivity extends Activity {
         readAndPush();
     }
 
+    /**
+     * Bring the page back to the front after another activity has covered it.
+     *
+     * A WebView behind the camera, the file picker or an external browser is
+     * told its view is not visible, and the browser freezes the page: its
+     * timers stop, its paint stops, and it cannot bring itself back. onResume()
+     * and resumeTimers() alone do not undo that, because from the page's point
+     * of view the view never became visible again. Toggling the view's
+     * visibility makes the view hierarchy tell the WebView it is visible, which
+     * is what releases the frozen page. Both calls happen in one message, so no
+     * frame is drawn between them and nothing flashes.
+     */
+    private void bringPageBack(String why) {
+        if (web == null) {
+            return;
+        }
+        try {
+            web.onResume();
+            web.resumeTimers();
+            web.setVisibility(View.INVISIBLE);
+            web.setVisibility(View.VISIBLE);
+            web.requestFocus();
+            Log.i(TAG, "lifecycle page brought back (" + why + ")");
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (web == null) {
+                        return;
+                    }
+                    web.evaluateJavascript(
+                            "(function(){try{return 'vis='+document.visibilityState"
+                          + "+' hidden='+document.hidden}catch(e){return 'err '+e}})()",
+                            v -> Log.i(TAG, "after " + why + " " + v));
+                }
+            }, 1500);
+        } catch (Throwable t) {
+            Log.i(TAG, "lifecycle bring back failed: " + t);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        bringPageBack("resume");
         readAndPush();
         Updater.resumePendingInstall(this);
         Updater.checkQuietly(this);
