@@ -184,7 +184,9 @@
             if (o.onDone) o.onDone();
             return;
           }
+          root.style.animation = 'none';
           root.style.opacity = '0';
+          root.style.pointerEvents = 'none';
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
@@ -201,7 +203,9 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, 0.70, 0.90);
+        /* Opacity is not set here and must never be set here: the container's fade and hide are the
+           compositor animation's, and a per-frame inline opacity would be a second owner for the same
+           property. The loop moves the mark; the animation fades the screen. */
         var grow = eio(sg(t, 0.05, 0.50));
         var S = S0 + (S1 - S0) * grow;
         var half = S / 2;
@@ -243,7 +247,6 @@
         frameEl.style.opacity = (brk > 0 && brk < 1) ? brk * 0.9 : 0;
         frameEl.style.transform = 'scale(' + (1 + (1 - brk) * 0.5) + ')';
 
-        root.style.opacity = fade;
         if (t >= DUR) { finish(true, 'timeline'); return; }
         raf = requestAnimationFrame(frame);
       };
