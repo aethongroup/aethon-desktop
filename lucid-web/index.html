@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v73z">
+<meta name="lucid-build" content="v73za">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -289,7 +289,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=73"></script>
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";
@@ -448,5 +448,6 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
     if(window.__aethonUpdateReady){show('shell',window.__aethonUpdate&&window.__aethonUpdate.version)}
   }catch(e){}
 })();</script>
-<div class="privacy-row"><a href="https://datum-legal.pages.dev/lucid/privacy" rel="noopener">الخصوصية · Privacy</a><a href="https://datum-legal.pages.dev/lucid/terms" rel="noopener">الشروط · Terms</a></div></body>
+<div class="privacy-row"><span data-datum-legal="lucid"></span></div>
+<script src="https://datumhq.pages.dev/datum-account.js" defer></script></body>
 </html>

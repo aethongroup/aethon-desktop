@@ -1020,6 +1020,12 @@ async function sendMessage(text, attachments) {
     md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (S.lang === 'ar' ? 'بدوّر على النت…' : 'Searching the web…');
     const res = await webSearch(text.replace(/^\/(search|web)\s+/i, ''));
     if (res.length) { userMsg.webctx = webContext(res); aiMsg.sources = res; }
+    else {
+      /* A lookup that came back empty is not a licence to answer from memory as though it were
+         today's answer. The model is told it could not check, and it says so. */
+      aiMsg.searchFailed = 1;
+      userMsg.webctx = '[The web lookup just now returned no results. Say plainly, in the language the user wrote in, that you could not check and offer to try again. You may say what you believe, but you must say it is unverified - never present it as the current answer.]';
+    }
   }
   const ip = imageIntent(text);
   if (ip) {
