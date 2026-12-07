@@ -65,7 +65,8 @@ public class MainActivity extends BridgeActivity {
            (postVisualStateCallback does not resolve against this compileSdk) */
         try {
             final WebView wv = getBridge().getWebView();
-            final android.view.ViewTreeObserver.OnDrawListener dl = new android.view.ViewTreeObserver.OnDrawListener() {
+            final android.view.ViewTreeObserver.OnDrawListener dl;
+            dl = new android.view.ViewTreeObserver.OnDrawListener() {
                 private boolean once = false;
                 @Override public void onDraw() {
                     if (once) return;
