@@ -180,13 +180,44 @@ jobs:
             echo "web index.html: $WEB"
             echo "signing: $CERT"
           } > "$NOTES"
+          # A publish gate must never gate an asset that already exists under the version it is
+          # about to publish (REDLINE, 2026-12-07: a re-run gated the draft's old installer and then
+          # uploaded the new one over it, so the bytes at the public URL were never the bytes the gate
+          # tested). So: read what is already on the release first. Identical bytes are a re-run of the
+          # same build and may proceed; different bytes stop the run with both digests printed; a
+          # release that cannot be read is not a release we vouch for, so it exits non-zero.
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
-            echo "release $TAG exists; uploading the APK to it"
+            echo "release $TAG exists; reading what it already carries"
+            HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+              --jq ".assets[]|select(.name==\"$APK\")|.name" 2>/dev/null || echo "__unreadable__")
+            if [ "$HAVE" = "__unreadable__" ]; then
+              echo "FAIL: could not read the assets of $TAG; refusing to publish over a release this run cannot see"
+              exit 1
+            fi
+            if [ -n "$HAVE" ]; then
+              rm -rf /tmp/have && mkdir -p /tmp/have
+              gh release download "$TAG" --repo ${{ github.repository }} --pattern "$APK" --dir /tmp/have || {
+                echo "FAIL: $TAG carries $APK but it could not be downloaded to compare"; exit 1; }
+              WANT=$(cut -d' ' -f1 "$APK.sha256")
+              GOT=$(sha256sum "/tmp/have/$APK" | cut -d' ' -f1)
+              if [ "$WANT" != "$GOT" ]; then
+                echo "FAIL: $TAG already carries $APK with different bytes."
+                echo "  this run built: $WANT"
+                echo "  already there:  $GOT"
+                echo "Publishing would replace bytes a gate may already have tested with bytes it did not."
+                echo "Delete that asset (or the release) and re-run, or publish a new version. Nothing was uploaded."
+                exit 1
+              fi
+              echo "identical bytes already on $TAG ($WANT); nothing to upload"
+              SKIP_UPLOAD=1
+            fi
           else
             gh release create "$TAG" --repo ${{ github.repository }} \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
-          gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
+          if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }}
+          fi
 
       - name: Verify the published bytes
         if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
@@ -197,13 +228,28 @@ jobs:
           set -e
           TAG="orion-android-v$VERSION"
           APK="ORION-Android-$VERSION-release.apk"
+          # The served asset against the digest this run built, never a size: the same length with
+          # different bytes passes a size check, so a size check's output can say the opposite of
+          # the truth. The digest also comes from the file this run built, not from a message that
+          # claims it is right.
+          WANT=$(cut -d' ' -f1 "$APK.sha256")
           for i in $(seq 1 30); do
-            SZ=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq ".assets[]|select(.name==\"$APK\")|.size" 2>/dev/null || true)
-            [ -n "$SZ" ] && [ "$SZ" != "null" ] && break
-            echo "waiting for $APK on $TAG ($i/30)"; sleep 10
+            rm -rf /tmp/served && mkdir -p /tmp/served
+            if gh release download "$TAG" --repo ${{ github.repository }} --pattern "$APK" --dir /tmp/served 2>/dev/null \
+               && [ -s "/tmp/served/$APK" ]; then
+              GOT=$(sha256sum "/tmp/served/$APK" | cut -d' ' -f1)
+              if [ "$GOT" = "$WANT" ]; then
+                echo "published: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK sha256 $GOT"
+                echo "checksum beside it: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK.sha256"
+                exit 0
+              fi
+              echo "waiting for $APK on $TAG to match this run's bytes ($i/30): served $GOT, built $WANT"; sleep 10
+            else
+              echo "waiting for $APK on $TAG ($i/30)"; sleep 10
+            fi
           done
-          test "$SZ" = "$(stat -c%s "$APK")" || { echo "FAIL: the published APK size does not match the built one"; exit 1; }
-          echo "published: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK at $SZ bytes"
+          echo "FAIL: the published APK does not hash to the bytes this run built (built $WANT)"
+          exit 1
 
       - uses: actions/upload-artifact@v4
         if: always()

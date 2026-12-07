@@ -230,20 +230,39 @@ jobs:
           # uploaded the new one over it, so the bytes at the public URL were never the bytes the gate
           # tested). An asset that is already there for this version means this run cannot be the one
           # that publishes it: fail loudly and let a person delete it or bump the version.
-          if gh release view eon-android-v$VERSION --repo ${{ github.repository }} >/dev/null 2>&1; then
-            if gh release view eon-android-v$VERSION --repo ${{ github.repository }} \
-                 --json assets -q '.assets[].name' | grep -qx "EON-Android-$VERSION.apk"; then
-              echo "FAIL: eon-android-v$VERSION already carries EON-Android-$VERSION.apk."
-              echo "This run would gate its own build and ship whatever is already there, or the reverse."
-              echo "Delete that asset (or the release) and re-run, or publish a new version. Nothing was uploaded."
+          TAG="eon-android-v$VERSION"
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            HAVE=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
+              -q ".assets[]|select(.name==\"EON-Android-$VERSION.apk\")|.name" 2>/dev/null || echo "__unreadable__")
+            if [ "$HAVE" = "__unreadable__" ]; then
+              echo "FAIL: could not read the assets of $TAG; refusing to publish over a release this run cannot see"
               exit 1
+            fi
+            if [ -n "$HAVE" ]; then
+              rm -rf /tmp/have && mkdir -p /tmp/have
+              gh release download "$TAG" --repo ${{ github.repository }} --pattern "EON-Android-$VERSION.apk" --dir /tmp/have || {
+                echo "FAIL: $TAG carries the APK but it could not be downloaded to compare"; exit 1; }
+              WANT=$(cut -d' ' -f1 "EON-Android-$VERSION.apk.sha256")
+              GOT=$(sha256sum "/tmp/have/EON-Android-$VERSION.apk" | cut -d' ' -f1)
+              if [ "$WANT" != "$GOT" ]; then
+                echo "FAIL: $TAG already carries EON-Android-$VERSION.apk with different bytes."
+                echo "  this run built: $WANT"
+                echo "  already there:  $GOT"
+                echo "Publishing would replace bytes a gate may already have tested with bytes it did not."
+                echo "Delete that asset (or the release) and re-run, or publish a new version. Nothing was uploaded."
+                exit 1
+              fi
+              echo "identical bytes already on $TAG ($WANT); nothing to upload"
+              SKIP_UPLOAD=1
             fi
           else
             gh release create eon-android-v$VERSION --repo ${{ github.repository }} \
               --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app 0.78."
           fi
-          gh release upload eon-android-v$VERSION EON-Android-$VERSION.apk EON-Android-$VERSION.sha256 \
-            --repo ${{ github.repository }}
+          if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
+            gh release upload "$TAG" EON-Android-$VERSION.apk EON-Android-$VERSION.sha256 \
+              --repo ${{ github.repository }}
+          fi
           # What the release actually carries, read back out of the published asset.
           # A build that reports green while installing as another version is the
           # fault this step exists for: the tree said 1.12.6, the gradle file said
