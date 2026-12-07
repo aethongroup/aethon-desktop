@@ -31,11 +31,15 @@ done
 
 adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-rm -rf /tmp/frames && mkdir -p /tmp/frames
+rm -rf /tmp/frames /tmp/frames-pull
 adb shell "am start -n $PKG/.MainActivity >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
   > /tmp/pre12-frames.txt 2>&1 || true
 tail -4 /tmp/pre12-frames.txt || true
-adb pull /sdcard/frames /tmp/frames >/dev/null 2>&1 || true
+adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames /tmp/frames
+elif [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull /tmp/frames; fi
+mkdir -p /tmp/frames
+ls /tmp/frames | head -5
 adb logcat -d -s ALMAHDY:I > /tmp/pre12-log.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|launch surface" /tmp/pre12-log.txt || true
 

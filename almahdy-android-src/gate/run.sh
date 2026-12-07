@@ -68,12 +68,17 @@ echo "--- cold start frames"
 # the frame on /sdcard and pulling it afterwards keeps the whole start in the
 # strip. The launch is issued in the same adb call, so the first frame lands a
 # few tens of milliseconds after it.
-rm -rf /tmp/frames && mkdir -p /tmp/frames
+rm -rf /tmp/frames /tmp/frames-pull
 adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
 adb shell "am start -n $ACT --ez almahdy_back_probe true >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
   > /tmp/almahdy-coldframes.txt 2>&1 || true
 tail -6 /tmp/almahdy-coldframes.txt || true
-adb pull /sdcard/frames /tmp/frames >/dev/null 2>&1 || true
+# adb pull puts the directory inside the destination when the destination
+# already exists, so pull to a name that does not and move it into place.
+adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames /tmp/frames
+elif [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull /tmp/frames; fi
+mkdir -p /tmp/frames
 if [ ! -s /tmp/frames/f01.png ]; then
   # Fall back to the slow path so the run still produces a strip.
   echo "NOTE: the on-device capture produced nothing; falling back to adb screencap"
