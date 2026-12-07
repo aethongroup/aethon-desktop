@@ -1,0 +1,229 @@
+name: Sentrix Android gate - build the wrapper from source, then measure it on a notched phone
+# Two user rules, both from 2026-12-07:
+#  1. no content under the phone status bar, nothing clipped by the navigation or gesture bar
+#     (2.2.2 went full immersive, so its whole UI sat under both bars; 2.2.4 fits the system bars
+#     and pads by the real insets);
+#  2. opening a program shows exactly ONE screen before the app, with no white flash.
+# This gate shoots the same emulator before and after, and records the opening sequence frame by frame.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      vc:
+        description: versionCode to build
+        required: true
+        default: '17'
+      vn:
+        description: versionName to build
+        required: true
+        default: '2.2.9'
+permissions:
+  contents: write
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the wrapper from android/sentrix
+        run: |
+          set -e
+          echo "${{ secrets.SENTRIX_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/sentrix-release.jks"
+          printf '%s' "${{ secrets.SENTRIX_KEYSTORE_PASSWORD }}" > "$HOME/.sx-ks-pass"
+          chmod 600 "$HOME/.sx-ks-pass"
+          cd android/sentrix
+          VC="${{ inputs.vc }}" VN="${{ inputs.vn }}" ./build.sh 2>&1 | tail -10
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p apk
+          cp "android/sentrix/Sentrix-Android-${{ inputs.vn }}.apk" apk/sentrix.apk
+          N=$(stat -c%s apk/sentrix.apk); S=$(sha256sum apk/sentrix.apk | cut -d' ' -f1)
+          echo "built $N bytes sha256 $S"
+          [ "$N" -gt 200000 ] || { echo "FAIL: the build produced $N bytes, which is not an app"; exit 1; }
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt2 dump badging apk/sentrix.apk | head -1
+          $BT/apksigner verify --print-certs apk/sentrix.apk | head -2
+          echo "$S" > apk/sha256.txt
+      - name: Python helpers for the checks
+        run: |
+          pip install --break-system-packages --quiet websocket-client pillow numpy 2>/dev/null || pip install --quiet websocket-client pillow numpy
+          python3 -c "import PIL, numpy, websocket; print('helpers import ok')"
+      - name: Install, launch and shoot the built app on a notched phone
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VN: ${{ inputs.vn }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            mkdir -p ev
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 0
+            echo '--- the app this gate built from android/sentrix'
+            adb install -r apk/sentrix.apk
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "$VN"
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
+            # A launch issued straight after an install can be dropped, and a shot taken while the
+            # app is not in front measures the home screen instead of the app. Wait for the app to be
+            # resumed. One command per line: the emulator runner executes this script line by line.
+            for i in 1 2 3 4 5 6; do adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' && break; echo "launch attempt $i: the app is not resumed yet"; adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 5; done
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | head -3 || true
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' || { echo 'FAIL: the app never came to the foreground after the install, so nothing after this point would be measuring the app'; exit 1; }
+            sleep 16
+            python3 tools/release/android_tap.py 'Got it' || true
+            sleep 2
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' || { echo 'FAIL: the app left the foreground before the portrait shot, so the shot would be of something else'; exit 1; }
+            adb exec-out screencap -p > ev/after-portrait.png
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio,bodyPadTop:getComputedStyle(document.body).paddingTop,bodyPadBottom:getComputedStyle(document.body).paddingBottom})" | tee ev/after-metrics.txt || true
+            adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml ev/after-portrait.xml >/dev/null 2>&1 || true
+            N=0; while [ $N -lt 3 ]; do N=$((N+1)); python3 tools/release/android_cdp.py "(function(){function f(){return document.querySelector('input,textarea')}var i=f();if(!i){var bs=[].slice.call(document.querySelectorAll('button'));for(var k=0;k<bs.length&&!i;k++){try{bs[k].click()}catch(e){}i=f()}}if(!i)return 'no-input';i.scrollIntoView({block:'center'});i.focus();var r=i.getBoundingClientRect();return 'rect:'+Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2)+','+devicePixelRatio})()" > ev/keyboard.txt 2>&1 && grep -q "rect:" ev/keyboard.txt && break; echo "attempt $N failed: $(cat ev/keyboard.txt)"; adb shell am force-stop app.sentrix; sleep 2; adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 10; done; cat ev/keyboard.txt; grep -q "rect:" ev/keyboard.txt || { echo 'FAIL: the app never exposed a devtools socket, so the keyboard could not be driven'; exit 1; }; RECT=$(sed -n "s/.*rect:\([0-9]*\),\([0-9]*\),\([0-9.]*\).*/\1 \2 \3/p" ev/keyboard.txt | head -1); set -- $RECT; X=$(python3 -c "print(int($1*$3))"); Y=$(python3 -c "print(int($2*$3))"); echo "tapping the field at $X,$Y"; adb shell input tap $X $Y; sleep 4; adb shell dumpsys input_method > ev/ime.txt 2>&1 || true; grep -q "mInputShown=true" ev/ime.txt || { echo 'FAIL: the soft keyboard never came up, so the keyboard case was not exercised'; exit 1; }; cp ev/ime.txt ev/keyboard-ime.txt; adb exec-out screencap -p > ev/after-keyboard.png
+            cp ev/ime.txt ev/keyboard.txt
+            adb shell input keyevent 4 || true
+            sleep 3
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | head -3 || true
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app left the foreground when the keyboard was dismissed'; exit 1; }
+            echo '--- landscape'
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            sleep 8
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app is not in the foreground in landscape'; exit 1; }
+            adb exec-out screencap -p > ev/after-landscape.png
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" > ev/after-landscape-metrics.txt 2>&1 || { cat ev/after-landscape-metrics.txt; exit 1; }
+            cat ev/after-landscape-metrics.txt
+            adb shell settings put system user_rotation 0
+            sleep 5
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app is not in the foreground after rotating back'; exit 1; }
+            echo '--- the opening sequence, recorded (clean launch, hint already dismissed)'
+            adb shell am force-stop app.sentrix; adb shell input keyevent 3; sleep 3
+            adb exec-out screencap -p > ev/launcher-ref.png
+            adb shell rm -f /sdcard/launch.mp4
+            ( adb shell screenrecord --time-limit 8 --bit-rate 8000000 /sdcard/launch.mp4 >/dev/null 2>&1 & )
+            sleep 2
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
+            sleep 9
+            adb pull /sdcard/launch.mp4 ev/launch.mp4
+            ls -l ev/launch.mp4
+            adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt || true
+            echo '--- the opening screen: gone, and the app painted'
+            # This has to run here, inside the emulator step: the emulator is shut down when this
+            # step ends, and a check in a later step finds no device at all and reports it as the
+            # app never answering. One command per line for the same reason as everything above.
+            python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true
+            for i in 1 2 3 4 5; do grep -q '"openTiming"' ev/after-open.txt && break; sleep 3; python3 tools/release/android_cdp.py "JSON.stringify({open:!!document.getElementById('sentrixopen'),openTiming:window.__sentrixOpen||null,painted:window.__sentrixPaintedAt||null,chrome:(document.body.innerText||'').slice(0,80)})" > ev/after-open.txt 2>&1 || true; done
+            cat ev/after-open.txt
+            python3 tools/release/android_open_assert.py ev/after-open.txt
+            echo '--- frames dead: the opening screen must still go'
+            # Inside this step on purpose: the emulator is shut down when this step ends, so a
+            # check in a later step finds no device and reports it as the app never answering.
+            python3 tools/release/android_cdp.py "(function(){window.requestAnimationFrame=function(){return 0};window.cancelAnimationFrame=function(){};return 'raf-dead'})()" > ev/raf-dead.txt 2>&1 || true
+            cat ev/raf-dead.txt
+            python3 tools/release/android_cdp.py "(function(){try{delete window.__sentrixOpen}catch(e){}window.SentrixOpen.play({});return 'playing'})()" > ev/raf-play.txt 2>&1 || true
+            cat ev/raf-play.txt
+            sleep 1
+            python3 tools/release/android_cdp.py "(function(){document.documentElement.setAttribute('data-sentrix-painted','1');return 'painted'})()" > ev/raf-paint.txt 2>&1 || true
+            sleep 2
+            python3 tools/release/android_cdp.py "(function(){try{return JSON.stringify(window.__sentrixOpen||null)}catch(e){return 'ERR '+e}})()" > ev/raf-open.txt 2>&1 || true
+            cat ev/raf-open.txt
+            python3 tools/release/android_raf_assert.py ev/raf-open.txt
+            echo "--- the wrapper safe-area line, from one clean launch"
+            adb logcat -c || true
+            adb shell am force-stop app.sentrix || true
+            sleep 2
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
+            sleep 9
+            adb logcat -d -s SentrixInsets > ev/insets.txt 2>&1 || true
+            cat ev/insets.txt
+            adb shell wm density > ev/density.txt 2>&1 || true
+            cat ev/density.txt
+            DPI=$(sed -n 's/.*[Pp]hysical density: *\([0-9]*\).*/\1/p' ev/density.txt | head -1)
+            python3 tools/release/android_insets_assert.py ev/insets.txt "$DPI"
+            adb exec-out screencap -p > ev/insets-shot.png
+            ls -l ev/insets-shot.png
+      - name: The built app must not report its paint from an animation frame
+        run: |
+          set -e
+          mkdir -p ev
+          unzip -p apk/sentrix.apk assets/app.js > ev/app.js
+          unzip -p apk/sentrix.apk assets/sentrix-open.js > ev/sentrix-open.js
+          node --check ev/app.js || { echo "FAIL: app.js does not parse inside the built APK, so the console would render nothing"; exit 1; }
+          node --check ev/sentrix-open.js || { echo "FAIL: sentrix-open.js does not parse inside the built APK"; exit 1; }
+          if grep -q 'requestAnimationFrame(function(){requestAnimationFrame(' ev/app.js; then
+            echo "FAIL: the app still reports its first paint from two animation frames, which a real device starves during the launch hand-off"; exit 1
+          fi
+          grep -q "setAttribute('data-sentrix-painted','1')" ev/app.js || { echo "FAIL: the app never marks the document as painted, so the frame-free path has nothing to see"; exit 1; }
+          grep -q "getAttribute('data-sentrix-painted')" ev/sentrix-open.js || { echo "FAIL: the opening screen has no frame-free path that notices the paint"; exit 1; }
+          echo "SOURCE PASS: the app parses, the report is on a timer, and the opening screen polls for it"
+
+      - name: The app must not draw under the status bar or the gesture bar
+        run: |
+          python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
+          cat ev/safearea.txt
+      - name: The keyboard shot must show a keyboard and the landscape shot must be landscape
+        run: |
+          python3 - <<'EOF'
+          import hashlib, sys
+          from PIL import Image
+          def h(p): return hashlib.md5(open(p,'rb').read()).hexdigest()
+          p, k, l = 'ev/after-portrait.png', 'ev/after-keyboard.png', 'ev/after-landscape.png'
+          bad = []
+          if h(p) == h(k): bad.append('the keyboard shot is identical to the portrait shot, so no keyboard was up')
+          w, hh = Image.open(l).size
+          if w <= hh: bad.append(f'the landscape shot is {w}x{hh}, which is not landscape')
+          if h(p) == h(l): bad.append('the landscape shot is identical to the portrait shot')
+          if bad:
+              print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          print(f'keyboard shot differs from portrait: yes; landscape shot: {w}x{hh}')
+          EOF
+
+      - name: Cut the launch recording into frames
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          command -v ffmpeg >/dev/null || { echo 'FAIL: no ffmpeg, so the launch recording cannot be read'; exit 1; }
+          ffmpeg -hide_banner -loglevel error -ss 1.2 -i ev/launch.mp4 -vf fps=10 ev/rec-%03d.png
+          ls ev/rec-*.png | wc -l
+      - name: The opening sequence must be one screen, then the app
+        run: |
+          python3 tools/release/launch_phases.py 'ev/rec-*.png' ev/launcher-ref.png > ev/launch-phases.txt 2>&1 || { cat ev/launch-phases.txt; exit 1; }
+          cat ev/launch-phases.txt
+      - name: The download redirect keeps the query string
+        run: |
+          set -e
+          U="https://datum-dl.aethongroup.workers.dev/dl/sentrix/android?utm_source=gate&probe=1"
+          L=$(curl -sS -m 30 -o /dev/null -w '%{redirect_url}' "$U")
+          echo "redirect: $L"
+          case "$L" in
+            *"utm_source=gate"*) echo "QUERY PASS: the redirect kept the query string" ;;
+            *) echo "FAIL: the download redirect dropped the query string, so every tracked link loses its tags: $L"; exit 1 ;;
+          esac
+          curl -sS -m 90 -L -o /tmp/dl.apk "$U"
+          N=$(stat -c%s /tmp/dl.apk)
+          S=$(sha256sum /tmp/dl.apk | cut -d' ' -f1)
+          echo "downloaded $N bytes sha256 $S"
+          [ "$N" -gt 200000 ] || { echo "FAIL: the followed redirect served $N bytes, so the link does not deliver an app"; exit 1; }
+          curl -sS -m 30 "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/v.json
+          cat /tmp/v.json
+          python3 -c "import json;d=json.load(open('/tmp/v.json'));v=d.get('version');u=d.get('url','');assert v,'no version in the answer';assert u.endswith('.apk'),'the version answer does not point at an apk: '+u;print('VERSION PASS: '+v+' at '+d['tag'])"
+
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan sentrix-android-src-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'Sentrix Android built-from-source safe-area and launch evidence'
+          git push -f origin sentrix-android-src-evidence
