@@ -1,0 +1,97 @@
+name: Sentrix Android 2.2.3 safe-area and launch-sequence gate
+# Two user rules, both from 2026-12-07:
+#  1. no content under the phone status bar, nothing clipped by the navigation or gesture bar
+#     (2.2.2 went full immersive, so its whole UI sat under both bars; 2.2.3 fits the system bars
+#     and pads by the real insets);
+#  2. opening a program shows exactly ONE screen before the app, with no white flash.
+# This gate shoots the same emulator before and after, and records the opening sequence frame by frame.
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gate-sentrix-android-223
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, launch and shoot 2.2.2 then 2.2.3 on a notched phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            mkdir -p ev
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 0
+            echo '--- before: the shipped 2.2.2, which draws under the bars'
+            adb install -r sxa222/Sentrix-Android-2.2.2.apk
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
+            sleep 16
+            adb exec-out screencap -p > ev/before-portrait.png
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" | tee ev/before-metrics.txt || true
+            adb shell am force-stop app.sentrix
+            adb uninstall app.sentrix || true
+            echo '--- after: 2.2.3'
+            adb install -r sxa223/Sentrix-Android-2.2.3.apk
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "2.2.3"
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
+            sleep 16
+            python3 tools/release/android_tap.py 'Got it' || true
+            sleep 2
+            adb exec-out screencap -p > ev/after-portrait.png
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio,bodyPadTop:getComputedStyle(document.body).paddingTop,bodyPadBottom:getComputedStyle(document.body).paddingBottom})" | tee ev/after-metrics.txt || true
+            adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml ev/after-portrait.xml >/dev/null 2>&1 || true
+            echo '--- keyboard: focus an input and shoot the bottom of the app'
+            python3 tools/release/android_cdp.py "(function(){var i=document.querySelector('input,textarea');if(!i)return 'no-input';i.focus();i.scrollIntoView({block:'center'});return 'focused';})()" | tee ev/keyboard.txt || true
+            sleep 4
+            adb exec-out screencap -p > ev/after-keyboard.png
+            adb shell input keyevent 4 || true
+            sleep 2
+            echo '--- landscape'
+            adb shell settings put system user_rotation 1
+            sleep 6
+            adb exec-out screencap -p > ev/after-landscape.png
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" | tee ev/after-landscape-metrics.txt || true
+            adb shell settings put system user_rotation 0
+            sleep 4
+            echo '--- the opening sequence, frame by frame (clean launch, hint already dismissed)'
+            adb shell am force-stop app.sentrix; sleep 2
+            adb shell am start -n app.sentrix/app.sentrix.MainActivity >/dev/null
+            for i in $(seq -w 1 18); do adb exec-out screencap -p > ev/launch-$i.png; done
+            sleep 6
+            adb exec-out screencap -p > ev/launch-19-settled.png
+            adb logcat -d -s SentrixLocal AndroidRuntime chromium > ev/relevant-logcat.txt || true
+      - name: The app must not draw under the status bar or the gesture bar
+        run: |
+          pip install pillow numpy --quiet
+          python3 tools/release/android_safearea.py | tee ev/safearea.txt
+      - name: The opening sequence must be one screen, then the app
+        run: |
+          pip install pillow numpy --quiet
+          python3 tools/release/launch_phases.py 'ev/launch-*.png' | tee ev/launch-phases.txt
+      - name: Save evidence
+        if: always()
+        run: |
+          git config user.name evidence
+          git config user.email evidence@users.noreply.github.com
+          git checkout --orphan sentrix-android-223-evidence
+          git rm -rf -q --cached . || true
+          git add -f ev
+          git commit -m 'Sentrix Android 2.2.3 safe-area and launch evidence'
+          git push -f origin sentrix-android-223-evidence
