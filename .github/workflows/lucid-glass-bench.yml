@@ -81,6 +81,27 @@ jobs:
         with:
           script: bash lucid-android-src/gate/glass-bench.sh "${{ inputs.frames }}" "${{ inputs.panels }}"
 
+      - name: The runs said something, or this job is not green
+        # Run 47939437958 went green with two empty JSON files: both bench runs sat on the
+        # script's own 180 s socket timeout and printed nothing. An archived absence is not a
+        # measurement, so this step counts runs that actually carry numbers and refuses to
+        # call zero of them a result. It does not judge the numbers - the script owns that.
+        if: always()
+        run: |
+          OK=0
+          for f in ev/bench-1.json ev/bench-2.json; do
+            if [ -s "$f" ] && python3 -c "import json,sys;d=json.load(open('$f'));assert d.get('glass_on',{}).get('frames') and d.get('glass_off',{}).get('frames')" 2>/dev/null; then
+              OK=$((OK+1)); echo "$f: carries numbers"
+            else
+              echo "$f: NOT MEASURED (no numbers)"
+            fi
+          done
+          echo "runs that carry numbers: $OK of 2"
+          if [ "$OK" -eq 0 ]; then
+            echo "FAIL: neither run produced numbers, so nothing was measured and this is not a result"
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
