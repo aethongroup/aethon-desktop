@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.9 - 2026-12-07
+- A request that fails now says what happened in words instead of showing the server's status code where the list should be, and the light theme's glass shows the colour behind it instead of reading as a white box // الطلب اللي بيفشل بقى بيقول إيه اللي حصل بالكلام بدل ما يعرض كود الحالة من السيرفر مكان اللستة، وزجاج الثيم الفاتح بقى بيوري اللون اللي وراه بدل ما يبان كصندوق أبيض
+
 ## 2.2.8 - 2026-12-07
 - One opening screen, not two: inside the desktop app the page no longer draws a second mark after the window's own, and the mark leaves on a timer instead of on an animation frame, so a busy moment at startup cannot leave it sitting there // شاشة بداية واحدة مش اتنين: جوه تطبيق الديسكتوب الصفحة مابقتش ترسم علامة تانية بعد علامة الشباك، والعلامة بتمشي بمؤقت مش بفريم أنيميشن، فمش هتفضل واقفة لو الجهاز كان مشغول
 
