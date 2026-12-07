@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v30";
+var CACHE_VERSION = "v31";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -552,6 +552,20 @@ export default {
       if (url.searchParams.get("debug")) {
         var stranded = [];
         var seen = {};
+        // A tag belongs to whichever product's prefix matches it most specifically, so
+        // cortex-full-android-v... belongs to cortex-full, not to cortex. Without this the
+        // check calls every tag of a product whose name is a prefix of another product stranded.
+        var prefixOwner = function (tag) {
+          var best = null, bestLen = -1;
+          Object.keys(PRODUCTS).forEach(function (p3) {
+            ["desk", "mac", "android", "web"].forEach(function (k3) {
+              (PRODUCTS[p3][k3] || []).forEach(function (pre3) {
+                if (String(tag).indexOf(pre3) === 0 && pre3.length > bestLen) { bestLen = pre3.length; best = p3; }
+              });
+            });
+          });
+          return best;
+        };
         for (var si = 0; si < allProducts.length; si++) {
           var sp = allProducts[si];
           var cfg2 = PRODUCTS[sp];
@@ -572,6 +586,8 @@ export default {
               if (String(rel.tag).indexOf(pre2[pi2]) === 0) { routed = true; break; }
             }
             if (routed) continue;
+            var owner2 = prefixOwner(rel.tag);
+            if (owner2 && owner2 !== sp) continue;
             for (var pli2 = 0; pli2 < ships.length; pli2++) {
               var a2 = bestAsset(rel.assets, ships[pli2]);
               if (!a2) continue;
