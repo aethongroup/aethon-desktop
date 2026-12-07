@@ -1,440 +1,313 @@
 {
- "note": "Arabic string literals left in lucid-web/app.js, by line. english comes from the deleted LUCID_EN map where it had an entry; english_is_key means that site only needs t(key). Sites with no english need one written first. Check each site's scope before editing: a literal inside a top-level const is evaluated once at load, so t() there would freeze the language at first load.",
- "count": 72,
- "with_english": 30,
- "already_keys": 13,
+ "note": "Arabic literals still in lucid-web/app.js. english_draft is the English source decided for each; state says what is left to do. Before editing a site, check its scope: a literal inside a top-level const (PROVIDERS was one, ANIMS is one) is evaluated once at load, so t() there freezes the language at first load - store the key and resolve it where it is drawn.",
+ "count": 43,
+ "by_state": {
+  "key exists": 14,
+  "leave": 2,
+  "needs english written": 8,
+  "needs key": 19
+ },
  "strings": [
   {
-   "line": 436,
-   "ar": "مجاني",
-   "english": "Free",
-   "english_is_key": false
-  },
-  {
-   "line": 437,
-   "ar": "مزوّد مجاني بدون مفتاح — أضعف من المدفوع لكنه شغال.",
-   "english": "Free provider with no key. Weaker than paid ones, but it works.",
-   "english_is_key": false
-  },
-  {
-   "line": 444,
-   "ar": "مفتاح",
-   "english": "Key",
-   "english_is_key": false
-  },
-  {
-   "line": 445,
-   "ar": "مفتاح مجاني من Google AI Studio.",
-   "english": "Free key from Google AI Studio.",
-   "english_is_key": false
-  },
-  {
-   "line": 449,
-   "ar": "مفتاح",
-   "english": "Key",
-   "english_is_key": false
-  },
-  {
-   "line": 450,
-   "ar": "مفتاح مجاني من console.groq.com — سريع جداً.",
-   "english": "Free key from console.groq.com. Very fast.",
-   "english_is_key": false
-  },
-  {
-   "line": 454,
-   "ar": "مفتاح",
-   "english": "Key",
-   "english_is_key": false
-  },
-  {
-   "line": 455,
-   "ar": "مفاتيح مجانية بموديلات :free.",
-   "english": "Free keys with :free models.",
-   "english_is_key": false
-  },
-  {
-   "line": 459,
-   "ar": "مدفوع",
-   "english": "Paid",
-   "english_is_key": false
-  },
-  {
-   "line": 460,
-   "ar": "مفتاحك من platform.openai.com.",
-   "english": "Your key from platform.openai.com.",
-   "english_is_key": false
-  },
-  {
-   "line": 464,
-   "ar": "مدفوع",
-   "english": "Paid",
-   "english_is_key": false
-  },
-  {
-   "line": 465,
-   "ar": "مفتاحك من console.anthropic.com.",
-   "english": "Your key from console.anthropic.com.",
-   "english_is_key": false
-  },
-  {
-   "line": 469,
-   "ar": "مدفوع",
-   "english": "Paid",
-   "english_is_key": false
-  },
-  {
-   "line": 470,
-   "ar": "مفتاحك من platform.deepseek.com.",
-   "english": "Your key from platform.deepseek.com.",
-   "english_is_key": false
-  },
-  {
-   "line": 474,
-   "ar": "مدفوع",
-   "english": "Paid",
-   "english_is_key": false
-  },
-  {
-   "line": 475,
-   "ar": "مفتاحك من console.x.ai.",
-   "english": "Your key from console.x.ai.",
-   "english_is_key": false
-  },
-  {
-   "line": 479,
-   "ar": "مدفوع",
-   "english": "Paid",
-   "english_is_key": false
-  },
-  {
-   "line": 480,
-   "ar": "مفتاحك من perplexity.ai — بيرد بمصادر.",
-   "english": "Your key from perplexity.ai. Answers with sources.",
-   "english_is_key": true
-  },
-  {
-   "line": 581,
-   "ar": "محادثة",
-   "english": "Chat",
-   "english_is_key": true
-  },
-  {
-   "line": 600,
-   "ar": "شغل",
-   "english": "Work",
-   "english_is_key": true
-  },
-  {
-   "line": 600,
-   "ar": "دراسة",
-   "english": "Study",
-   "english_is_key": true
-  },
-  {
-   "line": 658,
+   "line": 649,
    "ar": "اكتب لي صفحة هبوط كاملة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Build me a landing page",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 658,
+   "line": 649,
    "ar": "HTML وCSS في ملف واحد، شكل نضيف",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "HTML and CSS in one file",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 659,
+   "line": 650,
    "ar": "صلّح الخطأ في الكود",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Find the bug in my code",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 659,
+   "line": 650,
    "ar": "ابعت الكود وهقولك المشكلة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Paste it and I'll find the flaw",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 660,
+   "line": 651,
    "ar": "اشرح لي فكرة معقدة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Explain a hard idea",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 660,
+   "line": 651,
    "ar": "بأبسط شكل ممكن",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "As simply as possible",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 661,
+   "line": 652,
    "ar": "ارسم لي صورة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Create an image",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 661,
+   "line": 652,
    "ar": "وصف بسيط وأنا أرسمها",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Describe it and I'll draw it",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 662,
+   "line": 653,
    "ar": "ترجم وحرّر النص",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Translate and polish",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 662,
+   "line": 653,
    "ar": "عربي ↔ إنجليزي بلهجة طبيعية",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Arabic to English in a natural tone",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 673,
+   "line": 664,
    "ar": ").textContent = S.name ? (isAr() ? `أهلاً ${S.name}` : `Hi ${S.name}`) : t(",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 681,
-   "ar": "توجيه تلقائي",
-   "english": "Auto routing",
-   "english_is_key": true
-  },
-  {
-   "line": 727,
+   "line": 718,
    "ar": "المعاينة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Preview",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 730,
+   "line": 721,
    "ar": "ملء الشاشة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Fullscreen",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 731,
+   "line": 722,
    "ar": "تحميل HTML",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Download HTML",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 732,
+   "line": 723,
    "ar": "تحميل ZIP",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Download ZIP",
+   "state": "needs key",
+   "note": ""
+  },
+  {
+   "line": 724,
+   "ar": "رابط للمشاركة",
+   "english_draft": "Share link",
+   "state": "needs key",
+   "note": ""
   },
   {
    "line": 733,
-   "ar": "رابط للمشاركة",
-   "english": null,
-   "english_is_key": false
+   "ar": "اتحمّل",
+   "english_draft": "Downloading",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 742,
+   "line": 734,
    "ar": "اتحمّل",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Downloading",
+   "state": "needs key",
+   "note": ""
   },
   {
    "line": 743,
-   "ar": "اتحمّل",
-   "english": null,
-   "english_is_key": false
-  },
-  {
-   "line": 752,
-   "ar": "نسخ",
-   "english": "Copy",
-   "english_is_key": true
-  },
-  {
-   "line": 752,
    "ar": "مشاركة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Share",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 754,
+   "line": 745,
    "ar": "الرابط اتنسخ",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Link copied",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 755,
+   "line": 746,
    "ar": "مقدرتش أعمل الرابط",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Could not create the link",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 760,
+   "line": 751,
    "ar": "اتنسخ",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Copied",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1014,
+   "line": 1005,
    "ar": "محادثة",
-   "english": "Chat",
-   "english_is_key": true
+   "english_draft": "Chat",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1078,
+   "line": 1069,
    "ar": "غير معروف",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Unknown",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 1086,
+   "line": 1077,
    "ar": "عذرًا، لم أجد إجابة واضحة لهذا السؤال. ما الذي تريد أن أوضّحه لك بالتحديد؟",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 1154,
+   "line": 1145,
    "ar": "(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 1164,
+   "line": 1155,
    "ar": "\"؟",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "leave",
+   "note": "punctuation fragment, needs reading in context before it is touched"
   },
   {
-   "line": 1182,
-   "ar": "أنت",
-   "english": "You",
-   "english_is_key": true
-  },
-  {
-   "line": 1220,
+   "line": 1211,
    "ar": "العربية",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "leave",
+   "note": "language name, must stay in its own script"
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "كورة بتلعب",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "نقط بتنط",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Bouncing dots",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "نبض",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Pulse",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "كتابة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Typing",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "مدار",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Orbit",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "موجة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Wave",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1255,
+   "line": 1246,
    "ar": "توهج",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Glow",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1479,
+   "line": 1470,
    "ar": " كود. ",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 1566,
+   "line": 1557,
    "ar": "بسمعك بالعربي",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Listening in Arabic",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 1567,
-   "ar": "الرد الصوتي مقفول",
-   "english": "Voice replies muted",
-   "english_is_key": true
-  },
-  {
-   "line": 1567,
-   "ar": "الرد الصوتي شغال",
-   "english": "Voice replies on",
-   "english_is_key": true
-  },
-  {
-   "line": 1589,
+   "line": 1580,
    "ar": "هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
+  },
+  {
+   "line": 1593,
+   "ar": "لا توجد محادثة",
+   "english_draft": "No chat yet",
+   "state": "key exists",
+   "note": ""
   },
   {
    "line": 1602,
-   "ar": "لا توجد محادثة",
-   "english": null,
-   "english_is_key": false
-  },
-  {
-   "line": 1610,
-   "ar": "اتسترجع",
-   "english": "Restored",
-   "english_is_key": true
-  },
-  {
-   "line": 1611,
    "ar": "الملف ليس نسخة احتياطية صالحة",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Not a valid backup file",
+   "state": "key exists",
+   "note": ""
   },
   {
-   "line": 1613,
-   "ar": "هتمسح كل المحادثات والإعدادات من الجهاز. متأكد؟",
-   "english": "This erases all chats and settings from this device. Sure?",
-   "english_is_key": true
-  },
-  {
-   "line": 1613,
-   "ar": "اتمسح",
-   "english": "Erased",
-   "english_is_key": true
-  },
-  {
-   "line": 1678,
+   "line": 1669,
    "ar": "لوحة ",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   },
   {
-   "line": 2272,
+   "line": 2263,
    "ar": "تحذير: ",
-   "english": null,
-   "english_is_key": false
+   "english_draft": "Warning: ",
+   "state": "needs key",
+   "note": ""
   },
   {
-   "line": 2272,
+   "line": 2263,
    "ar": " ملف لم يُحفظ للعمل دون اتصال.",
-   "english": null,
-   "english_is_key": false
+   "english_draft": null,
+   "state": "needs english written",
+   "note": ""
   }
  ]
 }
