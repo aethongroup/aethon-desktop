@@ -343,22 +343,19 @@ jobs:
           STAMP: ${{ needs.build.outputs.live_build }}
         run: |
           set -e
-          TAG=cortex-desktop-v5.84.0
+          # One build, one tag, one binary. A shared tag is how four binaries piled up on 5.84.0 and
+          # how "which build is this" stopped having an answer: every rebuild now names itself.
+          TAG="cortex-desktop-v5.84.0-r$BUILD"
           ASSET="CORTEX-Setup-5.84.0-$BUILD.exe"
           ls -l win
           test -f win/CORTEX-Setup.exe
           cp win/CORTEX-Setup.exe "$ASSET"
           sha256sum "$ASSET" | tee "$ASSET.sha256"
-          if gh release view cortex-desktop-v5.84.0 --repo ${{ github.repository }} >/dev/null 2>&1; then
-            echo "the release exists; adding this build beside the others rather than over them"
-            if gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' | grep -qxF "$ASSET"; then
-              echo "FAIL: $ASSET is already on $TAG; a tag must not carry two different binaries"; exit 1
-            fi
-            gh release upload "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }}
-          else
-          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop 5.84.0 for Windows" --notes "CORTEX 5.84.0 for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the live CORTEX web as it stands today, so it carries everything the site carries.\n\nNew since 5.83.0:\n\nUpdates now actually land. The cache that holds the app was named by the minute, so two builds in the same minute could share one cache and a returning user kept the old version with nothing on screen saying so. The cache is named by the second now, and the version shown in the app is read from that same stamp, so what the app says it is, is what is running.\n\nNotifications tell the truth. This build shows only its own notifications, and the panel says that in words instead of looking broken. Phone notifications are in CORTEX Full.\n\nGerman is complete for the app\'s own text.\n\nStore card. The Android card reads the version, the size and the SHA-256 from the download service every time the card is drawn, instead of carrying them as text - it had been offering 5.15.1 after 5.16.5 had shipped, and nobody could see it was wrong. The card's two-build explanation is six short sentences now, laid out to be readable at phone width, and the size and hash stay left-to-right in Arabic instead of being reordered by the right-to-left layout.\n\nSharing. A shared CORTEX link unfurls with a title and a description, and an iOS home-screen install carries the product name.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "FAIL: $TAG already exists; a build tag names one binary and is never reused"; exit 1
           fi
-          gh release view cortex-desktop-v5.84.0 --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop 5.84.0 for Windows" --notes "CORTEX 5.84.0 for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the live CORTEX web as it stands today, so it carries everything the site carries.\n\nNew since 5.83.0:\n\nUpdates now actually land. The cache that holds the app was named by the minute, so two builds in the same minute could share one cache and a returning user kept the old version with nothing on screen saying so. The cache is named by the second now, and the version shown in the app is read from that same stamp, so what the app says it is, is what is running.\n\nNotifications tell the truth. This build shows only its own notifications, and the panel says that in words instead of looking broken. Phone notifications are in CORTEX Full.\n\nGerman is complete for the app\'s own text.\n\nStore card. The Android card reads the version, the size and the SHA-256 from the download service every time the card is drawn, instead of carrying them as text - it had been offering 5.15.1 after 5.16.5 had shipped, and nobody could see it was wrong. The card's two-build explanation is six short sentences now, laid out to be readable at phone width, and the size and hash stay left-to-right in Arabic instead of being reordered by the right-to-left layout.\n\nSharing. A shared CORTEX link unfurls with a title and a description, and an iOS home-screen install carries the product name.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
+                    gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0
           while read -r f; do
