@@ -47,7 +47,9 @@ for (const f of files) {
      is nothing to translate into it. Any other language has to carry every key to count. */
   const present = code === 'en' ? TOTAL : KEYS.filter(k => typeof pack[k] === 'string' && pack[k].trim() !== '').length;
   const extra = Object.keys(pack).filter(k => !KEY_SET.has(k));
-  rows.push({ code, present, total: TOTAL, missing: TOTAL - present, complete: present === TOTAL, extra, err });
+  /* pack travels with the row: the gate's value checks read it, and a check that iterates an absent
+     object passes everything while looking like it ran. */
+  rows.push({ code, present, total: TOTAL, missing: TOTAL - present, complete: present === TOTAL, extra, err, pack });
 }
 
 const want = arg('lang', null);
@@ -105,6 +107,60 @@ if (has('gate')) {
   }
   if (!brandBad) console.log('  product names stay Latin in every pack, and the old company name is gone');
   bad += brandBad;
+  /* ---- the faults that make a translated file look finished when it is not ----
+     Three classes, each found on a sibling product today:
+     1. placeholder junk left where a word should be (U+FFFD, runs of ?, box glyphs, %s, {0}, TODO...);
+     2. a string in the wrong script for that language (Telugu in a Gujarati file), with the exemptions
+        that make the check usable: Latin is always allowed, ZWNJ/ZWJ are ordinary letters in Indic
+        text, and U+0964/U+0965 DANDA is the shared full stop of Punjabi and Bengali, not Devanagari;
+     3. a value byte-identical to its English key, which on a non-Latin language is untranslated text
+        sitting in plain sight. Brand-only and single-word keys are exempt. */
+  const SCRIPTS = [
+    ['arabic', /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/],
+    ['hebrew', /[\u0590-\u05FF]/], ['greek', /[\u0370-\u03FF]/], ['cyrillic', /[\u0400-\u04FF]/],
+    ['devanagari', /[\u0900-\u097F]/], ['bengali', /[\u0980-\u09FF]/], ['gurmukhi', /[\u0A00-\u0A7F]/],
+    ['gujarati', /[\u0A80-\u0AFF]/], ['tamil', /[\u0B80-\u0BFF]/], ['telugu', /[\u0C00-\u0C7F]/],
+    ['kannada', /[\u0C80-\u0CFF]/], ['malayalam', /[\u0D00-\u0D7F]/], ['sinhala', /[\u0D80-\u0DFF]/],
+    ['thai', /[\u0E00-\u0E7F]/], ['lao', /[\u0E80-\u0EFF]/], ['myanmar', /[\u1000-\u109F]/],
+    ['georgian', /[\u10A0-\u10FF]/], ['ethiopic', /[\u1200-\u137F]/], ['khmer', /[\u1780-\u17FF]/],
+    ['kana', /[\u3040-\u30FF]/], ['han', /[\u4E00-\u9FFF\u3400-\u4DBF]/], ['hangul', /[\uAC00-\uD7AF\u1100-\u11FF]/],
+    ['armenian', /[\u0530-\u058F]/]
+  ];
+  const PRIMARY = { ar: 'arabic', 'ar-SA': 'arabic', 'fa-IR': 'arabic', 'ur-PK': 'arabic', 'ps-AF': 'arabic', 'sd-PK': 'arabic', 'ug-CN': 'arabic',
+    'he-IL': 'hebrew', 'el-GR': 'greek', 'ru-RU': 'cyrillic', 'uk-UA': 'cyrillic', 'bg-BG': 'cyrillic', 'sr-RS': 'cyrillic', 'mk-MK': 'cyrillic',
+    'be-BY': 'cyrillic', 'kk-KZ': 'cyrillic', 'ky-KG': 'cyrillic', 'tg-TJ': 'cyrillic', 'mn-MN': 'cyrillic',
+    'hi-IN': 'devanagari', 'mr-IN': 'devanagari', 'ne-NP': 'devanagari', 'bn-BD': 'bengali', 'pa-IN': 'gurmukhi', 'gu-IN': 'gujarati',
+    'ta-IN': 'tamil', 'te-IN': 'telugu', 'kn-IN': 'kannada', 'ml-IN': 'malayalam', 'si-LK': 'sinhala', 'th-TH': 'thai', 'lo-LA': 'lao',
+    'my-MM': 'myanmar', 'ka-GE': 'georgian', 'am-ET': 'ethiopic', 'km-KH': 'khmer', 'ja-JP': 'kana', 'zh-CN': 'han', 'zh-TW': 'han',
+    'ko-KR': 'hangul', 'hy-AM': 'armenian' };
+  const ALLOWED_EXTRA = /[\u200C\u200D\u0964\u0965]/;   /* ZWNJ, ZWJ, danda, double danda */
+  const PLACE = [/\uFFFD/, /[\u25A1\u25A0\u25AF]/, /\?{3,}/, /\{\{|\}\}|\{\d+\}/, /%[sd](?![a-z])/];
+  const PLACE_WORDS = /\b(TODO|TBD|XXX|undefined|lorem ipsum)\b/;   /* case-sensitive on purpose: Spanish and Galician "todo" */
+  const brandOnly = (k) => { const w = String(k).trim().split(/\s+/); return w.length <= 2 && /^[A-Z0-9][\w.+-]*$/.test(w[0] || ''); };
+  let fault = 0;
+  const perLang = new Map();
+  for (const r of rows) {
+    if (r.code === 'en') continue;
+    const primary = PRIMARY[r.code] || 'latin';
+    for (const [key, val] of Object.entries(r.pack || {})) {
+      const v = String(val);
+      const add = (kind) => { fault++; perLang.set(r.code, (perLang.get(r.code) || 0) + 1); if (perLang.size <= 3 && (perLang.get(r.code) || 0) <= 1) console.log(`FAIL ${r.code} [${kind}] "${key.slice(0, 36)}"`); };
+      if (PLACE.some(re => re.test(v)) || PLACE_WORDS.test(v)) { add('placeholder'); continue; }
+      const stripped = v.replace(/[A-Za-z\u00C0-\u024F]/g, '').replace(ALLOWED_EXTRA, '');
+      let wrong = false;
+      for (const [name, re] of SCRIPTS) {
+        if (name === primary) continue;
+        if (name === 'han' && primary === 'kana') continue;      /* Japanese mixes kanji and kana */
+        if (primary === 'han' && name === 'kana') continue;
+        if (re.test(stripped)) { wrong = true; break; }
+      }
+      if (wrong) { add('wrong-script'); continue; }
+      if (primary !== 'latin' && v.trim() === String(key).trim() && !brandOnly(key) && String(key).trim().length >= 12) add('untranslated');
+    }
+  }
+  if (!fault) console.log('  no placeholder runs, no wrong-script strings, no untranslated copies');
+  else console.log(`  worst: ${[...perLang.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => c + ' ' + n).join(', ')}`);
+  bad += fault;
   if (bad) { console.log(`${bad} census gate failure(s)`); process.exit(1); }
   console.log('PASS: every pack parses, every key is in the source list, and no language is called complete without every key');
 }
