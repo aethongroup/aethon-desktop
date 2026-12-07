@@ -14,6 +14,9 @@
 !macro customInit
   ; $9 is a shared scratch register: keep the value across anything the hook calls
   Push $9
+  FileOpen $9 "$TEMP\ident-hook.log" w
+  FileWrite $9 "hook start$\r$\n"
+  FileClose $9
   FileOpen $9 "$TEMP\ident-migrate.ps1" w
   FileWrite $9 "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force$\r$\n"
@@ -26,7 +29,13 @@
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileClose $9
   Pop $9
-  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1"'
+  FileOpen $9 "$TEMP\ident-hook.log" a
+  FileWrite $9 "script written, running it$\r$\n"
+  FileClose $9
+  nsExec::ExecToLog 'cmd /c powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1" >> "$TEMP\ident-ps.log" 2>&1'
   Pop $0
+  FileOpen $9 "$TEMP\ident-hook.log" a
+  FileWrite $9 "script returned $0$\r$\n"
+  FileClose $9
   Delete "$TEMP\ident-migrate.ps1"
 !macroend
