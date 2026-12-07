@@ -107,7 +107,7 @@ jobs:
         id: build
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.FORGE_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.FORGE_KEYSTORE_B64 || secrets.FORGE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
         run: |

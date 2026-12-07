@@ -93,7 +93,10 @@
         root.setAttribute('aria-hidden', 'true');
       }
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        /* the mark stays in the cover's own background after the script adopts the node: the film's
+           mark is motion on top of it, never the only place the mark exists, so a stall can never show
+           a fill with nothing in it */
+        'position:fixed;inset:0;z-index:2147483000;background:' + BG + ' url(' + THUMB + ') center/126px 140px no-repeat' +
         ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;pointer-events:none;' +
         'animation:eonopen-out 8s linear forwards';
 
@@ -121,12 +124,17 @@
       var box = document.createElement('div');
       box.style.cssText =
         'position:absolute;left:50%;top:50%;width:' + W0 + 'px;height:' + H0 + 'px;margin:' +
-        (-H0 / 2) + 'px 0 0 ' + (-W0 / 2) + 'px;will-change:transform';
+        (-H0 / 2) + 'px 0 0 ' + (-W0 / 2) + 'px';
 
+      /* The mark here is motion, not the guarantee. Promoting it (will-change:transform) let the
+         compositor paint the cover's fill without it while the main thread was busy - a blank dark
+         screen for seconds over an app that had already painted. The cover's own background carries
+         the static mark (#eonopen in index.html), so the frame a person sees first never depends on
+         this element existing or on any compositor decision about it. */
       var mk = document.createElement('div');
       mk.style.cssText =
         'position:absolute;inset:0;background:url(' + THUMB + ') center/contain no-repeat;opacity:1;' +
-        'will-change:transform;transform-origin:50% 50%';
+        'transform-origin:50% 50%';
       box.appendChild(mk);
 
       /* rings: two for orbit (style 0), three for pulse (style 1) */
@@ -156,6 +164,22 @@
       root.appendChild(svg);
       root.appendChild(box);
       (document.body || document.documentElement).appendChild(root);
+      /* Nothing inside the cover may sit on its own compositor layer. A promoted descendant lets the
+         compositor paint the cover's fill without it while the main thread is busy, which reads as a
+         blank dark screen over an app that had already painted - the fault nine products shipped.
+         The cover root keeps its own promotion: that is what lets its fade and hide run on the
+         compositor during a stall. The mark is in the cover's own background, so the first frame does
+         not depend on anything inside it. */
+      (function stripPromotion(){
+        var all = root.querySelectorAll('*');
+        for (var i = 0; i < all.length; i++) {
+          var st = all[i].style;
+          if (!st) continue;
+          st.willChange = 'auto';
+          st.perspective = 'none';
+          st.transformStyle = 'flat';
+        }
+      })();
 
       function finish(reason) {
         if (done) return;
