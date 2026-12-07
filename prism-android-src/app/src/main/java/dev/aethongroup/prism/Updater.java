@@ -267,7 +267,7 @@ final class Updater {
         req.setMimeType("application/vnd.android.package-archive");
         req.setNotificationVisibility(
                 DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+        req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, fileName);
         final long id = dm.enqueue(req);
 
         BroadcastReceiver done = new BroadcastReceiver() {
@@ -278,7 +278,7 @@ final class Updater {
                     context.unregisterReceiver(this);
                 } catch (Throwable ignored) {
                 }
-                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                File dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 File apk = new File(dir, fileName);
                 Log.i(TAG, "update downloaded " + (apk.exists() ? apk.length() : 0) + " bytes");
                 if (!apk.exists() || apk.length() == 0) {
@@ -355,17 +355,41 @@ final class Updater {
         }).start();
     }
 
+    /**
+     * The in-app install is the default: Android asks once whether PRISM may install its own updates,
+     * he says yes, and every update after that is one tap inside the app. MANUAL_FALLBACK is the
+     * download-and-open path kept for a phone that refuses the in-app one; it is off.
+     */
+    private static final boolean MANUAL_FALLBACK = false;
+
     private static void install(final Activity act, final File apk) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && !act.getPackageManager().canRequestPackageInstalls()) {
-            // PRISM does not declare REQUEST_INSTALL_PACKAGES, so it never asks Android for the right
-            // to install anything. The update sits in Downloads, where the person installs it with the
-            // system's own installer, the same way as any file he downloads.
-            Log.i(TAG, "install handed to the system: the update is in Downloads");
+        if (MANUAL_FALLBACK) {
             new AlertDialog.Builder(act)
                     .setTitle(R.string.install_title)
                     .setMessage(act.getString(R.string.update_install_manual, apk.getName()))
                     .setPositiveButton(act.getString(R.string.update_later), null)
+                    .show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !act.getPackageManager().canRequestPackageInstalls()) {
+            pendingApk = apk;
+            Log.i(TAG, "install blocked: explaining the unknown-apps switch");
+            new AlertDialog.Builder(act)
+                    .setTitle(R.string.install_title)
+                    .setMessage(R.string.install_explain)
+                    .setPositiveButton(R.string.install_open_settings,
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface d, int which) {
+                                    Intent settings = new Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:" + act.getPackageName()));
+                                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    act.startActivity(settings);
+                                }
+                            })
+                    .setNegativeButton(R.string.update_later, null)
                     .show();
             return;
         }

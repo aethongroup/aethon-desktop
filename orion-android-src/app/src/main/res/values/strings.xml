@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">ORION</string>
     <string name="update_title">Update available</string>
-    <string name="update_message">ORION %1$s is available. This copy is %2$s. The update installs inside the app, so there is nothing to download by hand.</string>
+    <string name="update_message">ORION %1$s is available. This copy is %2$s. ORION installs its own updates, and Android asks you once to allow installs from this app.</string>
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
     <string name="install_blocked">Allow ORION to install updates in Settings, then tap Update now again.</string>

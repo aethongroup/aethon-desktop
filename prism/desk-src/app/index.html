@@ -5385,7 +5385,7 @@ function build(){
   const h=document.createElement("h3");h.textContent=L("Permissions","الأذونات");
   const s=document.createElement("div");s.className="psub";
   s.textContent=isApp
-    ?L("PRISM asks the system when a feature needs access. Status below is what the device reports right now.","PRISM بيطلبها من النظام لما تحتاجها ميزة. الحالة تحت هي اللي الجهاز بيقولها دلوقتي.")
+    ?L("PRISM asks the system when a feature needs access. Status below is what the device reports right now. The install permission is used for one thing: installing this app's own updates.","PRISM بيطلبها من النظام لما تحتاجها ميزة. إذن التثبيت مستخدم لحاجة واحدة: تثبيت تحديثات البرنامج نفسه. الحالة تحت هي اللي الجهاز بيقولها دلوقتي.")
     :L("PRISM asks when a feature needs access, and your browser remembers your answer.","PRISM بيطلب الإذن وقت الحاجة، والمتصفح بيفتكر إجابتك.");
   const list=document.createElement("div");list.id="permList";
   (isApp?["cam","mic","scr","store","allfiles","notif","notifa","loc","contacts","overlay","battery","usage"]:["cam","mic","scr","store","notif","loc"]).forEach(k=>list.appendChild(row(k)));
