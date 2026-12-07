@@ -96,7 +96,7 @@ function selftest() {
   writeFileSync(p, plant);
   const planted = check(WEB, 'xx-XX', src);
   unlinkSync(p);
-  ok('a pack that echoes English is rejected', planted.some(x => /identical to the English source/.test(x)), planted[0] || 'no reason given');
+  ok('a full-length pack that echoes English is rejected', planted.some(x => /identical to the English source/.test(x)), planted.join(' | ') || 'no reason given');
   if (bad) { console.log(bad + ' gate self-check(s) failed'); process.exit(1); }
   console.log('gate self-check passed: it accepts the real Arabic packs, rejects an empty stub and rejects an English echo');
 }
