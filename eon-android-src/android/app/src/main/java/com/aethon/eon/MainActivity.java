@@ -154,4 +154,46 @@ public class MainActivity extends BridgeActivity {
         }, "eonAndroid");
         mark("onCreate-done");
     }
+
+    /**
+     * A WebView that sat behind another activity comes back with its page
+     * frozen: resumeTimers on its own does not release it, a visibility toggle
+     * in the same message does. The page then reports its own
+     * document.visibilityState, which is what the gate reads - not the absence
+     * of a crash.
+     */
+    @Override
+    public void onResume() {
+        super.onResume();
+        try {
+            final WebView w = getBridge().getWebView();
+            w.onResume();
+            w.resumeTimers();
+            w.setVisibility(android.view.View.INVISIBLE);
+            w.setVisibility(android.view.View.VISIBLE);
+            w.postDelayed(new Runnable() {
+                public void run() {
+                    try {
+                        w.evaluateJavascript(
+                                "(function(){return 'vis='+document.visibilityState+' hidden='+document.hidden;})()",
+                                new android.webkit.ValueCallback<String>() {
+                                    public void onReceiveValue(String v) {
+                                        Log.i("EON", "after resume " + v);
+                                    }
+                                });
+                    } catch (Exception e) {
+                        Log.i("EON", "after resume could not be asked " + e);
+                    }
+                }
+            }, 1200);
+        } catch (Exception e) {
+            Log.i("EON", "after resume failed " + e);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        try { getBridge().getWebView().onPause(); } catch (Exception e) {}
+        super.onPause();
+    }
 }
