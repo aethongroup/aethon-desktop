@@ -29,14 +29,23 @@ for off, tb, ta, first in rows:
     box = im.crop((cx - 160, cy - 160, cx + 160, cy + 160))
     px = list(box.getdata())
     bright = sum(1 for v in px if v > 40)
-    present = bright > 2000
+    # The centre alone is not enough: once the overlay is gone the editor's own UI has bright pixels in
+    # the middle too, and run 47736411111 read 42,625 of them as "mark present" at 1180 ms. The overlay's
+    # own signature is the whole frame: an opaque fill of PRISM's #07040A everywhere except the mark. So a
+    # frame is the opening screen only when nearly every pixel is at the fill's luma AND there is ink in
+    # the box.
+    small = im.resize((im.size[0] // 4, im.size[1] // 4))
+    sp = list(small.getdata())
+    dark = sum(1 for v in sp if v <= 12) / float(len(sp))
+    present = bright > 2000 and dark >= 0.90
     if first:
         # the capture happened somewhere in [tb, ta]; tb is the earliest it can be, which is the safe
         # claim - the mark was certainly still on the screen no later than that offset
         at = tb - first
     else:
         at = -1
-    print('%9d  %10d  %s (%d bright px)' % (off, at, 'PRESENT' if present else 'absent', bright))
+    print('%9d  %10d  %s (%d bright px in the box, %.1f%% of the frame at the fill luma)'
+          % (off, at, 'PRESENT' if present else 'absent', bright, dark * 100))
     if at < 0:
         unanchored.append((off, present))
     elif at >= 1150 and present:
