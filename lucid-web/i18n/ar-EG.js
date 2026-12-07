@@ -297,4 +297,6 @@ window.LUCIDTR['ar-EG'] = {
   "Canvas {n}": "لوحة {n}",
   "The reply came back in the wrong script for that language. Ask again, or pick another language.": "الرد رجع بخط لغة تانية. جرّب تاني أو اختار لغة غيرها.",
   "Saved to Downloads": "اتحفظ في التنزيلات",
+  "The answer stopped arriving. What is above is what came through - send again to continue.": "الرد وقف واصل. اللي فوق ده اللي وصل، ابعت تاني عشان نكمل.",
+  "The answer stopped arriving before any text came through. Check your connection and send again.": "الرد وقف قبل ما أي كلام يوصل. اتأكد من النت وابعت تاني.",
 };

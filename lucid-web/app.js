@@ -950,12 +950,28 @@ function buildMessages(chat, extra) {
   return msgs;
 }
 
+/* A stream that goes quiet used to hold the UI forever: the read never resolved, so the stop
+   button stayed and the bubble stayed empty, and it read as a hang rather than an error. Every
+   read now has a deadline; when it passes the stream is abandoned and the caller says so. */
+function readWithIdle(reader, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error('stream stalled'), { name: 'StallError' })), ms);
+    reader.read().then(
+      (r) => { clearTimeout(t); resolve(r); },
+      (e) => { clearTimeout(t); reject(e); }
+    );
+  });
+}
 async function* sseLines(res) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
+  const idle = Number(window.__stallMs) || 20000;
   while (true) {
-    const { done, value } = await reader.read();
+    let step;
+    try { step = await readWithIdle(reader, idle); }
+    catch (e) { try { reader.cancel(); } catch (x) {} throw e; }
+    const { done, value } = step;
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i;
@@ -1002,7 +1018,12 @@ async function* callProvider(provider, model, messages, signal) {
         }
         if (got) return;
         lastErr.push('empty stream');
-      } catch (e) { if (e.name === 'AbortError') throw e; lastErr.push(String(e.message || e)); }
+      } catch (e) {
+        /* A stall is not a reason to fall through to the next provider: text already reached the
+           screen, and a retry would paste a second answer underneath it. */
+        if (e.name === 'AbortError' || e.name === 'StallError') throw e;
+        lastErr.push(String(e.message || e));
+      }
     }
     throw new Error(lastErr.join(', '));
   }
@@ -1127,7 +1148,7 @@ async function sendMessage(text, attachments) {
     return;
   }
   const chain = availableChain(text);
-  let acc = '', used = null, err = null;
+  let acc = '', used = null, err = null, stalled = false;
 
   for (const step of chain) {
     currentAbort = new AbortController();
@@ -1146,14 +1167,29 @@ async function sendMessage(text, attachments) {
       throw new Error('empty');
     } catch (e) {
       if (e.name === 'AbortError') { err = 'aborted'; break; }
+      if (e.name === 'StallError') { stalled = true; err = 'stalled'; break; }
       err = e.message || String(e);
     }
   }
   currentAbort = null; generating = false; setSendState(false);
+  /* A stall leaves whatever arrived on screen and says what happened; a preview pane that opened
+     for a page that never arrived is closed instead of sitting there white. */
+  if (stalled) {
+    try {
+      const pv = $('#termPrev'), fr = $('#termFrame');
+      if (pv && !pv.hidden && fr && !String(fr.srcdoc || '').trim()) { pv.hidden = true; }
+    } catch (e) {}
+  }
 
-  if (!acc.trim()) {
+  if (stalled && acc.trim()) {
+    aiMsg.error = false;
+    aiMsg.content = acc.trim() + '\n\n' + t('The answer stopped arriving. What is above is what came through - send again to continue.');
+    aiMsg.provider = (used && used.provider) || 'lucid';
+    aiMsg.model = (used && used.model) || 'lucid';
+  } else if (!acc.trim()) {
     aiMsg.error = true;
-    aiMsg.content = isAr()
+    if (stalled) { aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
+    else aiMsg.content = isAr()
       ? t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' })
       : t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' });
   } else if (aiMsg.sources && aiMsg.sources.length && tooThin(acc.trim())) {

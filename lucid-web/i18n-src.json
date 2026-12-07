@@ -294,6 +294,8 @@
     "That language is not translated yet - the interface stays English until it is",
     "Canvas {n}",
     "The reply came back in the wrong script for that language. Ask again, or pick another language.",
-    "Saved to Downloads"
+    "Saved to Downloads",
+    "The answer stopped arriving. What is above is what came through - send again to continue.",
+    "The answer stopped arriving before any text came through. Check your connection and send again."
   ]
 }

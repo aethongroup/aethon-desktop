@@ -301,4 +301,6 @@ window.LUCIDTR['ar-SA'] = {
   "Canvas {n}": "لوحة {n}",
   "The reply came back in the wrong script for that language. Ask again, or pick another language.": "جاء الرد بخط لغة أخرى. أعد المحاولة أو اختر لغة غيرها.",
   "Saved to Downloads": "حُفظ في التنزيلات",
+  "The answer stopped arriving. What is above is what came through - send again to continue.": "توقف الرد عن الوصول. ما فوق هو ما وصل، أرسل مرة أخرى للمتابعة.",
+  "The answer stopped arriving before any text came through. Check your connection and send again.": "توقف الرد قبل أن يصل أي نص. تحقق من اتصالك وأرسل مرة أخرى.",
 };
