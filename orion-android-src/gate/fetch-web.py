@@ -6,11 +6,35 @@ index.html and a 200, so a plain "did it return 200" check quietly packs two
 megabytes of HTML under the name of every icon. Each file is therefore checked
 against the bytes it must start with, and anything that fails is dropped.
 """
+import json
+import os
 import sys
+import urllib.parse
 import urllib.request
 
 SITE = sys.argv[1]
 DEST = sys.argv[2]
+
+
+class Follow308(urllib.request.HTTPRedirectHandler):
+    """urllib follows 301, 302, 303 and 307 but not 308.
+
+    The site answers a request for /index.html with 308 to /, so without this
+    the page was dropped as an error and the build died saying the site served
+    no index.html, which is not what happened.
+    """
+
+    def http_error_308(self, req, fp, code, msg, headers):
+        # 308 has no handler of its own in urllib, so it arrives as an HTTPError.
+        loc = headers.get('location') or headers.get('uri')
+        if not loc:
+            return None
+        newurl = urllib.parse.urljoin(req.full_url, loc)
+        return self.parent.open(urllib.request.Request(
+            newurl, headers=dict(req.headers)), timeout=req.timeout)
+
+
+OPENER = urllib.request.build_opener(Follow308)
 
 FILES = {
     'index.html': (b'<!doctype html', 200_000),
@@ -35,7 +59,7 @@ for name, (magic, minimum) in FILES.items():
         'Accept': '*/*',
     })
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with OPENER.open(req, timeout=30) as r:
             body = r.read()
     except Exception as exc:
         skipped.append(name + ' (' + str(exc) + ')')
@@ -58,3 +82,83 @@ if skipped:
 
 if not any(line.startswith('index.html ') for line in ok):
     raise SystemExit('FAIL: the site did not serve a real index.html')
+
+
+# ---------- the language corpus ----------
+# The page loads lang/index.json and then one lang/<code>.json at a time over
+# fetch. Inside the APK the page runs from file:///android_asset, where fetch is
+# blocked, so those requests could never be answered: the picker offered 98
+# languages and 96 of them silently fell back to English. So the corpus is
+# fetched here and handed to the page as the two globals it already reads,
+# window.ORION_LANG_INDEX and window.ORION_LANG[code].
+
+
+def get_json(name):
+    req = urllib.request.Request(SITE.rstrip('/') + '/' + name, headers={
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                       ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build'),
+        'Accept': 'application/json,*/*',
+    })
+    with OPENER.open(req, timeout=30) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+index = get_json('lang/index.json')
+if not isinstance(index, dict) or len(index) < 90:
+    raise SystemExit('FAIL: lang/index.json lists %s languages, expected the full set'
+                     % (len(index) if isinstance(index, dict) else '?'))
+
+tables = {}
+skipped = []
+for code in sorted(index):
+    if code == 'en':
+        continue
+    try:
+        d = get_json('lang/%s.json' % code)
+    except Exception as exc:
+        skipped.append('%s (%s)' % (code, exc))
+        continue
+    if not isinstance(d, dict) or len(d) < 100:
+        skipped.append('%s (not a language table: %d entries)'
+                       % (code, len(d) if isinstance(d, dict) else -1))
+        continue
+    tables[code] = d
+
+if skipped:
+    print('left out of the bundle:')
+    for line in skipped:
+        print('  ' + line)
+if len(tables) < len(index) - 2:
+    raise SystemExit('FAIL: only %d of %d language tables could be fetched'
+                     % (len(tables), len(index)))
+
+with open(DEST + '/lang-bundle.js', 'w', encoding='utf-8') as f:
+    f.write('window.ORION_LANG_INDEX=')
+    f.write(json.dumps(index, ensure_ascii=False, separators=(',', ':')))
+    f.write(';\nwindow.ORION_LANG=window.ORION_LANG||{};\n')
+    for code in sorted(tables):
+        f.write('window.ORION_LANG[%s]='
+                % json.dumps(code))
+        f.write(json.dumps(tables[code], ensure_ascii=False, separators=(',', ':')))
+        f.write(';\n')
+
+bundle = os.path.getsize(DEST + '/lang-bundle.js')
+print('language bundle: %d languages, %d bytes' % (len(tables) + 1, bundle))
+
+# The page has to read the globals, or the bundle is dead weight and the picker
+# goes back to promising languages it cannot load.
+page = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
+if 'ORION_LANG_INDEX' not in page or 'ORION_LANG' not in page:
+    raise SystemExit('FAIL: the page does not read window.ORION_LANG_INDEX / '
+                     'window.ORION_LANG, so an inlined corpus would never be used')
+if 'lang-bundle.js' not in page:
+    tag = '<script src="lang-bundle.js"></script>\n'
+    at = page.find('<script')
+    if at < 0:
+        at = page.find('<head>')
+        if at < 0:
+            raise SystemExit('FAIL: no place to put the language bundle')
+        at += len('<head>')
+    page = page[:at] + tag + page[at:]
+    open(DEST + '/index.html', 'w', encoding='utf-8').write(page)
+    print('index.html now loads lang-bundle.js before its own scripts')

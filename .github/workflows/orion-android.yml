@@ -75,6 +75,14 @@ jobs:
           python3 orion-android-src/gate/desktop-viewport.py "$WWW/index.html"
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
           echo "index.html is $(stat -c%s "$WWW/index.html") bytes"
+          # The picker promises every language the site offers. Inside the APK the
+          # page cannot fetch, so the corpus has to be in the bundle or 96 of the
+          # 98 languages silently answer in English.
+          test -f "$WWW/lang-bundle.js" || { echo "FAIL: no language bundle; the APK would ship two languages and promise 98"; exit 1; }
+          grep -q 'lang-bundle.js' "$WWW/index.html" || { echo "FAIL: the page does not load the language bundle"; exit 1; }
+          LANGS=$(grep -o 'window.ORION_LANG\["' "$WWW/lang-bundle.js" | wc -l)
+          test "$LANGS" -ge 90 || { echo "FAIL: the bundle carries $LANGS languages"; exit 1; }
+          echo "language bundle: $LANGS languages, $(stat -c%s "$WWW/lang-bundle.js") bytes"
           sha256sum "$WWW/index.html" | tee /tmp/web.sha256
           du -sh "$WWW"
 
@@ -145,6 +153,10 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }
           grep -q "application-label:'ORION'" /tmp/badging.txt || { echo "FAIL: the APK is not labelled ORION"; exit 1; }
           unzip -p "$APK" assets/www/index.html | grep -q 'device-width' || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
+          unzip -p "$APK" assets/www/index.html | grep -q 'lang-bundle.js' || { echo "FAIL: the APK's page does not load the language bundle"; exit 1; }
+          APKLANGS=$(unzip -p "$APK" assets/www/lang-bundle.js | grep -o 'window.ORION_LANG\["' | wc -l)
+          test "$APKLANGS" -ge 90 || { echo "FAIL: the APK carries $APKLANGS languages, expected the site's set"; exit 1; }
+          echo "APK language bundle: $APKLANGS languages"
           unzip -l "$APK" | grep "assets/www/" | head -8
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
