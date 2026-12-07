@@ -229,6 +229,7 @@ jobs:
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          test -f "$APK" || { echo "FAIL: the build produced no Almahdy APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           head -6 /tmp/badging.txt
@@ -248,6 +249,7 @@ jobs:
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          test -f "$APK" || { echo "FAIL: the build produced no Almahdy APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           # A release build renames resource files, so the zip paths prove
           # nothing. The resource table keeps the names: dump it and count the
@@ -303,7 +305,15 @@ jobs:
       - name: Name it
         run: |
           set -e
-          APK=$(find apk -name '*.apk' | head -1)
+          # Exactly one APK, named: a glob that takes the first of several can
+          # hand this step a file the artifact did not mean to ship, and an
+          # empty result must stop here rather than reach cp with "".
+          N=$(find apk -name '*.apk' | wc -l)
+          echo "APKs in the artifact: $N"
+          find apk -name '*.apk'
+          [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
+          APK=$(find apk -name '*.apk')
+          test -f "$APK" || { echo "FAIL: $APK is not a file"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk
@@ -354,7 +364,15 @@ jobs:
       - name: Name it
         run: |
           set -e
-          APK=$(find apk -name '*.apk' | head -1)
+          # Exactly one APK, named: a glob that takes the first of several can
+          # hand this step a file the artifact did not mean to ship, and an
+          # empty result must stop here rather than reach cp with "".
+          N=$(find apk -name '*.apk' | wc -l)
+          echo "APKs in the artifact: $N"
+          find apk -name '*.apk'
+          [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
+          APK=$(find apk -name '*.apk')
+          test -f "$APK" || { echo "FAIL: $APK is not a file"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk | tee /tmp/apk.sha256

@@ -63,8 +63,16 @@ jobs:
           if [ -n "${{ inputs.release_asset }}" ]; then PATTERN="${{ inputs.release_asset }}"; else PATTERN='*.apk'; fi
           mkdir -p apk
           gh release download "${{ inputs.release_tag }}" --repo "$REPO" --pattern "$PATTERN" --dir apk --clobber
+          N=$(find apk -name '*.apk' | wc -l)
+          echo "downloaded $N APK(s) for pattern $PATTERN"
+          find apk -name '*.apk'
+          test "$N" -ge 1 || { echo "FAIL: ${{ inputs.release_tag }} carries no APK matching $PATTERN"; exit 1; }
           APK=$(find apk -name '*.apk' | head -1)
-          test -n "$APK" || { echo "FAIL: ${{ inputs.release_tag }} carries no APK matching $PATTERN"; exit 1; }
+          # When the run names the asset, the file that gets installed has to be
+          # that asset - not whichever file the pattern matched first.
+          if [ -n "${{ inputs.release_asset }}" ]; then
+            [ "$(basename "$APK")" = "${{ inputs.release_asset }}" ] || { echo "FAIL: picked $(basename "$APK"), not the requested ${{ inputs.release_asset }}"; exit 1; }
+          fi
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "--- downloaded $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
           # The bytes this run installs are the bytes that get tested, so the digest is checked here,
