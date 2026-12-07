@@ -20,40 +20,59 @@ public class MainActivity extends Activity {
  // evidence: it reports every input and the padding that came out of it, so a wrong number is
  // visible instead of being inferred from a screenshot.
  private boolean insetsLogged=false;
+ private void logInsets(WindowInsets insets){
+  if(insetsLogged||insets==null)return;
+  boolean status=false,nav=false;
+  int ime=0,navBottom=0,gesture=0,cutTop=0,cutL=0,cutR=0,padBottom=0;
+  try{
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    status=insets.isVisible(WindowInsets.Type.statusBars());
+    nav=insets.isVisible(WindowInsets.Type.navigationBars());
+    ime=insets.getInsets(WindowInsets.Type.ime()).bottom;
+    navBottom=insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+    gesture=insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
+    android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
+    cutTop=c.top;cutL=c.left;cutR=c.right;
+   }else{
+    status=insets.getSystemWindowInsetTop()>0;
+    nav=insets.getSystemWindowInsetBottom()>0;
+    ime=insets.getSystemWindowInsetBottom();
+    navBottom=insets.getSystemWindowInsetBottom();
+    android.view.DisplayCutout dc=insets.getDisplayCutout();
+    if(dc!=null){cutTop=dc.getSafeInsetTop();cutL=dc.getSafeInsetLeft();cutR=dc.getSafeInsetRight();}
+   }
+  }catch(Throwable t){}
+  padBottom=Math.max(ime,Math.max(navBottom,gesture));
+  insetsLogged=true;
+  Log.i("SentrixInsets","insets status="+status+" nav="+nav+" ime="+ime+" navBottom="+navBottom+" gesture="+gesture+" cutoutTop="+cutTop+" cutoutLeft="+cutL+" cutoutRight="+cutR+" padBottom="+padBottom);
+ }
  private void fitSystemBars(){
   try{
    web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){
     @Override public WindowInsets onApplyWindowInsets(View v,WindowInsets insets){
-     boolean status=false,nav=false;
-     int ime=0,navBottom=0,gesture=0,cutTop=0,cutL=0,cutR=0,padBottom=0;
+     int cutTop=0,cutL=0,cutR=0,padBottom=0;
      try{
       if(android.os.Build.VERSION.SDK_INT>=30){
-       status=insets.isVisible(WindowInsets.Type.statusBars());
-       nav=insets.isVisible(WindowInsets.Type.navigationBars());
-       ime=insets.getInsets(WindowInsets.Type.ime()).bottom;
-       navBottom=insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
-       gesture=insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
        android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
        cutTop=c.top;cutL=c.left;cutR=c.right;
+       padBottom=Math.max(insets.getInsets(WindowInsets.Type.ime()).bottom,Math.max(insets.getInsets(WindowInsets.Type.navigationBars()).bottom,insets.getInsets(WindowInsets.Type.systemGestures()).bottom));
       }else{
-       status=insets.getSystemWindowInsetTop()>0;
-       nav=insets.getSystemWindowInsetBottom()>0;
-       ime=insets.getSystemWindowInsetBottom();
-       navBottom=insets.getSystemWindowInsetBottom();
        android.view.DisplayCutout dc=insets.getDisplayCutout();
        if(dc!=null){cutTop=dc.getSafeInsetTop();cutL=dc.getSafeInsetLeft();cutR=dc.getSafeInsetRight();}
+       padBottom=insets.getSystemWindowInsetBottom();
       }
      }catch(Throwable t){}
-     padBottom=Math.max(ime,Math.max(navBottom,gesture));
      v.setPadding(cutL,cutTop,cutR,padBottom);
-     if(!insetsLogged){
-      insetsLogged=true;
-      Log.i("SentrixInsets","insets status="+status+" nav="+nav+" ime="+ime+" navBottom="+navBottom+" gesture="+gesture+" cutoutTop="+cutTop+" cutoutLeft="+cutL+" cutoutRight="+cutR+" padBottom="+padBottom);
-     }
+     logInsets(insets);
      return insets;
     }
    });
    web.setFitsSystemWindows(true);
+   // The listener is the normal path. This is the second one: some WebView builds never dispatch
+   // insets to a content view that already fits system windows, and then the app would pad nothing
+   // and log nothing, which is exactly the silent case the gate must not call a pass. If the window
+   // has root insets, log them; if it does not, log nothing and let the gate say NOT MEASURED.
+   web.postDelayed(new Runnable(){public void run(){try{web.requestApplyInsets();}catch(Throwable t){}try{logInsets(web.getRootWindowInsets());}catch(Throwable t){}}},1200);
   }catch(Exception e){}
  }
  static final String HOME="https://appassets.androidplatform.net/index.html";
