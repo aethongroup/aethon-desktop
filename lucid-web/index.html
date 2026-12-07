@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v73zb">
+<meta name="lucid-build" content="v73zd">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -89,6 +89,14 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 <link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
+<!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
+     lucid-open.js, which is an external fetch: everything the browser paints while that fetch is in
+     flight was the app's own background, and a person saw the app flash before the opening screen
+     arrived. This div is parsed before any content and is the same colour as the cover; lucid-open.js
+     removes it the moment the real cover is in the document. -->
+<div id="lucidopen-pre" aria-hidden="true" style="position:fixed;inset:0;z-index:2147482999;background:#06060d;pointer-events:none"></div>
+<script>/* If the cover never arrives, this layer must not sit over a working app. A timer, not a frame. */
+setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.parentNode)p.parentNode.removeChild(p)},6000)</script>
 <script>/* The language pack must be in place before app.js builds its string map, and the write must
    happen during parsing: from a tag at the end of the body it re-opened the document, the re-parse left
    app.js with an empty pack, and the interface stayed English while the pack loaded fine. Here it is
@@ -114,7 +122,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      interface stayed English while the pack loaded cleanly. */
   if(l!=='en')document.write('<script src="i18n/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="lucid-open.js?v=86"></script>
+<script src="lucid-open.js?v=88"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native splash would read as two screens. */</script>

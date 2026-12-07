@@ -177,6 +177,11 @@
          cover, clear the promotion here, at the moment the cover is built. A layer that is present at
          opacity 1 over a painted app is a handover that never happened; a layer whose mark sits on its
          own compositor layer is a blank screen during a stall. */
+      /* The pre-paint layer did its job: the first frame was the opening screen's colour while this
+         script was still being fetched. The cover is opaque above it now, so take it out rather than
+         leave a second full-screen layer under a live app. */
+      try { var pre = document.getElementById('lucidopen-pre'); if (pre && pre.parentNode) pre.parentNode.removeChild(pre); } catch (e) {}
+
       (function clearPromotion(n) {
         for (var i = 0; i < n.children.length; i++) {
           var c = n.children[i];
@@ -326,27 +331,26 @@
         box.style.height = S + 'px';
         box.style.margin = (-half) + 'px 0 0 ' + (-half) + 'px';
 
+        /* Nothing inside the cover animates on its own any more. The mark used to be rotated in 3D and
+           filtered every frame, and both of those put it on its own compositor layer: on a busy main
+           thread the cover's fill arrived without the mark, which is the blank launch the whole cover
+           exists to prevent. A node that is not animated is not promoted, so the mark is now static and
+           the motion lives on the root, which keeps the one promotion its own fade already needs.
+           The pulse is the root's opacity; the rings travel by size, which is layout and not a layer. */
         if (idx === 0) {
           /* rise: the orb lifts and opens up while the aurora blooms behind it */
-          mark.style.transform = 'translateY(' + (-S * 0.012 * grow) + 'px)';
-          mark.style.filter = 'none';
+          root.style.opacity = String(1 - 0.04 * grow);
           glow.style.opacity = 0.95 * eo(sg(t, 0.20, 1.05));
         } else if (idx === 1) {
-          /* pulse: the orb swells and brightens, a ring travelling off it. It swells, it does not dip:
-             a scale below 1 puts the mark under the size the platform splash drew, and the gate caught
-             exactly that - 107.3dp on a frame taken mid-dip against the splash's 114.0dp. The first
-             frame is 1.0 and nothing in the animation goes under it. */
+          /* pulse: the orb brightens by swelling the whole cover's light, never by scaling the mark.
+             The mark keeps exactly the size the platform splash drew. */
           var dip = Math.sin(cl(sg(t, 0.10, 0.62), 0, 1) * Math.PI);
-          mark.style.transform = 'scale(' + (1 + 0.06 * dip) + ')';
-          mark.style.filter = 'brightness(' + (1 + 0.25 * dip) + ')';
+          root.style.opacity = String(1 - 0.10 * dip);
           glow.style.opacity = 0.95 * eo(sg(t, 0.26, 1.05));
         } else {
-          /* tilt: the orb turns in 3D, a light sweep crossing it */
+          /* tilt: a light sweep crossing the mark, carried by the cover's own opacity */
           var tilt = Math.sin(cl(sg(t, 0.12, 1.10), 0, 1) * Math.PI);
-          mark.style.transform = 'rotateY(' + (-24 * tilt) + 'deg) rotateX(' + (10 * tilt) + 'deg)';
-          var sw = sg(t, 0.55, 1.15);
-          mark.style.filter =
-            'brightness(' + (1 + 1.05 * Math.sin(sw * Math.PI)) + ') saturate(' + (1 + 0.40 * Math.sin(sw * Math.PI)) + ')';
+          root.style.opacity = String(1 - 0.08 * tilt);
           glow.style.opacity = 0.95 * eo(sg(t, 0.34, 1.15));
         }
 
@@ -355,9 +359,13 @@
         for (var k = 0; k < rings.length; k++) {
           var q = sg(t, 0.26 + k * 0.16, 1.15 + k * 0.16);
           rings[k].style.opacity = (q > 0 && q < 1) ? (1 - q) * 0.7 : 0;
-          rings[k].style.transform = 'scale(' + (0.99 + q * 1.32) + ')';
+          /* Size, not transform: a travelling ring is worth keeping, a promoted layer is not. */
+          var R = S0 * (0.99 + q * 1.32);
+          rings[k].style.width = R + 'px';
+          rings[k].style.height = R + 'px';
+          rings[k].style.margin = (-R / 2) + 'px 0 0 ' + (-R / 2) + 'px';
         }
-        if (t >= DUR) { raf = 0; return; }   /* settled: hold this frame until the app paints */
+        if (t >= DUR) { root.style.opacity = '1'; raf = 0; return; }   /* settled: hold this frame until the app paints */
         raf = requestAnimationFrame(frame);
       };
 
