@@ -32,3 +32,16 @@ a language can be chosen and survives a reload, and the console log holds no CSP
 cache name sentrix-shell-cc96c0ea (derived from the served console bytes). Verified live twice, 6s
 apart, identical bytes; browser gate passed with German chosen and surviving a reload, caches
 holding only sentrix-shell-cc96c0ea, and zero CSP violations. `deployed/worker.mjs` is these bytes.
+
+## Where the files live (2026-12-07)
+
+`../deployed/worker.mjs` is the bundle that is actually serving. `port/worker.ported.mjs` is the
+output of `build-port.py` - the console with 100 language packs and the login screen - and it is
+NOT deployed. They sat in each other's places once: the ported output was committed over the
+baseline at `deployed/worker.mjs` while the older console kept serving, so anyone deploying that
+path would have shipped the port as a side effect of an unrelated change.
+
+`tools/release/console-drift.mjs` reads the live script from the Cloudflare API and fails if
+`deployed/worker.mjs` is not byte-for-byte what is serving. Run it before any console deploy:
+
+    CF_API_TOKEN=... node tools/release/console-drift.mjs sentrix-engine/deployed/worker.mjs
