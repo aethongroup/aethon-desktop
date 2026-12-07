@@ -38,6 +38,12 @@
 
   function play(o) {
     o = o || {};
+    /* The overlay's own clock, on the page's navigation timeline. The activity reads these out and
+       logs them as `overlay start nav=` / `overlay hide nav=`; a console.log does not reach logcat on
+       this device, which is why EON 1.12.8 was gated with no clock lines at all. */
+    try {
+      window.__eonOverlay = { start: Math.round(performance.now()), hide: -1 };
+    } catch (e) {}
     var done = false, root = null, raf = 0, t0 = 0, hard = 0, prevOverflow = '';
 
     try {
@@ -141,6 +147,8 @@
 
       function finish() {
         if (done) return;
+
+        try { if (window.__eonOverlay) window.__eonOverlay.hide = Math.round(performance.now()); } catch (e) {}
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);

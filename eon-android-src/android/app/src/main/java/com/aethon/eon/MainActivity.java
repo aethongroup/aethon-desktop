@@ -86,8 +86,21 @@ public class MainActivity extends BridgeActivity {
     private static void mark(String name) { Log.i("EONSTART", name + " " + (SystemClock.elapsedRealtime() - T0) + "ms"); }
     private boolean firstFrameLogged = false;
 
+    /* The cold start's own clock, in the shape the gate reads. EON 1.12.8 was gated and came back
+       NOT MEASURED with zero clock lines in the whole logcat dump: no webviewfirstframe, no appup,
+       no overlay start/hide. A console.log from the WebView does not reach logcat here, so the page
+       cannot report its own clock that way. These are carried out of the page on the same bridge the
+       app already uses for its permissions, and logged from the activity - which is why they survive
+       where a console line does not. */
+    private static final String CLOCK_TAG = "EON";
+    private long createdMs, createdWall;
+    private boolean pageLogged = false, ovStartLogged = false, ovHideLogged = false, appUpLogged = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        createdMs = SystemClock.uptimeMillis();
+        createdWall = System.currentTimeMillis();
+        Log.i(CLOCK_TAG, "oncreate start wall=" + createdWall + " elapsed=" + createdMs);
         mark("onCreate");
         super.onCreate(savedInstanceState);
         mark("bridge-ready");
@@ -105,6 +118,10 @@ public class MainActivity extends BridgeActivity {
                                 if (firstFrameLogged) return;
                                 firstFrameLogged = true;
                                 mark("webview-first-frame");
+                                Log.i(CLOCK_TAG, "webviewfirstframe ms="
+                                        + (SystemClock.uptimeMillis() - createdMs)
+                                        + " wall=" + System.currentTimeMillis());
+                                try { pollPagePaint(wv, 0); } catch (Throwable ignored) {}
                                 try { wv.getViewTreeObserver().removeOnDrawListener(this); } catch (Throwable ignored) {}
                             }
                         });
@@ -162,6 +179,62 @@ public class MainActivity extends BridgeActivity {
      * document.visibilityState, which is what the gate reads - not the absence
      * of a crash.
      */
+
+    /* The page's own clock, read out of the page: its first paint, its own report that it is up
+       (`window.__eonAppUp`, written after the app's second animation frame), and the opening
+       overlay's start and hide (`window.__eonOverlay`, written by eon-open.js). All three are the
+       numbers the rule is measured on; none of them can be inferred from a frame strip at 1.2-1.5 s
+       a frame. Polled, because a page that has painted may still be running its first script. */
+    private void pollPagePaint(final WebView web, final int attempt) {
+        final String js = "(function(){try{"
+                + "var e=performance.getEntriesByType?performance.getEntriesByType('paint'):[];"
+                + "var fp=-1,fcp=-1;for(var i=0;i<e.length;i++){"
+                + "if(e[i].name==='first-paint')fp=Math.round(e[i].startTime);"
+                + "if(e[i].name==='first-contentful-paint')fcp=Math.round(e[i].startTime);}"
+                + "var o=(typeof performance.timeOrigin==='number')?performance.timeOrigin:"
+                + "((performance.timing&&performance.timing.navigationStart)||0);"
+                + "var ov=window.__eonOverlay||{};"
+                + "return 'fp='+fp+' fcp='+fcp+' navwall='+Math.round(o)"
+                + "+' now='+Math.round(performance.now())"
+                + "+' appup='+(typeof window.__eonAppUp==='number'?window.__eonAppUp:-1)"
+                + "+' ovstart='+(typeof ov.start==='number'?ov.start:-1)"
+                + "+' ovhide='+(typeof ov.hide==='number'?ov.hide:-1);"
+                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 appup=-1 ovstart=-1 ovhide=-1 err='+x}})()";
+        web.evaluateJavascript(js, value -> {
+            String v = value == null ? "" : value.replace("\"", "");
+            boolean painted = v.matches(".*fp=\\d+.*") || v.matches(".*fcp=\\d+.*");
+            if (painted && !pageLogged) {
+                pageLogged = true;
+                Log.i(CLOCK_TAG, "pagepaint ms=" + (SystemClock.uptimeMillis() - createdMs)
+                        + " wall=" + System.currentTimeMillis() + " " + v);
+            }
+            long appUp = clockNum(v, "appup");
+            if (!appUpLogged && appUp >= 0) {
+                appUpLogged = true;
+                Log.i(CLOCK_TAG, "appup nav=" + appUp);
+            }
+            long ovStart = clockNum(v, "ovstart"), ovHide = clockNum(v, "ovhide");
+            if (!ovStartLogged && ovStart >= 0) {
+                ovStartLogged = true;
+                Log.i(CLOCK_TAG, "overlay start nav=" + ovStart);
+            }
+            if (!ovHideLogged && ovHide >= 0) {
+                ovHideLogged = true;
+                Log.i(CLOCK_TAG, "overlay hide nav=" + ovHide);
+            }
+            if (!(pageLogged && ovStartLogged && ovHideLogged && appUpLogged) && attempt < 80) {
+                web.postDelayed(() -> pollPagePaint(web, attempt + 1), 250);
+            } else if (!pageLogged) {
+                Log.i(CLOCK_TAG, "pagepaint ms=-1 wall=0 none " + v);
+            }
+        });
+    }
+
+    private static long clockNum(String v, String key) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(key + "=(-?\\d+)").matcher(v);
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
+    }
+
     @Override
     public void onResume() {
         super.onResume();
