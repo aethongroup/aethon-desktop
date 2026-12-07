@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v73p">
+<meta name="lucid-build" content="v73q">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -79,6 +79,12 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 @keyframes ota-in{from{opacity:0;-webkit-transform:translateY(14px) scale(.97);transform:translateY(14px) scale(.97)}to{opacity:1;-webkit-transform:translateY(0) scale(1);transform:translateY(0) scale(1)}}
 @media (prefers-reduced-motion: reduce){#otacard.up{animation:none}}
 </style>
+<!-- The stylesheets stay render-blocking. They were moved off the critical path and measured on
+     2026-12-07: the page's first paint did not move (the opening screen is styled inline in
+     lucid-open.js, so it never waited for them) and the hand-over got 2.2s later, because with the
+     stylesheet preloaded instead of blocking, the shell's styles could land after app.js had already
+     finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
+     thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=61">
 <link rel="stylesheet" href="styles.css?v=62">
 </head>
@@ -97,7 +103,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
   var v=m&&m.content?m.content:'v73';
   if(l!=='en'&&l!=='ar')document.write('<script src="l/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="lucid-open.js?v=77"></script>
+<script src="lucid-open.js?v=78"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native splash would read as two screens. */</script>

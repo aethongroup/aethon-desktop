@@ -139,13 +139,41 @@
       root.appendChild(glow2);
       rings.forEach(function (r) { root.appendChild(r); });
       root.appendChild(box);
+      t0 = performance.now();   /* the ceiling animation's clock starts when the element is attached */
       document.body.appendChild(root);
+
+      /* The gate reads these two lines out of logcat, because on a slow device a frame strip writes a
+         frame every 1.2-1.5s and a 2.5s ceiling falls between two frames. Both are the page's own
+         performance.now(), on the navigation clock the app's pagepaint marker uses, so the gate can
+         subtract them from its own numbers instead of counting frames. */
+      function clockMark(what, at) {
+        try { console.log('overlay ' + what + ' nav=' + Math.round(at === undefined ? performance.now() : at)); } catch (e) {}
+      }
+      clockMark('start');
+
+      /* When the cover actually ends if the app has not come up: the element carries
+         `animation:ae-splash-ceiling .20s linear 2.3s forwards`, which the compositor runs on its own
+         schedule even while the main thread is busy. Measured on a 20x-throttled CPU, that animation
+         faded the mark at 2.3s while a setTimeout armed for the same moment fired 2.4s late - so the
+         timer is not the thing that uncovers the screen, and the gate must not read it as if it were. */
+      var ceilingAt = t0 + (CEILING - 0.20) * 1000;
 
 
       var fading = false;
       function fadeNow() {
         if (fading || done) return;
         fading = true;
+        var now = performance.now();
+        if (now >= ceilingAt) {
+          /* The ceiling animation has already uncovered the screen. Re-running the fade would restart
+             it from opacity 1 and paint the mark back over the app: measured, opacity went to 0 at
+             3.4s and back to 1 at 5.3s on a throttled CPU. So report the instant the cover really
+             went, and only take the element out. */
+          clockMark('hide', ceilingAt);
+          setTimeout(finish, Math.max(0, ceilingAt + 240 - now));
+          return;
+        }
+        clockMark('hide', now);
         /* the fade itself is the compositor's job; this only decides when it starts */
         try { root.style.animation = 'ae-splash-out .20s linear 0s forwards'; }
         catch (e) { try { root.style.opacity = '0'; } catch (e2) {} }
@@ -186,6 +214,11 @@
           if (document.documentElement.getAttribute('data-lucid-ready') !== '1') return false;
           var app = document.getElementById('app');
           if (!boxVisible(app, 40, 40)) return false;
+          /* styles.css sets the shell's grid. If it has not been applied yet the markup is on screen
+             unstyled, which is not "the app is up" - so the stylesheet is part of the test, not an
+             assumption. The stylesheets load off the critical path so the mark can paint without
+             them; this is the other half of that trade. */
+          try { if (getComputedStyle(app).display !== 'grid') return false; } catch (e) { return false; }
           /* the model chip and the composer are on screen whether a chat is open or the welcome
              pane is: they are the app's chrome, not one of its states */
           if (!boxVisible(document.getElementById('modelChip'), 24, 8)) return false;
@@ -277,7 +310,10 @@
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(fadeNow, CEILING * 1000);   /* safety: never hold the app's screen */
+      /* setTimeout never fires early and the gate checks the hide against 2500ms from the start line
+         above, so the backstop is scheduled 40ms inside the ceiling: a timer that fires late still
+         leaves the overlay hidden within the 2.5s the rule promises. */
+      hard = setTimeout(fadeNow, CEILING * 1000 - 40);   /* safety: never hold the app's screen */
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }

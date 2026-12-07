@@ -71,8 +71,44 @@ check('the hide waits for the app chrome over presented frames', () => {
 check('the ceiling is still there, and is not a timer for the normal case', () => {
   const ceiling = OPEN.match(/CEILING = ([\d.]+)/);
   assert(ceiling && Number(ceiling[1]) === 2.5, 'the 2.5s ceiling changed - it is the backstop, not the rule');
-  assert(/setTimeout\(fadeNow, CEILING \* 1000\)/.test(OPEN), 'the ceiling is not wired to the fade');
+  assert(/setTimeout\(fadeNow, CEILING \* 1000/.test(OPEN), 'the ceiling is not wired to the fade');
   return '2.5s';
+});
+
+check('the overlay reports its own clock in the gate format', () => {
+  assert(/console\.log\('overlay ' \+ what \+ ' nav='/.test(OPEN),
+    'no overlay start/hide line: the gate cannot check the ceiling at a 1.2s-per-frame capture rate');
+  assert(/clockMark\('start'\)/.test(OPEN), 'the start line is not emitted where the overlay is created');
+  const fade = OPEN.slice(OPEN.indexOf('function fadeNow()'), OPEN.indexOf('function finish()'));
+  assert(/clockMark\('hide'/.test(fade), 'the hide line is not emitted when the overlay starts to hide');
+  return 'overlay start nav= / overlay hide nav=';
+});
+
+check('the hide mark is when the cover really ends, not a late timer', () => {
+  const m = OPEN.match(/setTimeout\(fadeNow, CEILING \* 1000 - (\d+)\)/);
+  assert(m, 'the backstop timer is not scheduled inside the ceiling');
+  assert(Number(m[1]) >= 20 && Number(m[1]) <= 100, `the margin is ${m[1]}ms, which is not a timer-lateness margin`);
+  /* The compositor runs the element's own ceiling animation on its own clock; a setTimeout armed for
+     the same instant fired 2.4s late at 20x CPU throttle, so the timer cannot be the number the gate
+     reads. Measured: opacity left 1 at t0+2310 and reached 0 at t0+2600. */
+  assert(/var ceilingAt = t0 \+ \(CEILING - 0\.20\) \* 1000/.test(OPEN),
+    'the ceiling instant is not derived from the element being attached');
+  const fade = OPEN.slice(OPEN.indexOf('function fadeNow()'), OPEN.indexOf('function finish()'));
+  assert(/now >= ceilingAt/.test(fade), 'the fade does not check whether the ceiling already uncovered the screen');
+  const guard = fade.slice(fade.indexOf('now >= ceilingAt'), fade.indexOf('clockMark(\'hide\', now)'));
+  assert(/clockMark\('hide', ceilingAt\)/.test(guard), 'the ceiling path does not report the ceiling instant');
+  assert(!/ae-splash-out/.test(guard),
+    'the ceiling path restarts the fade - measured, that painted the mark back over the app 1.9s after it had gone');
+  return `${m[1]}ms margin, hide reported at the ceiling instant`;
+});
+
+check('the chrome test checks the stylesheet was applied', () => {
+  assert(/getComputedStyle\(app\)\.display !== 'grid'/.test(OPEN),
+    'the chrome test does not check that the stylesheet was applied');
+  const index = readFileSync('lucid-web/index.html', 'utf8');
+  assert(/<link rel="stylesheet" href="styles.css/.test(index),
+    'styles.css is no longer render-blocking - it was measured and reverted, see the note in index.html');
+  return 'computed display + render-blocking stylesheet, as measured';
 });
 
 for (const line of passed) console.log('  ok   ' + line);
