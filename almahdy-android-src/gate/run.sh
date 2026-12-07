@@ -68,49 +68,11 @@ echo "--- cold start frames"
 # the frame on /sdcard and pulling it afterwards keeps the whole start in the
 # strip. The launch is issued in the same adb call, so the first frame lands a
 # few tens of milliseconds after it.
-rm -rf /tmp/frames /tmp/frames-pull
-# Record from before the launch and cut every frame out of the recording. The
-# screencap loop started next to `am start` lands after the launch window: the
-# first captured frame was 12.6 s after the app's first frame (run 47732938448),
-# and this gate failed Mahdy for "no cold-start frame shows the launch mark"
-# for that reason (run 47733177129).
-adb shell rm -f /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 || true
-adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 14 /sdcard/almahdy-launch.mp4 >/dev/null 2>&1 &
-REC=$!
-sleep 2
-adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-wait $REC 2>/dev/null || true
-adb pull /sdcard/almahdy-launch.mp4 /tmp/almahdy-launch.mp4 >/dev/null 2>&1 || true
-mkdir -p /tmp/frames
-if [ -s /tmp/almahdy-launch.mp4 ] && command -v ffmpeg >/dev/null; then
-  echo "recording: $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/almahdy-launch.mp4 2>/dev/null)"
-  ffmpeg -loglevel error -y -i /tmp/almahdy-launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
-else
-  echo "NOTE: no recording; falling back to the on-device screencap loop"
-  adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
-  adb shell "am start -n $ACT --ez almahdy_back_probe true >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
-    > /tmp/almahdy-coldframes.txt 2>&1 || true
-  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
-  if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames/* /tmp/frames/ 2>/dev/null || true; fi
-fi
-echo "frames: $(ls /tmp/frames | wc -l)"
-# adb pull puts the directory inside the destination when the destination
-# already exists, so pull to a name that does not and move it into place.
-adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
-if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames /tmp/frames
-elif [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull /tmp/frames; fi
-mkdir -p /tmp/frames
-if [ ! -s /tmp/frames/f01.png ]; then
-  # Fall back to the slow path so the run still produces a strip.
-  echo "NOTE: the on-device capture produced nothing; falling back to adb screencap"
-  adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-  : > /tmp/frames/ts.txt
-  T0=$(date +%s%N)
-  for i in $(seq 1 24); do
-    adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
-    echo "$i $(( ($(date +%s%N) - T0) / 1000000 ))" >> /tmp/frames/ts.txt
-  done
-fi
+# One capture, shared with every other gate: the loop is already running
+# when `am start` fires, which is the ordering that decides whether the
+# launch window is in the strip at all.
+ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh"
+
 # The start, frame by frame, so "one screen and then the app" is a strip of
 # pictures rather than a claim: every frame the gate caught, side by side, in
 # the order they were painted, each labelled with its number and its time.
@@ -126,7 +88,7 @@ montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
   ev/almahdy-15-start-sequence.png 2>/dev/null \
   || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \
        ev/almahdy-15-start-sequence.png 2>/dev/null || true
-if ! python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
+if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
 sleep 8
