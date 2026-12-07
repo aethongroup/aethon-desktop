@@ -11,7 +11,8 @@
  *   1 pulse - rings leave the mark outward and fade, like a heartbeat
  *   2 beam  - a light beam opens behind the mark and the mark lifts into it
  *
- * Self-starting from its own script tag (data-mark / data-bg), so no inline call is needed.
+ * Self-starting from its own script tag (data-bg), so no inline call is needed. It takes
+ * no mark argument: the mark is the embedded data URI above, and nothing else.
  */
 (function () {
   var STYLE_KEY = 'eon.open.style';
@@ -44,7 +45,6 @@
       try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
       var idx = (typeof o.style === 'number') ? o.style : nextStyle();
-      var mark = o.mark || '/eon-mark.png';
       var BG = o.bg || '#030c1b';
 
       var H0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
@@ -134,11 +134,10 @@
       root.appendChild(box);
       (document.body || document.documentElement).appendChild(root);
 
-      try {
-        var full = new Image();
-        full.onload = function () { try { mk.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {} };
-        full.src = mark;
-      } catch (e) {}
+      /* No second mark, no fetch: the layer is created with the embedded data URI above
+         and that is the only thing the first frame can draw. A path here would repaint
+         the mark when the file lands, which is the fault PRISM shipped - the embedded
+         mark correct, the call site passing a file, the overlay blank until it decoded. */
 
       function finish() {
         if (done) return;
@@ -240,11 +239,8 @@
 
   try {
     var cs = document.currentScript;
-    if (cs && cs.getAttribute('data-mark')) {
-      play({
-        mark: cs.getAttribute('data-mark') || undefined,
-        bg: cs.getAttribute('data-bg') || undefined
-      });
+    if (cs && cs.getAttribute('data-bg')) {
+      play({ bg: cs.getAttribute('data-bg') || undefined });
     }
   } catch (e) {}
 })();
