@@ -347,7 +347,7 @@ window.trText = trText;
 const SKIP_SEL = '.md,.bubble,.voice-transcript,textarea,[data-notr],.chat-list .t,.folder-chip,.preview-bubble';
 function trNode(n) {
   if (S.lang === 'ar') return;
-  if (n.nodeType === 3) { if ((PACKED || HAS_AR.test(n.nodeValue)) && !(n.parentElement && n.parentElement.closest(SKIP_SEL))) { const v = trText(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
+  if (n.nodeType === 3) { if ((hasPack() || HAS_AR.test(n.nodeValue)) && !(n.parentElement && n.parentElement.closest(SKIP_SEL))) { const v = trText(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
   if (n.nodeType !== 1) return;
   if (n.closest && n.closest(SKIP_SEL)) return;
   for (const a of ['title', 'placeholder', 'aria-label']) { if (n.hasAttribute(a)) { const o = n.getAttribute(a); if (hasPack() || HAS_AR.test(o)) { const v2 = trText(o); if (v2 !== o) n.setAttribute(a, v2); } } }
@@ -1530,7 +1530,7 @@ function wire() {
 }
 
 /* ================= v34: Code Canvas + file comparison ================= */
-const TX = (en, ar) => (S.lang === 'ar' ? ar : (PMAP.get(en) || en));
+const TX = (en, ar) => (S.lang === 'ar' ? ar : (packOf(S.lang)[en] || en));
 const TICO = {
   code: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
   diff: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16M4 8h6M14 16h6"/></svg>',
@@ -1739,7 +1739,7 @@ async function init() {
      indistinguishable from never having touched it. */
   if (S.foldersFresh && !S.foldersSeeded) {
     S.folders = (S.folders || []).map(f => (f.name === 'Work' || f.name === 'Study')
-      ? Object.assign({}, f, { name: PMAP.get(f.name) || f.name }) : f);
+      ? Object.assign({}, f, { name: packOf(S.lang)[f.name] || f.name }) : f);
     S.foldersSeeded = 1; S.foldersFresh = 0; saveNow();
   }
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
