@@ -5433,13 +5433,9 @@ window.openPermissions=open;
   const b=document.createElement("button");b.id="btnPerms";b.textContent=L("Permissions","الأذونات");
   b.onclick=()=>{pop.classList.remove("open");open();};
   pop.insertBefore(b,pop.firstChild);
-  if(!$("btnAcct")){const a=document.createElement("button");a.id="btnAcct";a.textContent=L("Account / Sign in","الحساب / تسجيل الدخول");
-    a.onclick=()=>{pop.classList.remove("open");try{
-      if(window.DatumAccount&&window.DatumAccount.open)window.DatumAccount.open();
-      else if(window.AethonAuth&&window.AethonAuth.open)window.AethonAuth.open();
-    }catch(e){}};
-    pop.insertBefore(a,b.nextSibling);
-    try{new MutationObserver(()=>{a.textContent=L("Account / Sign in","الحساب / تسجيل الدخول");}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});}catch(e){}}
+  /* The account control belongs to the shared script, mounted in #datumAcctHost. PRISM used to build its own
+     fallback button here and rewrite its label on every language change, which is what left a stale Arabic
+     aria-label behind after a flip to English. One implementation, owned by the script. */
   try{new MutationObserver(()=>{b.textContent=L("Permissions","الأذونات");}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});}catch(e){}
 })();
 try{if(/Electron/i.test(navigator.userAgent))document.body.classList.add("is-desktop");}catch(e){}
