@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window Android draws before onCreate. Flat #0b0d1a with the transparent mark centred at
+     102 x 71 dp (0.285 x 0.197 of a 360dp short side). MainActivity replaces this with the exact
+     size for the actual screen as soon as it runs. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="#0b0d1a"/>
+    </shape>
+  </item>
+  <item android:gravity="center">
+    <bitmap android:src="@drawable/splash_mark" android:gravity="center"/>
+  </item>
+</layer-list>
