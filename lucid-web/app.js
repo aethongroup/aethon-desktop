@@ -241,13 +241,13 @@ const DICT = {
     newChat: 'محادثة جديدة', searchChats: 'ابحث في المحادثات', typeMsg: 'اكتب رسالتك…',
     welcomeH1: 'أهلاً، أنا Lucid', welcomeP: 'اسألني أي حاجة: كود، كتابة، تحليل، ترجمة. أو ابدأ من واحدة من دول.',
     today: 'النهاردة', earlier: 'أقدم', pinned: 'مثبتة', all: 'الكل',
-    emptyChats: 'مفيش محادثات لسه. ابدأ واحدة.', copy: 'نسخ', copied: 'تم النسخ',
+    emptyChats: 'لا توجد محادثات بعد. ابدأ محادثة.', copy: 'نسخ', copied: 'تم النسخ',
     regen: 'إعادة', edit: 'تعديل', stop: 'إيقاف', send: 'إرسال',
-    thinking: 'بيفكر…', noKey: 'مفيش مزوّد متصل', offline: 'أوفلاين', tokens: 'توكن',
+    thinking: 'بيفكر…', noKey: 'لا يوجد مزوّد متصل', offline: 'أوفلاين', tokens: 'توكن',
     you: 'أنت', saved: 'اتحفظ', deleted: 'اتمسحت', rename: 'تغيير الاسم', del: 'حذف',
     pin: 'تثبيت', unpin: 'إلغاء التثبيت', folder: 'مجلد', moveTo: 'حطها في',
     noFolder: 'بدون مجلد', exportChat: 'تصدير المحادثة', micDenied: 'محتاج إذن الميكروفون',
-    voiceUnsupported: 'الصوت مش مدعوم في المتصفح ده. جرّب Chrome.',
+    voiceUnsupported: 'الصوت غير مدعوم في هذا المتصفح. جرّب Chrome.',
     listening: 'بتسمع…', speaking: 'بيتكلم…', waitReply: 'بيفكر…'
   },
   en: {
@@ -1050,9 +1050,9 @@ async function sendMessage(text, attachments) {
     md.innerHTML = '<span class="wait anim-' + S.anim + '"><i></i><i></i><i></i></span> ' + (isAr() ? 'برسم…' : 'Drawing…');
     try {
       const g = await generateImage(ip);
-      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = isAr() ? 'اتفضل. لو عايز تعديل قولّي أغيّر إيه.' : 'Here you go. Tell me what to change.';
+      aiMsg.image = g.url; aiMsg.imgId = await putBlob(g.url); aiMsg.content = isAr() ? 'تفضّل. أخبرني بما تريد تغييره.' : 'Here you go. Tell me what to change.';
     } catch (e) {
-      aiMsg.error = true; aiMsg.content = isAr() ? 'معلش، رسم الصور مشغول دلوقتي. جرّب تاني بعد شوية.' : 'Sorry, image generation is busy right now. Try again in a moment.';
+      aiMsg.error = true; aiMsg.content = isAr() ? 'عذرًا، توليد الصور مشغول الآن. حاول بعد قليل.' : 'Sorry, image generation is busy right now. Try again in a moment.';
     }
     aiMsg.provider = 'lucid'; aiMsg.time = nowTime(); currentAbort = null; generating = false; setSendState(false);
     S.usage.msgs += 1; c.updatedAt = Date.now(); saveNow(); renderAll(); renderUsage(); scrollBottom(true);
@@ -1091,7 +1091,7 @@ async function sendMessage(text, attachments) {
        look like the reply. */
     aiMsg.error = false;
     aiMsg.content = isAr()
-      ? 'معلش، مش لاقي إجابة واضحة للسؤال ده. تحب أوضّحلك إيه بالظبط اللي محتاجه؟'
+      ? 'عذرًا، لم أجد إجابة واضحة لهذا السؤال. ما الذي تريد أن أوضّحه لك بالتحديد؟'
       : 'Sorry, I could not find a clear answer to that. What exactly do you need from it?';
     aiMsg.provider = used.provider;
     aiMsg.model = used.model;
@@ -1159,7 +1159,7 @@ async function readFile(f) {
     } catch (e) {}
     return { name: f.name, thumb, text: desc ? '[Image the user attached. Automatic description: ' + desc + ']' : '(Image attached but could not be analyzed right now. Tell the user briefly.)', size: f.size, image: true };
   }
-  return { name: f.name, text: '(نوع الملف ده مش بيتقرأ في المتصفح. ابعته نص أو CSV.)', size: f.size };
+  return { name: f.name, text: '(لا يمكن قراءة هذا النوع من الملفات في المتصفح. أرسله نصًّا أو CSV.)', size: f.size };
 }
 
 /* ---------------- chat menu ---------------- */
@@ -1500,7 +1500,7 @@ async function speak(text) {
   }
   if (run === ttsRun && voiceOn) {
     const ok = await speakNative(clean, lang);
-    if (!ok) toast(isAr() ? 'مش قادر أنطق الرد، اقرأه من النص' : 'Could not speak the reply, read the text');
+    if (!ok) toast(isAr() ? 'تعذّر نطق الرد، اقرأه في النص' : 'Could not speak the reply, read the text');
   }
 }
 function stopSpeaking() {
@@ -1587,7 +1587,7 @@ function wire() {
        declaration in LUCID_HAVE is the honest question: does a pack exist on disk. */
     const declared = window.LUCID_HAVE || ['en'];
     if (code !== 'en' && declared.indexOf(code) < 0) {
-      toast(isAr() ? 'اللغة دي لسه مش مترجمة — الواجهة هتفضل إنجليزي لحد ما الترجمة توصل'
+      toast(isAr() ? 'هذه اللغة لم تُترجم بعد — ستبقى الواجهة بالإنجليزية حتى تصل الترجمة'
                    : 'That language is not translated yet - the interface stays English until it is');
     }
   };
@@ -1600,7 +1600,7 @@ function wire() {
   
 
 
-  $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast('مفيش محادثة'); };
+  $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast('لا توجد محادثة'); };
   $('#exportAll').onclick = async () => { const data = await exportState(); download('lucid-backup-' + todayKey() + '.json', JSON.stringify(data, null, 2), 'application/json'); };
   $('#importAll').onclick = () => $('#importFile').click();
   $('#importFile').onchange = async (e) => {
@@ -1609,7 +1609,7 @@ function wire() {
       const j = JSON.parse(await f.text());
       if (!j.chats) throw new Error('bad file');
       S = Object.assign(DEFAULT(), j); await adoptInlineImages(S); written.clear(); saveNow(); applyTheme(); renderAll(); toast('اتسترجع');
-    } catch (err) { toast('الملف مش نسخة صحيحة'); }
+    } catch (err) { toast('الملف ليس نسخة احتياطية صالحة'); }
   };
   $('#wipeAll').onclick = async () => { if (askConfirm('هتمسح كل المحادثات والإعدادات من الجهاز. متأكد؟')) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast('اتمسح'); } };
 
@@ -1958,7 +1958,7 @@ function tmHelp() {
 
 function tmLS() {
   const f = tmFileMap(), names = Object.keys(f);
-  if (!names.length) return tmBlock('err', TX('No project open. Start one in Code Canvas.', 'مفيش مشروع مفتوح. ابدأ واحد من نافذة الكود.'));
+  if (!names.length) return tmBlock('err', TX('No project open. Start one in Code Canvas.', 'لا يوجد مشروع مفتوح. ابدأ واحدًا من نافذة الشيفرة.'));
   const rows = names.map(n => {
     const v = f[n], lines = v ? v.split('\n').length : 0;
     const kb = (v ? (new Blob([v]).size) : 0) / 1024;
@@ -1975,7 +1975,7 @@ function tmOpen(name) {
   const f = tmFileMap(), key = String(name).toLowerCase();
   const alias = { html: 'index.html', css: 'style.css', js: 'app.js' };
   const real = f[key] !== undefined ? key : alias[key];
-  if (!real || f[real] === undefined) return tmBlock('err', TX('No file called ' + name + '. Try /ls.', 'مفيش ملف اسمه ' + name + '. جرّب /ls.'));
+  if (!real || f[real] === undefined) return tmBlock('err', TX('No file called ' + name + '. Try /ls.', 'لا يوجد ملف باسم ' + name + '. جرّب /ls.'));
   const v = f[real];
   if (!v.trim()) return tmBlock('out', TX(real + ' is empty.', real + ' فاضي.'));
   const cap = 12000;
@@ -1994,7 +1994,7 @@ function tmRun(raw) {
   if (c === '/undo') return tmUndo();
   if (c === '/diff') return tmDiff();
   if (c === '/save') return tmSave();
-  if (c.charAt(0) === '/') return tmBlock('err', TX('No command called ' + c + '. Type /help.', 'مفيش أمر اسمه ' + c + '. اكتب /help.'));
+  if (c.charAt(0) === '/') return tmBlock('err', TX('No command called ' + c + '. Type /help.', 'لا يوجد أمر باسم ' + c + '. اكتب /help.'));
   return tmEdit(line);
 }
 
@@ -2073,14 +2073,14 @@ async function tmRunProject() {
   try { gated = sessionStorage.getItem('lucid.term.gate') === '1'; } catch (e) {}
   if (!gated) {
     const ok = await tmConfirm(TX('Run this project in a sandbox? It cannot read your files or reach the network.',
-      'نشغّل المشروع في بيئة معزولة؟ مش هيقرأ ملفاتك ولا هيوصل للشبكة.'));
-    if (!ok) return tmBlock('note', TX('Cancelled. Nothing ran.', 'اتلغى. مفيش حاجة اشتغلت.'));
+      'هل نشغّل المشروع في بيئة معزولة؟ لن يقرأ ملفاتك ولن يتصل بالشبكة.'));
+    if (!ok) return tmBlock('note', TX('Cancelled. Nothing ran.', 'أُلغي. لم يُنفَّذ شيء.'));
     try { sessionStorage.setItem('lucid.term.gate', '1'); } catch (e) {}
   }
   const f = $('#termFrame'), prev = $('#termPrev');
   if (!f) return;
   let html = '';
-  try { html = cvCompose(cvCur()); } catch (e) { return tmBlock('err', TX('Could not read the project.', 'مش قادر أقرأ المشروع.')); }
+  try { html = cvCompose(cvCur()); } catch (e) { return tmBlock('err', TX('Could not read the project.', 'تعذّر قراءة المشروع.')); }
   if (!html.trim()) return tmBlock('err', TX('The project is empty. Open Code Canvas and write something first.', 'المشروع فاضي. افتح نافذة الكود واكتب حاجة الأول.'));
   html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tmBoot() + '</body>') : html + tmBoot();
   if (prev) prev.hidden = false;
@@ -2211,13 +2211,13 @@ async function tmEdit(instruction) {
   } catch (e) {
     tmSetBusy(false);
     block.className = 'tm-b tm-err';
-    block.textContent = (e && e.name === 'AbortError') ? TX('Stopped before the file came back.', 'اتوقف قبل ما الملف يرجع.') : TX('Could not get the edit: ' + (e.message || e), 'مش قادر أجيب التعديل: ' + (e.message || e));
+    block.textContent = (e && e.name === 'AbortError') ? TX('Stopped before the file came back.', 'اتوقف قبل ما الملف يرجع.') : TX('Could not get the edit: ' + (e.message || e), 'تعذّر جلب التعديل: ' + (e.message || e));
   }
 }
 
 function tmUndo() {
   const e = TMEDIT.stack.pop();
-  if (!e) return tmBlock('note', TX('Nothing to undo.', 'مفيش حاجة أتراجع عنها.'));
+  if (!e) return tmBlock('note', TX('Nothing to undo.', 'لا يوجد ما يمكن التراجع عنه.'));
   const q = cvCur(); q.files[e.key] = e.before; q.updated = Date.now();
   try { cvSave(); cvSync(); } catch (er) {}
   tmBlock('out', TX('Undid the last change to ' + e.name + '.', 'رجّعت آخر تعديل في ' + e.name + '.'));
@@ -2225,7 +2225,7 @@ function tmUndo() {
 
 function tmDiff() {
   const e = TMEDIT.last;
-  if (!e) return tmBlock('note', TX('No edit yet. Type an instruction in plain language.', 'مفيش تعديل لسه. اكتب طلب بلغتك العادية.'));
+  if (!e) return tmBlock('note', TX('No edit yet. Type an instruction in plain language.', 'لا يوجد تعديل بعد. اكتب طلبك بلغتك العادية.'));
   const cur = String((cvCur().files || {})[e.key] || '');
   const d = tmLineDiff(e.before, cur);
   const changed = d.filter(x => x.t !== ' ');
@@ -2236,7 +2236,7 @@ function tmDiff() {
 
 function tmSave() {
   try { cvSave(); tmBlock('out', TX('Saved to this device.', 'اتحفظ على الجهاز.')); }
-  catch (e) { tmBlock('err', TX('Could not save: ' + (e.message || e), 'مش قادر أحفظ: ' + (e.message || e))); }
+  catch (e) { tmBlock('err', TX('Could not save: ' + (e.message || e), 'تعذّر الحفظ: ' + (e.message || e))); }
 }
 
 })();
