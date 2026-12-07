@@ -79,4 +79,32 @@ if (!/PRISMCLOCK/.test(index) || !/PRISMCLOCK/.test(open)) {
   fail('the page and the overlay do not log PRISMCLOCK marks for the launch gate');
 }
 
-console.log('PASS: the mark is in the page first frame and matches prism-mark.png (' + digest.slice(0, 16) + ')');
+
+// 6. the policy on every surface must allow data: images, or the embedded mark cannot render at all
+//    (REDLINE's desktop app had default-src 'self' with no img-src: their embedded thumbnail could
+//    never draw, and what the frames showed was the fetched PNG - a code path they believed in for an
+//    hour that could not run). Checked where a policy exists; a surface with no policy allows data:.
+const headersPath = path.join(app, '_headers');
+if (fs.existsSync(headersPath)) {
+  const headers = fs.readFileSync(headersPath, 'utf8');
+  const cspLine = (headers.split('\n').find((l) => /^\s*Content-Security-Policy:/i.test(l)) || '');
+  if (!cspLine) fail('the served _headers has no Content-Security-Policy line');
+  const img = (cspLine.match(/img-src([^;]*)/i) || [])[1];
+  if (img === undefined) {
+    // no img-src: it inherits default-src, which must then allow data:
+    const def = (cspLine.match(/default-src([^;]*)/i) || [])[1] || '';
+    if (!/\bdata:/.test(def)) fail("the served CSP has no img-src and its default-src does not allow data:, so the embedded mark cannot render");
+  } else if (!/\bdata:/.test(img)) {
+    fail('the served CSP img-src does not allow data:, so the embedded mark cannot render');
+  }
+}
+const metaCsp = (index.match(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]*>/i) || [''])[0];
+if (metaCsp) {
+  const img = (metaCsp.match(/img-src([^;"]*)/i) || [])[1];
+  const def = (metaCsp.match(/default-src([^;"]*)/i) || [])[1] || '';
+  if (img === undefined ? !/\bdata:/.test(def) : !/\bdata:/.test(img)) {
+    fail('the page meta CSP does not allow data: images, so the embedded mark cannot render');
+  }
+}
+
+console.log('PASS: the mark is in the page first frame and every policy allows it and matches prism-mark.png (' + digest.slice(0, 16) + ')');
