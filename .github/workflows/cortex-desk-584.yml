@@ -50,20 +50,18 @@ jobs:
           EXPECT: ${{ inputs.expected_app_md5 }}
         run: |
           set -e
-          W=cortex/desk-src/app
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/app.js -o "$W/app.js"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/ -o "$W/index.html"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
-          V=$(grep -o 'app.js?v=[0-9]*' "$W/index.html" | head -1)
-          H=$(md5sum "$W/app.js" | cut -d' ' -f1)
-          T=$(date -u +%FT%TZ)
-          echo "took $V app.js md5 $H at $T"
-          printf 'web=%s\napp_md5=%s\ntaken_at=%s\n' "$V" "$H" "$T" > web-taken.txt
+          # The whole site, not three files. The site publishes its own file list, and the mirror
+          # fails if a served file is missing from the package, differs from the published hash, or
+          # if the package carries a file the site does not serve (aethon-auth.js is allow-listed by
+          # name, because the desktop shell loads it and the web does not). The service-worker stamp
+          # rides along with sw.js, so it can never be a hardcoded date again.
+          node tools/release/mirror-live.mjs --base https://omniverse-6av.pages.dev --into cortex/desk-src/app
           cat web-taken.txt
-          test -s "$W/app.js"
-          grep -q 'by DATUM' "$W/app.js"
-          test "$(grep -o 'sha256-' "$W/index.html" | wc -l)" -ge 2
-          grep -q 'MutationObserver' "$W/index.html"
+          H=$(grep '^app_md5=' web-taken.txt | cut -d= -f2)
+          grep -q 'by DATUM' cortex/desk-src/app/app.js
+          test "$(grep -o 'sha256-' cortex/desk-src/app/index.html | wc -l)" -ge 2
+          grep -q 'MutationObserver' cortex/desk-src/app/index.html
+          grep -q "CACHE = 'cortex-" cortex/desk-src/app/sw.js
           if [ -n "$EXPECT" ]; then
             if [ "$H" != "$EXPECT" ]; then echo "packaged web $H does not match the declared $EXPECT"; exit 1; fi
             echo "packaged web matches the declared hash"
