@@ -42,7 +42,7 @@ on:
         type: string
       publish:
         description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
-        required: false
+        required: true
         default: 'false'
         type: string
 

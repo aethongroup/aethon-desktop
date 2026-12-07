@@ -33,7 +33,7 @@ on:
         type: string
       publish:
         description: Attach the installers to the release. Leave false to build and keep them as artifacts only.
-        required: false
+        required: true
         default: 'false'
         type: string
 
