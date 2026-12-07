@@ -2,7 +2,7 @@
    Keys are the English source strings from i18n-src.json. Every key the app asks for is here;
    a key that is absent falls back to English, so this file degrades one string at a time. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['ar'] = {
+window.LUCIDTR['ar-SA'] = {
   "New chat": "محادثة جديدة",
   "All": "الكل",
   "No chats yet. Start one.": "لسه مفيش محادثات. ابدأ واحدة.",

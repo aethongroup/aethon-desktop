@@ -1577,7 +1577,11 @@ function wire() {
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
     applyLang(code);
-    if (code !== 'en' && !hasPack(code)) {
+    /* hasPack() answers "is the pack in memory", and applyLang() fetches it asynchronously, so asking
+       it here said "not translated" for Arabic on the very pick that was loading Arabic. The
+       declaration in LUCID_HAVE is the honest question: does a pack exist on disk. */
+    const declared = window.LUCID_HAVE || ['en'];
+    if (code !== 'en' && declared.indexOf(code) < 0) {
       toast(isAr() ? 'اللغة دي لسه مش مترجمة — الواجهة هتفضل إنجليزي لحد ما الترجمة توصل'
                    : 'That language is not translated yet - the interface stays English until it is');
     }
