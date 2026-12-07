@@ -48,6 +48,11 @@
   function play(o) {
     o = o || {};
     var done = false, root = null, raf = 0, t0 = 0, hard = 0;
+    /* Measured, not intended. The launch probe reads this: t0 is the first painted frame of the opening
+       screen, t1 is the moment the overlay is out of the document, and dur is the difference. Nothing is
+       sent anywhere - it is a property on the page, read by devtools and by the device gate. */
+    var T = (window.__prismOpen = { load: (window.performance && performance.now()) || 0, t0: 0, first: 0,
+      t1: 0, dur: 0, hidden: 0, reason: '', frames: 0 });
 
     try {
       var calm = false;
@@ -150,12 +155,23 @@
         full.src = mark;
       } catch (e) {}
 
-      function finish() {
+      function finish(immediate, why) {
         if (done) return;
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);
+        T.t1 = (window.performance && performance.now()) || 0;
+        T.dur = T.t1 - T.t0;
+        T.reason = why || '';
+        /* The timeline's own fade is already complete at 0.90 s, so at 1.15 s the overlay is out of the
+           document on that frame - no second fade and no 430 ms tail on top of the deadline. The tail is
+           only for a skip (tap or ceiling), where the screen is still opaque and would pop otherwise. */
         try {
+          if (immediate) {
+            try { root.remove(); } catch (e) {}
+            if (o.onDone) o.onDone();
+            return;
+          }
           root.style.opacity = '0';
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
@@ -164,10 +180,12 @@
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
-      root.addEventListener('click', finish);
-      root.addEventListener('touchstart', finish, { passive: true });
+      root.addEventListener('click', function () { finish(false, 'tap'); });
+      root.addEventListener('touchstart', function () { finish(false, 'tap'); }, { passive: true });
 
       var frame = function (now) {
+        T.frames++;
+        if (!T.first) T.first = now;
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
@@ -214,7 +232,7 @@
         frameEl.style.transform = 'scale(' + (1 + (1 - brk) * 0.5) + ')';
 
         root.style.opacity = fade;
-        if (t >= DUR) { finish(); return; }
+        if (t >= DUR) { finish(true, 'timeline'); return; }
         raf = requestAnimationFrame(frame);
       };
 
@@ -227,16 +245,19 @@
       var begin = function () {
         if (begun) return;
         begun = true;
+        T.t0 = (window.performance && performance.now()) || 0;
         raf = requestAnimationFrame(frame);
-        hard = setTimeout(finish, CEIL);   /* safety: a stalled loop, not a longer animation */
+        hard = setTimeout(function () { finish(false, 'ceiling'); }, CEIL);   /* safety: a stalled loop, not a longer animation */
       };
       var begun = false;
       if (document.visibilityState === 'visible') {
         begin();
       } else {
+        var hiddenAt = (window.performance && performance.now()) || 0;
         var onVis = function () {
           if (document.visibilityState !== 'visible') return;
           document.removeEventListener('visibilitychange', onVis);
+          T.hidden = ((window.performance && performance.now()) || 0) - hiddenAt;
           begin();
         };
         document.addEventListener('visibilitychange', onVis);
