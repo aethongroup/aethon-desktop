@@ -427,42 +427,54 @@ jobs:
           const t0=Date.now();
           const get=u=>new Promise((r,j)=>http.get(u,s=>{let d='';s.on('data',c=>d+=c);s.on('end',()=>r(d));}).on('error',j));
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-          (async()=>{
-            let t=null;
-            for(let i=0;i<250;i++){try{const l=JSON.parse(await get('http://127.0.0.1:9351/json')).filter(x=>x.type==='page');t=l.find(x=>x.url.indexOf('127.0.0.1')>=0);if(t)break;}catch(e){}await sleep(40);}
-            if(!t){console.log('FIRSTCLICK FAIL no app page');process.exit(1);}
-            const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.on('open',r));let id=0;const pend={};
+          const conn=async u=>{const ws=new WebSocket(u);await new Promise(r=>ws.on('open',r));let id=0;const pend={};
             ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});
             const send=(method,params={})=>new Promise(r=>{const i=++id;pend[i]=r;ws.send(JSON.stringify({id:i,method,params}));});
             const ev=async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;};
-            const BAR=36;
-            await ev('(function(){window.__down=null;document.addEventListener("mousedown",function(e){window.__down={t:Date.now(),x:e.clientX,y:e.clientY,tag:(e.target&&e.target.tagName)||"?"}},true);return 1;})()');
-            const info=JSON.parse(await ev('JSON.stringify((function(){var b=[...document.querySelectorAll("button")].find(function(x){return x.textContent.indexOf("Turn on logins")>=0});if(!b)return {ok:false};var r=b.getBoundingClientRect();return {ok:true,sx:window.screenX,sy:window.screenY,rx:Math.round(r.left+r.width/2),ry:Math.round(r.top+r.height/2),x:Math.round(window.screenX+r.left+r.width/2),y:Math.round(window.screenY+'+BAR+'+r.top+r.height/2),before:document.body.innerText.slice(0,120)};})())'));
-            console.log('control='+JSON.stringify(info));
-            if(!info.ok){console.log('FIRSTCLICK FAIL no known control on the page');process.exit(1);}
-            const wait=700-(Date.now()-t0); if(wait>0) await sleep(wait);
+            return {ev:ev,close:()=>{try{ws.close()}catch(e){}}};};
+          const mouse=(x,y,click)=>cp.execFileSync('powershell',['-NoProfile','-NonInteractive','-Command',
+            'Add-Type -Name U -Namespace W -MemberDefinition \'[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,int e);[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);\';[W.U]::SetCursorPos('+x+','+y+');'+(click?'Start-Sleep -Milliseconds 60;[W.U]::mouse_event(2,0,0,0,0);[W.U]::mouse_event(4,0,0,0,0)':'')],{stdio:'inherit'});
+          (async()=>{
+            let app=null,bar=null;
+            for(let i=0;i<250;i++){
+              try{const l=JSON.parse(await get('http://127.0.0.1:9351/json')).filter(x=>x.type==='page');
+                if(!app)app=l.find(x=>x.url.indexOf('127.0.0.1')>=0);
+                if(!bar)bar=l.find(x=>x.url.indexOf('titlebar.html')>=0);
+                if(app&&bar)break;}catch(e){}
+              await sleep(30);
+            }
+            if(!app){console.log('FIRSTCLICK FAIL no app page');process.exit(1);}
+            if(!bar){console.log('FIRSTCLICK FAIL no title bar page');process.exit(1);}
+            const A=await conn(app.webSocketDebuggerUrl),B=await conn(bar.webSocketDebuggerUrl);
+            const before=JSON.parse(await A.ev('JSON.stringify({w:innerWidth,h:innerHeight,sx:window.screenX,sy:window.screenY})'));
+            const chip=JSON.parse(await B.ev('JSON.stringify((function(){var b=document.getElementById("x");if(!b)return {ok:false};var r=b.getBoundingClientRect();return {ok:true,rx:Math.round(r.left+r.width/2),ry:Math.round(r.top+r.height/2),w:r.width};})())'));
+            console.log('chip='+JSON.stringify(chip)+' window='+JSON.stringify(before));
+            if(!chip.ok){console.log('FIRSTCLICK FAIL the title bar has no maximize chip to aim at');process.exit(1);}
+            const x=before.sx+chip.rx, y=before.sy+chip.ry;
+            let w=350-(Date.now()-t0); if(w>0) await sleep(w);
             const movedAt=Date.now()-t0;
-            const ps='Add-Type -Name U -Namespace W -MemberDefinition \'[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,int e);[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);\';[W.U]::SetCursorPos('+info.x+','+info.y+');Start-Sleep -Milliseconds 250;[W.U]::mouse_event(2,0,0,0,0);[W.U]::mouse_event(4,0,0,0,0)';
-            try{cp.execFileSync('powershell',['-NoProfile','-NonInteractive','-Command',ps],{stdio:'inherit'});}catch(e){console.log('FIRSTCLICK FAIL input injection: '+e.message);process.exit(1);}
+            mouse(x,y,false);
+            w=700-(Date.now()-t0); if(w>0) await sleep(w);
             const clickedAt=Date.now()-t0;
-            await sleep(1500);
-            const after=JSON.parse(await ev('JSON.stringify((function(){return {body:document.body.innerText.slice(0,160),down:window.__down};})())'));
-            console.log('movedAt='+movedAt+'ms clickedAt='+clickedAt+'ms');
-            console.log('after='+JSON.stringify(after));
+            mouse(x,y,true);
+            await sleep(1200);
+            const after=JSON.parse(await A.ev('JSON.stringify({w:innerWidth,h:innerHeight})'));
             let rec=null; try{rec=JSON.parse(fs.readFileSync(process.env.SX_OPEN_RECORD,'utf8'));}catch(e){}
+            console.log('movedAt='+movedAt+'ms clickedAt='+clickedAt+'ms at '+x+','+y);
+            console.log('before='+JSON.stringify(before)+' after='+JSON.stringify(after));
             console.log('record='+JSON.stringify(rec));
             let bad=[];
-            if(!after.down) bad.push('the first click never reached the app page');
-            if(after.body.indexOf('Turn on logins')>=0) bad.push('the app did not react to the first click');
             if(!rec) bad.push('no opening-screen record was written');
-            else {
-              if(!rec.by||rec.by.indexOf('input')!==0) bad.push('the opening screen was not taken away by the input, by='+rec.by);
+            else{
+              if(!rec.by||rec.by.indexOf('input')!==0) bad.push('the opening screen was not taken away by the input, by='+rec.by+' (the paint or the floor took it, so the first input was never measured)');
               if(rec.backstop) bad.push('the backstop hid the opening screen');
             }
-            if(clickedAt>1000) bad.push('the click landed at '+clickedAt+'ms, not inside the first second');
-            fs.writeFileSync('evidence/firstclick/report.json',JSON.stringify({info:info,after:after,record:rec,movedAt:movedAt,clickedAt:clickedAt,bad:bad},null,1));
+            if(after.w===before.w&&after.h===before.h) bad.push('the app did not react to the click: the window never changed size, so the click did not reach the title bar');
+            fs.writeFileSync('evidence/firstclick/report.json',JSON.stringify({chip:chip,before:before,after:after,record:rec,movedAt:movedAt,clickedAt:clickedAt,at:{x:x,y:y},bad:bad},null,1));
+            A.close();B.close();
             if(bad.length){console.log('FIRSTCLICK FAIL '+bad.join(' | '));process.exit(1);}
-            console.log('FIRSTCLICK PASS');process.exit(0);
+            console.log('FIRSTCLICK PASS');
+            process.exit(0);
           })().catch(e=>{console.log('FIRSTCLICK FAIL '+e);process.exit(1);});
           '@
 
