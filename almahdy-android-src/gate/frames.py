@@ -140,7 +140,23 @@ marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
          if kind == 'mark']
 pages = [k for k, path, kind, colours, dom, box in rows if kind == 'page']
 
-# 2. The launch surface must actually be in the strip, and centred.
+# 2. Evidence we never obtained is not a failure of the app, it is NOT MEASURED.
+# PRISM's visual check timed a layer that never presented a frame, compared two
+# "none" timestamps and called it a pass; a strip that never reaches the app is
+# the same mistake in the other direction, and a FAIL there reads as "the app
+# has no launch screen" when what is missing is the photograph. Exit 3 so the
+# gate can tell the two apart and say which one it is.
+if not frames:
+    print('NOT MEASURED: no frames were captured, so nothing about the launch was seen')
+    sys.exit(3)
+fillframes = [k for k, path, kind, colours, dom, box in rows if dom in FILLS]
+if not fillframes:
+    print('NOT MEASURED: none of the %d frames is the app at all - the strip never reached '
+          'the launch (launcher only, or the capture started late); nothing about the launch '
+          'was seen' % len(frames))
+    sys.exit(3)
+
+# 2b. The launch surface must actually be in the strip, and centred.
 if not marks:
     bad.append('FAIL: no cold-start frame shows the launch mark; the first screen is not the package')
 for k, path, box, when in marks:

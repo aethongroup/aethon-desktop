@@ -43,3 +43,24 @@ By its dominant colour against the app's own launch fill, passed in as
 `FRAME_FILL` (or the `fill` input on the shared gate), never a colour baked into
 the script: a gate that only knows one app's fill classifies every frame of
 another app as "page" and then fails for "no launch mark".
+
+## Three verdicts, and the third one is not a pass
+
+A gate answers PASS, FAIL or **NOT MEASURED**. NOT MEASURED is for a gate that
+could not obtain the evidence it needs to answer: a missing dependency, an
+empty frame directory, a strip that never reaches the app, a recording too thin
+to contain the launch, a layer that presents no frame. It fails the ship the
+same way FAIL does, and the reason goes in the artifact.
+
+The reason is PRISM's visual check: it timed a SurfaceFlinger layer that never
+presented a frame, so every timestamp came back none, the comparison had
+nothing to compare, and the verdict walked through as a pass. The same gate had
+a pixel check that never ran because Pillow was missing on the runner, and that
+was reported as a pass too. Two passes on nothing.
+
+So a check never passes by default. `frames.py` exits 3 with a NOT MEASURED
+line when it has no frames, or when no frame is the app at all; it exits 1 with
+FAIL only when the strip does contain the app and the launch surface is wrong
+or missing. `capture.sh` exits 3 when both the on-device loop and the recording
+come back too thin to be a strip. Anything a check cannot see, it says it
+cannot see.

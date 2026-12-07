@@ -41,3 +41,8 @@ if [ "$N" -lt 6 ]; then
     echo "capture: $(ls /tmp/frames/v*.png 2>/dev/null | wc -l) frames from the recording"
   fi
 fi
+N=$(ls /tmp/frames/f*.png /tmp/frames/v*.png 2>/dev/null | wc -l)
+if [ "$N" -lt 6 ]; then
+  echo "NOT MEASURED: the capture produced $N frames, too thin to be a cold-start strip; nothing about the launch was seen"
+  exit 3
+fi
