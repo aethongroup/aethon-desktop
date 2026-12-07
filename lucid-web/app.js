@@ -254,12 +254,16 @@ const DICT = {
     listening: 'Listening…', speaking: 'Speaking…', waitReply: 'Thinking…'
   }
 };
-const t = (k) => {
+/* {name} slots are filled from the vars object. The slots are named, not positional, so a
+   language can put them in its own order - Arabic word order will not always match English. */
+const fillVars = (s, vars) => (vars ? String(s).replace(/\{(\w+)\}/g, (m, n) =>
+  (vars[n] === undefined || vars[n] === null ? m : String(vars[n]))) : s);
+const t = (k, vars) => {
   const d = DICT[S.lang] && DICT[S.lang][k];
-  if (d) return d;
+  if (d) return fillVars(d, vars);
   const en = DICT.en[k] || k;
   const p = packOf(S.lang)[en];
-  return p || en;
+  return fillVars(p || en, vars);
 };
 
 
@@ -1641,7 +1645,6 @@ function wire() {
 }
 
 /* ================= v34: Code Canvas + file comparison ================= */
-const TX = (en, ar) => (isAr() ? ar : (packOf(S.lang)[en] || en));
 const TICO = {
   code: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>',
   diff: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16M4 8h6M14 16h6"/></svg>',
@@ -1766,7 +1769,7 @@ function openCanvas() {
   cvBuild(); cvLoad();
   const h = $('#canvas .sheet-head h2'); if (h) h.textContent = t('Code Canvas');
   const run = $('#cvRun'); if (run) run.textContent = t('Run');
-  document.querySelectorAll('#canvas [data-cvmode]').forEach(b => b.textContent = TX(b.dataset.cvmode === 'code' ? 'Code' : b.dataset.cvmode === 'split' ? 'Split' : 'Preview', b.dataset.cvmode === 'code' ? 'الكود' : b.dataset.cvmode === 'split' ? 'جنب لجنب' : 'معاينة'));
+  document.querySelectorAll('#canvas [data-cvmode]').forEach(b => b.textContent = t(b.dataset.cvmode === 'code' ? 'Code' : b.dataset.cvmode === 'split' ? 'Split' : 'Preview'));
   $('#canvas').hidden = false;
   cvSync(); cvRun();
 }
@@ -1971,9 +1974,9 @@ function tmOpen(name) {
   const f = tmFileMap(), key = String(name).toLowerCase();
   const alias = { html: 'index.html', css: 'style.css', js: 'app.js' };
   const real = f[key] !== undefined ? key : alias[key];
-  if (!real || f[real] === undefined) return tmBlock('err', TX('No file called ' + name + '. Try /ls.', 'لا يوجد ملف باسم ' + name + '. جرّب /ls.'));
+  if (!real || f[real] === undefined) return tmBlock('err', t('No file called {name}. Try /ls.', { name }));
   const v = f[real];
-  if (!v.trim()) return tmBlock('out', TX(real + ' is empty.', real + ' فاضي.'));
+  if (!v.trim()) return tmBlock('out', t('{file} is empty.', { file: real }));
   const cap = 12000;
   const body = v.length > cap ? v.slice(0, cap) + '\n… ' + t('cut here, the file is longer') : v;
   tmBlock('out', body);
@@ -1990,7 +1993,7 @@ function tmRun(raw) {
   if (c === '/undo') return tmUndo();
   if (c === '/diff') return tmDiff();
   if (c === '/save') return tmSave();
-  if (c.charAt(0) === '/') return tmBlock('err', TX('No command called ' + c + '. Type /help.', 'لا يوجد أمر باسم ' + c + '. اكتب /help.'));
+  if (c.charAt(0) === '/') return tmBlock('err', t('No command called {cmd}. Type /help.', { cmd: c }));
   return tmEdit(line);
 }
 
@@ -2132,8 +2135,8 @@ function tmApplyEdit(parsed) {
   const add = d.filter(x => x.t === '+').length, del = d.filter(x => x.t === '-').length;
   const changed = d.filter(x => x.t !== ' ');
   const shown = changed.slice(0, 40).map(x => (x.t === '+' ? '+ ' : '- ') + x.s);
-  if (changed.length > 40) shown.push('… ' + TX((changed.length - 40) + ' more changed lines', (changed.length - 40) + ' سطر متغير كمان'));
-  const head = TX(parsed.name + ': ' + add + ' added, ' + del + ' removed', parsed.name + ': ' + add + ' مضاف، ' + del + ' متشال');
+  if (changed.length > 40) shown.push('… ' + t('{n} more changed lines', { n: changed.length - 40 }));
+  const head = t('{name}: {a} added, {b} removed', { name: parsed.name, a: add, b: del });
   const wrap = el('div', 'tm-b tm-diff');
   const h = el('div', 'tm-diffhead'); h.textContent = head;
   const pre = el('div', 'tm-diffbody');
@@ -2204,7 +2207,7 @@ async function tmEdit(instruction) {
   } catch (e) {
     tmSetBusy(false);
     block.className = 'tm-b tm-err';
-    block.textContent = (e && e.name === 'AbortError') ? t('Stopped before the file came back.') : TX('Could not get the edit: ' + (e.message || e), 'تعذّر جلب التعديل: ' + (e.message || e));
+    block.textContent = (e && e.name === 'AbortError') ? t('Stopped before the file came back.') : t('Could not get the edit: {error}', { error: e.message || e });
   }
 }
 
@@ -2213,7 +2216,7 @@ function tmUndo() {
   if (!e) return tmBlock('note', t('Nothing to undo.'));
   const q = cvCur(); q.files[e.key] = e.before; q.updated = Date.now();
   try { cvSave(); cvSync(); } catch (er) {}
-  tmBlock('out', TX('Undid the last change to ' + e.name + '.', 'رجّعت آخر تعديل في ' + e.name + '.'));
+  tmBlock('out', t('Undid the last change to {name}.', { name: e.name }));
 }
 
 function tmDiff() {
@@ -2222,14 +2225,14 @@ function tmDiff() {
   const cur = String((cvCur().files || {})[e.key] || '');
   const d = tmLineDiff(e.before, cur);
   const changed = d.filter(x => x.t !== ' ');
-  const head = TX(e.name + ': ' + changed.filter(x => x.t === '+').length + ' added, ' + changed.filter(x => x.t === '-').length + ' removed',
-    e.name + ': ' + changed.filter(x => x.t === '+').length + ' مضاف، ' + changed.filter(x => x.t === '-').length + ' متشال');
+  const head = t('{name}: {a} added, {b} removed', { name: e.name,
+    a: changed.filter(x => x.t === '+').length, b: changed.filter(x => x.t === '-').length });
   tmBlock('out', head + '\n' + changed.slice(0, 60).map(x => (x.t === '+' ? '+ ' : '- ') + x.s).join('\n'));
 }
 
 function tmSave() {
   try { cvSave(); tmBlock('out', t('Saved to this device.')); }
-  catch (e) { tmBlock('err', TX('Could not save: ' + (e.message || e), 'تعذّر الحفظ: ' + (e.message || e))); }
+  catch (e) { tmBlock('err', t('Could not save: {error}', { error: e.message || e })); }
 }
 
 })();

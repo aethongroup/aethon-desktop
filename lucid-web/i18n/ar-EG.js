@@ -265,5 +265,13 @@ window.LUCIDTR['ar-EG'] = {
   "Stopped before the file came back.": "أُوقف قبل أن يعود الملف.",
   "Nothing to undo.": "لا يوجد ما يمكن التراجع عنه.",
   "No edit yet. Type an instruction in plain language.": "لا يوجد تعديل بعد. اكتب طلبك بلغة عادية.",
-  "Saved to this device.": "حُفظ على هذا الجهاز."
+  "Saved to this device.": "حُفظ على هذا الجهاز.",
+  "No file called {name}. Try /ls.": "لا يوجد ملف باسم {name}. استخدم /ls.",
+  "{file} is empty.": "{file} فارغ.",
+  "No command called {cmd}. Type /help.": "لا يوجد أمر باسم {cmd}. اكتب /help.",
+  "{n} more changed lines": "{n} سطر آخر متغيّر",
+  "{name}: {a} added, {b} removed": "{name}: {a} مضاف، {b} محذوف",
+  "Could not get the edit: {error}": "تعذّر جلب التعديل: {error}",
+  "Undid the last change to {name}.": "تراجعت عن آخر تعديل في {name}.",
+  "Could not save: {error}": "تعذّر الحفظ: {error}"
 };

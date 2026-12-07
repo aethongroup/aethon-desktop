@@ -263,6 +263,14 @@
   "Stopped before the file came back.",
   "Nothing to undo.",
   "No edit yet. Type an instruction in plain language.",
-  "Saved to this device."
+  "Saved to this device.",
+  "No file called {name}. Try /ls.",
+  "{file} is empty.",
+  "No command called {cmd}. Type /help.",
+  "{n} more changed lines",
+  "{name}: {a} added, {b} removed",
+  "Could not get the edit: {error}",
+  "Undid the last change to {name}.",
+  "Could not save: {error}"
  ]
 }
