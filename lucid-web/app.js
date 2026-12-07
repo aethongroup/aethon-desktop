@@ -1386,6 +1386,40 @@ function wordScript(w) {
    instruction carrying English technical words stays Arabic, because the Arabic words still
    carry the sentence. Letters only break ties inside a word. Too little to decide (a single word,
    a number, an even split) returns null, so the caller asks instead of guessing wrong. */
+/* Arabizi: Arabic written in Latin letters with digits, which is what a recogniser returns when it
+   transcribes Arabic as English. "3ayez a3mel safha" is Arabic whatever the letters say. A token
+   only counts when a digit 2-9 sits inside or at the edge of letters, and never when it is a real
+   technical token - otherwise "render the h264 stream at 4k" would answer in Arabic. */
+const ARABIZI_TECH = new Set(['mp3', 'mp4', 'h264', 'h265', 'x264', 'x265', 'aac', 'av1', 'vp9', 'hevc',
+  '4k', '8k', '5k', '3d', '2d', '4g', '5g', '2g', 's3', 'b2b', '2fa', 'gpt4', 'gpt3', 'h100', 'a100',
+  '720p', '1080p', '2160p', '3d', 'b2c', 'o2', 'co2', 'h2o', 's2', 'a4', 'a3']);
+const ARABIZI_WORDS = new Set(['eh', 'ya', 'ana', 'enta', 'msh', 'feha', 'safha', 'zorar', 'mawdo3',
+  'khalas', 'aywa', 'deh', 'keda', 'leh', 'ely', 'bt3ml', 'zwy', 'm4', 'law', 'bas', 'howa', 'heya']);
+const EN_COMMON = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'is', 'are', 'was', 'were', 'be', 'been',
+  'to', 'of', 'in', 'on', 'at', 'for', 'with', 'from', 'this', 'that', 'these', 'those', 'it', 'its',
+  'i', 'you', 'he', 'she', 'we', 'they', 'my', 'your', 'our', 'their', 'what', 'how', 'why', 'when',
+  'where', 'can', 'could', 'should', 'would', 'will', 'do', 'does', 'did', 'not', 'no', 'yes', 'please',
+  'make', 'add', 'render', 'change', 'show', 'use', 'need', 'want', 'build', 'page', 'button', 'text',
+  'stream', 'player', 'bucket', 'screen', 'pricing', 'toggle', 'hero', 'form', 'signup', 'title']);
+function isArabiziToken(w) {
+  const t = String(w).toLowerCase();
+  if (ARABIZI_TECH.has(t)) return false;
+  if (ARABIZI_WORDS.has(t)) return true;
+  if (!/[a-z]/.test(t) || !/[2-9]/.test(t)) return false;
+  return /(^[2-9]+[a-z])|([a-z][2-9])|([2-9][a-z])/.test(t);
+}
+function looksArabizi(words) {
+  let arabizi = 0, english = 0;
+  for (const w of words) {
+    const t = String(w).toLowerCase();
+    if (isArabiziToken(t)) arabizi++;
+    else if (EN_COMMON.has(t)) english++;
+  }
+  if (!arabizi) return false;
+  if (arabizi < 2 && words.length > 3) return false;   // one stray token cannot flip a sentence
+  if (english >= Math.max(2, words.length * 0.4)) return false;  // mostly common English: stay English
+  return true;
+}
 function detectLang(text) {
   const words = String(text || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const counts = {};
@@ -1399,6 +1433,7 @@ function detectLang(text) {
   if (!total) return null;
   const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const top = ranked[0][0], n = ranked[0][1], second = ranked[1] ? ranked[1][1] : 0;
+  if (top === 'en' && looksArabizi(words)) return 'ar';
   if (n < 2) return null;              // one word is not a language
   if (n === second) return null;       // an even split is not a decision
   if (n < total * 0.4) return null;    // no clear winner
