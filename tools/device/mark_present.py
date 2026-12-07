@@ -79,33 +79,36 @@ for r in rows:
         print('NOTE visual: offset %d ms is unanchored (the Displayed line was not there yet); its pixels'
               ' still say what was on the screen at roughly that moment' % r['off'])
 
-# 1. The ceiling has to have been tested, or nothing here means anything.
-if not [r for r in anchored if r['at'] >= CEILING_MS]:
-    print('VERDICT NOT MEASURED [ceiling]: no capture landed at or after %d ms from the platform\'s'
-          ' first-frame timestamp, so the ceiling was never tested' % CEILING_MS)
+# The rule, as revised 2026-12-07: the mark stays until the app paints, so a fixed deadline from the
+# first frame is no longer the standard and this instrument no longer enforces one. What the pixels are
+# for is whether the mark was DRAWN, and whether the hand-over left the person looking at the app:
+#
+#   1. the mark was actually drawn in some capture - otherwise nothing here means anything
+#   2. no capture shows a blank window: no mark and no chrome, which is the fault the rule exists to
+#      outlaw, wherever in the launch it happens
+#   3. in the first capture where the mark is gone, the app's own chrome is present
+#
+# The timing (how long the mark stayed, and whether the app painted inside the backstop) is answered by
+# launch_clock.py from the app's own clock. Two instruments, each doing its own job.
+drawn = [r for r in rows if r['present'] is True]
+if not drawn:
+    print('VERDICT NOT MEASURED [mark]: no capture shows the opening screen, so whether the mark was'
+          ' drawn was never observed')
     raise SystemExit(1)
 
-# 2. The mark must be gone by the ceiling.
-late = [r for r in anchored if r['at'] >= CEILING_MS and r['present']]
-if late:
-    print('VERDICT FAIL [ceiling]: the opening screen was still on screen at %s ms after the first frame'
-          % [r['at'] for r in late])
+blank = [r for r in rows if r['present'] is False and not r['chrome']]
+if blank:
+    print('VERDICT FAIL [blank window]: at offset %s ms the mark was gone and the editor\'s chrome was'
+          ' not there - the person was looking at the fill, not the app'
+          % [r['off'] for r in blank])
     raise SystemExit(1)
 
-# 3. At the moment the mark leaves, the app has to be there. The first capture where the mark is gone is
-#    the moment the hand-over can be judged; wherever that falls, the chrome must be present in it.
 gone = [r for r in rows if r['present'] is False]
 if not gone:
     print('VERDICT NOT MEASURED [hand-over]: no capture shows the mark gone, so the hand-over was never'
-          ' observed')
+          ' observed (the strip may end before it)')
     raise SystemExit(1)
 first_gone = gone[0]
-if not first_gone['chrome']:
-    print('VERDICT FAIL [hand-over]: at offset %d ms (%.0f ms after the first frame) the mark was gone and'
-          ' the editor\'s chrome was not there - the person was looking at the fill, not the app'
-          % (first_gone['off'], first_gone['at'] if first_gone['at'] >= 0 else -1))
-    raise SystemExit(1)
-
-print('VERDICT PASS [opening screen]: mark gone by the %d ms ceiling, and the first capture without the'
-      ' mark (offset %d ms, %.0f ms after the first frame) already shows the editor\'s own chrome'
-      % (CEILING_MS, first_gone['off'], first_gone['at'] if first_gone['at'] >= 0 else -1))
+print('VERDICT PASS [opening screen]: the mark was drawn in %d of %d captures, no capture shows a blank'
+      ' window, and the first capture without the mark (offset %d ms) already shows the editor\'s own'
+      ' chrome' % (len(drawn), len(rows), first_gone['off']))
