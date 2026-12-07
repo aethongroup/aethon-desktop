@@ -19,6 +19,15 @@ def near(a, b, tol=10):
 frames = sorted(glob.glob(sys.argv[1]) if len(sys.argv) > 1 else [])
 if not frames:
     print('FAIL: no launch frames'); sys.exit(1)
+# Drop the frames that are still the home screen: the launch has not started in those.
+if len(sys.argv) > 2:
+    ref = sig(sys.argv[2])
+    dropped = 0
+    while frames and near(ref, sig(frames[0])):
+        frames.pop(0); dropped += 1
+    print('dropped %d frame(s) that were still the home screen' % dropped)
+    if not frames:
+        print('FAIL: the recording never shows the app starting'); sys.exit(1)
 phases = []
 for p in frames:
     a = sig(p)
