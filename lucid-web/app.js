@@ -433,51 +433,42 @@ function webContext(results) {
 /* ---------------- providers ---------------- */
 const PROVIDERS = {
   lucid: {
-    name: 'Lucid', free: true, tag: 'مجاني',
-    note: 'مزوّد مجاني بدون مفتاح — أضعف من المدفوع لكنه شغال.',
+    name: 'Lucid', free: true,
     models: [
       { id: 'openai', label: 'Lucid Core' },
       { id: 'mistral', label: 'Lucid Fast' }
     ]
   },
   gemini: {
-    name: 'Google Gemini', tag: 'مفتاح', free: true,
-    note: 'مفتاح مجاني من Google AI Studio.',
+    name: 'Google Gemini', free: true,
     models: [{ id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }]
   },
   groq: {
-    name: 'Groq', tag: 'مفتاح', free: true,
-    note: 'مفتاح مجاني من console.groq.com — سريع جداً.',
+    name: 'Groq', free: true,
     models: [{ id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B' }, { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B' }]
   },
   openrouter: {
-    name: 'OpenRouter', tag: 'مفتاح', free: true,
-    note: 'مفاتيح مجانية بموديلات :free.',
+    name: 'OpenRouter', free: true,
     models: [{ id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B (free)' }, { id: 'deepseek/deepseek-r1:free', label: 'DeepSeek R1 (free)' }]
   },
   openai: {
-    name: 'OpenAI', tag: 'مدفوع',
-    note: 'مفتاحك من platform.openai.com.',
+    name: 'OpenAI',
     models: [{ id: 'gpt-4o-mini', label: 'GPT-4o mini' }, { id: 'gpt-4o', label: 'GPT-4o' }]
   },
   anthropic: {
-    name: 'Anthropic Claude', tag: 'مدفوع',
-    note: 'مفتاحك من console.anthropic.com.',
+    name: 'Anthropic Claude',
     models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }, { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' }]
   },
   deepseek: {
-    name: 'DeepSeek', tag: 'مدفوع',
-    note: 'مفتاحك من platform.deepseek.com.',
+    name: 'DeepSeek',
     models: [{ id: 'deepseek-chat', label: 'DeepSeek Chat' }, { id: 'deepseek-reasoner', label: 'DeepSeek Reasoner' }]
   },
   xai: {
-    name: 'xAI Grok', tag: 'مدفوع',
-    note: 'مفتاحك من console.x.ai.',
+    name: 'xAI Grok',
     models: [{ id: 'grok-2-latest', label: 'Grok 2' }]
   },
   perplexity: {
-    name: 'Perplexity', tag: 'مدفوع',
-    note: 'مفتاحك من perplexity.ai — بيرد بمصادر.',
+    name: 'Perplexity',
     models: [{ id: 'sonar', label: 'Sonar' }]
   }
 };
