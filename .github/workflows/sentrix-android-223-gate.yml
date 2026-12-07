@@ -62,18 +62,28 @@ jobs:
             python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio,bodyPadTop:getComputedStyle(document.body).paddingTop,bodyPadBottom:getComputedStyle(document.body).paddingBottom})" | tee ev/after-metrics.txt || true
             adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml ev/after-portrait.xml >/dev/null 2>&1 || true
             echo '--- keyboard: focus an input and shoot the bottom of the app'
-            python3 tools/release/android_cdp.py "(function(){var i=document.querySelector('input,textarea');if(!i)return 'no-input';i.focus();i.scrollIntoView({block:'center'});return 'focused';})()" | tee ev/keyboard.txt || true
-            sleep 4
+            python3 tools/release/android_cdp.py "(function(){var i=document.querySelector('input,textarea');if(!i)return 'no-input';i.focus();i.scrollIntoView({block:'center'});return 'focused';})()" > ev/keyboard.txt 2>&1 || { cat ev/keyboard.txt; echo 'FAIL: could not focus an input'; exit 1; }
+            cat ev/keyboard.txt
+            grep -q focused ev/keyboard.txt || { echo 'FAIL: no input field to focus, so the keyboard case was never exercised'; exit 1; }
+            sleep 5
+            adb shell dumpsys input_method > ev/ime.txt 2>&1 || true
+            grep -q 'mInputShown=true' ev/ime.txt || { echo 'FAIL: the soft keyboard did not come up, so the keyboard shot would prove nothing'; exit 1; }
             adb exec-out screencap -p > ev/after-keyboard.png
             adb shell input keyevent 4 || true
-            sleep 2
+            sleep 3
+            adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app left the foreground when the keyboard was dismissed'; exit 1; }
             echo '--- landscape'
+            adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
-            sleep 6
+            sleep 8
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app is not in the foreground in landscape'; exit 1; }
             adb exec-out screencap -p > ev/after-landscape.png
-            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" | tee ev/after-landscape-metrics.txt || true
+            python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio})" > ev/after-landscape-metrics.txt 2>&1 || { cat ev/after-landscape-metrics.txt; exit 1; }
+            cat ev/after-landscape-metrics.txt
             adb shell settings put system user_rotation 0
-            sleep 4
+            sleep 5
+            adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app is not in the foreground after rotating back'; exit 1; }
             echo '--- the opening sequence, recorded (clean launch, hint already dismissed)'
             adb shell am force-stop app.sentrix; adb shell input keyevent 3; sleep 3
             adb shell rm -f /sdcard/launch.mp4
@@ -88,6 +98,23 @@ jobs:
         run: |
           python3 tools/release/android_safearea.py > ev/safearea.txt 2>&1 || { cat ev/safearea.txt; exit 1; }
           cat ev/safearea.txt
+      - name: The keyboard shot must show a keyboard and the landscape shot must be landscape
+        run: |
+          python3 - <<'EOF'
+          import hashlib, sys
+          from PIL import Image
+          def h(p): return hashlib.md5(open(p,'rb').read()).hexdigest()
+          p, k, l = 'ev/after-portrait.png', 'ev/after-keyboard.png', 'ev/after-landscape.png'
+          bad = []
+          if h(p) == h(k): bad.append('the keyboard shot is identical to the portrait shot, so no keyboard was up')
+          w, hh = Image.open(l).size
+          if w <= hh: bad.append(f'the landscape shot is {w}x{hh}, which is not landscape')
+          if h(p) == h(l): bad.append('the landscape shot is identical to the portrait shot')
+          if bad:
+              print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          print(f'keyboard shot differs from portrait: yes; landscape shot: {w}x{hh}')
+          EOF
+
       - name: Cut the launch recording into frames
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
