@@ -14,6 +14,26 @@ set -u
 : "${ACT:?capture.sh needs ACT}"
 FRAMES=${FRAMES:-40}
 AM_EXTRA=${AM_EXTRA:-}
+# A smaller screen makes the on-device screencap faster, which is the only
+# lever left on the cadence: this emulator writes about one frame a second at
+# 1080x2220 and the launch surface is up for a few hundred ms, so a full-size
+# strip starts at the page (LUCID API 30, runs 47735330477 and 47735333223).
+# CAPTURE_SIZE sets the phone's own screen size for the capture and restores it
+# after. The app is the shipping app either way - nothing about it changes.
+ORIG_SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
+ORIG_DENS=$(adb shell wm density | tr -d '\r' | sed -n 's/Physical density: //p' | tail -1)
+if [ -n "${CAPTURE_SIZE:-}" ]; then
+  adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
+  adb shell wm density "${CAPTURE_DENSITY:-240}" >/dev/null 2>&1 || true
+  echo "capture: screen set to $CAPTURE_SIZE at ${CAPTURE_DENSITY:-240} dpi for the strip"
+fi
+restore_size() {
+  [ -n "${CAPTURE_SIZE:-}" ] || return 0
+  [ -n "$ORIG_SIZE" ] && adb shell wm size "$ORIG_SIZE" >/dev/null 2>&1 || true
+  [ -n "$ORIG_DENS" ] && adb shell wm density "$ORIG_DENS" >/dev/null 2>&1 || true
+}
+trap restore_size EXIT
+
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
 adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 || true

@@ -46,6 +46,17 @@ save_strip() {
   else
     echo "evidence: no frames were produced; there is no strip to keep" | tee -a "$EV/verdict.txt"
   fi
+  {
+    echo "What these frames prove: that the launch surface appears at all, that it is"
+    echo "one screen, that the window before it is not a distinct colour, and the order"
+    echo "of launch surface and page."
+    echo "What they do NOT prove: the mark's size. At a reduced capture size the mark"
+    echo "measures smaller in pixels by construction. The 83 dp comes from the drawable"
+    echo "resources and the resources.arsc check, which is a separate PASS; these frames"
+    echo "neither confirm nor contradict it, and must not be measured for it."
+    echo "Timing: the frames prove the order. The logcat firstframe and pagepaint markers"
+    echo "prove the timing."
+  } >> "$EV/verdict.txt"
   echo "exit: $rc" >> "$EV/verdict.txt"
   exit $rc
 }
