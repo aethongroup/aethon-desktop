@@ -211,16 +211,25 @@ echo "--- back button proof"
 # first-run permission step can restart the app) leaves it with no history, so
 # the press leaves the app and the test fails on a correct app. A cleared log
 # also means the proof cannot be satisfied by a line from an earlier instance.
-adb logcat -c >/dev/null 2>&1 || true
+# The log is not cleared here: the full-screen proof later reads the launch-time
+# inset lines out of it, and clearing it made that check fail on a correct app.
+# Staleness is handled by pinning both waits to the pid that is running now.
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
-  grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt && break
+  grep -qE " +${PID} +${PID} I ALMAHDY : backprobe=pushed" /tmp/almahdy-back-log.txt && break
+  sleep 2
+done
+for i in $(seq 1 10); do
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
+  grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/almahdy-back-log.txt && break
   sleep 2
 done
 grep -E "backprobe=|history=" /tmp/almahdy-back-log.txt | tail -8 || true
-grep -q "gate=back canBack=true" /tmp/almahdy-back-log.txt \
-  || fail "the second page never landed in the WebView history"
+grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/almahdy-back-log.txt \
+  || fail "the second page never landed in the WebView history (pid $PID)"
 # Android's own immersive-mode panel holds focus, so a back press would answer
 # it instead of the app. Clear it first, then test the app's back handling.
 python3 almahdy-android-src/gate/dismiss-overlay.py || true
@@ -234,7 +243,7 @@ adb shell screencap -p /sdcard/almahdy-back-after.png || true
 adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
-if ! grep -q "back=walking history" /tmp/almahdy-back-log2.txt; then
+if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
   # Say what the press actually hit, so the next failure is not a guess.
   adb shell rm -f /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
@@ -242,9 +251,9 @@ if ! grep -q "back=walking history" /tmp/almahdy-back-log2.txt; then
   echo "what the back press landed on:"
   grep -o 'text="[^"]*"' /tmp/almahdy-backfail.xml 2>/dev/null | sort -u | head -20 || true
 fi
-grep -q "back=walking history" /tmp/almahdy-back-log2.txt \
+grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt \
   || fail "the back button did not walk the page history"
-grep -q "history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
+grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
   || fail "back did not land on the store's first page"
 echo "PASS: the back button walked the page history"
 in_front || fail "back left the app"
