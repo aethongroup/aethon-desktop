@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.7 - 2026-12-07
+- The opening screen gets out of the way of your first click: moving the mouse, scrolling or pressing a key takes it away before the click lands, so the app gets the click you were aiming at // شاشة البداية بتوسّع لضربتك الأولى: حركة الماوس أو التمرير أو أي زرار بيشيلها قبل ما الضغطة توصل، فالتطبيق بياخد الضغطة اللي كنت قاصدها
+
 ## 2.2.6 - 2026-12-07
 - The opening screen now keeps its mark until the app has drawn, however long that takes, and freezes it instead of leaving it moving; a slow start shows a settled mark rather than a blank window // شاشة البداية بقت تفضل بالعلامة لحد ما التطبيق يرسم، مهما خد وقت، وبتثبّت الحركة؛ البداية البطيئة بتوري علامة ثابتة مش شاشة فاضية
 
