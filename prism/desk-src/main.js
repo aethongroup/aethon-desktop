@@ -111,6 +111,11 @@ function aethonSchemeFromArgv(argv) {
    overlay hides when the app reports its first paint, with a ceiling - and until this existed the desktop
    was the only surface where nobody had a number. It prints epoch ms so a CI log can be read directly. */
 const PROBE = process.env.PRISM_LAUNCH_PROBE === '1';
+/* Window-control probe: PRISM_WINDOW_PROBE=1 clicks the three dots in the launched app and asks the window
+   itself what happened. Reading the markup proves a button exists; it does not prove the button does
+   anything, and a dot that looks right and closes nothing is the same as no dot. Each click goes through the
+   same ipc path a person's click does. */
+const WPROBE = process.env.PRISM_WINDOW_PROBE === '1';
 function probe(tag, extra){ if (PROBE) console.log('PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '')); }
 
 function createWindow(){
@@ -163,6 +168,7 @@ function createWindow(){
         try { op = JSON.parse(raw); } catch (e) {}
         if (op && op.t1) {
           probe('overlay-hidden', 'visible_ms=' + Math.round(op.t1 - op.t0) + ' ended_by=' + op.reason + ' frames=' + op.frames);
+          if (WPROBE) { setTimeout(() => { winProbe(win); }, 400); return; }
           setTimeout(() => { try { app.quit(); } catch (e) {} }, 300);
           return;
         }
@@ -173,6 +179,54 @@ function createWindow(){
     setTimeout(poll, 200);
   }
   return win;
+}
+async function winProbe(win) {
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const done = () => { try { app.quit(); } catch (e) {} };
+  try {
+    // 1. Shape, as the page draws it: how many, in what order, what colour, and whether anything is
+    //    written inside them. A glyph would be textContent on the button or a child element with text.
+    const raw = await js(`JSON.stringify(Array.from(document.querySelectorAll('#pTb button')).map(function(b){
+      var r=b.getBoundingClientRect(), cs=getComputedStyle(b);
+      return {cls:String(b.className).replace('pbd ',''), bg:cs.backgroundColor, x:Math.round(r.x), y:Math.round(r.y),
+              w:Math.round(r.width), h:Math.round(r.height), text:(b.textContent||'').trim(),
+              kids:b.children.length, label:b.getAttribute('aria-label')};}))`);
+    const dots = JSON.parse(raw);
+    const order = dots.map((d) => d.cls).join(',');
+    const bgs = dots.map((d) => d.bg).join(' ');
+    const glyphs = dots.some((d) => d.text.length > 0 || d.kids > 0) ? 'PRESENT' : 'none';
+    const leftMost = dots.length ? Math.min.apply(null, dots.map((d) => d.x)) : -1;
+    const sizes = dots.map((d) => d.w + 'x' + d.h).join(' ');
+    probe('win-dots', 'n=' + dots.length + ' order=' + order + ' glyphs=' + glyphs + ' leftmost_x=' + leftMost +
+      ' size=' + sizes + ' bg=[' + bgs + ']');
+
+    // 2. Minimise, then come back.
+    await js(`document.querySelector('#pTb .pbm').click()`);
+    await sleep(1200);
+    probe('win-minimise', 'isMinimized=' + win.isMinimized() + ' visible=' + win.isVisible());
+    win.restore(); await sleep(1000);
+
+    // 3. Maximise, then back to the previous size.
+    const before = win.getBounds();
+    await js(`document.querySelector('#pTb .pbx').click()`);
+    await sleep(1200);
+    const maxed = win.isMaximized(), afterMax = win.getBounds();
+    probe('win-maximise', 'isMaximized=' + maxed + ' w=' + before.width + '->' + afterMax.width + ' h=' + before.height + '->' + afterMax.height);
+    await js(`document.querySelector('#pTb .pbx').click()`);
+    await sleep(1200);
+    probe('win-unmaximise', 'isMaximized=' + win.isMaximized());
+
+    // 4. Close. The window must be gone, not hidden.
+    let closed = false;
+    win.once('closed', () => { closed = true; });
+    try { await js(`document.querySelector('#pTb .pbc').click()`); } catch (e) {}
+    await sleep(1500);
+    probe('win-close', 'closed=' + closed + ' destroyed=' + win.isDestroyed());
+  } catch (e) {
+    probe('win-probe', 'ERROR ' + String((e && e.message) || e).slice(0, 120));
+  }
+  done();
 }
 function readWizardLang(){
   const dirs = [];
