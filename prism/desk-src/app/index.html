@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" style="background:#07040A">
+<html lang="en" dir="ltr" style="background:var(--bg,#07040A)">
 <head><meta name="color-scheme" content="dark">
 
 <meta charset="UTF-8">
@@ -9,11 +9,21 @@
 <style>/* PRISM paints its own dark from the first frame: no white or light flash between the
    Android launch drawable and the web layer, and nothing to see if a stylesheet is slow. */
 html{background:var(--bg,#07040a)}
+/* The product mark sits with the wordmark at every width. Above the phone breakpoint that is the pinwheel
+   plus PRISM plus BY DATUM; below it the wordmark and the company line leave and the pinwheel stays, because
+   a stranger who opens this on a phone should still see whose app it is. */
+.logo{display:inline-flex;align-items:center;gap:7px}
+.logo .mk{width:18px;height:18px;flex:0 0 auto;display:block}
 /* Phone-width top bar: the row collapses to what fits instead of letting the export button sit on top of the
-   projects button. Undo and redo join the compact menu that already exists, the brand block leaves the bar, and
+   projects button. Undo and redo join the compact menu that already exists, the wordmark leaves the bar, and
    nothing shrinks below a comfortable tap size. */
 @media (max-width:560px){
-  #topbar>div:first-child{display:none}
+  #topbar>div:first-child{display:flex;align-items:center;flex:0 0 auto;position:sticky;inset-inline-start:0;
+    z-index:2;background:var(--panel);padding-inline-end:6px}
+  #topbar>div:first-child .logo{font-size:0;letter-spacing:0;display:flex;align-items:center}
+  #topbar>div:first-child .logo::after{display:none}
+  #topbar>div:first-child .logo .mk{width:22px;height:22px;margin:0}
+  #topbar>div:first-child .sub{display:none}
   #btnUndo,#btnRedo{display:none}
   #topbar{gap:5px}
   #topbar #btnExport{padding-inline:9px}
@@ -387,6 +397,8 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #about .big{width:120px;height:120px;margin:0 auto 6px;background:var(--alogo) center/contain no-repeat}
 #about h2{margin:4px 0;font-size:20px;letter-spacing:.14em}
 #about p{color:var(--dim);font-size:13px;margin:4px 0 12px}
+#about .box>p:first-of-type{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+#about .box>p:first-of-type .abdmk,#about .box>p:first-of-type .abdmkl{width:20px;height:20px;vertical-align:0;margin:0}
 #about table{width:100%;font-size:13px;text-align:start;border-collapse:collapse;margin:8px 0 14px}
 #about td{padding:4px 6px;border-bottom:1px solid var(--line)}
 #about kbd{background:rgba(127,127,127,.2);border-radius:5px;padding:1px 6px;font-size:12px}
@@ -477,10 +489,10 @@ input[type=text],textarea,select{background:#0e0a10;border:1px solid #3a2e3d}
 #preview{outline:1px solid #3a2e3d}
 .clip{border-radius:1px!important}
 .clip.sel,.clip.on{outline:2px solid var(--acc2)}
-#modeBar{background:#0b080d;border-top:2px solid var(--acc1);gap:0;padding:0 var(--sar) var(--sab) var(--sal)}
-#modeBar button{border-radius:0!important;min-height:54px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;border-inline-end:1px solid #241b27;color:var(--dim);position:relative}
+#modeBar{background:var(--panel);border-top:2px solid var(--acc1);gap:0;padding:0 var(--sar) var(--sab) var(--sal)}
+#modeBar button{border-radius:0!important;min-height:54px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;border-inline-end:1px solid var(--line);color:var(--dim);position:relative}
 #modeBar button .mi{font-size:19px;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif}
-#modeBar button.on{background:#1a1219;color:#fff}
+#modeBar button.on{background:rgba(214,23,122,.14);color:var(--acc1)}
 #modeBar button.on::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--acc1),var(--acc2))}
 @media (min-width:900px){#modeBar{border-top:0;border-inline-end:2px solid var(--acc1)}#modeBar button{border-inline-end:0;border-bottom:1px solid #241b27}#modeBar button.on::before{right:auto;bottom:0;top:0;left:0;width:3px;height:auto}}
 #toast{border-radius:var(--r);border:1px solid var(--acc1);background:#120d14;text-transform:uppercase;letter-spacing:.05em;font-size:12px}
@@ -552,7 +564,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 #toast{color:#fff;background:#120d14;border:1px solid var(--acc1);text-transform:none;letter-spacing:0;font-size:13px;line-height:1.4;max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 @media (max-width:560px){#toast{bottom:calc(var(--toast-lift,56px) + var(--sab) + 12px)!important}}
 </style><div id="prismBoot" aria-hidden="true"></div><!--PRISM-BOOT-END--></head>
-<body style="background:#07040A">
+<body style="background:var(--bg,#07040A)">
 <div id="prismOpenBoot" aria-hidden="true" style="position:fixed;inset:0;z-index:2147483000;background:#07040A;display:flex;align-items:center;justify-content:center"><img alt="" src="data:image/webp;base64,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" style="width:29.6vmin;height:29.6vmin;object-fit:contain"></div>
 <script>/* If the opening screen's own script never arrives, the boot screen must not hold the app hostage: the same
    8s ceiling the opening screen itself honours. It was 4s, which on a throttled cold load fired at 7.2s while
@@ -608,7 +620,7 @@ setTimeout(function(){var b=document.getElementById("prismOpenBoot");if(b&&b.par
 <div id="app">
   <header id="topbar">
     <div>
-      <div class="logo">PRISM</div>
+      <div class="logo"><img class="mk" src="prism-mark.png" alt="" width="18" height="18">PRISM</div>
       <div class="sub"><svg class="dmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmH" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmI" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmJ" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmH)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmI)"/><circle cx="30" cy="70" r="16" fill="url(#dmJ)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmH)"/></svg><svg class="dmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span>by DATUM</span></div>
     </div>
     <div class="sp"></div>
@@ -1704,7 +1716,7 @@ download:"Download MP4",downloadWebm:"Download WebM",expCancel:"Cancelled",expEr
 t_imported:"Added to media",t_added:"Added to timeline",t_split:"Clip split",t_saved:"Project saved on this device",
 t_needClip:"Select a clip first",t_noKey:"Select clip & move playhead",t_new:"New project created",
 t_expSlow:"Long projects take a while: frames render one by one on your phone.",
-t_restore:"Last project restored",t_noSupport:"MP4 encoder not supported here, using WebM fallback",
+t_restore:"Last project restored",t_noSupport:"MP4 encoder not supported here, using WebM fallback",t_backOnline:"Back online",t_offlineMode:"Offline mode: work is saved on this device",t_safe:"Something went wrong. Your project is safe.",
 emptyTl:"Timeline is empty. Add media first.",
 fit:"Fit",fill:"Fill",free:"Free",speed:"Speed",language:"العربية",
 undo:"Undo",redo:"Redo",transIn:"Transition in",transOut:"Transition out",
@@ -1762,7 +1774,7 @@ download:"تحميل MP4",downloadWebm:"تحميل WebM",expCancel:"أُلغي",
 t_imported:"أُضيف للوسائط",t_added:"أُضيف للمخطط الزمني",t_split:"تم القص",t_saved:"المشروع محفوظ على جهازك",
 t_needClip:"حدد مقطعًا أولًا",t_noKey:"حدد مقطعًا وحرّك المؤشر",t_new:"مشروع جديد",
 t_expSlow:"المشاريع الطويلة تأخذ وقتًا: الإطارات تُرسم واحدًا واحدًا على الموبايل.",
-t_restore:"تم استعادة آخر مشروع",t_noSupport:"ترميز MP4 غير مدعوم هنا، سيتم استخدام WebM",
+t_restore:"تم استعادة آخر مشروع",t_noSupport:"ترميز MP4 غير مدعوم هنا، سيتم استخدام WebM",t_backOnline:"رجعت الشبكة",t_offlineMode:"وضع عدم الاتصال: شغلك محفوظ على الجهاز ده",t_safe:"حصلت مشكلة. مشروعك في أمان.",
 emptyTl:"المخطط الزمني فارغ. أضف وسائط أولًا.",
 fit:"احتواء",fill:"ملء",free:"حر",speed:"السرعة",language:"English",
 undo:"تراجع",redo:"إعادة",transIn:"انتقال الدخول",transOut:"انتقال الخروج",
@@ -1798,7 +1810,7 @@ ramp:"تدرج السرعة",ramp_off:"بدون",ramp_in:"من بطيء لسري
 voice:"تغيير الصوت",search:"بحث",v_chipmunk:"سنجاب",v_deep:"عميق",v_robot:"روبوت",v_echo:"صدى",
 tp_neon:"نيون",tp_minimal:"بسيط",tp_shadow:"بظل",tp_outline:"محدد",tp_box:"في صندوق",
 grid:"شبكة",
-projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",psSample:"جرّب صورة جاهزة",introLead:"اقطع الفيديو، ضيف نص وأشكال، وصدّر. كله على جهازك.",introOnce:"بتظهر مرة واحدة على الجهاز ده.",introGo:"ابدأ",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق","abPlayPause":"تشغيل / إيقاف","abSplit":"تقسيم","abDeleteClip":"حذف المقطع","abUndoRedo":"تراجع / إعادة","abNudgeClipShift1":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","abMoveClipToAnother":"نقل المقطع إلى مسار آخر","abTrimTheStartShift":"قصّ البداية (Shift = ثانية)","abMarker":"علامة","abLoop":"تكرار","abThisPanel":"هذه النافذة","abVideoDesignStudio":"استوديو فيديو وتصميم","abAProductOfDatum":"منتج من مجموعة DATUM للتقنية","abInstallApp":"تثبيت التطبيق","abClose":"إغلاق","abOnline":"متصل","abOfflineYourWorkStays":"غير متصل: شغلك محفوظ على جهازك","expSplit":"تقسيم إلى أجزاء","expMinutes":"دقيقة","expSplitGo":"اقسم وصدّر كل جزء","expTotal":"الإجمالي","expPart":"جارٍ تصدير الجزء","downloadAll":"نزّل الكل","t_splitNeed":"أدخل طول الجزء بالدقائق","drvTitle":"جوجل درايف","drvOff":"غير متصل","drvOn":"متصل","drvScope":"بريزم بيطلب وصول للملفات اللي بيعملها بس. مش بيشوف باقي الدرايف بتاعك.","drvConnect":"اربط جوجل درايف","drvBlocked":"جوجل منع الاتصال","drvFailBody":"الاتصال مكمّلش. جرّب تاني.","saving":"جارٍ الحفظ…","savedTo":"اتحفظ في {p}","saveFailed":"مش قادر أحفظ الملف. اضغط عشان تحاول تاني.","rcNeedsNative":"تسجيل الشاشة محتاج إذن للشاشة أندرويد بيديه لتطبيق تسجيل أصلي بس.","drvFolder":"المجلد","drvDisconnect":"فصل","drvDest":"بيتبعت إلى: {f} في الدرايف","drvDestWill":"بريزم هيعمل فولدر اسمه {f} في الدرايف بتاعك.","drvUploads":"الرفع","drvDone":"اتحفظ في الدرايف","drvFailed":"الرفع فشل","drvReconnectBody":"الاتصال بالدرايف انتهى. اربطه تاني تكمل الرفع.","drvCancelled":"اتلغى","drvOpen":"افتح في الدرايف","drvRetry":"جرّب تاني","drvSend":"ابعت ملف","drvSendHint":"اختار ملف من الجهاز وبريزم هيرفعه في مجلده على الدرايف.","drvChoose":"اختار ملف","drvNewFolder":"اسم المجلد الجديد","ndUpdChecking":"بيتأكد من التحديثات","ndUpdUnreachable":"مش قادر يوصل لقائمة التحديثات","ndUpdCurrent":"إنت على آخر إصدار ({v})","ndUpdBadSum":"الملف اللي اتنزل مش مطابق للتحقق، فاتمسح","ndUpdVerified":"التحديث اتنزل واتأكد","ndUpdTitle":"في تحديث جديد","ndUpdMessage":"بريزم {v} جاهز. عندك {cur}.","ndUpdNow":"حدّث دلوقتي","ndUpdLater":"بعدين","ndInstTitle":"اسمح لبريزم يثبت التحديثات","ndInstExplain":"أندرويد محتاج إذن لبريزم عشان يثبت تحديثاته. شغّل السماح من المصدر ده وارجع.","ndInstSettings":"افتح الإعدادات","moreAppearance":"المظهر","aprPreset":"قالب","aprColours":"الألوان","aprLine":"قوة الخطوط","aprCut":"قطع الزاوية","aprReset":"إرجاع","aprDone":"تم","aprSaved":"محفوظ","aprUnsaved":"مش محفوظ","aprAccent":"اللون الأساسي","aprAccent2":"اللون الثاني","aprBg":"الخلفية","aprPanel":"اللوحة","aprText":"النص","aprLowBg":"النص على الخلفية","aprLowPanel":"النص على اللوحة","aprWarn":"التركيبة دي مش مقروءة: {pairs}. الحد الأدنى 4.5:1. بتظهر بس مش محفوظة، وآخر إعداد مقروء بيفضل.","capStudio":"استوديو الترجمة","capCount":"مقطع","capCountOne":"مقطع","capCountMany":"مقاطع","capEmpty":"مفيش ترجمة لسه. ضيف مقطع عند المؤشر أو الصق النص بتاعك.","capAddCue":"+ مقطع","capSplitCue":"تقسيم","capDel":"حذف المقطع","capImport":"استيراد .srt","capExport":"تصدير .srt","capFont":"الخط","capWeight":"السماكة","capSize":"الحجم","capColour":"اللون","capBox":"الخلفية","capBoxNone":"بدون","capBoxSolid":"بلوك","capBoxPill":"كبسولة","capOutline":"حدود","capPos":"الموضع","capTop":"أعلى","capMid":"وسط","capLow":"الثلث السفلي","capCaps":"الحالة","capCapsOn":"حروف كبيرة","capCapsOff":"كما هو مكتوب","capApplies":"ستايل واحد بيتكتب على كل الترجمات على التايم لاين. اضغط على مقطع تروح له.","capPaste":"الصق النص","capPasteGo":"أضف السطور","capNoSel":"اختار مقطع الأول","capSeek":"روح للمقطع ده","capText":"نص الترجمة"}};
+projects:"المشاريع",projectsHint:"محفوظة على جهازك. اضغط على مشروع لفتحه.",newProject:"+ مشروع جديد",openProject:"فتح",duplicateP:"تكرار",deleteP:"حذف",confirmDelP:"حذف هذا المشروع؟ ملفات الوسائط هتفضل على جهازك.",t_pOpened:"تم فتح المشروع",t_pDup:"تم تكرار المشروع",fitBlur:"ملء ضبابي",duck:"خفض باقي الصوت",duckHint:"بيخفض باقي الأصوات أثناء تشغيل المقطع ده",emojis:"إيموجي",dlApp:"حمّل التطبيق",projectsEmpty:"مفيش مشاريع لسه. شغلك بيتحفظ هنا على الجهاز ده.",psSample:"جرّب صورة جاهزة",introLead:"اقطع الفيديو، ضيف نص وأشكال، وصدّر. كله على جهازك.",introOnce:"بتظهر مرة واحدة على الجهاز ده.",introGo:"ابدأ",srtExport:"تصدير .srt",srtImport:"استيراد ترجمة",srtBad:"مش قادر أقرا ملف الترجمة ده",srtNone:"مفيش مقاطع نص للتصدير",fullPrev:"معاينة بشاشة كاملة",close2:"إغلاق","abPlayPause":"تشغيل / إيقاف","abSplit":"تقسيم","abDeleteClip":"حذف المقطع","abUndoRedo":"تراجع / إعادة","abNudgeClipShift1":"تحريك المقطع (Shift = ثانية، Ctrl للتقصير / التطويل)","abMoveClipToAnother":"نقل المقطع إلى مسار آخر","abTrimTheStartShift":"قصّ البداية (Shift = ثانية)","abMarker":"علامة","abLoop":"تكرار","abThisPanel":"هذه النافذة","abVideoDesignStudio":"استوديو فيديو وتصميم","abAProductOfDatum":"منتج من مجموعة DATUM للتقنية","abInstallApp":"تثبيت التطبيق","abClose":"إغلاق","abCheckForUpdates":"اتأكد من التحديثات","abOnline":"متصل","abOfflineYourWorkStays":"غير متصل: شغلك محفوظ على جهازك","expSplit":"تقسيم إلى أجزاء","expMinutes":"دقيقة","expSplitGo":"اقسم وصدّر كل جزء","expTotal":"الإجمالي","expPart":"جارٍ تصدير الجزء","downloadAll":"نزّل الكل","t_splitNeed":"أدخل طول الجزء بالدقائق","drvTitle":"جوجل درايف","drvOff":"غير متصل","drvOn":"متصل","drvScope":"بريزم بيطلب وصول للملفات اللي بيعملها بس. مش بيشوف باقي الدرايف بتاعك.","drvConnect":"اربط جوجل درايف","drvBlocked":"جوجل منع الاتصال","drvFailBody":"الاتصال مكمّلش. جرّب تاني.","saving":"جارٍ الحفظ…","savedTo":"اتحفظ في {p}","saveFailed":"مش قادر أحفظ الملف. اضغط عشان تحاول تاني.","rcNeedsNative":"تسجيل الشاشة محتاج إذن للشاشة أندرويد بيديه لتطبيق تسجيل أصلي بس.","drvFolder":"المجلد","drvDisconnect":"فصل","drvDest":"بيتبعت إلى: {f} في الدرايف","drvDestWill":"بريزم هيعمل فولدر اسمه {f} في الدرايف بتاعك.","drvUploads":"الرفع","drvDone":"اتحفظ في الدرايف","drvFailed":"الرفع فشل","drvReconnectBody":"الاتصال بالدرايف انتهى. اربطه تاني تكمل الرفع.","drvCancelled":"اتلغى","drvOpen":"افتح في الدرايف","drvRetry":"جرّب تاني","drvSend":"ابعت ملف","drvSendHint":"اختار ملف من الجهاز وبريزم هيرفعه في مجلده على الدرايف.","drvChoose":"اختار ملف","drvNewFolder":"اسم المجلد الجديد","ndUpdChecking":"بيتأكد من التحديثات","ndUpdUnreachable":"مش قادر يوصل لقائمة التحديثات","ndUpdCurrent":"إنت على آخر إصدار ({v})","ndUpdBadSum":"الملف اللي اتنزل مش مطابق للتحقق، فاتمسح","ndUpdVerified":"التحديث اتنزل واتأكد","ndUpdTitle":"في تحديث جديد","ndUpdMessage":"بريزم {v} جاهز. عندك {cur}.","ndUpdNow":"حدّث دلوقتي","ndUpdLater":"بعدين","ndInstTitle":"اسمح لبريزم يثبت التحديثات","ndInstExplain":"أندرويد محتاج إذن لبريزم عشان يثبت تحديثاته. شغّل السماح من المصدر ده وارجع.","ndInstSettings":"افتح الإعدادات","moreAppearance":"المظهر","aprPreset":"قالب","aprColours":"الألوان","aprLine":"قوة الخطوط","aprCut":"قطع الزاوية","aprReset":"إرجاع","aprDone":"تم","aprSaved":"محفوظ","aprUnsaved":"مش محفوظ","aprAccent":"اللون الأساسي","aprAccent2":"اللون الثاني","aprBg":"الخلفية","aprPanel":"اللوحة","aprText":"النص","aprLowBg":"النص على الخلفية","aprLowPanel":"النص على اللوحة","aprWarn":"التركيبة دي مش مقروءة: {pairs}. الحد الأدنى 4.5:1. بتظهر بس مش محفوظة، وآخر إعداد مقروء بيفضل.","capStudio":"استوديو الترجمة","capCount":"مقطع","capCountOne":"مقطع","capCountMany":"مقاطع","capEmpty":"مفيش ترجمة لسه. ضيف مقطع عند المؤشر أو الصق النص بتاعك.","capAddCue":"+ مقطع","capSplitCue":"تقسيم","capDel":"حذف المقطع","capImport":"استيراد .srt","capExport":"تصدير .srt","capFont":"الخط","capWeight":"السماكة","capSize":"الحجم","capColour":"اللون","capBox":"الخلفية","capBoxNone":"بدون","capBoxSolid":"بلوك","capBoxPill":"كبسولة","capOutline":"حدود","capPos":"الموضع","capTop":"أعلى","capMid":"وسط","capLow":"الثلث السفلي","capCaps":"الحالة","capCapsOn":"حروف كبيرة","capCapsOff":"كما هو مكتوب","capApplies":"ستايل واحد بيتكتب على كل الترجمات على التايم لاين. اضغط على مقطع تروح له.","capPaste":"الصق النص","capPasteGo":"أضف السطور","capNoSel":"اختار مقطع الأول","capSeek":"روح للمقطع ده","capText":"نص الترجمة"}};
 /* 98 languages: Arabic + English written by hand; the other 96 are machine-translated dictionaries
    in /i18n/<code>.json (English source text as key), loaded only when a language is chosen. */
 const WL="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ");
@@ -4831,11 +4843,11 @@ abBuild();
 net();
 const _ai2=window.applyI18n;if(typeof _ai2==="function"){window.applyI18n=function(){const r=_ai2.apply(this,arguments);try{net();}catch(e){}return r;};}
 const note=m=>{try{toast(m);}catch(e){}};
-addEventListener("online",()=>{net();note("Back online");});addEventListener("offline",()=>{net();note("Offline mode: work is saved on this device");});
+addEventListener("online",()=>{net();note(T("t_backOnline"));});addEventListener("offline",()=>{net();note(T("t_offlineMode"));});
 let dp=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("btnInstall").style.display="";});
 $("btnInstall").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$("btnInstall").style.display="none";};
-addEventListener("error",e=>{console.error(e.error||e.message);note("Something went wrong. Your project is safe.");});
-addEventListener("unhandledrejection",e=>{console.error(e.reason);note("Something went wrong. Your project is safe.");});
+addEventListener("error",e=>{console.error(e.error||e.message);note(T("t_safe"));});
+addEventListener("unhandledrejection",e=>{console.error(e.reason);note(T("t_safe"));});
 document.addEventListener("keydown",e=>{const t=e.target,g=(t.tagName||"").toLowerCase();
   if(e.key==="Escape"&&ab.classList.contains("open"))close();
   else if(e.key==="?"&&g!=="input"&&g!=="textarea"&&g!=="select"&&!t.isContentEditable)open();
@@ -5058,8 +5070,17 @@ pop.appendChild($("lsel"));document.body.appendChild(pop);
 /* Undo and redo leave the bar on a phone width; they stay one click away inside this menu, and the menu
    forwards the click so there is still a single implementation of each. */
 for(const id of ["btnUndo","btnRedo","btnProjects"]){const src=$(id);if(!src)continue;const fwd=document.createElement("button");
-  fwd.dataset.fwd=id;fwd.textContent=src.textContent+"  "+(src.title||"");fwd.title=src.title||"";
+  fwd.dataset.fwd=id;
   fwd.addEventListener("click",()=>{set(false);src.click();});pop.appendChild(fwd);}
+/* These three are copies of controls that live in the bar on a wide screen, so they used to copy the label
+   once, at load, in whatever language the page started in. An Arabic session then carried "Projects",
+   "Undo" and "Redo" in the menu for the rest of its life. They are painted from the dictionary now and
+   repainted whenever the document language changes. */
+const FWD={btnUndo:["undo","\u21b6"],btnRedo:["redo","\u21b7"],btnProjects:["projects",""]};
+const paintFwd=()=>{pop.querySelectorAll("button[data-fwd]").forEach(b=>{const f=FWD[b.dataset.fwd];if(!f)return;
+  b.textContent=T(f[0])+(f[1]?"  "+f[1]:"");b.title=T(f[0]);});};
+paintFwd();
+new MutationObserver(paintFwd).observe(document.documentElement,{attributes:true,attributeFilter:["lang","dir"]});
 const set=o=>{pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
 mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
 document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
