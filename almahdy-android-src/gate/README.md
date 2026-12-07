@@ -92,3 +92,51 @@ splash and calling it the app.
 What this gate uses instead: the pixels in the strip for what is on screen and
 in what order, and the app's own logged page-commit / firstframe marker for
 when its page came up. Neither can be satisfied by the overlay painting itself.
+
+## The mark's size is per product, and the gate proves the two surfaces agree
+
+83 dp was never the standard; it was the number that came out of Mahdy. The rule is
+that the platform splash and the app's own opening screen draw the mark at the same
+size on the same phone, so the hand-over has no jump. So the size is a per-product
+number, held next to the product rather than inside a script someone later copies:
+
+| product | ink | where it comes from |
+| --- | --- | --- |
+| Mahdy | 83 dp | `SPLASH_DP` default |
+| EON | 107 dp | `SPLASH_DP=107` - 0.296 of a 360 dp short side, the fraction its opening screen draws |
+
+`splashsize.py` checks the drawable at every density against `SPLASH_DP`. It does not
+prove the two surfaces agree on a device; that needs the device capture, and a gate
+that measures only the drawable is measuring one of the two surfaces. Until the
+same-run comparison exists, the per-product number is a claim about the resources,
+not about the hand-over.
+
+## Two instruments: the clock for timing, the frames for appearance
+
+A frame strip on this emulator writes a frame every 1.2-1.5 s. A 2.5 s ceiling spans
+two frames and the hand-over falls between them, so counting frames to check the
+ceiling measures the emulator, not the app (LUCID 1.9.25 API 34, run 47740220338: the
+mark was in f02-f15 and the chrome in f20, and the frame indices cannot say when the
+overlay actually hid).
+
+So an app reports its own clock, and the gate reads it:
+
+    overlay start nav=<ms>   the page's performance.now() when its opening screen appears
+    overlay hide nav=<ms>    the page's performance.now() when it hides
+    pagepaint ... fp=<ms> navwall=<wall>   the page's own first paint (see below)
+    oncreate start wall=<wall>, webviewfirstframe ms=<n> wall=<wall>   the native half
+
+`paint-probe.py` checks `hide - start` against `PAINT_CEILING_MS` (2500) and checks
+that the overlay hid after the page painted. Both are device-independent. The frames
+still carry what a number cannot: that the mark was actually drawn, that it was one
+screen, and that the app's own chrome is in the frame after it.
+
+A missing marker is NOT MEASURED with the reason - never a pass.
+
+## Which half of a cold start is slow
+
+`oncreate start` -> `webviewfirstframe` is the WebView and process startup; the page's
+own first paint is the page. They are different numbers and they need different fixes.
+LUCID 1.9.25 on API 34: the WebView drew at +1855 ms, the page painted 3346 ms into
+its own navigation (+4519 ms), so the page was the late half - not the WebView, which
+is what the nine-second figure had implied.

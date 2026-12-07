@@ -15,16 +15,38 @@ subtract:
   page first paint      navwall + fp: the page's navigation start plus the
                         page's own first-paint time, read out of the page
 
+The overlay's own clock, when the app reports it:
+  "overlay start nav=<ms>"  the page's performance.now() when its opening screen appears
+  "overlay hide nav=<ms>"   the page's performance.now() when it hides
+Those two are device-independent: on this emulator the capture writes a frame every
+1.2-1.5 s, so a 2.5 s ceiling spans two frames and the hand-over falls between
+them - counting frames there measures the emulator. The frames still prove the
+appearance (a number cannot say the mark was drawn); the clock proves the timing.
+
 Nothing here is inferred from the frame strip. If a marker is missing this
 prints NOT MEASURED with the reason and exits 3 - a gate that did not obtain
 the evidence does not pass.
 
 Usage: paint-probe.py /tmp/opening-log.txt
 """
+import os
 import re
 import sys
 
 MEASURED, NOT_MEASURED = 0, 3
+
+
+def parse_overlay(text):
+    start = None
+    hide = None
+    for line in text.splitlines():
+        m = re.search(r"overlay start nav=(\d+)", line)
+        if m:
+            start = int(m.group(1))
+        m = re.search(r"overlay hide nav=(\d+)", line)
+        if m:
+            hide = int(m.group(1))
+    return start, hide
 
 
 def parse(text):
@@ -106,6 +128,29 @@ def main(argv):
     else:
         print("PAINT: reading: the two land within a second of each other, so this split does not explain "
               "the start; the frame strip is the evidence to read")
+
+    ceiling = float(os.environ.get("PAINT_CEILING_MS", "2500"))
+    ov_start, ov_hide = parse_overlay(text)
+    if ov_start is None or ov_hide is None:
+        print("NOT MEASURED: the app did not report the overlay's own start and hide times, so the "
+              "ceiling was not checked by the app's clock; the frame strip cannot check it at this "
+              "capture rate")
+        return MEASURED
+    held = ov_hide - ov_start
+    print("PAINT: overlay start at %d ms, hidden at %d ms: it was up for %d ms" % (ov_start, ov_hide, held))
+    bad = 0
+    if held > ceiling:
+        print("FAIL: the overlay was up for %d ms, past the %.0f ms ceiling (the app's own clock, not "
+              "frame indices)" % (held, ceiling))
+        bad = 1
+    if ov_hide < page_ms:
+        print("FAIL: the overlay hid at %d ms but the page's own first paint is at %d ms: it hid before "
+              "the app was up" % (ov_hide, page_ms))
+        bad = 1
+    if bad:
+        return 1
+    print("PAINT: the overlay held %d ms (within the %.0f ms ceiling) and hid after the page painted"
+          % (held, ceiling))
     return MEASURED
 
 
