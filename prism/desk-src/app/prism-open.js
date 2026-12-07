@@ -60,7 +60,11 @@
       /* Geometry: identical to the Android launch drawable. */
       var S0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var S1 = Math.round(S0 * 1.55);
-      var DUR = calm ? 1.05 : 1.95;
+      /* The AETHON launch timeline: first frame immediate, gesture settled by 0.5 s, fade 0.70-0.90,
+         overlay gone by 1.15 s, and the ceiling armed at 1.15 s so nothing can hold the screen past it.
+         Reduced motion keeps the same total and drops the gesture. */
+      var DUR = 1.15;
+      var CEIL = 1150;
 
       root = document.createElement('div');
       root.id = 'prismopen';
@@ -167,8 +171,8 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, DUR - 0.40, DUR);
-        var grow = eio(sg(t, 0.18, 1.10));
+        var fade = 1 - sg(t, 0.70, 0.90);
+        var grow = eio(sg(t, 0.05, 0.50));
         var S = S0 + (S1 - S0) * grow;
         var half = S / 2;
 
@@ -179,28 +183,28 @@
         var brk = 0;
         if (idx === 0) {
           /* split: two chromatic copies open out of the mark and close back onto it */
-          var open = Math.sin(cl(sg(t, 0.16, 1.05), 0, 1) * Math.PI);
+          var open = Math.sin(cl(sg(t, 0.04, 0.48), 0, 1) * Math.PI);
           var off = open * S * 0.085;
           tintM.style.opacity = 0.85 * open;
           tintO.style.opacity = 0.85 * open;
           tintM.style.transform = 'translateX(' + (-off) + 'px)';
           tintO.style.transform = 'translateX(' + off + 'px)';
-          brk = eo(sg(t, 0.26, 0.80));
+          brk = eo(sg(t, 0.06, 0.42));
         } else if (idx === 1) {
           /* sweep: a hard magenta-to-coral bar crosses the mark */
-          var sw = sg(t, 0.22, 1.02);
+          var sw = sg(t, 0.05, 0.46);
           bar.style.opacity = (sw > 0 && sw < 1) ? 0.9 : 0;
           bar.style.transform = 'translateX(' + (sw * S * 3.2) + 'px) skewX(-12deg)';
-          brk = eo(sg(t, 0.20, 0.72));
+          brk = eo(sg(t, 0.05, 0.40));
         } else {
           /* cut: the mark splits on a hard vertical cut and the halves turn in 3D, then close */
-          var c = Math.sin(cl(sg(t, 0.14, 1.08), 0, 1) * Math.PI);
+          var c = Math.sin(cl(sg(t, 0.04, 0.48), 0, 1) * Math.PI);
           whole.style.opacity = 1 - Math.min(1, c * 1.6);
           halfL.style.opacity = Math.min(1, c * 1.6);
           halfR.style.opacity = Math.min(1, c * 1.6);
           halfL.style.transform = 'translateX(' + (-c * S * 0.10) + 'px) rotateY(' + (c * 34) + 'deg)';
           halfR.style.transform = 'translateX(' + (c * S * 0.10) + 'px) rotateY(' + (-c * 34) + 'deg)';
-          brk = eo(sg(t, 0.30, 0.86));
+          brk = eo(sg(t, 0.08, 0.44));
         }
 
         frameEl.style.width = S + 'px';
@@ -224,7 +228,7 @@
         if (begun) return;
         begun = true;
         raf = requestAnimationFrame(frame);
-        hard = setTimeout(finish, 4000);   /* safety: never block the app, once it is visible */
+        hard = setTimeout(finish, CEIL);   /* safety: a stalled loop, not a longer animation */
       };
       var begun = false;
       if (document.visibilityState === 'visible') {
