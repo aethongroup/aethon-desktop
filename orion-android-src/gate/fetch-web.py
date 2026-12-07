@@ -8,6 +8,7 @@ against the bytes it must start with, and anything that fails is dropped.
 """
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -39,7 +40,9 @@ OPENER = urllib.request.build_opener(Follow308)
 FILES = {
     'index.html': (b'<!doctype html', 200_000),
     'manifest.webmanifest': (b'{', 0),
-    'sw.js': (b'const C', 0),
+    # The service worker starts with a comment, not with 'const': the old magic
+    # dropped it on every build, so the APK shipped without its own worker.
+    'sw.js': (b'/*', 0),
     'version.json': (b'{', 0),
     'icon.svg': (b'<svg', 0),
     'icon-192.png': (b'\x89PNG', 0),
@@ -78,6 +81,68 @@ for line in ok:
 if skipped:
     print('left out:')
     for line in skipped:
+        print('  ' + line)
+
+# ---------- everything else the page names ----------
+# The list above is what the build needs by name. The page also draws its taskbar
+# glyph, the taskbar orbs, its mark at 96 px, a favicon pair, an apple touch icon
+# and a 256 px icon, and names them in its own markup and scripts. None of those
+# were packed, so the phone drew a broken image exactly where the shell's own
+# chrome goes. Every name the page mentions is taken here and checked against the
+# bytes its extension must start with; a name the site answers with its own page
+# is reported as a reference the site does not serve instead of being packed as
+# HTML under an image's name.
+MAGIC = {
+    '.png': (b'\x89PNG',), '.jpg': (b'\xff\xd8',), '.jpeg': (b'\xff\xd8',),
+    '.webp': (b'RIFF',), '.ico': (b'\x00\x00\x01\x00',),
+    '.svg': (b'<svg', b'<?xml'), '.json': (b'{', b'['), '.webmanifest': (b'{',),
+    '.woff2': (b'wOF2',), '.woff': (b'wOFF',),
+}
+page_text = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
+wanted = []
+for m in re.finditer(
+        r'[A-Za-z0-9._/\-]+\.(?:png|svg|ico|jpe?g|webp|css|js|json|webmanifest|woff2?|ttf)',
+        page_text):
+    name = m.group(0).lstrip('/').split('?')[0].split('#')[0]
+    if name.startswith(('http', 'data:')) or name.startswith('lang/') or name in FILES:
+        continue
+    if name not in wanted:
+        wanted.append(name)
+
+not_served = []
+also = []
+for name in wanted[:80]:
+    ext = os.path.splitext(name)[1].lower()
+    magic = MAGIC.get(ext)
+    try:
+        req = urllib.request.Request(SITE.rstrip('/') + '/' + name, headers={
+            'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                           ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build'),
+            'Accept': '*/*'})
+        with OPENER.open(req, timeout=30) as r:
+            body = r.read()
+    except Exception as exc:
+        not_served.append('%s (%s)' % (name, exc))
+        continue
+    if body[:20].lstrip().lower().startswith(b'<!doctype html') or (
+            magic and not any(body.startswith(m) for m in magic)):
+        not_served.append('%s (the site answered with %d bytes that are not that file)'
+                          % (name, len(body)))
+        continue
+    path = DEST + '/' + name
+    parent = os.path.dirname(path)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent)
+    with open(path, 'wb') as f:
+        f.write(body)
+    also.append('%s (%d bytes)' % (name, len(body)))
+
+print('the page names %d more files; took %d of them:' % (len(wanted), len(also)))
+for line in also:
+    print('  ' + line)
+if not_served:
+    print('named by the page, not served by the site (left out, and reported):')
+    for line in not_served:
         print('  ' + line)
 
 if not any(line.startswith('index.html ') for line in ok):

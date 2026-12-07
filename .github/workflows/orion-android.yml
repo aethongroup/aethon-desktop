@@ -159,6 +159,22 @@ jobs:
           APKLANGS=$(unzip -p "$APK" assets/www/lang-bundle.js | grep -o 'window.ORION_LANG\["' | wc -l)
           test "$APKLANGS" -ge 90 || { echo "FAIL: the APK carries $APKLANGS languages, expected the site's set"; exit 1; }
           echo "APK language bundle: $APKLANGS languages"
+          # Every file the packaged page names has to be inside the APK. The page
+          # draws its taskbar glyph, the taskbar orbs, its mark at 96 px, a favicon
+          # pair and an apple touch icon from names in its own markup and scripts,
+          # and a name with no file behind it is a broken image where the shell's
+          # own chrome goes - which is what 0.4.12 shipped.
+          unzip -p "$APK" assets/www/index.html > /tmp/packed-page.html
+          MISSING=""
+          for n in $(grep -oE '[A-Za-z0-9._/-]+\.(png|svg|ico|jpe?g|webp|css|js|json|webmanifest|woff2?|ttf)' /tmp/packed-page.html | sed 's|^/||' | sort -u); do
+            case "$n" in http*|data:*|lang/*) continue ;; esac
+            unzip -l "$APK" "assets/www/$n" 2>/dev/null | grep -q "assets/www/$n" || MISSING="$MISSING $n"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "FAIL: the packaged page names files the APK does not carry:$MISSING"
+            exit 1
+          fi
+          echo "PASS: every file the packaged page names is inside the APK"
           unzip -l "$APK" | grep "assets/www/" | head -8
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
