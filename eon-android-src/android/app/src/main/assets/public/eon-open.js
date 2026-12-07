@@ -232,7 +232,9 @@
         var grow = eio(sg(ta, 0.30, 1.15));
         var S = 1 + 0.34 * grow;
 
-        box.style.transform = 'scale(' + S + ')';
+        /* the box carries the mark, so it stays static: scaling it moves the mark through a promoted
+           ancestor, and no amount of clearing will-change fixes that. The glow and the beam below are
+           decorations and may move freely. */
         glow.style.opacity = 0.95 * eo(sg(ta, 0.34, 1.15));
 
         if (idx === 0) {
