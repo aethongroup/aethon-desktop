@@ -2,6 +2,15 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.11 - 2026-12-07
+- The Workflows panel's three buttons sit on one line again instead of stacking on top of each other // زراير لوحة الـWorkflows رجعت على سطر واحد بدل ما تتراكم فوق بعضها
+- The tabs are visible before you log in, greyed out with a note saying to log in first, instead of a nearly empty page // التابات بقت ظاهرة قبل ما تسجل دخول، باهتة ومعاها ملاحظة إنك تسجل دخول الأول، بدل صفحة شبه فاضية
+- iPhone is off the platform list, because there is no iOS build // الآيفون اتشال من ليستة المنصات، لأن مفيش نسخة iOS
+- Inside the desktop app the Platform, SCIM and announcement panel loads again instead of failing silently // جوه تطبيق الديسكتوب لوحة Platform وSCIM والإعلانات بقت تحمّل تاني بدل ما كانت بتفشل في صمت
+- German names Approvals, Runs, Dashboard and the sign-in header in German // الألماني بقى بيسمّي الموافقات والتشغيلات واللوحة وترويسة تسجيل الدخول بالألماني
+- The console speaks five languages of its own - English, Arabic, German, Persian and Uyghur - instead of a hundred through an outside translator, and it says when a translation is machine-made // الكونسول بقى بيتكلم خمس لغات من عنده - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل مية لغة من خلال مترجم خارجي، وبيقول لما الترجمة تكون من الآلة
+- Every page carries the build it was made from, so the app can say which build is running // كل صفحة بقت شايلة البيلد اللي اتعملت منه، فالتطبيق يقدر يقول هو شغال على أنهي بيلد
+
 ## 2.2.10 - 2026-12-07
 - Closing the window quits the app on Windows and Linux, so it no longer keeps running with no window you can reach, and on macOS the window hides and the dock brings it back // قفل الشباك بقى بيقفل التطبيق على ويندوز ولينكس، فمابقاش يفضل شغال من غير شباك تقدر توصله، وعلى ماك الشباك بيتخبى والأيقونة في الدوك بترجّعه
 - The opening screen stays fully opaque until it lifts away, instead of fading over the console // شاشة البداية بقت معتمة بالكامل لحد ما تتحرك وتشيل نفسها بدل ما تبهت فوق الكونسول
