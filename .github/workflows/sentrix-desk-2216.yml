@@ -71,6 +71,28 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      - name: Probe the payload directly, without the styled host
+        shell: pwsh
+        run: |
+          # Two possibilities look identical from the host: a payload that refuses to install, and a
+          # payload that is never asked to. This runs the payload itself and prints what it did.
+          $d = "$env:RUNNER_TEMP\direct"
+          $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
+          Start-Sleep 3
+          Write-Host "direct payload exit: $($p.ExitCode)"
+          Write-Host "direct payload installed IDENT.exe: $(Test-Path "$d\IDENT.exe")"
+          Get-ChildItem $d -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { Write-Host "  " $_.Name }
+          if (Test-Path "$env:TEMP\ident-hook.log") { Write-Host "--- hook log"; Get-Content "$env:TEMP\ident-hook.log" -Raw | Write-Host }
+          if (Test-Path "$env:TEMP\ident-ps.log") { Write-Host "--- ps log"; Get-Content "$env:TEMP\ident-ps.log" -Raw | Write-Host }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          Write-Host "entries after direct payload: $($e.Count) $(($e | ForEach-Object { $_.DisplayName }) -join ',')"
+          # leave no state behind for the later steps
+          if (Test-Path "$d\Uninstall IDENT.exe") { $u = Start-Process -FilePath "$d\Uninstall IDENT.exe" -ArgumentList "/S" -PassThru; $u.WaitForExit(120000) | Out-Null }
+          Start-Sleep 3
+          $e2 = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          Write-Host "entries after cleanup: $($e2.Count)"
       - name: Run the setup three times
         shell: pwsh
         run: |
