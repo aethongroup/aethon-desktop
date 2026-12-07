@@ -3,11 +3,15 @@ name: EON Android build and gate
 # Capacitor shell around the bundled web app in assets/public, so it opens
 # offline and never loads a website.
 #
-# Signing: EON's own published identity. Every EON Android release so far
-# (1.12.1 up) carries the DATUM release certificate, so an update can only
-# install over the copy on his phone with that same key. The key lives in the
-# repository secrets LUCID_KEYSTORE_BASE64 / LUCID_KEYSTORE_PASSWORD /
-# LUCID_KEY_ALIAS, which are the DATUM release key's. Nothing else signs it.
+# Signing: the key EON's shipped APKs actually carry. EON-Android-1.12.5.apk
+# (sha256 d835263c..., gated on branch gate-eon-android-1125) carries
+# FA:3E:A5:0E:...:4E:76, CN=Sentrix - the same certificate as every published
+# PRISM APK and the CORTEX on his phone. In this repository that keystore is
+# FORGE_KEYSTORE_B64 (alias `sentrix`, read with keytool in run 47732419235);
+# LUCID_KEYSTORE_* is a different key (CN=DATUM, OU=LUCID, e3ff8677...), so
+# signing EON with it would build an app that cannot install over the copy on
+# his phone. Nothing else signs it, and the check below still fails the build
+# on any other signature.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
@@ -77,10 +81,12 @@ jobs:
         id: build
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.LUCID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+          # No FORGE_KEY_PASSWORD secret exists: this keystore's key password is
+          # its store password.
+          KEY_PASSWORD: ${{ secrets.FORGE_KEYSTORE_PASSWORD }}
         run: |
           set -e
           cd eon-android-src/android
@@ -127,7 +133,7 @@ jobs:
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
           grep -q "VER='0.72'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.72"; exit 1; }
-          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=4' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
+          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=5' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
           # A release APK renames its resource files, so the drawables are
           # checked by name in the compiled resource table, not by path.
           "$AAPT" dump resources "$APK" > /tmp/resources.txt

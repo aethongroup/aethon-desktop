@@ -51,12 +51,31 @@
       var W0 = Math.round(H0 * 303 / 337);
       var DUR = calm ? 1.05 : 1.95;
 
+      /* The fade and the hiding are a CSS animation, not a value this loop
+         writes. The page's main thread can be blocked for seconds while the
+         shell loads (PRISM's API 30 gate measured 5072 ms from the first
+         painted frame to removal with one frame drawn), and a timeline that
+         cannot run is a screen that stays up. A compositor animation runs
+         regardless, and it ends in visibility:hidden, so the screen is gone at
+         DUR whether or not JavaScript ever runs. The mark's own motion stays in
+         the frame loop below, where a missed frame only costs motion. */
+      var fadeName = 'eonopen-out-' + Math.round(DUR * 1000);
+      if (!document.getElementById(fadeName)) {
+        var st = document.createElement('style');
+        st.id = fadeName;
+        st.textContent =
+          '@keyframes ' + fadeName + '{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}' +
+          '@keyframes eonopen-tap{0%{opacity:1}100%{opacity:0;visibility:hidden}}';
+        (document.head || document.documentElement).appendChild(st);
+      }
+
       root = document.createElement('div');
       root.id = 'eonopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity';
+        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity' +
+        ';animation:' + fadeName + ' ' + DUR + 's linear forwards';
 
       var NS = 'http://www.w3.org/2000/svg';
       var svg = document.createElementNS(NS, 'svg');
@@ -130,10 +149,10 @@
         cancelAnimationFrame(raf);
         clearTimeout(hard);
         try {
-          /* the frame loop has already eased the opacity to 0 by DUR; this short fade is only for
-             a tap, so the screen is gone at ~1.95 s and never lingers as a second screen */
-          root.style.transition = 'opacity .16s ease';
-          root.style.opacity = '0';
+          /* the CSS animation has already hidden it by DUR; this is the tap
+             path, so the screen is gone at once and never lingers as a second
+             screen */
+          root.style.animation = 'eonopen-tap .16s linear forwards';
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
@@ -148,7 +167,6 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, DUR - 0.40, DUR);
         var grow = eio(sg(t, 0.30, 1.15));
         var S = 1 + 0.34 * grow;
 
@@ -182,7 +200,6 @@
           mk.style.transform = 'none';
         }
 
-        root.style.opacity = fade;
         if (t >= DUR) { finish(); return; }
         raf = requestAnimationFrame(frame);
       };
