@@ -25,8 +25,16 @@ import re
 import subprocess
 import sys
 
-LIGHT = (244, 239, 232)
-NIGHT = (18, 22, 27)
+# The launch fill is the app's own, not Mahdy's: a gate that only knows one
+# app's colour classifies every frame of another app as "page" and then fails
+# for "no launch mark" - which is what happened to LUCID on both API levels
+# (runs 47732938448 and 47732940574, whose frames were all #06060d, LUCID's
+# own splash_bg). Pass the fills with FRAME_FILL, comma separated.
+FILLS = tuple(
+    tuple(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+    for h in os.environ.get('FRAME_FILL', '#f4efe8,#12161b').split(',')
+)
+LIGHT, NIGHT = (FILLS + ((244, 239, 232), (18, 22, 27)))[:2]
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
 SHORT_DP = float(os.environ.get('FRAME_SHORT_DP', '360'))
 FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
@@ -83,7 +91,7 @@ def ink_box(path, fill):
 def classify(path):
     colours = int(prop(path, '%k') or 0)
     dom = dominant(path)
-    fill = dom if dom in (LIGHT, NIGHT) else None
+    fill = dom if dom in FILLS else None
     box = None
     if fill is not None:
         box = ink_box(path, fill)
@@ -124,7 +132,7 @@ bad = []
 
 # 1. The window before anything is drawn must be the fill and nothing else.
 for k, path, kind, colours, dom, box in rows:
-    if kind == 'fill' and dom not in (LIGHT, NIGHT):
+    if kind == 'fill' and dom not in FILLS:
         bad.append('DISTINCT COLOURED FRAME: %s is #%02x%02x%02x, not the fill'
                    % (os.path.basename(path), dom[0], dom[1], dom[2]))
 

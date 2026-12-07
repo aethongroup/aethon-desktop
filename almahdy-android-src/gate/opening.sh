@@ -33,22 +33,37 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO; do
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || echo "NOTE: could not pre-grant $p"
 done
 
-adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
+# Record video from before the launch and cut every frame out of it. A
+# screencap loop started next to `am start` missed the launch entirely (the
+# first captured frame was 12.6 s after the app's first frame, run
+# 47732938448), and a capture slower than the thing captured can never show it.
 adb logcat -c >/dev/null 2>&1 || true
-rm -rf /tmp/frames /tmp/frames-pull
-adb shell "am start -n $ACT >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
-  > /tmp/pre12-frames.txt 2>&1 || true
-tail -4 /tmp/pre12-frames.txt || true
-adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
-if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames /tmp/frames
-elif [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull /tmp/frames; fi
+rm -rf /tmp/frames /tmp/launch.mp4
+adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
+adb shell screenrecord --time-limit 14 --bit-rate 12000000 /sdcard/launch.mp4 >/dev/null 2>&1 &
+REC=$!
+sleep 2
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+wait $REC 2>/dev/null || true
+adb pull /sdcard/launch.mp4 /tmp/launch.mp4 >/dev/null 2>&1 || true
 mkdir -p /tmp/frames
-ls /tmp/frames | head -5
+if [ -s /tmp/launch.mp4 ] && command -v ffmpeg >/dev/null; then
+  FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 /tmp/launch.mp4 2>/dev/null | head -1)
+  echo "recording: $(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/launch.mp4 2>/dev/null) at ${FPS:-?} fps"
+  ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
+else
+  echo "NOTE: no recording; falling back to the on-device screencap loop"
+  adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
+  adb shell "am start -n $ACT >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" >/tmp/pre12-frames.txt 2>&1 || true
+  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+  if [ -d /tmp/frames-pull/frames ]; then mv /tmp/frames-pull/frames/* /tmp/frames/ 2>/dev/null || true; fi
+fi
+echo "frames: $(ls /tmp/frames | wc -l)" 
 adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|launch surface|lifecycle" /tmp/opening-log.txt | tail -12 || true
 
 D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
-FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit 1
+FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit 1
 ls -l "$EV"/*.png | head
