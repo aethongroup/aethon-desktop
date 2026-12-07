@@ -41,12 +41,7 @@
         "www"
       ],
       "web_dir": "www",
-      "extra": [
-        {
-          "from": "www/native.js",
-          "to": "www/native.js"
-        }
-      ],
+      "extra": [],
       "mirror": {
         "dir": "www",
         "allow": [
@@ -94,7 +89,6 @@
           "https://datumhq.pages.dev/datum-account.js",
           "data-datum-account"
         ],
-        
         "main.js": [
           "UPDATE_BASE",
           "ipcMain.handle('update:check'",
