@@ -50,10 +50,10 @@ check('no paint entry can hide the overlay', () => {
   assert(!/lucid:firstpaint/.test(CODE),
     'lucid-open.js still listens for lucid:firstpaint, a name any paint signal can satisfy');
   const calls = (CODE.match(/appPainted\(\)/g) || []).length;
-  assert(calls === 2, `appPainted() appears ${calls} times (expected the definition and one call)`);
-  const watch = CODE.slice(CODE.indexOf('function watchShell'), CODE.indexOf('current = { fade: fadeNow }'));
-  assert(/appPainted\(\)/.test(watch), 'appPainted() is not called from the shell watch');
-  return 'the shell watch is the only path';
+  assert(calls === 1, `appPainted() is called from ${calls} place(s) besides its definition`);
+  assert(/setTimeout\(appPainted, HOLD_MS\)/.test(CODE),
+    'the announcement does not schedule the hide itself - it is back to waiting on a frame that may never come');
+  return 'the announcement schedules it, on a timer';
 });
 
 check('the hide waits for the app to say it is built', () => {
@@ -77,11 +77,18 @@ check('the hide is driven by the app\'s own announcement, not a second test', ()
   assert(/data-lucid-ready'\) === '1'/.test(CODE), 'the overlay does not read the announcement attribute either');
   assert(!/chromeShown|boxVisible/.test(CODE),
     'a second, independent "is the app up" test is back in the overlay - that is the test that never passed');
-  const frames = CODE.match(/HOLD_FRAMES = (\d+)/);
+  /* 1.9.32 on the emulator: evt=1760 (on time), frames=3 (the watch had already stopped), ticks=71
+     (the timer ran the whole time). The hide waited on a frame that was never delivered. So the
+     settle is a timer and nothing about the hide may depend on a frame count. */
   const ms = CODE.match(/HOLD_MS = (\d+)/);
-  assert(frames && Number(frames[1]) >= 2, 'the settle after the announcement is shorter than 2 frames');
-  assert(ms && Number(ms[1]) >= 100, 'the settle spans less than 100ms of frame time');
-  return `${frames[1]} frames / ${ms[1]}ms after the app's announcement`;
+  assert(ms && Number(ms[1]) >= 100, 'the settle after the announcement spans less than 100ms');
+  assert(/setTimeout\(appPainted, HOLD_MS\)/.test(CODE), 'the hide is not scheduled by the announcement');
+  assert(!/HOLD_FRAMES/.test(CODE), 'a frame-count gate is back in the hide path - rAF is not serviced while the WebView is not drawing');
+  const poll = CODE.slice(CODE.indexOf('diagTimer = setInterval'), CODE.indexOf('countFrames'));
+  assert(/data-lucid-ready'?\)? === '1'/.test(poll) || /getAttribute\('data-lucid-ready'\) === '1'/.test(poll),
+    'the interval does not read the attribute - a missed event would then have no second path');
+  assert(/announced\(\)/.test(poll), 'the interval does not act on the attribute it reads');
+  return `timer settle ${ms[1]}ms, attribute polled by the interval that runs without frames`;
 });
 
 check('the mark stays until the app paints, and the backstop is the only timer', () => {
@@ -117,7 +124,7 @@ check('the hide line says which trigger fired, and what the overlay saw', () => 
   for (const key of ['via=', 'evt=', 'init=', 'attr=', 'frames=', 'first=', 'ticks=']) {
     assert(CODE.includes(key), `the hide line does not carry ${key}`);
   }
-  assert(/setInterval\(function \(\) \{ diag\.ticks\+\+; \}, 100\)/.test(CODE),
+  assert(/diagTimer = setInterval/.test(CODE) && /diag\.ticks\+\+/.test(CODE),
     'there is no timer witness next to the frame count - a starved frame loop would look like a broken attribute');
   return 'via/evt/init/attr/frames/first/ticks';
 });

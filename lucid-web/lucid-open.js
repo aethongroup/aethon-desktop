@@ -237,17 +237,21 @@
          one the hide listened to. So there is one signal now, and the settle below is frames, not
          boxes: the announcement arrives after the app's own two-frame wait, and two more presented
          frames are all this adds. */
-      var HOLD_FRAMES = 2;    /* presented frames after the announcement */
-      var HOLD_MS = 120;      /* and the frame time they have to span */
+      /* The settle after the announcement is a timer, not a frame count. The device run of 1.9.32
+         said why, in its own words: via=backstop;evt=1760;init=null;attr=1;frames=3;first=1171;ticks=71.
+         lucid:ready arrived on time at 1760, the frame watch had stopped after three frames at about
+         1200, and the only path from the announcement to the hide ran through that watch. rAF is
+         serviced only while the WebView is producing frames, and during the launch hand-off it is
+         not; timers keep running in exactly that window (71 ticks over 8s). So the announcement
+         schedules the hide itself, and the attribute is polled by the interval that demonstrably
+         runs, so neither one depends on a frame arriving. */
+      var HOLD_MS = 120;      /* the settle, on a timer */
 
-      var announcedAt = 0, held = 0;
+      var announcedAt = 0;
       /* One line at hide time says which of the three things actually happened on the device: the
-         announcement event arriving, the attribute being read, or the backstop timer. 1.9.29 and
-         1.9.31 both hid at start + 8000 on the gate's emulator, which is the backstop, and nothing in
-         either run said why - so this records it from inside the overlay instead of inferring it.
-         ticks is a setInterval witness next to the rAF frames: if frames is 0 and ticks is not, the
-         frame loop was starved and the attribute poll never ran; if both are 0, the watch never
-         started at all. */
+         announcement, the attribute poll, or the backstop. It also carries the frame count and the
+         timer count, because a starved frame loop is invisible any other way - it is what the 1.9.32
+         run caught. */
       var diag = { evt: -1, init: 'null', frames: 0, first: -1, ticks: 0, attr: 'null' };
       try { diag.init = String(document.documentElement.getAttribute('data-lucid-ready')); } catch (e) {}
       function announced(now) {
@@ -255,6 +259,7 @@
         announcedAt = now || performance.now();
         diag.evt = Math.round(announcedAt);
         try { console.log('overlay appup seen nav=' + Math.round(announcedAt)); } catch (e) {}
+        setTimeout(appPainted, HOLD_MS);
       }
       try { window.addEventListener('lucid:ready', function () { announced(); }); } catch (e) {}
 
@@ -265,32 +270,28 @@
         fadeNow('appup');
       }
 
-      /* The watch exists only to count presented frames after the announcement, because a layout is
-         not a picture: the app can say it is built while the compositor is still rasterising. It
-         also reads the attribute directly, in case the event fired before this script ran. */
       var diagTimer = 0;
-      try { diagTimer = setInterval(function () { diag.ticks++; }, 100); } catch (e) {}
+      try {
+        diagTimer = setInterval(function () {
+          diag.ticks++;
+          if (!announcedAt) {
+            try {
+              if (document.documentElement.getAttribute('data-lucid-ready') === '1') announced();
+            } catch (e) {}
+          }
+        }, 100);
+      } catch (e) {}
 
-      function watchShell(now) {
+      /* Frames are counted and decide nothing. They are in the hide line because a starved frame loop
+         looks exactly like a missing announcement from outside, and that is what cost three builds. */
+      (function countFrames() {
         if (signalled) return;
-        diag.frames++;
-        if (diag.first < 0) diag.first = Math.round(now);
-        if (!announcedAt) {
-          try {
-            if (document.documentElement.getAttribute('data-lucid-ready') === '1') announced(now);
-          } catch (e) {}
-        }
-        if (announcedAt) {
-          held++;
-          if (held >= HOLD_FRAMES && (now - announcedAt) >= HOLD_MS) { appPainted(); return; }
-        }
-        requestAnimationFrame(watchShell);
-      }
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(watchShell); });
-      } else {
-        requestAnimationFrame(watchShell);
-      }
+        requestAnimationFrame(function (now) {
+          diag.frames++;
+          if (diag.first < 0) diag.first = Math.round(now);
+          countFrames();
+        });
+      })();
 
       current = { fade: fadeNow };
 
