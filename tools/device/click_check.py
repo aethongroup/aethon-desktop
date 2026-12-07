@@ -103,13 +103,17 @@ def dev_ms():
         return int(time.time() * 1000)
 
 
-def displayed_epoch_ms():
-    """Android's own 'Displayed <pkg>/<activity>' line, read with -v epoch so it carries the instant."""
-    out = sh("adb logcat -d -v epoch | grep -F 'Displayed " + PKG + "/' | tail -1").strip()
-    try:
-        return int(float(out.split()[0]) * 1000)
-    except Exception:
-        return 0
+def displayed_epoch_ms(tries=20):
+    """Android's own 'Displayed <pkg>/<activity>' line, read with -v epoch so it carries the instant.
+    It is polled: the measured launch's line is written after the tap, and reading too early picked up the
+    warm-up launch's line instead - which read as 9734 ms for a tap issued inside the second."""
+    for _ in range(tries):
+        out = sh("adb logcat -d -v epoch | grep -F 'Displayed " + PKG + "/' | tail -1").strip()
+        try:
+            return int(float(out.split()[0]) * 1000)
+        except Exception:
+            time.sleep(0.3)
+    return 0
 
 
 def main():
@@ -142,9 +146,11 @@ def main():
     except Exception:
         pass
 
-    # The launch that is actually measured.
+    # The launch that is actually measured. logcat is cleared HERE, not once at the start: the warm-up
+    # launch's own Displayed line would otherwise be the one the timing is measured against.
     sh('adb shell am force-stop ' + PKG)
     time.sleep(1.5)
+    sh('adb logcat -c || true')
     sh('adb shell am start -n ' + ACT)
     time.sleep(TAP_AT_MS / 1000.0)
     t_tap = dev_ms()
