@@ -35,6 +35,30 @@ html{background:var(--bg,#07040a)}
   #topbar{gap:4px}
 }
 
+/* The phone arrangement. The editor was being squeezed into 390px: the preview sat in a band of black
+   because the stage flexed taller than the picture, the transport strip ran 618px inside a 319px box so
+   half the controls needed a sideways scroll to reach, and the mode bar wrapped BROADCAST onto two lines
+   at 320. None of that is a new look - the stage now takes exactly the height of the picture, the
+   transport wraps into the rows it needs instead of hiding behind a scroll, and the mode labels stay on
+   one line down to 320. */
+@media (max-width:560px){
+  #app>#stage{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
+  #preview{max-height:none;max-width:100%}
+  #tlHeadBtns{flex-wrap:wrap;overflow-x:visible;height:auto;justify-content:center;row-gap:4px}
+  #tlHeadBtns>*{flex:0 0 auto}
+  #timeline{flex:1 1 auto;min-height:0}
+  #tlScroll{min-height:96px}
+  #app{overflow-y:auto;height:auto;min-height:100dvh}
+  #app>*{flex-shrink:0}
+  #app>#timeline{flex:0 0 auto;height:auto;min-height:0}
+  #modeBar button{letter-spacing:.06em;font-size:9px}
+  #modeBar button .ml{white-space:nowrap;overflow-wrap:normal;text-overflow:ellipsis;max-width:100%}
+}
+@media (max-width:360px){
+  #modeBar button{letter-spacing:0;font-size:8.5px}
+  #modeBar button .mi{font-size:16px}
+}
+
 /* Toast: it carries the only word the app says about what just happened, so it sits clear of the tool area
    instead of on top of it, and its text is white on its own dark fill rather than inheriting a dim colour.
    Uppercase and letter-spacing are dropped here because they do nothing for Arabic and hurt its joins. */
