@@ -28,7 +28,7 @@ if [ -z "${layer:-}" ]; then
 fi
 echo "layer: $layer" | tee ev/visual-layer.txt
 
-for off in 800 1300 2000; do
+for off in 600 1400 1900 2400; do
   adb shell dumpsys SurfaceFlinger --latency-clear >/dev/null 2>&1 || true
   adb shell am force-stop "$pkg" || true
   sleep 2
@@ -43,7 +43,14 @@ for off in 800 1300 2000; do
   # the same clock as `date +%s%3N`, so no layer picking and no clock conversion is needed. Two earlier
   # attempts timed SurfaceFlinger layers that never present (the input sink, then an ActivityRecord) and
   # both came back none; this cannot come back none on a launch that happened.
-  first=$(adb logcat -d -v epoch 2>/dev/null | grep -F "Displayed $pkg" | head -1 | awk '{print $1}' || true)
+  # The Displayed line is written a moment after the frame, so it is read with a short retry: at the
+  # 600 ms offset it had not been flushed yet and that capture came back unanchored.
+  first=""
+  for _try in 1 2 3 4 5; do
+    first=$(adb logcat -d -v epoch 2>/dev/null | grep -F "Displayed $pkg" | head -1 | awk '{print $1}' || true)
+    [ -n "${first:-}" ] && break
+    sleep 1
+  done
   first_ms=$(awk -v f="${first:-}" 'BEGIN{ if (f=="") {print "none"} else {printf "%.0f", f*1000} }')
   echo "$off $t_before $t_after $first_ms" >> ev/visual-times.txt
   echo "offset ${off}ms  capture window $t_before..$t_after  first frame ${first_ms}"

@@ -42,6 +42,11 @@ for off, tb, ta, first in rows:
     elif at >= 1150 and present:
         seen_after_deadline.append((off, at))
 
+anchored_after = [r for r in rows if r[3] is not None and (r[1] - r[3]) >= 1150]
+if not anchored_after:
+    print('VERDICT FAIL [visual]: not measured - no capture landed at or after 1.15 s from the platform'
+          ' first-frame timestamp, so the deadline was never actually tested')
+    raise SystemExit(1)
 if len(unanchored) == len(rows):
     print('VERDICT FAIL [visual]: not measured - no first-frame timestamp from the platform, so the'
           ' capture offsets cannot be anchored')
