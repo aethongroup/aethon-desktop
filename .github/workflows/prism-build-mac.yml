@@ -91,13 +91,25 @@ jobs:
           # (reading 'channel')") when package.json names no repository, which is how this payload
           # ships. 25.1.8 is the version the 1.0.53 dmg and the LUCID mac job were built with.
           npm pkg set repository.type=git repository.url=https://github.com/$GITHUB_REPOSITORY.git
-          for a in 1 2 3; do
-            for v in /Volumes/PRISM*; do hdiutil detach -force "$v" 2>/dev/null || true; done
-            rm -rf dist
-            CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --x64 --arm64 --publish never && break
-            echo "electron-builder attempt $a failed, retrying"; sleep 10
+          # One architecture per output directory, built sequentially. A single --x64 --arm64
+          # invocation makes electron-builder 25.1.8 write both arches into one dist/, and the two
+          # steps then rename and hdiutil each other's artifacts (ENOENT rename, hdiutil failure).
+          # That interleave is why mac stopped at 1.0.61 while Windows and Android moved on.
+          for arch in x64 arm64; do
+            ok=0
+            for a in 1 2 3; do
+              for v in /Volumes/PRISM*; do hdiutil detach -force "$v" 2>/dev/null || true; done
+              rm -rf "dist-$arch"
+              if CSC_IDENTITY_AUTO_DISCOVERY=false npx --yes electron-builder@25.1.8 --mac dmg --"$arch" --config.directories.output="dist-$arch" --publish never; then ok=1; break; fi
+              echo "electron-builder $arch attempt $a failed, retrying"; sleep 10
+            done
+            test "$ok" = 1 || { echo "FAIL: electron-builder could not build $arch"; exit 1; }
+            ls -l "dist-$arch"
           done
-          test -f dist/PRISM-macOS-x64.dmg && test -f dist/PRISM-macOS-arm64.dmg
+          test -f dist-x64/PRISM-macOS-x64.dmg && test -f dist-arm64/PRISM-macOS-arm64.dmg
+          # downstream steps read work/dist, so the two per-arch outputs are gathered there once
+          mkdir -p dist && cp dist-x64/*.dmg dist-arm64/*.dmg dist/
+          cp -R dist-x64/mac dist/mac
           ls -l dist
           ( cd dist && shasum -a 256 *.dmg ) | tee "$GITHUB_WORKSPACE/PRISM-macOS.sha256"
 
