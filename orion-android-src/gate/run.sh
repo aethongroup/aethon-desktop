@@ -73,9 +73,16 @@ PY
 done
 adb shell screencap -p /sdcard/orion-version.png || true
 adb pull /sdcard/orion-version.png ev/orion-4-version-line.png || true
-adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/v.xml > /tmp/v.xml 2>/dev/null || true
-VL=$(python3 - <<'PY'
+# The version line is drawn by the page after it has loaded and asked the
+# release list, so it is not there the instant the app opens. One dump four
+# seconds in read "not found" on a cold emulator (run 47807189204) and failed a
+# build whose layout was already proven. Read it until it answers, the same way
+# the viewport probe is read, and fail only if it never appears.
+VL=""
+for i in $(seq 1 15); do
+  adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/v.xml > /tmp/v.xml 2>/dev/null || true
+  VL=$(python3 - <<'PY'
 import re
 x = open('/tmp/v.xml', encoding='utf-8', errors='ignore').read()
 for tag in re.findall(r'<node[^>]*>', x):
@@ -87,6 +94,10 @@ for tag in re.findall(r'<node[^>]*>', x):
         break
 PY
 )
+  [ -n "$VL" ] && break
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  sleep 3
+done
 echo "version line node: ${VL:-not found}"
 [ -n "$VL" ] || { echo "FAIL: the version line is not on screen"; exit 1; }
 echo "PASS: a version line is on screen: ${VL#*|}"
