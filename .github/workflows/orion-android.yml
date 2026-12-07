@@ -186,6 +186,10 @@ jobs:
           # emulator, so a missing package fails in seconds instead of after a boot.
           python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
           python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+          # The contrast judge reads the pixels behind each label, which needs an image
+          # library. Installed here for the same reason: fail in seconds, not after a boot.
+          python3 -c "import PIL" 2>/dev/null || pip install pillow --quiet
+          python3 -c "import PIL; print('pillow', PIL.__version__)"
 
       - name: The published pair the in-app update is proven on
         env:
