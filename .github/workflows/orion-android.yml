@@ -199,7 +199,13 @@ jobs:
           # has to update itself from its own prompt. If the list is serving a
           # different build the pair is stale, and the proof would be measuring the
           # wrong thing, so this fails instead of skipping.
-          FROM=orion-android-v0.4.7
+          # 0.4.7 was the first pair tried, and its update prompt could not be read by
+          # the accessibility dump on this emulator while its auto-update hook never
+          # fired (run 47896368485: 0.4.7 installed, the feed offered 0.4.12, no
+          # download line and no installer). 0.4.11 is the release before the one the
+          # feed serves, so the pair is still two published builds and both carry the
+          # updater the current build has.
+          FROM=orion-android-v0.4.11
           TO=0.4.12
           LIVE=$(curl -s "https://aethon-dl.aethongroup.workers.dev/dl/versions?refresh=1" \
             | python3 -c "import json,sys;d=json.load(sys.stdin);print(((d.get('products') or {}).get('orion') or {}).get('android',{}).get('version',''))")

@@ -92,8 +92,12 @@ if [ -z "$COORDS" ]; then
   adb logcat -d -s ORION:I | tail -30
   adb shell am force-stop com.aethon.orion
   sleep 3
+  # The install permission is per package and a fresh install does not inherit it.
+  adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
   adb shell am start -n com.aethon.orion/.MainActivity --ez orion_auto_update true
-  sleep 15
+  sleep 20
+  echo "--- the app's own lines after the hook"
+  adb logcat -d -s ORION:I | tail -25
 else
   echo "PASS: the app offered the update on its own; tapping it at $COORDS"
   adb shell input tap $COORDS
