@@ -16,7 +16,7 @@ layout_line() {
 lf() {  # lf "<layout line>" w -> that field's value, empty when the line has none
   # The field has to start at a boundary: a bare "w=" also matches inside "sw=390",
   # and on run 47894424949 that returned "390 390" and broke the arithmetic.
-  printf '%s' "$1" | grep -oE "(^|[[:space:]])$2=[0-9a-z]*" | head -1 | cut -d= -f2 || true
+  printf '%s' "$1" | tr ' ' '\n' | grep -E "^$2=[0-9a-z]*$" | head -1 | cut -d= -f2 || true
 }
 wait_layout() {  # the first layout line after a (re)start, or nothing
   local L=""
