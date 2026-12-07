@@ -61,7 +61,6 @@ on:
         required: false
         default: '0'
         type: string
-        type: string
 
 permissions:
   contents: read
