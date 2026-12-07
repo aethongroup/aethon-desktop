@@ -126,10 +126,6 @@ public class MainActivity extends Activity {
   boolean granted(String perm) { return checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED; }
 
   boolean hasKey(String k) {
-    if ("notifaccess".equals(k)) {
-      String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-      return flat != null && flat.contains(getPackageName());
-    }
     if ("notifications".equals(k)) return Build.VERSION.SDK_INT >= 33 ? granted(Manifest.permission.POST_NOTIFICATIONS) : ((android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled();
     if ("camera".equals(k)) return granted(Manifest.permission.CAMERA);
     if ("microphone".equals(k)) return granted(Manifest.permission.RECORD_AUDIO);
@@ -175,7 +171,6 @@ public class MainActivity extends Activity {
       return;
     }
     // special-access rows: only the OS screens can grant these
-    else if ("notifaccess".equals(k)) openScreen("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false);
     else if ("notifications".equals(k)) {
       try {
         Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
@@ -195,7 +190,6 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void openSettings(final String k) {
       runOnUiThread(new Runnable() { public void run() {
         try {
-          if ("notifaccess".equals(k)) openScreen("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", false);
                       else if ("notifications".equals(k)) {
             try {
               Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
