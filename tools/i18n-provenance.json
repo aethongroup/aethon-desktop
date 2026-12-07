@@ -61,5 +61,14 @@
     "gate": "tools/i18n-pack-gate.mjs",
     "keys": 60,
     "at": "2026-12-07"
+  },
+  "ar": {
+    "source": "hand-written",
+    "reviewed": true,
+    "register": "Egyptian Arabic (same as ar-EG)",
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 296,
+    "at": "2026-12-08",
+    "note": "66 keys this file was missing were taken from ar-EG, which is the same register and hand-written; nothing was machine translated."
   }
 }
