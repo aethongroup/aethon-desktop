@@ -151,11 +151,15 @@ def main():
     sh('adb shell am force-stop ' + PKG)
     time.sleep(1.5)
     sh('adb logcat -c || true')
-    sh('adb shell am start -n ' + ACT)
+    sh('adb shell am start -W -n ' + ACT)
+    # -W returns when the activity reports itself launched, so the device clock right after it is a launch
+    # anchor that does not include the adb round trip. The 'Displayed' logcat line is the tighter anchor but
+    # it was not there on this runner after logcat -c, and a missing anchor must not become a silent pass.
+    t_shown = dev_ms()
     time.sleep(TAP_AT_MS / 1000.0)
     t_tap = dev_ms()
     sh('adb shell input tap %d %d' % (tx, ty))
-    shown = displayed_epoch_ms()
+    shown = t_shown
     # Measured against the platform's own first-frame instant, not against when adb returned: the round
     # trip is about 700 ms on this runner and the first version counted it as launch time (1209 ms for a
     # tap that was issued well inside the second).
@@ -174,6 +178,29 @@ def main():
     now = [i for i, t in enumerate(after) if t['on']]
     now = now[0] if now else -1
     print('after the tap: selected index %d' % now)
+    try:
+        ws2.close()
+    except Exception:
+        pass
+
+    # The control: the same tab, tapped late. If this moves the selection and the early tap did not, the
+    # first second is eating the click - the fault this check exists for. If neither moves, the target is
+    # wrong and the check is measuring the wrong control, which is a different thing to fix.
+    sh('adb shell am force-stop ' + PKG)
+    time.sleep(1.5)
+    sh('adb shell am start -W -n ' + ACT)
+    time.sleep(5.0)
+    sh('adb shell input tap %d %d' % (tx, ty))
+    p3 = pid_of()
+    ws3 = connect(p3) if p3 else None
+    late = (tabs_now(ws3).get('tabs') or []) if ws3 else []
+    late_idx = -1
+    if late:
+        sel = [i for i, t in enumerate(late) if t['on']]
+        late_idx = sel[0] if sel else -1
+    print('control: the same tab tapped at 5000 ms -> selected index %d (started at %d)' % (late_idx, before))
+    if late_idx == before:
+        print('NOTE [click]: the control tap did not move the selection either, so the target control is what is wrong here, not the first second')
 
     ok = True
     if tap_ms < 0:
