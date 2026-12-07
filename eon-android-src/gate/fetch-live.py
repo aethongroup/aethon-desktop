@@ -103,6 +103,13 @@ def main():
         raise SystemExit('FAIL: the live page carries build stamp %r, which is not a stamp'
                          % stamp.group(1))
     print('live build stamp: %s' % stamp.group(1))
+    # The stamp the build was told to ship, when one was named. The site deploys
+    # several times an evening, so a build that silently ships a newer payload than
+    # the one that was reviewed is a build nobody asked for: name both and stop.
+    expect = os.environ.get('EON_EXPECT_STAMP', '').strip()
+    if expect and stamp.group(1) != expect:
+        raise SystemExit('FAIL: the site is serving build %s, this build was asked to ship %s; '
+                         'nothing was written' % (stamp.group(1), expect))
 
     pending = [n for n in names_in(page.decode('utf-8', 'replace')) if n not in got]
     seen = set(pending) | set(got)

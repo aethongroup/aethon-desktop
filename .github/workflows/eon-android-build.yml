@@ -37,6 +37,11 @@ on:
         required: true
         default: 'false'
         type: string
+      expect_stamp:
+        description: Optional. The live build stamp this build must ship (for example 0.83-e940ab1a). Empty takes whatever the site is serving.
+        required: false
+        default: ''
+        type: string
 
 jobs:
   android:
@@ -97,6 +102,8 @@ jobs:
 
       - name: Take the live EON web, and record which payload this build ships
         shell: bash
+        env:
+          EON_EXPECT_STAMP: ${{ inputs.expect_stamp }}
         run: |
           set -e
           # The tree in eon-android-src/www is a copy and it drifted: the published
