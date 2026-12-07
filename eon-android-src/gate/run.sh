@@ -76,11 +76,25 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   # reason (run 47737590886).
   ffmpeg -loglevel info -i "$EV/eon-start-$tag.mp4" -vf showinfo -f null - 2>&1 \
     | grep -o 'pts_time:[0-9.]*' | cut -d: -f2 \
-    | awk '{printf "%d %d\n", NR, $1 * 1000}' > "$dir/ts.txt" || true
-  echo "$tag: $(wc -l < "$dir/ts.txt" 2>/dev/null || echo 0) frame timestamps written"
-  local n
+    | awk '{printf "%d %d\n", NR, $1 * 1000}' > "$dir/ts.txt.raw" || true
+  # A recording whose frames all carry the same presentation time has no timeline. This
+  # container reported 90000/1 fps and 51 frames all at +0.00s (run 47740664088), and a
+  # zero column is worse than no column: it looks like evidence and every ceiling check
+  # reads zero. Detect it, keep the strip for what it can prove (order), and say so.
+  local span
+  span=$(awk 'NR==1{min=$2;max=$2} {if($2<min)min=$2; if($2>max)max=$2} END{if(NR<2)print 0; else print max-min}' "$dir/ts.txt.raw" 2>/dev/null || echo 0)
+  if [ "${span:-0}" -lt 1 ]; then
+    rm -f "$dir/ts.txt" "$dir/ts.txt.raw"
+    echo "$tag: NOT MEASURED: the recording carries no usable presentation times (all frames at the same pts, span ${span:-0} ms) - the strip proves the order of what happened, not how long anything took"
+  else
+    mv "$dir/ts.txt.raw" "$dir/ts.txt"
+    echo "$tag: $(wc -l < "$dir/ts.txt") frame timestamps written, spanning ${span} ms"
+  fi
+  local n fps
   n=$(ls "$dir"/p*.png 2>/dev/null | wc -l)
-  echo "$tag: recorded $n frames at $(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$EV/eon-start-$tag.mp4" 2>/dev/null || echo '?') fps"
+  fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$EV/eon-start-$tag.mp4" 2>/dev/null || true)
+  case "$fps" in 90000/1|0/0|'') fps='none - the container carries no frame rate';; esac
+  echo "$tag: recorded $n frames at $fps"
   python3 eon-android-src/gate/start.py "$dir" "$tag" "$EV" || fail "the start sequence could not be read"
 }
 

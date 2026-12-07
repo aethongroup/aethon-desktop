@@ -195,8 +195,14 @@ for k, path, box, when in marks:
                    % (os.path.basename(path), cx, cy, w, h))
 
 # 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
+# Only the launch surface's own frames count. The app's opening mark is a different
+# surface and it animates (it scales as it plays), so folding it in here measured the
+# animation and called it a hand-over jump - LUCID 1.9.25 read 65.9, 61.3, 58.3 and
+# 64.4 dp across one launch and failed for it (run 47740220338).
+launch_marks = [m for m in marks if not pages or m[0] < pages[0]]
+inapp_marks = [m for m in marks if pages and m[0] > pages[0]]
 sizes = []
-for k, path, box, when in marks:
+for k, path, box, when in launch_marks:
     bw, bh = box[0], box[1]
     if not any(abs(bw - s[0]) <= 2 for s in sizes):
         sizes.append((bw, bh, os.path.basename(path)))
@@ -205,14 +211,37 @@ if len(sizes) > 1:
                + ', '.join('%s %dx%d px (%.1f dp)' % (n, w, h, w / DENSITY)
                            for w, h, n in sizes))
 
+# 3b. The two surfaces, measured in the same run on the same device. The rule was never
+# "every mark is 83 dp": it is that the platform splash and the app's own opening mark
+# are the same size, so the hand-over has no jump. Measuring only the drawable resources
+# says nothing about the hand-over - this compares the last launch frame with the first
+# frame the app's own mark is in.
+MARK_AGREEMENT_DP = float(os.environ.get('MARK_AGREEMENT_DP', '3'))
+if launch_marks and inapp_marks:
+    a = launch_marks[-1][2][0] / DENSITY
+    b = inapp_marks[0][2][0] / DENSITY
+    print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
+          '(the hand-over is %s)' % (a, b, abs(a - b), os.path.basename(inapp_marks[0][1])))
+    if abs(a - b) > MARK_AGREEMENT_DP:
+        bad.append('FAIL: the platform splash draws the mark at %.1f dp and the app draws it at %.1f dp '
+                   'on the same device: the hand-over jumps %.1f dp (allowed %.0f)'
+                   % (a, b, abs(a - b), MARK_AGREEMENT_DP))
+elif launch_marks:
+    print('NOT MEASURED: the strip has the platform splash (%d frames) but no frame of the app\'s own '
+          'opening mark, so the two surfaces were not compared on this device' % len(launch_marks))
+
 # 4. The launch surface is before the page, never after it. A frame of the
 # launcher before the app starts is content too, so only count page frames
 # that come after the first launch frame.
-if marks:
-    after = [k for k in pages if k > marks[0][0]]
-    if after and marks[-1][0] > after[0]:
+# The launch surface only. An app whose own opening screen draws the same mark over its
+# page is not the launch mark "coming back" - it is the second surface doing its job, and
+# the agreement check above is what compares it (LUCID 1.9.25 read as a fault for this,
+# run 47740220338).
+if launch_marks:
+    after = [k for k in pages if k > launch_marks[0][0]]
+    if after and launch_marks[-1][0] > after[0]:
         bad.append('FAIL: the launch mark came back after the page painted (%s after %s)'
-                   % (os.path.basename(marks[-1][1]),
+                   % (os.path.basename(launch_marks[-1][1]),
                       os.path.basename(frames[after[0] - 1])))
 
 for k, path, box, when in marks:
@@ -284,8 +313,12 @@ if marks:
 # must be gone within 2.5 s, and what is left must be the app. A splash that
 # hides on time over a black window passes "gone by 1.15 s" and fails the
 # person looking at it, so "the splash is gone" is never on its own a pass.
-if marks and ts:
-    first, last = ts.get(marks[0][0]), ts.get(marks[-1][0])
+# The splash's ceiling is measured on the launch surface's own frames. The app's own
+# overlay is measured by its clock (paint-probe.py), because a 1.2-1.5 s frame cadence
+# cannot see a 2.5 s ceiling: the ceiling spans two frames and the hand-over falls
+# between them.
+if launch_marks and ts:
+    first, last = ts.get(launch_marks[0][0]), ts.get(launch_marks[-1][0])
     if last is not None and first is not None and (last - first) > CEILING_MS:
         bad.append('FAIL: the mark is still up at +%dms, past the %.0f ms ceiling; a page that '
                    'never paints must not hold the mark' % (last, CEILING_MS))
