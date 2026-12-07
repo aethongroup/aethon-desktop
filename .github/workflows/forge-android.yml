@@ -140,7 +140,15 @@ jobs:
           grep -q "SYSTEM_ALERT_WINDOW" /tmp/perms.txt && { echo "FAIL: overlay still in the built APK"; exit 1; } || true
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt
-          grep -q "FA:3E:A5:0E:A7:48:47:AC" /tmp/certs.txt || { echo "FAIL: not signed by the key 1.0.8 shipped with, so it will not install over it"; cat /tmp/certs.txt; exit 1; }
+          # apksigner prints the digest lowercase and without colons; the key 1.0.8
+          # shipped with is FA:3E:A5:0E:A7:48:47:AC:9A:01:2D:FF:F9:0D:55:36:0C:59:C1:1C:54:53:57:26:C7:FE:74:FF:A3:94:4E:76.
+          # Comparing the two spellings directly failed a correctly signed build
+          # (run 47808317753), so the comparison is on the bare lowercase hex.
+          GOT=$(grep -o 'SHA-256 digest: [0-9a-fA-F]*' /tmp/certs.txt | head -1 | awk '{print tolower($3)}')
+          echo "certificate SHA-256: $GOT"
+          [ "$GOT" = "fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76" ] \
+            || { echo "FAIL: signed by $GOT, not by the key 1.0.8 shipped with (fa3ea50e...4e76), so it will not install over it"; cat /tmp/certs.txt; exit 1; }
+          echo "PASS: signed by the same key 1.0.8 shipped with"
           grep -i "SHA-256 digest" /tmp/certs.txt | head -2
           sha256sum "$APK" | tee "$APK.sha256"
 
