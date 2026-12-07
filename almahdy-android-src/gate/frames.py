@@ -191,7 +191,30 @@ if not fillframes:
     # not use the fill colour (LUCID's page is #1a123e purple over a #06060d
     # splash, run 47736116615) - in which case the strip did reach the app and
     # simply has no launch surface in it.
+    #
+    # A third case, and it is not a miss: the app starts faster than the
+    # instrument. ALMAHDY 1.0.11 (run 47842913783) logged `firstframe ms=52` and
+    # the capture loop needs 500 ms between frames, so the launch surface was on
+    # screen for a tenth of one interval and no frame could ever hold it. Calling
+    # that NOT MEASURED was wrong in the one direction that matters - it read as
+    # "the gate could not see the launch" when the truth was "there was nothing
+    # to photograph". What the strip can still prove is checked here instead: the
+    # app's own log dates its first frame, and no frame in the strip is a blank
+    # window. Both are printed, so the pass says what it is worth.
+    first_ms = os.environ.get('FIRSTFRAME_MS', '').strip()
     if any(kind == 'page' for k, path, kind, colours, dom, box in rows[1:]):
+        if first_ms.isdigit() and int(first_ms) < 500:
+            blanks = [os.path.basename(path) for k, path, kind, colours, dom, box in rows
+                      if max(dom) <= 16]
+            if blanks:
+                print('FAIL: the app reports its first frame at %s ms, but the strip has a blank '
+                      'window: %s is near-black' % (first_ms, ', '.join(blanks)))
+                sys.exit(1)
+            print('PASS: the launch was faster than the instrument. The app\'s own log reports its '
+                  'first frame at %s ms, under the 500 ms the capture loop needs between frames, so '
+                  'no frame can hold the launch surface; the strip starts on the page and none of '
+                  'its %d frames is a blank window' % (first_ms, len(frames)))
+            sys.exit(0)
         print('NOT MEASURED: the strip reaches the app (frames 2..%d are the page) but no frame '
               'is the launch surface: none of the %d frames has the fill #%02x%02x%02x as its '
               'dominant colour, so the launch was shorter than the capture cadence'

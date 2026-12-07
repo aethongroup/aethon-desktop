@@ -35,11 +35,13 @@ compile_javac() {
 # gradle wrappers: the task the release build runs first.
 compile_gradle() {
   local name=$1 project=$2 node=$3
+  shift 3
+  local tasks="$*"
   if [ "$node" = "node" ]; then
     ( cd "$(dirname "$project")" && npm ci --no-audit --no-fund >"$OUT/$name-npm.log" 2>&1 ) \
       || { echo "FAIL: $name could not install its node modules"; tail -5 "$OUT/$name-npm.log"; return 1; }
   fi
-  if ( cd "$project" && ./gradlew --no-daemon -q :app:compileReleaseJavaWithJavac >"$OUT/$name-gradle.log" 2>&1 ); then
+  if ( cd "$project" && ./gradlew --no-daemon -q $tasks >"$OUT/$name-gradle.log" 2>&1 ); then
     echo "PASS: $name compiles"
     return 0
   fi
@@ -57,12 +59,14 @@ run() {
   "$@" || rc=1
 }
 
-run almahdy compile_gradle almahdy almahdy-android-src no
-run cortex   compile_gradle cortex   cortex-android-src no
-run orion    compile_gradle orion    orion-android-src no
-run prism    compile_gradle prism    prism-android-src no
-run eon      compile_gradle eon      eon-android-src/android node
-run lucid    compile_gradle lucid    lucid-android-src/android node
+# CORTEX has two flavours (plain and full) and no plain ":app:compileReleaseJavaWithJavac",
+# so both flavour tasks are named: gradle refuses an ambiguous task name (run 47846541732).
+run almahdy compile_gradle almahdy almahdy-android-src no :app:compileReleaseJavaWithJavac
+run cortex   compile_gradle cortex   cortex-android-src no :app:compilePlainReleaseJavaWithJavac :app:compileFullReleaseJavaWithJavac
+run orion    compile_gradle orion    orion-android-src no :app:compileReleaseJavaWithJavac
+run prism    compile_gradle prism    prism-android-src no :app:compileReleaseJavaWithJavac
+run eon      compile_gradle eon      eon-android-src/android node :app:compileReleaseJavaWithJavac
+run lucid    compile_gradle lucid    lucid-android-src/android node :app:compileReleaseJavaWithJavac
 run forge    compile_javac  forge    forge-android-src/src/dev/aethongroup/forge/*.java
 run sentrix  compile_javac  sentrix  android/sentrix/src/app/sentrix/*.java
 
