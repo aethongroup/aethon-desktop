@@ -57,8 +57,23 @@ await page.evaluateOnNewDocument(() => {
     };
   };
   const tick = () => {
-    const covering = [layerState(document.getElementById('prismOpenBoot')), layerState(document.getElementById('prismOpen'))]
-      .find((st) => st && st.full && st.opaque) || null;
+    const coverEl = [document.getElementById('prismOpenBoot'), document.getElementById('prismOpen')]
+      .find((el) => { const st = layerState(el); return st && st.full && st.opaque; }) || null;
+    const covering = layerState(coverEl);
+    // Promoted descendants inside the cover are the SENTRIX failure: the compositor can paint the fill
+    // without the mark while the main thread is busy. Count them, and count the mark separately so
+    // "nothing is promoted" cannot be confused with "the mark is gone".
+    let promoted = 0, marks = 0;
+    if (coverEl) {
+      for (const el of coverEl.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        if ((cs.willChange && cs.willChange !== 'auto') || (cs.perspective && cs.perspective !== 'none') || (cs.transformStyle && cs.transformStyle !== 'flat')) promoted++;
+        const bi = cs.backgroundImage || '';
+        if (bi && bi !== 'none') marks++;
+      }
+      const own = getComputedStyle(coverEl).backgroundImage || '';
+      if (own && own !== 'none') marks++;
+    }
     const cover = !!covering;
     const top = document.getElementById('topbar');
     const app = !!(top && top.getBoundingClientRect().height > 0);
@@ -66,7 +81,7 @@ await page.evaluateOnNewDocument(() => {
     const rec = window.__order.changes;
     const key = (cover ? '1' : '0') + (app ? '1' : '0');
     if (!rec.length || rec[rec.length - 1].key !== key) {
-      rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids });
+      rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids, promoted, marks });
     } else {
       rec[rec.length - 1].kids = kids;
     }
@@ -93,7 +108,7 @@ await browser.close();
 const bad = [];
 const ch = order.changes || [];
 console.log(`recorded ${frames.length} screencast frames, ${ch.length} state changes in ${Date.now() - t0}ms`);
-for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app} opacity=${c.opacity ?? '-'} z=${c.z ?? '-'} appChildren=${c.kids}`);
+for (const c of ch) console.log(`  t=${c.t}ms cover=${c.cover} app=${c.app} opacity=${c.opacity ?? '-'} z=${c.z ?? '-'} appChildren=${c.kids} promotedInside=${c.promoted} marks=${c.marks}`);
 
 if (!ch.length) bad.push('the page never painted a frame');
 else {
@@ -107,6 +122,10 @@ else {
   if (!ch.some((c) => c.cover)) bad.push('no frame ever carried a full-viewport opening screen');
   // CORTEX's failure, and the one a screenshot cannot distinguish from a slow load: the layer stays in
   // the document at full opacity over a populated app, so nothing ever hands over.
+  for (const c of ch) {
+    if (c.cover && c.promoted > 0) { bad.push(`the cover has ${c.promoted} promoted descendant(s) at t=${c.t}ms - the compositor can paint the fill without the mark under load`); break; }
+    if (c.cover && c.marks === 0) { bad.push(`the cover at t=${c.t}ms carries no image at all - the mark is missing, not merely unpromoted`); break; }
+  }
   const last = ch[ch.length - 1];
   if (last && last.cover) {
     bad.push(`covered screen, not a slow load: the opening layer was still covering the app at the end of the capture (t=${last.t}ms, opacity=${last.opacity}, z-index=${last.z}, app drawn=${last.app}, ${last.kids} children under it)`);

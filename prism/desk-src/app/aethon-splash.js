@@ -31,7 +31,16 @@
         d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
         box.appendChild(d);ls.push(d)}
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
+      // One painted layer, not a stack of them. Anything inside the cover that is promoted (will-change,
+      // perspective, transform-style) can be painted by the compositor WITHOUT its content while the main
+      // thread is busy, which reads as a blank dark screen even though the cover is up and the app is
+      // already painted underneath. The root may keep its own promotion so its fade runs on the compositor;
+      // the mark belongs inside that layer, not beside it.
+      var unPromote=function(el){try{el.style.willChange='auto';el.style.perspective='none';el.style.transformStyle='flat';}catch(e){}};
+      var all=root.querySelectorAll('*');
+      for(var q=0;q<all.length;q++)unPromote(all[q]);
       document.body.appendChild(root);
+      window.__prismCover = root;
       var finish=function(){if(done)return;done=true;cancelAnimationFrame(raf);try{root.style.opacity='0';setTimeout(function(){root.remove();if(o.onDone)o.onDone()},470)}catch(e){}};
       var frame=function(now){
         if(done)return;if(!t0)t0=now;var t=(now-t0)/1000;
