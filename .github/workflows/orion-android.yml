@@ -154,8 +154,14 @@ jobs:
           grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: the APK does not carry versionCode $VCODE"; exit 1; }
           grep -q "application-label:'ORION'" /tmp/badging.txt || { echo "FAIL: the APK is not labelled ORION"; exit 1; }
-          unzip -p "$APK" assets/www/index.html | grep -q 'device-width' || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
-          unzip -p "$APK" assets/www/index.html | grep -q 'lang-bundle.js' || { echo "FAIL: the APK's page does not load the language bundle"; exit 1; }
+          # grep -q closes the pipe as soon as it matches, and with -o pipefail that kills
+          # unzip with SIGPIPE: run 47949072197 failed this step with "grep: write error:
+          # Broken pipe" on a page that was perfectly fine. Read the page out once, then grep
+          # the file, so a match cannot be reported as a failure.
+          unzip -p "$APK" assets/www/index.html > /tmp/apk-index.html
+          test -s /tmp/apk-index.html || { echo "FAIL: the APK carries no page"; exit 1; }
+          grep -q 'device-width' /tmp/apk-index.html || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
+          grep -q 'lang-bundle.js' /tmp/apk-index.html || { echo "FAIL: the APK's page does not load the language bundle"; exit 1; }
           APKLANGS=$(unzip -p "$APK" assets/www/lang-bundle.js | grep -o 'window.ORION_LANG\["' | wc -l)
           test "$APKLANGS" -ge 90 || { echo "FAIL: the APK carries $APKLANGS languages, expected the site's set"; exit 1; }
           echo "APK language bundle: $APKLANGS languages"

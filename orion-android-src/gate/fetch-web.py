@@ -212,6 +212,7 @@ if gone:
 # build list at /files.txt, that list is the pack list and every path in it must be
 # served or the build stops. The site answers a request for a missing path with its own
 # index.html and a 200, so the answer is checked for what it is, not for its status.
+page_bytes = open(DEST + '/index.html', 'rb').read()
 MANIFEST = 'files.txt'
 manifest = None
 try:
@@ -247,8 +248,10 @@ if manifest:
             if body is None:
                 listed[name] = why
                 continue
-            head = body[:200].lstrip().lower()
-            if head.startswith(b'<!doctype') or b'<html' in head:
+            # The site answers a path it does not have with its own index.html, but a real
+            # page - /motion, the test pages - is HTML too, so HTML alone proves nothing.
+            # Only the fallback's own bytes are the fallback.
+            if body == page_bytes:
                 listed[name] = 'the site answered with its own page'
                 continue
             path = DEST + '/' + name
