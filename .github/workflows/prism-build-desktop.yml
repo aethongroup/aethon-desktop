@@ -176,7 +176,11 @@ jobs:
           $p = $p.FullName
           $v = (Get-Item $p).VersionInfo
           Write-Host "exe product=$($v.ProductVersion) file=$($v.FileVersion) expected=${{ inputs.version }}"
-          if ($v.ProductVersion -ne '${{ inputs.version }}') {
+          # Windows reports a four-part ProductVersion (1.0.65.0) while the version we build is three
+          # parts (1.0.65), so compare the first three parts: an exact string compare failed a correct
+          # build whose exe already named the app version.
+          $norm = (($v.ProductVersion -split '\.') | Select-Object -First 3) -join '.'
+          if ($norm -ne '${{ inputs.version }}') {
             Write-Error "FAIL: the exe reports $($v.ProductVersion) in Properties, not ${{ inputs.version }} - that is Electron's number, and it is what a Windows user sees"
             exit 1
           }
