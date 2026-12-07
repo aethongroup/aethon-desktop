@@ -104,7 +104,8 @@ jobs:
           # no hardcoded gradient plate behind the opening mark, and every blue
           # that is left accounted for, printed, so a plate cannot come back
           # unnoticed.
-          PLATES=$(grep -o 'linear-gradient(135deg,#2f8bff,#0f3b8c)' /tmp/page.html | wc -l)
+          PLATES=$(grep -o 'linear-gradient(135deg,#2f8bff,#0f3b8c)' /tmp/page.html | wc -l || true)
+          PLATES=${PLATES:-0}
           echo "hardcoded opening plate (linear-gradient(135deg,#2f8bff,#0f3b8c)): $PLATES"
           test "$PLATES" -eq 0 || { echo "FAIL: the opening mark still has a hardcoded blue plate behind it"; exit 1; }
           grep -q '#spl .sic{[^}]*background:none' /tmp/page.html \
@@ -228,7 +229,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no Almahdy APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
@@ -248,7 +249,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no Almahdy APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           # A release build renames resource files, so the zip paths prove
@@ -308,11 +309,12 @@ jobs:
           # Exactly one APK, named: a glob that takes the first of several can
           # hand this step a file the artifact did not mean to ship, and an
           # empty result must stop here rather than reach cp with "".
-          N=$(find apk -name '*.apk' | wc -l)
+          N=$(find apk -name '*.apk' | wc -l || true)
+          N=${N:-0}
           echo "APKs in the artifact: $N"
           find apk -name '*.apk'
           [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
-          APK=$(find apk -name '*.apk')
+          APK=$(find apk -name '*.apk' | head -1 || true)
           test -f "$APK" || { echo "FAIL: $APK is not a file"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
@@ -367,11 +369,12 @@ jobs:
           # Exactly one APK, named: a glob that takes the first of several can
           # hand this step a file the artifact did not mean to ship, and an
           # empty result must stop here rather than reach cp with "".
-          N=$(find apk -name '*.apk' | wc -l)
+          N=$(find apk -name '*.apk' | wc -l || true)
+          N=${N:-0}
           echo "APKs in the artifact: $N"
           find apk -name '*.apk'
           [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
-          APK=$(find apk -name '*.apk')
+          APK=$(find apk -name '*.apk' | head -1 || true)
           test -f "$APK" || { echo "FAIL: $APK is not a file"; exit 1; }
           cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
           ls -l "$GITHUB_WORKSPACE"/*.apk
