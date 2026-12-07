@@ -349,6 +349,7 @@ else:
 
 CEILING_MS = float(os.environ.get('FRAME_CEILING_MS', '2500'))
 APP_PAINT_MS = float(os.environ.get('FRAME_APP_PAINT_MS', '2000'))
+PAGE_PAINT_MS = os.environ.get('PAGE_PAINT_MS', '').strip()
 
 # 4b. The frame after the mark must have the app on it. A strip can pass every
 # check above and still show a blank dark window where the mark was: LUCID
@@ -358,11 +359,37 @@ APP_PAINT_MS = float(os.environ.get('FRAME_APP_PAINT_MS', '2000'))
 if marks:
     last = marks[-1][0]
     nxt = [r for r in rows if r[0] > last]
-    # "Blank" is not one colour class: LUCID's blank frames are the fill with the
-    # status and gesture bars left in them, so they classify as page with 174
-    # distinct colours while the real page has 14900. A frame with almost no
-    # colours in it is the window, not the app.
-    if nxt and (nxt[0][2] == 'fill' or nxt[0][3] < 500):
+    if PAGE_PAINT_MS:
+        # The app's own clock, when it reports one, is the number a person feels:
+        # the strip's frame times stall while the page loads (ALMAHDY 1.0.13, run
+        # 47874395569: the page painted at 2214 ms by the app's log, and the next
+        # captured frame carried +17210 ms), so a budget read off them measures
+        # the capture loop, not the app. Two numbers, two rules: the app's own
+        # window against the app-paint budget, the page's arrival against the
+        # ceiling the splash has always been held to.
+        try:
+            first = float(os.environ.get('FIRSTFRAME_MS') or 0)
+            page = float(PAGE_PAINT_MS)
+        except ValueError:
+            bad.append('FAIL: the app reported a pagepaint time that is not a number (%r)' % PAGE_PAINT_MS)
+        else:
+            print("APP FIRST PAINT: the app's own window at +%.0fms (budget %.0f ms) and its page at "
+                  "+%.0fms (ceiling %.0f ms), from the app's own log" % (first, APP_PAINT_MS, page, CEILING_MS))
+            if first > APP_PAINT_MS:
+                bad.append("FAIL: the app window takes %.0fms, over the %.0f ms budget" % (first, APP_PAINT_MS))
+            if page > CEILING_MS:
+                bad.append("FAIL: the page paints at %.0fms, over the %.0f ms ceiling; the app is not at "
+                           "fault for the page load time, but this device is past what the gate allows"
+                           % (page, CEILING_MS))
+            blank_first = [r for r in nxt if r[2] == 'fill' and r[3] < 8]
+            if nxt and blank_first and blank_first[0][0] == nxt[0][0]:
+                bad.append("FAIL: %s is the app window with nothing on it, after the mark"
+                           % os.path.basename(nxt[0][1]))
+    elif nxt and (nxt[0][2] == 'fill' or nxt[0][3] < 500):
+        # "Blank" is not one colour class: LUCID's blank frames are the fill with the
+        # status and gesture bars left in them, so they classify as page with 174
+        # distinct colours while the real page has 14900. A frame with almost no
+        # colours in it is the window, not the app.
         # How long the window stays blank decides what the fault is. A blank of a
         # frame or two on a fast device is the fault PRISM found. A blank that
         # runs until the page finally arrives means the device was slower than

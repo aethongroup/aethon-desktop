@@ -77,6 +77,9 @@ grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreat
 # capture loop can be photographed (ALMAHDY 1.0.11, firstframe ms=52) has no launch surface in
 # the strip, and that is the instrument's limit, not a missing launch.
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
+# The page's own paint time, same source: the strip's frame times stall while the page loads.
+PAGE_PAINT_MS=$(sed -n 's/.*pagepaint ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
+echo "app's own clock: firstframe ${FIRSTFRAME_MS:-not reported} ms, pagepaint ${PAGE_PAINT_MS:-not reported} ms"
 
 # Two numbers behind one cold start: the WebView's first drawn frame, and the
 # page's own first paint read out of the page. "The app is slow" and "the app is
@@ -116,7 +119,7 @@ D=$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
 FRAME_RC=0
-FIRSTFRAME_MS=${FIRSTFRAME_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
+FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 ls -l "$EV"/*.png | head
 # --- safe area ---------------------------------------------------------------------------------
 # The user's rule, 2026-12-07 02:31: in every program nothing is drawn under the phone's status bar
