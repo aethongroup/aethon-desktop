@@ -77,5 +77,47 @@
     "gate": "tools/i18n-pack-gate.mjs",
     "keys": 300,
     "at": "2026-12-07"
+  },
+  "af-ZA": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 300,
+    "at": "2026-12-07"
+  },
+  "am-ET": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 300,
+    "at": "2026-12-07"
+  },
+  "az-AZ": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 300,
+    "at": "2026-12-07"
+  },
+  "bg-BG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 30,
+    "at": "2026-12-07"
+  },
+  "be-BY": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 60,
+    "at": "2026-12-07"
+  },
+  "bn-BD": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 30,
+    "at": "2026-12-07"
   }
 }
