@@ -106,8 +106,53 @@ echo "--- host value: $HOST"
 case "$HOST" in
   none|error|'') echo "FAIL: window.ORION_HOST.insets() is not reachable from the page, so the wrapper's insets are unverified"; exit 1;;
 esac
-HB=$(printf '%s' "$HOST" | sed -n 's/.*"bottom":\([0-9]*\).*/\1/p')
-HT=$(printf '%s' "$HOST" | sed -n 's/.*"top":\([0-9]*\).*/\1/p')
+# The value arrives double-encoded: the page's own JSON.stringify is then escaped again when it is
+# built into the log line, so `"bottom":84` reaches here as `\"bottom\":84` inside outer quotes.
+# A sed for the plain form found nothing and the gate failed a real 84 as "missing" (run 47860142112).
+# The line goes in as an argument, not on stdin: `python3 -` reads its script from stdin and would
+# then have nothing left to parse.
+HB=$(python3 -c '
+import json,re,sys
+line = sys.argv[1]
+m = re.search(r"host=(\S+)", line)
+val = m.group(1) if m else ""
+d = {}
+for _ in range(3):
+    try:
+        d = json.loads(val)
+    except Exception:
+        break
+    if isinstance(d, dict):
+        break
+    if isinstance(d, str):
+        val = d
+        d = {}
+    else:
+        d = {}
+        break
+print(d.get("bottom", "") if isinstance(d, dict) else "")
+' "$LINE")
+HT=$(python3 -c '
+import json,re,sys
+line = sys.argv[1]
+m = re.search(r"host=(\S+)", line)
+val = m.group(1) if m else ""
+d = {}
+for _ in range(3):
+    try:
+        d = json.loads(val)
+    except Exception:
+        break
+    if isinstance(d, dict):
+        break
+    if isinstance(d, str):
+        val = d
+        d = {}
+    else:
+        d = {}
+        break
+print(d.get("top", "") if isinstance(d, dict) else "")
+' "$LINE")
 echo "--- host insets: top=${HT:-?} bottom=${HB:-?}"
 if [ -n "$HB" ] && [ "$HB" -gt 0 ]; then echo "PASS: the wrapper reports a real bottom inset of $HB px"; else echo "FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1; fi
 if [ -n "$HT" ] && [ "$HT" -gt 0 ]; then echo "PASS: the wrapper reports a real top inset of $HT px under the cutout"; else echo "NOTE: the host top is ${HT:-missing}; no cutout reached the window"; fi
