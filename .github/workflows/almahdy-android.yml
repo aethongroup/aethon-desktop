@@ -301,7 +301,7 @@ jobs:
           # every frame out of the recording, with the app's own fills passed
           # in. pre12.sh was a second screencap loop and is deleted - a second
           # copy of a capture is how the same defect survives a fix.
-          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' bash almahdy-android-src/gate/opening.sh
+          script: PKG=com.aethon.almahdy ACT=com.aethon.almahdy/.MainActivity FRACTION=0.296 FRAME_FILL='#f4efe8,#12161b' CAPTURE_SIZE=540x960 CAPTURE_DENSITY=240 bash almahdy-android-src/gate/opening.sh
       - name: Save the frames
         if: always()
         uses: actions/upload-artifact@v4
