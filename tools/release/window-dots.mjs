@@ -274,20 +274,40 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
      behaviour it never exercised - that is exactly what happened on the 5.84.0 run, where the window
      was 1024x728 on a 1024x768 display. --pre-size WxH puts the window in a known small size first and
      reads it back before anything is clicked, so the test is deterministic on any display. */
+  /* The launch size is the deterministic input. This app's main process reads AETHON_WINDOW_SIZE, so
+     the workflow starts the window smaller than the display and nothing has to be addressed through
+     the browser - which this Electron build refuses (Browser.getWindowForTarget returns no window).
+     --pre-size stays available for an app that can be addressed, but when the window cannot be
+     addressed the test does not fall back to a blind pass: it reads the starting size and fails
+     unless the window really is smaller than the screen in at least one dimension. */
   const preSize = arg('pre-size', '');
+  let startSize = null;
   if (preSize) {
     const m = /^(\d+)x(\d+)$/.exec(String(preSize).trim());
     if (!m) throw new Error('--pre-size wants WxH, got ' + preSize);
     const pw = Number(m[1]), ph = Number(m[2]);
     const wr = await C.sendT('Browser.getWindowForTarget', {}, 6000);
-    if (!wr || !wr.result || !wr.result.windowId) throw new Error('--pre-size: cannot address the window to size it');
-    await C.sendT('Browser.setWindowBounds', { windowId: wr.result.windowId, bounds: { windowState: 'normal', width: pw, height: ph } }, 6000);
-    await sleep(900);
-    const got = await bounds();
-    if (!got) throw new Error('--pre-size: the window size cannot be read back, so the test would not be deterministic');
-    if (got.state === 'minimized' || got.state === 'hidden') throw new Error('--pre-size left the window ' + got.state);
-    if (!(got.w <= pw + 60 && got.h <= ph + 60)) throw new Error('--pre-size did not take: wanted about ' + pw + 'x' + ph + ', window is ' + got.w + 'x' + got.h);
-    ok('pre-size: window set to ' + got.w + 'x' + got.h + ' so Maximize has room to grow');
+    if (wr && wr.result && wr.result.windowId) {
+      await C.sendT('Browser.setWindowBounds', { windowId: wr.result.windowId, bounds: { windowState: 'normal', width: pw, height: ph } }, 6000);
+      await sleep(900);
+      const got = await bounds();
+      if (!got) throw new Error('--pre-size: the window size cannot be read back, so the test would not be deterministic');
+      if (got.state === 'minimized' || got.state === 'hidden') throw new Error('--pre-size left the window ' + got.state);
+      if (!(got.w <= pw + 60 && got.h <= ph + 60)) throw new Error('--pre-size did not take: wanted about ' + pw + 'x' + ph + ', window is ' + got.w + 'x' + got.h);
+      startSize = got;
+      ok('pre-size: window set to ' + got.w + 'x' + got.h + ' so Maximize has room to grow');
+    } else {
+      ok('pre-size: this app cannot be addressed through the browser, so the size it started at is what the check reads');
+    }
+  }
+  if (!startSize) {
+    const sc = await C.evT('JSON.stringify({aw:window.screen.availWidth,ah:window.screen.availHeight,w:window.outerWidth,h:window.outerHeight})', 6000);
+    const g = sc ? JSON.parse(sc) : null;
+    if (!g) throw new Error('the screen size cannot be read, so the test cannot tell whether the window had room to grow');
+    if (!(g.w < g.aw - 8 || g.h < g.ah - 8)) {
+      throw new Error('the window starts at display size (' + g.w + 'x' + g.h + ' on ' + g.aw + 'x' + g.ah + '), so Maximize has no room and the click test would prove nothing');
+    }
+    ok('launch size: window is ' + g.w + 'x' + g.h + ' on a ' + g.aw + 'x' + g.ah + ' screen, so Maximize has room to grow');
   }
 
   const b0 = await bounds();
