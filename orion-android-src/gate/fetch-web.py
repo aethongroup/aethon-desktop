@@ -13,6 +13,8 @@ import sys
 import urllib.parse
 import urllib.request
 
+from concurrent.futures import ThreadPoolExecutor
+
 SITE = sys.argv[1]
 DEST = sys.argv[2]
 
@@ -36,6 +38,9 @@ class Follow308(urllib.request.HTTPRedirectHandler):
 
 
 OPENER = urllib.request.build_opener(Follow308)
+
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build')
 
 FILES = {
     'index.html': (b'<!doctype html', 200_000),
@@ -189,6 +194,60 @@ if gone:
     raise SystemExit('FAIL: the page names files that did not reach the APK: %s'
                      % ', '.join(gone))
 
+# ---------- the tree's own file list, when the tree publishes one ----------
+# A list derived from the page's markup cannot know about a file nothing references
+# until some screen is opened, and a hand-maintained list is exactly how the icon
+# families went missing. The tree knows what it deploys, so if the site serves its own
+# build list at /files.txt, that list is the pack list and every path in it must be
+# served or the build stops. The site answers a request for a missing path with its own
+# index.html and a 200, so the answer is checked for what it is, not for its status.
+MANIFEST = 'files.txt'
+manifest = None
+try:
+    req = urllib.request.Request(SITE.rstrip('/') + '/' + MANIFEST,
+                                 headers={'User-Agent': UA, 'Accept': 'text/plain,*/*'})
+    with OPENER.open(req, timeout=30) as r:
+        mbody = r.read()
+    mhead = mbody[:400].lstrip().lower()
+    if mhead.startswith(b'<!doctype') or b'<html' in mhead:
+        print('no %s on the site: it answered with its own page' % MANIFEST)
+    else:
+        lines = [l.strip().lstrip('./') for l in
+                 mbody.decode('utf-8', 'replace').splitlines()]
+        manifest = [l for l in lines if l and not l.startswith('#')]
+        print('the site publishes its own file list: %s, %d paths'
+              % (MANIFEST, len(manifest)))
+except Exception as exc:
+    print('no %s on the site (%s)' % (MANIFEST, exc))
+
+if manifest:
+    todo = [n for n in manifest
+            if n not in FILES and not os.path.isfile(DEST + '/' + n)]
+    listed = {}
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for name, body, why in pool.map(take, todo):
+            if body is None:
+                listed[name] = why
+                continue
+            head = body[:200].lstrip().lower()
+            if head.startswith(b'<!doctype') or b'<html' in head:
+                listed[name] = 'the site answered with its own page'
+                continue
+            path = DEST + '/' + name
+            parent = os.path.dirname(path)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(path, 'wb') as f:
+                f.write(body)
+    print('from the file list: packed %d paths, %d were not served'
+          % (len(todo) - len(listed), len(listed)))
+    if listed:
+        for name in sorted(listed)[:40]:
+            print('  %s (%s)' % (name, listed[name]))
+        raise SystemExit('FAIL: the site lists %d paths in %s that it does not serve, '
+                         'so the tree and the deploy disagree'
+                         % (len(listed), MANIFEST))
+
 # ---------- the icon families, which the page builds at runtime ----------
 # orion-icons.js names none of its files anywhere a scan of the markup can see it:
 # it builds every tile as BASE + family + '/' + id + '-' + theme + '.svg' at the
@@ -199,8 +258,6 @@ if gone:
 # The family list and the id list are read out of the script itself, so a family
 # added on the site arrives here without an edit to this file, and a family the
 # site cannot serve stops the build instead of shipping.
-UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      ' (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build')
 
 icons_src = open(DEST + '/orion-icons.js', encoding='utf-8', errors='replace').read()
 families = re.findall(r"\{\s*key:\s*'([^']+)'", icons_src)
@@ -225,8 +282,6 @@ def take(name):
     except Exception as exc:
         return name, None, str(exc)
 
-
-from concurrent.futures import ThreadPoolExecutor
 
 with ThreadPoolExecutor(max_workers=16) as pool:
     got = list(pool.map(take, want_icons))
