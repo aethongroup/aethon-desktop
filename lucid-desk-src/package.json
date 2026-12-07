@@ -57,6 +57,7 @@
     },
     "mac": {
       "icon": "build/icon.icns",
+      "artifactName": "LUCID-${version}-${arch}.dmg",
       "category": "public.app-category.productivity",
       "target": [
         {
