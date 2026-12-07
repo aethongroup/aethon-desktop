@@ -36,7 +36,7 @@
     "Alerts failed": "Warnungen sind fehlgeschlagen",
     "All": "Alle",
     "Announcement banner": "Ankündigungsbanner",
-    "Approvals": "Zulassungen",
+    "Approvals": "Genehmigungen",
     "Approve": "Genehmigen",
     "Approve, then tell Slack": "Genehmigen Sie und teilen Sie es Slack mit",
     "Apps": "Apps",
@@ -71,7 +71,7 @@
     "Create admin": "Administrator erstellen",
     "Create with AI": "Mit KI erstellen",
     "Current password": "Aktuelles Passwort",
-    "Dashboard": "Armaturenbrett",
+    "Dashboard": "Übersicht",
     "Data": "Daten",
     "Deactivate": "Deaktivieren",
     "Delete": "Löschen",
@@ -181,7 +181,7 @@
     "Role": "Rolle",
     "Run": "Lauf",
     "Run now (trigger payload)": "Jetzt ausführen (Nutzlast auslösen)",
-    "Runs": "Läuft",
+    "Runs": "Läufe",
     "Runs ": "Läuft",
     "Runs (7 days)": "Läufe (7 Tage)",
     "Runs per day (red = failed)": "Läufe pro Tag (rot = fehlgeschlagen)",
@@ -284,6 +284,8 @@
     "succeeded": "gelungen",
     "tags, separated by commas (sales, urgent)": "Tags, durch Kommas getrennt (Verkauf, dringend)",
     "template": "Vorlage",
-    "waiting": "warten"
+    "waiting": "warten",
+    "Owner code": "Inhaber-Code",
+    "Sign-in link, code or API key": "Anmeldelink, Code oder API-Schlüssel"
   }
 }
