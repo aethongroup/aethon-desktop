@@ -46,6 +46,20 @@ JS = {
     # clipped at any scroll position; and at 412x700 passing means a visible chevron over
     # a scrollable grid, not a shorter row. Measured at the top of the grid and again at
     # the bottom, because a label clipped at either end is a clipped label.
+    # The contrast check needs the pixels BEHIND a label, and a label's own glyphs sit on
+    # them. So the gate takes one screenshot with the labels painted and one with their
+    # colour set to transparent - same layout, no glyphs - and measures the text colour
+    # against what the second one shows. Restore puts the original colours back.
+    'labels-off': ("(function(){window.__gbLabels=[];"
+                   "var g=document.getElementById('homegrid');if(!g)return 'no #homegrid';"
+                   "var sp=[].slice.call(g.querySelectorAll('span'));var n=0;"
+                   "for(var i=0;i<sp.length;i++){var e=sp[i],r=e.getBoundingClientRect();"
+                   "if(r.width<4||r.height<4)continue;"
+                   "window.__gbLabels.push([e,e.style.color]);e.style.color='transparent';n++;}"
+                   "return 'hidden '+n})()"),
+    'labels-on': ("(function(){var a=window.__gbLabels||[];"
+                  "for(var i=0;i<a.length;i++){a[i][0].style.color=a[i][1];}"
+                  "window.__gbLabels=[];return 'restored '+a.length})()"),
     'fit': ("(function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
@@ -117,11 +131,29 @@ JS = {
             "if(br2.height<1)continue;"
             "if(br2.top<dr.top-1||br2.bottom>dr.bottom+1||br2.left<dr.left-1||br2.right>dr.right+1)cut=true;}"
             "out.dockPins.push({t:pl,cut:cut});}}}"
+            "out.theme=document.documentElement.classList.contains('light')?'light':'dark';"
+            "out.wallpaper=null;out.labels=[];"
+            "if(out.gridFound){"
+            "var wall=null;var cands=[].slice.call(document.querySelectorAll('#desktop,#desktop *'));"
+            "for(var w2=0;w2<cands.length;w2++){var ce=cands[w2];var cw2=getComputedStyle(ce);"
+            "var bi=cw2.backgroundImage||'';"
+            "if(bi.indexOf('url(')>=0){var rr2=ce.getBoundingClientRect();"
+            "if(rr2.width*vh>vw*vh*0.5||rr2.height*vh>vh*vh*0.5){wall={url:bi,cls:(ce.className||'')+'',id:ce.id||'',rect:[Math.round(rr2.top),Math.round(rr2.bottom)]};break;}}}"
+            "out.wallpaper=wall;"
+            "for(var t2=0;t2<tiles.length;t2++){var te=tiles[t2];var tr=te.getBoundingClientRect();"
+            "if(tr.bottom>clip.bottom+1||tr.top<clip.top-1)continue;"
+            "var sp2=te.querySelector('span');if(!sp2)continue;"
+            "var sr2=sp2.getBoundingClientRect();"
+            "if(sr2.height<4||sr2.width<4)continue;"
+            "var col=getComputedStyle(sp2).color;"
+            "out.labels.push({t:(sp2.textContent||'').trim().slice(0,24),"
+            "x:Math.round(sr2.left),y:Math.round(sr2.top),w:Math.round(sr2.width),h:Math.round(sr2.height),c:col});}"
+            "}"
             "var chip=null,all=[].slice.call(document.querySelectorAll('*'));"
             "for(var k=0;k<all.length;k++){var t=(all[k].textContent||'').replace(/\\s+/g,' ').trim();"
             "if(/^ORION v?[0-9]+[.][0-9]+[.][0-9]+/.test(t)&&all[k].children.length<=3&&t.length<48){chip=all[k];break;}}"
-            "var chipNote='no version chip found';"
-            "if(chip){var cb=chip.getBoundingClientRect(),hits=[];"
+            "out.chipPresent=false;var chipNote='absent: no version element in the DOM';"
+            "if(chip){out.chipPresent=true;var cb=chip.getBoundingClientRect(),hits=[];"
             "var ctrls=[].slice.call(document.querySelectorAll('button,a,[role=button]'));"
             "for(var j=0;j<ctrls.length;j++){var q=ctrls[j].getBoundingClientRect();"
             "if(cb.left<q.right&&cb.right>q.left&&cb.top<q.bottom&&cb.bottom>q.top)hits.push(nm(ctrls[j]));}"

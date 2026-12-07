@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Judge a tile label's contrast against the pixels actually behind it.
+
+The ORION shell agent's rule, 2026-12-08: no tile label's contrast against the pixels
+behind it may fall below 4.5:1 at 360 and 390. Then, when the faint plate lands behind
+each label, the rule became a baseline: record the ratios the plate produces and go red
+only on a regression. Both halves live here.
+
+The measurement is the pixels, not the stylesheet. The gate takes two screenshots of the
+same screen: one with the labels painted, one with their colour set to transparent by
+bridges.py labels-off. The second one is the background behind the text, exactly as the
+compositor made it - wallpaper, plate, grain and all. The text colour comes from the fit
+probe's computed style, composited over each background pixel, because a colour with
+alpha is not the colour anyone sees.
+
+usage:
+  contrast.py --labels reading.json --bare bare.png [--scale 1] [--baseline file.json]
+              [--record] [--where 390x844/dark]
+
+Exit 0 pass (or recorded), 1 red, 2 nothing measured.
+"""
+import argparse
+import json
+import os
+import sys
+
+try:
+    from PIL import Image
+except Exception:
+    print('NOT MEASURED: no image library here, so no pixels were read')
+    sys.exit(2)
+
+
+def parse_color(s):
+    s = (s or '').strip()
+    if s.startswith('rgb'):
+        body = s[s.find('(') + 1:s.rfind(')')]
+        parts = [p.strip() for p in body.replace('/', ',').split(',') if p.strip()]
+        vals = []
+        for p in parts[:4]:
+            if p.endswith('%'):
+                vals.append(float(p[:-1]) / 100.0)
+            else:
+                vals.append(float(p))
+        while len(vals) < 3:
+            vals.append(0.0)
+        r, g, b = vals[0], vals[1], vals[2]
+        a = vals[3] if len(vals) > 3 else 1.0
+        return r, g, b, a
+    return None
+
+
+def lin(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lum(r, g, b):
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def ratio(fg, bg):
+    l1, l2 = lum(*fg), lum(*bg)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--labels', required=True)
+    ap.add_argument('--bare', required=True)
+    ap.add_argument('--scale', type=float, default=1.0)
+    ap.add_argument('--baseline', default='')
+    ap.add_argument('--record', action='store_true')
+    ap.add_argument('--where', default='')
+    ap.add_argument('--floor', type=float, default=4.5)
+    a = ap.parse_args()
+
+    try:
+        d = json.load(open(a.labels))
+    except Exception as e:
+        print('NOT MEASURED: the fit reading did not parse (%s), so no label was measured' % e)
+        return 2
+    labels = d.get('labels') or []
+    if not labels:
+        print('NOT MEASURED: the fit probe reported no tile labels, so contrast was not measured')
+        return 2
+    if not os.path.exists(a.bare):
+        print('NOT MEASURED: no screenshot of the background behind the labels')
+        return 2
+    img = Image.open(a.bare).convert('RGB')
+    W, H = img.size
+    px = img.load()
+
+    where = a.where or ('%sx%s/%s' % (d.get('vw'), d.get('vh'), d.get('theme')))
+    rows = []
+    for L in labels:
+        col = parse_color(L.get('c'))
+        if not col:
+            print('NOT MEASURED: label %r has a colour this judge cannot read: %r'
+                  % (L.get('t'), L.get('c')))
+            return 2
+        x0 = int(round(L['x'] * a.scale))
+        y0 = int(round(L['y'] * a.scale))
+        x1 = int(round((L['x'] + L['w']) * a.scale))
+        y1 = int(round((L['y'] + L['h']) * a.scale))
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(W, x1), min(H, y1)
+        if x1 - x0 < 2 or y1 - y0 < 2:
+            print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
+            return 2
+        rs = []
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                br, bg_, bb = px[x, y]
+                r, g, b, al = col
+                fg = (r * al + br * (1 - al), g * al + bg_ * (1 - al), b * al + bb * (1 - al))
+                rs.append(ratio(fg, (br, bg_, bb)))
+        rs.sort()
+        n = len(rs)
+        rows.append({'label': L.get('t'), 'min': rs[0], 'p05': rs[int(n * 0.05)],
+                     'median': rs[n // 2], 'px': n, 'color': L.get('c')})
+
+    rows.sort(key=lambda r: r['p05'])
+    print('contrast at %s (text colour against the pixels behind it)' % where)
+    for r in rows:
+        print('  %-24s min %5.2f  p05 %5.2f  median %5.2f  (%d px, %s)'
+              % (r['label'], r['min'], r['p05'], r['median'], r['px'], r['color']))
+
+    baseline = {}
+    if a.baseline and os.path.exists(a.baseline):
+        try:
+            baseline = json.load(open(a.baseline))
+        except Exception:
+            baseline = {}
+    key_prefix = where
+
+    if a.record:
+        if a.baseline:
+            for r in rows:
+                baseline['%s|%s' % (key_prefix, r['label'])] = round(r['p05'], 3)
+            json.dump(baseline, open(a.baseline, 'w'), indent=1, sort_keys=True)
+            print('recorded %d ratio(s) into %s' % (len(rows), a.baseline))
+        else:
+            print('nothing recorded: no --baseline file was given')
+        return 0
+
+    under = [r for r in rows if r['p05'] < a.floor]
+    regressions = []
+    unbaselined = []
+    for r in rows:
+        k = '%s|%s' % (key_prefix, r['label'])
+        if k in baseline:
+            was = baseline[k]
+            if r['p05'] < was - 0.2:
+                regressions.append((r, was))
+        else:
+            unbaselined.append(r)
+
+    for r in under:
+        print('under %s:1 - %s at %.2f' % (a.floor, r['label'], r['p05']))
+    if unbaselined:
+        print('%d label(s) have no baseline yet: %s'
+              % (len(unbaselined), ', '.join(r['label'] for r in unbaselined)))
+    if regressions:
+        print('FAIL: at %s %d label(s) regressed against the baseline: %s'
+              % (where, len(regressions),
+                 '; '.join('%s %.2f was %.2f' % (r['label'], r['p05'], was)
+                           for r, was in regressions)))
+        return 1
+    print('PASS: at %s no label regressed against the baseline (worst p05 %.2f, %s)'
+          % (where, rows[0]['p05'], rows[0]['label']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

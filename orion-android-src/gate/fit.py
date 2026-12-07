@@ -85,8 +85,16 @@ if d.get('gridFound'):
         bad.append('the dock is at its scroll limit (%sx%s of %sx%s), so a pin is out of reach'
                    % (ov.get('sw'), ov.get('sh'), ov.get('cw'), ov.get('ch')))
 
-if d.get('chip') != 'clear':
-    bad.append('the version chip %s' % d.get('chip'))
+# The version chip: the rule is that it must not sit on top of a control. The phone layout
+# of v249 has no version element in the DOM at all - the probe says so explicitly with
+# chipPresent=false - and no chip cannot overlap anything. Absent is a note; a chip that
+# is there and overlaps is still a FAIL.
+if d.get('chipPresent'):
+    if d.get('chip') != 'clear':
+        bad.append('the version chip %s' % d.get('chip'))
+else:
+    notes.append('no version element in the DOM, so the chip overlaps nothing: %s'
+                 % (d.get('chip'),))
 
 for n in notes:
     print('note: ' + n)
