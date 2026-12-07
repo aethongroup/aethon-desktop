@@ -12,6 +12,7 @@ import java.net.*;
 import org.json.*;
 public class MainActivity extends Activity {
  WebView web;
+ android.view.View sentrixCover;
  // The user rule (2026-12-07): nothing may be drawn under the phone status bar and nothing may be
  // clipped by the navigation or gesture bar. The window itself fits the system bars (no immersive
  // flags, no layout-in-fullscreen), and this listener pads the root by what the window still cannot
@@ -76,7 +77,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){}
  }
  static final String HOME="https://appassets.androidplatform.net/index.html";
- @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);ownLaunchMark();WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
+ @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);ownLaunchMark();/* The opening screen has to sit above the app: the window background and the system starting window are both behind an opaque WebView, so on their own the mark is covered the moment the WebView draws. */sentrixCover=Splash.attach(this,root,web,0xFF06070d);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
  public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
  public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}

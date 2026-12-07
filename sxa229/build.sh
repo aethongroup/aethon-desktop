@@ -14,5 +14,5 @@ javac -source 8 -target 8 -bootclasspath $AJ -d out/classes src/app/sentrix/*.ja
 $BT/d8 --lib $AJ --min-api 23 --output out out/classes/app/sentrix/*.class
 cd out && cp base.apk unsigned.apk && zip -q -j unsigned.apk classes.dex && cd ..
 $BT/zipalign -f -p 4 out/unsigned.apk out/aligned.apk
-$BT/apksigner sign --ks "$KS" --ks-pass file:$HOME/.sx-ks-pass --out Sentrix-Android-2.2.9.apk out/aligned.apk
-$BT/apksigner verify --verbose Sentrix-Android-2.2.9.apk | head -6
+$BT/apksigner sign --ks "$KS" --ks-pass file:$HOME/.sx-ks-pass --out Sentrix-Android-$VN.apk out/aligned.apk
+$BT/apksigner verify --verbose Sentrix-Android-$VN.apk | head -6
