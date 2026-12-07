@@ -3,9 +3,24 @@
 const CODES=["af","am","ar","az","be","bg","bn","bs","ca","ceb","cs","cy","da","de","el","en","eo","es","et","eu","fa","fi","fr","fy","ga","gl","gu","ha","haw","he","hi","hr","ht","hu","hy","id","ig","is","it","ja","ka","kk","km","kn","ko","ku","ky","la","lb","lo","lt","lv","mg","mk","ml","mn","mr","ms","mt","my","ne","nl","no","ny","pa","pl","ps","pt","ro","ru","rw","sd","si","sk","sl","sm","sn","so","sq","sr","sv","sw","ta","te","tg","th","tl","tr","uk","ur","uz","vi","xh","yi","yo","zh-CN","zh-TW","zu"];
 const RTLS=["ar","he","fa","ur","ps","ku","sd","yi"];
 const DICT=(window.SXDICT||{});
-let LANG='en';
-try{LANG=localStorage.getItem('sx-app-lang')||'en';}catch(e){}
-if(CODES.indexOf(LANG)<0)LANG='en';
+/* The stored choice wins; with no stored choice the app opens in the language the person's own
+   device is in, not in English. It used to fall back to 'en' before looking at the browser at all,
+   so an Arabic phone opened an English app with an English dropdown at the top of the screen. */
+let LANG=null;
+try{LANG=localStorage.getItem('sx-app-lang')||null;}catch(e){}
+if(!LANG||CODES.indexOf(LANG)<0){
+  const wants=[];
+  try{ (navigator.languages||[]).forEach(l=>wants.push(l)); }catch(e){}
+  try{ if(navigator.language) wants.push(navigator.language); }catch(e){}
+  wants.push('en');
+  for(const w of wants){
+    const tag=String(w||'').toLowerCase();
+    const base=tag.split('-')[0];
+    const hit=CODES.find(c=>c.toLowerCase()===tag)||CODES.find(c=>c.toLowerCase()===base);
+    if(hit){LANG=hit;break;}
+  }
+}
+if(!LANG||CODES.indexOf(LANG)<0)LANG='en';
 function T(s,vars){
   let out=s;
   if(LANG!=='en'){const d=DICT[LANG];if(d&&d[s]!=null&&d[s]!=='')out=d[s];}

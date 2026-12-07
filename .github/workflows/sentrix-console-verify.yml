@@ -1,0 +1,25 @@
+name: Sentrix console deploy check
+# The console's language logic lives in one inline script that the CSP allows only by sha256.
+# A one-character change to that script makes the browser block it while the page still renders
+# correctly, so the failure is invisible on screen. This job compares the hash of the script the
+# server actually sends with the hash the header actually carries, on every change that can affect
+# the console and once a day against whatever is deployed.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/sentrix-console-verify.py'
+      - 'android/sentrix/assets/**'
+      - '.github/workflows/sentrix-console-verify.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Served script hash must match the CSP hash
+        run: python3 tools/sentrix-console-verify.py

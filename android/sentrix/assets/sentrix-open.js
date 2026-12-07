@@ -59,12 +59,34 @@
       var H0 = Math.round(W0 * 311 / 451);
       var DUR = 1.15;   /* the shared AETHON rhythm: settled .50, fade .70-.90, gone 1.15 */
 
-      root = document.createElement('div');
-      root.id = 'sentrixopen';
-      root.setAttribute('aria-hidden', 'true');
-      root.style.cssText =
-        'transform:translateZ(0);position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;opacity:1;will-change:opacity;pointer-events:none';
+      /* The opening screen is already in the HTML: #sx-open, the first element of body, carrying the
+         fill and the mark in one isolated root. This script adopts it. It used to build the layer
+         here, which meant that on a slow connection the browser painted the app first and the
+         opening screen arrived as a second request - the app, then a mark on top of it.
+         It also used to give the root translateZ(0) and will-change:opacity, which promotes the
+         root into its own compositor layer and lets the app's content be composited between the
+         root's background and its children: readable text under a mark that is still on top. */
+      root = document.getElementById('sx-open');
+      var inlineFill = null, inlineBox = null, inlineMk = null;
+      if (root) {
+        inlineFill = root.querySelector('.sx-fill');
+        inlineBox = root.querySelector('.sx-box');
+        inlineMk = root.querySelector('.sx-mk');
+      }
+      /* When the layer comes from the HTML, the mark inside it is a plain background image and stays
+         one: no transform, no filter, nothing that promotes it into its own composited layer. A
+         promoted mark can be dropped while the main thread is busy, which shows the cover's fill with
+         no mark on it - a blank dark screen that looks like a broken launch. Only the decorations
+         move in that case. */
+      var staticMark = !!(inlineBox && inlineMk);
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'sx-open';
+        root.setAttribute('aria-hidden', 'true');
+        root.style.cssText =
+          'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+          ';overflow:hidden;opacity:1;pointer-events:none;isolation:isolate;contain:paint';
+      }
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
       var NS = 'http://www.w3.org/2000/svg';
@@ -83,20 +105,25 @@
         Math.round(W0 * 2.6) + 'px;margin:' + Math.round(-W0 * 1.3) + 'px 0 0 ' + Math.round(-W0 * 1.3) +
         'px;border-radius:50%;background:radial-gradient(circle,rgba(112,224,240,.22),rgba(112,224,240,.06) 45%,transparent 70%);opacity:0';
 
-      var box = document.createElement('div');
-      box.style.cssText =
-        'position:absolute;left:50%;top:50%;width:' + W0 + 'px;height:' + H0 + 'px;margin:' +
-        (-W0 / 2) + 'px 0 0 ' + (-H0 / 2) + 'px;will-change:transform';
+      var box, mk;
+      if (inlineBox && inlineMk) {
+        box = inlineBox; mk = inlineMk;
+      } else {
+        box = document.createElement('div');
+        box.style.cssText =
+          'position:absolute;left:50%;top:50%;width:' + W0 + 'px;height:' + H0 + 'px;margin:' +
+          (-W0 / 2) + 'px 0 0 ' + (-H0 / 2) + 'px';
 
-      var mk = document.createElement('div');
-      mk.style.cssText =
-        'position:absolute;inset:0;background:url(' + THUMB + ') center/contain no-repeat;opacity:1;' +
-        'will-change:transform;transform-origin:50% 50%';
-      box.appendChild(mk);
+        mk = document.createElement('div');
+        mk.style.cssText =
+          'position:absolute;inset:0;background:url(' + THUMB + ') center/contain no-repeat;opacity:1;' +
+          'transform-origin:50% 50%';
+        box.appendChild(mk);
+        root.appendChild(box);
+      }
 
       root.appendChild(glow);
       root.appendChild(svg);
-      root.appendChild(box);
       /* The fade and the hide are a CSS animation on the compositor, not a JS timer: if the main
          thread is blocked while the shell loads, the loop cannot run and a timer-driven screen stays
          up. The mark's own motion stays in the loop. 60.9% of 1.15 s is 0.70 s, 78.3% is 0.90 s. */
@@ -107,10 +134,36 @@
         (document.head || document.documentElement).appendChild(st);
       }
       (document.body || document.documentElement).appendChild(root);
+      /* The app must not be able to sit above the opening screen. It is the last element of body when
+         this runs; if the app re-parents or appends after it, put it back at the end. */
+      if (document.body && document.body.lastElementChild !== root) {
+        try { document.body.appendChild(root); } catch (e) {}
+      }
 
+
+      /* Nothing inside the cover may own a compositor layer of its own. A promoted descendant - from
+         will-change, a transform, a filter, a perspective or a 3D transform style - can be dropped
+         while the main thread is busy, and what is left on screen is the cover's flat fill: a dark
+         rectangle with no mark on it, which reads as a broken launch. The fill and the mark are one
+         painted layer inside the cover root; only the root itself may be promoted, so its fade and
+         hide keep running on the compositor during a stall. The motion stays in the loop below. */
+      function unpromote(r) {
+        try {
+          var all = r.querySelectorAll('*');
+          for (var i = 0; i < all.length; i++) {
+            var s = all[i].style;
+            if (!s) continue;
+            s.willChange = 'auto';
+            s.perspective = 'none';
+            s.transformStyle = 'flat';
+            s.backfaceVisibility = 'visible';
+          }
+        } catch (e) {}
+      }
+      unpromote(root);
       try {
         var full = new Image();
-        full.onload = function () { try { mk.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {} };
+        full.onload = function () { try { mk.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {} unpromote(root); };
         full.src = mark;
       } catch (e) {}
 
@@ -200,9 +253,8 @@
         heldStill = true;
         cancelAnimationFrame(raf);
         try {
-          box.style.transform = 'scale(1.42)';
+          try { mk.style.filter = 'none'; mk.style.transform = 'none'; } catch (e2) {}
           glow.style.opacity = '0.55';
-          mk.style.filter = 'none';
           for (var q1 = 0; q1 < lines.length; q1++) lines[q1].setAttribute('opacity', '0');
           for (var q2 = 0; q2 < nodes.length; q2++) nodes[q2].setAttribute('opacity', '0');
         } catch (e) {}
@@ -240,10 +292,11 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var grow = eio(sg(t, 0.08, 0.50));
-        var S = 1 + 0.42 * grow;
 
-        box.style.transform = 'scale(' + S + ')';
+        /* The mark stays still. A filter, a 3D transform or a per-frame opacity on the mark promotes
+           it into its own compositor layer, and a promoted node can be dropped while the main thread
+           is busy - which leaves the cover's flat fill on screen and reads as a broken launch.
+           Motion lives in the decorations (glow, wires, nodes) and on the cover root alone. */
         glow.style.opacity = 0.95 * eo(sg(t, 0.06, 0.45));
 
         for (var k = 0; k < lines.length; k++) {
@@ -258,14 +311,6 @@
           nodes[n].setAttribute('opacity', q > 0 ? String(0.95 * (1 - sg(t, 0.50, 0.70))) : '0');
           var base = Number(nodes[n].getAttribute('data-r') || 5);
           nodes[n].setAttribute('r', String(base * (q > 0 ? pulse : 1)));
-        }
-
-        if (idx === 2) {
-          /* the scan line rides the middle wire, then slides off */
-          var s = sg(t, 0.05, 0.48);
-          mk.style.filter = 'brightness(' + (1 + 0.45 * Math.sin(cl(s, 0, 1) * Math.PI)) + ')';
-        } else {
-          mk.style.filter = 'none';
         }
 
         if (hiding) return;
@@ -295,11 +340,37 @@
   /* Auto-start from our own script tag: no inline call, so the page's CSP stays as it is. */
   try {
     var cs = document.currentScript;
-    if (cs && cs.getAttribute('data-mark')) {
-      play({
-        mark: cs.getAttribute('data-mark') || undefined,
-        bg: cs.getAttribute('data-bg') || undefined
-      });
-    }
+    /* The opening screen is inline in the body, and this script sits in the head, so it runs before
+       that element exists. Play on DOMContentLoaded so the script adopts the inline layer instead of
+       building a second one that the inline layer then covers forever. currentScript is only set
+       while this file runs, so it is read here and used later. */
+    var go = function () {
+      try {
+        if (cs && cs.getAttribute('data-mark')) {
+          play({
+            mark: cs.getAttribute('data-mark') || undefined,
+            bg: cs.getAttribute('data-bg') || undefined
+          });
+        }
+        /* The cover comes off on a paint report, and this raises one itself: by DOMContentLoaded the
+           page's own markup is parsed, and two animation frames later it has been drawn. Without this
+           the console page - which never reported anything - left the cover on the 8 s backstop, so
+           the layer went away on a timer instead of on the app being ready. */
+        var raise = function () {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              try {
+                if (document.documentElement.getAttribute('data-sentrix-painted') !== '1')
+                  document.documentElement.setAttribute('data-sentrix-painted', '1');
+              } catch (e) {}
+            });
+          });
+        };
+        if (document.readyState === 'complete' || document.readyState === 'interactive') raise();
+        else window.addEventListener('load', raise, { once: true });
+      } catch (e) {}
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+    else go();
   } catch (e) {}
 })();
