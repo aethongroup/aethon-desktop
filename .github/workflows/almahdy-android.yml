@@ -207,6 +207,54 @@ jobs:
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: Read the opening screen out of the built APK
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/Almahdy-Android-*.apk | head -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          # A release build renames resource files, so the zip paths prove
+          # nothing. The resource table keeps the names: dump it and count the
+          # density configurations of each drawable.
+          "$AAPT" dump resources "$APK" > /tmp/res.txt
+          python3 - <<'PY'
+          import re, sys
+          want = {'splash_mark': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'],
+                  'splash_icon': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']}
+          blocks, cur = {}, None
+          for line in open('/tmp/res.txt', errors='replace'):
+              stripped = line.strip()
+              if stripped.startswith('resource '):
+                  cur = None
+                  for name in want:
+                      if 'drawable/' + name in stripped:
+                          cur = name
+                          blocks.setdefault(name, [])
+                          print('found:', stripped)
+                          break
+                  continue
+              if cur:
+                  m = re.search(r'config\s*\(([^)]*)\)', stripped)
+                  if m:
+                      blocks[cur].append(m.group(1))
+          ok = True
+          for name, dens in want.items():
+              cfgs = blocks.get(name) or []
+              print(f'drawable/{name}: {len(cfgs)} configurations {cfgs}')
+              if not cfgs:
+                  print(f'FAIL: drawable/{name} has no configurations in the APK resource table')
+                  ok = False
+                  continue
+              for d in dens:
+                  if not any(d in c for c in cfgs):
+                      print(f'FAIL: drawable/{name} has no {d} version in the APK')
+                      ok = False
+          if not ok:
+              sys.exit(1)
+          print('opening screen: splash_mark and splash_icon are in the APK at all five densities')
+          PY
+          grep -q 'splash_bg' /tmp/res.txt || { echo "FAIL: no splash_bg colour in the APK"; exit 1; }
+
       - name: Install ImageMagick for the icon pixel check
         shell: bash
         run: |

@@ -116,8 +116,19 @@ public class MainActivity extends Activity {
         // Android 12's splash is the one screen before the app; it is held
         // until the page has actually drawn, so it cannot hand over to a black
         // window. On an older phone there is no system splash to hold, and the
-        // cream sheet over the WebView does the same job.
+        // sheet over the WebView does the same job.
         holdSplashUntilPageDraws();
+
+        // The opening screen's mark, sized at draw time. A layer-list with a
+        // bitmap draws it at a fixed dp size, so on a 390 or 411 dp phone it is
+        // a few per cent small and the hand-over to the page steps. This draws
+        // the same square box of 0.296 of the short side that the page draws,
+        // contained and never stretched. On Android 12 and later the platform's
+        // own splash does this job and res/values-v31 sets it.
+        if (Build.VERSION.SDK_INT < 31) {
+            getWindow().setBackgroundDrawable(splashMark());
+            Log.i(TAG, "launch surface: SplashMarkDrawable 0.296 on the pre-12 window");
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));
@@ -249,8 +260,11 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        // The sheet that holds the screen until the page has drawn is the
+        // launch surface itself, not a flat fill: the mark stays where it was
+        // instead of disappearing for the length of the page load.
         cover = new View(this);
-        cover.setBackgroundColor(Color.parseColor(PAGE_BG));
+        cover.setBackground(splashMark());
         root.addView(cover, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -863,6 +877,16 @@ public class MainActivity extends Activity {
      * over to the WebView's black first surface. Reflection, because the call
      * exists only on API 31 and the app runs on 23 and up.
      */
+    /**
+     * The opening screen's mark: the fill, and the mark in a square box of
+     * 0.296 of the shorter side, contained. The same rule the page uses, so
+     * the native screen and the page agree on size on any phone.
+     */
+    private SplashMarkDrawable splashMark() {
+        return new SplashMarkDrawable(this, R.drawable.splash_mark,
+                ContextCompat.getColor(this, R.color.splash_bg), 0.296f);
+    }
+
     private void holdSplashUntilPageDraws() {
         if (Build.VERSION.SDK_INT < 31) {
             return;

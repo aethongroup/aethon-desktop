@@ -152,10 +152,15 @@ if len(sizes) > 1:
                + ', '.join('%s %dx%d px (%.1f dp)' % (n, w, h, w / DENSITY)
                            for w, h, n in sizes))
 
-# 4. The launch surface is before the page, never after it.
-if pages and marks and marks[-1][0] > pages[0]:
-    bad.append('FAIL: the launch mark came back after the page painted (%s after %s)'
-               % (os.path.basename(marks[-1][1]), os.path.basename(frames[pages[0] - 1])))
+# 4. The launch surface is before the page, never after it. A frame of the
+# launcher before the app starts is content too, so only count page frames
+# that come after the first launch frame.
+if marks:
+    after = [k for k in pages if k > marks[0][0]]
+    if after and marks[-1][0] > after[0]:
+        bad.append('FAIL: the launch mark came back after the page painted (%s after %s)'
+                   % (os.path.basename(marks[-1][1]),
+                      os.path.basename(frames[after[0] - 1])))
 
 for k, path, box, when in marks:
     bw, bh = box[0], box[1]

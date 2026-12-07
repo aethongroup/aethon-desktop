@@ -63,14 +63,28 @@ adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
 # it must be the store page's own colour, with no logo and no coloured screen.
 echo "--- cold start frames"
+# The capture runs on the device. Piping PNG through adb costs about 2.7 s a
+# frame on this emulator, which walks straight past a 1.15 s launch; writing
+# the frame on /sdcard and pulling it afterwards keeps the whole start in the
+# strip. The launch is issued in the same adb call, so the first frame lands a
+# few tens of milliseconds after it.
 rm -rf /tmp/frames && mkdir -p /tmp/frames
-adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
-: > /tmp/frames/ts.txt
-T0=$(date +%s%N)
-for i in $(seq 1 24); do
-  adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
-  echo "$i $(( ($(date +%s%N) - T0) / 1000000 ))" >> /tmp/frames/ts.txt
-done
+adb push almahdy-android-src/gate/coldframes.sh /sdcard/coldframes.sh >/dev/null 2>&1 || true
+adb shell "am start -n $ACT --ez almahdy_back_probe true >/dev/null 2>&1; sh /sdcard/coldframes.sh 28" \
+  > /tmp/almahdy-coldframes.txt 2>&1 || true
+tail -6 /tmp/almahdy-coldframes.txt || true
+adb pull /sdcard/frames /tmp/frames >/dev/null 2>&1 || true
+if [ ! -s /tmp/frames/f01.png ]; then
+  # Fall back to the slow path so the run still produces a strip.
+  echo "NOTE: the on-device capture produced nothing; falling back to adb screencap"
+  adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+  : > /tmp/frames/ts.txt
+  T0=$(date +%s%N)
+  for i in $(seq 1 24); do
+    adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
+    echo "$i $(( ($(date +%s%N) - T0) / 1000000 ))" >> /tmp/frames/ts.txt
+  done
+fi
 # The start, frame by frame, so "one screen and then the app" is a strip of
 # pictures rather than a claim: every frame the gate caught, side by side, in
 # the order they were painted, each labelled with its number and its time.
