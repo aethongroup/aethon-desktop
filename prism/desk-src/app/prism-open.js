@@ -62,7 +62,7 @@
       try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
       var idx = (typeof o.style === 'number') ? o.style : nextStyle();
-      var mark = o.mark || 'prism-mark.png';
+      var mark = o.mark || window.PRISM_MARK || 'prism-mark.png';
       var BG = '#07040a';
 
       /* Geometry: identical to the Android launch drawable. */
@@ -111,6 +111,8 @@
       }
 
       var whole = layer('opacity:1');                        /* the settled mark */
+      /* Set immediately, not on an image load: an overlay with nothing on it is a blank window. */
+      [whole].forEach(function (n) { try { n.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {} });
       var halfL = layer('opacity:0;clip-path:inset(0 50% 0 0);will-change:transform,opacity');
       var halfR = layer('opacity:0;clip-path:inset(0 0 0 50%);will-change:transform,opacity');
       var tintM = layer('opacity:0;mix-blend-mode:screen;will-change:transform,opacity');
