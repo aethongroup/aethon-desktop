@@ -141,6 +141,7 @@ jobs:
           # resource line and nothing under it, and this check called two
           # drawables that were in the APK "not in the APK" (run 47732530032,
           # which had in fact built and signed correctly with FA:3EA50E...4E76).
+          python3 almahdy-android-src/gate/splashsize.py cortex-android-src/app/src/main/res
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           sha256sum "$APK" | tee /tmp/apk.sha256
 

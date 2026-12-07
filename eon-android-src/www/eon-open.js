@@ -47,7 +47,12 @@
       var mark = o.mark || '/eon-mark.png';
       var BG = o.bg || '#030c1b';
 
-      var H0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
+      /* On Android the platform's own splash icon is 83 dp of ink, so the app's
+         opening screen draws the mark at that same 83 dp or the hand-over pops.
+         On desktop web and the Windows shell there is no platform icon to match,
+         so the fraction stays there. */
+      var NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      var H0 = NATIVE ? 83 : Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var W0 = Math.round(H0 * 303 / 337);
       var DUR = calm ? 0.60 : 0.90;   /* fade completes here */
       var GONE = calm ? 0.80 : 1.15;  /* the overlay is removed here, so the app is up by 1.15s */

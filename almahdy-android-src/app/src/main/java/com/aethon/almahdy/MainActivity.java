@@ -260,7 +260,11 @@ public class MainActivity extends Activity {
         // launch surface itself, not a flat fill: the mark stays where it was
         // instead of disappearing for the length of the page load.
         cover = new View(this);
-        cover.setBackground(splashMark());
+        // The cover is the same layer-list as the starting window: the mark at
+        // 83 dp of ink on the fill. Both Android surfaces carry that same 83 dp,
+        // because the platform's own splash icon comes to 83 dp on every phone
+        // and a cover that followed the short side would pop at the hand-over.
+        cover.setBackgroundResource(R.drawable.launch_background);
         root.addView(cover, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -877,10 +881,6 @@ public class MainActivity extends Activity {
      * 0.296 of the shorter side, contained. The same rule the page uses, so
      * the native screen and the page agree on size on any phone.
      */
-    private SplashMarkDrawable splashMark() {
-        return new SplashMarkDrawable(this, R.drawable.splash_mark,
-                getColor(R.color.splash_bg), 0.296f);
-    }
 
     private void holdSplashUntilPageDraws() {
         if (Build.VERSION.SDK_INT < 31) {
