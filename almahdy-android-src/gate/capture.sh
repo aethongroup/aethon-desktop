@@ -134,7 +134,11 @@ if [ "$MODE" = "marks" ]; then
   awk -v u0="$U0" '{printf "%d %d %d\n", $1, ($2-u0)*1000, ($3-u0)*1000}' /tmp/frames/ts.raw > /tmp/frames/ts.txt 2>/dev/null || true
   echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames at the app's own marks"
 fi
-if [ "$MODE" != "video" ] || [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
+# The loop is the fallback for a video capture that came back too thin. It used to run for every
+# mode but video, so a marks strip was taken and then overwritten by a second launch's loop: ALMAHDY
+# 1.0.13 (run 47884298793) captured its 4 marks frames, relaunched, and the pre12 job judged a
+# 4-frame loop strip whose first frame was at +52420 ms. A marks strip keeps its own frames.
+if [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
   # The app was started once already, in the video attempt. A loop launched
   # against a running app photographs a resume, not a cold start, so the package
   # is stopped first: the strip below must be the same launch the video wanted.
