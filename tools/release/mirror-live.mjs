@@ -16,6 +16,12 @@ const INTO = arg('into', 'cortex/desk-src/app');
    is never an accident and never a silent deletion. */
 const ALLOW_EXTRA = new Set((arg('allow-extra', 'aethon-auth.js') || '').split(',').map((s) => s.trim()).filter(Boolean));
 const KEEP = new Set(['web-taken.txt', 'manifest-files.json', '_headers']);
+/* Served by the site, deliberately not shipped inside the app. Each entry carries its reason so the
+   next person reads a decision rather than a gap. auditor-portal.html is the auditor sign-in screen:
+   internal tooling, inert without credentials, and not a screen a consumer build should offer. */
+const EXCLUDE = new Map([
+  ['auditor-portal.html', 'internal auditor sign-in screen; not shipped inside the consumer app'],
+]);
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -28,6 +34,11 @@ console.log('live build ' + manifest.build + ', ' + paths.length + ' files');
 
 const missing = [], stale = [], wrote = [], replaced = [];
 for (const p of paths) {
+  if (EXCLUDE.has(p)) {
+    try { const { rmSync } = await import('node:fs'); rmSync(join(INTO, p), { force: true }); } catch {}
+    console.log('excluded ' + p + ': ' + EXCLUDE.get(p));
+    continue;
+  }
   const want = manifest.files[p];
   let got = null;
   try { got = readFileSync(join(INTO, p)); } catch {}
@@ -46,6 +57,7 @@ for (const p of paths) {
    only prove that a download did not throw. */
 const wrong = [];
 for (const p of paths) {
+  if (EXCLUDE.has(p)) continue;
   let got = null;
   try { got = readFileSync(join(INTO, p)); } catch { wrong.push(p + ' (unreadable after writing)'); continue; }
   if (sha(got) !== manifest.files[p]) wrong.push(p + ' (on disk ' + sha(got).slice(0, 12) + ', list says ' + manifest.files[p].slice(0, 12) + ')');
@@ -56,7 +68,7 @@ const walk = (dir, base = '') => readdirSync(dir).flatMap((n) => {
   return statSync(full).isDirectory() ? walk(full, rel) : [rel];
 });
 const inPackage = walk(INTO).map((p) => p.split('\\').join('/'));
-const extra = inPackage.filter((p) => !(p in manifest.files) && !ALLOW_EXTRA.has(p) && !KEEP.has(p));
+const extra = inPackage.filter((p) => !(p in manifest.files) && !ALLOW_EXTRA.has(p) && !KEEP.has(p) && !EXCLUDE.has(p));
 
 console.log('packaged ' + wrote.length + ' of ' + paths.length + ' files, ' + inPackage.length + ' in the folder');
 if (ALLOW_EXTRA.size) console.log('allowed extras: ' + [...ALLOW_EXTRA].join(', '));
@@ -70,4 +82,4 @@ if (missing.length || stale.length || extra.length || wrong.length) process.exit
 
 const appJs = readFileSync(join(INTO, 'app.js'));
 writeFileSync('web-taken.txt', 'web=' + manifest.build + '\napp_md5=' + createHash('md5').update(appJs).digest('hex') + '\nfiles=' + paths.length + '\ntaken_at=' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '\n');
-console.log('OK the package carries every file the site serves, byte for byte');
+console.log('OK the package carries every file the site serves' + (EXCLUDE.size ? ' except ' + [...EXCLUDE.keys()].join(', ') : '') + ', byte for byte');
