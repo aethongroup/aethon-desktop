@@ -291,32 +291,46 @@ echo "PASS: the page asked for camera and microphone and the wrapper answered th
 
 echo "--- bridge 2: a download landing"
 python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'
-SAVED=no
+# The wrapper logs the name it saved under, the byte count and the provider URI.
+# The gate reads that line and then finds the row it names: asserting a filename
+# the gate chose itself failed a run where the download had landed (run
+# 47892269787, "saved fd12c0f7-... 20 bytes"), because a blob URL carries no name
+# and the anchor's download attribute never reaches the listener.
+SAVED=""
 for i in $(seq 1 10); do
-  if adb logcat -d -s ORION:I | grep -q 'saved orion-gate-download.txt'; then SAVED=yes; break; fi
+  SAVED=$(adb logcat -d -s ORION:I | grep -o 'saved [^ ]* [0-9]* bytes to content://[^ ]*' | tail -1)
+  if [ -n "$SAVED" ]; then break; fi
   sleep 3
 done
 adb logcat -d -s ORION:I | grep -E 'download |saved |save failed' | tail -6 || true
-if [ "$SAVED" != yes ]; then
-  echo "FAIL: the page's blob download never landed (no 'saved orion-gate-download.txt' line)"
+if [ -z "$SAVED" ]; then
+  echo "FAIL: the page's blob download never landed (the wrapper logged no saved line)"
   exit 1
 fi
+NAME=$(printf '%s' "$SAVED" | awk '{print $2}')
+SIZE=$(printf '%s' "$SAVED" | awk '{print $3}')
+echo "  saved as: $NAME, $SIZE bytes"
+test -n "$NAME" || { echo "FAIL: the download landed with no name"; exit 1; }
+test "${SIZE:-0}" -gt 0 || { echo "FAIL: the download landed with no bytes"; exit 1; }
 adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
-grep 'orion-gate-download.txt' /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
-grep -q 'orion-gate-download.txt' /tmp/orion-dl.txt || {
-  echo "FAIL: the downloads provider has no orion-gate-download.txt row"; exit 1; }
-python3 - <<'PY'
+grep -F "$NAME" /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
+grep -qF "$NAME" /tmp/orion-dl.txt || {
+  echo "FAIL: the downloads provider has no row for $NAME"; exit 1; }
+python3 - "$NAME" "$SIZE" <<'PY2'
 import re, sys
+name, want = sys.argv[1], int(sys.argv[2])
 x = open('/tmp/orion-dl.txt', encoding='utf-8', errors='ignore').read()
 for ln in x.splitlines():
-    if 'orion-gate-download.txt' in ln:
+    if name in ln:
         m = re.search(r'_size=(\d+)', ln)
-        if m and int(m.group(1)) > 0:
-            print('  size: %s bytes' % m.group(1))
+        if m and int(m.group(1)) == want:
+            print('  size in the provider: %s bytes, the bytes the wrapper saved' % m.group(1))
             sys.exit(0)
-print('FAIL: the download row has no bytes')
+        print('FAIL: the provider row for %s is not %d bytes' % (name, want))
+        sys.exit(1)
+print('FAIL: no provider row for %s' % name)
 sys.exit(1)
-PY
+PY2
 echo "PASS: the page's download is a real file in the phone's Downloads"
 # The other half of the listener: an http URL goes to the download manager. Reported, and its
 # absence named, so a later reader knows which path the proof covers.
