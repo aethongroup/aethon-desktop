@@ -24,7 +24,13 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
       + '#i{max-width:100%;max-height:100%;display:block}'
       + '@keyframes mv{0%{transform:translateY(6px) scale(.985)}100%{transform:none}}'
       + '@keyframes fo{to{opacity:0;visibility:hidden}}'
-      + '</style><div id=s><div id=b><img id=i src="data:image/png;base64,' + b64 + '"></div></div>';
+      + '</style><div id=s><div id=b><img id=i src="data:image/png;base64,' + b64 + '"></div></div>'
+      /* The opening layer must never eat the first interaction. It is a separate view, so it cannot
+         pass a click through; instead any input at all takes it away, and the input that took it
+         away is the one that is lost. A pointer moving toward a button always arrives before the
+         click, so the view is gone by the time the click lands and the app gets it. The page reports
+         its first input by setting its title, which the main process can see without a preload. */
+      + '<script>(function(){var f=function(){document.title="splash-input"};["mousemove","mousedown","wheel","touchstart","keydown"].forEach(function(t){addEventListener(t,f,{once:true,capture:true})})})()</script>';
     splash = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true } });
     splash.setBackgroundColor('#06070d');
     win.contentView.addChildView(splash);
@@ -41,9 +47,12 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
     const startAt = Date.now();
     let fading = false, backstopFired = false, frozen = false, paintedAt = null;
     const kill = () => { try { if (splash) { win.contentView.removeChildView(splash); splash.webContents.close(); } } catch (e) {} splash = null; };
-    const record = (hiddenAt) => {
-      const rec = { startAt: startAt, paintedAt: paintedAt, hiddenAt: hiddenAt, backstop: backstopFired };
+    let dismissedBy = null;
+    const record = (hiddenAt, by) => {
+      dismissedBy = by || (backstopFired ? 'backstop' : 'paint');
+      const rec = { startAt: startAt, paintedAt: paintedAt, hiddenAt: hiddenAt, backstop: backstopFired, by: dismissedBy };
       try { global.__sentrixOpen = rec; } catch (e) {}
+      try { if (process.env.SX_OPEN_RECORD) fs.writeFileSync(process.env.SX_OPEN_RECORD, JSON.stringify(rec)); } catch (e) {}
       console.log('[open] ' + JSON.stringify(rec));
     };
     const fadeSplash = (fromPaint) => {
@@ -55,10 +64,20 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
         frozen = true;
         try { splash.webContents.executeJavaScript("(function(){var b=document.getElementById('b');if(b){b.style.animation='none';b.style.transform='none'}})()").catch(() => {}); } catch (e) {}
       }
-      record(now);
+      record(now, backstopFired ? 'backstop' : 'paint');
       try { splash.webContents.executeJavaScript("(document.getElementById('s')||{classList:{add:function(){}}}).classList.add('out')").catch(() => {}); } catch (e) {}
       setTimeout(kill, 220);
     };
+    const inputDismiss = (kind) => {
+      if (!splash || fading) return;
+      const now = Date.now();
+      fading = true;
+      record(now, 'input:' + kind);
+      try { splash.webContents.executeJavaScript("(document.getElementById('s')||{classList:{add:function(){}}}).classList.add('out')").catch(() => {}); } catch (e) {}
+      setTimeout(kill, 120);
+    };
+    splash.webContents.on('page-title-updated', (e, t) => { if (t === 'splash-input') { try { e.preventDefault(); } catch (x) {} inputDismiss('pointer'); } });
+    splash.webContents.on('before-input-event', (e, input) => { if (input && (input.type === 'keyDown' || input.type === 'rawKeyDown')) inputDismiss('key'); });
     content.webContents.once('did-finish-load', () => { paintedAt = Date.now(); fadeSplash(true); });
     setTimeout(() => { backstopFired = true; fadeSplash(false); }, 8000);
   } catch (e) { splash = null; }
