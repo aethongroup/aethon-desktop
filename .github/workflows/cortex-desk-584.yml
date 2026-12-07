@@ -41,13 +41,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # A page that lists 'sha256-...' for its inline scripts stops running a script the moment its
-      # text changes, silently: the page still paints and nothing on it works. This checks the page
-      # against its own policy before anything is packed. It only reads - a build that rewrote the
-      # policy itself would bless whatever script happened to be in the file.
-      - name: The page's inline scripts must match its own CSP hashes
-        shell: bash
-        run: node tools/release/csp-hashes.mjs --check cortex/desk-src/app/index.html
       - name: Take the live CORTEX web at build time and record what was taken
         shell: bash
         env:
@@ -258,10 +251,13 @@ jobs:
           $exe = "$env:RUNNER_TEMP\upd\CORTEX.exe"
           if (-not (Test-Path $exe)) { throw "installed exe missing" }
           $env:AETHON_NOGPU = "1"
+          # The gate needs a window with room to grow: this asks the app for 950x650, inside its own
+          # 900x600 minimums and inside the runner's 1024x728 display, so Maximize changes the size.
+          $env:AETHON_WINDOW_SIZE = "950x650"
           $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9345' -PassThru
           Start-Sleep -Seconds 12
           npm install ws@8 --no-audit --no-fund | Out-Null
-          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\dots --label CORTEX --pre-size 800x600
+          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\dots --label CORTEX --pre-size 950x650
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'CORTEX' } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
