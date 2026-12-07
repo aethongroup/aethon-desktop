@@ -39,10 +39,13 @@ This is the revised rule, and it replaces "gone by 1.15 s".
    `PRISMOpen.ready()` (or its own equivalent) from two `requestAnimationFrame` callbacks after the
    document is parsed: the first runs before the next paint, the second after it, so by then the app's
    own chrome has been on the screen at least once.
-2. **The ceiling is 2.5 s.** A CSS animation on the compositor - not a `setTimeout` - fades the overlay
-   out at 2.5 s and leaves it hidden and non-interactive, so a page that never paints cannot hold the
-   mark forever. A JS timer is not enough: on the emulator the main thread was blocked for five seconds
-   during the shell load (run 47731923008), and a timer that cannot run cannot be a ceiling.
+2. **The ceiling is 2.5 s.** Two mechanisms carry it, and neither is claimed to be a guarantee: a CSS
+   animation on the overlay and a JS timeout, whichever gets there. **We have not demonstrated that a
+   CSS animation advances while the main thread is blocked** - ORION tested it and found that in its
+   browser a frozen thread froze opacity-only keyframes too, and that a read-back after a freeze is
+   consistent with the overlay having been finished by the app-up path before the freeze. So the CSS
+   animation is decoration and a best effort, not immunity. A blocked main thread is an app fault, not
+   an overlay fault: the overlay cannot be punctual while the thread it lives on is not.
 3. **The app's chrome is on the screen by 1.15 s.** The mark's own motion settles by 0.5 s and is still
    by 1.15 s; what the person must be looking at after that is the app, not a dark window.
 4. The motion moves the mark. **Opacity belongs to the fade and has one owner.** A per-frame inline
@@ -93,3 +96,9 @@ platform's own `Displayed` line read with `logcat -v epoch`, with the opening sc
 whole frame (an opaque fill plus ink in the box) and the app by its own chrome near the top and bottom.
 A screencap burst cannot answer this question: it starves the renderer, and the same build read 1.4 s on
 one run and 10.5 s on another purely from load.
+
+What the pixels establish, and what they do not: they establish when the mark was on the screen and when
+it was not. They do **not** establish which mechanism took it away - the CSS animation, the JS path or
+the app's own ready signal - because a capture cannot attribute a cause. Any claim that the compositor
+held a deadline is withdrawn until something measures the animation's own progress rather than the
+screen's content.
