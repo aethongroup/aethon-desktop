@@ -9,9 +9,9 @@ on:
       - 'prism/desk-src/app/prism-mark-inline.js'
       - 'prism/desk-src/app/prism-mark.png'
       - 'prism/desk-src/app/index.html'
-      - 'tools/make-open-mark.py'
-      - 'tools/open-mark.hash'
-      - 'tests/open-mark-embedded-regression.mjs'
+      - 'tools/prism-open-mark.py'
+      - 'tools/prism-open-mark.hash'
+      - 'tests/prism-open-mark.mjs'
       - '.github/workflows/prism-open-mark.yml'
   workflow_dispatch:
 
@@ -27,6 +27,6 @@ jobs:
         with:
           node-version: '20'
       - name: The mark is embedded at creation and matches the mark file
-        run: node tests/open-mark-embedded-regression.mjs
+        run: node tests/prism-open-mark.mjs
       - name: The generator agrees with the tree
-        run: python3 tools/make-open-mark.py --check
+        run: python3 tools/prism-open-mark.py --check
