@@ -266,3 +266,30 @@ jobs:
           print('READ BACK OK: the published dmg carries the payload and reports version ' + os.environ['VERSION'])
           PY
           hdiutil detach mnt
+
+      - name: Compare the release's own digests with the file we published
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$REL_TAG" \
+            --jq '.assets[] | select(.name | test("sha256$") | not) | "\(.name) \(.digest // "none")"' > /tmp/gh-digests.txt
+          cat /tmp/gh-digests.txt
+          python3 - <<'PY'
+          import sys
+          want = {}
+          for line in open('rb/PRISM-macOS.sha256'):
+              parts = line.split()
+              if len(parts) == 2: want[parts[1].lstrip('*')] = parts[0]
+          bad, seen = [], 0
+          for line in open('/tmp/gh-digests.txt'):
+              name, _, digest = line.strip().partition(' ')
+              if name not in want: continue
+              seen += 1
+              if not digest.startswith('sha256:'):
+                  bad.append(name + ' has no sha256 digest on the release (' + digest + ')')
+              elif digest.split(':', 1)[1] != want[name]:
+                  bad.append(name + ' differs from the published sha256 file')
+          if not seen: bad.append('the release reports no assets to compare')
+          for b in bad: print('FAIL: ' + b)
+          if bad: sys.exit(1)
+          print('release digests match PRISM-macOS.sha256 for ' + str(seen) + ' assets')
+          PY

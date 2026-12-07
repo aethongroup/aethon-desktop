@@ -308,4 +308,31 @@ jobs:
           gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --dir /tmp/back --clobber
           cd /tmp/back && sha256sum -c SHA256SUMS.txt
           echo "verified $(wc -l < /tmp/back/SHA256SUMS.txt) of $(ls /tmp/back | wc -l) downloaded files"
+          # Our own SHA256SUMS.txt agreeing with our own files proves they are self-consistent, not that
+          # GitHub stores the bytes we think it does. GitHub computes a digest per asset on upload; compare
+          # against that as well, so the release itself is the witness.
+          gh api "repos/${{ github.repository }}/releases/tags/${{ inputs.tag }}" \
+            --jq '.assets[] | select(.name | test("SHA256SUMS") | not) | "\(.name) \(.digest // "none")"' > /tmp/gh-digests.txt
+          python3 - <<'PY2'
+          import sys
+          want = {}
+          for line in open('/tmp/back/SHA256SUMS.txt'):
+              parts = line.split()
+              if len(parts) == 2: want[parts[1].lstrip('*')] = parts[0]
+          bad = []
+          seen = 0
+          for line in open('/tmp/gh-digests.txt'):
+              name, _, digest = line.strip().partition(' ')
+              if name not in want: continue
+              seen += 1
+              if not digest.startswith('sha256:'):
+                  bad.append(name + ' has no sha256 digest on the release (' + digest + ')')
+              elif digest.split(':', 1)[1] != want[name]:
+                  bad.append(name + ' digest on the release is ' + digest.split(':',1)[1] + ', SHA256SUMS says ' + want[name])
+          if not seen: bad.append('the release reports no assets to compare')
+          if bad:
+              for b in bad: print('FAIL: ' + b)
+              sys.exit(1)
+          print('release digests match SHA256SUMS.txt for ' + str(seen) + ' assets')
+          PY2
           echo "published and read back: $(ls /tmp/back | tr '\n' ' ')"
