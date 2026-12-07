@@ -490,7 +490,8 @@ Object.assign(AR,{'Last used':'آخر استخدام','Never used':'ماتستخ
 
 
 {const m=location.hash.match(/twofactor=([^&]+)/);if(m){history.replaceState(null,'',location.pathname);setTimeout(()=>ask2fa(decodeURIComponent(m[1])),100);}}
-</script><script>document.getElementById('thm').onclick=function(){var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('sx-theme',t)}catch(e){}var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f6fc':'#06070d'};</script><script src="/ota.js" defer>
+</script><script>document.getElementById('thm').onclick=function(){var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('sx-theme',t)}catch(e){}var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f6fc':'#06070d'};</script><script src="/ota.js" defer></script>
+<script>
 /* ---- merged from his 2.2.0 zip: announcement banner and SCIM ---- */
 const sxAnn=async()=>{try{const{announcement:a}=await fetch('/status').then(r=>r.json());let b=document.getElementById('sxann');if(!a){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='sxann';document.body.prepend(b)}b.style.cssText='padding:10px 14px;text-align:center;color:#fff;background:'+(a.level==='warning'?'#b45309':'#1d4ed8');b.textContent=a.message}catch(e){}};
 sxAnn();setInterval(sxAnn,300000);
