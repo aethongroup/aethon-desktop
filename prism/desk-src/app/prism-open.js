@@ -236,6 +236,30 @@
       /* The app calls this on its first painted frame. That is the deadline now - but not before the
          floor, so a fast launch does not flash the mark. */
       var reported = false;
+      /* A report is not a handover. Measured on a throttled cold load, the app's report arrived about four
+         seconds before its own top bar was drawn, so the opening screen left and revealed nothing - a dark gap
+         is the same defect as a flash, in the other direction. The report is therefore held until the interface
+         is really painted: the top bar in the document, with a box, visible, and still there on the next frame.
+         The floor and the ceiling are unchanged, and the ceiling still ends the wait if the app never paints. */
+      var paintedFrames = 0, watching = false;
+      var settle = function () {
+        var held = ((window.performance && performance.now()) || 0) - T.t0;
+        if (held >= FLOOR) { finish('app-painted'); return; }
+        setTimeout(function () { finish('app-painted-floor'); }, FLOOR - held);
+      };
+      var watchPaint = function () {
+        if (done) return;
+        var tb = null;
+        try { tb = document.getElementById('topbar'); } catch (e) {}
+        var ok = false;
+        if (tb) {
+          var r = tb.getBoundingClientRect(), cs = getComputedStyle(tb);
+          ok = r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05;
+        }
+        paintedFrames = ok ? paintedFrames + 1 : 0;
+        if (paintedFrames >= 2) { clock('app-painted-seen'); settle(); return; }
+        requestAnimationFrame(watchPaint);
+      };
       readyHook = function () {
         /* Two paths call this now - the app's own report and the attribute poll - so it must be idempotent.
            The first call is the measurement; later ones would only relog it. */
@@ -243,9 +267,7 @@
         reported = true;
         T.ready = (window.performance && performance.now()) || 0;
         clock('app-ready-seen');
-        var held = T.ready - T.t0;
-        if (held >= FLOOR) { finish('app-ready'); return; }
-        setTimeout(function () { finish('app-ready-floor'); }, FLOOR - held);
+        if (!watching) { watching = true; requestAnimationFrame(watchPaint); }
       };
 
       /* No click or touch listeners: the overlay is pointer-events:none, so it cannot receive them, and a
