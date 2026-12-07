@@ -660,7 +660,10 @@ html[dir="rtl"] .link-chip .lc-go{transform:scaleX(-1)}
 .msg-tools{flex-wrap:wrap;row-gap:2px}
 .tool-btn{flex:none;white-space:nowrap;word-break:normal;overflow-wrap:normal;writing-mode:horizontal-tb}
 .msg-tools{word-break:normal;overflow-wrap:normal;min-width:0}
-.sheet-card,.modal-card{background-color:#10101a}
+/* The opaque background that used to sit here was the v26 fallback for WebViews without color-mix, but
+   it was not scoped to them: it ran after the glass rule and won, so every modern browser got an
+   opaque #10101a sheet with a blur behind it that could not show through. The @supports block below
+   already carries the fallback for exactly the browsers that need it. */
 @supports not (background:color-mix(in srgb,red 50%,blue)){
   .sheet-card,.modal-card{background:#10101a!important;animation:none!important;opacity:1!important}
   html[data-theme="light"] .sheet-card,html[data-theme="light"] .modal-card{background:#fff!important}
