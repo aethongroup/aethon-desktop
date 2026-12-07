@@ -226,6 +226,7 @@
           root.style.transition = 'opacity .20s linear';
           root.style.opacity = '0';
           root.style.pointerEvents = 'none';
+          try { if (paintTimer) clearTimeout(paintTimer); } catch (e) {}
           setTimeout(function () {
             try { root.remove(); } catch (e) {}
             if (o.onDone) o.onDone();
@@ -241,7 +242,7 @@
          is the same defect as a flash, in the other direction. The report is therefore held until the interface
          is really painted: the top bar in the document, with a box, visible, and still there on the next frame.
          The floor and the ceiling are unchanged, and the ceiling still ends the wait if the app never paints. */
-      var paintedFrames = 0, watching = false;
+      var paintedFrames = 0, watching = false, paintTimer = null;
       var settle = function () {
         var held = ((window.performance && performance.now()) || 0) - T.t0;
         if (held >= FLOOR) { finish('app-painted'); return; }
@@ -258,7 +259,12 @@
         }
         paintedFrames = ok ? paintedFrames + 1 : 0;
         if (paintedFrames >= 2) { clock('app-painted-seen'); settle(); return; }
-        requestAnimationFrame(watchPaint);
+        /* The paint watch must not be owned by a frame. During handover rAF stops entirely, and a
+           frame-only loop then holds the cover to the backstop - the 1.9.29 fault in a new place.
+           The timer is the owner; rAF stays as the faster bonus path when frames are flowing. */
+        /* One owner, not two: scheduling both a timer and a frame doubled the loop on every tick,
+           which is how a watch turns into a storm. */
+        paintTimer = setTimeout(watchPaint, 60);
       };
       readyHook = function () {
         /* Two paths call this now - the app's own report and the attribute poll - so it must be idempotent.
@@ -267,7 +273,7 @@
         reported = true;
         T.ready = (window.performance && performance.now()) || 0;
         clock('app-ready-seen');
-        if (!watching) { watching = true; requestAnimationFrame(watchPaint); }
+        if (!watching) { watching = true; watchPaint(); }
       };
 
       /* No click or touch listeners: the overlay is pointer-events:none, so it cannot receive them, and a

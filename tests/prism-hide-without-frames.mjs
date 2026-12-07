@@ -30,6 +30,10 @@ function bootScript(html) {
   return blocks[blocks.length - 1];
 }
 
+// the interface the app paints: the gate reads this element, so the stub has to have it
+const topbar = makeEl('div');
+topbar.id = 'topbar';
+
 let failed = 0;
 const check = async (name, fn) => {
   try { console.log('  ok   ' + name + ' - ' + (await fn())); }
@@ -71,7 +75,11 @@ function makeWorld({ frames }) {
     visibilityState: 'visible',
     createElement: (t) => makeEl(t),
     createTextNode: (t) => ({ nodeValue: t }),
-    getElementById: () => null,
+    // The current design holds the app's report until the top bar is really painted: in the document,
+    // with a box, visible, and still there on the next check. A stub whose getElementById returns null
+    // can never open that gate, so the overlay stays and every check reads as "the hide is broken" -
+    // a harness that predates the gate, not a product fault. Model the top bar the design needs.
+    getElementById: (id) => (id === 'topbar' ? topbar : null),
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
@@ -81,7 +89,7 @@ function makeWorld({ frames }) {
     document, console: { log: (...a) => logs.push(a.join(' ')), warn() {}, error() {} },
     performance: { now: () => Date.now() - start },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    getComputedStyle: () => ({ backgroundColor: 'rgb(7,4,10)', animationName: 'none' }),
+    getComputedStyle: () => ({ backgroundColor: 'rgb(7,4,10)', animationName: 'none', display: 'block', visibility: 'visible', opacity: '1' }),
     setTimeout, clearTimeout, setInterval, clearInterval,
     Date, Math, JSON,
     innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,

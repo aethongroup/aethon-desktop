@@ -115,7 +115,11 @@ if (grab('CEIL') !== 2500) fail('the grace after the app paint is not 2500 ms');
 if (grab('BACKSTOP') !== 8000) fail('the absolute backstop is not 8000 ms');
 if (grab('FLOOR') !== 650) fail('the floor against flashing is not 650 ms');
 if (!/overlay-hide-backstop/.test(openSrc) && !/finish\('backstop'\)/.test(openSrc)) fail('nothing ends the overlay at the backstop');
-if (!/app-ready-floor/.test(openSrc)) fail('the overlay does not hold to the floor when the app paints fast');
+// Assert the behaviour, not a label: the floor has to be *used* in a hold path, so renaming the
+// finish reason cannot fail a test while the property still holds (and vice versa).
+if (!/held\s*>=\s*FLOOR/.test(openSrc) || !/FLOOR\s*-\s*held/.test(openSrc)) {
+  fail('the overlay does not hold to the floor when the app paints fast');
+}
 
 
 // 8. the opening screen must never eat the first click
