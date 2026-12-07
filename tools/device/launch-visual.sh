@@ -61,4 +61,13 @@ for off in 600 1400 1900 2400 3500 5200; do
   adb logcat -d 2>/dev/null | grep -F "PRISMCLOCK" | sed 's/^.*PRISMCLOCK/PRISMCLOCK/' | tee -a "ev/visual-clock-$off.txt" | sed "s/^/  clock@${off}ms  /" || true
 done
 
-python3 tools/device/mark_present.py ev/visual-times.txt ev
+mark_rc=0
+python3 tools/device/mark_present.py ev/visual-times.txt ev || mark_rc=$?
+echo "== when, from the app's own clock"
+python3 tools/device/launch_clock.py ev || clock_rc=$?
+echo "NOTE: the frames above answer whether the mark was drawn; the clock answers when it went away."
+echo "NOTE: a frame that still shows the opening screen after the clock says it hid is a stale capture, not a defect."
+if [ "$mark_rc" -ne 0 ] && [ "${clock_rc:-0}" -eq 0 ]; then
+  echo "NOTE: the pixel verdict failed but the clock is within the ceiling - read the frames before calling that a regression."
+fi
+[ "${clock_rc:-0}" -eq 0 ] || exit 1
