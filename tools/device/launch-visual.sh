@@ -17,8 +17,15 @@ activity=$pkg/.MainActivity
 # every timestamp came back none and the check passed on nothing. All candidates are written to the
 # artifact so the choice can be audited.
 adb shell dumpsys SurfaceFlinger --list | tr -d '\r' > ev/visual-layers.txt
-layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | grep -E '#0$' | head -1)
-[ -n "$layer" ] || layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | head -1)
+# set -e kills the script on an assignment whose command substitution exits non-zero, and a grep with no
+# match does exactly that: run 47735203956 died here, one line in, with no output at all. Every one of
+# these is `|| true` and the emptiness is checked explicitly.
+layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | grep -E '#0$' | head -1 || true)
+[ -n "${layer:-}" ] || layer=$(grep -F "$pkg" ev/visual-layers.txt | grep -viE 'InputSink|Background|Cursor|Bounds' | head -1 || true)
+if [ -z "${layer:-}" ]; then
+  echo "VERDICT NOT MEASURED [visual]: no surface layer for $pkg in SurfaceFlinger --list"
+  exit 1
+fi
 echo "layer: $layer" | tee ev/visual-layer.txt
 
 for off in 800 1300 2000; do
