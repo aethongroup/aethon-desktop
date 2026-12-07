@@ -168,7 +168,13 @@ jobs:
             chmod 600 "$HOME/.sx-ks-pass"
             ( cd android/sentrix && VC=20 VN=2.2.12 ./build.sh 2>&1 | tail -3 )
             test -f android/sentrix/Sentrix-Android-2.2.12.apk || { echo 'NOT MEASURED: the older copy was not built, so the update card was never exercised'; exit 1; }
-            adb install -r android/sentrix/Sentrix-Android-2.2.12.apk | tee ev/update-install-old.txt
+            echo '--- the older build goes on a clean install: the new build is already on the phone, and Android refuses a downgrade'
+            adb shell am force-stop app.sentrix || true
+            adb uninstall app.sentrix || true
+            adb install android/sentrix/Sentrix-Android-2.2.12.apk | tee ev/update-install-old.txt
+            grep -q 'Success' ev/update-install-old.txt || { echo 'FAIL: the older build would not install, so the update card was never exercised'; cat ev/update-install-old.txt; exit 1; }
+            adb shell dumpsys package app.sentrix | grep -E 'versionCode|versionName' | tee ev/update-old-version.txt
+            grep -q 'versionCode=20' ev/update-old-version.txt || { echo 'NOT MEASURED: the package on the phone is not the older build, so the card check would prove nothing'; cat ev/update-old-version.txt; exit 1; }
             adb shell appops set app.sentrix REQUEST_INSTALL_PACKAGES allow || true
             adb shell am force-stop app.sentrix; sleep 2
             adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 16
@@ -189,6 +195,12 @@ jobs:
             echo '--- what the system said on the installer screen (Play Protect wording is recorded, not judged, here: this image has no Play Protect)'
             grep -io 'play protect\|unsafe\|blocked\|scanned\|install unknown apps' ev/update-installer.xml 2>/dev/null | sort | uniq -c || echo 'no Play Protect or unknown-sources wording on the installer screen'
             adb shell input keyevent 4 || true
+            echo '--- installing the built APK over the older build must land the new version'
+            adb install -r apk/sentrix.apk | tee ev/update-install-new.txt
+            grep -q 'Success' ev/update-install-new.txt || { echo 'FAIL: the built APK would not install over the older build'; cat ev/update-install-new.txt; exit 1; }
+            adb shell dumpsys package app.sentrix | grep -E 'versionCode|versionName' | tee ev/update-new-version.txt
+            grep -q 'versionCode=${{ inputs.vc }}' ev/update-new-version.txt || { echo 'FAIL: after installing the built APK the package is not the versionCode this gate built'; cat ev/update-new-version.txt; exit 1; }
+            grep -q 'versionName=${{ inputs.vn }}' ev/update-new-version.txt || { echo 'FAIL: after installing the built APK the package is not the versionName this gate built'; cat ev/update-new-version.txt; exit 1; }
       - name: The built app must not report its paint from an animation frame
         run: |
           set -e
