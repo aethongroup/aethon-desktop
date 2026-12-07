@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android-12 window background, inflated before the activity exists.
+     class= must name SplashMarkDrawable in YOUR package. -->
+<drawable class="com.aethon.lucid.SplashMarkDrawable"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/splash_mark"
+    fillColor="@color/splash_bg"
+    fraction="0.296" />

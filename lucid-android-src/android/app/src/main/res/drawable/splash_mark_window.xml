@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The starting window, inflated from XML so it is in place before the system builds the window.
-     SplashMarkDrawable draws the #06060d fill and then splash_mark inside a square box of
-     round(0.296 x the short side), which is the box the page's opening screen draws. -->
-<com.aethon.lucid.SplashMarkDrawable
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/splash_mark" />
