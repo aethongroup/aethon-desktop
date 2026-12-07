@@ -22,9 +22,21 @@ const LS = 'lucid.v1';
 const DB_NAME = 'lucid-db';
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
+/* With nothing stored, the device's language decides - exact tag first (ar-EG finds ar-EG), then the
+   base tag (ar-EG finds ar), then English. A stored choice still wins, because DEFAULT is only used
+   when there is no stored settings object. A dictionary of 98 languages is worth nothing if the app
+   opens in English on a phone set to Arabic. */
+function deviceLang() {
+  const langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map(x => String(x).toLowerCase());
+  const list = window.LUCID_LANGS || [];
+  const norm = (code) => (code === 'en-US' ? 'en' : code === 'ar-EG' ? 'ar' : code);
+  for (const tag of langs) { const hit = list.find(l => String(l[0]).toLowerCase() === tag); if (hit) return norm(hit[0]); }
+  for (const tag of langs) { const base = tag.split('-')[0]; const hit = list.find(l => String(l[0]).toLowerCase().split('-')[0] === base); if (hit) return norm(hit[0]); }
+  return 'en';
+}
 const DEFAULT = () => ({
   v: 1,
-  lang: 'en', reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
+  lang: deviceLang(), reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
   name: '', plan: 'lite',
   chats: [], folders: [{ id: 'f1', name: 'Work' }, { id: 'f2', name: 'Study' }],
   activeChat: null,

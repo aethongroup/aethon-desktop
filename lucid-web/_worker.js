@@ -351,41 +351,89 @@ async function handleHealth(url, env) {
   return new Response(JSON.stringify(out), { headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
+/* ---------------- search ----------------
+   Every source here is keyword-shaped, and the caller sends a sentence: an Arabic question carries
+   words like النهاردة and آخر that are not its subject, so a keyword index answers nothing, and one
+   that answers with a 200 and no items is a failure, not a success. So: reduce the sentence to its
+   content words, ask each source with those, and count only parsed items as an answer. */
+const AR_STOP = new Set(('النهاردة اليوم دلوقتي الآن الان آخر اخر إيه ايه إزاى ازاي إزاي في من على عن ليه ليش كام امتى إمتى مين ماذا هل ما هو هي أفضل افضل أحسن احسن عايز عاوز محتاج ممكن لوسمحت لو سمحت أنا انا إنت انت كيف لماذا متى أين اين هذا هذه ذلك التي الذي اللي يا مع بدون عند قد كان كانت يكون تكون بس كمان برضه بردو كده كدا فين وين فينك دة ده دي دول بقى خلاص كمان كمان عشان علشان لاني لأني ازاى أزاى فيه فيها منه منها عني عنى ليا لي').split(/\s+/));
+const EN_STOP = new Set(('the a an of for to in on at is are was were what which how when where who why do does did i you we they it my your latest today current newest about please tell me give show').split(/\s+/));
+function keyTerms(q) {
+  const words = String(q).replace(/[؟?.,!،;:"'()\[\]]/g, ' ').split(/\s+/).filter(Boolean);
+  const kept = words.filter(w => !AR_STOP.has(w) && !EN_STOP.has(w.toLowerCase()) && w.length > 1);
+  return (kept.length ? kept : words).join(' ');
+}
+const unent = (x) => String(x).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+const UA_MOB = { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36' };
+
+async function srcDuck(q, ar) {
+  const r = await timeout(fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + (ar ? '&kl=eg-ar' : ''), { headers: UA_MOB }), 12000);
+  const html = await r.text();
+  if (!r.ok || !/result__a/.test(html)) return [];          /* a challenge page is a failure, not an empty answer */
+  const out = [];
+  const re = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:class="result__snippet"[^>]*>([\s\S]*?)<\/a>)?/g;
+  let m;
+  while ((m = re.exec(html)) && out.length < 5) {
+    let u = m[1].replace(/&amp;/g, '&');
+    const dd = u.match(/[?&]uddg=([^&]+)/); if (dd) u = decodeURIComponent(dd[1]);
+    if (!/^https?:/.test(u)) continue;
+    out.push({ title: unent(m[2]), url: u, snippet: unent(m[3] || ''), src: 'ddg' });
+  }
+  return out;
+}
+async function srcNews(q, ar) {
+  const r = await timeout(fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q) + (ar ? '&hl=ar&gl=EG&ceid=EG:ar' : '&hl=en-US&gl=US&ceid=US:en'), { headers: UA_MOB }), 10000);
+  const xml = await r.text();
+  const out = []; const re = /<item>([\s\S]*?)<\/item>/g; let m;
+  const tag = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? unent(k[1]) : ''; };
+  while ((m = re.exec(xml)) && out.length < 5) {
+    const u = tag(m[1], 'link'); if (u) out.push({ title: tag(m[1], 'title'), url: u, snippet: tag(m[1], 'source'), src: 'news' });
+  }
+  return out;
+}
+async function srcWiki(q, ar) {
+  const lang = ar ? 'ar' : 'en';
+  const r = await timeout(fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=' + encodeURIComponent(q), { headers: { 'user-agent': 'LucidBot/1.0 (lucid-aethon.pages.dev)' } }), 10000);
+  const j = await r.json().catch(() => ({}));
+  return ((j.query && j.query.search) || []).map(x => ({ title: x.title, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(String(x.title).replace(/ /g, '_')), snippet: unent(x.snippet || ''), src: 'wiki' }));
+}
+async function srcBing(q, ar) {
+  const r = await timeout(fetch('https://www.bing.com/news/search?format=rss&mkt=' + (ar ? 'ar-EG' : 'en-US') + '&q=' + encodeURIComponent(q), { headers: UA_MOB }), 12000);
+  const xml = await r.text();
+  const out = []; const re = /<item>([\s\S]*?)<\/item>/g; let m;
+  const tag = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? unent(k[1]) : ''; };
+  while ((m = re.exec(xml)) && out.length < 5) {
+    const u = tag(m[1], 'link'); if (u) out.push({ title: tag(m[1], 'title'), url: u, snippet: tag(m[1], 'description'), src: 'bing' });
+  }
+  return out;
+}
+
 async function handleSearch(url) {
   const q = (url.searchParams.get('q') || '').slice(0, 200);
   if (!q) return new Response(JSON.stringify({ results: [] }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  const ar = /[\u0600-\u06FF]/.test(q);
+  const terms = keyTerms(q);
   const out = [];
-  const clean = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
-  try {
-    const r = await timeout(fetch((/news|latest|today|breaking|headline|أخبار|اخبار|آخر|النهاردة/i.test(q) ? 'https://www.bing.com/news/search' : 'https://www.bing.com/search') + '?format=rss&q=' + encodeURIComponent(q), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36' } }), 12000);
-    const xml = await r.text();
-    const re = /<item>([\s\S]*?)<\/item>/g; let m;
-    const tag = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? clean(k[1].replace(/<!\[CDATA\[|\]\]>/g, '')) : ''; };
-    while ((m = re.exec(xml)) && out.length < 6) {
-      const u = tag(m[1], 'link'); if (u) out.push({ title: tag(m[1], 'title'), url: u, snippet: (tag(m[1], 'pubDate') ? tag(m[1], 'pubDate').slice(0, 16) + ' - ' : '') + tag(m[1], 'description') });
-    }
-  } catch (e) {}
-  if (out.length < 3) {
-    try {
-      const ar = /[\u0600-\u06FF]/.test(q);
-      const r = await timeout(fetch('https://news.google.com/rss/search?q=' + encodeURIComponent(q.replace(/\b(latest|news|about|today)\b/gi, ' ').trim() || q) + (ar ? '&hl=ar&gl=EG&ceid=EG:ar' : '&hl=en-US&gl=US&ceid=US:en'), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/130 Mobile Safari/537.36' } }), 10000);
-      const xml = await r.text();
-      const re = /<item>([\s\S]*?)<\/item>/g; let m;
-      const tg = (x, t) => { const k = x.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')); return k ? clean(k[1].replace(/<!\[CDATA\[|\]\]>/g, '')) : ''; };
-      while ((m = re.exec(xml)) && out.length < 6) {
-        const u = tg(m[1], 'link'); if (u) out.push({ title: tg(m[1], 'title'), url: u, snippet: (tg(m[1], 'pubDate') || '').slice(0, 16) + ' - ' + (tg(m[1], 'source') || '') });
-      }
-    } catch (e) {}
+  const seen = new Set();
+  /* Matching a word is not answering a question. A result whose title and snippet share no token
+     with what was asked is noise, however highly the index ranked it: a singer's page for a question
+     about the pyramids. Tokens of three letters or more, compared after stripping the Arabic article. */
+  const stem = (w) => String(w).replace(/^(ال|وال|بال|كال|فال)/, '').toLowerCase();
+  const want = new Set(terms.split(/\s+/).map(stem).filter(w => w.length >= 3));
+  const relevant = (x) => {
+    if (!want.size) return true;
+    const hay = new Set((String(x.title || '') + ' ' + String(x.snippet || '')).split(/[^\p{L}\p{N}]+/u).map(stem).filter(Boolean));
+    for (const w of want) if (hay.has(w)) return true;
+    return false;
+  };
+  const take = (items) => { for (const x of items) { if (!x.url || seen.has(x.url) || !relevant(x)) continue; seen.add(x.url); out.push(x); } };
+  for (const src of [srcDuck, srcNews, srcWiki, srcBing]) {
+    if (out.length >= 6) break;
+    try { take(await src(terms, ar)); } catch (e) {}
+    /* One source that answers badly should not stop the next one: keep asking until six items. */
   }
-  if (out.length < 3) {
-    try {
-      const lang = /[\u0600-\u06FF]/.test(q) ? 'ar' : 'en';
-      const r = await timeout(fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=' + encodeURIComponent(q), { headers: { 'user-agent': 'LucidBot/1.0 (lucid-aethon.pages.dev)' } }), 10000);
-      const j = await r.json();
-      for (const x of (j.query && j.query.search) || []) out.push({ title: x.title, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')), snippet: clean(x.snippet) });
-    } catch (e) {}
-  }
-  return new Response(JSON.stringify({ results: out.slice(0, 6) }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  return new Response(JSON.stringify({ results: out.slice(0, 6), terms, lang: ar ? 'ar' : 'en' }), { headers: { ...CORS, 'content-type': 'application/json' } });
 }
 
 

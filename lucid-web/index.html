@@ -96,7 +96,15 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
    Sindhi, Uyghur and Kurdish get rtl instead of inheriting the document's ltr. */
 (function(){try{
   var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;
-  if(!l||!/^[a-zA-Z-]{2,7}$/.test(l))return;
+  /* Nothing stored yet: the device's language decides, and its direction has to be on the document
+     before the first paint. app.js resolves the exact code from the same tags at init; here only the
+     direction and the tag are needed, because the shell painted first is language-neutral. */
+  if(!l||!/^[a-zA-Z-]{2,7}$/.test(l)){
+    var d=(navigator.languages&&navigator.languages[0])||navigator.language||'en';
+    document.documentElement.lang=String(d).slice(0,7);
+    document.documentElement.dir=/^(ar|fa|he|ur|ps|sd|ug|ku|yi)/i.test(d)?'rtl':'ltr';
+    return;
+  }
   document.documentElement.lang=l;
   document.documentElement.dir=/^(ar|fa|he|ur|ps|sd|ug|ku|yi)/i.test(l)?'rtl':'ltr';
   var m=document.querySelector('meta[name=lucid-build]');
