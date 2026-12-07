@@ -118,9 +118,11 @@ jobs:
             || { echo "FAIL: the starting window paints no fill"; exit 1; }
           grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" \
             || { echo "FAIL: the starting window has no mark on it"; exit 1; }
-            || { echo "FAIL: SplashMarkDrawable has no no-argument constructor, so the framework cannot inflate it"; exit 1; }
-          grep -q 'public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs' "$SRC/SplashMarkDrawable.java" \
-            || { echo "FAIL: SplashMarkDrawable does not read its attributes on inflation"; exit 1; }
+          # The cover is the same layer-list, so both Android surfaces carry the
+          # same 83 dp of ink: a cover that followed the short side would pop at
+          # the hand-over against the platform's fixed-dp icon.
+          grep -q 'cover.setBackgroundResource(R.drawable.launch_background)' "$SRC/MainActivity.java" \
+            || { echo "FAIL: the cover is not the 83 dp layer-list"; exit 1; }
           grep -q 'getWindow().setBackgroundDrawable' "$SRC/MainActivity.java" \
             && { echo "FAIL: the window background is being set in code, which is too late for the starting window"; exit 1; } || true
           grep -q '@drawable/splash_icon' "$RES/values-v31/styles.xml" \
