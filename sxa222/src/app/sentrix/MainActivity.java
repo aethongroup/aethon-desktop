@@ -1,6 +1,7 @@
 package app.sentrix;
 import android.app.Activity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.os.Bundle;
 import android.webkit.*;
 import android.net.Uri;
@@ -11,14 +12,32 @@ import java.net.*;
 import org.json.*;
 public class MainActivity extends Activity {
  WebView web;
- private void immersive(){try{View v=getWindow().getDecorView();v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}catch(Exception e){}}
- @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)immersive();}
+ // The user rule (2026-12-07): nothing may be drawn under the phone status bar and nothing may be
+ // clipped by the navigation or gesture bar. This app used to go full immersive
+ // (SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | HIDE_NAVIGATION | IMMERSIVE_STICKY), which drew the whole UI
+ // under the status bar and the gesture bar. The window now fits the system bars, and the listener
+ // below pads by the real insets as well, so a device or OS version that forces edge-to-edge still
+ // keeps the content clear of the bars, the display cutout and the keyboard.
+ private void fitSystemBars(){
+  try{
+   web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){
+    @Override public WindowInsets onApplyWindowInsets(View v,WindowInsets insets){
+     int l,t,r,b;
+     if(android.os.Build.VERSION.SDK_INT>=30){android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());l=i.left;t=i.top;r=i.right;b=i.bottom;}
+     else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();}
+     v.setPadding(l,t,r,b);
+     return insets;
+    }
+   });
+   web.setFitsSystemWindows(true);
+  }catch(Exception e){}
+ }
  static final String HOME="https://appassets.androidplatform.net/index.html";
  @Override public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
  public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
  public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
- });web.loadUrl(HOME);immersive();}
+ });web.loadUrl(HOME);fitSystemBars();}
  class Store {
  @JavascriptInterface public synchronized String load(){try{File f=new File(getFilesDir(),"sentrix-local.json");byte[] b=new byte[(int)f.length()];try(FileInputStream in=new FileInputStream(f)){int n=0,x;while(n<b.length&&(x=in.read(b,n,b.length-n))>0)n+=x;}return new String(b,"UTF-8");}catch(Exception e){return "null";}}
  @JavascriptInterface public synchronized void save(String data){try{if(data.length()>20000000)return;new JSONObject(data);File f=new File(getFilesDir(),"sentrix-local.json"),t=new File(getFilesDir(),"sentrix-local.tmp");try(FileOutputStream out=new FileOutputStream(t)){out.write(data.getBytes("UTF-8"));out.getFD().sync();}if(!t.renameTo(f))throw new IOException();}catch(Exception e){Log.e("SentrixLocal","Local save failed");}}
