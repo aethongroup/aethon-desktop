@@ -1,0 +1,112 @@
+name: LUCID glass bench (device, cold then warm)
+# The LUCID agent's own bench, run where it can be run: on a device, with the app's real
+# WebView. Its headless attempt was vsync-locked and reported the same 16.7 ms with the
+# glass on and off, and it refused to report that number, which was the right call.
+#
+# Nothing here judges the result. It runs the script twice back to back - a cold device
+# and a warm one differ - prints both JSON objects, and keeps the logs. The script exits
+# 2 with NOT MEASURED rather than a number it did not earn, and that exit is carried into
+# the log unchanged.
+concurrency:
+  group: glass-bench-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench_ref:
+        description: commit that holds tools/release/lucid-glass-bench.py
+        required: false
+        default: 23bc7b3
+      bench_blob:
+        description: the git blob hash that script must have at that commit
+        required: false
+        default: 7dbcf67e7c14557ac4423f48dfc22f951534bc42
+      frames:
+        description: frames per pass
+        required: false
+        default: '180'
+      panels:
+        description: glass panels overlaid on the live app
+        required: false
+        default: '4'
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The bench script, at the commit that was written for this
+        run: |
+          set -e
+          curl -sSL -o bench.py "https://raw.githubusercontent.com/${{ github.repository }}/${{ inputs.bench_ref }}/tools/release/lucid-glass-bench.py"
+          test -s bench.py || { echo "FAIL: no bench script at ${{ inputs.bench_ref }}"; exit 1; }
+          GOT=$(git hash-object bench.py)
+          echo "bench.py git blob $GOT"
+          test "$GOT" = "${{ inputs.bench_blob }}" || {
+            echo "FAIL: the script at ${{ inputs.bench_ref }} is not the one this bench was written against"
+            echo "  wanted ${{ inputs.bench_blob }}"
+            echo "  got    $GOT"
+            exit 1; }
+          python3 -c "import ast,sys;ast.parse(open('bench.py').read());print('bench.py parses')"
+
+      - name: The LUCID build being measured
+        run: |
+          set -e
+          curl -sSL -o LUCID.apk https://aethon-dl.aethongroup.workers.dev/dl/lucid/android
+          test -s LUCID.apk || { echo "FAIL: the download route served no LUCID APK"; exit 1; }
+          echo "LUCID.apk $(stat -c%s LUCID.apk) bytes sha256 $(sha256sum LUCID.apk | cut -d' ' -f1)"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$AAPT" dump badging LUCID.apk | grep -m1 '^package:' | tee /tmp/badging.txt
+          grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || {
+            echo "FAIL: the APK on the LUCID route is not com.aethon.lucid"; exit 1; }
+
+      - name: The bench's one dependency
+        run: |
+          set -e
+          python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
+      - name: Measure with the app in front, cold then warm
+        timeout-minutes: 30
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -e
+            mkdir -p ev
+            adb install -r LUCID.apk
+            adb logcat -c
+            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
+            # The app has to be in front with its WebView alive before the bench can attach.
+            for i in $(seq 1 30); do
+              P=$(adb shell pidof com.aethon.lucid | tr -d '\r')
+              [ -n "$P" ] && { echo "com.aethon.lucid is running as pid $P"; break; }
+              sleep 2
+            done
+            sleep 20
+            adb exec-out screencap -p > ev/0-in-front.png || true
+            echo "--- run 1 of 2 (cold device)"
+            python3 bench.py --frames "${{ inputs.frames }}" --panels "${{ inputs.panels }}" > ev/bench-1.json 2> ev/bench-1.err || echo "run 1 exited $?"
+            cat ev/bench-1.json; cat ev/bench-1.err || true
+            sleep 5
+            echo "--- run 2 of 2 (warm device)"
+            python3 bench.py --frames "${{ inputs.frames }}" --panels "${{ inputs.panels }}" > ev/bench-2.json 2> ev/bench-2.err || echo "run 2 exited $?"
+            cat ev/bench-2.json; cat ev/bench-2.err || true
+            adb exec-out screencap -p > ev/3-after.png || true
+            adb logcat -d > ev/logcat.txt || true
+            echo "--- what the two runs said, side by side"
+            for f in ev/bench-1.json ev/bench-2.json; do
+              echo "$f: $(head -c 400 "$f")"
+            done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lucid-glass-bench
+          path: ev/
+          if-no-files-found: warn
