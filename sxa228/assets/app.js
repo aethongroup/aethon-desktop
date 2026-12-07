@@ -121,5 +121,3 @@ draw();
    until the backstop. The report goes out on a timer; a frame only makes it earlier if frames are
    actually arriving. */
 try{(function(){var sent=false;function report(){if(sent)return;sent=true;try{window.__sentrixPaintedAt=Math.round(performance.now());}catch(e){}try{document.documentElement.setAttribute('data-sentrix-painted','1');}catch(e){}try{if(window.SentrixOpen&&window.SentrixOpen.done)window.SentrixOpen.done();}catch(e){}try{window.dispatchEvent(new Event('sentrix:painted'));}catch(e){}}setTimeout(report,60);try{requestAnimationFrame(function(){report();});}catch(e){}})();}catch(e){}
-   first draw has to reach the screen before we say so. */
-try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.__sentrixPaintedAt=Math.round(performance.now());}catch(e){}if(window.SentrixOpen&&window.SentrixOpen.done)window.SentrixOpen.done();});});}catch(e){}
