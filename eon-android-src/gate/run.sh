@@ -63,7 +63,12 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   adb logcat -c >/dev/null 2>&1 || true
   rm -rf "$dir" && mkdir -p "$dir"
   adb shell rm -f /sdcard/eon-start.mp4 >/dev/null 2>&1 || true
-  adb shell screenrecord --size 540x960 --bit-rate 4000000 --time-limit 16 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
+  # The recording size has to follow the leg, or a landscape capture is a portrait recording of a
+  # rotated screen. Run 47849814642's "landscape" frame was 1080x2220 with the portrait layout: the
+  # rotation never took and nothing noticed.
+  local vsize
+  if [ "$tag" = land ]; then vsize=960x540; else vsize=540x960; fi
+  adb shell screenrecord --size "$vsize" --bit-rate 4000000 --time-limit 16 /sdcard/eon-start.mp4 >/dev/null 2>&1 &
   local rec=$!
   sleep 2
   # The start's own answer, kept. Run 47846060794 recorded sixteen seconds of the launcher and
@@ -115,7 +120,28 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
 echo "--- portrait start"
 record_start 0 "$EV/frames-port" port
 echo "--- landscape start"
+# A landscape leg that never leaves portrait measured nothing. The rotation is forced with
+# accelerometer rotation off, and the captured frame is then checked: wider than tall, or this leg
+# fails instead of reporting a portrait picture as landscape.
+adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
+sleep 3
+echo "rotation: $(adb shell settings get system user_rotation 2>/dev/null | tr -d '\r')"
 record_start 1 "$EV/frames-land" land
+LANDW=$(python3 - "$EV/eon-1-first-land.png" <<'PYEOF'
+import struct,sys
+d=open(sys.argv[1],'rb').read(33)
+w,h=struct.unpack('>II', d[16:24])
+print(w,h)
+PYEOF
+)
+set -- $LANDW
+if [ "${1:-0}" -gt "${2:-0}" ]; then
+  echo "PASS: the landscape capture is landscape (${1}x${2})"
+else
+  echo "FAIL: the landscape capture is ${1:-?}x${2:-?}, not wider than tall - the device never rotated, so this leg measured nothing"
+  exit 1
+fi
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 
 echo "--- the app's own edges, portrait and landscape"

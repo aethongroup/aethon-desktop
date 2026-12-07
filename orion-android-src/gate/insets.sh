@@ -29,40 +29,83 @@ rotate() {
   adb shell settings put system user_rotation "$1" >/dev/null 2>&1 || true
 }
 
+# The device has to have bars to measure. Without this the emulator can report a zero bottom and a
+# zero top for the honest reason that nothing is there, and a zero then proves nothing either way.
+# A cutout overlay for the top, gesture navigation for the bottom.
+for ov in com.android.internal.display.cutout.emulation.tall com.android.internal.systemui.navbar.gestural; do
+  adb shell cmd overlay enable "$ov" >/dev/null 2>&1 || echo "NOTE: could not enable $ov"
+done
+sleep 2
+echo "--- bars on this device: $(adb shell cmd overlay list 2>/dev/null | grep -c '\[x\].*cutout.emulation') cutout overlay(s), nav $(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')"
+
+png_size() { python3 - "$1" <<'PYEOF'
+import struct,sys
+d=open(sys.argv[1],'rb').read(33)
+w,h=struct.unpack('>II', d[16:24])
+print(w,h)
+PYEOF
+}
+
+# The wrapper's manifest locks the activity to landscape, so there is one orientation to measure and
+# calling three captures three orientations was wrong: every leg was landscape because every leg had
+# to be. The reading is taken once, in landscape, and the gate says portrait cannot exist here.
 grab() {
   local label=$1
   adb logcat -d -s ORION:I > "/tmp/orion-$label.txt" 2>/dev/null || true
   echo "--- [$label] the shell's own insets line"
   grep -o "\[insets\].*" "/tmp/orion-$label.txt" | tail -3 || echo "(none)"
-  echo "--- [$label] console lines logged: $(grep -c 'console ' "/tmp/orion-$label.txt")"
-  echo "--- [$label] host= present in the insets line: $(grep -c 'host=' "/tmp/orion-$label.txt")"
+  echo "--- [$label] console lines logged: $(grep -c 'console ' "/tmp/orion-$label.txt" || true)"
   echo "--- [$label] the wrapper's own insets line"
   grep "insets status=" "/tmp/orion-$label.txt" | tail -2 || echo "(none)"
-  echo "--- [$label] screen and activity orientation"
   adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
-  adb shell dumpsys activity activities 2>/dev/null | grep -m3 -E "mOrientation|requestedOrientation|screenOrientation" || true
   adb exec-out screencap -p > "ev/$label.png" 2>/dev/null || true
   adb shell wm size | tr -d '\r' | sed 's/^/    screen: /'
 }
 
-rotate 0
+rotate 1
 sleep 2
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/tmp/start.txt 2>&1 || true
-grep -E "Status|Activity" /tmp/start.txt | tr '\n' ' ' | sed 's/^/launch: /'
-echo
+START=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
+echo "launch: $START"
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+[ -n "$PID" ] || { echo "FAIL: $PKG is not running after the launch"; adb logcat -d | grep -E "aethon.orion|AndroidRuntime" | tail -20 || true; exit 1; }
+echo "pid: $PID"
 sleep 14
-grab portrait
-
-rotate 1
-sleep 10
 grab landscape
 
-rotate 0
-sleep 10
-grab portrait-again
-
 echo "--- the reading"
-grep -ho "\[insets\].*" /tmp/orion-*.txt | sort -u
+grep -ho "\[insets\].*" /tmp/orion-landscape.txt | sort -u
+LINE=$(grep -ho "\[insets\].*" /tmp/orion-landscape.txt | tail -1)
+[ -n "$LINE" ] || { echo "FAIL: the page printed no [insets] line, so nothing about the safe area was measured"; exit 1; }
+
+# The capture has to be the app, and it has to be landscape. A leg that never left portrait measured
+# nothing, which is how the EON landscape capture passed with a portrait layout in it.
+if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
+  echo "PASS: the app is the focused window at the capture"
+else
+  echo "FAIL: the app is not the focused window at the capture - nothing here is evidence"
+  adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2
+  exit 1
+fi
+set -- $(png_size ev/landscape.png)
+W=$1; H=$2
+echo "--- capture is ${W}x${H}"
+if [ "$W" -gt "$H" ]; then echo "PASS: the capture is landscape (${W} wide, ${H} tall)"; else echo "FAIL: the capture is ${W}x${H}, not landscape - this leg did not rotate"; exit 1; fi
+
+# The host value, asserted rather than counted. Counting the literal string `host=` passed while the
+# value was `none`, which is how a missing bridge read as a pass.
+HOST=$(printf '%s' "$LINE" | sed -n 's/.*host=\([^ ]*\).*/\1/p')
+echo "--- host value: $HOST"
+case "$HOST" in
+  none|error|'') echo "FAIL: window.ORION_HOST.insets() is not reachable from the page, so the wrapper's insets are unverified"; exit 1;;
+esac
+HB=$(printf '%s' "$HOST" | sed -n 's/.*"bottom":\([0-9]*\).*/\1/p')
+HT=$(printf '%s' "$HOST" | sed -n 's/.*"top":\([0-9]*\).*/\1/p')
+echo "--- host insets: top=${HT:-?} bottom=${HB:-?}"
+if [ -n "$HB" ] && [ "$HB" -gt 0 ]; then echo "PASS: the wrapper reports a real bottom inset of $HB px"; else echo "FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1; fi
+if [ -n "$HT" ] && [ "$HT" -gt 0 ]; then echo "PASS: the wrapper reports a real top inset of $HT px under the cutout"; else echo "NOTE: the host top is ${HT:-missing}; no cutout reached the window"; fi
+echo "--- portrait: locked by the manifest (screenOrientation), so this wrapper cannot show one; the landscape reading above is the only orientation there is"
+echo "PASS: ORION's safe area is measured from the wrapper's own numbers"
+

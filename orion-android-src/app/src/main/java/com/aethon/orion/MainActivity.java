@@ -19,6 +19,7 @@ import android.view.WindowInsetsController;
 import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -44,6 +45,16 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private WebView web;
+
+    /* The wrapper's own reading of the platform insets, kept for the page. The page cannot see this
+       padding - the WebView sits inside a root view that already carries it, so the page's own
+       env(safe-area-inset-*) is correctly zero - and until now it had no way to ask, so its line
+       read host=none and the only number anyone could quote was the page's fallback. These four
+       numbers are what the wrapper actually padded by. */
+    private volatile int hostTop = 0;
+    private volatile int hostBottom = 0;
+    private volatile int hostLeft = 0;
+    private volatile int hostRight = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -87,6 +98,17 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(DESKTOP_UA + " ORION-Android/" + BuildConfig.VERSION_NAME);
+
+        /* window.ORION_HOST.insets() -> {"top":N,"bottom":N,"left":N,"right":N} in px, the wrapper's
+           measured insets. The page probes for exactly this and prints the answer in its [insets]
+           line; the gate asserts a real host and a non-zero bottom on a device with a bar. */
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public String insets() {
+                return "{\"top\":" + hostTop + ",\"bottom\":" + hostBottom
+                        + ",\"left\":" + hostLeft + ",\"right\":" + hostRight + "}";
+            }
+        }, "ORION_HOST");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -205,6 +227,10 @@ public class MainActivity extends Activity {
                 + " cutoutTop=" + cutTop + " cutoutLeft=" + cutLeft
                 + " cutoutRight=" + cutRight + " padBottom=" + padBottom
                 + " padTop=" + cutTop);
+        hostTop = cutTop;
+        hostBottom = padBottom;
+        hostLeft = cutLeft;
+        hostRight = cutRight;
         padTarget.setPadding(cutLeft, cutTop, cutRight, padBottom);
         if (statusShown || navShown) {
             padTarget.post(new Runnable() {
