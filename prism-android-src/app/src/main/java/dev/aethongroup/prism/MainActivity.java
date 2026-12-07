@@ -274,6 +274,48 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* Saving an export where the person can find it. The page opens a session, sends chunks and closes
+           it, so a finished video never crosses the bridge as one enormous string. */
+        @android.webkit.JavascriptInterface
+        public String saveBegin(final String name, final String mime) {
+            if (android.os.Build.VERSION.SDK_INT < 29
+                    && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 42);
+                    }
+                });
+                return "err:permission";
+            }
+            return SaveBridge.begin(MainActivity.this, name, mime);
+        }
+
+        @android.webkit.JavascriptInterface
+        public String saveChunk(final String token, final String base64) {
+            return SaveBridge.chunk(MainActivity.this, token, base64);
+        }
+
+        @android.webkit.JavascriptInterface
+        public String saveEnd(final String token) {
+            return SaveBridge.end(MainActivity.this, token);
+        }
+
+        @android.webkit.JavascriptInterface
+        public void saveAbort(final String token) {
+            SaveBridge.abort(MainActivity.this, token);
+        }
+
+        /* The system share sheet with the saved file attached. */
+        @android.webkit.JavascriptInterface
+        public void shareFile(final String uri, final String mime, final String name) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { SaveBridge.share(MainActivity.this, uri, mime, name); }
+            });
+        }
+
         /* The page reports which button a shell dialog got. 1 is the positive one, 0 anything else. */
         @android.webkit.JavascriptInterface
         public void uiResult(final String id, final int which) {

@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-files-path name="updates" path="Download/" />
     <cache-path name="cache" path="." />
+    <external-path name="movies" path="Movies/PRISM/" />
+    <external-path name="downloads" path="Download/PRISM/" />
 </paths>

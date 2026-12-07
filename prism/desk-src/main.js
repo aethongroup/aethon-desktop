@@ -176,6 +176,11 @@ function createWindow(){
   // In-app update card: injected from app/ota.js so the shipped index.html stays byte-identical to the web build.
   win.webContents.once('did-finish-load', () => {
     try { win.webContents.executeJavaScript('window.AethonReturn=' + JSON.stringify(AETHON_RETURN)).catch(() => {}); } catch (e) {}
+    /* The page shows its version and a Check for updates line when the shell says who it is; without this
+       the desktop About screen was emptier than the phone's for no reason. */
+    try {
+      win.webContents.executeJavaScript('window.PRISM_NATIVE={version:' + JSON.stringify(app.getVersion()) + ",platform:'desktop'}").catch(() => {});
+    } catch (e) {}
     try {
       const otaPath = path.join(__dirname, 'app', 'ota.js');
       if (fs.existsSync(otaPath)) win.webContents.executeJavaScript(fs.readFileSync(otaPath, 'utf8')).catch(() => {});
