@@ -905,3 +905,13 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
      filled animation outranks a normal declaration, so opacity alone would be ignored. */
   body:has(.sheet:not([hidden]),.modal:not([hidden]),.voice:not([hidden])) #otacard.up{opacity:0;pointer-events:none;animation:none}
 }
+
+/* Memory panel: the list is what the server holds for this browser's device key. A row wraps its
+   text and keeps the delete button on the same line, so a long remembered sentence does not push
+   the button out of reach on a 360px phone. */
+.mem-block { margin-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); padding-top: 10px; }
+.mem-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mem-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.mem-text { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mem-del { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
+.mem-empty[hidden] { display: none; }

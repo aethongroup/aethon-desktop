@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v774">
+<meta name="lucid-build" content="v776">
 <meta name="build" content="v774">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -87,7 +87,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=61">
-<link rel="stylesheet" href="styles.css?v=67">
+<link rel="stylesheet" href="styles.css?v=775">
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -271,6 +271,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <div class="row"><span data-i18n="Backup">Backup</span><button class="ghost-btn" id="exportAll" data-i18n="Export JSON">Export JSON</button></div>
       <div class="row"><span data-i18n="Restore">Restore</span><button class="ghost-btn" id="importAll" data-i18n="Import JSON">Import JSON</button><input type="file" id="importFile" accept="application/json" hidden></div>
       <div class="row"><span data-i18n="Erase all data">Erase all data</span><button class="danger-btn" id="wipeAll" data-i18n="Erase">Erase</button></div>
+      <div class="mem-block">
+        <div class="row"><span data-i18n="Memory">Memory</span><button class="ghost-btn" id="memClear" data-i18n="Clear all">Clear all</button></div>
+        <p class="hint" data-i18n="Saved in this browser only. Clearing site data loses it, and another device starts empty.">Saved in this browser only. Clearing site data loses it, and another device starts empty.</p>
+        <ul class="mem-list" id="memList"></ul>
+        <p class="hint mem-empty" id="memEmpty" data-i18n="Nothing saved yet.">Nothing saved yet.</p>
+      </div>
     </div>
 
     <div class="tab-body" data-panel="about" hidden>
@@ -310,7 +316,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=114"></script>
+<script src="app.js?v=776"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal

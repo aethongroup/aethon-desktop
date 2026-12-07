@@ -1386,6 +1386,9 @@ function switchTab(name) {
   $$('#settingsTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab-body').forEach(p => p.hidden = p.dataset.panel !== name);
   if (name === 'appearance') renderAnims();
+  /* the panel lives in the settings-init scope, the tab switcher does not: reach it through window,
+     otherwise opening the tab shows whatever was true when the page loaded. */
+  if (name === 'data' && typeof window.renderMemory === 'function') window.renderMemory();
 }
 function syncSettings() {
   fillLangSelect();
@@ -1951,6 +1954,64 @@ function wire() {
       S = Object.assign(DEFAULT(), j); await adoptInlineImages(S); written.clear(); saveNow(); applyTheme(); renderAll(); toast(t('Restored'));
     } catch (err) { toast(t('Not a valid backup file')); }
   };
+  /* ---- Memory ------------------------------------------------------------
+     What LUCID remembers about a person lives on the server, keyed by a random device key this
+     browser made once and keeps. There are no accounts, so the honest statement is the one in the
+     panel: it follows this browser, not the person. Losing site data loses it, and another device
+     starts empty. Nothing here is cached by the service worker - it ignores non-GET requests and
+     API paths - so every read is the server's current answer. */
+  const MEM_KEY = 'lucid.mem.key';
+  function memKey() {
+    let k = null;
+    try { k = localStorage.getItem(MEM_KEY); } catch (e) {}
+    if (!k) {
+      const b = new Uint8Array(16);
+      try { crypto.getRandomValues(b); } catch (e) { for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+      k = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem(MEM_KEY, k); } catch (e) {}
+    }
+    return k;
+  }
+  async function memCall(body) {
+    const r = await fetch(apiUrl('/api/memory'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-lucid-mem': memKey() },
+      body: JSON.stringify(body)
+    });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.error || ('http ' + r.status));
+    return j;
+  }
+  async function renderMemory() {
+    const list = $('#memList'), empty = $('#memEmpty');
+    if (!list) return;
+    let items = [];
+    try { items = (await memCall({ op: 'list' })).items || []; }
+    catch (e) { list.innerHTML = ''; if (empty) empty.hidden = true; return; }
+    list.innerHTML = '';
+    for (const it of items) {
+      const li = document.createElement('li'); li.className = 'mem-item';
+      const span = document.createElement('span'); span.className = 'mem-text'; span.textContent = it.text;
+      const btn = document.createElement('button'); btn.className = 'ghost-btn mem-del'; btn.textContent = t('Delete');
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try { await memCall({ op: 'forget', id: it.id }); await renderMemory(); }
+        catch (e) { btn.disabled = false; toast(t('Try again')); }
+      };
+      li.appendChild(span); li.appendChild(btn); list.appendChild(li);
+    }
+    if (empty) empty.hidden = items.length > 0;
+  }
+  const memClearBtn = $('#memClear');
+  if (memClearBtn) memClearBtn.onclick = async () => {
+    if (!askConfirm(t('Remove everything LUCID remembers here?'))) return;
+    try { await memCall({ op: 'clear' }); await renderMemory(); toast(t('Erased')); }
+    catch (e) { toast(t('Try again')); }
+  };
+  window.renderMemory = renderMemory;
+  renderMemory();
+
   $('#wipeAll').onclick = async () => { if (askConfirm(t('This erases all chats and settings from this device. Sure?'))) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast(t('Erased')); } };
 
   document.addEventListener('click', (e) => {
