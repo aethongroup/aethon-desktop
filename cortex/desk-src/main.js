@@ -63,7 +63,14 @@ function layout(){
   content.setBounds({x: 0, y: TB, width: w, height: Math.max(0, h - TB)});
 }
 function createWindow(){
-  win = new BaseWindow({width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', frame: false, icon: path.join(__dirname, 'icon.png')});
+  // A launch size the release gate can set, so a test that clicks Maximize has a window with room to
+// grow. Only read when the variable is present; a normal launch is unchanged. Clamped to the same
+// minimums the window already declares, so a test cannot ask for a size the app would refuse.
+const sizeEnv = process.env.AETHON_WINDOW_SIZE || '';
+const sizeMatch = /^(\d{2,5})x(\d{2,5})$/.exec(sizeEnv.trim());
+const winW = sizeMatch ? Math.max(900, Number(sizeMatch[1])) : 1280;
+const winH = sizeMatch ? Math.max(600, Number(sizeMatch[2])) : 800;
+win = new BaseWindow({width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', frame: false, icon: path.join(__dirname, 'icon.png')});
   bar = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'tb-preload.js'), contextIsolation: true, nodeIntegration: false}});
   content = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false}});
   win.contentView.addChildView(content);
