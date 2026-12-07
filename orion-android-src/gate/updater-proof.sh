@@ -10,6 +10,12 @@ mkdir -p ev
 
 OLD_APK=$(ls /tmp/old/*.apk | head -1)
 echo "older published build under test: $OLD_TAG -> $OLD_APK"
+# The build under test is already installed at this point, and it carries a higher
+# versionCode than the older published build, so the install is refused as a
+# downgrade (run 47894424949: INSTALL_FAILED_VERSION_DOWNGRADE, 407 over 500).
+# The proof is about the app updating itself, so it starts from a device with no
+# copy of it: uninstall first, then the older build is a clean first install.
+adb uninstall com.aethon.orion >/dev/null 2>&1 || true
 adb install -r "$OLD_APK"
 adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS 2>/dev/null || true

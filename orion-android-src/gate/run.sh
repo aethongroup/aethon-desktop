@@ -14,7 +14,9 @@ layout_line() {
     | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' | tail -1 || true
 }
 lf() {  # lf "<layout line>" w -> that field's value, empty when the line has none
-  printf '%s' "$1" | grep -o "$2=[0-9a-z]*" | cut -d= -f2 || true
+  # The field has to start at a boundary: a bare "w=" also matches inside "sw=390",
+  # and on run 47894424949 that returned "390 390" and broke the arithmetic.
+  printf '%s' "$1" | grep -oE "(^|[[:space:]])$2=[0-9a-z]*" | head -1 | cut -d= -f2 || true
 }
 wait_layout() {  # the first layout line after a (re)start, or nothing
   local L=""
