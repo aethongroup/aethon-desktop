@@ -28,7 +28,7 @@ if [ -z "${layer:-}" ]; then
 fi
 echo "layer: $layer" | tee ev/visual-layer.txt
 
-for off in 600 1400 1900 2400; do
+for off in 600 1400 1900 2400 3500; do
   adb shell dumpsys SurfaceFlinger --latency-clear >/dev/null 2>&1 || true
   adb shell am force-stop "$pkg" || true
   sleep 2

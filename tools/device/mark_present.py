@@ -13,15 +13,17 @@ except ImportError:
     raise SystemExit(1)
 
 times, ev = sys.argv[1], sys.argv[2]
+print('offset_ms  capture_ms_after_first_presented  what is on the screen')
+seen_after_deadline = []
+unanchored = []
 rows = []
 for line in open(times):
     off, tb, ta, first = line.split()
-    rows.append((int(off), int(tb), int(ta), None if first == 'none' else int(first)))
+    rows.append((int(off), int(tb), int(ta), None if first == 'none' else int(first), False))
+rows = [list(r) for r in rows]
 
-print('offset_ms  capture_ms_after_first_presented  mark')
-seen_after_deadline = []
-unanchored = []
-for off, tb, ta, first in rows:
+for row in rows:
+    off, tb, ta, first, _ = row
     path = os.path.join(ev, 'visual-%d.png' % off)
     im = Image.open(path).convert('L')
     w, h = im.size
@@ -38,14 +40,31 @@ for off, tb, ta, first in rows:
     sp = list(small.getdata())
     dark = sum(1 for v in sp if v <= 12) / float(len(sp))
     present = bright > 2000 and dark >= 0.90
+
+    # Absence of the splash is not presence of the app. A uniform fill with no mark is either the
+    # overlay gone or the window background before the WebView paints, and the mark test cannot tell
+    # them apart. The editor has its own chrome - a top bar and a mode bar - so a band of pixels away
+    # from the fill's luma near the top and the bottom of the frame is what says the app itself is
+    # painted, independently of the mark.
+    h = im.size[1]
+    def band_bright(y0, y1):
+        b = im.crop((0, int(h * y0), im.size[0], int(h * y1)))
+        v = list(b.getdata())
+        return sum(1 for x in v if x > 20) / float(len(v))
+    top = band_bright(0.08, 0.18)
+    bottom = band_bright(0.80, 0.90)
+    chrome = top > 0.005 or bottom > 0.005
     if first:
         # the capture happened somewhere in [tb, ta]; tb is the earliest it can be, which is the safe
         # claim - the mark was certainly still on the screen no later than that offset
         at = tb - first
     else:
         at = -1
-    print('%9d  %10d  %s (%d bright px in the box, %.1f%% of the frame at the fill luma)'
-          % (off, at, 'PRESENT' if present else 'absent', bright, dark * 100))
+    print('%9d  %10d  opening screen: %-7s (%d bright px in the box, %.1f%% at the fill luma)   '
+          'app chrome: %-7s (top %.2f%%, bottom %.2f%%)'
+          % (off, at, 'PRESENT' if present else 'absent', bright, dark * 100,
+             'present' if chrome else 'absent', top * 100, bottom * 100))
+    row[4] = chrome
     if at < 0:
         unanchored.append((off, present))
     elif at >= 1150 and present:
@@ -63,6 +82,14 @@ if len(unanchored) == len(rows):
 for off, present in unanchored:
     print('NOTE visual: offset %d ms is unanchored (no first-frame timestamp); its pixels still count as'
           ' evidence of what was on the screen at roughly that moment' % off)
+# And the app has to be there. A build whose splash is gone but whose editor never painted has met one
+# half of the standard and failed the other, and this is the half the mark test cannot see.
+chrome_after = [r for r in rows if r[3] is not None and (r[1] - r[3]) >= 1150 and r[4]]
+if not chrome_after:
+    print('VERDICT FAIL [app]: no capture at or after 1.15 s shows the editor\'s own chrome, so the app'
+          ' was not painted by the deadline (or the capture never landed there)')
+    raise SystemExit(1)
+
 if seen_after_deadline:
     print('VERDICT FAIL [visual]: the mark was still on screen after the 1.15 s deadline: %s'
           % (seen_after_deadline,))
