@@ -26,6 +26,9 @@ if [ -n "${CAPTURE_SIZE:-}" ]; then
   adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
   adb shell wm density "${CAPTURE_DENSITY:-240}" >/dev/null 2>&1 || true
   echo "capture: screen set to $CAPTURE_SIZE at ${CAPTURE_DENSITY:-240} dpi for the strip"
+  # The gate measures dp against the density the frames were taken at, and this script restores
+  # the phone's own on the way out. Recorded here so the measurement does not read the restored one.
+  echo "${CAPTURE_DENSITY:-240}" > ev/capture-density.txt
 fi
 restore_size() {
   [ -n "${CAPTURE_SIZE:-}" ] || return 0

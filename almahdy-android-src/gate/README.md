@@ -152,6 +152,33 @@ So a hide at 2300 ms on a slow device is the truth about the screen, and a hide 
 "when the screen was uncovered", and read a late one as the timer having missed its own
 ceiling.
 
+## Four ways this gate was wrong on one build
+
+LUCID 1.9.26 (run 47743693532) came back green and every one of these was wrong:
+
+  * **The probe's exit status was tee's.** `python paint-probe.py | tee` reports the status of
+    `tee`, so the `|| PAINT_RC=${PIPESTATUS[0]}` never fired. The verdict text in that run's
+    artifact says `NOT MEASURED` for the overlay clock, and the gate exited 0. A FAIL from the
+    probe was swallowed the same way. The probe's own status is read now, and a FAIL from it
+    fails the gate.
+  * **The density was read after it had been restored.** `capture.sh` sets the screen to
+    `CAPTURE_SIZE` at `CAPTURE_DENSITY` and restores both when it exits; `opening.sh` read
+    `wm density` afterwards and got 420 while the strip was 540x960 at 240. Every dp in the
+    verdict was scaled by 240/420: the launch mark was reported as 65.9 dp on a "206 dp short
+    side" for a 360 dp screen. `capture.sh` now records the density it used.
+  * **The launch surface was split on the first page frame.** The strip opened on the home
+    screen, so f01 was a page and every mark frame counted as "the app's own": `launch_marks`
+    came out empty, and the size comparison, the came-back check and the blank-window check all
+    silently did nothing. The split is the first run of consecutive mark frames now.
+  * **A glow counted as ink.** Trimming at 8% fuzz measured LUCID's aurora halo as part of the
+    orb: 206 px for a mark whose core is 183 px. Sizes are measured at 25% now, which is stable
+    across 15-25% and agrees with a luminance threshold. The comparison went from a wrong 22 dp
+    to a right 8 dp, and 8 dp still fails.
+
+A green gate on a build that reports nothing is the same false pass the whole file is about,
+so the run's verdict is now FAIL on the two surfaces and NOT MEASURED on the timing, and the
+build does not ship on it.
+
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location

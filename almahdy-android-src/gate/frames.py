@@ -82,8 +82,14 @@ BAR_TOP_DP = float(os.environ.get('FRAME_BAR_TOP_DP', '28'))     # status bar
 BAR_BOTTOM_DP = float(os.environ.get('FRAME_BAR_BOTTOM_DP', '60'))  # nav / gesture
 
 
-def ink_box(path, fill):
-    """Bounding box of what is not the fill, inside the app's content area."""
+def ink_box(path, fill, fuzz=8):
+    """Bounding box of what is not the fill, inside the app's content area.
+
+    Two thresholds, for two different questions. At 8% the box is everything the eye can tell
+    from the fill, which is what decides mark from page. The SIZE of a mark is measured at 25%:
+    a soft glow around a mark is part of its look, not part of its size, and at 8% LUCID's
+    aurora halo added 23 px to a 183 px orb - the gate read the glow and called it the mark
+    (1.9.26, run 47743693532: 206 px at 8%, 183 px at 15-25% and by luminance)."""
     out = prop(path, '%[fx:w]x%[fx:h]')
     w, h = [int(v) for v in out.split('x')]
     top = int(round(BAR_TOP_DP * DENSITY))
@@ -93,7 +99,7 @@ def ink_box(path, fill):
         top, bottom, ch = 0, 0, h
     r = subprocess.run(
         ['magick', path, '-crop', '%dx%d+0+%d' % (w, ch, top), '+repage',
-         '-fuzz', '8%', '-transparent',
+         '-fuzz', '%d%%' % fuzz, '-transparent',
          'rgb(%d,%d,%d)' % fill, '-trim', '-format', '%wx%h%X%Y', 'info:'],
         capture_output=True, text=True)
     m = re.match(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', r.stdout.strip())
@@ -132,9 +138,12 @@ if os.path.exists(tspath):
             ts[int(bits[0])] = int(bits[1])
 
 rows = []
+strict = {}
 for k, path in enumerate(frames, 1):
     kind, colours, dom, box = classify(path)
     rows.append((k, path, kind, colours, dom, box))
+    if kind == 'mark' and box is not None:
+        strict[k] = ink_box(path, dom, fuzz=25) or box
     if box:
         bw, bh, bx, by, w, h = box
         cx, cy = bx + bw / 2.0, by + bh / 2.0
@@ -199,11 +208,24 @@ for k, path, box, when in marks:
 # surface and it animates (it scales as it plays), so folding it in here measured the
 # animation and called it a hand-over jump - LUCID 1.9.25 read 65.9, 61.3, 58.3 and
 # 64.4 dp across one launch and failed for it (run 47740220338).
-launch_marks = [m for m in marks if not pages or m[0] < pages[0]]
-inapp_marks = [m for m in marks if pages and m[0] > pages[0]]
+# The launch surface is the FIRST RUN of consecutive mark frames, and everything after a break
+# is the app's own. Splitting on the first page frame instead put the whole strip on the wrong
+# side whenever the capture opened on something that is not the app: LUCID 1.9.26 (run
+# 47743693532) had f01 as the home screen, so all four mark frames counted as "the app's own",
+# launch_marks came out empty, and the size comparison and the came-back check both did nothing
+# while the gate printed a PASS. The runs are also what the gap check below walks.
+runs = []
+for m in marks:
+    if runs and m[0] == runs[-1][-1][0] + 1:
+        runs[-1].append(m)
+    else:
+        runs.append([m])
+launch_marks = runs[0] if runs else []
+inapp_marks = [m for r in runs[1:] for m in r]
 sizes = []
 for k, path, box, when in launch_marks:
-    bw, bh = box[0], box[1]
+    sb = strict.get(k) or box
+    bw, bh = sb[0], sb[1]
     if not any(abs(bw - s[0]) <= 2 for s in sizes):
         sizes.append((bw, bh, os.path.basename(path)))
 if len(sizes) > 1:
@@ -218,8 +240,8 @@ if len(sizes) > 1:
 # frame the app's own mark is in.
 MARK_AGREEMENT_DP = float(os.environ.get('MARK_AGREEMENT_DP', '3'))
 if launch_marks and inapp_marks:
-    a = launch_marks[-1][2][0] / DENSITY
-    b = inapp_marks[0][2][0] / DENSITY
+    a = (strict.get(launch_marks[-1][0]) or launch_marks[-1][2])[0] / DENSITY
+    b = (strict.get(inapp_marks[0][0]) or inapp_marks[0][2])[0] / DENSITY
     print('MARK AGREEMENT: the platform splash draws %.1f dp, the app draws %.1f dp, difference %.1f dp '
           '(the hand-over is %s)' % (a, b, abs(a - b), os.path.basename(inapp_marks[0][1])))
     if abs(a - b) > MARK_AGREEMENT_DP:
@@ -229,6 +251,27 @@ if launch_marks and inapp_marks:
 elif launch_marks:
     print('NOT MEASURED: the strip has the platform splash (%d frames) but no frame of the app\'s own '
           'opening mark, so the two surfaces were not compared on this device' % len(launch_marks))
+
+# 3c. Every gap between two runs of marks, not only the one after the last mark. The strip can
+# show the platform splash, then the app's window with nothing on it, then the app's own opening
+# screen, and the check below only ever looked at the frame after the LAST mark - which on
+# LUCID 1.9.26 was the page, so seven blank frames in the middle of the launch were never looked at.
+not_measured = []
+for a, b in zip(runs, runs[1:]):
+    gap = [r for r in rows if a[-1][0] < r[0] < b[0][0]]
+    blank = [r for r in gap if r[2] == 'fill' or r[3] < 500]
+    if not gap or len(blank) != len(gap):
+        continue
+    if len(blank) > 3:
+        not_measured.append('NOT MEASURED: %d frames between the platform splash and the app\'s own '
+                            'opening mark have almost nothing on them (%s .. %s): the app\'s window is up '
+                            'and its page has not painted. On this device that is the page\'s own load '
+                            'time, which the pagepaint line carries, not a ceiling the app could meet.'
+                            % (len(blank), os.path.basename(blank[0][1]), os.path.basename(blank[-1][1])))
+    else:
+        bad.append('FAIL: %s .. %s has almost nothing on it between the two marks: the splash is gone '
+                   'and the app is not up'
+                   % (os.path.basename(blank[0][1]), os.path.basename(blank[-1][1])))
 
 # 4. The launch surface is before the page, never after it. A frame of the
 # launcher before the app starts is content too, so only count page frames
@@ -245,7 +288,7 @@ if launch_marks:
                       os.path.basename(frames[after[0] - 1])))
 
 for k, path, box, when in marks:
-    bw, bh, _, _, w, h = box
+    bw, bh, _, _, w, h = (strict.get(k) or box)
     short = min(w, h) / DENSITY
     print('LAUNCH MARK: %s at %s ink %dx%d px = %.1f dp on a %.0f dp short side '
           '(the package box at that width is %d dp)'
@@ -333,6 +376,12 @@ if marks and len(sys.argv) > 2:
 if bad:
     for line in bad:
         print(line)
+    for line in not_measured:
+        print(line)
     sys.exit(1)
+if not_measured:
+    for line in not_measured:
+        print(line)
+    sys.exit(3)
 print('PASS: the first screen is the package\'s own fill and mark, centred, '
       'one size, before the page; no coloured screen and no logo of ours')

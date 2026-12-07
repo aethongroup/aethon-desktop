@@ -39,9 +39,16 @@ done
 save_strip() {
   local rc=$?
   mkdir -p "$EV"
+  # The whole logcat dump goes with the frames: the probe's verdict names what it could not find,
+  # and the dump is what shows whether the app logged it at another tag or not at all.
+  [ -s /tmp/opening-log.txt ] && cp /tmp/opening-log.txt "$EV/opening-log.txt" || true
   if ls /tmp/frames/*.png >/dev/null 2>&1; then
     mkdir -p "$EV/frames"
     cp /tmp/frames/*.png "$EV/frames/" 2>/dev/null || true
+    # The frame times go with the frames. Without them the artifact cannot say when a frame was
+    # taken, so every "at +Nms" in the verdict is unverifiable from the evidence it came with -
+    # and the ceiling and app-paint checks need them to run at all.
+    cp /tmp/frames/ts.txt "$EV/frames/ts.txt" 2>/dev/null || true
     echo "evidence: $(ls "$EV/frames"/*.png | wc -l) frames saved to $EV/frames" | tee -a "$EV/verdict.txt"
   else
     echo "evidence: no frames were produced; there is no strip to keep" | tee -a "$EV/verdict.txt"
@@ -73,14 +80,30 @@ grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreat
 # without them, and they need different fixes. An app that does not report both
 # halves is NOT MEASURED here - never a pass - and PAINT_REQUIRED=1 makes that
 # fail the gate.
+# A pipeline reports the status of its LAST command, so `python ... | tee` gave this gate tee's
+# exit status: `|| PAINT_RC=${PIPESTATUS[0]}` never fired, and a NOT MEASURED or a FAIL from the
+# clock walked through as a pass. LUCID 1.9.26 (run 47743693532) went green on a build that
+# reported no overlay clock at all - the verdict text said NOT MEASURED and the gate exited 0.
+# The probe's own status is taken now, and a FAIL from it fails the gate.
 PAINT_RC=0
-python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt 2>&1 | tee -a "$EV/verdict.txt" || PAINT_RC=${PIPESTATUS[0]}
+python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt > /tmp/paint.txt 2>&1 || PAINT_RC=$?
+cat /tmp/paint.txt | tee -a "$EV/verdict.txt"
+if [ "$PAINT_RC" = 1 ]; then
+  echo "FAIL: the app's own clock puts the opening screen outside its ceiling or before its own paint" | tee -a "$EV/verdict.txt"
+  exit 1
+fi
 if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
-  echo "NOT MEASURED: this gate requires both halves of the cold start and the app did not report them" | tee -a "$EV/verdict.txt"
+  echo "NOT MEASURED: this gate requires the cold start's own numbers (both halves and the overlay's clock) and the app did not report them" | tee -a "$EV/verdict.txt"
   exit 3
 fi
 
-D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
+# The density the FRAMES were taken at, not the phone's own. capture.sh sets the screen to
+# CAPTURE_SIZE at CAPTURE_DENSITY and restores both when it exits, so reading `wm density` here
+# read the restored 420 while the strip was 540x960 at 240 - and every dp in the verdict was
+# scaled by 240/420. LUCID 1.9.26 (run 47743693532) reported the launch mark as 65.9 dp on a
+# "206 dp short side" for a strip that is 360 dp wide.
+D=$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')
+[ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
 FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit $?
