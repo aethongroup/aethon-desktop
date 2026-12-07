@@ -88,6 +88,10 @@ for path in paths:
     if w and hide_epoch:
         rel = '%+d' % (w[0] - hide_epoch)
     bad = []
+    # The backstop firing is a failure of the rule, always: the mark came down over a page that had not
+    # painted. It is not NOT MEASURED and it is not a pass, whatever the other launches did.
+    if reason == 'backstop':
+        bad.append('the mark came down on the %d ms backstop, over a page that had not painted' % BACKSTOP)
     if ready is None:
         bad.append('no app paint')
     else:
