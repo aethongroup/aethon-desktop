@@ -60,6 +60,13 @@ const main = async () => {
   const idB = r.body && r.body.item && r.body.item.id;
   ok('a second save returns its own id', !!idB && idB !== idA, JSON.stringify(r));
 
+  /* Saving the same sentence twice must not produce two rows: the list is what a person reads and
+     deletes, and duplicates there are work they did not ask for. Only an exact match counts. */
+  const dupSave = await call(K1, { op: 'save', text: B });
+  ok('saving the same text again returns the same item instead of a duplicate',
+     dupSave.status === 200 && dupSave.body.ok === true && dupSave.body.item && dupSave.body.item.id === idB,
+     JSON.stringify(dupSave));
+
   r = await call(K1, { op: 'list' });
   const items = (r.body && r.body.items) || [];
   ok('the list has both items', items.length === 2, JSON.stringify(r.body));

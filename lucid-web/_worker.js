@@ -662,6 +662,12 @@ async function handleMemory(req, env) {
       const text = String(body.text == null ? '' : body.text).trim();
       if (!text) return out({ error: 'empty' }, 400);
       if (text.length > MEM_MAX_CHARS) return out({ error: 'too_long', max: MEM_MAX_CHARS }, 400);
+      /* The same sentence saved twice is one memory, not two rows. Saying something again should not
+         fill the list with duplicates the person then has to delete one by one; the existing item is
+         returned so the caller still gets an id. Only an exact match counts - two different sentences
+         are never merged, because deciding they mean the same thing is not the store's call. */
+      const dup = await env.LUCID_DB.prepare('SELECT id, t, ts FROM mem WHERE o = ?1 AND t = ?2 LIMIT 1').bind(owner, text).first();
+      if (dup) return out({ ok: true, item: { id: dup.id, text: dup.t, ts: dup.ts }, duplicate: true });
       const n = await env.LUCID_DB.prepare('SELECT count(*) AS n FROM mem WHERE o = ?1').bind(owner).first();
       if (n && n.n >= MEM_MAX_ITEMS) return out({ error: 'full', max: MEM_MAX_ITEMS }, 409);
       const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16), ts = Date.now();
