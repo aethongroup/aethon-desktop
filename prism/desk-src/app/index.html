@@ -6678,7 +6678,9 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 @media(min-width:620px){#aprSt .presets{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #aprSt .presets button{min-height:38px;padding:0 12px;border:1px solid var(--line,#2e2530);background:transparent;color:var(--txt,#f4eef8);font-size:12px;display:flex;align-items:center;gap:8px}
 #aprSt .presets button.on{border-color:var(--acc1,#ff2d95)}
-#aprSt .dot{width:12px;height:12px;display:inline-block}
+#aprSt .mini{width:34px;height:22px;display:inline-flex;align-items:center;justify-content:center;gap:2px;border:1px solid var(--line,#2e2530)}
+#aprSt .mini i{width:5px;height:12px;display:block}
+#aprSt .mini b{width:9px;height:3px;display:block}
 #aprSt .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
 #aprSt .col{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#2e2530);padding:6px 8px}
 #aprSt .col span{font-size:11px;color:var(--dim,#a89bb8)}
@@ -6819,10 +6821,15 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     var pr=document.createElement("div"); pr.className="presets";
     PRESETS.forEach(function(p){
       var btn=document.createElement("button"); btn.type="button";
-      var d1=document.createElement("span"); d1.className="dot"; d1.style.background=p.st.acc1;
-      var d2=document.createElement("span"); d2.className="dot"; d2.style.background=p.st.acc2;
+      /* The chip shows a miniature of the preset, not two swatches: two presets can share an accent
+         pair and still be completely different, because one is a dark room and one is paper. */
+      var mini=document.createElement("span"); mini.className="mini"; mini.style.background=p.st.bg;
+      var b1=document.createElement("i"); b1.style.background=p.st.acc1;
+      var b2=document.createElement("i"); b2.style.background=p.st.acc2;
+      var tx=document.createElement("b"); tx.style.background=p.st.txt;
+      mini.appendChild(b1); mini.appendChild(b2); mini.appendChild(tx);
       var nm=document.createElement("span"); nm.textContent=p.name;
-      btn.appendChild(d1); btn.appendChild(d2); btn.appendChild(nm);
+      btn.appendChild(mini); btn.appendChild(nm);
       btn.onclick=function(){
         cur={mode:p.st.mode,lineA:cur.lineA==null?0.35:cur.lineA};
         for(var i=0;i<TOK.length;i++){ var k=TOK[i]; if(k!=="line") cur[k]=p.st[k]; }
