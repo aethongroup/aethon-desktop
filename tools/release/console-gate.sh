@@ -16,6 +16,10 @@ adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# A full-screen wrapper gets the platform's "Viewing full screen / Got it" confirmation on top of it,
+# and that window is what holds focus - Al-Mahdi's own screenshot at 17:31 has it across the top.
+# Without this the focus check fails on a system dialog and reads as the app's fault.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb install -r "$APK" >/tmp/install.txt 2>&1 || adb install "$APK" >>/tmp/install.txt 2>&1
 tail -2 /tmp/install.txt
 

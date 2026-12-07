@@ -21,6 +21,11 @@ adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
 adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# The wrapper goes full screen, so the platform puts up its "Viewing full screen / Got it" confirmation
+# and THAT window holds focus: run 47859385249 read `mCurrentFocus=Window{7dbd1c8 u0
+# ImmersiveModeConfirmation}` while `mFocusedApp` was the app. Suppress it, or every capture fails a
+# focus check that is really about a system dialog.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb install -r "$APK" >/tmp/install.txt 2>&1 || adb install "$APK" >>/tmp/install.txt 2>&1
 tail -2 /tmp/install.txt
 
