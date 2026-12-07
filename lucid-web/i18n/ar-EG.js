@@ -299,4 +299,8 @@ window.LUCIDTR['ar-EG'] = {
   "Saved to Downloads": "اتحفظ في التنزيلات",
   "The answer stopped arriving. What is above is what came through - send again to continue.": "الرد وقف واصل. اللي فوق ده اللي وصل، ابعت تاني عشان نكمل.",
   "The answer stopped arriving before any text came through. Check your connection and send again.": "الرد وقف قبل ما أي كلام يوصل. اتأكد من النت وابعت تاني.",
+  "Clear all": "امسح الكل",
+  "Nothing saved yet.": "مفيش حاجة محفوظة لسه.",
+  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "محفوظ في المتصفح ده بس. لو مسحت بيانات الموقع هيضيع، وجهاز تاني هيبدأ فاضي.",
+  "Remove everything LUCID remembers here?": "أمسح كل حاجة LUCID فاكرها هنا؟"
 };

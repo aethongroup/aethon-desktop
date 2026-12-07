@@ -299,5 +299,9 @@ window.LUCIDTR['pt-BR'] = {
  "The reply came back in the wrong script for that language. Ask again, or pick another language.": "A resposta retornou no script errado para esse idioma. Pergunte novamente ou escolha outro idioma.",
  "Saved to Downloads": "Salvo em Downloads",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "A resposta parou de chegar. O que está acima é o que foi recebido - envie novamente para continuar.",
- "The answer stopped arriving before any text came through. Check your connection and send again.": "A resposta parou de chegar antes que qualquer texto fosse recebido. Verifique sua conexão e envie novamente."
+ "The answer stopped arriving before any text came through. Check your connection and send again.": "A resposta parou de chegar antes que qualquer texto fosse recebido. Verifique sua conexão e envie novamente.",
+  "Clear all": "Limpar tudo",
+  "Nothing saved yet.": "Nada salvo ainda.",
+  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Salvo só neste navegador. Limpar os dados do site apaga tudo, e outro aparelho começa vazio.",
+  "Remove everything LUCID remembers here?": "Apagar tudo o que o LUCID lembra aqui?"
 };

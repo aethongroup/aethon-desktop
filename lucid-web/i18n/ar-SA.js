@@ -303,4 +303,8 @@ window.LUCIDTR['ar-SA'] = {
   "Saved to Downloads": "حُفظ في التنزيلات",
   "The answer stopped arriving. What is above is what came through - send again to continue.": "توقف الرد عن الوصول. ما فوق هو ما وصل، أرسل مرة أخرى للمتابعة.",
   "The answer stopped arriving before any text came through. Check your connection and send again.": "توقف الرد قبل أن يصل أي نص. تحقق من اتصالك وأرسل مرة أخرى.",
+  "Clear all": "مسح الكل",
+  "Nothing saved yet.": "لم يُحفظ شيء بعد.",
+  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "محفوظ في هذا المتصفح فقط. مسح بيانات الموقع يفقده، ويبدأ جهاز آخر فارغًا.",
+  "Remove everything LUCID remembers here?": "أمسح كل ما يتذكره LUCID هنا؟"
 };

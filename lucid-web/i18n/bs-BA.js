@@ -299,5 +299,9 @@ window.LUCIDTR['bs-BA'] = {
  "The reply came back in the wrong script for that language. Ask again, or pick another language.": "Odgovor je vraćen u pogrešnom pismu za taj jezik. Pitajte ponovo ili izaberite drugi jezik.",
  "Saved to Downloads": "Sačuvano u Preuzimanja",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "Odgovor je prestao pristizati. Gore je ono što je stiglo - pošaljite ponovo da nastavite.",
- "The answer stopped arriving before any text came through. Check your connection and send again.": "Odgovor je prestao pristizati prije nego što je išta teksta stiglo. Provjerite svoju vezu i pošaljite ponovo."
+ "The answer stopped arriving before any text came through. Check your connection and send again.": "Odgovor je prestao pristizati prije nego što je išta teksta stiglo. Provjerite svoju vezu i pošaljite ponovo.",
+  "Clear all": "Obriši sve",
+  "Nothing saved yet.": "Još ništa nije sačuvano.",
+  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Sačuvano samo u ovom pregledniku. Brisanjem podataka sajta to nestaje, a drugi uređaj počinje prazan.",
+  "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?"
 };
