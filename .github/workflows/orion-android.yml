@@ -177,6 +177,15 @@ jobs:
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
             --label "ORION $VERSION" $ALLOW
 
+      - name: The bridge probe's one dependency
+        run: |
+          set -e
+          # The four bridge checks ask from the page's own JavaScript over the app's DevTools
+          # socket, which needs a websocket client on the runner. Installed here, before the
+          # emulator, so a missing package fails in seconds instead of after a boot.
+          python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
       - name: Install, open and prove the desktop layout on an emulator
         timeout-minutes: 35
         uses: ./.github/actions/android-emu

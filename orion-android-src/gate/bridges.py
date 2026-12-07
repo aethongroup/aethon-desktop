@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""The page's own side of the four bridges ORION 0.5.0 adds.
+
+    python3 gate/bridges.py <command>
+
+Every call here is made in the app's live WebView over its DevTools socket, so it is the page
+asking the phone, not the shell pretending to be the page. Commands:
+    ask-av        the page calls getUserMedia and records what came back in window.__gum
+    read-av       print window.__gum, the settled answer
+    download-data the page downloads a blob, which it hands to the phone as bytes
+    download-http the page downloads an http URL, which the phone hands to the download manager
+    notify        the page raises a notification through ORION_HOST.notifyOs
+    open-window   the page opens a link in its own window, which belongs to the browser
+"""
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+
+import websocket
+
+PKG = 'com.aethon.orion'
+
+JS = {
+    'ask-av': ("window.__gum={state:'pending'};"
+               "navigator.mediaDevices.getUserMedia({audio:true,video:true})"
+               ".then(function(s){window.__gum={state:'ok',tracks:s.getTracks().length,"
+               "kinds:s.getTracks().map(function(t){return t.kind})}})"
+               ".catch(function(e){window.__gum={state:'error',name:e.name,msg:String(e.message||e)}});"
+               "'asked'"),
+    'read-av': "JSON.stringify(window.__gum||{state:'none'})",
+    'download-data': ("(function(){var b=new Blob(['ORION gate download\\n'],{type:'text/plain'});"
+                      "var u=URL.createObjectURL(b);var a=document.createElement('a');"
+                      "a.href=u;a.download='orion-gate-download.txt';document.body.appendChild(a);"
+                      "a.click();a.remove();return 'clicked'})()"),
+    'download-http': ("(function(){var a=document.createElement('a');"
+                      "a.href='https://example.com/';a.download='orion-gate-http.html';"
+                      "document.body.appendChild(a);a.click();a.remove();return 'clicked'})()"),
+    'notify': "window.ORION_HOST.notifyOs('ORION gate','a notification the page raised');'sent'",
+    'open-window': "window.open('https://example.com/','_blank');'opened'",
+}
+
+
+def adb(*args):
+    return subprocess.run(['adb', *args], capture_output=True, text=True).stdout
+
+
+def pid():
+    for _ in range(40):
+        for ln in adb('shell', 'ps', '-A').splitlines():
+            parts = ln.split()
+            if len(parts) >= 9 and parts[-1] == PKG:
+                return parts[1]
+        time.sleep(3)
+    return ''
+
+
+def page(pid_):
+    for attempt in range(6):
+        try:
+            subprocess.run(['adb', 'forward', 'tcp:9222',
+                            'localabstract:webview_devtools_remote_' + pid_],
+                           check=True, capture_output=True)
+            tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=10))
+            pages = [t for t in tabs if t.get('type') == 'page']
+            if pages:
+                return pages[0]
+        except Exception as exc:
+            print('retry %d %s' % (attempt, str(exc)[:60]))
+        time.sleep(4)
+    return None
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in JS:
+        print('usage: bridges.py %s' % '|'.join(sorted(JS)))
+        return 2
+    pid_ = pid()
+    if not pid_:
+        print('FAIL: the app process is not running, so the page has nothing to ask from')
+        return 1
+    target = page(pid_)
+    if target is None:
+        print('FAIL: the page\'s DevTools socket did not answer, so the page was never asked')
+        return 1
+    ws = websocket.create_connection(target['webSocketDebuggerUrl'],
+                                     suppress_origin=True, timeout=90)
+    ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
+                        'params': {'expression': JS[sys.argv[1]], 'awaitPromise': True,
+                                   'returnByValue': True, 'userGesture': True}}))
+    while True:
+        reply = json.loads(ws.recv())
+        if reply.get('id') == 1:
+            break
+    result = reply.get('result', {}).get('result', {})
+    value = result.get('value')
+    if value is None and 'description' in result:
+        print('FAIL: the page raised %s' % result['description'])
+        return 1
+    print(str(value))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

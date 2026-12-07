@@ -192,3 +192,149 @@ if [ "$SAFE_RC" = "3" ]; then
   echo "NOT MEASURED: the app reported nothing and the window frame could not be read; not a pass"
   exit 1
 fi
+
+# --- the four bridges 0.5.0 adds ---------------------------------------------------------------
+# Until 0.5.0 the page asked for four things and got nothing: camera and microphone, a link that
+# wants its own window, a download, and a notification. Each one is asked here from the page's own
+# JavaScript (the DevTools socket, so it is the page and not the shell), and read back from the
+# phone: its log, its downloads provider, its notification service. A method that exists and never
+# runs is not a pass, and a bridge that answers with an error is named with its error.
+echo "--- bridges: the page asks, the phone answers"
+# The app asks for POST_NOTIFICATIONS itself on launch. Answer it, or the notification check below
+# would prove the absence of a permission instead of the bridge.
+for i in 1 2 3 4 5; do
+  python3 "$(dirname "$0")/tap.py" 'Allow|السماح' >/dev/null 2>&1 || true
+  sleep 2
+done
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+sleep 6
+adb logcat -c >/dev/null 2>&1 || true
+
+echo "--- bridge 1: camera and microphone"
+python3 "$(dirname "$0")/bridges.py" ask-av | sed 's/^/  page: /'
+ASKED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then ASKED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
+if [ "$ASKED" != yes ]; then
+  echo "FAIL: the page's getUserMedia never reached the wrapper (no 'page asks for' line)"
+  exit 1
+fi
+adb shell screencap -p /sdcard/orion-av-prompt.png || true
+adb pull /sdcard/orion-av-prompt.png ev/orion-6-av-prompt.png || true
+for i in $(seq 1 6); do
+  python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+  sleep 3
+done
+ANSWERED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -qE 'page permission answered true|page permission granted'; then ANSWERED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -8 || true
+if [ "$ANSWERED" != yes ]; then
+  echo "FAIL: the wrapper never granted the page's camera and microphone request"
+  exit 1
+fi
+STREAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
+echo "  page's stream: $STREAM"
+case "$STREAM" in
+  *'"state": "pending"'*|*'"state":"pending"'*|*'"state": "none"'*|*'"state":"none"'*)
+    echo "FAIL: the page's getUserMedia promise never settled after the grant"
+    exit 1
+    ;;
+esac
+adb shell screencap -p /sdcard/orion-av-after.png || true
+adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
+echo "PASS: the page asked for camera and microphone and the wrapper answered the page"
+
+echo "--- bridge 2: a download landing"
+python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'
+SAVED=no
+for i in $(seq 1 10); do
+  if adb logcat -d -s ORION:I | grep -q 'saved orion-gate-download.txt'; then SAVED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'download |saved |save failed' | tail -6 || true
+if [ "$SAVED" != yes ]; then
+  echo "FAIL: the page's blob download never landed (no 'saved orion-gate-download.txt' line)"
+  exit 1
+fi
+adb shell content query --uri content://media/external/downloads --projection _display_name:_size > /tmp/orion-dl.txt 2>/dev/null || true
+grep 'orion-gate-download.txt' /tmp/orion-dl.txt | sed 's/^/  provider: /' || true
+grep -q 'orion-gate-download.txt' /tmp/orion-dl.txt || {
+  echo "FAIL: the downloads provider has no orion-gate-download.txt row"; exit 1; }
+python3 - <<'PY'
+import re, sys
+x = open('/tmp/orion-dl.txt', encoding='utf-8', errors='ignore').read()
+for ln in x.splitlines():
+    if 'orion-gate-download.txt' in ln:
+        m = re.search(r'_size=(\d+)', ln)
+        if m and int(m.group(1)) > 0:
+            print('  size: %s bytes' % m.group(1))
+            sys.exit(0)
+print('FAIL: the download row has no bytes')
+sys.exit(1)
+PY
+echo "PASS: the page's download is a real file in the phone's Downloads"
+# The other half of the listener: an http URL goes to the download manager. Reported, and its
+# absence named, so a later reader knows which path the proof covers.
+python3 "$(dirname "$0")/bridges.py" download-http >/dev/null 2>&1 || true
+sleep 8
+if adb logcat -d -s ORION:I | grep -q 'download queued id='; then
+  echo "  download manager: $(adb logcat -d -s ORION:I | grep 'download queued id=' | tail -1)"
+else
+  echo "  download manager: no queued download from the http anchor on this run"
+fi
+
+echo "--- bridge 3: a page notification"
+python3 "$(dirname "$0")/bridges.py" notify | sed 's/^/  page: /'
+NOTED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'notified ORION gate'; then NOTED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'notified|notify skipped|notify failed' | tail -4 || true
+if [ "$NOTED" != yes ]; then
+  echo "FAIL: the page's notification never reached the notification service"
+  exit 1
+fi
+adb shell dumpsys notification --noredact > /tmp/orion-notif.txt 2>/dev/null || true
+echo "  notification service rows with the page's title: $(grep -c 'ORION gate' /tmp/orion-notif.txt || true)"
+grep -q 'ORION gate' /tmp/orion-notif.txt || {
+  echo "FAIL: no posted notification carries the page's title"; exit 1; }
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 4
+adb shell screencap -p /sdcard/orion-notif.png || true
+adb pull /sdcard/orion-notif.png ev/orion-9-notification.png || true
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+echo "PASS: the page raised a notification and the phone posted it"
+
+echo "--- bridge 4: a link that wants its own window"
+python3 "$(dirname "$0")/bridges.py" open-window | sed 's/^/  page: /'
+OPENED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'open external (window'; then OPENED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'open external|window open failed|no app for' | tail -4 || true
+if [ "$OPENED" != yes ]; then
+  echo "FAIL: window.open never reached the wrapper (no 'open external' line)"
+  exit 1
+fi
+sleep 4
+adb shell dumpsys activity activities > /tmp/orion-act.txt 2>/dev/null || true
+RESUMED=$(grep -m1 -E 'topResumedActivity|mResumedActivity' /tmp/orion-act.txt || true)
+echo "  resumed: ${RESUMED:-none}"
+case "$RESUMED" in
+  "") echo "FAIL: nothing was resumed after window.open"; exit 1;;
+  *com.aethon.orion*)
+    echo "FAIL: the link opened inside ORION's own window; it was not handed to the browser"
+    exit 1
+    ;;
+esac
+adb shell screencap -p /sdcard/orion-browser.png || true
+adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
+echo "PASS: window.open left the shell: $RESUMED"

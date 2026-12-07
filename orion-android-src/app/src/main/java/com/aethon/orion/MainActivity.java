@@ -1,7 +1,24 @@
 package com.aethon.orion;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Environment;
+import android.os.Message;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.DownloadListener;
+import android.webkit.PermissionRequest;
+import android.webkit.WebResourceRequest;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -45,6 +62,13 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private WebView web;
+
+    /* What the page can ask the phone for. The four answers below turn the buttons that did nothing
+       - camera, microphone, a link that opens a window, a download - into the thing they name. */
+    private static final int REQ_AV = 7301;
+    private static final int REQ_NOTIF = 7302;
+    private PermissionRequest pendingPerm = null;
+    private static final String CHANNEL_ID = "orion";
 
     /* The wrapper's own reading of the platform insets, kept for the page. The page cannot see this
        padding - the WebView sits inside a root view that already carries it, so the page's own
@@ -98,6 +122,10 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(DESKTOP_UA + " ORION-Android/" + BuildConfig.VERSION_NAME);
+        /* With this on, window.open and target=_blank come to onCreateWindow below instead of being
+           dropped; that hands them to the system browser. */
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
 
         /* window.ORION_HOST.insets() -> {"top":N,"bottom":N,"left":N,"right":N} in px, the wrapper's
            measured insets. The page probes for exactly this and prints the answer in its [insets]
@@ -108,9 +136,152 @@ public class MainActivity extends Activity {
                 return "{\"top\":" + hostTop + ",\"bottom\":" + hostBottom
                         + ",\"left\":" + hostLeft + ",\"right\":" + hostRight + "}";
             }
+            /* A notification the page raises while it is not the thing on screen, shown as a phone
+               notification. The shell keeps its own copy either way; this is the second surface. */
+            @JavascriptInterface
+            public void notifyOs(String title, String body) {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                               != PackageManager.PERMISSION_GRANTED) {
+                        Log.i(TAG, "notify skipped: no notification permission");
+                        return;
+                    }
+                    ensureChannel();
+                    Intent open = new Intent(MainActivity.this, MainActivity.class);
+                    open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                            | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, open, flags);
+                    Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                            ? new Notification.Builder(MainActivity.this, CHANNEL_ID)
+                            : new Notification.Builder(MainActivity.this);
+                    b.setSmallIcon(R.mipmap.ic_launcher)
+                     .setContentTitle(title == null || title.isEmpty() ? "ORION" : title)
+                     .setContentText(body == null ? "" : body)
+                     .setAutoCancel(true)
+                     .setContentIntent(pi);
+                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) {
+                        nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+                        Log.i(TAG, "notified " + title);
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "notify failed: " + t);
+                }
+            }
+
+            /* A file the page saved as a blob or a data URL. The download listener cannot fetch those,
+               so the page hands the bytes here and they land in Downloads. */
+            @JavascriptInterface
+            public void saveBase64(String name, String mime, String b64) {
+                try {
+                    byte[] bytes = Base64.decode(b64 == null ? "" : b64, Base64.DEFAULT);
+                    String safe = sanitizeName(name);
+                    String type = (mime == null || mime.isEmpty()) ? "application/octet-stream" : mime;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                        v.put(MediaStore.Downloads.MIME_TYPE, type);
+                        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        if (uri == null) {
+                            Log.i(TAG, "save failed: no Downloads entry");
+                            return;
+                        }
+                        java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                        if (os == null) {
+                            Log.i(TAG, "save failed: no stream");
+                            return;
+                        }
+                        os.write(bytes);
+                        os.close();
+                        Log.i(TAG, "saved " + safe + " " + bytes.length + " bytes to " + uri);
+                    } else {
+                        java.io.File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir == null) dir = getFilesDir();
+                        if (!dir.exists()) dir.mkdirs();
+                        java.io.File f = new java.io.File(dir, safe);
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                        fo.write(bytes);
+                        fo.close();
+                        Log.i(TAG, "saved " + safe + " " + bytes.length + " bytes to " + f.getAbsolutePath());
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "save failed: " + t);
+                }
+            }
         }, "ORION_HOST");
 
         web.setWebChromeClient(new WebChromeClient() {
+            /* Camera and microphone. Without this the page's getUserMedia never resolves and the
+               Camera app is a dead button. The page's request is granted only after the phone's own
+               runtime permission has been answered. */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                try {
+                    String[] want = request.getResources();
+                    boolean cam = false, mic = false;
+                    for (String r : want) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) cam = true;
+                        else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) mic = true;
+                    }
+                    Log.i(TAG, "page asks for " + java.util.Arrays.toString(want));
+                    if (!cam && !mic) {
+                        request.deny();
+                        Log.i(TAG, "page permission denied: unsupported resource");
+                        return;
+                    }
+                    java.util.ArrayList<String> missing = new java.util.ArrayList<String>();
+                    if (cam && checkSelfPermission(Manifest.permission.CAMERA)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        missing.add(Manifest.permission.CAMERA);
+                    }
+                    if (mic && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        missing.add(Manifest.permission.RECORD_AUDIO);
+                    }
+                    if (missing.isEmpty()) {
+                        request.grant(want);
+                        Log.i(TAG, "page permission granted");
+                    } else {
+                        pendingPerm = request;
+                        requestPermissions(missing.toArray(new String[0]), REQ_AV);
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "page permission failed: " + t);
+                    try { request.deny(); } catch (Throwable ignored) { }
+                }
+            }
+
+            /* A link that opens a window: hand it to the system browser instead of dropping it. */
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                                          Message resultMsg) {
+                final WebView probe = new WebView(MainActivity.this);
+                probe.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        openExternally(req.getUrl(), "window");
+                        return true;
+                    }
+
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        openExternally(Uri.parse(url), "window-legacy");
+                        return true;
+                    }
+                });
+                try {
+                    WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                    transport.setWebView(probe);
+                    resultMsg.sendToTarget();
+                    return true;
+                } catch (Throwable t) {
+                    Log.i(TAG, "window open failed: " + t);
+                    return false;
+                }
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 // The shell reports its own insets to the console, one line per
@@ -134,6 +305,37 @@ public class MainActivity extends Activity {
                         Log.i(TAG, "viewport=" + value);
                     }
                 });
+            }
+        });
+
+        /* A download from the page: a normal URL goes to the system download manager, which also
+           puts it in the notification shade. A blob or data URL cannot be fetched by it, so the
+           page's own bytes come back through saveBase64 above. */
+        web.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                        String mimeType, long contentLength) {
+                if (url == null || url.isEmpty()) return;
+                Log.i(TAG, "download " + url.substring(0, Math.min(80, url.length())) + " mime=" + mimeType);
+                try {
+                    if (url.startsWith("blob:") || url.startsWith("data:")) {
+                        saveBlob(url, mimeType, guessName(url, contentDisposition, mimeType));
+                        return;
+                    }
+                    DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+                    if (mimeType != null && !mimeType.isEmpty()) r.setMimeType(mimeType);
+                    if (userAgent != null && !userAgent.isEmpty()) r.addRequestHeader("User-Agent", userAgent);
+                    r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
+                            guessName(url, contentDisposition, mimeType));
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm != null) {
+                        long id = dm.enqueue(r);
+                        Log.i(TAG, "download queued id=" + id);
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "download failed: " + t);
+                }
             }
         });
 
@@ -193,6 +395,12 @@ public class MainActivity extends Activity {
         }
 
 
+        ensureChannel();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+        }
+
         goFullScreen();
         Updater.checkQuietly(this, getIntent() != null
                 && getIntent().getBooleanExtra("orion_auto_update", false));
@@ -205,6 +413,126 @@ public class MainActivity extends Activity {
      * listener and the focus change - the listener alone can go unserved on a window that is created
      * full screen.
      */
+    private void ensureChannel() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID, "ORION",
+                        NotificationManager.IMPORTANCE_DEFAULT));
+            }
+        } catch (Throwable t) {
+            Log.i(TAG, "channel failed: " + t);
+        }
+    }
+
+    /** Anything the page wants in a window of its own belongs to the system browser, not this shell. */
+    private void openExternally(Uri uri, String why) {
+        if (uri == null) return;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        Log.i(TAG, "open external (" + why + ") " + scheme + " " + uri);
+        if (!(scheme.equals("http") || scheme.equals("https")
+                || scheme.equals("mailto") || scheme.equals("tel"))) {
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, uri);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.i(TAG, "no app for " + uri + ": " + t);
+        }
+    }
+
+    /** Ask the page to turn a blob: or data: download into bytes and hand them back. */
+    private void saveBlob(String url, String mime, String name) {
+        String js = "(function(){var u=" + jsQuote(url) + ";var nm=" + jsQuote(name)
+                + ";var mi=" + jsQuote(mime == null ? "" : mime) + ";"
+                + "function done(b64,m){try{ORION_HOST.saveBase64(nm,mi||m||'',b64)}"
+                + "catch(e){console.log('[save] '+e)}}"
+                + "try{if(u.indexOf('data:')===0){var c=u.indexOf(',');var meta=u.slice(5,c);var pay=u.slice(c+1);"
+                + "if(meta.indexOf(';base64')>=0){done(pay,meta.replace(';base64',''))}"
+                + "else{done(btoa(unescape(encodeURIComponent(decodeURIComponent(pay)))),meta)}return}"
+                + "fetch(u).then(function(r){return r.blob()}).then(function(b){var fr=new FileReader();"
+                + "fr.onload=function(){var s=String(fr.result);done(s.slice(s.indexOf(',')+1),b.type)};"
+                + "fr.readAsDataURL(b)}).catch(function(e){console.log('[save] fetch '+e)})}"
+                + "catch(e){console.log('[save] '+e)}})()";
+        try {
+            web.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            Log.i(TAG, "blob save failed: " + t);
+        }
+    }
+
+    private static String jsQuote(String v) {
+        if (v == null) return "''";
+        StringBuilder b = new StringBuilder("'");
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c == '\\' || c == '\'') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else if (c == '\r') b.append("\\r");
+            else b.append(c);
+        }
+        return b.append('\'').toString();
+    }
+
+    private String guessName(String url, String contentDisposition, String mime) {
+        String name = null;
+        try {
+            if (contentDisposition != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("filename\\*?=(?:UTF-8'')?\"?([^\";]+)\"?")
+                        .matcher(contentDisposition);
+                if (m.find()) name = m.group(1);
+            }
+        } catch (Throwable ignored) { }
+        if (name == null && url != null) {
+            int cut = url.indexOf('?');
+            String p = cut >= 0 ? url.substring(0, cut) : url;
+            int slash = p.lastIndexOf('/');
+            if (slash >= 0 && slash + 1 < p.length()) name = p.substring(slash + 1);
+        }
+        if (name == null || name.trim().isEmpty()) {
+            String ext = "";
+            if ("image/png".equals(mime)) ext = ".png";
+            else if ("application/pdf".equals(mime)) ext = ".pdf";
+            else if (mime != null && mime.startsWith("text/")) ext = ".txt";
+            name = "orion-download" + ext;
+        }
+        try {
+            name = java.net.URLDecoder.decode(name, "UTF-8");
+        } catch (Throwable ignored) { }
+        return sanitizeName(name);
+    }
+
+    private static String sanitizeName(String name) {
+        String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\r\\n\\t]", "_").trim();
+        if (n.isEmpty()) n = "orion-download";
+        if (n.length() > 120) n = n.substring(0, 120);
+        return n;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        for (int i = 0; i < perms.length; i++) {
+            Log.i(TAG, "perm " + perms[i] + " -> " + (i < results.length ? results[i] : -1));
+        }
+        if (code != REQ_AV || pendingPerm == null) return;
+        PermissionRequest req = pendingPerm;
+        pendingPerm = null;
+        boolean ok = true;
+        for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
+        try {
+            if (ok) req.grant(req.getResources());
+            else req.deny();
+            Log.i(TAG, "page permission answered " + ok);
+        } catch (Throwable t) {
+            Log.i(TAG, "page permission answer failed: " + t);
+        }
+    }
+
     private void applyInsets(WindowInsets insets) {
         if (insets == null || padTarget == null) return;
         final boolean statusShown;
