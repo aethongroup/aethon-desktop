@@ -64,6 +64,11 @@ adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || tru
 for i in $(seq 1 24); do
   adb exec-out screencap -p > "/tmp/frames/f$(printf '%02d' "$i").png" 2>/dev/null || true
 done
+# The start, frame by frame, so "one screen and then the app" is a strip of
+# pictures rather than a claim: the first ten frames the gate caught, side by
+# side, in the order they were painted.
+montage /tmp/frames/f0[1-9].png /tmp/frames/f10.png -tile 5x2 -geometry +4+4 \
+  -background '#111111' ev/almahdy-15-start-sequence.png 2>/dev/null || true
 if ! python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi

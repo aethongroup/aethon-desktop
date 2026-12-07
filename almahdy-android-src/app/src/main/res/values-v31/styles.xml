@@ -1,14 +1,17 @@
 <resources>
-    <!-- Android 12 and later put up a system splash screen of their own. The
-         app is not allowed a logo screen, so the splash carries no icon and
-         the same colour as the store page: an empty frame that matches. -->
+    <!-- Android 12 and later put a system splash up for every app before the
+         first frame: an icon on a background. That is a second screen in front
+         of the app, and he asked for one screen and then the app. The splash is
+         set to the page's own colour with no icon, so it is the same flat
+         screen the window paints, and the start reads as one screen. -->
     <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#f4efe8</item>
         <item name="android:colorBackground">#f4efe8</item>
-        <item name="android:windowSplashScreenBackground">#f4efe8</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#f4efe8</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>
