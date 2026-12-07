@@ -87,7 +87,15 @@ jobs:
           # compiles is the one that cleared the floor
           python3 tools/check-versioncode.py --gradle "$G"
 
-      - name: Stamp the web shell for the bytes this build packages
+      - name: Install the Capacitor libraries the Gradle build links against
+        shell: bash
+        run: |
+          set -e
+          cd eon-android-src
+          npm ci --no-audit --no-fund
+          ls node_modules/@capacitor | tr '\n' ' '; echo
+
+      - name: Stamp the web shell, then copy it into the Android project
         shell: bash
         run: |
           set -e
@@ -98,16 +106,20 @@ jobs:
           # test passed on the WebView's HTTP cache instead of the worker's.
           node tools/sync-builds.mjs --build "$VERSION"
           node tools/sync-builds.mjs --build "$VERSION" --check
-          grep -n "var CACHE" eon-android-src/www/sw.js
-          grep -oE "eon\.js\?v=[0-9a-f]{8}" eon-android-src/www/index.html
-
-      - name: Install the Capacitor libraries the Gradle build links against
-        shell: bash
-        run: |
-          set -e
+          # The APK packages android/app/src/main/assets/public, not www. That
+          # copy is committed, so it drifts: on main its index still loaded
+          # eon-open.js?v=9 while the tree had moved on, and the offline fix
+          # would never have reached an APK. Capacitor's own copy step is what
+          # puts the stamped tree there.
           cd eon-android-src
-          npm ci --no-audit --no-fund
-          ls node_modules/@capacitor | tr '\n' ' '; echo
+          npx cap copy android
+          cd ..
+          grep -n "var CACHE" eon-android-src/www/sw.js
+          for f in index.html sw.js eon.js eon.css eon-open.js federation-crypto.js; do
+            cmp "eon-android-src/www/$f" "eon-android-src/android/app/src/main/assets/public/$f" \
+              || { echo "FAIL: the Android project's copy of $f is not the stamped tree"; exit 1; }
+          done
+          echo "packaged copy: the stamped tree, byte for byte"
 
       - name: Build and sign the APK
         id: build
