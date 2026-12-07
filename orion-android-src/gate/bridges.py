@@ -105,7 +105,7 @@ JS = {
                 "var v={top:c.paddingTop,bottom:c.paddingBottom};p.remove();return v})(),"
                 "hostInsets:(function(){try{return JSON.parse(window.ORION_HOST.insets())}"
                 "catch(e){return null}})(),"
-                "gridCSBottom:cs?cs.bottom:null,
+                "gridCSBottom:cs?cs.bottom:null,"
                 "gridRectBottom:g?Math.round(g.getBoundingClientRect().bottom*100)/100:null,"
                 "iw:innerWidth,"
                 "dockH:(document.getElementById('mdock')||{}).clientHeight||null,"
