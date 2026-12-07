@@ -239,8 +239,9 @@
 
   try {
     var cs = document.currentScript;
-    if (cs && cs.getAttribute('data-bg')) {
-      play({ bg: cs.getAttribute('data-bg') || undefined });
-    }
+    /* Present is enough. Keyed on an attribute, the overlay silently never runs when that
+       attribute is absent - no error, no splash, the app just appears (EON's own tree hit
+       this when data-mark was removed and the condition stayed). */
+    if (cs) play({ bg: cs.getAttribute('data-bg') || undefined });
   } catch (e) {}
 })();

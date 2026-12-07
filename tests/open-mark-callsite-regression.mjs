@@ -47,8 +47,33 @@ function walk(dir) {
   }
 }
 
+// The overlay has to actually run. A call site that passes no file is worth nothing if the
+// self-start is gated on an attribute that is not there: EON removed data-mark and left
+// `if (cs && cs.getAttribute('data-mark')) play()`, so the overlay never ran - no error, no
+// splash, the app just appeared. This check is here because the one above passes either way.
+const SELF_START_GATE = /if\s*\(\s*cs\s*&&[^)]*getAttribute/;
+let selfStarts = 0;
+function walkSelfStart(dir) {
+  for (const name of readdirSync(dir)) {
+    if (SKIP.has(name) || name === 'open-mark-callsite-regression.mjs') continue;
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) { walkSelfStart(p); continue; }
+    if (extname(p) !== '.js') continue;
+    const text = readFileSync(p, 'utf8');
+    if (!/document\.currentScript/.test(text) || !/\bplay\s*\(/.test(text)) continue;
+    selfStarts++;
+    const rel = p.slice(root.length + 1);
+    if (SELF_START_GATE.test(text)) {
+      problems.push(`${rel}: the self-start is keyed on an attribute, so the overlay never runs without it`);
+    }
+  }
+}
+walkSelfStart(root);
+if (!selfStarts) problems.push('no opening overlay self-start was found at all, so nothing proves the overlay runs');
+
 walk(root);
-console.log(`scanned ${scanned} opening-overlay call site file(s)`);
+console.log(`scanned ${scanned} opening-overlay call site file(s), ${selfStarts} self-start(s)`);
 if (!scanned) {
   console.log('FAIL: no opening overlay call sites were found at all, so this proves nothing');
   process.exit(1);
