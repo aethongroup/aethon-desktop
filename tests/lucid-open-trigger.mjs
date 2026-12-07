@@ -70,6 +70,21 @@ check('the hide waits for the app to say it is built', () => {
   return 'after the chrome, before the chat list';
 });
 
+check('the page reports itself up, by all three of its channels', () => {
+  /* The build-time guard. REDLINE's web page had no dispatch at all and its mark sat out the 8s
+     backstop on every visit; no test caught it because the test handed the overlay a report itself.
+     A runtime test cannot tell which channel carried the report when two of the three still work, so
+     the page's own source is checked here: the app's up instant, the attribute, and the event. */
+  const ready = APP.slice(APP.indexOf('function markReady()'));
+  const body = ready.slice(0, ready.indexOf('\n}'));
+  assert(/window\.__lucidAppUp\s*=/.test(body), 'markReady does not stamp the app up instant - the gate reads that number');
+  assert(/setAttribute\('data-lucid-ready',\s*'1'\)/.test(body), 'markReady does not set data-lucid-ready - the attribute poll has nothing to read');
+  assert(/dispatchEvent\(new Event\('lucid:ready'\)\)/.test(body), 'markReady does not dispatch lucid:ready - the listener would wait for a frame that may never come');
+  assert(/requestAnimationFrame\(function \(\) \{\s*requestAnimationFrame/.test(ready),
+    'markReady no longer waits two frames, so it can report an app that has not been laid out');
+  return 'appup + attribute + event, two frames after the first render';
+});
+
 check('the hide is driven by the app\'s own announcement, not a second test', () => {
   /* 1.9.29 on the emulator: the app announced itself at 2838ms and the mark sat until the 8s backstop,
      because the hide listened to a separate box test that never passed. One fact, one signal. */
