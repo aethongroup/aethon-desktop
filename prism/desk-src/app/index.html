@@ -114,6 +114,17 @@ html[data-theme=dark] body .aam .ambk{background:rgba(4,2,7,.78)}
 html[data-theme=dark] body .aam input{background:rgba(255,255,255,.03)}
 html[data-theme=dark] body .aam .btn{color:#1a0410}
 #datumAcctHost{display:inline-flex;align-items:center;flex:0 0 auto}
+/* At 390px the topbar is exactly full: adding the 77px pill pushed it 24px into horizontal overflow and
+   clipped the Export button at the end of the row (measured: scrollWidth 414 against clientWidth 390, and
+   390 with the pill hidden). So on a phone the control keeps its place but drops its label and becomes a
+    round avatar outline - 36px instead of 77 - and the words come back as soon as there is room. The
+   control's own name is still on it for a screen reader and for a long-press tooltip. */
+@media(max-width:420px){
+  #datumAcctHost .datum-account-btn{width:36px;max-width:36px;padding:0;justify-content:center;height:32px}
+  #datumAcctHost .datum-account-btn .lbl{display:none}
+  #datumAcctHost .datum-account-btn .dot{width:13px;height:13px;background:transparent;border:2px solid currentColor;opacity:.85}
+  #datumAcctHost .datum-account-btn.on .dot{background:#5b7cfa;border-color:#5b7cfa;opacity:1}
+}
 .dmk,.dmkl{width:12px;height:12px;vertical-align:-2px;margin-inline-end:5px;opacity:.95}
 .abdmk,.abdmkl{width:26px;height:26px;vertical-align:-6px;margin-inline-end:8px}
 .dmkl,.abdmkl{display:none}
