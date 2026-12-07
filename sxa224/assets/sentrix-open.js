@@ -63,7 +63,7 @@
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
         'position:fixed;inset:0;z-index:2147483000;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .20s ease;will-change:opacity';
+        ';overflow:hidden;touch-action:manipulation;opacity:1;animation:sentrixOpenOut 1.15s linear forwards;will-change:opacity';
 
       /* the wires and nodes live in one SVG layer, drawn in viewport coordinates */
       var NS = 'http://www.w3.org/2000/svg';
@@ -96,6 +96,15 @@
       root.appendChild(glow);
       root.appendChild(svg);
       root.appendChild(box);
+      /* The fade and the hide are a CSS animation on the compositor, not a JS timer: if the main
+         thread is blocked while the shell loads, the loop cannot run and a timer-driven screen stays
+         up. The mark's own motion stays in the loop. 60.9% of 1.15 s is 0.70 s, 78.3% is 0.90 s. */
+      if (!document.getElementById('sentrixopen-css')) {
+        var st = document.createElement('style');
+        st.id = 'sentrixopen-css';
+        st.textContent = '@keyframes sentrixOpenOut{0%,60.9%{opacity:1}78.3%{opacity:0}100%{opacity:0;visibility:hidden}}';
+        (document.head || document.documentElement).appendChild(st);
+      }
       (document.body || document.documentElement).appendChild(root);
 
       try {
@@ -180,7 +189,6 @@
         if (done) return;
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
-        var fade = 1 - sg(t, 0.70, 0.90);
         var grow = eio(sg(t, 0.08, 0.50));
         var S = 1 + 0.42 * grow;
 
@@ -209,7 +217,6 @@
           mk.style.filter = 'none';
         }
 
-        root.style.opacity = fade;
         if (t >= DUR) { finish(); return; }
         raf = requestAnimationFrame(frame);
       };

@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){}
  }
  static final String HOME="https://appassets.androidplatform.net/index.html";
- @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
+ @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);ownLaunchMark();WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
  public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
  public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
@@ -46,4 +46,18 @@ public class MainActivity extends Activity {
  JSONObject request(String token,String method,String route,JSONObject body)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL("https://sentrix.aethongroup.workers.dev"+route).openConnection();c.setRequestMethod(method);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("Authorization","Bearer "+token);if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("API error");ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0){b.write(buf,0,n);if(b.size()>10000000)throw new IOException();}}c.disconnect();return new JSONObject(b.toString("UTF-8"));}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 
+
+/** The starting window itself is the theme's static layer-list: a <drawable class> there is built in
+ *  the system's process, which cannot load this app's classes (InflateException, no mark, and the app
+ *  still launches). This replaces the activity's own background afterwards, inflated in-process, so
+ *  the mark sits in a square box of round(0.296 x the short side), contained, as the page draws it. */
+private void ownLaunchMark(){
+ try{
+  if(android.os.Build.VERSION.SDK_INT<31){
+   int id=getResources().getIdentifier("splash_mark","drawable",getPackageName());
+   if(id==0)return;
+   getWindow().setBackgroundDrawable(new SplashMarkDrawable(this,id,0xFF06070d,0.296f));
+  }
+ }catch(Throwable t){}
+}
 }
