@@ -6,8 +6,6 @@ import android.net.Uri;
 import android.util.Log;
 import android.webkit.WebView;
 
-import org.json.JSONObject;
-
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -17,10 +15,6 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URL;
-import java.net.URLEncoder;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -35,13 +29,17 @@ import java.util.concurrent.TimeUnit;
  * This uses the project's Desktop OAuth client, which is the installed-app type: it takes a loopback
  * redirect on any port and needs no client secret. PKCE (S256) is used because a public client that
  * skips it is handing the code to anyone who can read the redirect.
+ *
+ * Everything here that is not Android - the PKCE pair, the authorize URL, the request parsing, the state
+ * check, the failure names, the token body - lives in DriveAuthCore, where a plain JVM test proves it.
+ * What is left in this class is the part that needs a device: opening the browser, and accepting the
+ * redirect that Android delivers back.
  */
 final class DriveAuth {
 
     private static final String TAG = "PRISMDRIVE";
-    private static final String CLIENT_ID =
-            "821265096039-hi27jrlqjlosmq0jrebe0b4g1phiec7g.apps.googleusercontent.com";
-    private static final String SCOPE = "https://www.googleapis.com/auth/drive.file";
+    private static final String CLIENT_ID = DriveAuthCore.CLIENT_ID;
+    private static final String SCOPE = DriveAuthCore.SCOPE;
     private static final String AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
     private static final String TOKEN = "https://oauth2.googleapis.com/token";
     private static volatile boolean running;
@@ -70,44 +68,28 @@ final class DriveAuth {
             public void run() {
                 ServerSocket server = null;
                 try {
-                    final String verifier = random(48);
-                    final String challenge = base64Url(sha256(verifier));
-                    final String state = random(16);
+                    final String verifier = DriveAuthCore.randomB64(48);
+                    final String challenge = DriveAuthCore.challengeFor(verifier);
+                    final String state = DriveAuthCore.randomB64(16);
                     server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
                     server.setSoTimeout((int) TimeUnit.MINUTES.toMillis(5));
                     final int port = server.getLocalPort();
                     final String redirect = "http://127.0.0.1:" + port + "/";
-                    String url = AUTH
-                            + "?client_id=" + enc(CLIENT_ID)
-                            + "&redirect_uri=" + enc(redirect)
-                            + "&response_type=code"
-                            + "&scope=" + enc(SCOPE)
-                            + "&code_challenge=" + enc(challenge)
-                            + "&code_challenge_method=S256"
-                            + "&state=" + enc(state)
-                            + "&prompt=consent";
+                    String url = DriveAuthCore.authUrl(AUTH, CLIENT_ID, SCOPE, redirect, challenge, state);
                     Log.i(TAG, "opening the browser for Drive consent on port " + port);
                     Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     act.startActivity(i);
 
-                    String code = null;
-                    String err = null;
-                    String gotState = null;
+                    DriveAuthCore.Loopback lb = null;
                     Socket s = server.accept();
                     try {
                         BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
-                        String first = r.readLine();
-                        if (first != null && first.startsWith("GET ")) {
-                            String target = first.substring(4, first.indexOf(" HTTP/"));
-                            Uri u = Uri.parse("http://127.0.0.1" + target);
-                            code = u.getQueryParameter("code");
-                            err = u.getQueryParameter("error");
-                            gotState = u.getQueryParameter("state");
-                        }
+                        lb = DriveAuthCore.parseRequestLine(r.readLine());
+                        String why = DriveAuthCore.failureReason(lb, state);
                         String body = "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\">"
                                 + "<body style=\"font-family:system-ui;background:#100c12;color:#f4eef8;text-align:center;padding:48px 20px\">"
-                                + "<h2 style=\"font-size:18px\">" + (err == null ? "PRISM is connected" : "PRISM was not connected")
+                                + "<h2 style=\"font-size:18px\">" + (why == null ? "PRISM is connected" : "PRISM was not connected")
                                 + "</h2><p style=\"color:#a89bb8;font-size:14px\">You can close this tab and go back to PRISM.</p>";
                         OutputStream o = s.getOutputStream();
                         o.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "
@@ -117,36 +99,24 @@ final class DriveAuth {
                     } finally {
                         s.close();
                     }
-                    if (err != null) {
-                        fail(web, "google-said-" + err);
+                    String why = DriveAuthCore.failureReason(lb, state);
+                    if (why != null) {
+                        fail(web, why);
                         return;
                     }
-                    if (code == null) {
-                        fail(web, "no-code");
-                        return;
-                    }
-                    if (gotState == null || !gotState.equals(state)) {
-                        fail(web, "state-mismatch");
-                        return;
-                    }
-                    String payload = "code=" + enc(code)
-                            + "&client_id=" + enc(CLIENT_ID)
-                            + "&code_verifier=" + enc(verifier)
-                            + "&grant_type=authorization_code"
-                            + "&redirect_uri=" + enc(redirect);
-                    JSONObject tok = post(TOKEN, payload);
-                    if (tok == null || !tok.has("access_token")) {
+                    String raw = post(TOKEN, DriveAuthCore.tokenPayload(lb.code, CLIENT_ID, verifier, redirect));
+                    String access = DriveAuthCore.accessToken(raw);
+                    if (access == null || access.length() == 0) {
                         fail(web, "token-exchange-failed");
                         return;
                     }
-                    final String access = tok.optString("access_token", "");
-                    final long ms = tok.optLong("expires_in", 3600) * 1000L;
+                    final long ms = DriveAuthCore.expiresMs(raw);
                     Log.i(TAG, "token received, expires in " + (ms / 1000) + " s");
                     web.post(new Runnable() {
                         @Override
                         public void run() {
                             web.evaluateJavascript(
-                                    "window.__DRIVE&&__DRIVE._setToken(" + JSONObject.quote(access) + "," + ms + ")", null);
+                                    "window.__DRIVE&&__DRIVE._setToken(" + quote(access) + "," + ms + ")", null);
                         }
                     });
                 } catch (Throwable t) {
@@ -168,12 +138,13 @@ final class DriveAuth {
         web.post(new Runnable() {
             @Override
             public void run() {
-                web.evaluateJavascript("window.__DRIVE&&__DRIVE._shellFail(" + JSONObject.quote(why) + ")", null);
+                web.evaluateJavascript("window.__DRIVE&&__DRIVE._shellFail(" + quote(why) + ")", null);
             }
         });
     }
 
-    private static JSONObject post(String url, String body) {
+    /** The token endpoint's body as text, or null when it could not be reached. */
+    private static String post(String url, String body) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -194,7 +165,7 @@ final class DriveAuth {
             while ((line = r.readLine()) != null) sb.append(line);
             r.close();
             Log.i(TAG, "token endpoint " + code);
-            return new JSONObject(sb.toString());
+            return sb.toString();
         } catch (Throwable t) {
             Log.i(TAG, "token exchange threw: " + t);
             return null;
@@ -203,26 +174,17 @@ final class DriveAuth {
         }
     }
 
-    private static String random(int bytes) {
-        byte[] b = new byte[bytes];
-        new SecureRandom().nextBytes(b);
-        return base64Url(b);
-    }
-
-    private static byte[] sha256(String s) throws Exception {
-        return MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));
-    }
-
-    private static String base64Url(byte[] b) {
-        return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP | android.util.Base64.URL_SAFE)
-                .replace("=", "");
-    }
-
-    private static String enc(String s) {
-        try {
-            return URLEncoder.encode(s, "UTF-8");
-        } catch (Throwable t) {
-            return s;
+    /** A JSON string literal, so a token can never break out of the evaluateJavascript call. */
+    private static String quote(String s) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\\') sb.append('\\').append(c);
+            else if (c == '\n') sb.append("\\n");
+            else if (c == '\r') sb.append("\\r");
+            else if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+            else sb.append(c);
         }
+        return sb.append('"').toString();
     }
 }
