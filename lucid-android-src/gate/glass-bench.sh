@@ -33,10 +33,22 @@ fi
 
 # The app has to be in front with its WebView alive; the bench itself waits two minutes
 # for the process, and this is the part before that wait.
+adb shell svc power stayon true || true
+adb shell input keyevent KEYCODE_WAKEUP || true
 sleep 20
 adb exec-out screencap -p > ev/0-in-front.png || true
 echo "--- what is in front"
 adb shell dumpsys window | grep -m1 mCurrentFocus || true
+
+# Run 47936079278 attached, then waited 180 s twice and got nothing back. Ask the two
+# questions that separates a still WebView from the wrong target, before spending six
+# minutes on a bench that would time out.
+echo "--- the target the bench will attach to, and whether it animates"
+python3 raf-preflight.py | tee ev/preflight.txt
+if ! grep -q '^PASS' ev/preflight.txt; then
+  echo "FAIL: the WebView the bench would attach to is not producing frames, so the bench cannot measure"
+  exit 1
+fi
 
 run() {  # run <number>
   echo "--- run $1 of 2 ($( [ "$1" = 1 ] && echo 'cold device' || echo 'warm device'))"
