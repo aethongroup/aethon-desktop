@@ -80,9 +80,11 @@ await page.evaluateOnNewDocument(() => {
     // Every layer that is actually covering the viewport, not one guessed id: the static boot layer
     // (#prismBoot, the mark of record) and the animated stage (#prismOpen) can both be up, and a probe
     // that looks at only one of them reports "no mark" while the other is carrying it.
-    const layers = ['prismBoot', 'prismOpenBoot', 'prismOpen']
-      .map((id) => document.getElementById(id))
-      .filter((el) => { const st = layerState(el); return st && st.full && st.opaque; });
+    // Find covering layers by what they are, not by a guessed id: the overlay's id is 'prismopen'
+    // (lowercase) and looking for 'prismOpen' silently found nothing for several runs.
+    const candidates = [...document.body.children].concat(
+      ['prismboot', 'prismopenboot', 'prismopen'].map((id) => document.getElementById(id)).filter(Boolean));
+    const layers = candidates.filter((el) => { const st = layerState(el); return st && st.full && st.opaque; });
     const coverEl = layers[0] || null;
     const covering = layerState(coverEl);
     // Promoted descendants inside the cover are the SENTRIX failure: the compositor can paint the fill
@@ -118,7 +120,8 @@ await page.evaluateOnNewDocument(() => {
     }
     // The animated stage is built late and lives briefly, so a 250 ms cadence misses it. While it is in
     // the document, sample every 100 ms: that window is when its tiles are at their peak.
-    if (document.getElementById('prismOpen') && now - window.__order.lastStage >= 100) {
+    const stageUp = [...document.body.children].some((el) => { const st = layerState(el); return st && st.full && st.opaque && el.id && el.id !== 'prismboot'; });
+    if (stageUp && now - window.__order.lastStage >= 100) {
       window.__order.lastStage = now;
       window.__order.stage.push({ t: now, cover, app, promoted, marks, staticMarks, kids });
     }
