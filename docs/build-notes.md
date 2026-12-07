@@ -91,3 +91,23 @@ the old stamp on the page too.
 installers carry no `<meta name="build">`. `make-payload.mjs` now stamps every staged tree it packages, so v122
 onward carry it, and the mac/desktop readback proves the stamp inside the shipped app rather than only on the
 web.
+
+## Two export builders, and only one of them renders
+`prism/desk-src/app/index.html` contains two functions that build the export sheet:
+
+- `buildXOpts(end)`, near the top of the file, right under `$("btnExport").onclick`. Legacy.
+- `G.buildXOpts = function (end)`, in the section headed `4. Export as a render desk`. This is the
+  render desk, and it is the sheet users actually see; it is the one the export button reaches.
+
+A control added to the legacy function never appears on screen and nothing errors, so the page looks
+healthy while the feature is invisible. How to tell which one you are editing: the legacy builder uses
+`mkSel(...)`, `T(...)` and appends rows straight into `d` = `$("xdone")`; the desk uses `D.createElement`,
+`T2(...)`, a `st = {fmt, q, scale}` state object and builds a `#desk` element. Never trust either read:
+open the live sheet at 390 px and query `#desk` for the control you added.
+
+Same file, second trap: two `fmtT` definitions live in different scopes (one formats seconds, one
+formats timestamps) and neither is reachable from the desk. A sheet control that calls `fmtT` throws
+inside `buildXOpts` and takes the rest of the sheet with it - v173 shipped a sheet with no Export button
+that way. Anything the sheet formats must format itself locally.
+
+v172 and v173 briefly carried the split section in the wrong builder; v175 is the single correct copy.
