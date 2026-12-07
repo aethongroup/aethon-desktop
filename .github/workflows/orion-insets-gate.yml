@@ -1,0 +1,69 @@
+name: ORION insets reading (portrait and landscape)
+# Two numbers, read off the device: what ORION's own shell reports for padTop
+# and padBottom, and whether window.ORION_HOST.insets() is reachable from the
+# wrapper (the shell logs host={...} when it is). It installs a built APK from a
+# previous run's artifact, opens it, and reads the console lines the wrapper
+# writes to logcat - portrait, landscape, and back.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run:
+        description: Run id whose artifact holds the APK
+        required: true
+        type: string
+      apk_artifact:
+        description: Artifact name
+        required: true
+        default: 'orion-android-0.4.13'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  insets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the built APK from that run
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apk_artifact }}
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+
+      - name: Name it
+        run: |
+          set -e
+          ls -l apk
+          APK=$(find apk -name '*.apk' | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Read the insets the shell reports
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash orion-android-src/gate/insets.sh
+
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-insets-evidence
+          path: ev/
+          if-no-files-found: warn

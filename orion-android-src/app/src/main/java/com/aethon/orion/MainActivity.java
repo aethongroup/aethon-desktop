@@ -16,6 +16,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -87,7 +88,19 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(DESKTOP_UA + " ORION-Android/" + BuildConfig.VERSION_NAME);
 
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                // The shell reports its own insets to the console, one line per
+                // change: "[insets] padTop=N padBottom=N ... host={...}". That
+                // line is the only reading of the shell's own insets there is,
+                // and a console line is not evidence unless it reaches the log,
+                // so every line the page prints is written here.
+                Log.i(TAG, "console " + m.message()
+                        + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
