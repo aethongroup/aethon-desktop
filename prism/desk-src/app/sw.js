@@ -1,9 +1,12 @@
-const CACHE="prism-static-v164";
+const CACHE="prism-static-v165";
 /* Which paths are code: a stale copy of any of these is a stale app. */
 const CODE=/\.(?:js|mjs|json|css|webmanifest)$/i;
 
 self.addEventListener("install",e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["index.html","manifest.webmanifest","icon-512.png","prism-intro.mp4","prism-open.js","prism-mark-inline.js","prism-mark.png","fonts/NotoSansKannada.ttf","fonts/NotoSansMyanmar.ttf","fonts/NotoSansKhmer.ttf","fonts/g/poppins-latin-400.woff2","fonts/g/poppins-latin-ext-400.woff2","fonts/g/poppins-latin-700.woff2","fonts/g/poppins-latin-ext-700.woff2","fonts/g/poppins-latin-900.woff2","fonts/g/poppins-latin-ext-900.woff2","fonts/g/montserrat-latin-400.woff2","fonts/g/montserrat-latin-ext-400.woff2","fonts/g/montserrat-latin-700.woff2","fonts/g/montserrat-latin-ext-700.woff2","fonts/g/montserrat-latin-900.woff2","fonts/g/montserrat-latin-ext-900.woff2","fonts/g/bebas-neue-latin-400.woff2","fonts/g/bebas-neue-latin-ext-400.woff2","fonts/g/oswald-latin-400.woff2","fonts/g/oswald-latin-ext-400.woff2","fonts/g/oswald-latin-700.woff2","fonts/g/oswald-latin-ext-700.woff2","fonts/g/playfair-display-latin-400.woff2","fonts/g/playfair-display-latin-ext-400.woff2","fonts/g/playfair-display-latin-700.woff2","fonts/g/playfair-display-latin-ext-700.woff2","fonts/g/playfair-display-latin-900.woff2","fonts/g/playfair-display-latin-ext-900.woff2","fonts/g/lobster-latin-400.woff2","fonts/g/lobster-latin-ext-400.woff2","fonts/g/cairo-arabic-400.woff2","fonts/g/cairo-latin-400.woff2","fonts/g/cairo-latin-ext-400.woff2","fonts/g/cairo-arabic-700.woff2","fonts/g/cairo-latin-700.woff2","fonts/g/cairo-latin-ext-700.woff2","fonts/g/cairo-arabic-900.woff2","fonts/g/cairo-latin-900.woff2","fonts/g/cairo-latin-ext-900.woff2","fonts/g/amiri-arabic-400.woff2","fonts/g/amiri-latin-400.woff2","fonts/g/amiri-latin-ext-400.woff2","fonts/g/amiri-arabic-700.woff2","fonts/g/amiri-latin-700.woff2","fonts/g/amiri-latin-ext-700.woff2"])).then(()=>self.skipWaiting()));
+  /* cache.addAll() fetches through the browser, and a plain fetch can be answered from the HTTP cache.
+     That is how a new cache ends up holding the previous deploy's page: the name moves, the bytes do not.
+     Fetch every precache entry with cache:"no-store" and put it ourselves; fail the install if one is not ok. */
+e.waitUntil(caches.open(CACHE).then(c=>Promise.all(["index.html","manifest.webmanifest","icon-512.png","prism-intro.mp4","prism-open.js","prism-mark-inline.js","prism-mark.png","fonts/NotoSansKannada.ttf","fonts/NotoSansMyanmar.ttf","fonts/NotoSansKhmer.ttf","fonts/g/poppins-latin-400.woff2","fonts/g/poppins-latin-ext-400.woff2","fonts/g/poppins-latin-700.woff2","fonts/g/poppins-latin-ext-700.woff2","fonts/g/poppins-latin-900.woff2","fonts/g/poppins-latin-ext-900.woff2","fonts/g/montserrat-latin-400.woff2","fonts/g/montserrat-latin-ext-400.woff2","fonts/g/montserrat-latin-700.woff2","fonts/g/montserrat-latin-ext-700.woff2","fonts/g/montserrat-latin-900.woff2","fonts/g/montserrat-latin-ext-900.woff2","fonts/g/bebas-neue-latin-400.woff2","fonts/g/bebas-neue-latin-ext-400.woff2","fonts/g/oswald-latin-400.woff2","fonts/g/oswald-latin-ext-400.woff2","fonts/g/oswald-latin-700.woff2","fonts/g/oswald-latin-ext-700.woff2","fonts/g/playfair-display-latin-400.woff2","fonts/g/playfair-display-latin-ext-400.woff2","fonts/g/playfair-display-latin-700.woff2","fonts/g/playfair-display-latin-ext-700.woff2","fonts/g/playfair-display-latin-900.woff2","fonts/g/playfair-display-latin-ext-900.woff2","fonts/g/lobster-latin-400.woff2","fonts/g/lobster-latin-ext-400.woff2","fonts/g/cairo-arabic-400.woff2","fonts/g/cairo-latin-400.woff2","fonts/g/cairo-latin-ext-400.woff2","fonts/g/cairo-arabic-700.woff2","fonts/g/cairo-latin-700.woff2","fonts/g/cairo-latin-ext-700.woff2","fonts/g/cairo-arabic-900.woff2","fonts/g/cairo-latin-900.woff2","fonts/g/cairo-latin-ext-900.woff2","fonts/g/amiri-arabic-400.woff2","fonts/g/amiri-latin-400.woff2","fonts/g/amiri-latin-ext-400.woff2","fonts/g/amiri-arabic-700.woff2","fonts/g/amiri-latin-700.woff2","fonts/g/amiri-latin-ext-700.woff2"].map(u=>fetch(u,{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("precache "+u+" "+r.status);return c.put(u,r);})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
@@ -17,7 +20,7 @@ self.addEventListener("fetch",e=>{
   if(u.pathname.indexOf("/api/")===0)return;
   if(e.request.mode==="navigate"){
     e.respondWith(
-      fetch(e.request).then(r=>{
+      fetch(e.request,{cache:"no-store"}).then(r=>{
         if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put("index.html",cp));}
         return r;
       }).catch(()=>caches.match("index.html"))
@@ -30,7 +33,7 @@ self.addEventListener("fetch",e=>{
      and the i18n packs beside it were still the previous deploy's. */
   if(CODE.test(u.pathname)){
     e.respondWith(
-      fetch(e.request).then(r=>{
+      fetch(e.request,{cache:"no-store"}).then(r=>{
         if(r&&r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(e.request,cp));}
         return r;
       }).catch(()=>caches.match(e.request))
