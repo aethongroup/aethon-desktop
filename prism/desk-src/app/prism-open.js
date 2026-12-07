@@ -88,10 +88,11 @@
          measured: at 1193 ms after the platform said the activity was displayed, the frame was a
          uniform fill with no mark and no editor chrome (run 47736812321).
 
-         The CSS animation below is the ceiling, not the deadline: 2.5 s, run by the compositor, so a
-         page that never paints cannot hold the mark forever even if JavaScript never runs again. On the
-         emulator the main thread was blocked for five seconds during the shell load (run 47731923008),
-         which is why the ceiling cannot be a setTimeout alone. */
+         The CSS animation below is the ceiling, not the deadline: 2.5 s. It is a best effort, not
+         immunity - we have NOT demonstrated that a CSS animation advances while the main thread is
+         blocked (ORION tested it and found a frozen thread freezes opacity-only keyframes too), so the
+         ceiling is carried by both the animation and the JS timeout, whichever gets there. A blocked
+         main thread is an app fault: no overlay can be punctual on a thread that is not running. */
       var st = document.createElement('style');
       st.textContent = '@keyframes prismopenOut{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
       (document.head || document.documentElement).appendChild(st);
