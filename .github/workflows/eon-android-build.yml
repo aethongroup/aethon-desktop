@@ -128,8 +128,15 @@ jobs:
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
           grep -q "VER='0.72'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.72"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=4' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
-          unzip -l "$APK" | grep -c 'res/drawable.*/splash.png' | tee /tmp/splashes.txt
-          test "$(cat /tmp/splashes.txt)" -ge 10 || { echo "FAIL: the launch drawables are not in the APK"; exit 1; }
+          # A release APK renames its resource files, so the drawables are
+          # checked by name in the compiled resource table, not by path.
+          "$AAPT" dump resources "$APK" > /tmp/resources.txt
+          for r in splash splash_mark splash_icon launch_background; do
+            grep -q "drawable/$r" /tmp/resources.txt \
+              || { echo "FAIL: drawable/$r is not in the APK"; exit 1; }
+            echo "drawable/$r present"
+          done
+          grep -c 'splash' /tmp/resources.txt | tee /tmp/splashes.txt
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt \
