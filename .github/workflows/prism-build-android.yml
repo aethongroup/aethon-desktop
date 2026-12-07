@@ -256,7 +256,18 @@ jobs:
           fi
           APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*-release.apk | head -1)
           gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
-          gh release upload "${{ inputs.tag }}" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
+          # A re-run must not quietly validate one build and ship another. If this tag already carries an
+          # APK from an earlier attempt, that asset is deleted HERE, loudly, before this run uploads - so
+          # there is never a moment where the file at the public URL is not the file this run built and
+          # read back. (REDLINE's Windows gate downloaded a stale draft asset, gated it, and then uploaded
+          # a different installer over it: three stale drafts, one per attempt.)
+          OLD=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets \
+                  --jq '.assets[].name' 2>/dev/null | grep -E '\.apk$|\.apk\.sha256$' || true)
+          if [ -n "$OLD" ]; then
+            echo "deleting assets a previous attempt left under ${{ inputs.tag }}: $OLD"
+            for a in $OLD; do gh release delete-asset "${{ inputs.tag }}" "$a" --repo ${{ github.repository }} --yes; done
+          fi
+          gh release upload "${{ inputs.tag }}" "$APK" "$APK.sha256" --repo ${{ github.repository }}
           rm -rf /tmp/back && mkdir -p /tmp/back
           gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/back --clobber
           BACK=$(ls /tmp/back/*.apk | head -1)
