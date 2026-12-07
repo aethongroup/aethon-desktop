@@ -3,10 +3,10 @@
      in a square box of 0.296 of the short side, drawn at draw time so the box
      is the same fraction on a 360, 390 or 411 dp phone. This is the theme's
      windowBackground, so the system inflates it for the starting window before
-     any of the app's code runs. -->
+     any of the app's code runs. fillColor is a reference, so values-night
+     decides the night fill. -->
 <drawable class="com.aethon.almahdy.SplashMarkDrawable"
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:src="@drawable/splash_mark"
-    app:fillColor="@color/splash_bg"
-    app:fraction="0.296" />
+    fillColor="@color/splash_bg"
+    fraction="0.296" />
