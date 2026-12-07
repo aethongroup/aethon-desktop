@@ -56,9 +56,16 @@ def parse_overlay(text):
 
 
 def parse(text):
+    """create, first, page, used_fcp - with page as (paint_ms, navwall, reported_ms).
+
+    reported_ms is the instant the app said it was up, when its line carries one (`now=`): that is
+    what the overlay hides on. used_fcp is True when the page gave no first paint of its own and only
+    an fcp - the overlay's own fill satisfies first-contentful-paint, so an fcp is the splash painting
+    itself, not the app being up. The caller refuses that instead of substituting it."""
     create = None
     first = None
     page = None
+    used_fcp = False
     for line in text.splitlines():
         if "oncreate start wall=" in line:
             m = re.search(r"oncreate start wall=(\d+)", line)
@@ -73,10 +80,19 @@ def parse(text):
                 r"pagepaint ms=(-?\d+) wall=(\d+) fp=(-?\d+) fcp=(-?\d+) navwall=(\d+)", line)
             if m:
                 fp, fcp, navwall = int(m.group(3)), int(m.group(4)), int(m.group(5))
-                start = fp if fp >= 0 else fcp
+                rep = re.search(r"\bnow=(-?\d+)", line)
+                reported = int(rep.group(1)) if rep else None
+                if fp >= 0:
+                    start, used_fcp = fp, False
+                elif fcp >= 0:
+                    start, used_fcp = fcp, True
+                else:
+                    start = -1
+                if reported is not None and start >= 0 and not (start <= reported <= start + 5000):
+                    reported = None
                 if start >= 0 and navwall > 0:
-                    page = (start, navwall)
-    return create, first, page
+                    page = (start, navwall, reported)
+    return create, first, page, used_fcp
 
 
 def main(argv):
@@ -89,12 +105,29 @@ def main(argv):
         print("NOT MEASURED: cannot read %s: %s" % (argv[1], e))
         return NOT_MEASURED
 
-    create, first, page = parse(text)
+    create, first, page, used_fcp = parse(text)
+    ov_start, ov_hide = parse_overlay(text)
+    backstop = float(os.environ.get("PAINT_BACKSTOP_MS", "8000"))
+
+    # The backstop firing is a failure, not a missing measurement, and it is decided before the
+    # markers are: a mark that lived to the 8 s backstop came down over a page that had not painted,
+    # which is the fault this gate exists to catch. A build that logs no pagepaint at all would
+    # otherwise be NOT MEASURED and could still pass on the strip alone.
+    if page is None and ov_start is not None and ov_hide is not None:
+        held = ov_hide - ov_start
+        if held >= backstop - 1000:
+            print("FAIL: the mark was up %d ms and the app never reported a first paint: the %.0f ms "
+                  "backstop took the mark down over a page that had not painted" % (held, backstop))
+            return 1
+
     missing = []
     if first is None:
         missing.append("no webviewfirstframe marker (the app did not report the WebView's first drawn frame)")
     if page is None:
         missing.append("no pagepaint marker with a page-reported first paint (the page never reported one)")
+    if used_fcp:
+        missing.append("the page reported no first paint of its own (fp=-1) and only an fcp, which the "
+                       "overlay's own fill satisfies - the splash painting itself is not the app being up")
     if missing:
         for m in missing:
             print("NOT MEASURED: " + m)
@@ -103,7 +136,14 @@ def main(argv):
         return NOT_MEASURED
 
     first_ms, first_wall = first
-    page_ms, navwall = page
+    page_ms, navwall, reported = page
+    # The app is up when the later of its own signals says so: the page's first paint is the earliest
+    # it could be, `now=` is the instant the app reported itself up, and the overlay hides on that.
+    # Taking the earlier one would be reading a friendlier number than production uses.
+    if reported is not None and reported > page_ms:
+        print("PAINT: the app reported itself up at %d ms, %d ms after the page's own first paint - the "
+              "later of the two is used" % (reported, reported - page_ms))
+        page_ms = reported
     page_wall = navwall + page_ms
     if create is not None:
         page_after_create = page_wall - create
@@ -141,9 +181,7 @@ def main(argv):
     # tells them it is broken. What is bounded is the time AFTER the app's own first paint, plus
     # one absolute backstop from the overlay's start for a page that never paints at all.
     after_paint_ceiling = float(os.environ.get("PAINT_CEILING_MS", "2500"))
-    backstop = float(os.environ.get("PAINT_BACKSTOP_MS", "8000"))
     floor = float(os.environ.get("PAINT_FLOOR_MS", "650"))
-    ov_start, ov_hide = parse_overlay(text)
     if ov_start is None or ov_hide is None:
         # The frames cannot stand in for this: at 1.2-1.5 s a frame they span any of these numbers
         # twice over. A build that carries the clock lines and does not report them is a fault, and

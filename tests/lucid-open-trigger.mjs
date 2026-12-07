@@ -17,6 +17,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 const OPEN = readFileSync('lucid-web/lucid-open.js', 'utf8');
 const APP = readFileSync('lucid-web/app.js', 'utf8');
 
+/* Every check below reads the file with its comments stripped.
+   A source-pattern check that reads the comments too can be satisfied by prose: this file's own
+   compositor-ceiling check matched the paragraph explaining that the ceiling had just been removed,
+   and passed on a file that still had it. A comment is not behaviour, and a gate that accepts one is
+   feeding itself a friendlier input than production sends (FORGE, 2026-12-07: their stub set the
+   paint signal to true where the page sets 1, so the overlay never hid and the gate passed). */
+const strip = (src) => src
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/(^|[^:\\"'`])\/\/[^\n]*/g, '$1');
+const CODE = strip(OPEN);
+
 const failures = [];
 const passed = [];
 
@@ -34,19 +45,19 @@ function assert(cond, message) {
 }
 
 check('no paint entry can hide the overlay', () => {
-  assert(!/PerformanceObserver/.test(OPEN),
+  assert(!/PerformanceObserver/.test(CODE),
     'lucid-open.js observes paint entries - a renderer paint is not a frame on the screen');
-  assert(!/lucid:firstpaint/.test(OPEN),
+  assert(!/lucid:firstpaint/.test(CODE),
     'lucid-open.js still listens for lucid:firstpaint, a name any paint signal can satisfy');
-  const calls = (OPEN.match(/appPainted\(\)/g) || []).length;
+  const calls = (CODE.match(/appPainted\(\)/g) || []).length;
   assert(calls === 2, `appPainted() appears ${calls} times (expected the definition and one call)`);
-  const watch = OPEN.slice(OPEN.indexOf('function watchShell'), OPEN.indexOf('lucid:ready'));
+  const watch = CODE.slice(CODE.indexOf('function watchShell'), CODE.indexOf('lucid:ready'));
   assert(/appPainted\(\)/.test(watch), 'appPainted() is not called from the shell watch');
   return 'the shell watch is the only path';
 });
 
 check('the hide waits for the app to say it is built', () => {
-  assert(/data-lucid-ready/.test(OPEN), 'lucid-open.js does not wait for data-lucid-ready');
+  assert(/data-lucid-ready/.test(CODE), 'lucid-open.js does not wait for data-lucid-ready');
   assert(/data-lucid-ready/.test(APP), 'app.js never sets data-lucid-ready');
   const init = APP.slice(APP.indexOf('async function init()'));
   const marker = init.indexOf('markReady();');
@@ -60,9 +71,9 @@ check('the hide waits for the app to say it is built', () => {
 });
 
 check('the hide waits for the app chrome over presented frames', () => {
-  assert(/function chromeShown\(/.test(OPEN), 'no chrome test in lucid-open.js');
-  const frames = OPEN.match(/HOLD_FRAMES = (\d+)/);
-  const ms = OPEN.match(/HOLD_MS = (\d+)/);
+  assert(/function chromeShown\(/.test(CODE), 'no chrome test in lucid-open.js');
+  const frames = CODE.match(/HOLD_FRAMES = (\d+)/);
+  const ms = CODE.match(/HOLD_MS = (\d+)/);
   assert(frames && Number(frames[1]) >= 4, 'the chrome hold is shorter than 4 frames');
   assert(ms && Number(ms[1]) >= 150, 'the chrome hold spans less than 150ms of frame time');
   return `${frames[1]} frames / ${ms[1]}ms`;
@@ -73,31 +84,33 @@ check('the mark stays until the app paints, and the backstop is the only timer',
      cold launch keeps its mark for 3.5 s - the mark is what tells the person the app is coming, and a
      blank fill tells them it is broken. What is bounded is the motion (freeze at 2.5 s), the flash on a
      fast launch (floor 0.65 s), and a page that never paints at all (8 s backstop). */
-  const freeze = OPEN.match(/FREEZE = ([\d.]+)/);
-  const floor = OPEN.match(/FLOOR = ([\d.]+)/);
-  const backstop = OPEN.match(/BACKSTOP = ([\d.]+)/);
+  const freeze = CODE.match(/FREEZE = ([\d.]+)/);
+  const floor = CODE.match(/FLOOR = ([\d.]+)/);
+  const backstop = CODE.match(/BACKSTOP = ([\d.]+)/);
   assert(freeze && Number(freeze[1]) === 2.5, 'the freeze point changed - the mark must settle, not keep moving');
   assert(floor && Number(floor[1]) >= 0.6 && Number(floor[1]) <= 0.7, 'the floor is outside 600-700ms');
   assert(backstop && Number(backstop[1]) === 8, 'the backstop is not 8s');
-  assert(/setTimeout\(fadeNow, BACKSTOP \* 1000\)/.test(OPEN), 'the backstop is not wired to the fade');
-  assert(!/animation:ae-splash-ceiling/.test(OPEN) && !/@keyframes ae-splash-ceiling/.test(OPEN),
+  assert(/setTimeout\(fadeNow, BACKSTOP \* 1000\)/.test(CODE), 'the backstop is not wired to the fade');
+  /* The name, not the shorthand: `animation:ae-splash-ceiling` misses
+     `root.style.animation = 'ae-splash-ceiling ...'`, which is how it was actually applied. */
+  assert(!/ae-splash-ceiling/.test(CODE),
     'the element still carries a compositor ceiling animation - it uncovers the screen whether or not the app is up');
-  assert(/if \(t >= DUR\) \{ raf = 0; return; \}/.test(OPEN) || /settled: hold this frame until the app paints/.test(OPEN),
+  assert(/if \(t >= DUR\) \{ raf = 0; return; \}/.test(CODE),
     'the motion does not freeze and hold - a mark still moving at four seconds looks stuck');
   return `freeze ${freeze[1]}s, floor ${floor[1]}s, backstop ${backstop[1]}s`;
 });
 
 check('the overlay reports its own clock in the gate format', () => {
-  assert(/console\.log\('overlay ' \+ what \+ ' nav='/.test(OPEN),
+  assert(/console\.log\('overlay ' \+ what \+ ' nav='/.test(CODE),
     'no overlay start/hide line: the gate cannot check the ceiling at a 1.2s-per-frame capture rate');
-  assert(/clockMark\('start'\)/.test(OPEN), 'the start line is not emitted where the overlay is created');
-  const fade = OPEN.slice(OPEN.indexOf('function fadeNow()'), OPEN.indexOf('function finish()'));
+  assert(/clockMark\('start'\)/.test(CODE), 'the start line is not emitted where the overlay is created');
+  const fade = CODE.slice(CODE.indexOf('function fadeNow()'), CODE.indexOf('function finish()'));
   assert(/clockMark\('hide'/.test(fade), 'the hide line is not emitted when the overlay starts to hide');
   return 'overlay start nav= / overlay hide nav=';
 });
 
 check('the hide line is the instant the cover goes, and a fast launch is not flashed away', () => {
-  const fade = OPEN.slice(OPEN.indexOf('function fadeNow()'), OPEN.indexOf('function finish()'));
+  const fade = CODE.slice(CODE.indexOf('function fadeNow()'), CODE.indexOf('function finish()'));
   /* The gate reads hide - start as the mark's life and hide - paint as how long it lingered. Both are
      only true if the line carries the instant the fade actually started. A stale instant (the old
      ceiling path reported one) made a late hide read as punctual. */
@@ -115,7 +128,7 @@ check('the first frame can only draw the embedded mark', () => {
      passed mark over the embedded one, and every fix to the embedded mark was dead code - the
      overlay fetched and decoded the file again on each launch. Both halves are checked here,
      because fixing either one alone leaves the other free to regress. */
-  assert(!/\bo\.mark\b/.test(OPEN), 'play() takes an option that can replace the embedded mark');
+  assert(!/\bo\.mark\b/.test(CODE), 'play() takes an option that can replace the embedded mark');
   const files = readdirSync('lucid-web').filter(f => /\.(html|js)$/.test(f) && f !== 'lucid-open.js');
   const bad = [];
   for (const f of files) {
@@ -132,7 +145,7 @@ check('the first frame can only draw the embedded mark', () => {
 });
 
 check('the chrome test checks the stylesheet was applied', () => {
-  assert(/getComputedStyle\(app\)\.display !== 'grid'/.test(OPEN),
+  assert(/getComputedStyle\(app\)\.display !== 'grid'/.test(CODE),
     'the chrome test does not check that the stylesheet was applied');
   const index = readFileSync('lucid-web/index.html', 'utf8');
   assert(/<link rel="stylesheet" href="styles.css/.test(index),

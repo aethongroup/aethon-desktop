@@ -165,6 +165,36 @@ No overlay may carry a compositor ceiling animation any more. That is what
 gate emulator left a flat fill from 2.3 s until the page arrived at 7 s (run 47743693532,
 seven blank frames).
 
+### What the gate refuses to accept as "the app painted"
+
+The rule above is only as good as the signal it is measured against, and a gate that accepts a
+friendlier signal than production uses is worse than no gate, because it is trusted. FORGE lost a
+night to the same shape: their overlay tested `=== true` for the paint signal, the page sets it to
+`1`, and their stub had set it to a real boolean - so the overlay held to the backstop on every
+launch and the gate passed on a page production never sends.
+
+Three things this gate will not do:
+
+  * **It will not treat an fcp as the app's paint.** `fp=-1` with an `fcp=500` is NOT MEASURED, with
+    the reason: the overlay's own fill satisfies first-contentful-paint, so that number is the
+    splash painting itself. See "First contentful paint is not the app is up" above.
+  * **It will not use an earlier signal than the app does.** When the app's own line carries the
+    instant it reported itself up (`now=`), that instant is used, and the output says how far it
+    sits after the page's first paint. The overlay hides on the app's report, not on the page's
+    first paint, and the difference is not the gate's to round down.
+  * **It will not pass a build whose mark lived to the backstop.** A mark that was up for the 8 s
+    backstop came down over a page that had not painted. That is a FAIL even when the app never
+    logged a paint marker at all - otherwise a build that logs nothing is NOT MEASURED, and a gate
+    that only fails when it has numbers can be passed by producing no numbers.
+
+The gate has no stub layer to get wrong: it installs the shipped APK on the emulator and reads what
+the app itself logged, and the frame checks read the real screen. The same fault can still enter
+through a source-pattern test, and it did - `tests/lucid-open-trigger.mjs` matched the paragraph
+explaining that the compositor ceiling had been removed, and passed on a file that still applied it.
+That test now strips comments before every assertion, and its ceiling check looks for the animation's
+name rather than one spelling of it, so a comment cannot satisfy it and `root.style.animation =
+'ae-splash-ceiling ...'` cannot slip past it.
+
 `overlay hide nav=` is the instant the cover leaves the screen, not the instant some timer in
 the page fired. That still matters: a `setTimeout` armed for a moment fired 2.4 s late on a
 20x-throttled CPU, so a late line is a measurement of the main thread, and re-running a fade
