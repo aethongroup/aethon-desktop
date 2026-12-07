@@ -44,7 +44,7 @@ adb shell dumpsys window | grep -m1 mCurrentFocus || true
 # questions that separates a still WebView from the wrong target, before spending six
 # minutes on a bench that would time out.
 echo "--- the target the bench will attach to, and whether it animates"
-python3 raf-preflight.py | tee ev/preflight.txt
+python3 "$(dirname "$0")/raf-preflight.py" | tee ev/preflight.txt
 if ! grep -q '^PASS' ev/preflight.txt; then
   echo "FAIL: the WebView the bench would attach to is not producing frames, so the bench cannot measure"
   exit 1
