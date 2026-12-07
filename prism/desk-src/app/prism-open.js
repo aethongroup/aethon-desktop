@@ -86,9 +86,9 @@
          removal is left to the loop or the ceiling whenever they can. The mark's own motion stays in
          the loop: a still mark on a blocked thread is the same mark in the same box. */
       var st = document.createElement('style');
-      st.textContent = '@keyframes prismopenOut{from{opacity:1}to{opacity:0;visibility:hidden}}';
+      st.textContent = '@keyframes prismopenOut{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
       (document.head || document.documentElement).appendChild(st);
-      root.style.animation = 'prismopenOut .45s linear .70s forwards';
+      root.style.animation = 'prismopenOut .20s linear .70s forwards';
 
       var box = document.createElement('div');
       box.style.cssText =

@@ -2,6 +2,9 @@
 <!-- The starting window: the program's own fill, with splash_mark centred at its intrinsic size.
      splash_mark.png is a square canvas of 0.296 x the short side with the mark contained inside it,
      exactly the box the opening screen draws, so the hand-over shows no size step. -->
+<!-- NOT the theme's windowBackground: the system builds the starting window in its own process and
+     cannot load this app's class there (InflateException on API 30). This is the activity's own
+     background, applied in onCreate where it is inflated in-process. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_bg" />
     <item>
