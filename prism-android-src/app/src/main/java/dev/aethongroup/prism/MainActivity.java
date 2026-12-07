@@ -70,7 +70,13 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#07040a"));
+        /* Transparent, so the window behind it keeps drawing the mark until the page paints. With the
+           WebView opaque and the root view a flat fill, the mark vanished the moment the WebView was
+           attached and came back only when the page painted: measured 0 mark pixels at 578 and 1358 ms
+           after the first frame, mark back at 2058 ms, on two separate runs of the same build (run
+           47738996742, attempts 1 and 2, identical pixel counts). The page's own first frame carries
+           the same mark at the same 29.6% of the short side, so nothing steps in size at the hand-over. */
+        web.setBackgroundColor(Color.TRANSPARENT);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -124,7 +130,10 @@ public class MainActivity extends Activity {
         // small the label is. The version and the update check now live in the app's About surface,
         // through window.PRISM_NATIVE and PrismNative.checkUpdate().
         FrameLayout rootView = new FrameLayout(this);
-        rootView.setBackgroundColor(Color.parseColor("#07040a"));
+        /* The same rule as the pre-31 window drawable, and now on every API level: fill plus the mark
+           at 0.296 of the short side. This is what the person sees from the activity's first frame
+           until the page's own first paint, so there is no frame in the launch that has no mark. */
+        rootView.setBackground(new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF07040A, 0.296f));
         rootView.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(rootView);
