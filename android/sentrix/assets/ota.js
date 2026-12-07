@@ -1,4 +1,4 @@
-/* AETHON in-app update card for Sentrix on Android. Talks to the AethonUpdater plugin.
+/* AETHON in-app update card for IDENT on Android. Talks to the AethonUpdater plugin.
    The card is drawn here, in the app's own palette, and never sends the user to the site. */
 (function () {
   if (window.__aethonOtaLoaded) return;
@@ -32,7 +32,7 @@
     later: AR ? 'لاحقاً' : 'Later',
     downloading: AR ? 'جارٍ التحميل' : 'Downloading',
     failed: AR ? 'تعذّر التحديث. حاول لاحقاً.' : 'Update failed. Try again later.',
-    allow: AR ? 'اسمح بالتثبيت من Sentrix ثم اضغط تحديث الآن مرة أخرى.' : 'Allow installs from Sentrix, then tap Update now again.',
+    allow: AR ? 'اسمح بالتثبيت من IDENT ثم اضغط تحديث الآن مرة أخرى.' : 'Allow installs from IDENT, then tap Update now again.',
     ready: AR ? 'اكتمل التحديث، جارٍ التثبيت.' : 'Update downloaded. Opening the installer.'
   };
 

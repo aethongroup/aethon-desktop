@@ -25,7 +25,7 @@
  async decide(id,allow){const a=this.data.approvals.find(a=>a.id===id&&a.status==='pending');if(!a)throw Error('Approval not pending');a.status=allow?'approved':'rejected';a.decidedAt=new Date().toISOString();const r=this.data.runs.find(r=>r.id===a.runId);if(!r)throw Error('Run missing');if(!allow){r.status='rejected';r.finishedAt=new Date().toISOString();this.save();return r;}r.completed.push(a.nodeId);r.outputs[a.nodeId]=a.input;r.steps.push({node:a.nodeId,type:'approval',status:'approved',output:a.input});r.pending=[];this.save();return this.execute(r);}
  async resume(id){const r=this.data.runs.find(r=>r.id===id);if(!r||!['waiting_network','interrupted'].includes(r.status))throw Error('This run cannot be resumed');return this.execute(r);}
  export(){return JSON.stringify({sentrixLocal:1,...this.data},null,2);}
- import(text){const j=JSON.parse(text);if(j.sentrixLocal!==1||!Array.isArray(j.workflows))throw Error('Not a local Sentrix backup');for(const w of j.workflows)this.put({...w,id:this.id()});return j.workflows.length;}
+ import(text){const j=JSON.parse(text);if(j.sentrixLocal!==1||!Array.isArray(j.workflows))throw Error('Not a local IDENT backup');for(const w of j.workflows)this.put({...w,id:this.id()});return j.workflows.length;}
  }
  if(typeof module!=='undefined')module.exports=LocalEngine;root.LocalEngine=LocalEngine;
 })(typeof window==='undefined'?globalThis:window);

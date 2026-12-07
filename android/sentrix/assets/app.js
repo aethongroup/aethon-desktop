@@ -1,5 +1,5 @@
 'use strict';
-/* Sentrix local app 2.1.0 - offline-first, 98 languages */
+/* IDENT local app 2.1.0 - offline-first, 98 languages */
 const CODES=["af","am","ar","az","be","bg","bn","bs","ca","ceb","cs","cy","da","de","el","en","eo","es","et","eu","fa","fi","fr","fy","ga","gl","gu","ha","haw","he","hi","hr","ht","hu","hy","id","ig","is","it","ja","ka","kk","km","kn","ko","ku","ky","la","lb","lo","lt","lv","mg","mk","ml","mn","mr","ms","mt","my","ne","nl","no","ny","pa","pl","ps","pt","ro","ru","rw","sd","si","sk","sl","sm","sn","so","sq","sr","sv","sw","ta","te","tg","th","tl","tr","uk","ur","uz","vi","xh","yi","yo","zh-CN","zh-TW","zu"];
 const RTLS=["ar","he","fa","ur","ps","ku","sd","yi"];
 const DICT=(window.SXDICT||{});
@@ -106,7 +106,7 @@ function approvals(v){
   }
 }
 function syncView(v){
-  v.append(node('h2',T('Server sync')),node('p',T('Local work never needs sign-in. To copy workflows to your Sentrix account, create a free account on the Sentrix site and paste its API token below. No local data is uploaded until you tap Sync now.')));
+  v.append(node('h2',T('Server sync')),node('p',T('Local work never needs sign-in. To copy workflows to your IDENT account, create a free account on the IDENT site and paste its API token below. No local data is uploaded until you tap Sync now.')));
   const [tl,token]=field(T('API token (kept only until this screen closes)'),'');token.type='password';
   v.append(tl,btn(T('Sync now'),async()=>{
     if(!token.value)throw Error(T('Enter your account API token'));
@@ -124,7 +124,7 @@ function backup(v){
   v.append(node('h2',T('Local backup')),node('p',T('Copy this JSON into a private file to keep workflows, run history and approvals. It can contain sensitive workflow data.')));
   const [bl,b]=field(T('Backup JSON'),engine.export(),'textarea');
   v.append(bl,btn(T('Select all'),()=>{b.focus();b.select();}),node('h3',T('Import workflows')));
-  const [il,i]=field(T('Paste a Sentrix local backup'),'','textarea');
+  const [il,i]=field(T('Paste an IDENT local backup'),'','textarea');
   v.append(il,btn(T('Import as new workflows'),()=>{notice(T('Imported {n} workflows',{n:engine.import(i.value)}));tab='Workflows';draw();}));
 }
 window.addEventListener('online',()=>notice(T('Connected. Local work is ready; use Sync to copy workflows to your server.')));
