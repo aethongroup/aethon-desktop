@@ -82,6 +82,21 @@ if (has('gate')) {
     const r = rows.find(x => x.code === c);
     if (!r || !r.complete) { console.log(`FAIL ${c} is required to be complete and is not (${r ? r.present + '/' + r.total : 'no file'})`); bad++; }
   }
+  /* Product names stay Latin in every language. Where the English source names a product, the pack
+     value must carry that same Latin name: a transliteration into Cyrillic, Devanagari, Han or Arabic
+     is a fault, however natural it reads to whoever wrote it. The words around it translate. */
+  const BRANDS = ['CORTEX', 'PRISM', 'EON', 'ORION', 'SENTRIX', 'LUCID', 'FORGE', 'REDLINE', 'DATUM'];
+  let brandBad = 0;
+  for (const r of rows) {
+    for (const [key, val] of Object.entries(r.pack || {})) {
+      for (const b of BRANDS) {
+        const re = new RegExp('\\b' + b + '\\b', 'i');
+        if (re.test(key) && !re.test(String(val))) { console.log(`FAIL ${r.code}: ${b} is not Latin in "${key.slice(0, 40)}"`); brandBad++; }
+      }
+    }
+  }
+  if (!brandBad) console.log('  product names stay Latin in every pack');
+  bad += brandBad;
   if (bad) { console.log(`${bad} census gate failure(s)`); process.exit(1); }
   console.log('PASS: every pack parses, every key is in the source list, and no language is called complete without every key');
 }
