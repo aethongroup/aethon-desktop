@@ -34,3 +34,14 @@ with the document, and drop entrance animations on the mark: a scale-in from 0.9
 The bar, measured on an app that passes: the mark is present on the second painted frame, with at most
 one frame of background before it. Prove it with a throttled cold load captured frame by frame; a
 screenshot taken after load proves nothing about this.
+
+## A repo that derives versionCode from versionName will refuse a dispatch that disagrees with it
+
+EON, 2026-12-07. A staged tree carried versionCode 11210 with versionName 1.12.7. This repo computes
+the code as major*10000 + minor*100 + patch, so 1.12.7 is 11207 and the build refused the pair.
+
+The wrong fix is to bump the tree: `tests/versioncode-floor-regression.mjs` requires the committed
+gradle file to sit exactly on `tools/published-versioncode.txt` and to be refused if rebuilt as a
+release, so bumping it makes that test fail instead. The right shape, which ORION already uses: the
+tree stays on the published number, the dispatch carries the new version and code, and the workflow
+stamps them into the build.
