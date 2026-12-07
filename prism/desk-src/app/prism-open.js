@@ -97,8 +97,14 @@
       root.id = 'prismopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
+        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        /* pointer-events:none for the overlay's WHOLE life, not just while it fades: the opening screen is
+           decoration over a live app, not a gate. It used to take clicks as its own dismissal, so a person
+           who tapped in the first second saw the mark disappear and nothing else happen - REDLINE's Windows
+           gate caught exactly that at 4.9 s cold (run of its own, not this one), and a first tap that does
+           nothing is indistinguishable from a broken app. There is no tap-to-dismiss to compensate: that
+           logic is what swallowed the click. */
+        ';overflow:hidden;pointer-events:none;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Two owners, two jobs, and neither depends on the other being punctual.
 
@@ -233,6 +239,8 @@
         setTimeout(function () { finish('app-ready-floor'); }, FLOOR - held);
       };
 
+      /* No click or touch listeners: the overlay is pointer-events:none, so it cannot receive them, and a
+         "tap dismisses the mark" rule is the defect the pointer-events rule exists to remove. */
 
       var frame = function (now) {
         T.frames++;

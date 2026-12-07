@@ -46,8 +46,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dl work
-          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-desktop-*-source.tar.gz' --dir dl
+          # The asset name comes from the payload's own manifest, never from a hardcoded pattern: this
+          # workflow asked for prism-desktop-*-source.tar.gz and the payload names prism-desktop-v138.tar.gz,
+          # so the first mac cut of 1.0.63 failed with "no assets match the file pattern" (run 47748307616).
+          # Guessing a name is how a build fails for a reason that has nothing to do with the code.
           gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-payload-manifest.json' --dir dl
+          NAME=$(jq -r '.assets.desktop.name // .assets.source.name // .assets.android.name // empty' dl/prism-payload-manifest.json)
+          test -n "$NAME" || { echo "FAIL: the manifest names no source tarball"; exit 1; }
+          echo "payload source tarball: $NAME"
+          gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl
           ls -l dl
           python3 - <<'PY'
           import hashlib, json, os, sys, tarfile

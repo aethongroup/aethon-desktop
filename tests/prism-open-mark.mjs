@@ -117,4 +117,12 @@ if (grab('FLOOR') !== 650) fail('the floor against flashing is not 650 ms');
 if (!/overlay-hide-backstop/.test(openSrc) && !/finish\('backstop'\)/.test(openSrc)) fail('nothing ends the overlay at the backstop');
 if (!/app-ready-floor/.test(openSrc)) fail('the overlay does not hold to the floor when the app paints fast');
 
+
+// 8. the opening screen must never eat the first click
+if (!/pointer-events:none/.test(open)) fail('the overlay does not set pointer-events:none on itself');
+if (/addEventListener\('(click|touchstart|pointerdown)'/.test(open)) {
+  fail('the overlay listens for taps - a first tap that only dismisses the mark looks like a broken app');
+}
+if (/finish\('tap'\)/.test(open)) fail('the overlay still has tap-to-dismiss logic');
+
 console.log('PASS: the mark is in the page first frame and every policy allows it and matches prism-mark.png (' + digest.slice(0, 16) + ')');
