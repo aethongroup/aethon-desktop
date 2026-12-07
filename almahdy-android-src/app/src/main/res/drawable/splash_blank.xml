@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ draws a system splash before the app's first frame. Its icon
-     is this: nothing. The background is the store page's own colour, so the
-     splash is an empty frame the same colour as the page that follows. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#00000000" />
-</shape>

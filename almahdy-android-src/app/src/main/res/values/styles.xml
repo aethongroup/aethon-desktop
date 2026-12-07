@@ -1,7 +1,11 @@
 <resources>
     <style name="AlmahdyTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#f4efe8</item>
-        <item name="android:colorBackground">#f4efe8</item>
+        <!-- The launch surface: the shop's own fill (#f4efe8 light, #12161b in
+             the night theme) with its own brick mark centred in a square box of
+             0.296 of the short side. The first painted frame is this drawable,
+             so there is one screen before the app and it is the shop's. -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:colorBackground">@color/splash_bg</item>
         <!-- The store draws edge to edge: no bar colours of its own, and it is
              allowed under a notch or a hole punch on every side. -->
         <item name="android:statusBarColor">@android:color/transparent</item>

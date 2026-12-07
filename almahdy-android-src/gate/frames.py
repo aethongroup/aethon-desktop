@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
-"""Check the cold-start frames.
+"""Check the cold-start frames against the opening package.
 
-    python3 gate/frames.py /tmp/frames [ev/first-frame.png]
+    python3 gate/frames.py /tmp/frames [ev/first-launch-frame.png]
 
-A frame that is one flat colour is the window Android puts up before the app
-draws. It must be the store page's own colour (#f4efe8); any other flat colour
-is the coloured screen the user complained about, and fails.
+The opening screen is one screen: the shop's own fill (#f4efe8 light,
+#12161b night) with its own brick mark centred in a square box of 0.296 of
+the short side. The gate screen is 1080x2220 at density 480, so the short
+side is 360 dp and the box is 107 dp = 321 px.
+
+A frame is one of three things:
+    fill   one flat colour, the fill: the window before anything is drawn
+    mark   the fill plus one centred mark: the launch surface
+    page   the store page itself
+
+Fails on: a flat frame that is any colour but the fill (the coloured screen
+he complained about), a launch frame with no mark on it, a mark that is off
+centre, a mark that changes size between launch frames (the hand-over from
+the Android 12+ splash to the window would jump), and a mark that comes back
+after the page has painted.
 """
 import glob
 import os
@@ -13,7 +25,12 @@ import re
 import subprocess
 import sys
 
-PAGE = (244, 239, 232)
+LIGHT = (244, 239, 232)
+NIGHT = (18, 22, 27)
+DENSITY = 3.0          # 1080 px over 360 dp
+SHORT_DP = 360.0
+BOX_DP = round(SHORT_DP * 0.296)   # 107
+
 frames = sorted(glob.glob(os.path.join(sys.argv[1], 'f*.png')))
 if not frames:
     print('FAIL: no frames were captured')
@@ -26,27 +43,60 @@ def prop(path, fmt):
     return r.stdout.strip()
 
 
-bad = []
-first_page = None
-for path in frames:
-    try:
-        colours = int(prop(path, '%k'))
-    except ValueError:
-        colours = 0
-    sample = prop(path, '%[pixel:p{540,1200}]')
-    nums = [int(n) for n in re.findall(r'\d+', sample)[:3]] or [0, 0, 0]
-    flat = colours <= 8
-    near = all(abs(a - b) <= 14 for a, b in zip(nums, PAGE))
-    print('%-8s %-8s colours=%-5d sample=%s'
-          % (os.path.basename(path), 'flat' if flat else 'content', colours, sample))
-    if flat and not near:
-        bad.append((os.path.basename(path), sample))
-    if flat and near and first_page is None:
-        first_page = path
+def rgb(text):
+    nums = [int(n) for n in re.findall(r'\d+', text)[:3]]
+    return tuple(nums) if len(nums) == 3 else (0, 0, 0)
 
-# Which frame first shows the page itself, and how long after the launch that
-# was. "One screen and then the app" is only proven if the strip has exactly
-# one launch screen in it before this frame.
+
+def dominant(path):
+    r = subprocess.run(['magick', path, '-format', '%c', 'histogram:info:-'],
+                       capture_output=True, text=True)
+    best, count = None, -1
+    for line in r.stdout.splitlines():
+        m = re.match(r'\s*(\d+):\s*\(([^)]*)\)', line)
+        if not m:
+            continue
+        n = int(m.group(1))
+        if n > count:
+            count, best = n, rgb(m.group(2))
+    return best
+
+
+def ink_box(path, fill):
+    """Bounding box of everything that is not the fill, in pixels."""
+    out = prop(path, '%[fx:w]x%[fx:h]')
+    w, h = [int(v) for v in out.split('x')]
+    r = subprocess.run(
+        ['magick', path, '-fuzz', '8%', '-transparent',
+         'rgb(%d,%d,%d)' % fill, '-trim', '-format', '%wx%h%X%Y', 'info:'],
+        capture_output=True, text=True)
+    m = re.match(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', r.stdout.strip())
+    if not m:
+        return None
+    bw, bh, bx, by = (int(g) for g in m.groups())
+    if bw >= w - 2 and bh >= h - 2:
+        return None
+    return bw, bh, bx, by, w, h
+
+
+def classify(path):
+    colours = int(prop(path, '%k') or 0)
+    dom = dominant(path)
+    fill = dom if dom in (LIGHT, NIGHT) else None
+    box = None
+    if fill is not None:
+        box = ink_box(path, fill)
+    if box is not None:
+        bw, bh, bx, by, w, h = box
+        area = (bw * bh) / float(w * h)
+        if area < 0.12:
+            return 'mark', colours, dom, box
+        return 'page', colours, dom, box
+    if colours <= 8:
+        return 'fill', colours, dom, None
+    return 'page', colours, dom, None
+
+
 ts = {}
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
@@ -54,25 +104,81 @@ if os.path.exists(tspath):
         bits = line.split()
         if len(bits) == 2 and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
+
+rows = []
 for k, path in enumerate(frames, 1):
-    try:
-        colours = int(prop(path, '%k'))
-    except ValueError:
-        colours = 0
-    if colours > 8:
-        when = ts.get(k)
-        print('FIRST CONTENT FRAME: %s (frame %d of %d)%s'
-              % (os.path.basename(path), k, len(frames),
-                 '' if when is None else ' at +%dms' % when))
-        break
+    kind, colours, dom, box = classify(path)
+    rows.append((k, path, kind, colours, dom, box))
+    if box:
+        bw, bh, bx, by, w, h = box
+        cx, cy = bx + bw / 2.0, by + bh / 2.0
+        print('%-8s %-5s colours=%-4d fill=#%02x%02x%02x ink=%dx%d at +%d+%d centre=%.0f,%.0f'
+              % (os.path.basename(path), kind, colours, dom[0], dom[1], dom[2],
+                 bw, bh, bx, by, cx, cy))
+    else:
+        print('%-8s %-5s colours=%-4d fill=#%02x%02x%02x'
+              % (os.path.basename(path), kind, colours, dom[0], dom[1], dom[2]))
+
+bad = []
+
+# 1. The window before anything is drawn must be the fill and nothing else.
+for k, path, kind, colours, dom, box in rows:
+    if kind == 'fill' and dom not in (LIGHT, NIGHT):
+        bad.append('DISTINCT COLOURED FRAME: %s is #%02x%02x%02x, not the fill'
+                   % (os.path.basename(path), dom[0], dom[1], dom[2]))
+
+marks = [(k, path, box, ts.get(k)) for k, path, kind, colours, dom, box in rows
+         if kind == 'mark']
+pages = [k for k, path, kind, colours, dom, box in rows if kind == 'page']
+
+# 2. The launch surface must actually be in the strip, and centred.
+if not marks:
+    bad.append('FAIL: no cold-start frame shows the launch mark; the first screen is not the package')
+for k, path, box, when in marks:
+    bw, bh, bx, by, w, h = box
+    cx, cy = bx + bw / 2.0, by + bh / 2.0
+    if abs(cx - w / 2.0) > 6 or abs(cy - h / 2.0) > 6:
+        bad.append('FAIL: the launch mark is off centre in %s: centre %.0f,%.0f on a %dx%d screen'
+                   % (os.path.basename(path), cx, cy, w, h))
+
+# 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
+sizes = []
+for k, path, box, when in marks:
+    bw, bh = box[0], box[1]
+    if not any(abs(bw - s[0]) <= 2 for s in sizes):
+        sizes.append((bw, bh, os.path.basename(path)))
+if len(sizes) > 1:
+    bad.append('FAIL: the launch mark changes size during the launch: '
+               + ', '.join('%s %dx%d px (%.1f dp)' % (n, w, h, w / DENSITY)
+                           for w, h, n in sizes))
+
+# 4. The launch surface is before the page, never after it.
+if pages and marks and marks[-1][0] > pages[0]:
+    bad.append('FAIL: the launch mark came back after the page painted (%s after %s)'
+               % (os.path.basename(marks[-1][1]), os.path.basename(frames[pages[0] - 1])))
+
+for k, path, box, when in marks:
+    bw, bh = box[0], box[1]
+    print('LAUNCH MARK: %s at %s ink %dx%d px = %.1f dp on a %.0f dp short side '
+          '(package box %d dp)'
+          % (os.path.basename(path),
+             'start' if when is None else '+%dms' % when,
+             bw, bh, bw / DENSITY, SHORT_DP, BOX_DP))
+
+if pages:
+    print('FIRST CONTENT FRAME: %s (frame %d of %d)%s'
+          % (os.path.basename(frames[pages[0] - 1]), pages[0], len(frames),
+             '' if ts.get(pages[0]) is None else ' at +%dms' % ts[pages[0]]))
 else:
     print('NOTE: no frame caught page content; the strip ends before the page drew')
 
-if first_page and len(sys.argv) > 2:
-    subprocess.run(['cp', first_page, sys.argv[2]])
-    print('frame before the page: %s -> %s' % (first_page, sys.argv[2]))
+if marks and len(sys.argv) > 2:
+    subprocess.run(['cp', marks[0][1], sys.argv[2]])
+    print('first launch frame: %s -> %s' % (os.path.basename(marks[0][1]), sys.argv[2]))
+
 if bad:
-    for name, sample in bad:
-        print('DISTINCT COLOURED FRAME: %s %s' % (name, sample))
+    for line in bad:
+        print(line)
     sys.exit(1)
-print('PASS: every flat cold-start frame is the page colour; no coloured screen, no logo')
+print('PASS: the first screen is the package\'s own fill and mark, centred, '
+      'one size, before the page; no coloured screen and no logo of ours')

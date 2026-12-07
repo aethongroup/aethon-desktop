@@ -86,6 +86,57 @@ jobs:
           print('launcher icon: old artwork at every density, no adaptive layer')
           PY
 
+      - name: Check the opening screen is the package's own
+        shell: bash
+        run: |
+          set -e
+          RES=almahdy-android-src/app/src/main/res
+          # The opening package: the shop's fill (#f4efe8 light, #12161b night)
+          # and its own brick mark in a square box of 0.296 of the short side,
+          # on a 360/390/411 dp reference. Nothing here is redrawn at build time.
+          grep -q 'name="splash_bg">#f4efe8<' "$RES/values/colors.xml" \
+            || { echo "FAIL: the light fill is not #f4efe8"; exit 1; }
+          grep -q 'name="splash_bg">#12161b<' "$RES/values-night/colors.xml" \
+            || { echo "FAIL: the night fill is not #12161b"; exit 1; }
+          grep -q '@color/splash_bg' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the launch drawable does not paint the fill"; exit 1; }
+          grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the launch drawable has no mark on it"; exit 1; }
+          grep -q '@drawable/launch_background' "$RES/values/styles.xml" \
+            || { echo "FAIL: the window background is not the launch drawable"; exit 1; }
+          grep -q '@drawable/splash_icon' "$RES/values-v31/styles.xml" \
+            || { echo "FAIL: Android 12+ would draw its own icon, not the mark"; exit 1; }
+          grep -q '@color/splash_bg' "$RES/values-v31/styles.xml" \
+            || { echo "FAIL: the Android 12+ splash is not the shop's fill"; exit 1; }
+          grep -q 'windowSplashScreenAnimationDuration">0<' "$RES/values-v31/styles.xml" \
+            || { echo "FAIL: the Android 12+ splash animates"; exit 1; }
+          test ! -e "$RES/drawable/splash_blank.xml" \
+            || { echo "FAIL: the old blank splash is still in the tree"; exit 1; }
+          python3 - <<'PY'
+          import struct, os
+          # 0.296 of the short side, on the package's own reference sides.
+          want_mark = {'mdpi':(107,360),'hdpi':(160,540),'xhdpi':(213,720),
+                       'xxhdpi':(320,1080),'xxxhdpi':(426,1440)}
+          want_icon = {'mdpi':288,'hdpi':432,'xhdpi':576,'xxhdpi':864,'xxxhdpi':1152}
+          res = 'almahdy-android-src/app/src/main/res'
+          for d,(px,side) in want_mark.items():
+              f = f'{res}/drawable-{d}/splash_mark.png'
+              h = open(f,'rb').read(33)
+              assert h.startswith(b'\x89PNG'), f'FAIL: {d} mark is not a PNG'
+              w,ht = struct.unpack('>II', h[16:24])
+              assert (w,ht) == (px,px), f'FAIL: {d} mark is {w}x{ht}, expected {px}x{px}'
+              frac = px / side
+              assert abs(frac - 0.296) < 0.004, f'FAIL: {d} box is {frac:.3f} of the short side'
+              print(f'splash_mark {d}: {w}x{ht} = {frac:.3f} of a {side}dp short side')
+              f = f'{res}/drawable-{d}/splash_icon.png'
+              h = open(f,'rb').read(33)
+              w,ht = struct.unpack('>II', h[16:24])
+              assert (w,ht) == (want_icon[d],want_icon[d]), \
+                  f'FAIL: {d} splash_icon is {w}x{ht}, expected {want_icon[d]}'
+              print(f'splash_icon {d}: {w}x{ht} (288dp canvas)')
+          print('opening screen: the package is in the tree, unmodified')
+          PY
+
       - name: Stamp the version the APK must carry
         shell: bash
         run: |
