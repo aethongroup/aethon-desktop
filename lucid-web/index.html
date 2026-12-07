@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v761">
-<meta name="build" content="v761">
+<meta name="lucid-build" content="v762">
+<meta name="build" content="v762">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -312,7 +312,11 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 <script src="app.js?v=107"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
-  var BUILD="v73";
+  /* The build the app reports to its own updater is the build it actually is. This was a literal
+     "v73", so a packaged app told the update card it was v73 forever: the card could only ever offer
+     an update, and the release workflows that read this value saw a web build 680 releases old. */
+  var bm=document.querySelector('meta[name=lucid-build]');
+  var BUILD=(bm&&bm.content)?bm.content:"v73";
   var state=window.__lucidOtaState={app:'lucid',build:BUILD,status:'idle',visible:false,dismissed:false,version:null,checks:0,lastCheck:null,source:null,supported:false};
   window.__aethonOtaState=state;
   var node=null,pending=false,reg=null,auto=null;
