@@ -165,8 +165,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $p = 'dist/win-unpacked/PRISM.exe'
-          if (-not (Test-Path $p)) { Write-Error "FAIL: no $p after packing"; exit 1 }
+          # Where the unpacked exe lands depends on the target electron-builder picked, so find it rather than
+          # assuming one path: the question is what the packed exe says, not where the packer put it.
+          $p = (Get-ChildItem dist -Recurse -Filter 'PRISM.exe' -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+          if (-not $p) { Write-Error 'FAIL: no PRISM.exe anywhere under dist after packing'; exit 1 }
+          $p = $p.FullName
           $v = (Get-Item $p).VersionInfo
           Write-Host "exe product=$($v.ProductVersion) file=$($v.FileVersion) expected=${{ inputs.version }}"
           if ($v.ProductVersion -ne '${{ inputs.version }}') {
