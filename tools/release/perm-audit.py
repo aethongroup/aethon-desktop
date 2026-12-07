@@ -49,7 +49,13 @@ def axml(data):
                 _ns2, an, raw, _vsize, _r0, dtype, dval = struct.unpack_from('<IIIHBBI', data, a)
                 aname = strings[an]
                 if dtype == 0x03:
-                    val = strings[raw] if raw != 0xffffffff else None
+                    # TYPE_STRING: the index can be in raw or, when raw is -1, in
+                    # the data word. Reading only raw dropped real permissions -
+                    # LUCID's served 1.9.35 declares android.permission.DUMP and
+                    # this walker reported four permissions without it (the pool
+                    # held the string, no element appeared to reference it).
+                    idx = raw if raw != 0xffffffff else dval
+                    val = strings[idx] if idx < len(strings) else None
                 elif dtype == 0x12:
                     val = bool(dval)
                 elif dtype == 0x01:
