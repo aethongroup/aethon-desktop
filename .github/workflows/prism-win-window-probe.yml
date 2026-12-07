@@ -1,0 +1,119 @@
+name: PRISM window controls on the shipped Windows installer
+# The only measurement that counts is the installer people actually download. This installs the published
+# PRISM-Setup.exe silently, launches the installed app with the window probe on, clicks the three dots through
+# the same ipc path a person's click takes, and asks the window what happened. A packaged Windows app is a GUI
+# subsystem binary, so the probe lines are read from PRISM_PROBE_FILE rather than stdout.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding PRISM-Setup.exe (for example prism-desktop-v1.0.65)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          mkdir -p dl
+          gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --pattern 'PRISM-Setup.exe' --dir dl
+          ls -l dl
+          sha256sum dl/PRISM-Setup.exe
+
+      - name: Install it the way a person does
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $exe = (Resolve-Path 'dl/PRISM-Setup.exe').Path
+          Write-Host "installer: $exe"
+          Start-Process -FilePath $exe -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 8
+          $p = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'PRISM.exe' -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $p) {
+            $p = Get-ChildItem 'C:\Program Files' -Recurse -Filter 'PRISM.exe' -ErrorAction SilentlyContinue |
+                   Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          }
+          if (-not $p) { Write-Error 'PRISM.exe was not found after the installer ran'; exit 1 }
+          $p.FullName | Out-File -Encoding utf8 exe-path.txt
+          $v = (Get-Item $p.FullName).VersionInfo
+          $line = 'product=' + $v.ProductVersion + ' file=' + $v.FileVersion + ' path=' + $p.FullName
+          $line | Out-File -Encoding utf8 exe-version.txt
+          Write-Host "installed: $line"
+
+      - name: Click the three dots in the installed app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Get-Content exe-path.txt).Trim()
+          $log = Join-Path $env:TEMP 'prism-probe.txt'
+          Remove-Item $log -ErrorAction SilentlyContinue
+          Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $env:PRISM_LAUNCH_PROBE = '1'
+          $env:PRISM_WINDOW_PROBE = '1'
+          $env:PRISM_PROBE_FILE = $log
+          $pr = Start-Process -FilePath $exe -PassThru
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not $pr.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          if (-not $pr.HasExited) {
+            Write-Host 'the app did not exit on its own; stopping it'
+            Stop-Process -Id $pr.Id -Force -ErrorAction SilentlyContinue
+          }
+          if (Test-Path $log) { Copy-Item $log probe.txt; Get-Content probe.txt } else { Write-Host 'NO PROBE FILE' }
+
+      - name: Verdict
+        shell: python
+        run: |
+          import re, sys
+          try:
+              txt = open('probe.txt', errors='replace').read()
+          except FileNotFoundError:
+              print('VERDICT NOT MEASURED [window controls]: the installed app wrote no probe file, so nothing was clicked')
+              sys.exit(1)
+          f = {k: (v or '') for k, v in re.findall(r'PRISMPROBE (\S+) \d+(?: (.*))?', txt)}
+          bad = []
+          def need(tag):
+              if tag not in f:
+                  bad.append('NOT MEASURED: no ' + tag + ' line'); return ''
+              print('  %-14s %s' % (tag, f[tag])); return f[tag]
+          dots = need('win-dots')
+          if dots:
+              if 'n=3' not in dots: bad.append('the title bar does not have three dots: ' + dots)
+              if 'order=pbc,pbm,pbx' not in dots: bad.append('order is not close, minimise, maximise: ' + dots)
+              if 'glyphs=none' not in dots: bad.append('a glyph is drawn inside a dot: ' + dots)
+              m = re.search(r'leftmost_x=(-?\d+)', dots)
+              if m and int(m.group(1)) > 40: bad.append('the dots are not at the left edge: x=' + m.group(1))
+              if 'rgb(255, 95, 87)' not in dots or 'rgb(40, 200, 64)' not in dots:
+                  bad.append('the dot colours are not mac red/yellow/green: ' + dots)
+          if 'isMinimized=true' not in need('win-minimise'): bad.append('minimise did not minimise the window')
+          mx = need('win-maximise')
+          if 'isMaximized=true' not in mx: bad.append('maximise did not maximise the window')
+          if 'isMaximized=false' not in need('win-unmaximise'): bad.append('a second click did not restore the window')
+          if 'closed=true' not in need('win-close'): bad.append('close did not take the window away')
+          if bad:
+              print('VERDICT FAIL [window controls]')
+              for b in bad: print('  - ' + b)
+              sys.exit(1)
+          print('VERDICT PASS [window controls]: three plain dots, close/minimise/maximise, each clicked in the installed app and each one did what it says')
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: win-window-probe
+          path: |
+            probe.txt
+            exe-version.txt
