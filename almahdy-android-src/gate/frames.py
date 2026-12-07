@@ -71,21 +71,38 @@ def dominant(path):
     return best
 
 
+# The app owns the middle of the screen and nothing else. The status bar, the
+# navigation bar, the gesture area and any system overlay belong to the phone,
+# and measuring them has produced two bad numbers tonight: REDLINE's first pass
+# read a notification toast icon as part of the mark (206x530 instead of
+# 108x87), and CORTEX's API 30 pass read the home button in the navigation bar
+# as the mark (centre 539,1857 on a 1080x1920 screen, run 47734698458). Both
+# came from measuring a rectangle that included things the app does not own.
+BAR_TOP_DP = float(os.environ.get('FRAME_BAR_TOP_DP', '28'))     # status bar
+BAR_BOTTOM_DP = float(os.environ.get('FRAME_BAR_BOTTOM_DP', '60'))  # nav / gesture
+
+
 def ink_box(path, fill):
-    """Bounding box of everything that is not the fill, in pixels."""
+    """Bounding box of what is not the fill, inside the app's content area."""
     out = prop(path, '%[fx:w]x%[fx:h]')
     w, h = [int(v) for v in out.split('x')]
+    top = int(round(BAR_TOP_DP * DENSITY))
+    bottom = int(round(BAR_BOTTOM_DP * DENSITY))
+    ch = h - top - bottom
+    if ch < h // 2:                       # a phone with bars taller than half its screen
+        top, bottom, ch = 0, 0, h
     r = subprocess.run(
-        ['magick', path, '-fuzz', '8%', '-transparent',
+        ['magick', path, '-crop', '%dx%d+0+%d' % (w, ch, top), '+repage',
+         '-fuzz', '8%', '-transparent',
          'rgb(%d,%d,%d)' % fill, '-trim', '-format', '%wx%h%X%Y', 'info:'],
         capture_output=True, text=True)
     m = re.match(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', r.stdout.strip())
     if not m:
         return None
     bw, bh, bx, by = (int(g) for g in m.groups())
-    if bw >= w - 2 and bh >= h - 2:
+    if bw >= w - 2 and bh >= ch - 2:
         return None
-    return bw, bh, bx, by, w, h
+    return bw, bh, bx, by + top, w, h
 
 
 def classify(path):

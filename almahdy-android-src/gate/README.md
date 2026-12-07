@@ -64,3 +64,20 @@ FAIL only when the strip does contain the app and the launch surface is wrong
 or missing. `capture.sh` exits 3 when both the on-device loop and the recording
 come back too thin to be a strip. Anything a check cannot see, it says it
 cannot see.
+
+## Every pixel measurement runs inside the app's content area
+
+The status bar, the navigation bar, the gesture area and any system overlay
+belong to the phone, not the app. A rectangle that includes them measures
+things the app does not own, and tonight that produced two wrong numbers:
+REDLINE's first pass read a notification toast icon as part of the mark
+(206x530 instead of 108x87), and CORTEX on API 30 read the home button in the
+navigation bar as the mark (centre 539,1857 on a 1080x1920 screen, run
+47734698458) - a frame with no mark on it at all, reported as an off-centre
+launch surface.
+
+So `frames.py` trims the content area before it measures: 28 dp off the top and
+60 dp off the bottom by default (`FRAME_BAR_TOP_DP`, `FRAME_BAR_BOTTOM_DP`),
+which covers the status bar and both the three-button and gesture navigation
+bars. Any new pixel check does the same. A number measured over a rectangle
+that includes the phone's own chrome is not a measurement.
