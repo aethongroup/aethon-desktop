@@ -3,7 +3,7 @@ from PIL import Image
 import numpy as np
 APP=(9,13,23); BAR=(6,7,13); TOL=8
 def frac(a,c):
-    return float((np.abs(a.astype(int)-np.array(c)).max(axis=2)<=TOL).mean())
+    return float((np.abs(a.astype(int)-np.array(c)).max(axis=1)<=TOL).mean())
 def bounds(p):
     im=np.asarray(Image.open(p).convert('RGB')); H=im.shape[0]
     rows=[frac(im[y],APP) for y in range(H)]
