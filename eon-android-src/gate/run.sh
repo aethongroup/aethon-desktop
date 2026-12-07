@@ -70,6 +70,14 @@ record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   wait $rec 2>/dev/null || true
   adb pull /sdcard/eon-start.mp4 "$EV/eon-start-$tag.mp4" >/dev/null 2>&1 || true
   ffmpeg -loglevel error -y -i "$EV/eon-start-$tag.mp4" -vsync 0 "$dir/p%04d.png" 2>/dev/null || true
+  # Timestamps, frame by frame, from the recording's own presentation times. Without
+  # them the strip can prove the order of what happened but not the duration: "the
+  # mark is gone within 2.5 s" was NOT MEASURED from EON's artifact for exactly this
+  # reason (run 47737590886).
+  ffmpeg -loglevel info -i "$EV/eon-start-$tag.mp4" -vf showinfo -f null - 2>&1 \
+    | grep -o 'pts_time:[0-9.]*' | cut -d: -f2 \
+    | awk '{printf "%d %d\n", NR, $1 * 1000}' > "$dir/ts.txt" || true
+  echo "$tag: $(wc -l < "$dir/ts.txt" 2>/dev/null || echo 0) frame timestamps written"
   local n
   n=$(ls "$dir"/p*.png 2>/dev/null | wc -l)
   echo "$tag: recorded $n frames at $(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$EV/eon-start-$tag.mp4" 2>/dev/null || echo '?') fps"
