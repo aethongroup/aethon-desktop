@@ -61,7 +61,7 @@ cdp.on('Page.screencastFrame', async (f) => {
 });
 
 await page.evaluateOnNewDocument(() => {
-  window.__order = { changes: [], samples: [], start: Math.round(performance.now()), lastSample: 0 };
+  window.__order = { changes: [], samples: [], stage: [], start: Math.round(performance.now()), lastSample: 0, lastStage: 0 };
   // A layer sitting at full opacity over a painted app is a handover that never happened, and a box
   // size check cannot see it. Record what the layer actually is: full-viewport, opaque, on top, and
   // how many children the app root already has underneath it.
@@ -115,6 +115,12 @@ await page.evaluateOnNewDocument(() => {
     if (now - window.__order.lastSample >= 250) {
       window.__order.lastSample = now;
       window.__order.samples.push({ t: now, cover, app, promoted, marks, staticMarks, kids });
+    }
+    // The animated stage is built late and lives briefly, so a 250 ms cadence misses it. While it is in
+    // the document, sample every 100 ms: that window is when its tiles are at their peak.
+    if (document.getElementById('prismOpen') && now - window.__order.lastStage >= 100) {
+      window.__order.lastStage = now;
+      window.__order.stage.push({ t: now, cover, app, promoted, marks, staticMarks, kids });
     }
     if (!rec.length || rec[rec.length - 1].key !== key) {
       rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids, promoted, marks, staticMarks });
@@ -182,6 +188,14 @@ else {
   const badSample = samples.find((x) => x.staticMarks === 0);
   if (badSample) bad.push(`at t=${badSample.t}ms the cover was up with no static mark (marks=${badSample.marks}, promotedInside=${badSample.promoted}) - every mark on screen was animated, so a busy main thread can leave a blank fill`);
   console.log(`sampled the cover every 250 ms: ${samples.length} samples, ${samples.filter((x) => x.staticMarks > 0).length} with a static mark, max promotedInside=${Math.max(0, ...samples.map((x) => x.promoted))}`);
+  const stage = order.stage || [];
+  if (stage.length) {
+    const badStage = stage.find((x) => x.cover && x.staticMarks === 0);
+    console.log(`animated stage window: ${stage.length} samples, max promotedInside=${Math.max(...stage.map((x) => x.promoted))}, ${stage.filter((x) => x.cover && x.staticMarks > 0).length} with a static mark`);
+    if (badStage) bad.push(`in the animated stage at t=${badStage.t}ms the cover had no static mark (marks=${badStage.marks}, promotedInside=${badStage.promoted})`);
+  } else {
+    console.log('animated stage window: no samples - the stage was never in the document during the capture');
+  }
   const last = ch[ch.length - 1];
   if (last && last.cover) {
     bad.push(`covered screen, not a slow load: the opening layer was still covering the app at the end of the capture (t=${last.t}ms, opacity=${last.opacity}, z-index=${last.z}, app drawn=${last.app}, ${last.kids} children under it)`);
