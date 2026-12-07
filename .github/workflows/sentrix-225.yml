@@ -141,7 +141,21 @@ jobs:
           $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "old setup timed out" }
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "Sentrix*" } }
-          function Fp { $f = if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\main.js" }; (Get-FileHash $f).Hash.Substring(0,12) }
+          # Hash the whole installed app tree, sorted by path, so any file that changes moves the
+          # number. The earlier version hashed resources/app/main.js alone, and in a build with asar
+          # off that file is not where the fix lives - it printed the same value for 2.2.4 and 2.2.5
+          # while shell.js had changed, which is a check that cannot see the thing it checks.
+          function Fp {
+            $root = "$dir\resources\app"
+            if (Test-Path $root) {
+              $lines = Get-ChildItem -Recurse -File $root | Sort-Object FullName | ForEach-Object { $_.FullName.Substring($root.Length) + ':' + (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+              $sha = [System.Security.Cryptography.SHA256]::Create()
+              $bytes = [Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))
+              return (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0,12)
+            }
+            $f = if (Test-Path "$dir\resources\app.asar") { "$dir\resources\app.asar" } else { "$dir\resources\app\main.js" }
+            (Get-FileHash $f).Hash.Substring(0,12)
+          }
           $e0 = @(Entries)
           $oldVer = "dv=" + (($e0 | ForEach-Object { $_.DisplayVersion }) -join ",") + " fp=" + (Fp)
           New-Item -ItemType Directory -Force "$env:APPDATA\Sentrix" | Out-Null
@@ -181,6 +195,7 @@ jobs:
           Remove-Item "$dir\setup-language.txt" -Force -ErrorAction SilentlyContinue
           if ($e1.Count -ne 1) { throw "expected exactly one Apps entry after update, got $($e1.Count)" }
           if ($newVer -eq $oldVer) { throw "app was not updated: $newVer" }
+          if ($oldVer.Split(" ")[1] -eq $newVer.Split(" ")[1]) { throw "the version moved but not one file in resources/app changed, so the update did not replace the app: $newVer" }
           if (-not $marker) { throw "user data was lost on update" }
           if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }
       - name: Write the Sentrix app test
