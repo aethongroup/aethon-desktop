@@ -581,7 +581,7 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK && out != null) {
                 Log.i(TAG, "camera=result ok uri=" + out);
                 try {
-                    web.resumeTimers();
+                    bringPageBack("camera result");
                     Log.i(TAG, "camera=result timers resumed");
                 } catch (Throwable ignored) {
                 }
@@ -956,23 +956,52 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * Bring the page back to the front after another activity has covered it.
+     *
+     * A WebView behind the camera or the file picker is told its view is not
+     * visible, and the browser freezes the page: its timers stop, its paint
+     * stops, and it cannot bring itself back. onResume() and resumeTimers()
+     * alone do not undo that, because the view never became visible again from
+     * the page's point of view. Toggling the view's visibility makes the view
+     * hierarchy tell the WebView it is visible, which is what releases the
+     * frozen page. Both calls happen in one message, so no frame is drawn
+     * between them and nothing flashes.
+     */
+    private void bringPageBack(String why) {
+        if (web == null) {
+            return;
+        }
+        try {
+            web.onResume();
+            web.resumeTimers();
+            Log.i(TAG, "lifecycle web resumed (" + why + ")");
+            web.setVisibility(View.INVISIBLE);
+            web.setVisibility(View.VISIBLE);
+            web.requestFocus();
+            Log.i(TAG, "lifecycle page brought back (" + why + ")");
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (web == null) {
+                        return;
+                    }
+                    web.evaluateJavascript(
+                            "(function(){try{return 'vis='+document.visibilityState"
+                          + "+' hidden='+document.hidden}catch(e){return 'err '+e}})()",
+                            v -> Log.i(TAG, "after " + why + " " + v));
+                }
+            }, 1500);
+        } catch (Throwable t) {
+            Log.i(TAG, "lifecycle bring back failed: " + t);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         Log.i(TAG, "lifecycle resume");
-        // A page that came back from the camera has been through a pause, and a
-        // paused WebView can leave its own timers stopped. onResume() is what
-        // releases a paused WebView; resumeTimers() covers the case where the
-        // timers alone were stopped. Both are cheap when nothing was paused.
-        try {
-            if (web != null) {
-                web.onResume();
-                Log.i(TAG, "lifecycle web resumed");
-                web.resumeTimers();
-                Log.i(TAG, "lifecycle timers resumed");
-            }
-        } catch (Throwable ignored) {
-        }
+        bringPageBack("resume");
         if (web != null) {
             Updater.checkQuietly(this);
         }

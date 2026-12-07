@@ -508,6 +508,17 @@ else
   # with setTimeout. If neither fires, the page's timers are stopped and no
   # amount of waiting will produce a card. The app-side heartbeat counts page
   # timer ticks, so this is measured, not inferred from the screen.
+  # The page's own view of itself: after the camera comes back it must be
+  # visible, not hidden. A frozen page cannot paint or time out, and only the
+  # wrapper can release it.
+  adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -oE 'after [a-z ]+ vis=[a-z]+ hidden=[a-z]+' | tail -4 || true
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
+    echo "RED: the page is still hidden after the camera came back; the wrapper did not release it"
+  elif adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=visible'; then
+    echo "PASS: the page reports itself visible after the camera came back"
+  else
+    echo "NOTE: the page did not report its visibility after the camera"
+  fi
   TK=$(adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
   TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
   echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
