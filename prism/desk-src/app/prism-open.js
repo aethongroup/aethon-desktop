@@ -200,6 +200,19 @@
       root.appendChild(frameEl);
       root.appendChild(box);
       document.body.appendChild(root);
+      /* One painted layer for the mark. Everything inside the overlay that carries will-change,
+         perspective or transform-style gets its own compositor layer, and under a busy main thread the
+         compositor can paint that layer's fill without its content - a dark screen while the cover is
+         up. The root keeps its own promotion (its fade must run on the compositor); the mark and the
+         decorations inside it do not get one. Measured by tools/release/splash-order.mjs. */
+      try {
+        var _unpromote = root.querySelectorAll('*');
+        for (var _u = 0; _u < _unpromote.length; _u++) {
+          _unpromote[_u].style.willChange = 'auto';
+          _unpromote[_u].style.perspective = 'none';
+          _unpromote[_u].style.transformStyle = 'flat';
+        }
+      } catch (e) {}
     /* The boot screen is the still first frame, painted with the HTML itself. It goes the instant the real
        overlay is in the document, so there is no frame in between and no frame before it. */
     try{var _b=document.getElementById("prismOpenBoot");if(_b&&_b.parentNode)_b.parentNode.removeChild(_b);}catch(e){}

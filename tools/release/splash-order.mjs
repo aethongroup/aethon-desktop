@@ -155,7 +155,9 @@ if (!(ctlCount >= 1)) {
 
 const t0 = Date.now();
 await page.goto(URL_ARG, { waitUntil: 'domcontentloaded', timeout: 120000 });
-await new Promise((r) => setTimeout(r, 9000));
+// The overlay is created around 11 s on a throttled cold load, so a 9 s window ended before it existed
+// and every "stage" sample was empty. Capture past its creation so the animated layers are measured.
+await new Promise((r) => setTimeout(r, 15000));
 const order = await page.evaluate(() => window.__order);
 const openState = await page.evaluate(() => window.__prismOpen || null);
 try { await cdp.send('Page.stopScreencast'); } catch (e) {}
