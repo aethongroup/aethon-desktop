@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v28";
+var CACHE_VERSION = "v29";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -18,7 +18,7 @@ var PRODUCTS = {
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/overdrive", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
-  orion: { desk: null, mac: null, android: ["orion-android-v"], web: null }
+  orion: { desk: ["orion-sim-v"], mac: null, android: ["orion-android-v"], web: null }
 };
 
 var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
