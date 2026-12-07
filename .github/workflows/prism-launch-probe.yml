@@ -33,7 +33,11 @@ jobs:
           cd prism/desk-src
           for run in 1 2; do
             echo "== launch $run"
-            PRISM_LAUNCH_PROBE=1 timeout 60 xvfb-run -a npx electron . 2>&1 | grep -E "PRISMPROBE" || true
+            # Full output kept, not just the probe lines: the first cut filtered to PRISMPROBE and threw
+            # away the reason electron never started, so the gate said NOT MEASURED with no evidence.
+            PRISM_LAUNCH_PROBE=1 ELECTRON_DISABLE_SANDBOX=1 timeout 90 \
+              xvfb-run -a ./node_modules/.bin/electron --no-sandbox . > /tmp/launch-$run.log 2>&1 || true
+            grep -E "PRISMPROBE" /tmp/launch-$run.log || { echo "launch $run produced no PRISMPROBE line; last 20 lines:"; tail -20 /tmp/launch-$run.log; }
           done | tee /tmp/probe.txt
           echo "== verdict"
           python3 - <<'PY'
