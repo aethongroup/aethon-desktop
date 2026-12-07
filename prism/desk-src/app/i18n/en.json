@@ -462,6 +462,7 @@
  "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.": "PRISM asks only for access to the files it creates. It cannot see the rest of your Drive.",
  "Connect Google Drive": "Connect Google Drive",
  "Google blocked the connection": "Google blocked the connection",
+ "The connection did not finish. Try again.": "The connection did not finish. Try again.",
  "Folder": "Folder",
  "Disconnect": "Disconnect",
  "Sending to: {f} in your Drive": "Sending to: {f} in your Drive",
