@@ -61,12 +61,17 @@ await page.evaluateOnNewDocument(() => {
   requestAnimationFrame(tick);
 });
 
+/* The browser paints its own canvas before it has any of the document, and that frame is not ours to control.
+   Record when the main frame committed, so the frame check starts there rather than at the browser's canvas. */
+let navCommittedEpoch = 0;
+cdp.on('Page.frameNavigated', (e) => { if (!e.frame.parentId) navCommittedEpoch = Date.now() / 1000; });
+
 const t0 = Date.now();
 await page.goto(URL_ARG, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await new Promise((r) => setTimeout(r, 9000));
 const order = await page.evaluate(() => window.__order);
 try { await cdp.send('Page.stopScreencast'); } catch (e) {}
-fs.writeFileSync(`${OUT}/order.json`, JSON.stringify({ frames, order, elapsed: Date.now() - t0 }, null, 1));
+fs.writeFileSync(`${OUT}/order.json`, JSON.stringify({ frames, order, navCommittedEpoch, elapsed: Date.now() - t0 }, null, 1));
 await browser.close();
 
 const bad = [];
