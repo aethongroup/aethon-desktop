@@ -874,3 +874,9 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
 .privacy-row{position:fixed;inset-inline:0;bottom:0;z-index:6;text-align:center;padding:6px 12px calc(6px + var(--sab));pointer-events:none;line-height:1.4}
 .privacy-row a{pointer-events:auto;color:inherit;opacity:.72;text-decoration:none;font-size:12px}
 @media (max-width:900px){.messages{padding-bottom:8px}}
+
+/* Nothing sits below the message box: the composer is the last thing on the chat screen. What used to
+   live under it - the token count, the routing note, the brand line and the legal row - is in About. */
+.about-meta,.about-brand{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:10px 0 4px}
+.about-meta .sep{opacity:.5}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

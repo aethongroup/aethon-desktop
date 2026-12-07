@@ -201,6 +201,29 @@ jobs:
           # .exe, it is from an earlier attempt and may already have been downloaded and tested.
           node tools/release/guard-release-assets.mjs --repo aethongroup/aethon-desktop --tag "$TAG" work/dist/*.exe work/dist/*.exe.sha256
           gh release upload "$TAG" work/dist/*.exe work/dist/*.exe.sha256 --repo aethongroup/aethon-desktop --clobber --repo aethongroup/aethon-desktop --clobber
+      - name: The published sidecar must name the published file
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="${{ inputs.tag }}"
+          # electron-builder writes its own sidecar ("<hash> *LUCID Setup 1.9.35.exe"), which is a
+          # different name from the asset and carries a binary marker, so a person running
+          # `sha256sum -c` in their download folder gets "no such file". The truth is the published
+          # file itself: download it, hash it, and write the sidecar that names exactly that file.
+          rm -rf /tmp/pubexe /tmp/pubsha && mkdir -p /tmp/pubexe /tmp/pubsha
+          gh release download "$TAG" --repo aethongroup/aethon-desktop --pattern '*.exe' --dir /tmp/pubexe --clobber
+          EXE=$(ls /tmp/pubexe/*.exe | head -1)
+          B=$(basename "$EXE")
+          H=$(sha256sum "$EXE" | cut -d' ' -f1)
+          printf '%s  %s\n' "$H" "$B" > "/tmp/pubexe/$B.sha256"
+          gh release upload "$TAG" "/tmp/pubexe/$B.sha256" --repo aethongroup/aethon-desktop --clobber
+          gh release download "$TAG" --repo aethongroup/aethon-desktop --pattern '*.sha256' --dir /tmp/pubsha --clobber
+          GOT=$(cat "/tmp/pubsha/$B.sha256")
+          echo "published sidecar: $GOT"
+          test "$GOT" = "$H  $B" || { echo "FAIL: the published sidecar does not name $B with its own hash"; exit 1; }
+
       - name: Verify the published bytes
         shell: bash
         env:
