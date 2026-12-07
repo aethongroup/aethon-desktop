@@ -88,13 +88,15 @@ jobs:
           mkdir -p prism-android-src/app/src/main/assets
           cp -a "$WEB/." prism-android-src/app/src/main/assets/
           test -f prism-android-src/app/src/main/assets/index.html || { echo "FAIL: the wrapper has no bundled index.html"; exit 1; }
-          # The auth client decides which host sign-in talks to. A stale copy here is the exact failure
-          # this build exists to prevent, so it is proven rather than assumed.
-          AUTH=prism-android-src/app/src/main/assets/aethon-auth.js
-          test -f "$AUTH" || { echo "FAIL: the payload carries no aethon-auth.js"; exit 1; }
-          grep -q "API = 'https://datumhq.pages.dev'" "$AUTH" || { echo "FAIL: the payload's aethon-auth.js does not call the API host"; exit 1; }
-          grep -q "window.AethonReturn" "$AUTH" || { echo "FAIL: the payload's aethon-auth.js does not honour the app's return URL"; exit 1; }
-          echo "auth client ok: datumhq + AethonReturn"
+          # Sign-in is the shared account script from the API host, mounted on the page's own account host, and the
+          # shell still hands it the app's return URL. A stale local auth client here is the exact failure this
+          # build exists to prevent, so it is proven rather than assumed.
+          test -f prism-android-src/app/src/main/assets/index.html || { echo "FAIL: assets carry no index.html"; exit 1; }
+          grep -q "https://datumhq.pages.dev/datum-account.js" prism-android-src/app/src/main/assets/index.html || { echo "FAIL: bundled index.html does not load the shared account script"; exit 1; }
+          grep -q "data-datum-account" prism-android-src/app/src/main/assets/index.html || { echo "FAIL: bundled index.html has no account host for the shared modal"; exit 1; }
+          if [ -f prism-android-src/app/src/main/assets/aethon-auth.js ]; then echo "FAIL: the payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
+          grep -q 'window.AethonReturn' prism-android-src/app/src/main/java/dev/aethongroup/prism/MainActivity.java || { echo "FAIL: the shell no longer hands the page its return URL"; exit 1; }
+          echo "auth ok: shared account script + account host + AethonReturn from the shell"
           WEBV=$(grep -oE 'CACHE="prism-static-[^"]+"' prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the bundled sw.js has no cache version"; exit 1; }
           echo "bundled web build: $WEBV"
@@ -230,8 +232,9 @@ jobs:
           rm -rf /tmp/rb && mkdir -p /tmp/rb
           unzip -q -o "$APK" 'assets/*' -d /tmp/rb
           test -f /tmp/rb/assets/index.html || { echo "FAIL: the APK carries no assets/index.html"; exit 1; }
-          grep -q "API = 'https://datumhq.pages.dev'" /tmp/rb/assets/aethon-auth.js || { echo "FAIL: the APK's aethon-auth.js does not call the API host"; exit 1; }
-          echo "auth host ok in the built APK: assets/aethon-auth.js calls datumhq"
+          grep -q "https://datumhq.pages.dev/datum-account.js" /tmp/rb/assets/index.html || { echo "FAIL: the APK's index.html does not load the shared account script"; exit 1; }
+          if [ -f /tmp/rb/assets/aethon-auth.js ]; then echo "FAIL: the APK still ships the old local auth client"; exit 1; fi
+          echo "auth ok in the built APK: index.html loads the shared account script from datumhq"
           sha256sum "$APK" | tee "$APK.sha256"
           if [ "${{ steps.build.outputs.signed }}" = "release" ]; then
             # The build-tools directory holds several versions, so the binary is picked the same way

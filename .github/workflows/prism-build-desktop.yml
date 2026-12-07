@@ -63,10 +63,14 @@ jobs:
           rm -rf /tmp/pl && mkdir -p /tmp/pl && tar xzf /tmp/payload.tar.gz -C /tmp/pl
           WEB=$(dirname "$(find /tmp/pl -path '*/index.html' -not -path '*/node_modules/*' | head -1)")
           test -f "$WEB/sw.js" || { echo "FAIL: payload has no sw.js"; exit 1; }
-          for f in index.html sw.js aethon-auth.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
+          for f in index.html sw.js; do test -f "$WEB/$f" || { echo "FAIL: payload has no $f"; exit 1; }; done
           BUILD=$(grep -oE 'CACHE="prism-static-[^"]+"' "$WEB/sw.js" | cut -d'"' -f2)
           test -n "$BUILD" || { echo "FAIL: payload sw.js carries no cache version"; exit 1; }
-          grep -q "API = 'https://datumhq.pages.dev'" "$WEB/aethon-auth.js" || { echo "FAIL: payload auth client does not call the API host"; exit 1; }
+          # Sign-in is the shared account script from the API host, mounted on the page's own account host.
+          # A local auth client left behind would own window.AethonAuth and keep the shared modal from mounting.
+          grep -q "https://datumhq.pages.dev/datum-account.js" "$WEB/index.html" || { echo "FAIL: payload index.html does not load the shared account script"; exit 1; }
+          grep -q "data-datum-account" "$WEB/index.html" || { echo "FAIL: payload index.html has no account host for the shared modal"; exit 1; }
+          if [ -f "$WEB/aethon-auth.js" ]; then echo "FAIL: payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
           echo "payload ok: $NAME, web build $BUILD, $(find "$WEB" -type f | wc -l) files"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "web_sha=$(find "$WEB" -type f -exec sha256sum {} + | sed "s#$WEB/##" | sort -k2 | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
