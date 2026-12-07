@@ -144,8 +144,12 @@
 
       var box = document.createElement('div');
       box.style.cssText =
+        /* No perspective and no will-change on the box or the mark. A promoted descendant is painted by
+         the compositor on its own, so while the main thread is busy the cover's fill can land without
+         its mark and the launch reads as a blank screen. The root keeps the one promotion that lets
+         its own fade run during a stall; everything inside it stays in the same painted layer. */
         'position:absolute;left:50%;top:50%;width:' + S0 + 'px;height:' + S0 + 'px;margin:' +
-        (-S0 / 2) + 'px 0 0 ' + (-S0 / 2) + 'px;perspective:' + (S0 * 3) + 'px;will-change:transform';
+        (-S0 / 2) + 'px 0 0 ' + (-S0 / 2) + 'px';
 
       /* The mark itself: settled, opaque, exactly the native splash frame.
          An <img decoding="sync">, not a CSS background. A background image is decoded when the
@@ -161,13 +165,27 @@
       mark.src = THUMB;
       mark.style.cssText =
         'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;' +
-        'display:block;opacity:1;will-change:transform,filter;transform-origin:50% 50%';
+        'display:block;opacity:1;transform-origin:50% 50%';
       box.appendChild(mark);
 
       root.appendChild(glow);
       root.appendChild(glow2);
       rings.forEach(function (r) { root.appendChild(r); });
       root.appendChild(box);
+
+      /* Belt and braces: whatever any other stylesheet or future edit puts on a descendant of the
+         cover, clear the promotion here, at the moment the cover is built. A layer that is present at
+         opacity 1 over a painted app is a handover that never happened; a layer whose mark sits on its
+         own compositor layer is a blank screen during a stall. */
+      (function clearPromotion(n) {
+        for (var i = 0; i < n.children.length; i++) {
+          var c = n.children[i];
+          c.style.willChange = 'auto';
+          c.style.perspective = 'none';
+          c.style.transformStyle = 'flat';
+          clearPromotion(c);
+        }
+      })(root);
       t0 = performance.now();   /* the floor and the backstop are measured from here */
       document.body.appendChild(root);
 
