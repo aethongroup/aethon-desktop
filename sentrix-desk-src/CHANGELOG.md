@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.3 - 2026-12-07
+- Nothing is drawn under the phone status bar and nothing is clipped by the navigation or gesture bar: the console pads itself by the real safe-area insets // مفيش حاجة بتترسم تحت شريط الحالة ولا بيتقطع منها حاجة بسبب شريط التنقل أو الإيماءة: الكونسول بيحترم مساحات الأمان الحقيقية
+
 ## 2.2.2 - 2026-12-06
 - The console footer links to the published privacy policy and terms of use, in English and Arabic // فوتر الكونسول بقى فيه لينكات سياسة الخصوصية وشروط الاستخدام، بالإنجليزي والعربي
 
