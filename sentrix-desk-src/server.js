@@ -512,7 +512,18 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost'); const seg = url.pathname.split('/').filter(Boolean);
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const nonce = crypto.randomBytes(16).toString('base64');
-      return send(res, 200, page.replace(/<script>/g, `<script nonce="${nonce}">`), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' https://www.gstatic.com https://translate.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://translate.googleapis.com; frame-src https://translate.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` });
+      return send(res, 200, page.replace(/<script>/g, `<script nonce="${nonce}">`), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' https://www.gstatic.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-src https://translate.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'` });
+    }
+    /* Language packs. The page fetches i18n/<locale>.json from its own origin, and this server used to
+       answer only / and /api, so every pack 404ed in the packaged app and a language the picker offered
+       could never load. Only pack-shaped names are served, read from public/i18n, nothing else. */
+    if (seg[0] === 'i18n' && seg.length === 2 && req.method === 'GET') {
+      const name = seg[1];
+      if (!/^[a-z]{2}(-[A-Z]{2})?\.json$/.test(name)) return send(res, 404, { error: 'not found' });
+      try {
+        const body = fs.readFileSync(path.join(__dirname, 'public', 'i18n', name), 'utf8');
+        return send(res, 200, body, 'application/json; charset=utf-8', { 'cache-control': 'public, max-age=300' });
+      } catch { return send(res, 404, { error: 'not found' }); }
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/status') return send(res, 200, { ok: true, announcement: announcement() }); // public: the console shows the banner even before login
