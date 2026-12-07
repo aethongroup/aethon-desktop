@@ -87,6 +87,20 @@ jobs:
           # compiles is the one that cleared the floor
           python3 tools/check-versioncode.py --gradle "$G"
 
+      - name: Stamp the web shell for the bytes this build packages
+        shell: bash
+        run: |
+          set -e
+          # The shell's ?v= values, the worker's precache list and the worker's
+          # cache name all move together with the files' own hashes, in that
+          # order. A hand-typed version is how the worker ended up precaching
+          # none of the URLs the page asks for, which is how the first offline
+          # test passed on the WebView's HTTP cache instead of the worker's.
+          node tools/sync-builds.mjs --build "$VERSION"
+          node tools/sync-builds.mjs --build "$VERSION" --check
+          grep -n "var CACHE" eon-android-src/www/sw.js
+          grep -oE "eon\.js\?v=[0-9a-f]{8}" eon-android-src/www/index.html
+
       - name: Install the Capacitor libraries the Gradle build links against
         shell: bash
         run: |
@@ -165,9 +179,26 @@ jobs:
           # Same rule as the web app's version: the opening-screen build number
           # belongs to the tree. Pinned at v=8 it failed the 1.12.10 build, whose
           # index loads v=9.
-          TREEOPEN=$(grep -o "eon-open\.js?v=[0-9]*" eon-android-src/www/index.html | head -1)
+          # The query is a content hash now, not a hand-typed number: match all eight hex
+          # digits and compare exactly. "?v=[0-9]*" matched the truncated "?v=29970" of a
+          # hash, and the packaged check only passed because it was a substring test.
+          TREEOPEN=$(grep -oE "eon-open\.js\?v=[0-9a-f]{8}" eon-android-src/www/index.html | head -1)
           test -n "$TREEOPEN" || { echo "FAIL: the tree's index does not load the opening screen"; exit 1; }
-          unzip -p "$APK" assets/public/index.html | grep -q "$TREEOPEN" || { echo "FAIL: the packaged index does not load the opening screen ($TREEOPEN)"; exit 1; }
+          unzip -p "$APK" assets/public/index.html | grep -qF "$TREEOPEN" || { echo "FAIL: the packaged index does not load the opening screen ($TREEOPEN)"; exit 1; }
+          # The worker inside the APK must be stamped for the APK's own index: its cache
+          # name must be eon-<version>-<8 hex>, and its precache list must name the same
+          # asset URLs the packaged page asks for. A worker that precaches nothing the page
+          # loads leaves the offline fallback empty and the app depends on the HTTP cache.
+          unzip -p "$APK" assets/public/sw.js > /tmp/apk-sw.js
+          grep -qE "var CACHE = 'eon-[0-9.]+-[0-9a-f]{8}';" /tmp/apk-sw.js \
+            || { echo "FAIL: the packaged worker has no content-hash cache name"; exit 1; }
+          for A in eon.js eon.css eon-open.js federation-crypto.js; do
+            WANT=$(unzip -p "$APK" assets/public/index.html | grep -oE "$A\?v=[0-9a-f]{8}" | head -1)
+            test -n "$WANT" || { echo "FAIL: the packaged index does not load $A"; exit 1; }
+            grep -qF "$WANT" /tmp/apk-sw.js \
+              || { echo "FAIL: the packaged worker does not precache $WANT"; exit 1; }
+          done
+          echo "worker: $(grep -o "var CACHE = '[^']*'" /tmp/apk-sw.js), precaching the packaged shell"
           echo "opening screen: $TREEOPEN, the tree's own"
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
