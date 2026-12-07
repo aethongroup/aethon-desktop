@@ -192,6 +192,24 @@ if (!subject.legal) {
   console.error('VERDICT FAIL [footer-empty]: with the host script blocked the legal footer is empty, so the packaged app shows no footer at all');
   process.exit(1);
 }
+/* Non-empty is not the whole claim. The footer must show the app's own string for the current language,
+ * not the raw identifier and not some other sentence that happens to be there, so compare it against the
+ * page's own resolver. A page where T() is gone reads as a FAIL here rather than as an empty-but-quiet pass. */
+const legalWant = await page.evaluate(() => {
+  if (typeof T !== 'function') return { err: 'T() is not on the page' };
+  if (typeof Tcmp !== 'function') return { err: 'Tcmp() is not on the page' };
+  return { want: Tcmp(T('productOf')).trim(), lang: (typeof LANG === 'string' ? LANG : '?') };
+});
+if (legalWant.err) {
+  console.error('VERDICT FAIL [footer-unmeasurable]: ' + legalWant.err + ', so the footer text cannot be checked against the app bundle');
+  process.exit(1);
+}
+const legalGot = subject.legal.replace(/[\u2066-\u2069]/g, '').trim();
+if (legalGot !== legalWant.want) {
+  console.error('VERDICT FAIL [footer-wrong-text]: the footer reads ' + JSON.stringify(legalGot) + ' but the app resolves productOf to ' + JSON.stringify(legalWant.want) + ' in language ' + legalWant.lang);
+  process.exit(1);
+}
+console.log('footer text matches the bundle: ' + JSON.stringify(legalGot) + ' (lang ' + legalWant.lang + ')');
 if (subject.host !== wantHost || !/PRISM/i.test(subject.title || '') || !subject.topbar || !subject.app) {
   console.error('VERDICT FAIL [not-the-app]: the page in front is not PRISM (title="' + subject.title + '", host=' + subject.host + ', expected host=' + wantHost + ', topbar=' + subject.topbar + ', app=' + subject.app + ')');
   process.exit(1);
