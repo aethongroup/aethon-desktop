@@ -124,8 +124,10 @@ cdp.on('Page.frameNavigated', (e) => { if (!e.frame.parentId) navCommittedEpoch 
 // The planted control: an animated filter on a child must read at least 1. A probe that cannot see
 // this cannot certify a zero on the product either.
 const ctl = await browser.newPage();
-await ctl.evaluateOnNewDocument(installPromotionCounter);
 await ctl.setContent('<style>@keyframes pl{from{filter:brightness(1)}to{filter:brightness(2)}}</style><div id="c" style="position:fixed;inset:0;background:#000"><div style="width:20px;height:20px;background:#f00;animation:pl 1s linear infinite"></div></div>');
+// install in the page that is already there: setContent does not create a fresh document the way a
+// navigation does, so evaluateOnNewDocument never fired and the control read "not a function"
+await ctl.evaluate(installPromotionCounter);
 await new Promise((r) => setTimeout(r, 400));
 const ctlCount = await ctl.evaluate(() => window.__promotionCount(document.getElementById('c')));
 await ctl.close();
