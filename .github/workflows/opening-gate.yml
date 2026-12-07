@@ -56,6 +56,11 @@ on:
         description: The launch fill(s) as hex, comma separated - the app's own splash_bg, light and night
         required: true
         default: '#f4efe8,#12161b'
+      paint_required:
+        description: Fail as NOT MEASURED unless the app reports both the WebView's first frame and the page's own first paint
+        required: false
+        default: '0'
+        type: string
         type: string
 
 permissions:
@@ -75,7 +80,8 @@ jobs:
       # surface is up for a few hundred ms and 1080x2220 costs about a second
       # a frame. The app is unchanged - the phone's screen is smaller.
       CAPTURE_SIZE: ${{ inputs.capture_size }}
-      CAPTURE_DENSITY: '240' 
+      CAPTURE_DENSITY: '240'
+      PAINT_REQUIRED: ${{ inputs.paint_required }}
     steps:
       - uses: actions/checkout@v4
       - name: Take the built APK from that run

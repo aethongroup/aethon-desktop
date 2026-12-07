@@ -65,7 +65,20 @@ trap save_strip EXIT
 # One capture, shared with every other gate.
 ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
 adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
-grep -E "firstframe|pagepaint|launch surface|lifecycle" /tmp/opening-log.txt | tail -12 || true
+grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreate start" /tmp/opening-log.txt | tail -12 || true
+
+# Two numbers behind one cold start: the WebView's first drawn frame, and the
+# page's own first paint read out of the page. "The app is slow" and "the app is
+# fine but the phone took four seconds to start a WebView" are the same number
+# without them, and they need different fixes. An app that does not report both
+# halves is NOT MEASURED here - never a pass - and PAINT_REQUIRED=1 makes that
+# fail the gate.
+PAINT_RC=0
+python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt 2>&1 | tee -a "$EV/verdict.txt" || PAINT_RC=${PIPESTATUS[0]}
+if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
+  echo "NOT MEASURED: this gate requires both halves of the cold start and the app did not report them" | tee -a "$EV/verdict.txt"
+  exit 3
+fi
 
 D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')

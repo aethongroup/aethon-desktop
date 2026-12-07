@@ -254,6 +254,9 @@ jobs:
             echo "the published floor already reads $VCODE"
           else
             git commit -m "EON: published $VERSION as versionCode $VCODE (floor)"
-            git push origin HEAD:main
+            # another build may have landed while this one was running; the floor
+            # must not fail to rise because of a race with an unrelated commit
+            git push origin HEAD:main \
+              || { git pull --rebase --autostash origin main && git push origin HEAD:main; }
             echo "floor now $VCODE"
           fi
