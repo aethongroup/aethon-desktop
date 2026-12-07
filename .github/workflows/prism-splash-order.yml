@@ -1,0 +1,37 @@
+name: PRISM opening screen is painted first
+
+# Order, not speed. A cold load on a throttled connection, recorded frame by frame from navigation start, plus a
+# per-frame record of whether a full-viewport opening screen is in the document. The build fails if the first
+# painted frame has no opening screen, or if the opening screen ever arrives after the interface was visible.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Chromium for the recorder
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i --no-audit --no-fund puppeteer@23
+          npx puppeteer browsers install chrome
+      - name: Cold load, throttled, frame by frame
+        run: |
+          set -e
+          node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 390 844 frames-phone
+          node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 1280 800 frames-desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-splash-order
+          path: |
+            frames-phone/
+            frames-desktop/

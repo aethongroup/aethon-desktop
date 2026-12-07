@@ -200,6 +200,9 @@
       root.appendChild(frameEl);
       root.appendChild(box);
       document.body.appendChild(root);
+    /* The boot screen is the still first frame, painted with the HTML itself. It goes the instant the real
+       overlay is in the document, so there is no frame in between and no frame before it. */
+    try{var _b=document.getElementById("prismOpenBoot");if(_b&&_b.parentNode)_b.parentNode.removeChild(_b);}catch(e){}
 
       /* No load-callback upgrade any more: the mark is the full-resolution file already, embedded, and
          the layers get their background in the statement that creates them. An assignment inside an
