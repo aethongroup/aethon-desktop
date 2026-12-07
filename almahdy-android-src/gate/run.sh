@@ -51,6 +51,13 @@ echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -
 # flash in the app. Keep it awake for the whole session.
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+# The app is full screen, so Android raises its "Viewing full screen / To exit,
+# swipe down from the top" bubble over the first launch. It is a system overlay
+# in a blue of its own (#495d92) covering the top of the screen, and in run
+# 47836509772 it was the dominant colour of every frame of the strip, so the
+# launch surface could not be seen through it. Confirmed once, it does not
+# appear again.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 
 # A fresh install, so the launch below is a real first cold start.
 echo "fresh install: removing any copy first"
