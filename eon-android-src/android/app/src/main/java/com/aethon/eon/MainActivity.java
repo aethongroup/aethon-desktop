@@ -89,6 +89,19 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         mark("onCreate");
         super.onCreate(savedInstanceState);
+        /* The gate's console probe: --ez aethon_console_probe true makes the wrapper call
+           console.log inside the page's own JS context, so the line that must arrive under
+           Capacitor/Console is one this launch produced. Inert unless the extra is set. */
+        if (getIntent() != null && getIntent().getBooleanExtra("aethon_console_probe", false)) {
+            final android.webkit.WebView probeView = getBridge().getWebView();
+            probeView.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    probeView.evaluateJavascript("console.log('console-gate probe: this line came from the page')", null);
+                }
+            }, 4000);
+        }
+
         mark("bridge-ready");
         /* the WebView's own first drawn frame: a one-shot OnDrawListener, which needs no API level
            (postVisualStateCallback does not resolve against this compileSdk) */

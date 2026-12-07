@@ -179,6 +179,19 @@ public class MainActivity extends Activity {
         setContentView(rootView);
         rootView.requestApplyInsets();
         web.loadUrl("file:///android_asset/www/index.html");
+        /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
+           call console.log inside the page's own JS context. A page that prints nothing on its own
+           cannot tell a wrapper that forwards console from one that swallows it - both leave an
+           empty log. Inert unless the extra is set. */
+        if (getIntent() != null && getIntent().getBooleanExtra("aethon_console_probe", false)) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    web.evaluateJavascript("console.log('console-gate probe: this line came from the page')", null);
+                }
+            }, 3000);
+        }
+
 
         goFullScreen();
         Updater.checkQuietly(this, getIntent() != null

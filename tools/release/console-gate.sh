@@ -22,8 +22,19 @@ tail -2 /tmp/install.txt
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/tmp/monkey.txt 2>&1 || true
-tail -2 /tmp/monkey.txt
+# Launch with the wrapper's console probe armed: --ez aethon_console_probe true makes the wrapper
+# call console.log inside the page's own JS context, so the line this gate needs is one this launch
+# produced rather than one the page happened to print. A page that logs nothing on its own (EON,
+# LUCID and Al-Mahdi all left an empty buffer on 2026-12-07) cannot prove anything by waiting.
+ACT=${ACT:-$PKG/.MainActivity}
+START=$(adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | tr -d '\r' | tr '\n' ' ')
+echo "--- launch: $START"
+case "$START" in
+  *"Status: ok"*) : ;;
+  *) echo "NOTE: the explicit start did not report Status: ok; falling back to monkey"
+     adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/tmp/monkey.txt 2>&1 || true
+     tail -2 /tmp/monkey.txt ;;
+esac
 sleep "$SECS"
 
 # The app's own pid, so a line counts only if the app under test wrote it. Before this the gate read
@@ -67,5 +78,13 @@ fi
 if [ "$N" -lt 1 ]; then
   echo "FAIL: no console line from $PKG reached logcat in ${SECS}s of a real launch"
   exit 1
+fi
+# The probe line is the one that proves the path: the wrapper asked the page to log, and the page's
+# console arrived here. Lines that only the renderer emits (a preload warning) are reported beside it.
+if grep -qi "console-gate probe" /tmp/console.txt; then
+  echo "PASS: the page's own console.log, asked for by the wrapper, reached logcat from a real launch"
+  grep -i "console-gate probe" /tmp/console.txt | head -2
+else
+  echo "NOTE: $N console line(s) arrived but none is the probe line; the page's own logging is shown above"
 fi
 echo "PASS: $N console line(s) from a real launch reached logcat (tag $CTAG or the framework's own)"
