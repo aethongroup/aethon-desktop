@@ -86,32 +86,49 @@ if skipped:
 # ---------- everything else the page names ----------
 # The list above is what the build needs by name. The page also draws its taskbar
 # glyph, the taskbar orbs, its mark at 96 px, a favicon pair, an apple touch icon
-# and a 256 px icon, and names them in its own markup and scripts. None of those
+# and a 256 px icon, and names them in its own markup and styles. None of those
 # were packed, so the phone drew a broken image exactly where the shell's own
-# chrome goes. Every name the page mentions is taken here and checked against the
-# bytes its extension must start with; a name the site answers with its own page
-# is reported as a reference the site does not serve instead of being packed as
-# HTML under an image's name.
+# chrome goes. What a browser resolves is an attribute value or a url(), so those
+# are what is taken - not every dotted word in the page's scripts, which turned
+# "c.style.css" and "hp.usedJSHeapSize/hp.js" into files the build then demanded.
 MAGIC = {
     '.png': (b'\x89PNG',), '.jpg': (b'\xff\xd8',), '.jpeg': (b'\xff\xd8',),
     '.webp': (b'RIFF',), '.ico': (b'\x00\x00\x01\x00',),
     '.svg': (b'<svg', b'<?xml'), '.json': (b'{', b'['), '.webmanifest': (b'{',),
     '.woff2': (b'wOF2',), '.woff': (b'wOFF',),
 }
-page_text = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
-wanted = []
-for m in re.finditer(
-        r'[A-Za-z0-9._/\-]+\.(?:png|svg|ico|jpe?g|webp|css|js|json|webmanifest|woff2?|ttf)',
-        page_text):
-    name = m.group(0).lstrip('/').split('?')[0].split('#')[0]
-    if name.startswith(('http', 'data:')) or name.startswith('lang/') or name in FILES:
-        continue
-    if name not in wanted:
-        wanted.append(name)
+ATTR = re.compile(r'(?:href|src|content|data-src|poster)\s*=\s*["\']([^"\']+)["\']', re.I)
+CSSURL = re.compile(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)', re.I)
+ASSET = re.compile(r'\.(?:png|svg|ico|jpe?g|webp|css|js|json|webmanifest|woff2?|ttf)$', re.I)
 
-not_served = []
-also = []
-for name in wanted[:80]:
+
+def local_name(u):
+    u = (u or '').strip()
+    if not u or u.startswith(('#', 'http:', 'https:', 'data:', 'mailto:', 'tel:', 'javascript:')):
+        return None
+    u = u.split('?')[0].split('#')[0].lstrip('/')
+    if not u or u.startswith('lang/') or not ASSET.search(u):
+        return None
+    return u
+
+
+def names_in(text):
+    out = []
+    for m in list(ATTR.finditer(text)) + list(CSSURL.finditer(text)):
+        n = local_name(m.group(1))
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+page_text = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
+wanted = [n for n in names_in(page_text) if n not in FILES]
+
+served, not_served = [], []
+pending = list(wanted)
+seen = set(wanted)
+while pending:
+    name = pending.pop(0)
     ext = os.path.splitext(name)[1].lower()
     magic = MAGIC.get(ext)
     try:
@@ -135,19 +152,29 @@ for name in wanted[:80]:
         os.makedirs(parent)
     with open(path, 'wb') as f:
         f.write(body)
-    also.append('%s (%d bytes)' % (name, len(body)))
+    served.append('%s (%d bytes)' % (name, len(body)))
+    if ext == '.css':
+        for n in names_in(body.decode('utf-8', 'replace')):
+            if n not in seen and n not in FILES:
+                seen.add(n)
+                pending.append(n)
 
-print('the page names %d more files; took %d of them:' % (len(wanted), len(also)))
-for line in also:
+print('the page names %d more files; packed %d of them:' % (len(wanted), len(served)))
+for line in served:
     print('  ' + line)
 if not_served:
-    print('named by the page, not served by the site (left out, and reported):')
+    print('named by the page but not served by the site (reported, and left out):')
     for line in not_served:
         print('  ' + line)
 
-if not any(line.startswith('index.html ') for line in ok):
-    raise SystemExit('FAIL: the site did not serve a real index.html')
-
+gone = []
+for line in served:
+    name = line.split(' (')[0]
+    if not os.path.isfile(DEST + '/' + name):
+        gone.append(name)
+if gone:
+    raise SystemExit('FAIL: the page names files that did not reach the APK: %s'
+                     % ', '.join(gone))
 
 # ---------- the language corpus ----------
 # The page loads lang/index.json and then one lang/<code>.json at a time over

@@ -98,8 +98,12 @@ public class MainActivity extends Activity {
         // fold, so the mark cannot resize mid-launch.
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int shortSide = Math.min(dm.widthPixels, dm.heightPixels);
-        int markW = Math.round(shortSide * 0.172f);
-        int markH = Math.round(shortSide * 0.290f);
+        // The mark is square now: ORION's own four orbs, not the ribbon the wrapper
+        // used to wear. The page's opening frame draws the mark at 29.6% of the
+        // short side, so both edges take that fraction - a mark that changes size
+        // at the hand-over is a failure, not a cosmetic note.
+        int markW = Math.round(shortSide * 0.296f);
+        int markH = markW;
         BitmapDrawable src = (BitmapDrawable) getResources().getDrawable(R.drawable.splash_mark, getTheme());
         Drawable mark = new BitmapDrawable(getResources(),
                 Bitmap.createScaledBitmap(src.getBitmap(), markW, markH, true));
