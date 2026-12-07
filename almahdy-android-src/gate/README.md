@@ -126,31 +126,49 @@ So an app reports its own clock, and the gate reads it:
     pagepaint ... fp=<ms> navwall=<wall>   the page's own first paint (see below)
     oncreate start wall=<wall>, webviewfirstframe ms=<n> wall=<wall>   the native half
 
-`paint-probe.py` checks `hide - start` against `PAINT_CEILING_MS` (2500) and checks
-that the overlay hid after the page painted. Both are device-independent. The frames
-still carry what a number cannot: that the mark was actually drawn, that it was one
-screen, and that the app's own chrome is in the frame after it.
+`paint-probe.py` applies the rule above from the app's own clock: hide against the page's
+first paint, the after-paint ceiling, the 8 s backstop and the floor. All four are
+device-independent. The frames still carry what a number cannot: that the mark was actually
+drawn, that it was one screen, and that the app's own chrome is in the frame after it.
 
 A missing marker is NOT MEASURED with the reason - never a pass. That includes the two
 overlay lines: with `paint_required=1` a build that carries them and does not report them
 fails the gate as NOT MEASURED, because the two halves of the cold start cannot answer
 when the cover left the screen.
 
-## What the hide line means when the app is late
+## The opening screen's rule (2026-12-07, every program)
 
-`overlay hide nav=` is the instant the cover leaves the screen, not the instant some
-timer in the page fired. When the app has not come up by the ceiling, LUCID reports the
-ceiling instant itself: the cover is a compositor animation
-(`animation:ae-splash-ceiling .20s linear 2.3s forwards`) that runs on its own schedule
-while the main thread is busy, and a `setTimeout` armed for the same moment is not what
-uncovers the screen. Measured on a 20x-throttled CPU, the animation faded the mark at
-2.3 s while the timer fired 2.4 s late - and re-running the fade from that late instant
-painted the mark back over the app (opacity 0 at 3.4 s, 1 at 5.3 s).
+The mark stays until the app has painted. It is not on a clock: a 3.5 s cold launch keeps
+its mark for 3.5 s, because the mark is what tells the person the app is coming and a blank
+fill tells them it is broken. The 2500 ms ceiling is measured from the app's own first
+paint, not from the overlay's start, and it bounds how long the mark may linger once the app
+is up.
 
-So a hide at 2300 ms on a slow device is the truth about the screen, and a hide at
-4700 ms from a starved timer is a measurement of the main thread. Read the line as
-"when the screen was uncovered", and read a late one as the timer having missed its own
-ceiling.
+Three numbers, and each has one job:
+
+| number | value | what it is for |
+| --- | --- | --- |
+| `PAINT_CEILING_MS` | 2500 | how long the mark may stay AFTER the app's own first paint |
+| `PAINT_BACKSTOP_MS` | 8000 | the last resort from the overlay's start, for a page that never paints |
+| `PAINT_FLOOR_MS` | 650 | a launch whose app paints inside this must not flash the mark away |
+
+The checks, in the order the artifact prints them: the mark did not hide before the app's
+first paint; it came down within 2500 ms of that paint; an app that missed the 8 s backstop
+had its mark taken down anyway, and that is the app's fault; and a fast launch still held
+the mark for the floor. When the mark holds past 2.5 s its motion freezes and the mark stays
+still - a mark still moving at four seconds looks stuck, a mark that has settled looks
+patient.
+
+No overlay may carry a compositor ceiling animation any more. That is what
+`animation:ae-splash-ceiling .20s linear 2.3s forwards` was, and it uncovered the screen at
+2.3 s on the compositor's own schedule whether or not the app was up: LUCID 1.9.26 on the
+gate emulator left a flat fill from 2.3 s until the page arrived at 7 s (run 47743693532,
+seven blank frames).
+
+`overlay hide nav=` is the instant the cover leaves the screen, not the instant some timer in
+the page fired. That still matters: a `setTimeout` armed for a moment fired 2.4 s late on a
+20x-throttled CPU, so a late line is a measurement of the main thread, and re-running a fade
+from a late instant once painted the mark back over the app (opacity 0 at 3.4 s, 1 at 5.3 s).
 
 ## Four ways this gate was wrong on one build
 

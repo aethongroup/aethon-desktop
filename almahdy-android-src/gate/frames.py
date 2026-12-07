@@ -374,9 +374,14 @@ if marks:
 # between them.
 if launch_marks and ts:
     first, last = ts.get(launch_marks[0][0]), ts.get(launch_marks[-1][0])
-    if last is not None and first is not None and (last - first) > CEILING_MS:
-        bad.append('FAIL: the mark is still up at +%dms, past the %.0f ms ceiling; a page that '
-                   'never paints must not hold the mark' % (last, CEILING_MS))
+    if last is not None and first is not None:
+        # How long the platform's own splash is up is the app's start time, not a timer: on Android
+        # 12+ it leaves when the app draws its first frame. It is reported here, not failed - a mark
+        # that stays while a slow app starts is the rule now (2026-12-07, every program), and a page
+        # that never paints is bounded by the 8 s backstop on the app's own clock instead.
+        print('LAUNCH SURFACE: up for %d ms across %d frames (%s .. %s)'
+              % (last - first, len(launch_marks), os.path.basename(launch_marks[0][1]),
+                 os.path.basename(launch_marks[-1][1])))
 if marks and rows and rows[-1][2] == 'fill':
     bad.append('FAIL: the last frame is a uniform fill with no app on it: the splash is gone and '
                'the app is not up')

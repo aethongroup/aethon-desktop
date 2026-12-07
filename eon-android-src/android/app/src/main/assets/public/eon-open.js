@@ -207,14 +207,16 @@
           mk.style.transform = 'none';
         }
 
-        /* the screen ends when the app reports its first paint (EONOpen.ready), on a tap, or at the
-           2.5 s ceiling - never because a motion timeline reached its end */
-        if (t >= 2.5) { finish(); return; }
+        /* The screen ends when the app reports its first paint (EONOpen.ready) or on a tap. The
+           motion freezes at 2.5 s and the mark stays: a mark still moving at four seconds looks
+           stuck, a mark that has settled looks patient. The 8 s backstop below is the only timer
+           that can take it down, and only for a page that never paints. */
+        if (t >= 2.5) { raf = 0; return; }
         raf = requestAnimationFrame(frame);
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 2500);
+      hard = setTimeout(finish, 8000);   /* the backstop: a page that never paints, not pacing */
       EONApi.finish = finish;
       try { EONApi.startedAt = performance.now(); } catch (e) {}
     } catch (err) {

@@ -99,9 +99,10 @@
         box.style.opacity=fade;glow.style.opacity=parseFloat(glow.style.opacity||0)*fade;
         /* Come down when the app has painted, not on a clock. An overlay that hides
            on time over an unpainted window leaves a dark screen and a green report
-           card (PRISM, 1193 ms). Floor 0.6 s so a fast paint is not a flash; ceiling
-           2.5 s so a page that never paints cannot hold the mark either. */
-        if(t>=2.5){finish();return}
+           card (PRISM, 1193 ms). Floor 0.6 s so a fast paint is not a flash. At 2.5 s
+           the motion freezes and the mark stays - a mark still moving at four seconds
+           looks stuck - and the 8 s backstop below is the only timer left. */
+        if(t>=2.5){raf=0;return}
         if(t>=0.6 && painted){finish();return}
         raf=requestAnimationFrame(frame)};
       var painted=false;
@@ -112,7 +113,7 @@
         requestAnimationFrame(function(){requestAnimationFrame(function(){painted=true})});
       })();
       raf=requestAnimationFrame(frame);
-      setTimeout(finish,2500);  /* hard safety: never block the app past the ceiling */
+      setTimeout(finish,8000);  /* the backstop: a page that never paints, not pacing */
     }catch(err){try{root&&root.remove()}catch(e){}}
   }
   window.AethonSplash={play:play,next:next};

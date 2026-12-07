@@ -88,9 +88,14 @@
       var S0 = SPLASH_DP || Math.round(Math.min(innerWidth, innerHeight) * 0.296);
       var S1 = Math.round(S0 * 1.52);
       var DUR = calm ? 1.05 : 1.15;   /* the mark's motion settles here, then it holds still */
-      /* The overlay does not hide on a timer: it hides when the app has painted. This ceiling is
-         the only timer left, and it exists so a page that never paints cannot keep the mark up. */
-      var CEILING = 2.5;
+      /* The mark stays until the app has painted. It is not on a clock: a 3.5 s cold launch keeps
+         its mark for 3.5 s, because the mark is what tells the person the app is coming and a blank
+         fill tells them it is broken. Three numbers bound it:
+           FREEZE   the motion settles here and holds still - a mark still moving at four seconds
+                    looks stuck, a mark that has settled looks patient
+           FLOOR    a launch whose app paints inside this must not flash the mark away
+           BACKSTOP the only timer that can take the mark down, for a page that never paints */
+      var FREEZE = 2.5, FLOOR = 0.65, BACKSTOP = 8.0;
 
       root = document.createElement('div');
 
@@ -100,8 +105,7 @@
 
           var st = document.createElement('style'); st.id = 'ae-splash-css';
 
-          st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}' +
-            '@keyframes ae-splash-ceiling{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
+          st.textContent = '@keyframes ae-splash-out{0%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}';
 
           (document.head || document.documentElement).appendChild(st);
 
@@ -111,7 +115,7 @@
       root.id = 'lucidopen';
       root.setAttribute('aria-hidden', 'true');
       root.style.cssText =
-        'will-change:opacity;transform:translateZ(0);animation:ae-splash-ceiling .20s linear ' + (CEILING - 0.20) + 's forwards;position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        'will-change:opacity;transform:translateZ(0);position:fixed;inset:0;z-index:2147483000;background:' + BG +
         ';overflow:hidden;touch-action:manipulation;opacity:1;transition:opacity .40s ease;will-change:opacity';
 
       /* Aurora glow: violet, with LUCID's cyan rim as a second, smaller bloom. Both start at zero
@@ -154,7 +158,7 @@
       root.appendChild(glow2);
       rings.forEach(function (r) { root.appendChild(r); });
       root.appendChild(box);
-      t0 = performance.now();   /* the ceiling animation's clock starts when the element is attached */
+      t0 = performance.now();   /* the floor and the backstop are measured from here */
       document.body.appendChild(root);
 
       /* The gate reads these two lines out of logcat, because on a slow device a frame strip writes a
@@ -171,28 +175,26 @@
       }
       clockMark('start');
 
-      /* When the cover actually ends if the app has not come up: the element carries
-         `animation:ae-splash-ceiling .20s linear 2.3s forwards`, which the compositor runs on its own
-         schedule even while the main thread is busy. Measured on a 20x-throttled CPU, that animation
-         faded the mark at 2.3s while a setTimeout armed for the same moment fired 2.4s late - so the
-         timer is not the thing that uncovers the screen, and the gate must not read it as if it were. */
-      var ceilingAt = t0 + (CEILING - 0.20) * 1000;
+      /* There is no compositor ceiling any more. The element used to carry a compositor animation that
+         uncovered the screen at 2.3 s on its own schedule - and that is exactly what must not happen:
+         a page whose app paints at 6 s was
+         left showing a flat fill from 2.3 s until the app arrived (LUCID 1.9.26 on the gate emulator,
+         seven blank frames, run 47743693532). The mark now stays, and the backstop below is the only
+         timer left in it. */
 
 
       var fading = false;
       function fadeNow() {
         if (fading || done) return;
-        fading = true;
         var now = performance.now();
-        if (now >= ceilingAt) {
-          /* The ceiling animation has already uncovered the screen. Re-running the fade would restart
-             it from opacity 1 and paint the mark back over the app: measured, opacity went to 0 at
-             3.4s and back to 1 at 5.3s on a throttled CPU. So report the instant the cover really
-             went, and only take the element out. */
-          clockMark('hide', ceilingAt);
-          setTimeout(finish, Math.max(0, ceilingAt + 240 - now));
+        /* The floor. A launch whose app painted inside 650 ms would otherwise flash the mark for a
+           quarter of a second, which reads as a glitch rather than an opening. The hide is deferred
+           to the floor, not skipped, so the screen is still one screen. */
+        if (now - t0 < FLOOR * 1000) {
+          setTimeout(fadeNow, Math.ceil(FLOOR * 1000 - (now - t0)));
           return;
         }
+        fading = true;
         clockMark('hide', now);
         /* the fade itself is the compositor's job; this only decides when it starts */
         try { root.style.animation = 'ae-splash-out .20s linear 0s forwards'; }
@@ -333,10 +335,10 @@
       };
 
       raf = requestAnimationFrame(frame);
-      /* setTimeout never fires early and the gate checks the hide against 2500ms from the start line
-         above, so the backstop is scheduled 40ms inside the ceiling: a timer that fires late still
-         leaves the overlay hidden within the 2.5s the rule promises. */
-      hard = setTimeout(fadeNow, CEILING * 1000 - 40);   /* safety: never hold the app's screen */
+      /* The backstop: 8 s from here, for a page that never paints at all. It is the last resort, not
+         pacing - anything sooner would take the mark away from a launch that is merely slow, which is
+         the one thing the mark exists to cover. */
+      hard = setTimeout(fadeNow, BACKSTOP * 1000);
     } catch (err) {
       try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
       if (o.onDone) { try { o.onDone(); } catch (e) {} }

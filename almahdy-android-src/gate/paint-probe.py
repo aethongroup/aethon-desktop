@@ -18,6 +18,12 @@ subtract:
 The overlay's own clock, when the app reports it:
   "overlay start nav=<ms>"  the page's performance.now() when its opening screen appears
   "overlay hide nav=<ms>"   the page's performance.now() when it hides
+
+The rule for the opening screen (2026-12-07, every program): the mark stays until the app has
+painted. A slow launch keeps its mark - that is the mark doing its job. What is checked is that it
+did not hide before the app's first paint, that it came down within PAINT_CEILING_MS (2500) of
+that paint, that a page which never painted was covered no longer than PAINT_BACKSTOP_MS (8000)
+from the overlay's start, and that a fast launch did not flash it away inside PAINT_FLOOR_MS (650).
 Those two are device-independent: on this emulator the capture writes a frame every
 1.2-1.5 s, so a 2.5 s ceiling spans two frames and the hand-over falls between
 them - counting frames there measures the emulator. The frames still prove the
@@ -129,31 +135,57 @@ def main(argv):
         print("PAINT: reading: the two land within a second of each other, so this split does not explain "
               "the start; the frame strip is the evidence to read")
 
-    ceiling = float(os.environ.get("PAINT_CEILING_MS", "2500"))
+    # The rule, from 2026-12-07 and for every program: the mark stays until the app has painted.
+    # The ceiling is not a limit on how long the mark may be up - a 3.5 s cold launch keeps its
+    # mark for 3.5 s, because the mark is what tells the person the app is coming and a blank fill
+    # tells them it is broken. What is bounded is the time AFTER the app's own first paint, plus
+    # one absolute backstop from the overlay's start for a page that never paints at all.
+    after_paint_ceiling = float(os.environ.get("PAINT_CEILING_MS", "2500"))
+    backstop = float(os.environ.get("PAINT_BACKSTOP_MS", "8000"))
+    floor = float(os.environ.get("PAINT_FLOOR_MS", "650"))
     ov_start, ov_hide = parse_overlay(text)
     if ov_start is None or ov_hide is None:
-        # The frames cannot stand in for this: at 1.2-1.5 s a frame they span the ceiling twice
-        # over. A build that carries the clock lines and does not report them is a fault, and a
-        # gate that passes on the two halves alone would be passing on evidence it never got.
+        # The frames cannot stand in for this: at 1.2-1.5 s a frame they span any of these numbers
+        # twice over. A build that carries the clock lines and does not report them is a fault, and
+        # a gate that passes on the two halves alone would be passing on evidence it never got.
         print("NOT MEASURED: the app did not report the overlay's own start and hide times, so the "
               "ceiling was not checked by the app's clock; the frame strip cannot check it at this "
               "capture rate")
         return NOT_MEASURED
     held = ov_hide - ov_start
-    print("PAINT: overlay start at %d ms, hidden at %d ms: it was up for %d ms" % (ov_start, ov_hide, held))
+    paint_delay = page_ms - ov_start          # how long after the overlay appeared the app painted
+    after_paint = ov_hide - page_ms           # how long the mark stayed after the app was up
+    print("PAINT: overlay start at %d ms, app painted at %d ms (%+d ms), hidden at %d ms: up for %d ms, "
+          "%+d ms after the paint" % (ov_start, page_ms, paint_delay, ov_hide, held, after_paint))
     bad = 0
-    if held > ceiling:
-        print("FAIL: the overlay was up for %d ms, past the %.0f ms ceiling (the app's own clock, not "
-              "frame indices)" % (held, ceiling))
+    if paint_delay > backstop:
+        # The app missed the backstop, so the mark had to come down over a page that had not
+        # painted. That is the backstop doing its job, and the fault is the app's.
+        print("FAIL: the app painted %d ms after the overlay appeared, past the %.0f ms backstop: the "
+              "mark had to come down over a page that had not painted" % (paint_delay, backstop))
+        if ov_hide > ov_start + backstop + 1000:
+            print("FAIL: and the backstop did not fire either - the mark was still up at %d ms, %d ms "
+                  "past the overlay's start" % (ov_hide, held))
         bad = 1
-    if ov_hide < page_ms:
-        print("FAIL: the overlay hid at %d ms but the page's own first paint is at %d ms: it hid before "
-              "the app was up" % (ov_hide, page_ms))
-        bad = 1
+    else:
+        if ov_hide < page_ms:
+            print("FAIL: the overlay hid at %d ms but the page's own first paint is at %d ms: it hid "
+                  "before the app was up, leaving a blank fill" % (ov_hide, page_ms))
+            bad = 1
+        if after_paint > after_paint_ceiling:
+            print("FAIL: the mark stayed %d ms after the app painted, past the %.0f ms ceiling "
+                  "(measured from the app's own first paint, not from the overlay's start)"
+                  % (after_paint, after_paint_ceiling))
+            bad = 1
+        if paint_delay < floor and held < floor:
+            print("FAIL: the mark flashed - up for %d ms on a launch whose app painted %d ms in "
+                  "(floor %.0f ms)" % (held, paint_delay, floor))
+            bad = 1
     if bad:
         return 1
-    print("PAINT: the overlay held %d ms (within the %.0f ms ceiling) and hid after the page painted"
-          % (held, ceiling))
+    print("PAINT: the mark held %d ms, the app painted %d ms into it, and it came down %d ms after "
+          "that (ceiling %.0f ms after the paint, backstop %.0f ms, floor %.0f ms)"
+          % (held, paint_delay, after_paint, after_paint_ceiling, backstop, floor))
     return MEASURED
 
 

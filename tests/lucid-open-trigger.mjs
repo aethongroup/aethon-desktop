@@ -68,11 +68,23 @@ check('the hide waits for the app chrome over presented frames', () => {
   return `${frames[1]} frames / ${ms[1]}ms`;
 });
 
-check('the ceiling is still there, and is not a timer for the normal case', () => {
-  const ceiling = OPEN.match(/CEILING = ([\d.]+)/);
-  assert(ceiling && Number(ceiling[1]) === 2.5, 'the 2.5s ceiling changed - it is the backstop, not the rule');
-  assert(/setTimeout\(fadeNow, CEILING \* 1000/.test(OPEN), 'the ceiling is not wired to the fade');
-  return '2.5s';
+check('the mark stays until the app paints, and the backstop is the only timer', () => {
+  /* The rule from 2026-12-07, for every program: the mark stays until the app has painted. A 3.5 s
+     cold launch keeps its mark for 3.5 s - the mark is what tells the person the app is coming, and a
+     blank fill tells them it is broken. What is bounded is the motion (freeze at 2.5 s), the flash on a
+     fast launch (floor 0.65 s), and a page that never paints at all (8 s backstop). */
+  const freeze = OPEN.match(/FREEZE = ([\d.]+)/);
+  const floor = OPEN.match(/FLOOR = ([\d.]+)/);
+  const backstop = OPEN.match(/BACKSTOP = ([\d.]+)/);
+  assert(freeze && Number(freeze[1]) === 2.5, 'the freeze point changed - the mark must settle, not keep moving');
+  assert(floor && Number(floor[1]) >= 0.6 && Number(floor[1]) <= 0.7, 'the floor is outside 600-700ms');
+  assert(backstop && Number(backstop[1]) === 8, 'the backstop is not 8s');
+  assert(/setTimeout\(fadeNow, BACKSTOP \* 1000\)/.test(OPEN), 'the backstop is not wired to the fade');
+  assert(!/animation:ae-splash-ceiling/.test(OPEN) && !/@keyframes ae-splash-ceiling/.test(OPEN),
+    'the element still carries a compositor ceiling animation - it uncovers the screen whether or not the app is up');
+  assert(/if \(t >= DUR\) \{ raf = 0; return; \}/.test(OPEN) || /settled: hold this frame until the app paints/.test(OPEN),
+    'the motion does not freeze and hold - a mark still moving at four seconds looks stuck');
+  return `freeze ${freeze[1]}s, floor ${floor[1]}s, backstop ${backstop[1]}s`;
 });
 
 check('the overlay reports its own clock in the gate format', () => {
@@ -84,22 +96,18 @@ check('the overlay reports its own clock in the gate format', () => {
   return 'overlay start nav= / overlay hide nav=';
 });
 
-check('the hide mark is when the cover really ends, not a late timer', () => {
-  const m = OPEN.match(/setTimeout\(fadeNow, CEILING \* 1000 - (\d+)\)/);
-  assert(m, 'the backstop timer is not scheduled inside the ceiling');
-  assert(Number(m[1]) >= 20 && Number(m[1]) <= 100, `the margin is ${m[1]}ms, which is not a timer-lateness margin`);
-  /* The compositor runs the element's own ceiling animation on its own clock; a setTimeout armed for
-     the same instant fired 2.4s late at 20x CPU throttle, so the timer cannot be the number the gate
-     reads. Measured: opacity left 1 at t0+2310 and reached 0 at t0+2600. */
-  assert(/var ceilingAt = t0 \+ \(CEILING - 0\.20\) \* 1000/.test(OPEN),
-    'the ceiling instant is not derived from the element being attached');
+check('the hide line is the instant the cover goes, and a fast launch is not flashed away', () => {
   const fade = OPEN.slice(OPEN.indexOf('function fadeNow()'), OPEN.indexOf('function finish()'));
-  assert(/now >= ceilingAt/.test(fade), 'the fade does not check whether the ceiling already uncovered the screen');
-  const guard = fade.slice(fade.indexOf('now >= ceilingAt'), fade.indexOf('clockMark(\'hide\', now)'));
-  assert(/clockMark\('hide', ceilingAt\)/.test(guard), 'the ceiling path does not report the ceiling instant');
-  assert(!/ae-splash-out/.test(guard),
-    'the ceiling path restarts the fade - measured, that painted the mark back over the app 1.9s after it had gone');
-  return `${m[1]}ms margin, hide reported at the ceiling instant`;
+  /* The gate reads hide - start as the mark's life and hide - paint as how long it lingered. Both are
+     only true if the line carries the instant the fade actually started. A stale instant (the old
+     ceiling path reported one) made a late hide read as punctual. */
+  assert(/clockMark\('hide', now\)/.test(fade), 'the hide line does not carry the instant the fade starts');
+  assert(!/clockMark\('hide', ceilingAt\)/.test(fade), 'the hide line reports a stored instant, not the fade');
+  /* The floor: defer the fade to 0.65s rather than skip it, so a 200ms launch still shows one screen. */
+  assert(/now - t0 < FLOOR \* 1000/.test(fade), 'no floor: a fast paint would flash the mark away');
+  assert(/setTimeout\(fadeNow, Math\.ceil\(FLOOR \* 1000 - \(now - t0\)\)\)/.test(fade),
+    'the floor defers nothing - the fade is not re-armed for the floor');
+  return 'hide at the fade instant, floor deferred not skipped';
 });
 
 check('the first frame can only draw the embedded mark', () => {
