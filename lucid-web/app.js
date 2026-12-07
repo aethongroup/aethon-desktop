@@ -645,23 +645,25 @@ function renderMain() {
   }
 }
 
+/* The English source only. The Arabic lives in the packs, resolved where the card is drawn, so a
+   language added later is translated by adding a pack rather than by editing this list. */
 const SUGGESTIONS = [
-  { ar: ['اكتب لي صفحة هبوط كاملة', 'HTML وCSS في ملف واحد، شكل نضيف'], en: ['Build me a landing page', 'Full HTML and CSS in one file'] },
-  { ar: ['صلّح الخطأ في الكود', 'ابعت الكود وهقولك المشكلة'], en: ['Debug my code', 'Paste it and I will find the bug'] },
-  { ar: ['اشرح لي فكرة معقدة', 'بأبسط شكل ممكن'], en: ['Explain a hard idea', 'In the simplest way possible'] },
-  { ar: ['ارسم لي صورة', 'وصف بسيط وأنا أرسمها'], en: ['Make an image', 'Describe it and I will draw it'], fill: '/image ' },
-  { ar: ['ترجم وحرّر النص', 'عربي ↔ إنجليزي بلهجة طبيعية'], en: ['Translate and polish', 'Arabic to English, natural tone'] }
+  { en: ['Build me a landing page', 'Full HTML and CSS in one file'] },
+  { en: ['Debug my code', 'Paste it and I will find the bug'] },
+  { en: ['Explain a hard idea', 'In the simplest way possible'] },
+  { en: ['Make an image', 'Describe it and I will draw it'], fill: '/image ' },
+  { en: ['Translate and polish', 'Arabic to English, natural tone'] }
 ];
 
 function renderSuggest() {
   const box = $('#suggest'); box.innerHTML = '';
   for (const s of SUGGESTIONS) {
-    const [a, b] = isAr() ? s.ar : s.en;
+    const [a, b] = [t(s.en[0]), t(s.en[1])];
     const n = el('button', 'sug', `<b>${esc(a)}</b><span>${esc(b)}</span>`);
     n.onclick = () => { $('#input').value = s.fill || a; $('#composer').classList.add('has-text'); autosize(); focusInput(); };
     box.appendChild(n);
   }
-  $('#welcomeH1').textContent = S.name ? (isAr() ? `أهلاً ${S.name}` : `Hi ${S.name}`) : t('welcomeH1');
+  $('#welcomeH1').textContent = S.name ? t('Hi {name}', { name: S.name }) : t('welcomeH1');
   $('#welcomeP').textContent = t('welcomeP');
   const st = $('#heroState'); st.innerHTML = '';
   st.appendChild(el('span', 'pill', 'Lucid'));
@@ -715,13 +717,13 @@ function artifactNode(m) {
   ART_CACHE[m.id] = html;
   const ar = isAr();
   const d = el('div', 'artifact');
-  d.innerHTML = `<div class="art-head"><b>${ar ? 'المعاينة' : 'Live preview'}</b><span>${Math.round(html.length / 1024 * 10) / 10} KB</span></div>
+  d.innerHTML = `<div class="art-head"><b>${t('Live preview')}</b><span>${Math.round(html.length / 1024 * 10) / 10} KB</span></div>
    <iframe class="art-frame" sandbox="allow-scripts allow-forms allow-popups allow-modals" loading="lazy"></iframe>
    <div class="art-actions">
-     <button data-art="full" data-id="${m.id}">${ar ? 'ملء الشاشة' : 'Full screen'}</button>
-     <button data-art="html" data-id="${m.id}">${ar ? 'تحميل HTML' : 'Download HTML'}</button>
-     <button data-art="zip" data-id="${m.id}">${ar ? 'تحميل ZIP' : 'Download ZIP'}</button>
-     <button class="pri" data-art="link" data-id="${m.id}">${ar ? 'رابط للمشاركة' : 'Get link'}</button>
+     <button data-art="full" data-id="${m.id}">${t('Full screen')}</button>
+     <button data-art="html" data-id="${m.id}">${t('Download HTML')}</button>
+     <button data-art="zip" data-id="${m.id}">${t('Download ZIP')}</button>
+     <button class="pri" data-art="link" data-id="${m.id}">${t('Get link')}</button>
    </div><div class="art-link" hidden></div>`;
   d.querySelector('iframe').srcdoc = html;
   return d;
@@ -730,8 +732,8 @@ async function artAction(btn) {
   const id = btn.dataset.id, html = ART_CACHE[id]; if (!html) return;
   const ar = isAr();
   const kind = btn.dataset.art;
-  if (kind === 'html') { saveBlob(new Blob([html], { type: 'text/html' }), 'lucid-site.html'); toast(ar ? 'اتحمّل' : 'Downloaded'); }
-  else if (kind === 'zip') { saveBlob(makeZip([['index.html', html], ['README.txt', 'Made with Lucid by DATUM. Open index.html in a browser.\n']]), 'lucid-site.zip'); toast(ar ? 'اتحمّل' : 'Downloaded'); }
+  if (kind === 'html') { saveBlob(new Blob([html], { type: 'text/html' }), 'lucid-site.html'); toast(t('Downloaded')); }
+  else if (kind === 'zip') { saveBlob(makeZip([['index.html', html], ['README.txt', 'Made with Lucid by DATUM. Open index.html in a browser.\n']]), 'lucid-site.zip'); toast(t('Downloaded')); }
   else if (kind === 'full') {
     const o = el('div', 'pv-full'); o.innerHTML = '<button class="pv-x" aria-label="Close"></button><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe>';
     o.querySelector('iframe').srcdoc = html; o.querySelector('.pv-x').onclick = () => o.remove(); document.body.appendChild(o);
@@ -740,15 +742,15 @@ async function artAction(btn) {
     try {
       const link = await publishLink(html);
       const box = btn.closest('.artifact').querySelector('.art-link'); box.hidden = false;
-      box.innerHTML = `<a href="${link}" target="_blank" rel="noopener">${link.slice(0, 48)}…</a><button data-art="copy" data-link="1">${t('Copy')}</button><button data-art="share" data-link="1">${ar ? 'مشاركة' : 'Share'}</button>`;
+      box.innerHTML = `<a href="${link}" target="_blank" rel="noopener">${link.slice(0, 48)}…</a><button data-art="copy" data-link="1">${t('Copy')}</button><button data-art="share" data-link="1">${t('Share')}</button>`;
       box.dataset.link = link;
-      try { await navigator.clipboard.writeText(link); toast(ar ? 'الرابط اتنسخ' : 'Link copied'); } catch (e) {}
-    } catch (e) { toast(ar ? 'مقدرتش أعمل الرابط' : 'Could not make the link'); }
+      try { await navigator.clipboard.writeText(link); toast(t('Link copied')); } catch (e) {}
+    } catch (e) { toast(t('Could not make the link')); }
     btn.disabled = false;
   } else if (kind === 'copy' || kind === 'share') {
     const link = btn.closest('.art-link').dataset.link;
     if (kind === 'share' && navigator.share) { try { await navigator.share({ title: 'Lucid', url: link }); } catch (e) {} }
-    else { try { await navigator.clipboard.writeText(link); toast(ar ? 'اتنسخ' : 'Copied'); } catch (e) { toast(link); } }
+    else { try { await navigator.clipboard.writeText(link); toast(t('Copied')); } catch (e) { toast(link); } }
   }
 }
 
@@ -1002,7 +1004,7 @@ async function sendMessage(text, attachments) {
   const wantWeb = S.web || /^\/(search|web)\s/i.test(text) || WEB_NL.test(text);
   const userMsg = { id: uid(), role: 'user', content: text, time: nowTime(), ts: Date.now(), attachments: attachments || [] };
   c.messages.push(userMsg);
-  if (c.messages.filter(m => m.role === 'user').length === 1) c.title = titleFrom(text || (attachments[0] && attachments[0].name) || 'محادثة');
+  if (c.messages.filter(m => m.role === 'user').length === 1) c.title = titleFrom(text || (attachments[0] && attachments[0].name) || t('Chat'));
   c.draft = ''; saveDraft(c.id, ''); c.updatedAt = Date.now();
   $('#input').value = ''; $('#composer').classList.remove('has-text'); attachments = []; renderAttachments();
   autosize(); updateTokenEst(); save(); renderAll();
@@ -1243,9 +1245,11 @@ function syncSettings() {
   $$('#accents button').forEach(b => b.classList.toggle('on', b.dataset.accent === S.accent));
 }
 
-const ANIMS_AR = [['ball', 'كورة بتلعب'], ['bounce', 'نقط بتنط'], ['pulse', 'نبض'], ['typing', 'كتابة'], ['orbit', 'مدار'], ['wave', 'موجة'], ['glow', 'توهج']];
+/* The order and the English source only: labels are resolved with t() where they are drawn, because
+   a name resolved here would freeze the language at whatever was stored on the first load. */
+const ANIMS_KEYS = ['ball', 'bounce', 'pulse', 'typing', 'orbit', 'wave', 'glow'];
 const ANIMS_EN = { ball: 'Playful orb', bounce: 'Bouncing dots', pulse: 'Pulse', typing: 'Typing', orbit: 'Orbit', wave: 'Wave', glow: 'Glow' };
-const ANIMS = { map(fn) { return ANIMS_AR.map(([k, l]) => fn([k, isAr() ? l : ANIMS_EN[k]])); }, forEach(fn) { ANIMS_AR.forEach(([k, l]) => fn([k, isAr() ? l : ANIMS_EN[k]])); } };
+const ANIMS = { map(fn) { return ANIMS_KEYS.map(k => fn([k, t(ANIMS_EN[k])])); }, forEach(fn) { ANIMS_KEYS.forEach(k => fn([k, t(ANIMS_EN[k])])); } };
 function animHtml(kind) {
   if (kind === 'orbit') return '<span class="wait anim-orbit"><i></i><i></i></span>';
   if (kind === 'typing') return '<span class="wait anim-typing"></span>';
@@ -1554,7 +1558,7 @@ function wire() {
   $('#micBtn').onclick = () => { unlockAudio(); (voiceOn ? endVoice() : startVoice()); };
   $('#voiceEnd').onclick = endVoice;
   $('#voiceOrb').onclick = () => { if (callState === 'speak') { stopSpeaking(); } };
-  { const lc = $('#vcLang'); if (lc) lc.onclick = () => { window.__callLang = window.__callLang === 'ar' ? 'en' : 'ar'; lc.textContent = window.__callLang.toUpperCase(); toast(window.__callLang === 'ar' ? 'بسمعك بالعربي' : 'Listening in English'); }; }
+  { const lc = $('#vcLang'); if (lc) lc.onclick = () => { window.__callLang = window.__callLang === 'ar' ? 'en' : 'ar'; lc.textContent = window.__callLang.toUpperCase(); toast(window.__callLang === 'ar' ? t('Listening in Arabic') : t('Listening in English')); }; }
   $('#voiceMute').onclick = () => { voiceMuted = !voiceMuted; stopSpeaking(); toast(voiceMuted ? t('Voice replies muted') : t('Voice replies on')); };
 
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
@@ -1590,7 +1594,7 @@ function wire() {
   
 
 
-  $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast('لا توجد محادثة'); };
+  $('#exportBtn').onclick = () => { const c = activeChat(); if (c) exportChat(c); else toast(t('No chat yet')); };
   $('#exportAll').onclick = async () => { const data = await exportState(); download('lucid-backup-' + todayKey() + '.json', JSON.stringify(data, null, 2), 'application/json'); };
   $('#importAll').onclick = () => $('#importFile').click();
   $('#importFile').onchange = async (e) => {
@@ -1599,7 +1603,7 @@ function wire() {
       const j = JSON.parse(await f.text());
       if (!j.chats) throw new Error('bad file');
       S = Object.assign(DEFAULT(), j); await adoptInlineImages(S); written.clear(); saveNow(); applyTheme(); renderAll(); toast(t('Restored'));
-    } catch (err) { toast('الملف ليس نسخة احتياطية صالحة'); }
+    } catch (err) { toast(t('Not a valid backup file')); }
   };
   $('#wipeAll').onclick = async () => { if (askConfirm(t('This erases all chats and settings from this device. Sure?'))) { localStorage.removeItem(LS); localStorage.removeItem(BAK); legacyRaw = null; legacyBackedUp = true; if (db) { await idb('chats', 'readwrite', o => o.clear()); await idb('blobs', 'readwrite', o => o.clear()); await idb('drafts', 'readwrite', o => o.clear()); } written.clear(); drafts.clear(); S = DEFAULT(); saveNow(); applyTheme(); renderAll(); toast(t('Erased')); } };
 
@@ -2260,7 +2264,7 @@ function tmSave() {
       host.className = 'hint';
       about.insertBefore(host, about.firstChild);
     }
-    host.textContent = (isAr() ? 'تحذير: ' + d.files.length + ' ملف لم يُحفظ للعمل دون اتصال.' : 'Warning: ' + d.files.length + ' file(s) could not be cached for offline use.');
+    host.textContent = t('Warning: {n} file(s) could not be cached for offline use.', { n: d.files.length });
   });
 })();
 

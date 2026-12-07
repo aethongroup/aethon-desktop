@@ -48,7 +48,12 @@ if (missing.length) fails.push(`the fusha pack is missing ${missing.length} key(
 
 const bundle = fs.readFileSync(path.join(root, 'lucid-web/app.js'), 'utf8');
 const inline = arabicLiterals(bundle);
-if (inline.length < 40) fails.push(`only ${inline.length} Arabic literals found in app.js - the scanner is looking at the wrong file`);
+/* A count floor was the wrong control: it was set when app.js held ~160 literals and it fires on
+   success, not on failure. A sentinel is a real control - a string that must be in this file, so a
+   scanner pointed at the wrong file cannot pass by finding nothing wrong with nothing. */
+const SENTINEL = 'العربية'; /* deliberately kept: a language name stays in its own script */
+if (!inline.includes(SENTINEL)) fails.push(`the scanner did not find the sentinel ${SENTINEL} in app.js - it is looking at the wrong file`);
+if (!inline.length) fails.push('no Arabic literals found in app.js at all - the scanner is looking at the wrong file');
 
 /* the planted control: the dialect pack is real Egyptian Arabic, so the same scanner must reject it */
 const dialect = Object.values(readPack(path.join(root, 'lucid-web/i18n/ar-EG.js'), 'ar-EG'));

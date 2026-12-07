@@ -271,6 +271,19 @@
   "{name}: {a} added, {b} removed",
   "Could not get the edit: {error}",
   "Undid the last change to {name}.",
-  "Could not save: {error}"
+  "Could not save: {error}",
+  "Live preview",
+  "Full screen",
+  "Download HTML",
+  "Download ZIP",
+  "Get link",
+  "Downloaded",
+  "Share",
+  "Link copied",
+  "Could not make the link",
+  "Hi {name}",
+  "Listening in Arabic",
+  "Listening in English",
+  "Warning: {n} file(s) could not be cached for offline use."
  ]
 }

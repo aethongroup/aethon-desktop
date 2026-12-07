@@ -273,5 +273,18 @@ window.LUCIDTR['ar-EG'] = {
   "{name}: {a} added, {b} removed": "{name}: {a} مضاف، {b} محذوف",
   "Could not get the edit: {error}": "تعذّر جلب التعديل: {error}",
   "Undid the last change to {name}.": "تراجعت عن آخر تعديل في {name}.",
-  "Could not save: {error}": "تعذّر الحفظ: {error}"
+  "Could not save: {error}": "تعذّر الحفظ: {error}",
+  "Live preview": "المعاينة",
+  "Full screen": "ملء الشاشة",
+  "Download HTML": "تحميل HTML",
+  "Download ZIP": "تحميل ZIP",
+  "Get link": "رابط للمشاركة",
+  "Downloaded": "اتحمّل",
+  "Share": "مشاركة",
+  "Link copied": "الرابط اتنسخ",
+  "Could not make the link": "مقدرتش أعمل الرابط",
+  "Hi {name}": "أهلاً {name}",
+  "Listening in Arabic": "بسمعك بالعربي",
+  "Listening in English": "بسمعك بالإنجليزي",
+  "Warning: {n} file(s) could not be cached for offline use.": "تحذير: {n} ملف لم يُحفظ للعمل دون اتصال."
 };
