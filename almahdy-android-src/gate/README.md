@@ -140,3 +140,19 @@ own first paint is the page. They are different numbers and they need different 
 LUCID 1.9.25 on API 34: the WebView drew at +1855 ms, the page painted 3346 ms into
 its own navigation (+4519 ms), so the page was the late half - not the WebView, which
 is what the nine-second figure had implied.
+
+## Two symptoms of a call site handing the overlay a file
+
+The embedded mark can be perfect and never used. PRISM spent a night fixing an embedded
+mark that was correct, while index.html called the overlay with `mark: "prism-mark.png"`;
+the overlay preferred the passed file, painted its fill, and drew the mark when the fetch
+landed. Every fix to the embedded mark was dead code.
+
+Recognise it by either of these:
+
+  * the mark is missing for a few hundred milliseconds and then appears
+  * the fix that was supposed to remove the fetch changes nothing at all
+
+If a fix changes nothing, suspect the call site before the mechanism.
+`tests/open-mark-callsite-regression.mjs` refuses the shape: no call site may pass a mark
+that is not a data: URI.
