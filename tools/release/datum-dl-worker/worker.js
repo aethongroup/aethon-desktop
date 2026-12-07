@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v31";
+var CACHE_VERSION = "v32";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -54,7 +54,15 @@ function normOs(os) {
 
 function prefixesFor(p, os) {
   if (os === "android") return p.android;
-  if (os === "mac" || os === "mac-intel") return p.mac;
+  if (os === "mac" || os === "mac-intel") {
+    // A mac route used to resolve from the -mac- tags alone. The pipelines now put the dmgs
+    // in the desktop release, so a product whose newest desktop tag is newer than its newest
+    // -mac- tag was serving a build two releases old while the route looked healthy. Both
+    // prefix families are candidates, newest release first, and each architecture still has
+    // to find an asset that fits it (scoreAsset keeps arm64 and x64 apart). A -mac- tag that
+    // is the newer of the two still wins, because the list is date-ordered.
+    return (p.mac || []).concat(p.desk || []);
+  }
   if (os === "web") return p.web;
   return p.desk;
 }
@@ -318,13 +326,16 @@ function hashSourceFile(assets, asset, os) {
   var stem = lower(asset).replace(/\.[^.]+$/, "");
   var near = assets.find(function (n) { return /\.sha256$/i.test(n) && lower(n).indexOf(stem) === 0; });
   if (near) return { name: near, kind: "sidecar" };
-  var sums = assets.find(function (n) { return /^(sha256sums?\.txt|sha256sums|checksums\.txt)$/i.test(n); });
-  if (sums) return { name: sums, kind: "sums" };
+  // An os-specific sidecar before the combined sums file: PRISM's desktop release ships
+  // PRISM-macOS.sha256 (both dmgs) next to a SHA256SUMS.txt that lists only the .zip mac
+  // builds, so preferring the sums file left the dmg route with no hash at all.
   var hint = os === "windows" ? /win/i : os === "mac" || os === "mac-intel" ? /mac/i : os === "android" ? /android/i : os === "linux" || os === "linux-deb" ? /linux/i : null;
   if (hint) {
     var hinted = assets.find(function (n) { return /\.sha256$/i.test(n) && hint.test(n); });
     if (hinted) return { name: hinted, kind: "sidecar" };
   }
+  var sums = assets.find(function (n) { return /^(sha256sums?\.txt|sha256sums|checksums\.txt)$/i.test(n); });
+  if (sums) return { name: sums, kind: "sums" };
   var any = assets.find(function (n) { return /\.sha256$/i.test(n); });
   return any ? { name: any, kind: "sidecar" } : null;
 }
