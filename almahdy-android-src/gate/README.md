@@ -131,7 +131,44 @@ that the overlay hid after the page painted. Both are device-independent. The fr
 still carry what a number cannot: that the mark was actually drawn, that it was one
 screen, and that the app's own chrome is in the frame after it.
 
-A missing marker is NOT MEASURED with the reason - never a pass.
+A missing marker is NOT MEASURED with the reason - never a pass. That includes the two
+overlay lines: with `paint_required=1` a build that carries them and does not report them
+fails the gate as NOT MEASURED, because the two halves of the cold start cannot answer
+when the cover left the screen.
+
+## What the hide line means when the app is late
+
+`overlay hide nav=` is the instant the cover leaves the screen, not the instant some
+timer in the page fired. When the app has not come up by the ceiling, LUCID reports the
+ceiling instant itself: the cover is a compositor animation
+(`animation:ae-splash-ceiling .20s linear 2.3s forwards`) that runs on its own schedule
+while the main thread is busy, and a `setTimeout` armed for the same moment is not what
+uncovers the screen. Measured on a 20x-throttled CPU, the animation faded the mark at
+2.3 s while the timer fired 2.4 s late - and re-running the fade from that late instant
+painted the mark back over the app (opacity 0 at 3.4 s, 1 at 5.3 s).
+
+So a hide at 2300 ms on a slow device is the truth about the screen, and a hide at
+4700 ms from a starved timer is a measurement of the main thread. Read the line as
+"when the screen was uncovered", and read a late one as the timer having missed its own
+ceiling.
+
+## A download link can serve the previous tag for ten minutes
+
+The site's `/dl/<os>` route answers 302 with a fixed location
+(`https://datum-dl.aethongroup.workers.dev/latest/lucid/<os>`) and no query string, so
+`/dl/android?refresh=1` never reaches the worker: what arrives is the plain
+`/latest/...`, which is the 600 s feed cache. datum-dl itself honours `?refresh=1` on
+`/latest/...` and `/version/...` - the drop is on the site's redirect, not in the
+worker.
+
+The consequence is that right after a publish, the link we hand out can still name the
+previous build for up to ten minutes, and appending `?refresh=1` to it does nothing.
+Confirm a publish by warming the worker directly, then reading the plain route:
+
+    curl -s 'https://datum-dl.aethongroup.workers.dev/latest/lucid/android?refresh=1' -o /dev/null -w '%{redirect_url}\n'
+    curl -s 'https://lucid-aethon.pages.dev/dl/android' -o /dev/null -w '%{redirect_url}\n'
+
+Both must name the new tag. Same shape for `/version/<product>/<os>`.
 
 ## Which half of a cold start is slow
 

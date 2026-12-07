@@ -69,6 +69,21 @@ A publish or a draft flip no longer needs a deploy to be verifiable: fetch the r
 for an emergency. The worker's source now lives in the repo at `tools/release/datum-dl-worker/`,
 because a local copy outside it is how production was reverted once already.
 
+## The site's `/dl/<os>` redirect drops the query string, so `?refresh=1` never reaches datum-dl (found 2026-12-07)
+
+`lucid-web/_worker.js`'s `handleDl` answers with a fixed location and no query string, so a
+`?refresh=1` appended to a download link is discarded at the redirect. The worker's own refresh
+handler is then only reachable by calling datum-dl directly, and every link we hand out carries
+the 600 s feed-cache window with no way to bypass it from the link.
+
+Confirm a publish by warming the worker directly and then reading the plain route:
+
+    curl -s 'https://datum-dl.aethongroup.workers.dev/latest/lucid/android?refresh=1' -o /dev/null -w '%{redirect_url}\n'
+    curl -s 'https://lucid-aethon.pages.dev/dl/android' -o /dev/null -w '%{redirect_url}\n'
+
+A real fix is to forward `url.search` in `handleDl`. Until then, a stale link is not evidence that a
+release did not land.
+
 ## A workflow that points at a gate in another workflow has no gate
 
 `cortex-desk-581.yml`'s Windows smoke test ends with "UI flows are gated in the linux-ui job on the

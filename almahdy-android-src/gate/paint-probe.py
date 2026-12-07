@@ -132,10 +132,13 @@ def main(argv):
     ceiling = float(os.environ.get("PAINT_CEILING_MS", "2500"))
     ov_start, ov_hide = parse_overlay(text)
     if ov_start is None or ov_hide is None:
+        # The frames cannot stand in for this: at 1.2-1.5 s a frame they span the ceiling twice
+        # over. A build that carries the clock lines and does not report them is a fault, and a
+        # gate that passes on the two halves alone would be passing on evidence it never got.
         print("NOT MEASURED: the app did not report the overlay's own start and hide times, so the "
               "ceiling was not checked by the app's clock; the frame strip cannot check it at this "
               "capture rate")
-        return MEASURED
+        return NOT_MEASURED
     held = ov_hide - ov_start
     print("PAINT: overlay start at %d ms, hidden at %d ms: it was up for %d ms" % (ov_start, ov_hide, held))
     bad = 0
