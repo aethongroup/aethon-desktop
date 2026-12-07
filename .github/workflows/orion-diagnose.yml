@@ -1,0 +1,68 @@
+name: ORION device diagnosis (icons, update check)
+# The launcher icons render as the app's "OR" fallback on the phone and as full colour
+# tiles on the web, and the version line says the update check failed. Both are
+# device-only, so both need the device's own account of what it requested. This runs no
+# gate and judges nothing: it installs one APK, opens it, and records the WebView's
+# network and console log.
+concurrency:
+  group: orion-diagnose-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run_id:
+        description: run whose orion-android artifact holds the APK to diagnose
+        required: true
+      artifact_name:
+        description: artifact name inside that run
+        required: false
+        default: orion-android-0.5.1-release
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK under test, from that run's artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ID=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.apk_run_id }}/artifacts" \
+            --jq ".artifacts[] | select(.name==\"${{ inputs.artifact_name }}\") | .id")
+          test -n "$ID" || { echo "FAIL: no artifact named ${{ inputs.artifact_name }} in run ${{ inputs.apk_run_id }}"; exit 1; }
+          gh api "repos/${{ github.repository }}/actions/artifacts/$ID/zip" > /tmp/a.zip
+          unzip -o -q /tmp/a.zip -d /tmp/a
+          APK=$(find /tmp/a -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: the artifact holds no APK"; exit 1; }
+          cp "$APK" ORION.apk
+          echo "APK $(stat -c%s ORION.apk) bytes sha256 $(sha256sum ORION.apk | cut -d' ' -f1)"
+          unzip -p ORION.apk assets/www/index.html | grep -o 'orion-web-v[0-9]*' | head -1
+          echo "icon assets in the bundle: $(unzip -l ORION.apk | grep -c 'assets/www/assets/' || true)"
+          echo "orion-icons.js in the bundle: $(unzip -l ORION.apk | grep -c 'assets/www/orion-icons.js' || true)"
+
+      - name: The one dependency the capture needs
+        run: |
+          set -e
+          python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
+      - name: Install it and record what the WebView asks for
+        timeout-minutes: 25
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash orion-android-src/gate/diagnose.sh ORION.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orion-diagnosis
+          path: ev/
+          if-no-files-found: warn
