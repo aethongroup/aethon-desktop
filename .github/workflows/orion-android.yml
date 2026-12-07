@@ -216,12 +216,25 @@ jobs:
             echo "FAIL: this dispatch named no prove_update_from, so the in-app update would not be proven"
             echo "  pass the published tag immediately before $TO (for example orion-android-v0.4.12)"
             exit 1; }
-          echo "proving the in-app update from $FROM to $TO"
-          mkdir -p /tmp/old
-          gh release download "$FROM" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
-          ls -l /tmp/old
-          echo "PRE_PUBLISH_UPDATE_FROM=$FROM" >> "$GITHUB_ENV"
-          echo "PRE_PUBLISH_UPDATE_TO=$TO" >> "$GITHUB_ENV"
+          echo "the older side is $FROM, the newer side the list offers is $TO"
+          # The newer side is whatever the list offers, and right after a release that is
+          # the same version as the older side. Installing 0.5.0 and asking it to update to
+          # 0.5.0 compares a version with itself and passes without proving anything - a
+          # vacuous pass, which is worse than a skip because it looks like a proof. Say so
+          # and leave the device leg to the updater job, which runs after this publishes.
+          FROM_VER="${FROM#orion-android-v}"
+          if [ "$TO" = "$FROM_VER" ]; then
+            echo "SKIP: the version list offers $TO, the same version as $FROM"
+            echo "  an install of $FROM updating to $TO would compare a version with itself"
+            echo "  the in-app update is proven after this run publishes, in the updater job, from $FROM to $VERSION"
+          else
+            echo "proving the in-app update from $FROM to $TO"
+            mkdir -p /tmp/old
+            gh release download "$FROM" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
+            ls -l /tmp/old
+            echo "PRE_PUBLISH_UPDATE_FROM=$FROM" >> "$GITHUB_ENV"
+            echo "PRE_PUBLISH_UPDATE_TO=$TO" >> "$GITHUB_ENV"
+          fi
 
       - name: Install, open and prove the portrait phone layout on an emulator
         timeout-minutes: 45
