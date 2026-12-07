@@ -190,11 +190,22 @@ jobs:
           SPLASH_DP=107 python3 almahdy-android-src/gate/splashsize.py eon-android-src/android/app/src/main/res
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           "$AAPT" dump resources "$APK" > /tmp/resources.txt
-          for r in launch_background launch_background_drawable; do
-            grep -q "drawable/$r" /tmp/resources.txt \
-              || { echo "FAIL: drawable/$r is not in the APK"; exit 1; }
-            echo "drawable/$r present"
-          done
+          # The starting window is the static layer-list named launch_background.
+          # This loop also demanded launch_background_drawable, which the tree has
+          # not carried for a long time: the requirement was stale and failed a
+          # correct build (run 47808405513). What matters is that the layer-list
+          # is in the APK and that no theme points at a _drawable variant, since a
+          # <drawable class> cannot be inflated by the system's own process.
+          grep -q "drawable/launch_background" /tmp/resources.txt \
+            || { echo "FAIL: drawable/launch_background is not in the APK"; exit 1; }
+          echo "drawable/launch_background present"
+          if grep -q "drawable/launch_background_drawable" /tmp/resources.txt; then
+            echo "FAIL: a launch_background_drawable resource is in the APK; the theme must point at the static layer-list"
+            exit 1
+          fi
+          grep -rq "launch_background_drawable" eon-android-src/android/app/src/main/res/values*/styles.xml \
+            && { echo "FAIL: a theme points at launch_background_drawable"; exit 1; }
+          echo "no theme points at a _drawable variant"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' /tmp/certs.txt \
