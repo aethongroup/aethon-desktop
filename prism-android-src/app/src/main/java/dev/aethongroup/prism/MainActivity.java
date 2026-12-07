@@ -58,16 +58,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        /* Below Android 12 the theme's starting window is a full-screen bitmap and the system stretches
-           it to the window, so on a phone whose aspect is not the bitmap's own the mark stretches with
-           it. This is the window background behind the WebView, drawn at the page's own rule - a square
-           box of 0.296 of the short side with the mark contained inside it, never stretched - so the
-           hand-over from the starting window to the page shows no size step. Android 12+ never reaches
-           here: it draws the system splash from values-v31/styles.xml instead. */
-        if (Build.VERSION.SDK_INT < 31) {
-            getWindow().setBackgroundDrawable(
-                    new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF07040A, 0.296f));
-        }
+        /* Below Android 12 the starting window is built from the theme before this method runs, so the
+           mark is sized there, not here: PrismTheme's windowBackground is @drawable/launch_background,
+           which is SplashMarkDrawable inflated from XML. Setting a background in code here would be a
+           no-op on the window the person actually sees first. */
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07040a"));

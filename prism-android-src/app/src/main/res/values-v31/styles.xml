@@ -5,7 +5,7 @@
          window drawable that follows is that same frame again. No extra library and no theme swap at
          runtime, which is why this is a values-v31 override rather than a Theme.SplashScreen parent. -->
     <style name="PrismTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:colorBackground">#07040a</item>
         <item name="android:statusBarColor">#07040a</item>
         <item name="android:navigationBarColor">#07040a</item>
