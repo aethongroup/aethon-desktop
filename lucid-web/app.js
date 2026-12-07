@@ -1599,7 +1599,7 @@ function wire() {
       toast(t('That language is not translated yet - the interface stays English until it is'));
     }
   };
-  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto (same as your message)')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
+  { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
   $('#setFont').oninput = (e) => { S.font = +e.target.value; save(); applyTheme(); };

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v758">
-<meta name="build" content="v758">
+<meta name="lucid-build" content="v759">
+<meta name="build" content="v759">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -87,7 +87,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=61">
-<link rel="stylesheet" href="styles.css?v=66">
+<link rel="stylesheet" href="styles.css?v=67">
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -239,6 +239,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <label class="row"><span data-i18n="Lucid reply language (98 languages)">Lucid reply language (98 languages)</span>
         <select id="setReply" data-notr></select>
       </label>
+        <div class="row-hint" data-i18n="Changes Lucid's replies only. The interface stays in the language above.">Changes Lucid's replies only. The interface stays in the language above.</div>
       <label class="row"><span data-i18n="Your name">Your name</span><input id="setName" type="text" placeholder="Your name (optional)" data-i18n-ph="Your name (optional)"></label>
       <label class="row"><span data-i18n="Mode">Mode</span>
         <select id="setTheme"><option value="dark" data-i18n="Dark">Dark</option><option value="light" data-i18n="Light">Light</option><option value="system" data-i18n="System">System</option></select>
@@ -308,7 +309,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=105"></script>
+<script src="app.js?v=106"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";
