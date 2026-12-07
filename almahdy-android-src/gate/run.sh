@@ -71,7 +71,7 @@ echo "--- cold start frames"
 # One capture, shared with every other gate: the loop is already running
 # when `am start` fires, which is the ordering that decides whether the
 # launch window is in the strip at all.
-ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh"
+ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
 
 # The start, frame by frame, so "one screen and then the app" is a strip of
 # pictures rather than a claim: every frame the gate caught, side by side, in
@@ -88,6 +88,20 @@ montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
   ev/almahdy-15-start-sequence.png 2>/dev/null \
   || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \
        ev/almahdy-15-start-sequence.png 2>/dev/null || true
+save_strip() {
+  local rc=$?
+  mkdir -p ev
+  if ls /tmp/frames/*.png >/dev/null 2>&1; then
+    mkdir -p ev/frames; cp /tmp/frames/*.png ev/frames/ 2>/dev/null || true
+    echo "evidence: $(ls ev/frames/*.png | wc -l) frames saved to ev/frames" | tee -a ev/verdict.txt
+  else
+    echo "evidence: no frames were produced; there is no strip to keep" | tee -a ev/verdict.txt
+  fi
+  echo "exit: $rc" >> ev/verdict.txt
+  exit $rc
+}
+trap save_strip EXIT
+
 if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi

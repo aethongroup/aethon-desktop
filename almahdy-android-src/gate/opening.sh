@@ -33,13 +33,31 @@ for p in android.permission.CAMERA android.permission.RECORD_AUDIO; do
   adb shell pm grant "$PKG" "$p" >/dev/null 2>&1 || echo "NOTE: could not pre-grant $p"
 done
 
+# Whatever the verdict, the frames go into the artifact: a gate that fails
+# with no evidence cannot be told from a gate that never ran (LUCID on API 30,
+# runs 47734675717 and 47734692490, uploaded nothing at all).
+save_strip() {
+  local rc=$?
+  mkdir -p "$EV"
+  if ls /tmp/frames/*.png >/dev/null 2>&1; then
+    mkdir -p "$EV/frames"
+    cp /tmp/frames/*.png "$EV/frames/" 2>/dev/null || true
+    echo "evidence: $(ls "$EV/frames"/*.png | wc -l) frames saved to $EV/frames" | tee -a "$EV/verdict.txt"
+  else
+    echo "evidence: no frames were produced; there is no strip to keep" | tee -a "$EV/verdict.txt"
+  fi
+  echo "exit: $rc" >> "$EV/verdict.txt"
+  exit $rc
+}
+trap save_strip EXIT
+
 # One capture, shared with every other gate.
-ACT="$ACT" bash "$(dirname "$0")/capture.sh"
+ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
 adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|launch surface|lifecycle" /tmp/opening-log.txt | tail -12 || true
 
 D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
 DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
 echo "density: ${D:-420} dpi = $DENSITY px per dp"
-FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit 1
+FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || exit $?
 ls -l "$EV"/*.png | head
