@@ -140,6 +140,11 @@ jobs:
           grep -qE "versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the versionName did not land in build.gradle"; exit 1; }
           echo "stamped versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }}"
 
+      # The shell has its own string table and its own language list, separate from the web's 98. A key in
+      # the default table that a shipped locale is missing is a dialog that renders English to that user -
+      # which is how PRISM's Arabic table carried ORION's product name in four strings until 2026-12-07.
+      - name: The shell's string table must not lose a key in a shipped language
+        run: node tools/release/i18n_surface_gate.mjs prism-android-src
       - name: Build the APK
         shell: bash
         id: build
