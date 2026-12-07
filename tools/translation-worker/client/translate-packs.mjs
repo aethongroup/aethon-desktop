@@ -40,6 +40,9 @@ const DRY = !!arg("dry", false);
 const REPORT = arg("report", "");
 
 const ALLOW_UNNAMED = !!arg("allow-unnamed", false);
+// Under a daily neuron allocation the order decides what finishes: fewest pending keys first means
+// the quota completes whole packs instead of half-finishing many.
+const ORDER = arg("order", "gaps");
 
 // The worker builds its prompt from a language name table. A locale the table does not
 // name would be sent as a bare code, and the reply would be a guess we cannot check, so
@@ -165,11 +168,19 @@ function readMemory(loc) {
   }
 }
 
+const queue = locales.map((loc) => {
+  const p = readPack(loc);
+  const pending = p ? (onlyKeys || Object.keys(en)).filter((k) => typeof en[k] === "string" && en[k].trim() && (!p[k] || !String(p[k]).trim())).length : 0;
+  return { loc, pending };
+});
+if (ORDER === "gaps") queue.sort((a, b) => a.pending - b.pending || a.loc.localeCompare(b.loc));
+const runOrder = queue.map((q) => q.loc);
+
 const wantedKeys = onlyKeys || Object.keys(en).filter((k) => typeof en[k] === "string" && en[k].trim());
 
-const report = { worker: WORKER, route: ROUTE, model: ROUTE === "m2m" ? "m2m100" : MODEL, locales: {}, totals: { requests: 0, strings_sent: 0, accepted: 0, from_memory: 0, rejected: 0 } };
+const report = { order: ORDER, worker: WORKER, route: ROUTE, model: ROUTE === "m2m" ? "m2m100" : MODEL, locales: {}, totals: { requests: 0, strings_sent: 0, accepted: 0, from_memory: 0, rejected: 0 } };
 
-for (const loc of locales) {
+for (const loc of runOrder) {
   const pack = readPack(loc);
   if (!pack) { report.locales[loc] = { skipped: "no_pack" }; continue; }
   // A regional pack (zh-CN, pt-BR) is sent as the base language the worker names.
