@@ -12,7 +12,7 @@
  *
  * Run: node tests/lucid-open-trigger.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const OPEN = readFileSync('lucid-web/lucid-open.js', 'utf8');
 const APP = readFileSync('lucid-web/app.js', 'utf8');
@@ -100,6 +100,27 @@ check('the hide mark is when the cover really ends, not a late timer', () => {
   assert(!/ae-splash-out/.test(guard),
     'the ceiling path restarts the fade - measured, that painted the mark back over the app 1.9s after it had gone');
   return `${m[1]}ms margin, hide reported at the ceiling instant`;
+});
+
+check('the first frame can only draw the embedded mark', () => {
+  /* PRISM's bug, which cost a night: the call site handed play() a mark path, play() preferred the
+     passed mark over the embedded one, and every fix to the embedded mark was dead code - the
+     overlay fetched and decoded the file again on each launch. Both halves are checked here,
+     because fixing either one alone leaves the other free to regress. */
+  assert(!/\bo\.mark\b/.test(OPEN), 'play() takes an option that can replace the embedded mark');
+  const files = readdirSync('lucid-web').filter(f => /\.(html|js)$/.test(f) && f !== 'lucid-open.js');
+  const bad = [];
+  for (const f of files) {
+    const src = readFileSync('lucid-web/' + f, 'utf8');
+    const re = /LUCIDOpen\.play\s*\(([^)]*)\)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const args = m[1].trim();
+      if (args && /mark|\.(png|webp|jpg|jpeg|svg|gif)/i.test(args)) bad.push(`${f}: play(${args})`);
+    }
+  }
+  assert(!bad.length, 'a call site hands the overlay a mark file: ' + bad.join('; '));
+  return 'no call site passes a mark; the embedded constant is the only source';
 });
 
 check('the chrome test checks the stylesheet was applied', () => {
