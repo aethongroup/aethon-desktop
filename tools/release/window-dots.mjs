@@ -237,6 +237,7 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
      check that fell back to it was blind whenever the window already filled the screen - which is
      exactly the Sentrix case, where a working dot read as a dead one. Ask the browser for the window
      that holds the target, and fall back to the page's own geometry only when it will not answer. */
+  let blindSaid = false;
   const bounds = async () => {
     const targetId = MAIN ? MAIN.id : page.id;
     const conn = MAIN ? MAIN.c : C;
@@ -252,6 +253,10 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
         }
       } catch (e) {}
     }
+    /* This is a blind reading: the renderer can report a size, but document.visibilityState can never
+       be "maximized", so a check that tests for that state here can never fire. Say so once, loudly
+       enough to be seen in a log, instead of reporting the fallback as if it were the window. */
+    if (!blindSaid) { blindSaid = true; console.log('note CORTEX: the browser will not report this window, so bounds come from the renderer; window state cannot be read and is not asserted on'); }
     const g = await conn.evT('JSON.stringify({w:window.outerWidth,h:window.outerHeight,x:window.screenX,y:window.screenY,vis:document.visibilityState})', 6000);
     if (!g) return null;
     const j = JSON.parse(g);
@@ -297,7 +302,10 @@ const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ')
     await C.shot('click-maximize-before');
     await click(dMax); await sleep(1500);
     const b1 = await bounds();
-    const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h || b1.state === 'maximized' || b1.state === 'fullscreen');
+    /* A size difference the click itself caused. The old form also accepted state === 'maximized',
+       which the renderer fallback can never report, so on any app that does not answer the browser
+       that half of the condition was decoration. */
+    const grew = b1 && b0 && (b1.w > b0.w || b1.h > b0.h);
     if (grew) ok('click Maximize works: ' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : '?') + ' -> ' + b1.w + 'x' + b1.h + ' ' + b1.state);
     else fail('click Maximize not verified (' + (b0 ? b0.w + 'x' + b0.h + ' ' + b0.state : 'no reading') + ' -> ' + (b1 ? b1.w + 'x' + b1.h + ' ' + b1.state : 'no reading') + ')');
     await C.shot('click-maximize');
