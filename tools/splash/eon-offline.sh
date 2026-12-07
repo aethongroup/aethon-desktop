@@ -50,6 +50,25 @@ radio_off() {
   echo "connectivity: $(adb shell dumpsys connectivity | grep -m1 -i 'Active default network' | tr -d '\r')"
 }
 
+# The app must be the focused window before anything is captured or asserted:
+# a screenshot of the launcher proves nothing about the app, and two identical
+# screenshots (offline and control) are exactly what a launcher in front looks
+# like.
+ensure_front() { # ensure_front <tag>
+  local tag="$1" i
+  for i in $(seq 1 20); do
+    if adb shell dumpsys window | grep -m1 mCurrentFocus | grep -q "$PKG"; then
+      echo "  front: $PKG is the focused window"
+      return 0
+    fi
+    sleep 1
+  done
+  adb shell dumpsys window | grep -m3 -E "mCurrentFocus|mFocusedApp|topResumedActivity" > "$OUT/$tag-not-front.txt" || true
+  echo "  NOT IN FRONT at $tag - this pass is not evidence:"
+  cat "$OUT/$tag-not-front.txt"
+  return 1
+}
+
 shot() { # shot <tag>
   adb shell screencap -p "/sdcard/$1.png" || true
   adb pull "/sdcard/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true
@@ -69,8 +88,13 @@ assert_cdp() { # assert_cdp <tag>
     return 1
   fi
   adb forward --remove-all >/dev/null 2>&1 || true
-  adb forward tcp:9222 "localabstract:$sock" >/dev/null 2>&1
-  python3 tools/splash/cdp-assert.py 9222 "$OUT/$tag-cdp.json" || return 1
+  adb forward tcp:9222 "localabstract:$sock" >/dev/null 2>&1 || { echo "cdp-forward-failed" > "$OUT/$tag-cdp-status.txt"; echo "  $tag: adb forward to $sock failed"; return 1; }
+  if ! python3 tools/splash/cdp-assert.py 9222 "$OUT/$tag-cdp.json" > "$OUT/$tag-cdp.log" 2>&1; then
+    echo "cdp-failed" > "$OUT/$tag-cdp-status.txt"
+    echo "  $tag: CDP client failed against $sock:"
+    tail -10 "$OUT/$tag-cdp.log"
+    return 1
+  fi
   echo "cdp-ok" > "$OUT/$tag-cdp-status.txt"
   adb forward --remove tcp:9222 >/dev/null 2>&1 || true
   return 0
@@ -95,6 +119,7 @@ online_pass() { # online_pass <tag>
   adb shell am start -W -n "$PKG/$ACT" > "$OUT/$tag-start-online.txt" 2>&1
   grep -E 'Status|TotalTime' "$OUT/$tag-start-online.txt" || true
   sleep 25
+  ensure_front "$tag-online" || true
   shot "$tag-online"
   cache_storage_on_disk "$tag-online"
   adb logcat -d -v time | grep -i -E "serviceworker|sw\.js|eon|chromium.*cache" | tail -80 > "$OUT/$tag-logcat-online.txt" || true
@@ -109,6 +134,7 @@ offline_pass() { # offline_pass <tag>
   adb shell am start -W -n "$PKG/$ACT" > "$OUT/$tag-start-offline.txt" 2>&1
   grep -E 'Status|TotalTime' "$OUT/$tag-start-offline.txt" || true
   sleep 20
+  ensure_front "$tag-offline" || true
   shot "$tag-offline"
   adb logcat -d -v time | grep -i -E "serviceworker|sw\.js|eon|ERR_|net::" | tail -120 > "$OUT/$tag-logcat-offline.txt" || true
   assert_cdp "$tag-offline" || true
@@ -162,6 +188,7 @@ cat "$OUT/control-clear.txt"
 adb shell am start -W -n "$PKG/$ACT" > "$OUT/control-start.txt" 2>&1 || true
 grep -E 'Status|TotalTime' "$OUT/control-start.txt" || true
 sleep 18
+ensure_front control-offline || true
 shot control-offline
 assert_cdp control-offline || true
 verdict control-offline
