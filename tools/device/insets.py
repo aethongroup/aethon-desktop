@@ -296,15 +296,26 @@ def main():
     except SystemExit as e:
         op = None
         notes.append('the page would not answer for __prismOpen: %s' % (e,))
+    measured = False
     if op:
         notes.append('launch: %.0f ms from the first painted frame to the overlay leaving the document'
                      ' (%.0f -> %.0f), %d frames, ended by %s, hidden for %.0f ms'
                      % (op.get('dur') or 0, op.get('t0') or 0, op.get('t1') or 0,
                         op.get('frames') or 0, op.get('reason') or '?', op.get('hidden') or 0))
+        measured = True
         if (op.get('dur') or 0) > 1150:
             notes.append('launch: OVER the 1.15 s deadline by %.0f ms' % ((op.get('dur') or 0) - 1150))
     else:
         notes.append('launch: the page did not report __prismOpen')
+
+    # A third verdict, not a third opinion: PASS, FAIL, or NOT MEASURED. A gate that cannot obtain the
+    # evidence it exists to collect must never walk through - that is how a visual check that timed a
+    # layer which never presents a frame came back green on nothing (run 47734776093). NOT MEASURED
+    # fails the ship exactly as FAIL does, and says which measurement is missing.
+    if not measured:
+        print('VERDICT NOT MEASURED [launch]: the opening screen did not report window.__prismOpen, so'
+              ' there is no measured launch duration')
+        raise SystemExit(1)
 
     for n in notes:
         print('NOTE ' + n)
