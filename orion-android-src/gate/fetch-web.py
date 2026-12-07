@@ -20,6 +20,10 @@ FILES = {
     'icon.svg': (b'<svg', 0),
     'icon-192.png': (b'\x89PNG', 0),
     'icon-512.png': (b'\x89PNG', 0),
+    # The opening screen: the page's first frame is the launch drawable's own
+    # mark, so the APK must carry both files or the start is a blank window.
+    'orion-open.js': (b'', 3000),
+    'orion-mark.png': (b'\x89PNG', 0),
 }
 
 ok, skipped = [], []

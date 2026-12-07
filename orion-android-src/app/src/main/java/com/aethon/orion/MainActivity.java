@@ -3,6 +3,13 @@ package com.aethon.orion;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.Bitmap;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -38,6 +45,26 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // The launch surface, sized from the screen it is on. The drawable is
+        // the mark at a fixed dp, and the opening screen draws the mark at a
+        // fraction of the short side, so on a phone whose short side is not
+        // 360dp the two do not match and the hand-over steps. This paints the
+        // window with the same fraction the page uses. Read once, held for the
+        // life of the window: the activity is not re-created for rotation or a
+        // fold, so the mark cannot resize mid-launch.
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int shortSide = Math.min(dm.widthPixels, dm.heightPixels);
+        int markW = Math.round(shortSide * 0.172f);
+        int markH = Math.round(shortSide * 0.290f);
+        BitmapDrawable src = (BitmapDrawable) getResources().getDrawable(R.drawable.splash_mark, getTheme());
+        Drawable mark = new BitmapDrawable(getResources(),
+                Bitmap.createScaledBitmap(src.getBitmap(), markW, markH, true));
+        LayerDrawable bg = new LayerDrawable(new Drawable[]{
+                new ColorDrawable(Color.parseColor("#07090f")), mark});
+        bg.setLayerGravity(1, Gravity.CENTER);
+        getWindow().setBackgroundDrawable(bg);
+        Log.i(TAG, "launch mark " + markW + "x" + markH + " on a short side of " + shortSide);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07090f"));
