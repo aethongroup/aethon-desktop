@@ -94,12 +94,11 @@ public class MainActivity extends BridgeActivity {
            (postVisualStateCallback does not resolve against this compileSdk) */
         try {
             final WebView wv = getBridge().getWebView();
-            /* A one-element holder, because the listener removes itself by name from inside its own
-               initializer: a blank final local cannot be read there (javac: "might not have been
-               initialized"), while an array element can. */
-            final android.view.ViewTreeObserver.OnDrawListener[] holder =
-                    new android.view.ViewTreeObserver.OnDrawListener[1];
-            holder[0] = new android.view.ViewTreeObserver.OnDrawListener() {
+            /* A listener cannot name itself inside its own initializer ("variable dl might not have
+               been initialized"), so it removes itself through a one-element holder filled on the
+               next line. This is the fault that killed the APK build; java-check compiles it now. */
+            final android.view.ViewTreeObserver.OnDrawListener[] holder = new android.view.ViewTreeObserver.OnDrawListener[1];
+            final android.view.ViewTreeObserver.OnDrawListener dl = new android.view.ViewTreeObserver.OnDrawListener() {
                 private boolean once = false;
                 @Override public void onDraw() {
                     if (once) return;
@@ -112,7 +111,8 @@ public class MainActivity extends BridgeActivity {
                     });
                 }
             };
-            wv.getViewTreeObserver().addOnDrawListener(holder[0]);
+            holder[0] = dl;
+            wv.getViewTreeObserver().addOnDrawListener(dl);
         } catch (Throwable t) { mark("no-first-frame-hook"); }
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
