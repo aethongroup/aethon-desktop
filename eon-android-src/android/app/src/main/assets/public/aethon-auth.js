@@ -3,6 +3,11 @@
    Nothing is gated: apps work signed out. */
 (function () {
   if (window.AethonAuth) return;
+  /* The shared DATUM control (datum-account.js, loaded by index.html) brings auth-modal.v1.js, which signs in
+     inside the page instead of sending the person to datumhq and back. When that is on the page, this file
+     must not define window.AethonAuth first: the loader would then reuse this older, navigate-away flow.
+     This file stays as the fallback for a page that loads it alone. */
+  if (window.__datumWantsModal) return;
   // One host for everything: datumhq.pages.dev. aethongroup.pages.dev now 301s the WHOLE site to it,
   // so a page loaded there runs its own relative POSTs (login, signup, password change, handoff)
   // through a redirect, and a 301 turns a POST into a GET: no code is ever issued. BASE is the

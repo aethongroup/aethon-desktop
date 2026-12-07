@@ -1,6 +1,6 @@
 // EON offline support. The app shell is network-first (new versions apply immediately) and falls back to
 // the cache when offline. API calls are never intercepted or cached.
-var CACHE = 'eon-0.79';
+var CACHE = 'eon-0.78';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return Promise.all(['./', 'index.html'].map(function (u) { return c.add(u).catch(function () {}); }));

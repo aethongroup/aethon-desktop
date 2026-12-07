@@ -238,9 +238,10 @@ svg{stroke-width:1}
 @media(prefers-reduced-motion:reduce){.ota,.ota.xc,.otai{animation:none!important}}
 .dmk{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;margin-inline-end:.55em;background:url(datum-mark-mono-light.svg) center/contain no-repeat;flex:none}[data-theme=light] .dmk{background-image:url(datum-mark-mono-dark.svg)}
 /* Site footer: the bilingual legal link, same in every language, direction-safe. */
-.ft{margin-top:26px;padding:16px 0 calc(6px + var(--sab));border-top:1px solid var(--line);text-align:center;font-size:12px}
+.ft{margin-top:26px;padding:16px 0 calc(6px + var(--sab));border-top:1px solid var(--line);text-align:center;font-size:12px;display:flex;justify-content:center;align-items:baseline;gap:22px;flex-wrap:wrap}
 .ft a{color:var(--mu);text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px}
 .ft a:hover,.ft a:focus-visible{color:var(--c1);border-bottom-color:currentColor;outline:none}
+
 
 /* ---------- keyboard and landscape ----------
    The on-screen keyboard must never cover the field you are typing in, and a phone held sideways
@@ -279,3 +280,84 @@ svg{stroke-width:1}
 
 .pn{min-width:0;flex-wrap:wrap}
 .pn b,.pn em{min-width:0;overflow-wrap:anywhere}
+
+/* The shared DATUM sign-in modal, wearing EON's night: cyan on deep navy, thin lines.
+   The modal appends its own <style> when it loads, so these rules are doubled up (.aam.aam) to win
+   at equal specificity instead of relying on load order. */
+.dacc{display:inline-flex;align-items:center;flex:0 0 auto;margin-inline-start:2px}
+/* Same shape as the header's own buttons (.ib: 36px, thin line, square corner) so the account control reads as
+   part of the bar rather than a pill dropped on top of it. */
+.dacc .datum-account-btn{height:36px;border-radius:0;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:0 12px;max-width:none}
+.dacc .datum-account-btn:hover{background:rgba(112,224,240,.08);border-color:var(--c1)}
+.dacc .datum-account-btn .dot{width:6px;height:6px;background:var(--c1)}
+.dacc .datum-account-btn.on{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.5)}
+@media(max-width:420px){
+  /* The sign-in control is a primary button: its label never truncates. Give it the room by
+     tightening the icon buttons beside it, and let the label keep its natural width. */
+  .dacc .datum-account-btn{max-width:none;padding:0 8px;font-size:11px;letter-spacing:0;white-space:nowrap;text-overflow:clip}
+  header .ib{width:32px;min-width:32px}
+  /* Six tabs must fit the row at 390 instead of scrolling, so no tab is ever clipped to a sliver. */
+  .tabs{gap:4px;overflow-x:visible}
+  .tab{padding:7px 9px;font-size:11px;letter-spacing:.06em}
+}
+html[data-theme=dark] .aam.aam{--bg:#030c1b;--fg:#e8f4f8;--mut:#93a6b8;--card:rgba(112,224,240,.07);--bd:rgba(112,224,240,.24);--c1:#a5f3fc;--c2:#22d3ee;--c3:#70e0f0;--r:18px;--shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+html[data-theme=dark] .aam.aam .ambk{background:rgba(3,12,27,.8)}
+html[data-theme=dark] .aam.aam .amd{background:#071426;border-color:rgba(112,224,240,.24)}
+html[data-theme=dark] .aam.aam .btn{background:linear-gradient(135deg,#70e0f0,#22d3ee)!important;color:#03121a!important}
+html[data-theme=light] .aam.aam .btn{background:linear-gradient(135deg,#0e7490,#075985)!important;color:#fff!important}
+.aam .btn:hover:not(:disabled){filter:brightness(1.08)}
+html[data-theme=dark] .aam.aam .btn.ghost{background:rgba(112,224,240,.08);color:var(--fg);border-color:var(--bd)}
+html[data-theme=dark] .aam.aam input{background:rgba(255,255,255,.03)}
+html[data-theme=dark] .aam.aam input:focus{outline-color:#22d3ee}
+html[data-theme=dark] .aam.aam .lnk{color:#70e0f0}
+html[data-theme=dark] .aam.aam .obtn:hover{border-color:#22d3ee}
+/* The shared modal reuses plain class names (.btn, .note, label, input) that EON's shell styles globally, and a
+   few of those rules carry !important, so they leak into the modal and flatten it. These put the modal back to
+   the design it ships with, using the modal's own tokens (--fg, --mut, --bd, --c2) so both themes keep working. */
+.aam .note{border:0!important;background:none!important;padding:0!important;border-radius:0!important;color:var(--mut);font-size:13px;line-height:1.6}
+.aam label{display:block;font-size:12px;color:var(--mut);margin:12px 0 6px;letter-spacing:.02em}
+.aam label>span{display:block;margin:0 0 6px}
+.aam input,.aam textarea,.aam select{width:100%!important;background:transparent!important;border:1px solid var(--bd)!important;border-bottom:1px solid var(--bd)!important;border-radius:10px!important;padding:13px 14px!important;color:inherit!important;font:inherit!important;font-weight:400!important;outline:none}
+.aam input:focus,.aam textarea:focus{border-color:var(--c2)!important;outline:2px solid var(--c2)!important;outline-offset:1px}
+.aam .btn{border-radius:12px!important;padding:12px 16px!important;font-size:14px!important;letter-spacing:0!important;text-transform:none!important;font-weight:600!important;border:0}
+.aam .btn.ghost{background:rgba(112,224,240,.08)!important;color:var(--fg)!important;border:1px solid var(--bd)!important}
+.aam .lnk{color:var(--c3);background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+.aam .ax{background:none;border:0;color:var(--mut);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px}
+.aam h2{font-size:22px;font-weight:400;letter-spacing:.01em;margin:0 0 14px;color:var(--fg)}
+/* Glass, not fills: every surface EON still painted solid is a translucent pane over what is behind it, with a
+   real backdrop blur so the background reads as depth instead of a smudge, and a hairline border to carry the
+   shape a translucent pane cannot get from its own edge. Colours stay EON's (deep navy, ice cyan) in both themes;
+   the fill is dark or light enough that text keeps its contrast over a busy background. */
+:root{--glass:rgba(8,28,54,.52);--glass-hi:rgba(10,34,64,.66);--glass-line:rgba(125,225,245,.26)}
+[data-theme=light]{--glass:rgba(255,255,255,.58);--glass-hi:rgba(255,255,255,.72);--glass-line:rgba(8,70,100,.20)}
+.toast{background:var(--glass-hi)!important;backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid var(--glass-line)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
+.chip{background:var(--glass)!important;backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);border:1px solid var(--glass-line)!important}
+pre{background:var(--glass)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-line)!important}
+.m.e{background:var(--glass)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+input,textarea,select{background:var(--glass)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-color:var(--glass-line)!important}
+/* The sheet is its own surface: fields inside it take the sheet's tint, not the page's, or a light theme would
+   drop a pale field onto a dark pane. And in light mode the sheet itself is light glass with dark text. */
+.xs input,.xs textarea,.xs select{background:rgba(125,225,245,.10)!important;border-color:rgba(125,225,245,.30)!important}
+.xs input::placeholder,.xs textarea::placeholder{color:rgba(234,249,255,.55)!important}
+.ota{background:var(--glass-hi)!important;backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);border:1px solid var(--glass-line)!important}
+
+/* Entity descriptions: each one takes its own direction from its first strong character, so a
+   trailing full stop stays at the end of the line in both RTL and LTR screens. */
+.desc{unicode-bidi:plaintext;text-align:start}
+/* Conversation text: no letter-spacing or word-stretching. Arabic joins its letters, so any
+   tracking opens gaps inside words, and justification spreads words across the line. */
+.m,.m.e,.m.u{letter-spacing:0;word-spacing:0;text-align:start;text-justify:none;hyphens:none}
+/* Status pill: the label and the value are separated by space, not by a glyph. A middot at 11px
+   sits on the baseline like a zero and reads as a number that is not there. */
+.stbar .chip .stl{margin-inline-end:6px}
+/* The composer sits on the bottom edge of the window, above the tab bar, and the conversation scrolls
+   behind it. Sticky was not enough: at full page scroll the card ended and the composer came to rest
+   186px above the edge, which is the travelling the owner saw. Fixed pins it to the edge whatever the
+   conversation does, and the page reserves room under it so no message hides behind it. */
+.composer{position:fixed;left:0;right:0;bottom:calc(58px + var(--sab));z-index:6;background:var(--bg);
+  padding:10px calc(14px + var(--sar)) 8px calc(14px + var(--sal));border-top:1px solid var(--line);
+  box-shadow:0 -12px 24px -18px rgba(0,0,0,.9)}
+.pg:has(.composer){padding-bottom:calc(150px + var(--sab))}
+/* Nothing sits below the message box: the calls line reads above the input, so the composer is the
+   last thing on the screen before the tab bar. */
+.composer .cnt{margin:0 0 6px}

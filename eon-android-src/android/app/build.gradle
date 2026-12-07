@@ -7,7 +7,7 @@ android {
         applicationId "com.aethon.eon"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11207
+        versionCode 11210
         versionName "1.12.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

@@ -3,16 +3,17 @@
  * EON's own mark on EON's own night (#030c1b) with EON's cyan (#70e0f0 / #22d3ee).
  * Nothing borrowed: no shared overlay, no film, no first-run dialog.
  *
- * First painted frame = the Android launch drawable: background #030c1b, the mark at 29.6% of
- * the short side, centred, every ring and beam still invisible.
+ * First painted frame = the Android launch drawable: background #030c1b, the same mark at the same size in
+ * dp, centred, every ring and beam still invisible. On Android the size is fixed to the platform splash; on a
+ * desktop window, which has no platform splash to agree with, it scales with the window inside a clamp.
  *
  * Three styles, a different one on every open (the user's rule, 2026-11-30):
  *   0 orbit - two thin rings turn around the mark in opposite directions
  *   1 pulse - rings leave the mark outward and fade, like a heartbeat
  *   2 beam  - a light beam opens behind the mark and the mark lifts into it
  *
- * Self-starting from its own script tag (data-bg), so no inline call is needed. It takes
- * no mark argument: the mark is the embedded data URI above, and nothing else.
+ * Self-starting from its own script tag (data-bg only: the mark is embedded, never fetched), so no
+ * inline call is needed.
  */
 (function () {
   var STYLE_KEY = 'eon.open.style';
@@ -36,15 +37,12 @@
   var eo = function (x) { return 1 - Math.pow(1 - x, 3); };
   var eio = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 
+  var started = false;
   function play(o) {
+    if (started) return;
+    started = true;
     o = o || {};
-    /* The overlay's own clock, on the page's navigation timeline. The activity reads these out and
-       logs them as `overlay start nav=` / `overlay hide nav=`; a console.log does not reach logcat on
-       this device, which is why EON 1.12.8 was gated with no clock lines at all. */
-    try {
-      window.__eonOverlay = { start: Math.round(performance.now()), hide: -1 };
-    } catch (e) {}
-    var done = false, root = null, raf = 0, t0 = 0, hard = 0, prevOverflow = '';
+    var done = false, root = null, raf = 0, t0 = 0, hard = 0, poll = 0, prevOverflow = '';
 
     try {
       var calm = false;
@@ -53,8 +51,21 @@
       var idx = (typeof o.style === 'number') ? o.style : nextStyle();
       var BG = o.bg || '#030c1b';
 
-      var H0 = Math.round(Math.min(innerWidth, innerHeight) * 0.296);
-      var W0 = Math.round(H0 * 303 / 337);
+      /* Two numbers for two different constraints. Neither is a copy of the other.
+         MARK_H_ANDROID_DP: on Android the platform splash is drawn on a fixed 288 dp canvas, so the app has to
+           draw the mark at exactly this many dp for the hand-over to be invisible on any screen. The splash
+           bitmaps are generated from this line (tools/make-splash-marks.py), so this is the only place it is
+           written.
+         DESKTOP_MARK_*: on a desktop window nothing has to agree with the mark, so it scales with the window -
+           a share of the short side, clamped so it is never a speck on a small window or a billboard on a
+           large one. This is the only surface that scales, and it is deliberately independent of the Android
+           number above. */
+      var MARK_H_ANDROID_DP = 106.56;
+      var DESKTOP_MARK_FRACTION = 0.15, DESKTOP_MARK_MIN_PX = 140, DESKTOP_MARK_MAX_PX = 260;
+      var ON_ANDROID = /Android/i.test(navigator.userAgent || '') || !!window.eonAndroid;
+      var H0 = ON_ANDROID ? MARK_H_ANDROID_DP : Math.round(Math.min(DESKTOP_MARK_MAX_PX,
+        Math.max(DESKTOP_MARK_MIN_PX, Math.min(innerWidth, innerHeight) * DESKTOP_MARK_FRACTION)));
+      var W0 = H0 * 303 / 337;
       var DUR = calm ? 0.60 : 0.90;   /* fade completes here */
       var GONE = calm ? 0.80 : 1.15;  /* the overlay is removed here, so the app is up by 1.15s */
       var SPEED = 1.95 / 1.15;        /* the motion windows were authored for a 1.95s screen */
@@ -68,17 +79,23 @@
       try {
         if (!document.getElementById('eonopenCSS')) {
           var st = document.createElement('style'); st.id = 'eonopenCSS';
-          st.textContent = '@keyframes eonopen-out{0%,90%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}';
+          st.textContent = '@keyframes eonopen-out{0%,97%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}';
           (document.head || document.documentElement).appendChild(st);
         }
       } catch (e) {}
-      root = document.createElement('div');
-      root.id = 'eonopen';
-      root.setAttribute('aria-hidden', 'true');
+      /* The opening screen already exists in index.html, painted by splash.css before the app mounts.
+         Adopt that node: creating a second one would paint a fresh overlay over the first and the
+         hand-over would be visible as a flash. */
+      root = document.getElementById('eonopen');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'eonopen';
+        root.setAttribute('aria-hidden', 'true');
+      }
       root.style.cssText =
-        'position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:' + BG +
-        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;' +
-        'animation:eonopen-out 2.5s linear forwards';
+        'position:fixed;inset:0;z-index:2147483000;background:' + BG +
+        ';overflow:hidden;touch-action:manipulation;opacity:1;will-change:opacity;pointer-events:none;' +
+        'animation:eonopen-out 8s linear forwards';
 
       var NS = 'http://www.w3.org/2000/svg';
       var svg = document.createElementNS(NS, 'svg');
@@ -140,21 +157,25 @@
       root.appendChild(box);
       (document.body || document.documentElement).appendChild(root);
 
-      /* No second mark, no fetch: the layer is created with the embedded data URI above
-         and that is the only thing the first frame can draw. A path here would repaint
-         the mark when the file lands, which is the fault PRISM shipped - the embedded
-         mark correct, the call site passing a file, the overlay blank until it decoded. */
-
-      function finish() {
+      function finish(reason) {
         if (done) return;
-
-        try { if (window.__eonOverlay) window.__eonOverlay.hide = Math.round(performance.now()); } catch (e) {}
+        try {
+          window.__eonOpenState = {
+            startedAt: Math.round(EONApi.startedAt || 0),
+            endedAt: Math.round(performance.now()),
+            endedBy: reason || 'unknown',
+            markFrozen: !!EONApi.frozen,
+            frames: frames
+          };
+        } catch (e) {}
         done = true;
         cancelAnimationFrame(raf);
         clearTimeout(hard);
+        if (poll) { clearInterval(poll); poll = 0; }
         try {
-          /* the frame loop has already eased the opacity to 0 by DUR; this short fade is only for
-             a tap, so the screen is gone at ~1.95 s and never lingers as a second screen */
+          /* the exit: the frame loop has eased the opacity, and this short fade finishes it the moment the
+             app reports it has painted, so the opening never lingers as a second screen. No tap path exists:
+             the layer is pointer-events:none for its whole life and can never take the first click. */
           root.style.transition = 'opacity .25s ease';
           root.style.opacity = '0';
           root.style.visibility = 'hidden';
@@ -166,9 +187,13 @@
         } catch (e) { if (o.onDone) o.onDone(); }
       }
 
+      /* no tap-to-dismiss: an opening layer that takes the first click makes a working app look broken,
+         and the layer is decoration over a live app, not a gate. Touches pass through it. */
 
+      var frames = 0;
       var frame = function (now) {
         if (done) return;
+        frames++;
         /* the clock starts when the surface is actually visible, never at construction: a packaged
            window can be painted while still hidden, and a ceiling armed then could fire before the
            window is ever shown */
@@ -213,16 +238,23 @@
           mk.style.transform = 'none';
         }
 
-        /* The screen ends when the app reports its first paint (EONOpen.ready) or on a tap. The
-           motion freezes at 2.5 s and the mark stays: a mark still moving at four seconds looks
-           stuck, a mark that has settled looks patient. The 8 s backstop below is the only timer
-           that can take it down, and only for a page that never paints. */
-        if (t >= 2.5) { raf = 0; return; }
+        /* the screen ends when the app reports its first paint (EONOpen.ready) or on a tap. If the app
+           has not painted by 2.5 s the motion freezes and the settled mark stays: a mark still moving at
+           four seconds reads as stuck. The 8 s CSS animation is the only thing that ends it after that,
+           and it is a last resort for a page that never paints at all. */
+        if (t >= 2.5) { EONApi.frozen = true; return; }
         raf = requestAnimationFrame(frame);
       };
 
       raf = requestAnimationFrame(frame);
-      hard = setTimeout(finish, 8000);   /* the backstop: a page that never paints, not pacing */
+      hard = setTimeout(function () { finish('backstop'); }, 8000);
+      /* second path, and it is a timer on purpose: a missed report must still hide the screen. During the
+         Android hand-off the WebView can stop producing frames, so nothing about hiding may wait on one.
+         The poll asks for the app's own report and goes through ready(), so the floor still applies. */
+      poll = setInterval(function () {
+        if (done) return;
+        try { if (window.__eonAppUpAt) { clearInterval(poll); poll = 0; ready(); } } catch (e) {}
+      }, 120);
       EONApi.finish = finish;
       try { EONApi.startedAt = performance.now(); } catch (e) {}
     } catch (err) {
@@ -239,17 +271,15 @@
     try {
       var MIN_MS = 700;
       var left = EONApi.startedAt ? (MIN_MS - (performance.now() - EONApi.startedAt)) : 0;
-      if (left > 0) setTimeout(function () { try { if (EONApi.finish) EONApi.finish(); } catch (e) {} }, left);
-      else if (EONApi.finish) EONApi.finish();
+      if (left > 0) setTimeout(function () { try { if (EONApi.finish) EONApi.finish('app-ready'); } catch (e) {} }, left);
+      else if (EONApi.finish) EONApi.finish('app-ready');
     } catch (e) {}
   }
   window.EONOpen = { play: play, nextStyle: nextStyle, ready: ready };
 
   try {
     var cs = document.currentScript;
-    /* Present is enough. Keyed on an attribute, the overlay silently never runs when that
-       attribute is absent - no error, no splash, the app just appears (EON's own tree hit
-       this when data-mark was removed and the condition stayed). */
-    if (cs) play({ bg: cs.getAttribute('data-bg') || undefined });
-  } catch (e) {}
+    /* the mark is embedded in this file and is the only thing the first frame can draw; a mark path
+       here would reintroduce a fetch and a decode race, so the tag cannot pass one */
+    if (cs) play({ bg: cs.getAttribute('data-bg') || undefined });  } catch (e) {}
 })();

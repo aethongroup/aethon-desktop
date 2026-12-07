@@ -58,7 +58,7 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.78';
+var VER='0.82';
 var PRODUCT='1.12.7';   /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
@@ -73,7 +73,41 @@ function toast(t){var d=document.createElement('div');d.className='toast';d.text
 function ago(ts){var s=(Date.now()-ts)/1000;if(s<60)return L('now','الآن');if(s<3600)return Math.floor(s/60)+L('m','د');if(s<86400)return Math.floor(s/3600)+L('h','س');return Math.floor(s/86400)+L('d','ي')}
 
 /* ---------- account + sync ---------- */
-function tok(){return window.AethonAuth&&window.AethonAuth.token||''}
+function tok(){
+  /* The bearer lives where the shared DATUM modal puts it. aethon_auth_v1 is this app's older store: read it
+     once, copy it across, and never write it again, so a person who was signed in stays signed in. */
+  try{
+    var t=localStorage.getItem('aethon_token');
+    if(t)return t;
+    var old=localStorage.getItem('aethon_auth_v1');
+    if(old){var o=JSON.parse(old);if(o&&o.token){localStorage.setItem('aethon_token',o.token);return o.token}}
+  }catch(e){}
+  return '';
+}
+/* The shared account control mounts itself on DOMContentLoaded, which is before EON has drawn its header,
+   so it lands in its own fallback spot. render() replaces the header on every route change, so this puts the
+   one button back into the header slot each time instead of letting a second one appear. */
+var accBtn=null;
+/* Capture the shared control's node before render() replaces #app, so the wipe cannot orphan it. */
+function takeAccount(){
+  try{var b=document.getElementById('datumAccountBtn');if(b)accBtn=b;}catch(e){}
+}
+function mountAccount(){
+  try{
+    var host=document.querySelector('[data-datum-account]');if(!host)return;
+    /* The shared control's own button. Hold the node itself: render() replaces #app, which detaches it, and a
+       fresh getElementById would come back null while the node and its handler are still alive. */
+    var b=document.getElementById('datumAccountBtn')||accBtn;if(!b)return;accBtn=b;
+    if(b.parentNode===host)return;
+    b.style.position='';b.style.top='';b.style.insetInlineEnd='';b.style.zIndex='';
+    b.style.background='';b.style.color='';b.style.backdropFilter='';
+    host.appendChild(b);
+  }catch(e){}
+  /* The legal row is filled by the same shared script, and it fills whatever exists when it runs. render()
+     replaces the footer on every route change, so ask it again after each render. */
+  try{window.DatumAccount&&window.DatumAccount.legalRow&&window.DatumAccount.legalRow()}catch(e){}
+}
+function meEmail(){try{var u=window.AethonAuth&&window.AethonAuth.user&&window.AethonAuth.user();return u&&u.email||''}catch(e){return ''}}
 function hdr(){var h={'content-type':'application/json'};var t=tok();if(t)h.authorization='Bearer '+t;return h}
 var pushT=null,syncing=false,syncState='';
 function schedPush(){if(!tok())return;clearTimeout(pushT);pushT=setTimeout(function(){sync(false)},2500)}
@@ -124,10 +158,10 @@ async function verify(eid,text,sig){
 }
 /* ---------- brain ---------- */
 function gview(e){return {name:e.name,purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,version:e.genome.version}}
-async function think(payload){
+async function think(payload){payload.lang=lang;
   var r=await fetch('/api/think',{method:'POST',headers:hdr(),body:JSON.stringify(payload)});
   var d={};try{d=await r.json()}catch(e){}
-  if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.','بلغت الحد المجاني اليومي على هذه الشبكة. سجّل الدخول للمزيد.'):L('Daily account limit reached','بلغ حساب اليوم حده'));throw new Error(d.error||('http_'+r.status))}
+  if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.','انتهى الحد المجاني لهذا اليوم على هذه الشبكة. سجّل الدخول لتكمل بحد أعلى.'):L('Daily account limit reached','انتهى حد حسابك لهذا اليوم. يعود الحد من جديد بعد منتصف الليل بتوقيت UTC.'));throw new Error(d.error||('http_'+r.status))}
   return d.out||{}
 }
 function budget(e){
@@ -197,9 +231,9 @@ function a11yFix(root){
 function shell(inner,route){
   var auth=window.AethonAuth;
   var nav=[['#/','home',L('Home','الرئيسية')],['#/entities','eon',L('Entities','الكيانات')],['#/new','plus',L('Create','إنشاء')],['#/net','net',L('Network','الشبكة')],['#/about','info',L('About','حول')]];
-  return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b>EON</b><small><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div>'+
+  return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b>EON</b><small><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div><span class="dacc" data-datum-account></span>'+
    '<button class="ib" id="bT" title="'+L('Theme','المظهر')+'">'+(theme()==='light'?'☀':'☾')+'</button><button class="ib" id="bL">'+(lang==='ar'?'ع':lang.toUpperCase().slice(0,3))+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
-   +'<footer class="ft"><a href="https://datum-legal.pages.dev/eon/privacy" target="_blank" rel="noopener" dir="auto">الخصوصية · Privacy</a></footer>'
+   +'<footer class="ft"><span data-datum-legal="eon"></span></footer>'
    +'</div>'+
    '<nav class="nav" aria-label="'+L('Main navigation','التنقل الرئيسي')+'">'+nav.map(function(n){return '<a href="'+n[0]+'" class="'+(route===n[0]?'on':'')+'"'+(route===n[0]?' aria-current="page"':'')+'>'+ic(n[1])+n[2]+'</a>'}).join('')+'</nav>'
 }
@@ -214,18 +248,24 @@ function pnl(name,state,ok){return '<div class="pn"><span class="dot '+(ok?'ok':
 function swarm(){var n=[0,0,0,0,0,0,0],now=Date.now(),mx=1;DB.audit.forEach(function(a){var d=Math.floor((now-a.ts)/864e5);if(d>=0&&d<7)n[6-d]++});n.forEach(function(v){if(v>mx)mx=v});var pts=n.map(function(v,i){return (8+i*(264/6)).toFixed(1)+','+(58-v/mx*48).toFixed(1)}).join(' ');return '<svg class="swm" viewBox="0 0 280 66" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="var(--c1)" stroke-width="1.5"/>'+n.map(function(v,i){return '<circle cx="'+(8+i*(264/6)).toFixed(1)+'" cy="'+(58-v/mx*48).toFixed(1)+'" r="2.5" fill="var(--c1)"/>'}).join('')+'</svg>'}
 function dlOS(){var u=navigator.userAgent||'',pl=navigator.platform||'';if(/Android/i.test(u))return 'android';if(/iPhone|iPad|iPod/i.test(u))return '';if(/Win/i.test(pl)||/Windows/i.test(u))return 'windows';if(/Mac/i.test(pl))return 'mac';if(/Linux|X11/i.test(u+pl))return 'linux';return ''}
 function dlCard(){if(!/^https?:/.test(location.protocol)||isAnd()||/^(localhost|127\.)/.test(location.hostname))return '';var o=dlOS(),N={android:'Android',windows:'Windows',mac:'macOS',linux:'Linux'};var oth=[['android','Android'],['windows','Windows'],['mac','macOS (Apple silicon)'],['mac-intel','macOS (Intel)'],['linux','Linux (AppImage)'],['deb','Linux (.deb)']].filter(function(x){return x[0]!==o}).map(function(x){return '<a class="chip" href="/get?os='+x[0]+'" style="text-decoration:none;color:var(--c1)">'+x[1]+'</a>'}).join('');return '<div class="card" id="dlc"><h3 aria-level="2">'+L('Download the app','حمّل التطبيق')+'</h3>'+(o?'<a class="btn" href="/get?os='+o+'" style="text-decoration:none;display:block;text-align:center">'+L('Download for','تحميل لـ')+' '+N[o]+'</a>':'')+'<div class="mu sm" style="margin:8px 0 6px">'+L('Other systems','أنظمة أخرى')+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+oth+'</div><div class="mu sm" style="margin-top:8px">'+L('Always the latest release.','دائماً أحدث إصدار.')+'</div></div>'}
+/* Calls today shows used-of-cap in that order in both languages, and the Arabic noun agrees
+   with the cap (طلباً for 11-99, طلبات for 3-10, طلب واحد for one). */
+function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
+  if(lang!=='ar')return L('Calls today','طلبات اليوم')+': <span dir="ltr">'+n+' / '+cap+'</span>';
+  var unit = n===0?'طلب' : (cap===1?'طلب واحد' : (cap>=3&&cap<=10?'طلبات':'طلباً'));
+  return 'طلبات اليوم: <span dir="ltr">'+n+' / '+cap+'</span> '+unit;}
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
   var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+e.limits.daily_calls},0)||1;
   var quar=es.filter(function(e){return e.lifecycle!=='ACTIVE'&&e.lifecycle!=='PAUSED'}).length;
-  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</b><small>'+esc(a.t)+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.','لا شيء بعد. أنشئ أول كيان.')+'</div>';
-  var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.','لا أحداث بعد.')+'</div>';
+  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</b><small>'+esc(a.t)+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.','لا شيء هنا بعد. أنشئ أول كيان لك.')+'</div>';
+  var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.','لا توجد أحداث بعد.')+'</div>';
   var cards=es.slice(0,6).map(agentCard).join('');
   var hasG=true;
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+(quar?'warn':'ok')+'"></i>'+L('SYSTEM STATUS','حالة النظام')+' · <b>'+(quar?L('ATTENTION','يحتاج انتباه'):L('OPTIMAL','ممتاز'))+'</b></span><span class="clk" id="clk">--:--</span></div>'+
+  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+(quar?'warn':'ok')+'"></i><span class="stl">'+L('SYSTEM STATUS','حالة النظام')+'</span><b>'+(quar?L('ATTENTION','يحتاج انتباه'):L('OPTIMAL','ممتاز'))+'</b></span><span class="clk" id="clk">--:--</span></div>'+
    '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE','نواة الكيانات الرقمية')+' · build '+VER+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.','كيانات مستمرة بهوية وذاكرة وحوكمة بشرية.')+'</div></div>'+
    '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities','الكيانات')+'</span></div><div class="stat"><span class="si">'+ic('net')+'</span><b>'+act+'</b><span>'+L('Active','نشطة')+'</span></div><div class="stat"><span class="si">'+ic('info')+'</span><b>'+mems+'</b><span>'+L('Memories','ذكريات')+'</span></div><div class="stat"><span class="si">'+ic('plus')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages','رسائل EONP')+'</span></div></div></div>'+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active consciousness','الكيانات النشطة')+'</h3><span class="live"><i class="dot ok"></i>'+L('LIVE','مباشر')+'</span></div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.','لا كيانات بعد. أنشئ أول كيان.')+'</div>'+starterCards())+
+   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active consciousness','الكيانات النشطة')+'</h3><span class="live"><i class="dot ok"></i>'+L('LIVE','مباشر')+'</span></div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.','لا يوجد أي كيان بعد. أنشئ أول كيان لتبدأ.')+'</div>'+starterCards())+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON','أنشئ كيان')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network','افتح الشبكة')+'</a></div>'+
    '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Live intelligence feed','تدفق المعلومات المباشر')+'</h3><span class="live"><i class="dot ok"></i>'+L('LIVE','مباشر')+'</span></div>'+feed+'</div>'+
    '<div class="card"><h3 aria-level="2">'+L('System monitor','مراقب النظام')+'</h3><div class="rings">'+ring(Math.min(100,Math.round(calls/cap*100)),L('Brain calls','طلبات العقل'),Math.min(100,Math.round(calls/cap*100))+'%')+ring(es.length?Math.round(act/es.length*100):0,L('Active','النشطة'),act+'/'+es.length)+ring(Math.min(100,mems*5),L('Memory','الذاكرة'),mems)+'</div></div>'+
@@ -236,7 +276,7 @@ function vHome(){
 }
 function acct(){
   var si=!!tok();
-  return '<div class="card"><h3 aria-level="2">'+L('Account and sync','الحساب والمزامنة')+'</h3>'+(si?'<div class="sm">'+L('Signed in as','مسجل باسم')+' <b>'+esc(window.AethonAuth.email||'')+'</b></div><div class="mu sm" style="margin-top:4px">'+({ok:L('Synced to your DATUM account (entities, memory, audit).','متزامن مع حساب DATUM (الكيانات والذاكرة والسجل).'),syncing:L('Syncing...','جارٍ المزامنة...'),err:L('Sync failed, will retry on the next change.','فشلت المزامنة، ستتكرر عند التعديل التالي.'),auth:L('Session expired, sign in again.','انتهت الجلسة، سجّل الدخول مجدداً.')}[syncState]||L('Sync pending.','المزامنة قيد الانتظار.'))+'</div><div class="mu sm" style="margin-top:4px">'+L('Private keys stay on this device. On another device an entity can chat but cannot sign EONP messages.','المفاتيح الخاصة تبقى على هذا الجهاز. على جهاز آخر يمكن للكيان المحادثة لكن لا يوقّع رسائل EONP.')+'</div><div class="row" style="margin-top:8px"><button class="btn g" id="syn">'+L('Sync now','زامن الآن')+'</button><button class="btn g" id="sgo">'+L('Sign out','تسجيل الخروج')+'</button></div>':
+  return '<div class="card"><h3 aria-level="2">'+L('Account and sync','الحساب والمزامنة')+'</h3>'+(si?'<div class="sm">'+L('Signed in as','مسجل باسم')+' <b>'+esc(meEmail())+'</b></div><div class="mu sm" style="margin-top:4px">'+({ok:L('Synced to your DATUM account (entities, memory, audit).','متزامن مع حساب DATUM (الكيانات والذاكرة والسجل).'),syncing:L('Syncing...','جارٍ المزامنة...'),err:L('Sync failed, will retry on the next change.','فشلت المزامنة، ستتكرر عند التعديل التالي.'),auth:L('Session expired, sign in again.','انتهت الجلسة، سجّل الدخول مجدداً.')}[syncState]||L('Sync pending.','المزامنة قيد الانتظار.'))+'</div><div class="mu sm" style="margin-top:4px">'+L('Private keys stay on this device. On another device an entity can chat but cannot sign EONP messages.','المفاتيح الخاصة تبقى على هذا الجهاز. على جهاز آخر يمكن للكيان المحادثة لكن لا يوقّع رسائل EONP.')+'</div><div class="row" style="margin-top:8px"><button class="btn g" id="syn">'+L('Sync now','زامن الآن')+'</button><button class="btn g" id="sgo">'+L('Sign out','تسجيل الخروج')+'</button></div>':
    '<div class="sm mu">'+L('Without an account your entities live only on this device and the brain has a small daily limit. Sign in to sync them to the cloud and get a higher limit.','بدون حساب كياناتك على هذا الجهاز فقط وللعقل حد يومي صغير. سجّل الدخول للمزامنة السحابية وحد أعلى.')+'</div><div class="row" style="margin-top:8px"><button class="btn" id="sgn">'+L('Sign in with DATUM','تسجيل الدخول بـ DATUM')+'</button></div>')+'</div>'
 }
 function agentCard(e){
@@ -248,7 +288,7 @@ function agentCard(e){
 function entCard(e){return agentCard(e)}
 var entQ='',entF='ALL';
 function entFiltered(){var q=entQ.trim().toLowerCase();return list().filter(function(e){return(entF==='ALL'||e.lifecycle===entF)&&(!q||[e.name,e.purpose].concat(e.traits||[],e.skills||[]).join(' ').toLowerCase().indexOf(q)>=0)})}
-function entGrid(){var all=list(),es=entFiltered();return es.map(entCard).join('')||'<div class="card mu">'+(all.length?L('No entities match.','لا توجد كيانات مطابقة.'):L('No entities yet.','لا توجد كيانات بعد.')+' <a href="#/new" style="color:var(--c1)">'+L('Create one','أنشئ واحداً')+'</a>')+'</div>'}
+function entGrid(){var all=list(),es=entFiltered();return es.map(entCard).join('')||'<div class="card mu">'+(all.length?L('No entities match.','لا يوجد كيان مطابق لبحثك.'):L('No entities yet.','لا يوجد أي كيان بعد.')+' <a href="#/new" style="color:var(--c1)">'+L('Create one','أنشئ واحداً')+'</a>')+'</div>'}
 function vEntities(){
   var all=list(),st=['ALL'];all.forEach(function(e){if(st.indexOf(e.lifecycle)<0)st.push(e.lifecycle)});if(st.indexOf(entF)<0)entF='ALL';
   return '<h1>'+L('Entities','الكيانات')+'</h1>'+(all.length>1?'<div class="row" style="margin-bottom:10px"><input id="eq" type="search" maxlength="60" aria-label="'+L('Search entities','ابحث في الكيانات')+'" placeholder="'+L('Search entities','ابحث في الكيانات')+'" value="'+esc(entQ)+'"><select id="ef" aria-label="'+L('Filter by state','تصفية بالحالة')+'">'+st.map(function(x){return '<option value="'+x+'"'+(x===entF?' selected':'')+'>'+(x==='ALL'?L('All states','كل الحالات'):T(x))+'</option>'}).join('')+'</select></div>':'')+'<div class="eg" id="eg" aria-live="polite">'+entGrid()+'</div>'+(all.length?'':starterCards())
@@ -261,8 +301,21 @@ var STARTERS=[
 {name:'Writer',purpose:'Drafts and edits short texts such as messages, posts and summaries in your voice.',traits:['clear','friendly','precise'],skills:['drafting','editing','tone matching'],goals:['Keep every draft under the length you ask for','Offer two versions with different tones']},
 {name:'Coach',purpose:'Helps you build one small habit at a time with daily check-ins and honest feedback.',traits:['supportive','honest','steady'],skills:['habit tracking','motivation','reflection'],goals:['Check in once a day with one question','Celebrate streaks and reset gently after a miss']},
 {name:'Analyst',purpose:'Reads numbers and tables you paste in and explains trends, outliers and next questions.',traits:['rigorous','skeptical','plain-spoken'],skills:['data reading','comparison','charts in words'],goals:['State the main trend in one sentence','List assumptions behind every conclusion']}];
-function stData(t){function m(a){return (a||[]).map(function(x){return T(x)})}return {name:t.name,purpose:T(t.purpose),traits:m(t.traits),skills:m(t.skills),goals:m(t.goals)}}
-function starterCards(){return '<div class="sec"><h3 aria-level="2">'+L('Starter EONs','كيانات جاهزة للبدء')+'</h3></div><div class="mu sm" style="margin-bottom:8px">'+L('Ready-made examples. One tap creates a real entity with its own keys, empty memory and all permissions off. You can edit it afterwards.','أمثلة جاهزة. بضغطة واحدة يُنشأ كيان حقيقي بمفاتيحه وذاكرة فارغة وكل الصلاحيات مغلقة. يمكنك تعديله بعد ذلك.')+'</div><div class="eg">'+STARTERS.map(function(t,i){var s=stData(t);return '<div class="card"><b>'+esc(s.name)+'</b><div class="mu sm" style="margin:4px 0 8px">'+esc(s.purpose)+'</div>'+chips(s.skills)+chips(s.traits)+'<div class="row" style="margin-top:10px"><button class="btn" data-st="'+i+'">'+L('Create this EON','أنشئ هذا الكيان')+'</button><button class="btn g" data-stc="'+i+'">'+L('Customize first','عدّل أولاً')+'</button></div></div>'}).join('')+'</div>'}
+/* Hand-written Arabic copy for the six starter EONs, in the same order as STARTERS.
+   Written for this screen, not translated from the English above. */
+var STARTERS_AR=[
+{name:'راصد',purpose:'يتابع موضوعاً واحداً تختاره، ويكتب لك ملخّصاً قصيراً وواضحاً بما تغيّر فيه.',traits:['فضولي','موجز','دقيق'],skills:['البحث','التلخيص','تدوين الملاحظات'],goals:['لخّص الموضوع كل يوم في خمسة أسطر','قل بصراحة عندما يكون المصدر غير موثوق']},
+{name:'معلّم',purpose:'يشرح الأفكار الصعبة خطوة بخطوة، ويتأكد من فهمك بأسئلة قصيرة بعد كل خطوة.',traits:['صبور','واضح','مشجّع'],skills:['الشرح','الأمثلة','الاختبار القصير'],goals:['اشرح كل فكرة بمثال واحد بسيط','اسأل سؤالاً واحداً بعد كل درس']},
+{name:'منظّم',purpose:'يحوّل قائمة مهامك المبعثرة إلى خطة واقعية لليوم والأسبوع.',traits:['منظّم','واقعي','هادئ'],skills:['التخطيط','ترتيب الأولويات','الجدولة'],goals:['اعمل خطة يوم بثلاث مهام رئيسية','نبّهني إلى المهام التي لا يكفي لها الوقت المتاح']},
+{name:'كاتب',purpose:'يكتب ويحرّر نصوصاً قصيرة مثل الرسائل والمنشورات والملخّصات بأسلوبك أنت.',traits:['واضح','ودود','مضبوط'],skills:['الصياغة','التحرير','مطابقة الأسلوب'],goals:['اجعل كل نص أقصر من الطول الذي طلبته','اقترح نسختين بنبرتين مختلفتين']},
+{name:'مدرّب',purpose:'يساعدك على بناء عادة صغيرة واحدة في كل مرة، بمتابعة يومية وملاحظات صادقة.',traits:['مساند','صادق','ثابت'],skills:['متابعة العادات','التحفيز','المراجعة'],goals:['اسألني سؤالاً واحداً كل يوم','احتفل بالاستمرار وابدأ من جديد بهدوء بعد أي انقطاع']},
+{name:'محلّل',purpose:'يقرأ الأرقام والجداول التي تلصقها، ويشرح الاتجاهات والقيم الشاذة والأسئلة التالية.',traits:['دقيق','متشكّك','واضح'],skills:['قراءة البيانات','المقارنة','وصف الرسوم بالكلام'],goals:['اعرض النتيجة في ثلاث نقاط قبل التفاصيل','اذكر ما لا تكفي البيانات للحكم فيه']}
+];
+function stData(t){function m(a){return (a||[]).map(function(x){return T(x)})}
+  var ar=lang==='ar'?STARTERS_AR[STARTERS.indexOf(t)]:null;
+  if(ar)return {name:ar.name,purpose:ar.purpose,traits:ar.traits.slice(),skills:ar.skills.slice(),goals:ar.goals.slice()};
+  return {name:t.name,purpose:T(t.purpose),traits:m(t.traits),skills:m(t.skills),goals:m(t.goals)}}
+function starterCards(){return '<div class="sec"><h3 aria-level="2">'+L('Starter EONs','كيانات جاهزة للبدء')+'</h3></div><div class="mu sm" style="margin-bottom:8px">'+L('Ready-made examples. One tap creates a real entity with its own keys, empty memory and all permissions off. You can edit it afterwards.','أمثلة جاهزة. بضغطة واحدة يُنشأ كيان حقيقي بمفاتيحه وذاكرة فارغة وكل الصلاحيات مغلقة. يمكنك تعديله بعد ذلك.')+'</div><div class="eg">'+STARTERS.map(function(t,i){var s=stData(t);return '<div class="card"><b>'+esc(s.name)+'</b><div class="mu sm desc" dir="auto" style="margin:4px 0 8px">'+esc(s.purpose)+'</div>'+chips(s.skills)+chips(s.traits)+'<div class="row" style="margin-top:10px"><button class="btn" data-st="'+i+'">'+L('Create this EON','أنشئ هذا الكيان')+'</button><button class="btn g" data-stc="'+i+'">'+L('Customize first','عدّل أولاً')+'</button></div></div>'}).join('')+'</div>'}
 document.addEventListener('click',async function(ev){var b=ev.target.closest&&ev.target.closest('[data-st],[data-stc]');if(!b)return;var c=b.hasAttribute('data-stc'),t=STARTERS[+b.getAttribute(c?'data-stc':'data-st')];if(!t)return;var d=stData(t);
  if(c){draft={name:d.name,purpose:d.purpose,traits:d.traits.join(', '),skills:d.skills.join(', '),goals:d.goals.join('\n')};if(location.hash==='#/new')render();else location.hash='#/new';return}
  b.disabled=true;try{var e=await createEntity({name:d.name,purpose:d.purpose,traits:d.traits.slice(),skills:d.skills.slice(),goals:d.goals.slice()});audit(e.id,'starter','created from starter "'+t.name+'"');save();toast(e.lifecycle==='ACTIVE'?L('Validated. Entity is ACTIVE.','تم التحقق. الكيان نشط.'):L('Quarantined. See audit.','تم الحجر. راجع السجل.'));location.hash='#/e/'+e.id}catch(x){toast(L('Create failed','فشل الإنشاء'));b.disabled=false}});
@@ -276,9 +329,9 @@ function vNew(){
 function bindNew(){
   function rd(){draft={name:$('#fn').value,purpose:$('#fp').value,traits:$('#ft').value,skills:$('#fs').value,goals:$('#fg').value}}
   ['fn','fp','ft','fs','fg'].forEach(function(i){$('#'+i).oninput=rd});
-  $('#gAI').onclick=async function(){var d=$('#gd').value.trim();if(!d)return;$('#gS').textContent=L('Thinking...','أفكر...');
+  $('#gAI').onclick=async function(){var d=$('#gd').value.trim();if(!d)return;$('#gS').textContent=L('Thinking...','أفكر الآن...');
     try{var o=await think({mode:'genesis',message:d});draft={name:String(o.name||'').slice(0,24),purpose:String(o.purpose||''),traits:(o.traits||[]).join(', '),skills:(o.skills||[]).join(', '),goals:(o.goals||[]).join('\n')};render()}
-    catch(e){$('#gS').textContent=L('Brain unavailable, fill by hand.','العقل غير متاح، املأ يدوياً.')}};
+    catch(e){$('#gS').textContent=L('Brain unavailable, fill by hand.','تعذّر الوصول إلى العقل الآن. املأ الحقول بنفسك، أو جرّب الزر مرة أخرى بعد قليل.')}};
   $('#gGo').onclick=async function(){rd();var sp=function(s){return s.split(/[,\n،]/).map(function(x){return x.trim()}).filter(Boolean).slice(0,10)};
     var g={name:draft.name.trim(),purpose:draft.purpose.trim(),traits:sp(draft.traits),skills:sp(draft.skills),goals:draft.goals.split('\n').map(function(x){return x.trim()}).filter(Boolean).slice(0,6)};
     if(!g.name||g.purpose.length<10){toast(L('Name and a purpose (10+ chars) are required','الاسم والغرض (10 أحرف+) مطلوبان'));return}
@@ -360,7 +413,7 @@ function bindDev(){
 var mkSt={items:null,mine:null,err:'',busy:false,sel:''};
 async function mkLoad(){try{var r=await fetch('/api/market');var d=await r.json();mkSt.items=d.ok?d.items:[]}catch(e){mkSt.items=[];mkSt.err='network'}
   if(tok()){try{var r2=await fetch('/api/market?mine=1',{headers:hdr()});var d2=await r2.json();mkSt.mine=d2.ok?d2.items:[]}catch(e){mkSt.mine=[]}}else mkSt.mine=[];render()}
-function mkCard(t,mine){return '<div class="card"><div class="row"><b>'+esc(t.name)+'</b><span class="sp"></span><span class="chip">'+t.installs+' '+L('installs','تثبيت')+'</span></div><div class="mu sm" style="margin:4px 0 8px">'+esc(t.purpose)+'</div>'+chips(t.skills.slice(0,4))+chips(t.traits.slice(0,3))+'<div class="mu sm" style="margin-top:6px">'+esc(t.author)+' · '+ago(t.created)+'</div><div class="row" style="margin-top:10px">'+(mine?'<button class="btn d" data-un="'+t.id+'">'+L('Unpublish','إلغاء النشر')+'</button>':'<button class="btn" data-in="'+t.id+'">'+L('Install','تثبيت')+'</button>')+'</div></div>'}
+function mkCard(t,mine){return '<div class="card"><div class="row"><b>'+esc(t.name)+'</b><span class="sp"></span><span class="chip">'+t.installs+' '+L('installs','تثبيت')+'</span></div><div class="mu sm desc" dir="auto" style="margin:4px 0 8px">'+esc(t.purpose)+'</div>'+chips(t.skills.slice(0,4))+chips(t.traits.slice(0,3))+'<div class="mu sm" style="margin-top:6px">'+esc(t.author)+' · '+ago(t.created)+'</div><div class="row" style="margin-top:10px">'+(mine?'<button class="btn d" data-un="'+t.id+'">'+L('Unpublish','إلغاء النشر')+'</button>':'<button class="btn" data-in="'+t.id+'">'+L('Install','تثبيت')+'</button>')+'</div></div>'}
 function vMarket(){
   var si=!!tok(),mine=mkSt.mine||[],own=list().filter(function(e){return e.lifecycle==='ACTIVE'});
   var cards=(mkSt.items||[]).map(function(t){return mkCard(t,false)}).join('')||'<div class="card mu sm">'+(mkSt.items===null?L('Loading...','جار التحميل...'):L('No templates yet. Publish the first one.','لا قوالب بعد. انشر أول قالب.'))+'</div>';
@@ -388,13 +441,13 @@ var tab='chat',busy=false;
 function vEntity(id){
   var e=DB.entities[id];if(!e)return '<div class="card">'+L('Not found','غير موجود')+'</div>';
   var TABS=[['chat',L('Chat','محادثة')],['mem',L('Memory','الذاكرة')],['gen',L('Genome','التكوين')],['evo',L('Evolution','التطور')],['gov',L('Governance','الحوكمة')],['aud',L('Audit','التدقيق')]];
-  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from','من')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div><div class="agl" style="margin-top:10px"><span>'+L('NEURAL LOAD','الحمل العصبي')+'</span><span>'+loadOf(e)+'%</span></div><div class="bar"><i style="width:'+Math.max(loadOf(e),2)+'%"></i></div></div>';
+  var head='<div class="card ag" style="--ac:'+accent(e.id)+'"><div class="row"><h2 style="margin:0">'+esc(e.name)+'</h2><span class="sp"></span>'+stPill(e.lifecycle)+'</div><div class="mu sm desc" dir="auto" style="margin-top:4px">'+esc(e.purpose)+'</div><div class="mu sm" style="margin-top:6px">'+e.id+' · '+e.alg+' · '+e.fp+' · v'+e.genome.version+(e.parent&&DB.entities[e.parent]?' · '+L('from','من')+' <a href="#/e/'+e.parent+'" style="color:var(--c1)">'+esc(DB.entities[e.parent].name)+'</a>':'')+'</div><div class="agl" style="margin-top:10px"><span>'+L('NEURAL LOAD','الحمل العصبي')+'</span><span>'+loadOf(e)+'%</span></div><div class="bar"><i style="width:'+Math.max(loadOf(e),2)+'%"></i></div></div>';
   var tabs='<div class="tabs" role="tablist">'+TABS.map(function(t){return '<div class="tab '+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'" role="tab" tabindex="'+(tab===t[0]?'0':'-1')+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</div>'}).join('')+'</div>';
   var body='';
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
     body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.','قل مرحباً. سيتذكر ما يهم.')+'</div>')+'</div>'+
-     (can?'<div class="row"><input id="cm" placeholder="'+L('Message or task...','رسالة أو مهمة...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send','إرسال')+'</button></div><div class="mu sm" style="margin-top:6px">'+L('Calls today','طلبات اليوم')+': '+(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)+' / '+e.limits.daily_calls+'</div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.','الكيان غير نشط. فعّله من الحوكمة.')+'</div>')+'</div>'
+     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,e.limits.daily_calls)+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...','رسالة أو مهمة...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send','إرسال')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.','الكيان غير نشط. فعّله من الحوكمة.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
@@ -433,7 +486,7 @@ function bindEntity(id){
   document.querySelectorAll('[data-tab]').forEach(function(t){t.onclick=function(){tab=t.dataset.tab;render()}});
   var ch=$('#chat');if(ch)ch.scrollTop=ch.scrollHeight;
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
-    if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity','تم بلوغ الحد اليومي'));return}
+    if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity','انتهى حد هذا الكيان لهذا اليوم. ارفع الحد من الحوكمة، أو انتظر حتى الغد.'));return}
     busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
     try{var o=await think({mode:'chat',genome:gview(e),memory:memPick(e,20),history:e.chat.slice(-9,-1).map(function(m){return {role:m.role,text:m.text}}),permissions:e.perms,message:v});
       var rep=String(o.reply||'...');e.chat.push({role:'entity',text:rep,ts:Date.now()});if(e.chat.length>80)e.chat.splice(0,e.chat.length-80);
@@ -441,7 +494,7 @@ function bindEntity(id){
       (o.learn||[]).slice(0,2).forEach(function(l){addMem(e,l&&l.type,l&&l.text)});
       if(o.goal&&typeof o.goal==='string'&&e.goals.length<8){e.goals.push(o.goal.slice(0,120));audit(e.id,'goal','added: '+o.goal.slice(0,60))}
       audit(e.id,'task','chat turn')}
-    catch(x){e.chat.push({role:'entity',text:L('My brain is unreachable right now. Try again in a moment.','عقلي غير متاح الآن. جرّب بعد قليل.'),ts:Date.now()});audit(e.id,'error','brain: '+x.message)}
+    catch(x){e.chat.push({role:'entity',text:L('My brain is unreachable right now. Try again in a moment.','لم أستطع الوصول إلى عقلي هذه المرة. أرسل رسالتك مرة أخرى بعد قليل، وسأحاول من جديد.'),ts:Date.now()});audit(e.id,'error','brain: '+x.message)}
     busy=false;save();render()};
     $('#cs').onclick=go;$('#cm').onkeydown=function(k){if(k.key==='Enter')go()}}
   document.querySelectorAll('[data-delm]').forEach(function(b){b.onclick=function(){e.mem=e.mem.filter(function(m){return m.id!==b.dataset.delm});audit(e.id,'memory','item deleted');save();render()}});
@@ -449,12 +502,12 @@ function bindEntity(id){
   if($('#mx'))$('#mx').onclick=function(){dl(e.name+'-memory.json',e.mem)};
   if($('#gx'))$('#gx').onclick=function(){dl(e.name+'-genome.json',{entity_id:e.id,species:e.species,genome_version:e.genome.version,identity:{name:e.name,public_key:e.pub},purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,governance:{autonomy:e.autonomy,permissions:e.perms,limits:e.limits},lineage:e.parent})};
   if($('#dv'))$('#dv').onclick=async function(){var g={name:(e.name+' II').slice(0,24),purpose:e.purpose,traits:e.traits.slice(),skills:e.skills.slice(),goals:e.goals.slice()};var c=await createEntity(g,e.id);audit(e.id,'lineage','derived '+c.id);save();toast(L('Derived entity created','تم إنشاء كيان مشتق'));location.hash='#/e/'+c.id};
-  if($('#ev'))$('#ev').onclick=async function(){if(!budget(e)){toast(L('Daily limit reached','بلغت الحد اليومي'));return}e.usage.n++;$('#evS').textContent=L('Thinking...','أفكر...');
+  if($('#ev'))$('#ev').onclick=async function(){if(!budget(e)){toast(L('Daily limit reached','انتهى حدك اليومي. جرّب غداً، أو ارفع حد الكيان من الحوكمة.'));return}e.usage.n++;$('#evS').textContent=L('Thinking...','أفكر الآن...');
     try{var o=await think({mode:'evolve',genome:gview(e),memory:memPick(e,16),history:e.chat.slice(-10).map(function(m){return {role:m.role,text:m.text}})});var c=o.changes||{};
       var ch={};if(typeof c.purpose==='string'&&c.purpose.length>=10)ch.purpose=c.purpose.slice(0,400);['traits','skills','goals'].forEach(function(k){var a=c['add_'+k];if(Array.isArray(a)&&a.length)ch['add_'+k]=a.slice(0,3).map(function(x){return String(x).slice(0,120)})});
       if(!Object.keys(ch).length){$('#evS').textContent=L('No change proposed.','لا تعديل مقترح.');save();return}
       e.proposals.unshift({id:rid('prp'),summary:String(o.summary||'Improvement').slice(0,160),rationale:String(o.rationale||'').slice(0,300),changes:ch,status:'pending',ts:Date.now()});audit(e.id,'evolution','proposal created');save();notify(e.name,L('An evolution proposal needs your approval.','اقتراح تطوير يحتاج موافقتك.'));render()}
-    catch(x){$('#evS').textContent=L('Brain unavailable.','العقل غير متاح.')}};
+    catch(x){$('#evS').textContent=L('Brain unavailable.','تعذّر الوصول إلى العقل الآن. جرّب مرة أخرى بعد قليل.')}};
   document.querySelectorAll('[data-ap]').forEach(function(b){b.onclick=function(){var p=e.proposals.find(function(x){return x.id===b.dataset.ap});if(!p)return;
     setState(e,'EVOLVING','testing '+p.id);var snap=JSON.parse(JSON.stringify({version:e.genome.version,purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals}));
     var c=p.changes;if(c.purpose)e.purpose=c.purpose;if(c.add_traits)e.traits=e.traits.concat(c.add_traits).slice(0,12);if(c.add_skills)e.skills=e.skills.concat(c.add_skills).slice(0,14);if(c.add_goals)e.goals=e.goals.concat(c.add_goals).slice(0,8);
@@ -482,7 +535,7 @@ function vNet(){
   var kk=keys(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'&&kk[e.id]});
   var opts=function(sel){return act.map(function(e){return '<option value="'+e.id+'"'+(sel===e.id?' selected':'')+'>'+esc(e.name)+'</option>'}).join('')};
   var disc=es.map(function(e){return '<div class="tg"><div><b class="sm">'+esc(e.name)+'</b><div class="mu sm">'+chips(e.skills.slice(0,4))+'</div></div>'+stPill(e.lifecycle)+'</div>'}).join('')||'<span class="mu sm">-</span>';
-  return '<h1>'+L('EON Network','شبكة EON')+'</h1><div class="row" style="margin-bottom:10px"><span class="chip">'+es.length+' '+L('nodes','عقد')+'</span><span class="chip">'+DB.msgs.length+' EONP</span><a class="chip" href="#/squads" style="text-decoration:none;color:var(--c1)">'+L('Squads →','الفرق ←')+'</a><a class="chip" href="#/relations" style="text-decoration:none;color:var(--c1)">'+L('Relationships →','العلاقات ←')+'</a></div><div class="ng"><div class="ng-l"><div class="card"><svg viewBox="0 0 '+W+' '+H+'" width="100%">'+(es.length?edges+nodes:'<text x="'+cx+'" y="'+cy+'" text-anchor="middle">'+L('No entities yet','لا كيانات بعد')+'</text>')+'</svg><div class="mu sm">'+L('Dashed: lineage. Solid: EONP task links.','المتقطع: النسب. المتصل: روابط مهام EONP.')+'</div></div>'+
+  return '<h1>'+L('EON Network','شبكة EON')+'</h1><div class="row" style="margin-bottom:10px"><span class="chip">'+es.length+' '+L('nodes','عقد')+'</span><span class="chip">'+DB.msgs.length+' EONP</span><a class="chip" href="#/squads" style="text-decoration:none;color:var(--c1)">'+L('Squads →','الفرق ←')+'</a><a class="chip" href="#/relations" style="text-decoration:none;color:var(--c1)">'+L('Relationships →','العلاقات ←')+'</a></div><div class="ng"><div class="ng-l"><div class="card"><svg viewBox="0 0 '+W+' '+H+'" width="100%">'+(es.length?edges+nodes:'<text x="'+cx+'" y="'+cy+'" text-anchor="middle">'+L('No entities yet','لا يوجد أي كيان بعد')+'</text>')+'</svg><div class="mu sm">'+L('Dashed: lineage. Solid: EONP task links.','المتقطع: النسب. المتصل: روابط مهام EONP.')+'</div></div>'+
   '</div><div class="ng-r"><div class="card"><h3 aria-level="2">EONP · '+L('Task negotiation','التفاوض على مهمة')+'</h3>'+(act.length<2?'<div class="note">'+L('You need two ACTIVE entities to exchange tasks.','تحتاج كيانين نشطين لتبادل المهام.')+'</div>':
    '<label>'+L('From','من')+'</label><select id="nf">'+opts(netSel.from)+'</select><label>'+L('To','إلى')+'</label><select id="nt">'+opts(netSel.to||(act[1]&&act[1].id))+'</select><label>'+L('Task','المهمة')+'</label><textarea id="nk">'+esc(netSel.task)+'</textarea>'+
    '<div class="tg"><span class="sm">read_data</span><button class="sw'+(netSel.rp.read_data?' on':'')+'" data-rp="read_data"></button></div><div class="tg"><span class="sm">modify_data</span><button class="sw'+(netSel.rp.modify_data?' on':'')+'" data-rp="modify_data"></button></div><div class="tg"><span class="sm">external_actions</span><button class="sw lock" disabled></button></div>'+
@@ -505,8 +558,8 @@ function bindNet(){
     if(!ok){audit(R.id,'security','rejected message with bad signature');save();st(L('Rejected: bad signature','رُفض: توقيع غير صالح'));return}
     var granted={read_data:env.permissions.read_data&&R.perms.read_data,modify_data:env.permissions.modify_data&&R.perms.modify_data,external_actions:false};
     audit(R.id,'eonp','accepted '+env.message_id+' from '+S.name+' (granted '+Object.keys(granted).filter(function(k){return granted[k]}).join(',')+')');
-    st(L('Recipient is thinking...','المستلم يفكر...'));R.usage.n++;
-    var reply;try{var o=await think({mode:'eonp',genome:gview(R),memory:memPick(R,12),permissions:granted,sender:S.name,message:task});reply=String(o.reply||'')}catch(x){reply=L('(brain unavailable)','(العقل غير متاح)')}
+    st(L('Recipient is thinking...','المستلم يفكر الآن...'));R.usage.n++;
+    var reply;try{var o=await think({mode:'eonp',genome:gview(R),memory:memPick(R,12),permissions:granted,sender:S.name,message:task});reply=String(o.reply||'')}catch(x){reply=L('(brain unavailable)','(تعذّر الوصول إلى العقل، فلم أستطع تنفيذ المهمة)')}
     var re={protocol:'EONP/1.0',message_id:rid('msg'),sender:R.id,recipient:S.id,type:'result',in_reply_to:env.message_id,result:{text:reply.slice(0,1200)},ts:new Date().toISOString()};
     re.signature=await sign(R.id,JSON.stringify(re));var ok2=await verify(R.id,JSON.stringify({protocol:re.protocol,message_id:re.message_id,sender:re.sender,recipient:re.recipient,type:re.type,in_reply_to:re.in_reply_to,result:re.result,ts:re.ts}),re.signature);
     DB.msgs.unshift({id:re.message_id,type:'result',sender:R.id,recipient:S.id,ts:Date.now()});audit(S.id,'eonp','received result '+re.message_id+' ('+(ok2?'valid':'invalid')+')');
@@ -882,7 +935,7 @@ function render(){
   applyTheme();var h=location.hash||'#/',app=$('#app'),inner,route=h,m;
   if(h.indexOf('#/e/')===0){var id=h.slice(4);inner=vEntity(id);route='#/entities'}
   else if(h==='#/entities')inner=vEntities();else if(h==='#/new')inner=vNew();else if(h==='#/net')inner=vNet();else if(h==='#/squads')inner=vSquads();else if(h==='#/dev')inner=vDev();else if(h==='#/market')inner=vMarket();else if(h==='#/about')inner=vAbout();else if(h==='#/relations')inner=vRelations();else if(h==='#/messages')inner=vMessages();else if(h==='#/governance')inner=vGovernance();else if(h==='#/federation')inner=vFederation();else{inner=vHome();route='#/'}
-  var sc=window.scrollY;app.innerHTML=shell(inner,route);a11yFix(app);
+  var sc=window.scrollY;takeAccount();app.innerHTML=shell(inner,route);a11yFix(app);mountAccount();
   $('#bT').onclick=function(){var c=localStorage.getItem(TK)||'system';localStorage.setItem(TK,theme()==='light'?'dark':'light');render()};
   $('#bL').onclick=openLangs;
   if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.','تم تسجيل الخروج.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
@@ -927,30 +980,24 @@ function kbTrack(){
 }
 load();kbTrack();window.addEventListener('hashchange',function(){window.scrollTo(0,0);render()});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',render);
+function d_has(d){return !!(d&&d.email)}
+window.addEventListener('datum-auth',function(e){try{var d=e&&e.detail;if(d&&!d.email){relState.loaded=false;msgState.items=[];fedState.profiles=[]}}catch(x){};if(d_has(d)){try{sync(true)}catch(x){}};render()});
 window.addEventListener('aethon-auth',function(){sync(true);if(location.hash==='#/relations'){relState.loaded=false;relLoad().then(render)}else if(location.hash==='#/messages'){msgState.items=[];msgLoad().then(render)}else if(location.hash==='#/federation'){fedState.profiles=[];fedLoad().then(render)}else render()});setTimeout(function(){if(tok())sync(true)},1200);
 
 /* translate the shared sign-in popup text (its own file only knows EN/AR) */
 (function(){var busy=0;function fix(){if(busy||lang==='en')return;busy=1;try{document.querySelectorAll('[class*="aeth"]').forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){var v=n.textContent,k=v.trim();if(k){var t=T(k);if(t!==k)n.textContent=v.replace(k,t)}}r.querySelectorAll('[aria-label],[title]').forEach(function(e){['aria-label','title'].forEach(function(a){var v=e.getAttribute(a);if(v&&T(v)!==v)e.setAttribute(a,T(v))})})})}catch(e){}busy=0}
 new MutationObserver(function(){fix()}).observe(document.documentElement,{childList:true,subtree:true,characterData:false});window.addEventListener('eon-lang',fix);document.addEventListener('DOMContentLoaded',fix)})();
 loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
-/* the opening screen leaves when the app has actually painted, not on a timer: two frames after the
-   first render, so the person sees chrome rather than a dark window */
-/* The app's own report that it is up, on the page's navigation clock; the activity reads it out and
-   logs `appup nav=`, which is what the opening screen's ceiling is measured against. Two presented
-   frames after the first render is the fast path, but it cannot be the only one: requestAnimationFrame
-   is not serviced while the WebView hands over, and a long task starves it on a desktop too, while
-   timers keep running. Whichever arrives first sends the report once. Frames decide nothing. */
-try{
-  var upSent=false;
-  var sendUp=function(){
-    if(upSent)return;upSent=true;
-    try{window.__eonAppUp=Math.round(performance.now())}catch(e){}
-    try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
-    try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}
-  };
-  requestAnimationFrame(function(){requestAnimationFrame(sendUp)});
-  setTimeout(sendUp,700);
-}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+/* The opening screen leaves when the app reports it is up. The report must not depend on a frame: during the
+   Android launch hand-off the WebView stops producing frames while timers keep running, so a report that
+   waits for two painted frames can arrive never - the mark then sits until the 8 s backstop, which looks like
+   a hang. The frame callback still gives the accurate paint instant when frames do run; a timer is the floor,
+   and it only fires if the frame path did not get there first. */
+function eonAnnounceUp(){if(window.__eonAppUpAt)return;try{window.__eonAppUpAt=Math.round(performance.now())}catch(e){}
+try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
+try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}}
+try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{eonAnnounceUp()}catch(e){}})})}catch(e){}
+setTimeout(function(){try{eonAnnounceUp()}catch(e){}},600);setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
 window.__EON={DB:function(){return DB},create:createEntity,sign:sign,verify:verify};
 /* offline support: web only (the Android and desktop apps already ship their files) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!window.eonAndroid&&!isDesk()){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
