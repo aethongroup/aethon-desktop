@@ -58,13 +58,13 @@ jobs:
             # A launch issued straight after an install can be dropped, and a shot taken while the
             # app is not in front measures the home screen instead of the app. Wait for the app to be
             # resumed. One command per line: the emulator runner executes this script line by line.
-            for i in 1 2 3 4 5 6; do adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix' && break; echo "launch attempt $i: the app is not resumed yet"; adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 5; done
-            adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
-            adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix' || { echo 'FAIL: the app never came to the foreground after the install, so nothing after this point would be measuring the app'; exit 1; }
+            for i in 1 2 3 4 5 6; do adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' && break; echo "launch attempt $i: the app is not resumed yet"; adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null; sleep 5; done
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | head -3 || true
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' || { echo 'FAIL: the app never came to the foreground after the install, so nothing after this point would be measuring the app'; exit 1; }
             sleep 16
             python3 tools/release/android_tap.py 'Got it' || true
             sleep 2
-            adb shell dumpsys activity activities | grep -q 'mResumedActivity.*app.sentrix' || { echo 'FAIL: the app left the foreground before the portrait shot, so the shot would be of something else'; exit 1; }
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | grep -q 'app\.sentrix' || { echo 'FAIL: the app left the foreground before the portrait shot, so the shot would be of something else'; exit 1; }
             adb exec-out screencap -p > ev/after-portrait.png
             python3 tools/release/android_cdp.py "JSON.stringify({inner:innerHeight,screenH:screen.height,dpr:devicePixelRatio,bodyPadTop:getComputedStyle(document.body).paddingTop,bodyPadBottom:getComputedStyle(document.body).paddingBottom})" | tee ev/after-metrics.txt || true
             adb shell uiautomator dump /sdcard/a.xml >/dev/null 2>&1; adb pull /sdcard/a.xml ev/after-portrait.xml >/dev/null 2>&1 || true
@@ -72,7 +72,7 @@ jobs:
             cp ev/ime.txt ev/keyboard.txt
             adb shell input keyevent 4 || true
             sleep 3
-            adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
+            adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity' | head -3 || true
             adb shell dumpsys activity activities | grep -q 'app.sentrix' || { echo 'FAIL: the app left the foreground when the keyboard was dismissed'; exit 1; }
             echo '--- landscape'
             adb shell settings put system accelerometer_rotation 0
