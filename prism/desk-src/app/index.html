@@ -6107,23 +6107,32 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 
 <script>
 /* The legal footer's node is filled by the shared account script from datumhq, which a packaged app with
-   no network never reaches - so the installed app shipped with an empty footer. The words are already in
-   this app's own dictionary, so fill them here when the host has not done so shortly after load. The host
-   always wins: this only ever runs on a node that is still empty. */
+   no network never reaches, so the installed app shipped with an empty footer. The words are already in
+   this app's own dictionary, so fill the node from the bundle when the host has not filled it shortly
+   after load. The host wins: once it has written its own words, nothing here touches the node again.
+
+   No guard around T(). The first version of this called a lowercase t() inside a typeof check, so it took
+   the empty branch and left the footer empty in exactly the state the fallback exists for, and the probe
+   could not tell that apart from the host being slow. T() is a top-level binding in an earlier script on
+   this page; if it ever stops being one this throws, the footer stays empty and the probe fails the ship.
+
+   Registered as a language-change surface too, because a footer painted once in the old language is the
+   same fault at a smaller scale: repaintSurfaces() calls it after every language change, records a throw
+   in window.__I18NFAIL instead of swallowing it, and __I18NHOOKS() reports that it registered. */
 (function () {
+  var node = document.querySelector('[data-datum-legal]');
+  if (!node) return;
+  var wrote = '';
   function fill() {
-    try {
-      var n = document.querySelector('[data-datum-legal]');
-      if (!n || (n.textContent || '').trim()) return;
-      /* T() is the app's own translator: it takes the short identifier and returns the string for the
-         current language, falling back to English. Calling a lowercase t() here was my mistake and left
-         the node empty in exactly the state this fallback exists for. */
-      var s = '';
-      try { s = (typeof T === 'function') ? T('productOf') : ''; } catch (e) { s = ''; }
-      if (!s) s = 'A PRODUCT OF DATUM TECHNOLOGY GROUP';
-      if (s) n.textContent = s;
-    } catch (e) {}
+    var cur = (node.textContent || '').trim();
+    if (cur && cur !== wrote) return;
+    var s = T('productOf');
+    if (!s || s === 'productOf') return;
+    if (s.trim() !== cur) { node.textContent = s; wrote = s.trim(); }
   }
+  window.__PLEGAL = fill;
+  I18N_SURFACES.legal = '__PLEGAL';
+  fill();
   setTimeout(fill, 1800);
   setTimeout(fill, 4500);
 })();
