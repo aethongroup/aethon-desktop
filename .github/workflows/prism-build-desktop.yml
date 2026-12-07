@@ -249,6 +249,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # Each platform job writes its own SHA256SUMS.txt over its own output, and merging the
+          # artifacts merges those files into one, so the copy that shipped listed only the platform
+          # whose file won the merge: 1.0.62 went out with two lines for six assets, and the readback
+          # below checked two files and called the release verified. The list is rebuilt here, once,
+          # over everything that is about to be attached.
+          rm -f out/SHA256SUMS.txt
+          ( cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          test "$(wc -l < out/SHA256SUMS.txt | tr -d ' ')" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
+            echo "FAIL: SHA256SUMS.txt does not cover every asset"; exit 1; }
           ls -l out
           gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} \
@@ -258,4 +267,5 @@ jobs:
           rm -rf /tmp/back && mkdir -p /tmp/back
           gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --dir /tmp/back --clobber
           cd /tmp/back && sha256sum -c SHA256SUMS.txt
+          echo "verified $(wc -l < /tmp/back/SHA256SUMS.txt) of $(ls /tmp/back | wc -l) downloaded files"
           echo "published and read back: $(ls /tmp/back | tr '\n' ' ')"
