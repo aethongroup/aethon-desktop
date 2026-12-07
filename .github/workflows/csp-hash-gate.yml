@@ -1,0 +1,35 @@
+name: CSP hash gate - every page's inline scripts must match its own policy
+# A page that lists 'sha256-...' for its inline scripts only runs a script while its text still
+# hashes to that value. Edit one word and the browser refuses the whole block, silently: the page
+# paints and nothing on it works. This gate fails loudly instead, on every page in the repo.
+on:
+  push:
+    paths:
+      - '**/*.html'
+      - 'tools/release/csp-hashes.mjs'
+      - '.github/workflows/csp-hash-gate.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Every page with a hashed policy must match that policy
+        run: |
+          set -e
+          n=0
+          for f in $(git ls-files '*.html'); do
+            if grep -q 'Content-Security-Policy' "$f" && grep -q "sha256-" "$f"; then
+              n=$((n+1))
+              node tools/release/csp-hashes.mjs --check "$f"
+            fi
+          done
+          echo "checked $n page(s) that carry a hashed policy"
+          test "$n" -gt 0 || { echo 'NOT MEASURED: no page with a hashed policy was found, so nothing was checked'; exit 1; }
