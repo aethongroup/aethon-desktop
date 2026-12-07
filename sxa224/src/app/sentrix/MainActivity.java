@@ -47,18 +47,18 @@ public class MainActivity extends Activity {
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 
 /** The window Android draws before onCreate is fixed dp; this makes our own window exact for the
- *  screen we are actually on: the mark at 0.285 x 0.197 of the short side, centred, on #0b0d1a. */
+ *  screen we are actually on: the mark at a 0.296 box of the short side, mark contained, on #06070d. */
 private void applyLaunchMark(){
  try{
   android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
   int shortSide=Math.min(dm.widthPixels,dm.heightPixels);
-  int w=Math.round(shortSide*0.285f), h=Math.round(shortSide*0.197f);
+  int w=Math.round(shortSide*0.296f), h=Math.round(w*309f/447f);
   int id=getResources().getIdentifier("splash_mark","drawable",getPackageName());
   if(id==0) return;
   android.graphics.drawable.Drawable d=getResources().getDrawable(id,getTheme());
   android.graphics.Bitmap bm=((android.graphics.drawable.BitmapDrawable)d).getBitmap();
   android.graphics.drawable.BitmapDrawable mark=new android.graphics.drawable.BitmapDrawable(getResources(),android.graphics.Bitmap.createScaledBitmap(bm,w,h,true));
-  android.graphics.drawable.LayerDrawable bg=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#0b0d1a")),mark});
+  android.graphics.drawable.LayerDrawable bg=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#06070d")),mark});
   bg.setLayerGravity(1,android.view.Gravity.CENTER);
   getWindow().setBackgroundDrawable(bg);
  }catch(Throwable t){}
