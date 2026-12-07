@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The one screen before the app: Sentrix's own dark, with the mark at 29.6% of a 360dp-wide
+     phone (107dp), centred. The web opening screen paints the same mark at 29.6% of the real
+     short side, so the handover has nothing to see. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item><color android:color="#FF06070D"/></item>
-  <item android:gravity="center"><bitmap android:src="@drawable/splash_icon" android:gravity="center"/></item>
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="#06070d"/>
+    </shape>
+  </item>
+  <item android:gravity="center">
+    <bitmap android:src="@drawable/splash_mark" android:gravity="center"/>
+  </item>
 </layer-list>
