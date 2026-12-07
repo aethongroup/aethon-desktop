@@ -16,6 +16,12 @@ html{background:#07040a}
   #topbar{gap:5px}
   #topbar #btnExport{padding-inline:9px}
 }
+/* Below 430 the projects button is the one that still costs more than the row has: it is the widest label and
+   the least used on a phone. It moves into the same menu rather than being squeezed. */
+@media (max-width:430px){
+  #btnProjects{display:none}
+  #topbar{gap:4px}
+}
 </style>
 <script>(function(){try{var t=null;try{t=localStorage.getItem("prism-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";var r=document.documentElement;r.setAttribute("data-theme",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.content=t==="light"?"#f3f4fa":"#07040a"}catch(e){}})()</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -4835,7 +4841,7 @@ for(const id in lab){const b=$(id);if(!b)continue;b.dataset.i=lab[id];b.textCont
 pop.appendChild($("lsel"));document.body.appendChild(pop);
 /* Undo and redo leave the bar on a phone width; they stay one click away inside this menu, and the menu
    forwards the click so there is still a single implementation of each. */
-for(const id of ["btnUndo","btnRedo"]){const src=$(id);if(!src)continue;const fwd=document.createElement("button");
+for(const id of ["btnUndo","btnRedo","btnProjects"]){const src=$(id);if(!src)continue;const fwd=document.createElement("button");
   fwd.dataset.fwd=id;fwd.textContent=src.textContent+"  "+(src.title||"");fwd.title=src.title||"";
   fwd.addEventListener("click",()=>{set(false);src.click();});pop.appendChild(fwd);}
 const set=o=>{pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
