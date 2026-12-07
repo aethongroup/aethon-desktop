@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Four permissions were declared; two had no call site anywhere in the app and were removed: 
+         ACCESS_NETWORK_STATE (nothing asks the connectivity manager) and POST_NOTIFICATIONS (the app has no
+         NotificationManager, channel or builder at all). What is left is what the app does: load the page and
+         the account script, and hand a downloaded APK to the system installer for the in-app update. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
