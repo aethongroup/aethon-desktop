@@ -11,8 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Run id whose artifact holds the APK
-        required: true
+        description: Run id whose artifact holds the APK (empty when apk_path is set)
+        required: false
+        default: ''
+        type: string
+      apk_path:
+        description: APK already in this repository, e.g. gate-input/LUCID-1.9.22-release.apk
+        required: false
+        default: ''
         type: string
       artifact:
         description: Artifact name
@@ -57,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Take the built APK from that run
+        if: inputs.apk_path == ''
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.artifact }}
@@ -66,9 +73,13 @@ jobs:
       - name: Name it
         run: |
           set -e
-          ls -l apk
-          APK=$(find apk -name '*.apk' | head -1)
-          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          if [ -n "${{ inputs.apk_path }}" ]; then
+            cp "${{ inputs.apk_path }}" "$GITHUB_WORKSPACE/$(basename "${{ inputs.apk_path }}")"
+          else
+            ls -l apk
+            APK=$(find apk -name '*.apk' | head -1)
+            cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          fi
           ls -l "$GITHUB_WORKSPACE"/*.apk
           sha256sum "$GITHUB_WORKSPACE"/*.apk
       - name: Enable KVM
