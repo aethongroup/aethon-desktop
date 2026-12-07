@@ -105,7 +105,14 @@ jobs:
             case "$WANT_ACT" in */*) WANT_PKG=${WANT_ACT%%/*}; WANT_CLS=${WANT_ACT#*/};;
               *) WANT_PKG=""; WANT_CLS="$WANT_ACT";; esac
             [ -z "$WANT_PKG" ] || [ "$WANT_PKG" = "$BADGE_PKG" ] || { echo "FAIL: activity package $WANT_PKG is not the APK's $BADGE_PKG"; exit 1; }
-            [ "${WANT_CLS#.}" = "${BADGE_ACT#.}" ] || [ "$WANT_CLS" = "$BADGE_ACT" ] || { echo "FAIL: the APK's launch activity is $BADGE_ACT, not ${{ inputs.activity }}"; exit 1; }
+            # `com.aethon.stash/.MainActivity` and `com.aethon.stash.MainActivity` are the same
+            # activity written two ways. Compare fully-qualified names, or a correct APK fails on
+            # spelling: run 47867728099 stopped here on an APK whose identity was right.
+            WANT_FQ="$WANT_CLS"
+            case "$WANT_FQ" in .*) WANT_FQ="${WANT_PKG:-$BADGE_PKG}${WANT_FQ}";; esac
+            BADGE_FQ="$BADGE_ACT"
+            case "$BADGE_FQ" in .*) BADGE_FQ="$BADGE_PKG${BADGE_FQ}";; esac
+            [ "$WANT_FQ" = "$BADGE_FQ" ] || { echo "FAIL: the APK's launch activity is $BADGE_FQ, not $WANT_FQ"; exit 1; }
           fi
           PKG="${{ inputs.pkg }}"
           [ -n "$PKG" ] || PKG="$BADGE_PKG"
