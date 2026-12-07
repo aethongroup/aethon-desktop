@@ -43,6 +43,16 @@ on:
         required: false
         default: '0'
         type: string
+      page_md5:
+        description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
+        required: true
+        default: ''
+        type: string
+      mark_md5:
+        description: "md5 of the store's icon-512.png the launcher icon and the opening mark are built from"
+        required: true
+        default: ''
+        type: string
 
 jobs:
   android:
@@ -61,30 +71,56 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check the launcher icon is the old app's own artwork
+      - name: Install ImageMagick for the mark and the icon
         shell: bash
         run: |
           set -e
-          RES=almahdy-android-src/app/src/main/res
-          # The icon is the one com.almahdy.yard shipped, committed as-is.
-          # Nothing is redrawn, recoloured or upscaled: xxxhdpi is the old
-          # APK's 192px file byte for byte, the rest are downscales of it.
-          want=0da441317204d718e8fb5b13037c0152
-          got=$(md5sum "$RES/mipmap-xxxhdpi/ic_launcher.png" | cut -d' ' -f1)
-          test "$got" = "$want" || { echo "FAIL: xxxhdpi icon $got is not the old app's artwork $want"; exit 1; }
-          test ! -d "$RES/mipmap-anydpi-v26" || { echo "FAIL: an adaptive icon is present; the old app had none"; exit 1; }
-          python3 - <<'PY'
-          import struct, glob, os
-          want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
-          for d,px in want.items():
-              f = f'almahdy-android-src/app/src/main/res/mipmap-{d}/ic_launcher.png'
-              h = open(f,'rb').read(33)
-              w,ht = struct.unpack('>II', h[16:24])
-              assert (w,ht) == (px,px), f'FAIL: {d} icon is {w}x{ht}, expected {px}x{px}'
-              assert h.startswith(b'\x89PNG'), f'FAIL: {d} icon is not a PNG'
-              print(f'{d}: {w}x{ht} {os.path.getsize(f)} bytes')
-          print('launcher icon: old artwork at every density, no adaptive layer')
-          PY
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          fi
+          (command -v magick || command -v convert) >/dev/null
+
+      - name: Take the store's mark and the page the app opens
+        shell: bash
+        env:
+          PAGE_MD5: ${{ inputs.page_md5 }}
+          MARK_MD5: ${{ inputs.mark_md5 }}
+        run: |
+          set -e
+          # Two things come from the store, and both are checked against the
+          # digest the build was ordered with, not against the URL that served
+          # them: the edge served the previous page for about twenty seconds
+          # after the last deploy.
+          test -n "$PAGE_MD5" || { echo "FAIL: no page digest was given, so there is nothing to check the page against"; exit 1; }
+          test -n "$MARK_MD5" || { echo "FAIL: no mark digest was given, so there is nothing to check the mark against"; exit 1; }
+
+          curl -fsS -o /tmp/page.html "$SITE/"
+          GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
+          echo "page: $(stat -c%s /tmp/page.html) bytes md5 $GOT"
+          test "$GOT" = "$PAGE_MD5" || { echo "FAIL: the store served page $GOT, not the $PAGE_MD5 this build was ordered with"; exit 1; }
+
+          # The app opens this page live; it is not packaged into the APK. What
+          # is checked here is that the page the app will open is the fixed one:
+          # no hardcoded gradient plate behind the opening mark, and every blue
+          # that is left accounted for, printed, so a plate cannot come back
+          # unnoticed.
+          PLATES=$(grep -o 'linear-gradient(135deg,#2f8bff,#0f3b8c)' /tmp/page.html | wc -l)
+          echo "hardcoded opening plate (linear-gradient(135deg,#2f8bff,#0f3b8c)): $PLATES"
+          test "$PLATES" -eq 0 || { echo "FAIL: the opening mark still has a hardcoded blue plate behind it"; exit 1; }
+          grep -q '#spl .sic{[^}]*background:none' /tmp/page.html \
+            || { echo "FAIL: the opening mark's container is not background:none"; exit 1; }
+          echo "remaining #2f8bff / #0f3b8c, each one printed with its line:"
+          grep -n -o '.\{0,60\}\(2f8bff\|0f3b8c\).\{0,30\}' /tmp/page.html || echo "  (none)"
+
+          curl -fsS -o /tmp/mark.png "$SITE/icon-512.png"
+          GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
+          echo "mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
+          test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served mark $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
+
+          # The launcher icon and the app's own opening screen are generated from
+          # that mark, every density, and each one is checked: the size, a
+          # transparent corner, and one solid tone with no second tone anywhere.
+          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
 
       - name: Check the opening screen is the package's own
         shell: bash
@@ -223,15 +259,6 @@ jobs:
           python3 almahdy-android-src/gate/restable.py "$APK" splash_mark splash_icon
           "$AAPT" dump resources "$APK" > /tmp/res.txt
           grep -q 'splash_bg' /tmp/res.txt || { echo "FAIL: no splash_bg colour in the APK"; exit 1; }
-
-      - name: Install ImageMagick for the icon pixel check
-        shell: bash
-        run: |
-          set -e
-          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          fi
-          (command -v magick || command -v convert) >/dev/null
 
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
