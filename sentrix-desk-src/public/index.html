@@ -154,6 +154,23 @@ const RX=[[/^(\d+) failed in 24h$/,'$1 فشل في 24 ساعة'],[/^\s*(\d+) (mi
 function T(s){if(LANG!=='ar'||typeof s!=='string'||!s)return s;if(AR[s]!==undefined)return AR[s];for(const[r,t]of RX){if(r.test(s))return s.replace(r,t)}for(const k in PRE){if(s.startsWith(k))return PRE[k]+s.slice(k.length)}return s}
 if(LANG==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';
  const _a=window.alert,_c=window.confirm,_p=window.prompt;window.alert=m=>_a(T(String(m)));window.confirm=m=>_c(T(String(m)));window.prompt=(m,d)=>_p(T(String(m)),d)}
+/* Text set after the page is built - a status line, a message, a button label written straight into the DOM -
+   is translated too. Without this, only text built through el() or passed to T() reads in Arabic, and every
+   message written into a node later stays English. Same skip rules as the language packs: no code, no mono,
+   nothing marked translate="no". */
+if(LANG==='ar'){
+ const SKIP2=/^(SCRIPT|STYLE|CODE|PRE|TEXTAREA|NOSCRIPT|SVG)$/;
+ const skip2=e=>{for(;e&&e!==document.documentElement;e=e.parentElement){if(SKIP2.test(e.tagName)||e.getAttribute('translate')==='no'||(e.classList&&e.classList.contains('mono')))return true}return false};
+ const pass2=root=>{
+  if(!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const t=n.nodeValue;if(!t||!t.trim()||skip2(n.parentElement))continue;const r=T(t);if(r!==t)n.nodeValue=r}
+  if(root.querySelectorAll)for(const e of root.querySelectorAll('[title],[placeholder]'))for(const a of ['title','placeholder']){const v=e.getAttribute(a);if(v){const r=T(v);if(r!==v)e.setAttribute(a,r)}}
+ };
+ let q2=0;const mo2=new MutationObserver(()=>{clearTimeout(q2);q2=setTimeout(()=>pass2(document.body),80)});
+ mo2.observe(document.body,{childList:true,subtree:true,characterData:true});
+ pass2(document.body);
+}
 function trStatic(root){if(LANG!=='ar')return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(n=>{const t=n.nodeValue.trim();if(t&&AR[t]!==undefined)n.nodeValue=n.nodeValue.replace(t,AR[t])});root.querySelectorAll('[placeholder]').forEach(e=>e.setAttribute('placeholder',T(e.getAttribute('placeholder'))))}
 const $=s=>document.querySelector(s);let KEY=(()=>{const m=location.hash.match(/sso=([^&]+)/);if(m){sessionStorage.setItem('sx-key',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname)}return sessionStorage.getItem('sx-key')||''})(),WS=localStorage.getItem('sx-ws')||'',cur=null;$('#key').value=KEY;
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x==='class')e.className=v;else if(['selected','checked','disabled','readonly','multiple'].includes(x)){if(v)e.setAttribute(x,'')}else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,(x==='placeholder'||x==='title')?T(v):v)}for(const c of k.flat())e.append(c&&c.nodeType?c:T(String(c??'')));return e};
