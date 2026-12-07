@@ -111,3 +111,15 @@ inside `buildXOpts` and takes the rest of the sheet with it - v173 shipped a she
 that way. Anything the sheet formats must format itself locally.
 
 v172 and v173 briefly carried the split section in the wrong builder; v175 is the single correct copy.
+
+## Reading a file out of an asar: a wrong offset gives a wrong hash, not an error
+Checking what an installer actually carries means reading `app.asar` directly. The asar layout is four
+uint32s, then the header JSON, then the file data. The data does not start at `16 + headerJsonLength`:
+it starts at `8 + headerPickleSize` (the uint32 at offset 4), which is 4 bytes further on than the naive
+read. Get that wrong and the slice still has the right length and still looks like HTML - it is simply
+shifted, so the sha256 is wrong and plausible. Nothing throws.
+
+v194's installers were first checked with the naive offset and produced a hash that matched nothing,
+which reads like "the build is wrong". The tell is the first byte: a shifted slice starts one byte into
+`<!DOCTYPE`, so it begins with `0x82` instead of `<`. Anchor on the sentinel (`<!DOCTYPE html>`) before
+trusting any hash from an asar, and prefer extracting with `@electron/asar` when it is available.
