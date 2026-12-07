@@ -1218,16 +1218,15 @@ function fillLangSelect() {
        pack existed, and picking French silently gave English. Two groups say which is which, and the
        option value is the code itself - mapping ar-EG to 'ar' here was how an Arabic choice lost its
        pack. */
-    const list = (window.LUCID_LANGS || [['en-US', 'English']]).map(l => {
-      const v = l[0] === 'en-US' ? 'en' : l[0];
-      const have = window.LUCID_HAVE || ['en'];
-      return { v, name: l[1], ok: have.indexOf(v) >= 0 };
-    });
-    const opt = (o) => `<option value="${o.v}">${o.name}${o.ok ? '' : ' — English'}</option>`;
-    sl.innerHTML =
-      '<optgroup label="' + trText(isAr() ? 'مترجمة' : 'Translated') + '">' + list.filter(o => o.ok).map(opt).join('') + '</optgroup>' +
-      '<optgroup label="' + trText(isAr() ? 'لم تُترجم بعد — الواجهة تبقى إنجليزية' : 'Not translated yet — interface stays English') + '">' +
-        list.filter(o => !o.ok).map(opt).join('') + '</optgroup>';
+    /* Only languages that have a pack. A selectable option that does nothing is worse than an
+       option that is not there: it promises a translation and delivers English. The list grows on
+       its own as packs land, because it is built from the declaration, not from the language table. */
+    const have = window.LUCID_HAVE || ['en'];
+    const list = (window.LUCID_LANGS || [['en-US', 'English']])
+      .map(l => ({ v: l[0] === 'en-US' ? 'en' : l[0], name: l[1] }))
+      .filter(o => have.indexOf(o.v) >= 0);
+    if (have.indexOf('ar') >= 0 && !list.some(o => o.v === 'ar')) list.splice(1, 0, { v: 'ar', name: 'العربية' });
+    sl.innerHTML = list.map(o => `<option value="${o.v}">${o.name}</option>`).join('');
   }
   sl.value = S.lang;
 }
@@ -1576,6 +1575,12 @@ function wire() {
 
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
+    /* The switch path re-renders only what renderAll() rebuilds; static markup keeps the previous
+       language until a reload (measured: 17 Latin words left after switching to Arabic, 8 after a
+       reload). Persist the choice and let the boot path, which is the one proven to render fully,
+       draw it. applyLang() stays for callers that already hold the pack. */
+    const inMemory = !!(window.LUCIDTR && window.LUCIDTR[code]);
+    if (code !== 'en' && !inMemory) { S.lang = code; try { saveNow(); } catch (err) {} location.reload(); return; }
     applyLang(code);
     /* hasPack() answers "is the pack in memory", and applyLang() fetches it asynchronously, so asking
        it here said "not translated" for Arabic on the very pick that was loading Arabic. The
