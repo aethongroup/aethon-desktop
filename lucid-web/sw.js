@@ -1,4 +1,4 @@
-const C = "v73zr";
+const C = "v73zs";
 const FILES = ["./",
   "index.html",
   "viewer.html",
@@ -149,8 +149,12 @@ self.addEventListener("fetch", e => {
      Images, fonts and media keep the old cache-first path: a stale byte there is harmless and
      the speed is the point. Everything else matches with its search string intact. */
   const CODE = /(?:^|\/)(?:app|i18n|looks|lucid-[a-z]+|aethon-[a-z]+)\.js$|^\/l\/[a-z]{2,3}(?:-[A-Z]{2})?\.js$/i;
+  /* cache: 'no-store' on every fetch that exists to check for newer bytes. A plain fetch() inside a
+     service worker can be answered from the HTTP cache, so the request that is meant to replace an
+     entry fetches the very bytes it is replacing: it looks like a working revalidation in every test
+     and does nothing. Cold fetches behind a cache miss keep the default. */
   if (CODE.test(u.pathname)) {
-    e.respondWith(fetch(req).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); } return r; })
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); } return r; })
       .catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }
@@ -158,7 +162,7 @@ self.addEventListener("fetch", e => {
   if (IMMUTABLE.test(u.pathname)) {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => {
       if (hit) {
-        fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
+        fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
         return hit;
       }
       return fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); return r; });
@@ -167,7 +171,7 @@ self.addEventListener("fetch", e => {
   }
   e.respondWith(caches.match(req).then(hit => {
     if (hit) {
-      fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
+      fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); }).catch(() => {});
       return hit;
     }
     return fetch(req).then(r => { if (r && r.ok) caches.open(C).then(c => c.put(req, r.clone())); return r; });
