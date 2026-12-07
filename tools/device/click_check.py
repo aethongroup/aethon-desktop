@@ -31,10 +31,13 @@ PORT = 9223
 TAP_AT_MS = 450
 LIMIT_MS = 1000
 
-TABS_JS = ("JSON.stringify(Array.from(document.querySelectorAll('#tabs button')).map(function(b){"
+# The rects are CSS pixels; `adb shell input tap` takes DEVICE pixels. On the pixel_6 profile the ratio is
+# about 2.6, so a tap at the CSS coordinate lands somewhere else entirely - which is what the first run of
+# this check did: it reported the tab at 309,531, tapped there, and nothing moved.
+TABS_JS = ("JSON.stringify({dpr:window.devicePixelRatio||1,tabs:Array.from(document.querySelectorAll('#tabs button')).map(function(b){"
            "var r=b.getBoundingClientRect();"
            "return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),on:b.classList.contains('on'),"
-           "sel:b.getAttribute('aria-selected'),label:(b.textContent||'').trim()};}))")
+           "sel:b.getAttribute('aria-selected'),label:(b.textContent||'').trim()};})})")
 
 
 def sh(cmd):
@@ -82,13 +85,31 @@ def tabs_now(ws, tries=40):
     for _ in range(tries):
         v = ev(ws, TABS_JS)
         try:
-            tabs = json.loads(v) if v else []
+            got = json.loads(v) if v else {}
         except Exception:
-            tabs = []
-        if tabs:
-            return tabs
+            got = {}
+        if got.get('tabs'):
+            return got
         time.sleep(0.25)
-    return []
+    return {}
+
+
+def dev_ms():
+    """The device's own clock, so the adb round trip does not count as launch time."""
+    out = sh('adb shell date +%s%3N').strip().splitlines()
+    try:
+        return int(out[-1].strip())
+    except Exception:
+        return int(time.time() * 1000)
+
+
+def displayed_epoch_ms():
+    """Android's own 'Displayed <pkg>/<activity>' line, read with -v epoch so it carries the instant."""
+    out = sh("adb logcat -d -v epoch | grep -F 'Displayed " + PKG + "/' | tail -1").strip()
+    try:
+        return int(float(out.split()[0]) * 1000)
+    except Exception:
+        return 0
 
 
 def main():
@@ -104,15 +125,18 @@ def main():
     if ws is None:
         print('VERDICT NOT MEASURED [click]: no CDP socket, so the app state cannot be read')
         return 1
-    warm = tabs_now(ws)
+    got = tabs_now(ws)
+    warm = got.get('tabs') or []
+    dpr = float(got.get('dpr') or 1)
     if not warm:
         print('VERDICT NOT MEASURED [click]: no mode tabs in the page')
         return 1
     before = [i for i, t in enumerate(warm) if t['on']]
     before = before[0] if before else 0
     target = warm[(before + 1) % len(warm)]
-    print('warm-up: %d tabs, selected index %d, target "%s" at %d,%d'
-          % (len(warm), before, target['label'], target['x'], target['y']))
+    tx, ty = int(target['x'] * dpr), int(target['y'] * dpr)
+    print('warm-up: %d tabs, dpr %.2f, selected index %d, target "%s" at %d,%d (device px %d,%d)'
+          % (len(warm), dpr, before, target['label'], target['x'], target['y'], tx, ty))
     try:
         ws.close()
     except Exception:
@@ -121,19 +145,23 @@ def main():
     # The launch that is actually measured.
     sh('adb shell am force-stop ' + PKG)
     time.sleep(1.5)
-    t0 = time.time()
     sh('adb shell am start -n ' + ACT)
     time.sleep(TAP_AT_MS / 1000.0)
-    sh('adb shell input tap %d %d' % (target['x'], target['y']))
-    tap_ms = int((time.time() - t0) * 1000)
-    print('tapped "%s" at %d ms after launch' % (target['label'], tap_ms))
+    t_tap = dev_ms()
+    sh('adb shell input tap %d %d' % (tx, ty))
+    shown = displayed_epoch_ms()
+    # Measured against the platform's own first-frame instant, not against when adb returned: the round
+    # trip is about 700 ms on this runner and the first version counted it as launch time (1209 ms for a
+    # tap that was issued well inside the second).
+    tap_ms = (t_tap - shown) if shown else -1
+    print('tapped "%s" at %s ms after the activity was displayed' % (target['label'], tap_ms if tap_ms >= 0 else 'unknown'))
 
     p2 = pid_of()
     ws2 = connect(p2) if p2 else None
     if ws2 is None:
         print('VERDICT NOT MEASURED [click]: the app state could not be read after the tap')
         return 1
-    after = tabs_now(ws2)
+    after = (tabs_now(ws2).get('tabs') or [])
     if not after:
         print('VERDICT NOT MEASURED [click]: no mode tabs after the tap')
         return 1
@@ -142,8 +170,11 @@ def main():
     print('after the tap: selected index %d' % now)
 
     ok = True
-    if tap_ms >= LIMIT_MS:
-        print('FAIL [click]: the tap landed at %d ms, which is not inside the first second' % tap_ms)
+    if tap_ms < 0:
+        print('FAIL [click]: the platform never said when the activity was displayed, so the tap cannot be timed')
+        ok = False
+    elif tap_ms >= LIMIT_MS:
+        print('FAIL [click]: the tap landed at %d ms after the app was displayed, not inside the first second' % tap_ms)
         ok = False
     if now == before:
         print('FAIL [click]: the selection did not move - the tap was eaten (overlay, or a dead first frame)')
