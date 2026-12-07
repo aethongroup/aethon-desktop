@@ -233,15 +233,24 @@ jobs:
           # 1.11.1, and the check compared against a package.json that agreed with
           # the wrong one.
           mkdir -p /tmp/released && cd /tmp/released
-          gh release download eon-android-v$VERSION --repo ${{ github.repository }} -p '*.apk'
+          # The exact asset, and a failure if it is not there. A glob over *.apk
+          # compared the sha256 of whatever happened to be in the directory and
+          # reported the released APK as the wrong bytes when it was the right
+          # ones (run 47740664088): the check has to name the file it is checking.
+          gh release download eon-android-v$VERSION --repo ${{ github.repository }} \
+            -p "EON-Android-$VERSION.apk" --clobber
+          test -s "./EON-Android-$VERSION.apk" \
+            || { echo "FAIL: the release download produced no APK"; exit 1; }
+          ls -l "./EON-Android-$VERSION.apk"
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | head -1)
-          "$AAPT" dump badging ./*.apk > /tmp/released.txt || true
+          "$AAPT" dump badging "./EON-Android-$VERSION.apk" > /tmp/released.txt || true
           head -1 /tmp/released.txt
           grep -q "versionName='$VERSION'" /tmp/released.txt \
             || { echo "FAIL: the released APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/released.txt \
             || { echo "FAIL: the released APK does not carry versionCode $VCODE"; exit 1; }
-          test "$(sha256sum ./*.apk | cut -d' ' -f1)" = "$(cut -d' ' -f1 EON-Android-$VERSION.sha256)" \
+          test "$(sha256sum "./EON-Android-$VERSION.apk" | cut -d' ' -f1)" \
+             = "$(cut -d' ' -f1 EON-Android-$VERSION.sha256)" \
             || { echo "FAIL: the released APK's sha256 is not the one the build recorded"; exit 1; }
           echo "PASS: the release carries versionName $VERSION, versionCode $VCODE, and the recorded sha256"
           # The floor rises with the release, not with intent. A floor written
