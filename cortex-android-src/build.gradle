@@ -1,0 +1,7 @@
+// CORTEX's Android wrapper. Its own project: no Capacitor, no plugins, no
+// androidx - the three classes are the app, and everything they use is in the
+// framework. The web layer is not in this tree: it is pulled from the live site
+// at build time, so the APK can never carry a stale copy.
+plugins {
+    id 'com.android.application' version '8.2.1' apply false
+}

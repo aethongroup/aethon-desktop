@@ -1,0 +1,5 @@
+The web layer is not in this tree on purpose: the build pulls it from
+https://omniverse-6av.pages.dev with tools/pull-live-web.sh and
+tools/live-web/cortex.list before compiling, so the APK can never carry a stale
+copy of the site. An assets directory with only this file in it is a build that
+did not run that step.

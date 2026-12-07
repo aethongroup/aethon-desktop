@@ -1,0 +1,6 @@
+<resources>
+    <!-- CORTEX's own fill: its manifest background_color and theme-color, read
+         from the live page. The opening screen and the window behind it are
+         this colour, not a made-up one. -->
+    <color name="splash_bg">#04100b</color>
+</resources>

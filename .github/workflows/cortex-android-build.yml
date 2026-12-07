@@ -1,0 +1,178 @@
+name: CORTEX Android build (rebuild over the installed app)
+# CORTEX's wrapper rebuilt from the three real classes, signed with the key the
+# APK on the phone already carries, at a versionCode above the one it carries.
+# Same package id and same key is what makes this an update rather than a second
+# icon; versionCode 51 over the installed 50 is what makes Android take it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: versionName the APK must carry
+        required: true
+        default: '5.16.3'
+        type: string
+      version_code:
+        description: versionCode the APK must carry (above the installed 50)
+        required: true
+        default: '51'
+        type: string
+      site:
+        description: URL of the live site to package
+        required: true
+        default: 'https://omniverse-6av.pages.dev'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      VCODE: ${{ inputs.version_code }}
+      SITE: ${{ inputs.site }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: The web layer in this APK is today's live site
+        run: |
+          set -e
+          bash tools/live-web-guard.sh cortex 577
+          rm -rf /tmp/live-cortex
+          bash tools/pull-live-web.sh "$SITE" /tmp/live-cortex tools/live-web/cortex.list --strict
+          rm -rf cortex-android-src/app/src/main/assets
+          mkdir -p cortex-android-src/app/src/main/assets
+          cp -r /tmp/live-cortex/. cortex-android-src/app/src/main/assets/
+          ls cortex-android-src/app/src/main/assets | head -20
+          test -s cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: no index.html in assets"; exit 1; }
+          echo "assets: $(find cortex-android-src/app/src/main/assets -type f | wc -l) files, $(du -sh cortex-android-src/app/src/main/assets | cut -f1)"
+
+      - name: The opening screen is in the tree
+        run: |
+          set -e
+          RES=cortex-android-src/app/src/main/res
+          SRC=cortex-android-src/app/src/main/java/com/aethon/omniverse
+          grep -q 'class="com.aethon.omniverse.SplashMarkDrawable"' "$RES/drawable/launch_background.xml" \
+            || { echo "FAIL: the launch drawable is not the mark drawable"; exit 1; }
+          grep -q '@color/splash_bg' "$RES/drawable/launch_background.xml" || { echo "FAIL: no fill"; exit 1; }
+          grep -q '@drawable/splash_mark' "$RES/drawable/launch_background.xml" || { echo "FAIL: no mark"; exit 1; }
+          grep -q 'fraction="0.296"' "$RES/drawable/launch_background.xml" || { echo "FAIL: wrong box"; exit 1; }
+          grep -q 'name="splash_bg">#04100b<' "$RES/values/colors.xml" || { echo "FAIL: the fill is not #04100b"; exit 1; }
+          grep -q '@drawable/launch_background' "$RES/values/styles.xml" || { echo "FAIL: AppTheme does not use the mark drawable"; exit 1; }
+          grep -q 'windowSplashScreenAnimatedIcon' "$RES/values-v31/styles.xml" || { echo "FAIL: no 12+ splash icon"; exit 1; }
+          grep -q '<style name="AppTheme"' "$RES/values-v31/styles.xml" || { echo "FAIL: the 12+ items are not under AppTheme"; exit 1; }
+          grep -q 'public SplashMarkDrawable()' "$SRC/SplashMarkDrawable.java" || { echo "FAIL: no no-argument constructor"; exit 1; }
+          python3 - <<'PY'
+          import struct
+          want_mark = {'mdpi':109,'hdpi':164,'xhdpi':217,'xxhdpi':324,'xxxhdpi':430}
+          want_icon = {'mdpi':288,'hdpi':432,'xhdpi':576,'xxhdpi':864,'xxxhdpi':1152}
+          res='cortex-android-src/app/src/main/res'
+          for d,px in want_mark.items():
+              h=open(f'{res}/drawable-{d}/splash_mark.png','rb').read(33)
+              assert h.startswith(b'\x89PNG'), f'FAIL: {d} mark is not a PNG'
+              w,ht=struct.unpack('>II',h[16:24])
+              assert (w,ht)==(px,px), f'FAIL: {d} mark is {w}x{ht}, expected {px}x{px}'
+              print(f'splash_mark {d}: {w}x{ht}')
+          for d,px in want_icon.items():
+              h=open(f'{res}/drawable-{d}/splash_icon.png','rb').read(33)
+              w,ht=struct.unpack('>II',h[16:24])
+              assert (w,ht)==(px,px), f'FAIL: {d} splash_icon is {w}x{ht}, expected {px}x{px}'
+              print(f'splash_icon {d}: {w}x{ht}')
+          print('opening screen: five densities of each, the package\'s own sizes')
+          PY
+
+      - name: Stamp the version
+        run: |
+          set -e
+          G=cortex-android-src/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" "$G"
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
+          grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
+
+      - name: Build and sign
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LUCID_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -n "$KEYSTORE_B64" || { echo "FAIL: no signing key in this repository's secrets; CORTEX is never shipped unsigned"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > cortex-android-src/release.jks
+          export KEYSTORE_FILE="$PWD/cortex-android-src/release.jks"
+          cd cortex-android-src
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/CORTEX-Android-$VERSION-release.apk"
+          ls -l "$GITHUB_WORKSPACE"/CORTEX-Android-*.apk
+          rm -f release.jks
+
+      - name: Read the APK back
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-Android-*.apk | head -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          head -3 /tmp/badging.txt
+          grep -q "package: name='com.aethon.omniverse'" /tmp/badging.txt || { echo "FAIL: wrong package id"; exit 1; }
+          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
+          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; exit 1; }
+          grep -q "application-label:'CORTEX'" /tmp/badging.txt || { echo "FAIL: the label is not CORTEX"; exit 1; }
+          "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
+          grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the key the installed CORTEX uses"; exit 1; }
+          # Every permission the old APK declares must still be here.
+          for p in INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO \
+                   MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE \
+                   REQUEST_DELETE_PACKAGES BIND_NOTIFICATION_LISTENER_SERVICE; do
+            grep -q "android.permission.$p" /tmp/badging.txt || { echo "FAIL: $p was dropped from the manifest"; exit 1; }
+          done
+          echo "11 permissions carried forward"
+          unzip -p "$APK" AndroidManifest.xml | strings -el | grep -q 'com.aethon.omniverse.OmniNotifications' \
+            || { echo "FAIL: the notification listener service is gone"; exit 1; }
+          unzip -l "$APK" | grep -q 'assets/index.html' || { echo "FAIL: the APK carries no web layer"; exit 1; }
+          if "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -qi debuggable; then echo "FAIL: debuggable"; exit 1; fi
+          "$AAPT" dump resources "$APK" > /tmp/res.txt
+          python3 - <<'PY'
+          import re, sys
+          want = {'splash_mark': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'],
+                  'splash_icon': ['mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi']}
+          blocks, cur = {}, None
+          for line in open('/tmp/res.txt', errors='replace'):
+              t = line.strip()
+              if t.startswith('resource '):
+                  cur = None
+                  for name in want:
+                      if 'drawable/' + name in t:
+                          cur = name; blocks.setdefault(name, []); print('found:', t); break
+                  continue
+              if cur:
+                  m = re.search(r'config\s*\(([^)]*)\)', t)
+                  if m: blocks[cur].append(m.group(1))
+          ok = True
+          for name, dens in want.items():
+              cfgs = blocks.get(name) or []
+              print(f'drawable/{name}: {len(cfgs)} configurations {cfgs}')
+              if not cfgs: print(f'FAIL: drawable/{name} is not in the APK'); ok = False; continue
+              for d in dens:
+                  if not any(d in c for c in cfgs): print(f'FAIL: drawable/{name} has no {d}'); ok = False
+          sys.exit(0 if ok else 1)
+          PY
+          sha256sum "$APK" | tee /tmp/apk.sha256
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cortex-android-${{ inputs.version }}-release
+          path: |
+            CORTEX-Android-*.apk
+          if-no-files-found: warn

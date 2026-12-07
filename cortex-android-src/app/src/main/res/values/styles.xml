@@ -1,0 +1,11 @@
+<resources>
+    <!-- The one style in the old APK was AppTheme, and the launch activity took
+         its theme from it. It stays AppTheme, and the opening screen is its
+         window background so the starting window - which the system builds
+         before any of the app's code runs - is the mark on the fill. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:colorBackground">@color/splash_bg</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
