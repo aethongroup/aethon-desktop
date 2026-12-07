@@ -231,6 +231,23 @@ if pages:
 else:
     print('NOTE: no frame caught page content; the strip ends before the page drew')
 
+# 4b. The frame after the mark must have the app on it. A strip can pass every
+# check above and still show a blank dark window where the mark was: LUCID
+# 1.9.24 API 34 (run 47738064883) had the mark at f03-f04, then f05-f08 as a
+# uniform #06060d with nothing on it at all, then the page at f09. "The mark is
+# gone" is not "the app is up" - that is the whole point of the second half.
+if marks:
+    last = marks[-1][0]
+    nxt = [r for r in rows if r[0] > last]
+    # "Blank" is not one colour class: LUCID's blank frames are the fill with the
+    # status and gesture bars left in them, so they classify as page with 174
+    # distinct colours while the real page has 14900. A frame with almost no
+    # colours in it is the window, not the app.
+    if nxt and (nxt[0][2] == 'fill' or nxt[0][3] < 500):
+        bad.append('FAIL: %s has almost nothing on it (%d colours) right after the mark: the mark '
+                   'is gone and the app is not up'
+                   % (os.path.basename(nxt[0][1]), nxt[0][3]))
+
 # 5. Both halves of the opening screen, from PRISM's chrome check: the mark
 # must be gone within 2.5 s, and what is left must be the app. A splash that
 # hides on time over a black window passes "gone by 1.15 s" and fails the
