@@ -32,15 +32,21 @@ for off in 800 1300 2000; do
   adb shell dumpsys SurfaceFlinger --latency-clear >/dev/null 2>&1 || true
   adb shell am force-stop "$pkg" || true
   sleep 2
+  adb logcat -c || true
   adb shell am start -n "$activity" >/dev/null
   sleep "$(awk "BEGIN{printf \"%.3f\", $off/1000}")"
   t_before=$(adb shell date +%s%3N | tr -d '\r')
   adb exec-out screencap -p > "ev/visual-$off.png"
   t_after=$(adb shell date +%s%3N | tr -d '\r')
-  adb shell dumpsys SurfaceFlinger --latency "$layer" | tr -d '\r' > "ev/latency-$off.txt" || true
-  first=$(awk 'NF==3 && $2!="0" {print $2; exit}' "ev/latency-$off.txt" 2>/dev/null || true)
-  echo "$off $t_before $t_after ${first:-none}" >> ev/visual-times.txt
-  echo "offset ${off}ms  capture window $t_before..$t_after  first presented ${first:-none}"
+  # The anchor: Android's own "Displayed <pkg>/<activity>: +NNNms" line, in epoch seconds because
+  # logcat is asked for -v epoch. That is the platform's own first-frame timestamp for this activity, in
+  # the same clock as `date +%s%3N`, so no layer picking and no clock conversion is needed. Two earlier
+  # attempts timed SurfaceFlinger layers that never present (the input sink, then an ActivityRecord) and
+  # both came back none; this cannot come back none on a launch that happened.
+  first=$(adb logcat -d -v epoch 2>/dev/null | grep -F "Displayed $pkg" | head -1 | awk '{print $1}' || true)
+  first_ms=$(awk -v f="${first:-}" 'BEGIN{ if (f=="") {print "none"} else {printf "%.0f", f*1000} }')
+  echo "$off $t_before $t_after $first_ms" >> ev/visual-times.txt
+  echo "offset ${off}ms  capture window $t_before..$t_after  first frame ${first_ms}"
 done
 
 python3 tools/device/mark_present.py ev/visual-times.txt ev

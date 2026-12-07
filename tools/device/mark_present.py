@@ -31,7 +31,8 @@ for off, tb, ta, first in rows:
     bright = sum(1 for v in px if v > 40)
     present = bright > 2000
     if first:
-        # the capture happened somewhere in [tb, ta]; the earliest it can be is the safe claim
+        # the capture happened somewhere in [tb, ta]; tb is the earliest it can be, which is the safe
+        # claim - the mark was certainly still on the screen no later than that offset
         at = tb - first
     else:
         at = -1
@@ -42,11 +43,11 @@ for off, tb, ta, first in rows:
         seen_after_deadline.append((off, at))
 
 if len(unanchored) == len(rows):
-    print('VERDICT FAIL [visual]: not measured - no presented-frame timestamp for the app layer, so the'
-          ' capture offsets cannot be anchored to the first painted frame')
+    print('VERDICT FAIL [visual]: not measured - no first-frame timestamp from the platform, so the'
+          ' capture offsets cannot be anchored')
     raise SystemExit(1)
 for off, present in unanchored:
-    print('NOTE visual: offset %d ms is unanchored (no presented timestamp); its pixels still count as'
+    print('NOTE visual: offset %d ms is unanchored (no first-frame timestamp); its pixels still count as'
           ' evidence of what was on the screen at roughly that moment' % off)
 if seen_after_deadline:
     print('VERDICT FAIL [visual]: the mark was still on screen after the 1.15 s deadline: %s'
