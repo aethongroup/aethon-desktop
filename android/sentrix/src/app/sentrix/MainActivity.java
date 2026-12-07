@@ -1,0 +1,106 @@
+package app.sentrix;
+import android.app.Activity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.os.Bundle;
+import android.webkit.*;
+import android.net.Uri;
+import android.content.Intent;
+import android.util.Log;
+import java.io.*;
+import java.net.*;
+import org.json.*;
+public class MainActivity extends Activity {
+ WebView web;
+ // The user rule (2026-12-07): nothing may be drawn under the phone status bar and nothing may be
+ // clipped by the navigation or gesture bar. The window itself fits the system bars (no immersive
+ // flags, no layout-in-fullscreen), and this listener pads the root by what the window still cannot
+ // give it: the display cutout at the top and the sides, and at the bottom the largest of the
+ // keyboard, the navigation bar and the system gesture area. The one log line below is the gate's
+ // evidence: it reports every input and the padding that came out of it, so a wrong number is
+ // visible instead of being inferred from a screenshot.
+ private boolean insetsLogged=false;
+ private void logInsets(WindowInsets insets){
+  if(insetsLogged||insets==null)return;
+  boolean status=false,nav=false;
+  int ime=0,navBottom=0,gesture=0,cutTop=0,cutL=0,cutR=0,padBottom=0;
+  try{
+   if(android.os.Build.VERSION.SDK_INT>=30){
+    status=insets.isVisible(WindowInsets.Type.statusBars());
+    nav=insets.isVisible(WindowInsets.Type.navigationBars());
+    ime=insets.getInsets(WindowInsets.Type.ime()).bottom;
+    navBottom=insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+    gesture=insets.getInsets(WindowInsets.Type.systemGestures()).bottom;
+    android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
+    cutTop=c.top;cutL=c.left;cutR=c.right;
+   }else{
+    status=insets.getSystemWindowInsetTop()>0;
+    nav=insets.getSystemWindowInsetBottom()>0;
+    ime=insets.getSystemWindowInsetBottom();
+    navBottom=insets.getSystemWindowInsetBottom();
+    android.view.DisplayCutout dc=insets.getDisplayCutout();
+    if(dc!=null){cutTop=dc.getSafeInsetTop();cutL=dc.getSafeInsetLeft();cutR=dc.getSafeInsetRight();}
+   }
+  }catch(Throwable t){}
+  padBottom=Math.max(ime,Math.max(navBottom,gesture));
+  insetsLogged=true;
+  Log.i("SentrixInsets","insets status="+status+" nav="+nav+" ime="+ime+" navBottom="+navBottom+" gesture="+gesture+" cutoutTop="+cutTop+" cutoutLeft="+cutL+" cutoutRight="+cutR+" padBottom="+padBottom);
+ }
+ private void fitSystemBars(){
+  try{
+   web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){
+    @Override public WindowInsets onApplyWindowInsets(View v,WindowInsets insets){
+     int cutTop=0,cutL=0,cutR=0,padBottom=0;
+     try{
+      if(android.os.Build.VERSION.SDK_INT>=30){
+       android.graphics.Insets c=insets.getInsets(WindowInsets.Type.displayCutout());
+       cutTop=c.top;cutL=c.left;cutR=c.right;
+       padBottom=Math.max(insets.getInsets(WindowInsets.Type.ime()).bottom,Math.max(insets.getInsets(WindowInsets.Type.navigationBars()).bottom,insets.getInsets(WindowInsets.Type.systemGestures()).bottom));
+      }else{
+       android.view.DisplayCutout dc=insets.getDisplayCutout();
+       if(dc!=null){cutTop=dc.getSafeInsetTop();cutL=dc.getSafeInsetLeft();cutR=dc.getSafeInsetRight();}
+       padBottom=insets.getSystemWindowInsetBottom();
+      }
+     }catch(Throwable t){}
+     v.setPadding(cutL,cutTop,cutR,padBottom);
+     logInsets(insets);
+     return insets;
+    }
+   });
+   web.setFitsSystemWindows(true);
+   // The listener is the normal path. This is the second one: some WebView builds never dispatch
+   // insets to a content view that already fits system windows, and then the app would pad nothing
+   // and log nothing, which is exactly the silent case the gate must not call a pass. If the window
+   // has root insets, log them; if it does not, log nothing and let the gate say NOT MEASURED.
+   web.postDelayed(new Runnable(){public void run(){try{web.requestApplyInsets();}catch(Throwable t){}try{logInsets(web.getRootWindowInsets());}catch(Throwable t){}}},1200);
+  }catch(Exception e){}
+ }
+ static final String HOME="https://appassets.androidplatform.net/index.html";
+ @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);setContentView(web);ownLaunchMark();WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
+ public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
+ public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
+ public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
+ });web.loadUrl(HOME);fitSystemBars();}
+ class Store {
+ @JavascriptInterface public synchronized String load(){try{File f=new File(getFilesDir(),"sentrix-local.json");byte[] b=new byte[(int)f.length()];try(FileInputStream in=new FileInputStream(f)){int n=0,x;while(n<b.length&&(x=in.read(b,n,b.length-n))>0)n+=x;}return new String(b,"UTF-8");}catch(Exception e){return "null";}}
+ @JavascriptInterface public synchronized void save(String data){try{if(data.length()>20000000)return;new JSONObject(data);File f=new File(getFilesDir(),"sentrix-local.json"),t=new File(getFilesDir(),"sentrix-local.tmp");try(FileOutputStream out=new FileOutputStream(t)){out.write(data.getBytes("UTF-8"));out.getFD().sync();}if(!t.renameTo(f))throw new IOException();}catch(Exception e){Log.e("SentrixLocal","Local save failed");}}
+ @JavascriptInterface public void sync(String token,String data){new Thread(new Runnable(){ public void run(){JSONObject out=new JSONObject();try{JSONArray local=new JSONArray(data),mappings=new JSONArray();for(int i=0;i<local.length();i++){JSONObject w=local.getJSONObject(i);String rid=w.optString("remoteId","");if("null".equals(rid))rid="";JSONObject body=new JSONObject();body.put("name",w.getString("name"));body.put("graph",w.getJSONObject("graph"));JSONObject reply=request(token,rid.isEmpty()?"POST":"PUT","/api/workflows"+(rid.isEmpty()?"":"/"+URLEncoder.encode(rid,"UTF-8")),body);JSONObject m=new JSONObject();m.put("localId",w.getString("id"));m.put("remoteId",reply.getString("id"));mappings.put(m);}JSONObject list=request(token,"GET","/api/workflows",null);JSONArray downloaded=new JSONArray(),items=list.getJSONArray("workflows");for(int i=0;i<items.length();i++){String rid=items.getJSONObject(i).getString("id");boolean known=false;for(int k=0;k<mappings.length();k++)if(mappings.getJSONObject(k).getString("remoteId").equals(rid))known=true;if(!known)downloaded.put(request(token,"GET","/api/workflows/"+URLEncoder.encode(rid,"UTF-8"),null));}out.put("mappings",mappings);out.put("downloaded",downloaded);}catch(Exception e){try{out.put("error","Sync could not finish. Check your connection and existing account token. Local data was kept.");}catch(Exception ignored){}}final String js="window.syncDone&&window.syncDone("+JSONObject.quote(out.toString())+")";runOnUiThread(new Runnable(){public void run(){web.evaluateJavascript(js,null);}});}}).start();}
+ }
+ JSONObject request(String token,String method,String route,JSONObject body)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL("https://sentrix.aethongroup.workers.dev"+route).openConnection();c.setRequestMethod(method);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("Authorization","Bearer "+token);if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}}int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("API error");ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0){b.write(buf,0,n);if(b.size()>10000000)throw new IOException();}}c.disconnect();return new JSONObject(b.toString("UTF-8"));}
+ @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+
+
+/** The starting window itself is the theme's static layer-list: a <drawable class> there is built in
+ *  the system's process, which cannot load this app's classes (InflateException, no mark, and the app
+ *  still launches). This replaces the activity's own background afterwards, inflated in-process, so
+ *  the mark sits in a square box of round(0.296 x the short side), contained, as the page draws it. */
+private void ownLaunchMark(){
+ try{
+  if(android.os.Build.VERSION.SDK_INT<31){
+   int id=getResources().getIdentifier("splash_mark","drawable",getPackageName());
+   if(id==0)return;
+   getWindow().setBackgroundDrawable(new SplashMarkDrawable(this,id,0xFF06070d,0.296f));
+  }
+ }catch(Throwable t){}
+}
+}
