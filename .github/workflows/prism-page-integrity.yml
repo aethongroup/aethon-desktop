@@ -1,0 +1,19 @@
+name: PRISM page integrity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'prism/desk-src/app/index.html'
+      - 'prism/desk-src/app/sw.js'
+      - 'tools/release/page-integrity.mjs'
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Every inline script compiles, and the cache name is a real build number
+        run: node tools/release/page-integrity.mjs prism/desk-src/app
