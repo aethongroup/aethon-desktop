@@ -151,7 +151,10 @@ jobs:
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
           grep -q "VER='0.78'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.78"; exit 1; }
-          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=7' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
+          # The tag moved with the overlay's bytes (v=8: pointer-events:none for the layer's whole
+          # life and no tap-to-dismiss), so this reads the tag the tree actually ships rather than a
+          # number that went stale when the overlay changed.
+          unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=8' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
           # CSS animation, and a screen that stays up for five seconds is a
