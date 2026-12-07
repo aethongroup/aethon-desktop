@@ -40,44 +40,71 @@ JS = {
                       "a.href='https://example.com/';a.download='orion-gate-http.html';"
                       "document.body.appendChild(a);a.click();a.remove();return 'clicked'})()"),
     'notify': "window.ORION_HOST.notifyOs('ORION gate','a notification the page raised');'sent'",
-    # The phone layout has to FIT the phone, not just be narrow: a launcher tile the
-    # cards cover is an app the user cannot open, and a gate that only measured width
-    # passed four of them (2026-12-08). The controls asked about are the desktop's own
-    # (#desktop), never the mobile dock's, so the page's other layer cannot answer for
-    # it. Measured twice: at rest, where a control under a card is a failure whoever is
-    # looking, and again after scrolling it into view, where a control that still cannot
-    # be seen is unreachable. A probe that finds nothing is a failure, not a pass.
+    # The phone layout has to FIT the phone, and the ORION shell agent set the rule on
+    # 2026-12-08: the grid snaps its own height to whole rows, so no tile is ever cut at
+    # the grid's edge; the chevron is visible whenever the grid can scroll; no label is
+    # clipped at any scroll position; and at 412x700 passing means a visible chevron over
+    # a scrollable grid, not a shorter row. Measured at the top of the grid and again at
+    # the bottom, because a label clipped at either end is a clipped label.
     'fit': ("(function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
-            "var sh=Math.max(de.scrollHeight,document.body?document.body.scrollHeight:0);"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
-            "var els=[].slice.call(document.querySelectorAll('#desktop button,#desktop a,#desktop [role=button]')).filter(function(e){"
-            "if(e.closest('#mdock'))return false;"
-            "if(!e.getClientRects().length)return false;var r=e.getBoundingClientRect();"
-            "return r.width>=24&&r.height>=24;});"
-            "var covered=[],off=[],reach=[],restTop=[],moved=0,i,e,r,x,y,h;"
-            "for(i=0;i<els.length;i++){e=els[i];r=e.getBoundingClientRect();restTop.push(r.top);"
-            "if(r.bottom>vh+1||r.top<-1){off.push(nm(e)+' '+Math.round(r.top)+'..'+Math.round(r.bottom)+' of '+vh);continue;}"
-            "x=Math.round(r.left+r.width/2);y=Math.round(r.top+r.height/2);h=document.elementFromPoint(x,y);"
-            "if(!h){covered.push(nm(e)+' has nothing painted at its centre');continue;}"
-            "if(!(h===e||e.contains(h)))covered.push(nm(e)+' is covered by '+(h.id||h.className||h.tagName));}"
-            "for(i=0;i<els.length;i++){e=els[i];try{e.scrollIntoView({block:'center',inline:'nearest'});}catch(err){}"
-            "r=e.getBoundingClientRect();if(Math.abs(r.top-restTop[i])>2)moved++;"
-            "if(r.bottom>vh+1||r.top<-1){reach.push(nm(e)+' cannot be brought on screen');continue;}"
-            "x=Math.round(r.left+r.width/2);y=Math.round(r.top+r.height/2);h=document.elementFromPoint(x,y);"
-            "if(!h||!(h===e||e.contains(h)))reach.push(nm(e)+' stays covered by '+((h&&(h.id||h.className||h.tagName))||'nothing'));}"
-            "window.scrollTo(0,0);"
+            "var grid=document.getElementById('homegrid');"
+            "var out={vw:vw,vh:vh,gridFound:!!grid};"
+            "if(!grid){out.note='no #homegrid on this screen';}"
+            "else{var clip=grid.getBoundingClientRect();"
+            "var tiles=[].slice.call(grid.querySelectorAll('button,.lapp')).filter(function(e){"
+            "var r=e.getBoundingClientRect();return r.width>=24&&r.height>=24;});"
+            "var scrollable=grid.scrollHeight>grid.clientHeight+1;"
+            "out.tiles=tiles.length;out.scrollable=scrollable;"
+            "out.gridTop=Math.round(clip.top);out.gridBottom=Math.round(clip.bottom);"
+            "out.gridClientH=grid.clientHeight;out.gridScrollH=grid.scrollHeight;"
+            "function inside(r){return r.top>=clip.top-1&&r.bottom<=clip.bottom+1;}"
+            "function scan(tag){var part=[],clipd=[],cov=[];"
+            "for(var i=0;i<tiles.length;i++){var e=tiles[i],r=e.getBoundingClientRect();"
+            "var vt=Math.max(r.top,clip.top),vb=Math.min(r.bottom,clip.bottom),vh2=vb-vt;"
+            "if(vh2<=1)continue;"  # entirely out of the grid's window: not painted at all
+            "if(vh2<r.height-1){part.push(nm(e)+' '+Math.round(vh2)+' of '+Math.round(r.height)+' px');continue;}"
+            "var sp=e.querySelector('span');"
+            "if(sp){var sr=sp.getBoundingClientRect();"
+            "if(!inside(sr))clipd.push(nm(e)+' label '+Math.round(sr.top)+'..'+Math.round(sr.bottom)+' in '+Math.round(clip.top)+'..'+Math.round(clip.bottom));}"
+            "var x=Math.round(r.left+r.width/2),y=Math.round(r.top+r.height/2);"
+            "var h=document.elementFromPoint(x,y);"
+            "if(!h||!(h===e||e.contains(h)))cov.push(nm(e)+' under '+((h&&(h.id||h.className||h.tagName))||'nothing'));}"
+            "out[tag+'_partial']=part.slice(0,8);out[tag+'_partialN']=part.length;"
+            "out[tag+'_labelsClipped']=clipd.slice(0,8);out[tag+'_labelsClippedN']=clipd.length;"
+            "out[tag+'_covered']=cov.slice(0,8);out[tag+'_coveredN']=cov.length;}"
+            "scan('top');"
+            "var bottomOk=null;"
+            "if(scrollable){grid.scrollTop=grid.scrollHeight;scan('bottom');"
+            "var last=tiles[tiles.length-1];"
+            "if(last){var lr=last.getBoundingClientRect();bottomOk=inside(lr);}"
+            "grid.scrollTop=0;}else{out.bottom_partial=[];out.bottom_partialN=0;"
+            "out.bottom_labelsClipped=[];out.bottom_labelsClippedN=0;"
+            "out.bottom_covered=[];out.bottom_coveredN=0;bottomOk=true;}"
+            "out.lastTileReachable=bottomOk;"
+            "var gm=document.getElementById('gmore');"
+            "if(!gm){out.chevron='no #gmore on the screen';}"
+            "else{var gc=getComputedStyle(gm),gr=gm.getBoundingClientRect();"
+            "var gvis=parseFloat(gc.opacity)>0.5&&gc.visibility!=='hidden'&&gc.display!=='none'&&gr.height>2;"
+            "out.chevron=gvis?'visible':'hidden';"
+            "out.chevronRect=[Math.round(gr.top),Math.round(gr.bottom)];"
+            "out.chevronInScreen=gr.top>=-1&&gr.bottom<=vh+1;}"
+            "var cards=[];var ids=['mxw','mxnote'];"
+            "for(var c=0;c<ids.length;c++){var el=document.getElementById(ids[c]);"
+            "if(el){var cr=el.getBoundingClientRect();cards.push(ids[c]+' '+Math.round(cr.top)+'..'+Math.round(cr.bottom));}}"
+            "out.cards=cards;}"
             "var chip=null,all=[].slice.call(document.querySelectorAll('*'));"
             "for(var k=0;k<all.length;k++){var t=(all[k].textContent||'').replace(/\\s+/g,' ').trim();"
             "if(/^ORION v?[0-9]+[.][0-9]+[.][0-9]+/.test(t)&&all[k].children.length<=3&&t.length<48){chip=all[k];break;}}"
             "var chipNote='no version chip found';"
-            "if(chip){var c=chip.getBoundingClientRect(),hits=[];"
-            "for(var j=0;j<els.length;j++){var q=els[j].getBoundingClientRect();"
-            "if(c.left<q.right&&c.right>q.left&&c.top<q.bottom&&c.bottom>q.top)hits.push(nm(els[j]));}"
+            "if(chip){var cb=chip.getBoundingClientRect(),hits=[];"
+            "var ctrls=[].slice.call(document.querySelectorAll('button,a,[role=button]'));"
+            "for(var j=0;j<ctrls.length;j++){var q=ctrls[j].getBoundingClientRect();"
+            "if(cb.left<q.right&&cb.right>q.left&&cb.top<q.bottom&&cb.bottom>q.top)hits.push(nm(ctrls[j]));}"
             "chipNote=hits.length?('overlaps '+hits.slice(0,4).join(', ')):'clear';}"
-            "return JSON.stringify({vw:vw,vh:vh,sh:sh,moved:moved,controls:els.length,"
-            "coveredN:covered.length,covered:covered.slice(0,10),offN:off.length,off:off.slice(0,10),"
-            "reachN:reach.length,reach:reach.slice(0,10),chip:chipNote});})()"),
+            "out.chip=chipNote;"
+            "return JSON.stringify(out);})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 

@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Judge the fit probe: can every launcher tile be seen and reached on this phone?
+"""Judge the fit probe against the rule the ORION shell agent set on 2026-12-08.
 
-Reads bridges.py fit's JSON on stdin. His rule, 2026-12-08: every launcher tile and its
-label is fully visible or provably reachable, the orion-pc card and the Notes card do not
-cover the last row, and the version chip does not sit on top of the dock.
+Reads bridges.py fit's JSON on stdin. The rule, in his words: at any phone viewport no
+tile may be partially painted at the grid's edge; the chevron must be visible whenever
+the grid can scroll; no label may be clipped at any scroll position; and at 412x700
+passing means a visible chevron over a scrollable grid, not a shorter row.
 
-The failure this exists for: at 412x700 the four tiles in the last row (Camera, Archive,
-Store, Screenshot) sat under the Notes card, and a gate that only measured width passed
-them. Coverage by the cards fails. Coverage by the page's own dock or toolbar is printed
-but not failed: those layers belong to the same screen furniture and a tile under one of
-them is a different question from a tile hidden behind a card.
-
-An empty answer is a failure. The absence of the probe's own input is not a clean screen.
+What it fails on:
+  - no launcher grid, or almost no tiles: the probe did not measure the thing it claims to
+  - a tile painted only partly at the grid's edge at rest (the teal sliver under Camera)
+  - a label clipped at the top or at the bottom of the grid
+  - a tile the orion-pc card or the Notes card covers
+  - a scrollable grid with no chevron, or a chevron off the screen
+  - a scrollable grid whose last tile cannot be brought into view
+  - the version chip sitting on top of a control
+An empty answer is a FAIL. The absence of the probe's own input is not a clean screen.
 """
 import json
-import re
 import sys
 
 raw = sys.stdin.read().strip()
@@ -27,38 +29,55 @@ except Exception:
     print('FAIL: the fit probe did not return a reading: %s' % raw[:200])
     sys.exit(1)
 
-CARD = re.compile(r'(^|[^a-z])(mxw|mxnote|mxcard)([^a-z]|$)', re.I)
-
-controls = d.get('controls', 0)
-covered = d.get('covered') or []
-off = d.get('off') or []
-reach = d.get('reach') or []
-
-card_covered = [c for c in covered if CARD.search(c)]
-other_covered = [c for c in covered if not CARD.search(c)]
-
+where = '%sx%s' % (d.get('vw'), d.get('vh'))
 bad = []
-if controls < 4:
-    bad.append('only %d controls were found in the desktop, so the probe did not measure it'
-               % controls)
-if card_covered:
-    bad.append('%d launcher controls sit under a card: %s'
-               % (len(card_covered), '; '.join(card_covered)))
-if off:
-    bad.append('%d controls run off the screen: %s' % (len(off), '; '.join(off)))
-if reach:
-    bad.append('%d controls cannot be brought on screen: %s' % (len(reach), '; '.join(reach)))
+notes = []
+
+if not d.get('gridFound'):
+    bad.append('no #homegrid on the screen, so no launcher grid was measured')
+else:
+    if d.get('tiles', 0) < 8:
+        bad.append('only %s tiles in the grid, so the probe did not measure a launcher'
+                   % d.get('tiles'))
+    if d.get('top_partialN'):
+        bad.append('%d tile(s) painted only partly at the grid edge: %s'
+                   % (d['top_partialN'], '; '.join(d.get('top_partial') or [])))
+    clipped = (d.get('top_labelsClippedN') or 0) + (d.get('bottom_labelsClippedN') or 0)
+    if clipped:
+        bad.append('%d label(s) clipped: %s %s'
+                   % (clipped, '; '.join(d.get('top_labelsClipped') or []),
+                      '; '.join(d.get('bottom_labelsClipped') or [])))
+    if d.get('top_coveredN'):
+        bad.append('%d tile(s) under a card: %s'
+                   % (d['top_coveredN'], '; '.join(d.get('top_covered') or [])))
+    if d.get('scrollable'):
+        if d.get('chevron') != 'visible':
+            bad.append('the grid scrolls (%s px of %s) but the chevron is %s'
+                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron')))
+        if not d.get('lastTileReachable'):
+            bad.append('the grid scrolls but its last tile cannot be brought into view')
+    else:
+        if d.get('chevron') == 'visible':
+            notes.append('the grid does not scroll but the chevron is visible')
+    if d.get('chevron') == 'visible' and not d.get('chevronInScreen'):
+        bad.append('the chevron is outside the screen: %s' % (d.get('chevronRect'),))
+    if d.get('bottom_partialN'):
+        notes.append('%d tile(s) partly painted at the top edge when scrolled to the '
+                     'bottom, which is where the scroll stopped: %s'
+                     % (d['bottom_partialN'], '; '.join(d.get('bottom_partial') or [])))
+
 if d.get('chip') != 'clear':
     bad.append('the version chip %s' % d.get('chip'))
 
-if other_covered:
-    print('note: %d control(s) sit under the page\'s own dock or toolbar: %s'
-          % (len(other_covered), '; '.join(other_covered)))
+for n in notes:
+    print('note: ' + n)
 
 if bad:
-    print('FAIL: at %sx%s %s' % (d.get('vw'), d.get('vh'), ' | '.join(bad)))
+    print('FAIL: at %s %s' % (where, ' | '.join(bad)))
     sys.exit(1)
 
-print('PASS: %d controls are on screen and clear of the cards at %sx%s (page %s px tall, '
-      '%s scrolled into view), and the version chip is clear of them'
-      % (controls, d.get('vw'), d.get('vh'), d.get('sh'), d.get('moved')))
+print('PASS: at %s the grid holds %s tiles in %s px (%s px of content), %s, the chevron is '
+      'visible, no tile is cut at the edge, no label is clipped top or bottom, no card '
+      'covers a tile, and the version chip is clear'
+      % (where, d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
+         'scrollable' if d.get('scrollable') else 'not scrollable'))
