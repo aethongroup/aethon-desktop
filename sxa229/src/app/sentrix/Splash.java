@@ -57,6 +57,7 @@ final class Splash {
       root.addView(cover, new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     } catch (Throwable t) { return null; }
+    Log.i(TAG, "cover attached above the app");
     /* No touch listener on purpose: a cover that eats the first tap makes a person think the app is
        broken. A plain view without a click handler does not consume touches, so the tap reaches the
        app underneath, and the cover is gone within a fraction of a second of the page reporting. */
