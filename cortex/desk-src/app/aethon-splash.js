@@ -92,10 +92,22 @@
           glow.style.opacity=eo(sg(t,.55,1.3))*.6;
         }
         box.style.opacity=fade;glow.style.opacity=parseFloat(glow.style.opacity||0)*fade;
-        if(t>=2.1){finish();return}
+        /* Come down when the app has painted, not on a clock. An overlay that hides
+           on time over an unpainted window leaves a dark screen and a green report
+           card (PRISM, 1193 ms). Floor 0.6 s so a fast paint is not a flash; ceiling
+           2.5 s so a page that never paints cannot hold the mark either. */
+        if(t>=2.5){finish();return}
+        if(t>=0.6 && painted){finish();return}
         raf=requestAnimationFrame(frame)};
+      var painted=false;
+      (function waitPaint(){
+        if(done)return;
+        var ok=true;try{ok=document.readyState==='complete'}catch(e){}
+        if(!ok){setTimeout(waitPaint,60);return}
+        requestAnimationFrame(function(){requestAnimationFrame(function(){painted=true})});
+      })();
       raf=requestAnimationFrame(frame);
-      setTimeout(finish,3500/(o.speed||1));  /* hard safety: never block the app */
+      setTimeout(finish,2500);  /* hard safety: never block the app past the ceiling */
     }catch(err){try{root&&root.remove()}catch(e){}}
   }
   window.AethonSplash={play:play,next:next};
