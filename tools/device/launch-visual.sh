@@ -28,7 +28,7 @@ if [ -z "${layer:-}" ]; then
 fi
 echo "layer: $layer" | tee ev/visual-layer.txt
 
-for off in 600 1400 1900 2400 3500 5200; do
+for off in 600 1400 1900 2400 3500 5200 6500 8000; do
   adb shell dumpsys SurfaceFlinger --latency-clear >/dev/null 2>&1 || true
   adb shell am force-stop "$pkg" || true
   sleep 2
@@ -67,7 +67,16 @@ echo "== when, from the app's own clock"
 python3 tools/device/launch_clock.py ev || clock_rc=$?
 echo "NOTE: the frames above answer whether the mark was drawn; the clock answers when it went away."
 echo "NOTE: a frame that still shows the opening screen after the clock says it hid is a stale capture, not a defect."
+# Both halves of the rule have to hold, and neither instrument may stand in for the other: the clock
+# proves WHEN the mark went away, the frames prove that the mark was drawn and that the app's own chrome
+# was there when it went. A green gate on one instrument alone is the false pass this file exists to
+# avoid, so a failure in either is a failure of the gate.
 if [ "$mark_rc" -ne 0 ] && [ "${clock_rc:-0}" -eq 0 ]; then
-  echo "NOTE: the pixel verdict failed but the clock is within the ceiling - read the frames before calling that a regression."
+  echo "NOTE: the clock is within the ceiling but the frames did not show the hand-over - the strip may be"
+  echo "      stale or too short; the gate fails until a capture shows the mark gone with chrome present."
+fi
+if [ "${clock_rc:-0}" -ne 0 ] && [ "$mark_rc" -eq 0 ]; then
+  echo "NOTE: the frames look right but the app's own clock is over the ceiling - the clock wins on timing."
 fi
 [ "${clock_rc:-0}" -eq 0 ] || exit 1
+[ "$mark_rc" -eq 0 ] || exit 1
