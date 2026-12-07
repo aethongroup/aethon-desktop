@@ -94,8 +94,12 @@ public class MainActivity extends BridgeActivity {
            (postVisualStateCallback does not resolve against this compileSdk) */
         try {
             final WebView wv = getBridge().getWebView();
-            final android.view.ViewTreeObserver.OnDrawListener dl;
-            dl = new android.view.ViewTreeObserver.OnDrawListener() {
+            /* A one-element holder, because the listener removes itself by name from inside its own
+               initializer: a blank final local cannot be read there (javac: "might not have been
+               initialized"), while an array element can. */
+            final android.view.ViewTreeObserver.OnDrawListener[] holder =
+                    new android.view.ViewTreeObserver.OnDrawListener[1];
+            holder[0] = new android.view.ViewTreeObserver.OnDrawListener() {
                 private boolean once = false;
                 @Override public void onDraw() {
                     if (once) return;
@@ -103,12 +107,12 @@ public class MainActivity extends BridgeActivity {
                     mark("webview-first-frame");
                     wv.post(new Runnable() {
                         public void run() {
-                            try { wv.getViewTreeObserver().removeOnDrawListener(dl); } catch (Throwable t) {}
+                            try { wv.getViewTreeObserver().removeOnDrawListener(holder[0]); } catch (Throwable t) {}
                         }
                     });
                 }
             };
-            wv.getViewTreeObserver().addOnDrawListener(dl);
+            wv.getViewTreeObserver().addOnDrawListener(holder[0]);
         } catch (Throwable t) { mark("no-first-frame-hook"); }
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
