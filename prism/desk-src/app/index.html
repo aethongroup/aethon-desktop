@@ -2739,7 +2739,10 @@ async function play(){
     const dt=(now-lastTs)/1000;lastTs=now;S.t+=dt;
     const end=projectEnd();
     if(S.t>=end){
-      if(S.loop){S.t=0;for(const id in S.media){const m=S.media[id];if(m.el&&!m.el.paused)m.el.pause();}drawPreview();}
+      /* Loop restart stops every media element. A sticker or text layer has an el too, and an Image has no
+         pause(): the unguarded call threw "m.el.pause is not a function" and playback died at the loop
+         point. Only stop things that are actually playing media. */
+      if(S.loop){S.t=0;for(const id in S.media){const m=S.media[id];if(m.el&&typeof m.el.pause==="function"&&!m.el.paused)m.el.pause();}drawPreview();}
       else{S.t=end;pause();drawPreview();return;}
     }
     // drift correction
