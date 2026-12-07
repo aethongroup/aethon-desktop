@@ -38,6 +38,11 @@ on:
         required: true
         default: 'true'
         type: string
+      fast:
+        description: 'Skip the regression proofs (back, full screen, microphone, keyboard) and go straight to the camera and the analysis'
+        required: false
+        default: '0'
+        type: string
 
 jobs:
   android:
@@ -164,7 +169,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
-          script: bash almahdy-android-src/gate/run.sh
+          script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
           audio: 'true'
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.

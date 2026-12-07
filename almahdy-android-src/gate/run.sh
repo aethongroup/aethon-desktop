@@ -187,6 +187,12 @@ grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
   || fail "the app never reported loading the store site"
 echo "PASS: the app loaded the store site"
 
+# Fast mode exists for one question at a time. The proofs below are regression
+# checks that a page change cannot affect, and every one of them is a step where
+# the emulator can fail for its own reasons; when the thing being tested is what
+# the page does with a photo, a run that dies at the back button costs seven
+# minutes and answers nothing.
+if [ "${ALMAHDY_FAST:-0}" != "1" ]; then
 # The app's own first-run dialog stays over the page until it is answered, and
 # the system permission dialogs sit on top of it. BACK pressed with that dialog
 # up dismisses the dialog and never reaches the WebView, which then reads as
@@ -342,6 +348,10 @@ adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | 
 # The camera button: the store's capture sheet asks for an input with
 # capture=environment, and the wrapper must open a camera app for it instead of
 # the file picker. The gate taps the page's own button and watches what comes up.
+else
+  echo "fast mode: skipping the back, full-screen, microphone and keyboard proofs"
+fi
+
 echo "--- which deployment of the store this run is testing"
 # The store stamps its own build into the page (const BUILD='T131'), and
 # /version.json carries it too, so the run says which deployment it loaded
