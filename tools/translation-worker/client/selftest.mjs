@@ -38,11 +38,13 @@ fs.writeFileSync(path.join(mem, "de.json"), JSON.stringify({
 }));
 
 const seen = [];
+const uaSeen = [];
 const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     const q = JSON.parse(body || "{}");
+    uaSeen.push(req.headers["user-agent"] || "");
     seen.push(q);
     const results = (q.strings || []).map((s) => {
       if (s === "Save changes") return { in: s, out: "Save changes" };            // identical -> refused
@@ -102,6 +104,30 @@ server2.close();
 const pack2 = JSON.parse(fs.readFileSync(path.join(packs2, "gu.json"), "utf8"));
 const rep2 = JSON.parse(fs.readFileSync(report2, "utf8"));
 
+// Scenario 3: a Cloudflare 1010 must stop the run at the first locale, not walk every pack into
+// the same wall and report 97 identical failures.
+const packs3 = path.join(dir, "lang3");
+fs.mkdirSync(packs3, { recursive: true });
+fs.writeFileSync(path.join(packs3, "en.json"), JSON.stringify({ k1: "Keep the screen on" }, null, 1));
+for (const l of ["de", "fr", "it"]) fs.writeFileSync(path.join(packs3, l + ".json"), JSON.stringify({}, null, 1));
+const report3 = path.join(dir, "report3.json");
+const server3 = http.createServer((req, res) => {
+  req.resume();
+  req.on("end", () => {
+    res.writeHead(403, { "content-type": "text/plain" });
+    res.end("error code: 1010");
+  });
+});
+await new Promise((r) => server3.listen(0, "127.0.0.1", r));
+const url3 = "http://127.0.0.1:" + server3.address().port;
+const child3 = spawn(process.execPath, [
+  path.join(import.meta.dirname, "translate-packs.mjs"),
+  "--packs", packs3, "--memory", mem, "--keys", "k1", "--locales", "de,fr,it", "--report", report3,
+], { env: { ...process.env, TW_URL: url3 } });
+await new Promise((r) => child3.on("close", r));
+server3.close();
+const rep3 = JSON.parse(fs.readFileSync(report3, "utf8"));
+
 const checks = [
   ["memory answered before any request", pack.k1 === "Bildschirm eingeschaltet lassen"],
   ["filled value never overwritten", pack.k2 === "Speicher voll"],
@@ -112,6 +138,8 @@ const checks = [
   ["memory hit counted, not sent", e.from_memory === 1 && e.accepted === 1],
   ["wrote only the new keys", e.wrote === 2 && e.added_keys === 1],
   ["batch carried the English, not the key names", seen.length === 1 && seen[0].strings.join("|") === "Window @@0@@ closed|Save changes|ORION is ready"],
+  ["every request names the client", uaSeen.length === 1 && uaSeen[0] === "aethon-translate-client/1.0 (+https://aethongroup.com)"],
+  ["a 1010 stops the run at the first locale that needs a request", rep3.totals.aborted === "cloudflare_1010" && String(rep3.locales.fr.error || "").startsWith("cloudflare_1010") && rep3.locales.it === undefined],
   ["Latin answer refused for a Gujarati pack", pack2.k9 === undefined && rep2.locales.gu.rejected.wrong_script === 1],
 ];
 

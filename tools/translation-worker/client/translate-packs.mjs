@@ -21,6 +21,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const WORKER = process.env.TW_URL || "https://datum-tr.aethongroup.workers.dev";
+// Cloudflare answers a bare programmatic client with 1010 before the worker ever sees the request,
+// and the refusal looks like the worker's own. An explicit, identifiable agent avoids it.
+const UA = "aethon-translate-client/1.0 (+https://aethongroup.com)";
 const BRANDS = ["ORION", "DATUM", "AETHON", "PRISM", "CORTEX", "FORGE", "WebGPU", "GitHub", "Cloudflare"];
 
 function arg(name, def) {
@@ -130,11 +133,16 @@ async function callWorker(source, target, strings) {
     : { source, target, strings, model: MODEL, max_tokens: 512, label_prompt: true, repair: true };
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", accept: "application/json", "user-agent": UA },
     body: JSON.stringify(body),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error("worker_" + res.status + ":" + text.slice(0, 200));
+  if (!res.ok) {
+    // 1010 is Cloudflare refusing the client itself, not the worker refusing a string: every later
+    // locale would fail the same way, so the run stops instead of walking 97 locales into a wall.
+    if (/\b1010\b/.test(text)) throw new Error("cloudflare_1010:" + text.slice(0, 120));
+    throw new Error("worker_" + res.status + ":" + text.slice(0, 200));
+  }
   return JSON.parse(text);
 }
 
@@ -180,7 +188,7 @@ const wantedKeys = onlyKeys || Object.keys(en).filter((k) => typeof en[k] === "s
 
 const report = { order: ORDER, worker: WORKER, route: ROUTE, model: ROUTE === "m2m" ? "m2m100" : MODEL, locales: {}, totals: { requests: 0, strings_sent: 0, accepted: 0, from_memory: 0, rejected: 0 } };
 
-for (const loc of runOrder) {
+outer: for (const loc of runOrder) {
   const pack = readPack(loc);
   if (!pack) { report.locales[loc] = { skipped: "no_pack" }; continue; }
   // A regional pack (zh-CN, pt-BR) is sent as the base language the worker names.
@@ -216,6 +224,11 @@ for (const loc of runOrder) {
       res = await callWorker("en", target, shielded.map((s) => s.text));
     } catch (e) {
       entry.error = String(e.message || e);
+      if (entry.error.startsWith("cloudflare_1010")) {
+        report.totals.aborted = "cloudflare_1010";
+        report.locales[loc] = entry;
+        break outer;
+      }
       still.forEach((k) => { if (!(k in filled)) entry.remaining++; });
       break;
     }
