@@ -48,6 +48,12 @@ function buildTitleBar() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildTitleBar);
 else buildTitleBar();
 
+/* The Drive consent bridge. The page checks window.PrismNative.driveConnect to know it is in a shell and
+   hands the consent step to it; the token comes back through __DRIVE._setToken in the page. */
+contextBridge.exposeInMainWorld('PrismNative', {
+  driveConnect: () => { try { ipcRenderer.send('drive:connect'); } catch (e) {} }
+});
+
 contextBridge.exposeInMainWorld('aethonUpdater', {
   check: () => ipcRenderer.invoke('update:check'),
   apply: () => ipcRenderer.invoke('update:apply'),

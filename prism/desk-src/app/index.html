@@ -7087,11 +7087,14 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     if(needConnect()){
       var c=document.createElement("button"); c.type="button"; c.className="act primary"; c.textContent=L("drvConnect");
       c.onclick=function(){ c.disabled=true; connect().then(function(){ render(); }).catch(function(e){
-        c.disabled=false;
+        /* A shell failure re-renders the panel before it rejects, so the card this handler closed over is
+           already detached: appending the message to it drew nothing and the panel looked like a button
+           that did nothing. Repaint, then put the message on the live body. */
+        render();
         var w=document.createElement("div"); w.className="warn";
         var b=document.createElement("b"); b.textContent=L("drvBlocked");
         var t=document.createElement("div"); t.textContent=(e&&e.message)||"";
-        w.appendChild(b); w.appendChild(t); card.appendChild(w);
+        w.appendChild(b); w.appendChild(t); if(ov&&ov._body) ov._body.appendChild(w);
       }); };
       row.appendChild(c);
     }else{

@@ -1,6 +1,7 @@
 const {app, BrowserWindow, Menu, session, desktopCapturer, systemPreferences, ipcMain, shell} = require('electron');
 const path = require('path');
 const fs = require('fs');
+const driveAuth = require('./drive-auth');
 // ---- GPU rescue: a missing or dying GPU must not leave a blank window with no explanation ----
 // A machine with no GPU, a VM, a remote-desktop session or a broken driver can stop the compositor
 // from starting, or kill it mid-run. Either way, restart once in software rendering instead of
@@ -121,6 +122,9 @@ const WPROBE = process.env.PRISM_WINDOW_PROBE === '1';
    quits. Layout faults that only show in another reading direction or at another width need pixels; an
    assertion over the markup cannot see them. */
 const SHOT = !!process.env.PRISM_SHOT_FILE;
+/* The Drive consent chain self-test: it runs the shipped path against a local stub and writes what each
+   step did. Enabled only when a file is named, so a shipped app never takes this branch. */
+const DRIVECHAIN = !!process.env.PRISM_TEST_DRIVE_CHAIN;
 function probe(tag, extra){
   if (!PROBE) return;
   const line = 'PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '');
@@ -151,6 +155,20 @@ function createWindow(){
   const win = new BrowserWindow(opts);
   mainWin = win;
   ipcMain.on('win:cmd', (ev, c) => { if (win.isDestroyed()) return; if (c === 'min') win.minimize(); else if (c === 'max') { win.isMaximized() ? win.unmaximize() : win.maximize(); } else if (c === 'close') win.close(); });
+  /* Google Drive consent. The page calls window.PrismNative.driveConnect() and waits; the shell opens the
+     real browser, listens on loopback, exchanges the code and hands the token back to the page. Google
+     refuses an authorize request from an embedded browser, which is why this step lives in the shell. */
+  ipcMain.removeAllListeners('drive:connect');
+  ipcMain.on('drive:connect', () => {
+    if (win.isDestroyed()) return;
+    const intoPage = (jsCode) => { try { if (!win.isDestroyed()) win.webContents.executeJavaScript(jsCode).catch(() => {}); } catch (e) {} };
+    driveAuth.runConsent({
+      openBrowser: (url) => shell.openExternal(url),
+      onToken: (t, ms) => intoPage('window.__DRIVE&&__DRIVE._setToken(' + JSON.stringify(t) + ',' + ms + ')'),
+      onFail: (why) => intoPage('window.__DRIVE&&__DRIVE._shellFail(' + JSON.stringify(String(why)) + ')'),
+      trace: (line) => { try { console.log('PRISMDRIVE ' + line); } catch (e) {} }
+    });
+  });
   Menu.setApplicationMenu(null);
   if (win.setMenuBarVisibility) win.setMenuBarVisibility(false);
   win.once('ready-to-show', () => { probe('ready-to-show'); aethonMarkFrame(); win.show(); });
@@ -195,6 +213,7 @@ function createWindow(){
     setTimeout(poll, 200);
   }
   if (SHOT) shotRun(win);
+  if (DRIVECHAIN) { win.webContents.once('did-finish-load', () => { setTimeout(() => { try { require('./tools/drive-chain-selftest')(win, app); } catch (e) { try { console.log('drive-chain: ' + e); } catch (e2) {} } }, 1200); }); }
   return win;
 }
 async function shotRun(win){
