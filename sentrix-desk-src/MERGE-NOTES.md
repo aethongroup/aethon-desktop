@@ -1,7 +1,7 @@
-# Merge notes: his sentrix zip (2.2.0) into our live Sentrix source
+# Merge notes: his sentrix zip (2.2.0) into our live IDENT source
 
-Source zip: sentrix-source-da5d8811.zip, 89 files, package.json 2.2.0, "Sentrix automation engine, server edition".
-Live side: gate-sentrix-desk-215 / sentrix-desk-src, the desktop tree that ships as Sentrix Desktop (was 2.1.5 in package.json, 2.1.6 in the release workflow).
+Source zip: sentrix-source-da5d8811.zip, 89 files, package.json 2.2.0, "IDENT automation engine, server edition".
+Live side: gate-sentrix-desk-215 / sentrix-desk-src, the desktop tree that ships as IDENT Desktop (was 2.1.5 in package.json, 2.1.6 in the release workflow).
 
 ## Done in this tree
 - Every file that exists only in his zip is in, unchanged: deploy/ (Docker, Caddy, install/update/restore/auto-update, sentrix.service, env examples), tests/ with the mocks (fakesmtp, fakedns, mockllm, mockidp), scripts/ (backup, bump-version, check-deploy, release-notes), .github/ (ci, release, issue and PR templates, dependabot), Dockerfile, .dockerignore, .editorconfig, .gitattributes, .env.example, .gitignore, README.md, DEPLOY.md, RELEASING.md, SECURITY.md, CONTRIBUTING.md, and src/qr.js.

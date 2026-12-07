@@ -2,7 +2,7 @@
 #   cp deploy/sentrix.service /etc/systemd/system/ && systemctl enable --now sentrix
 # Caddy: use deploy/Caddyfile with  DOMAIN=app.example.com ACME_EMAIL=you@example.com UPSTREAM=127.0.0.1:3000
 [Unit]
-Description=Sentrix
+Description=IDENT
 After=network-online.target
 Wants=network-online.target
 

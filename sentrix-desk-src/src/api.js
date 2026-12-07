@@ -20,7 +20,7 @@ async function handleApi(engine, m, seg, query, readJson, actor = 'api') {
     if (seg[1] === 'import' && m === 'POST') {
       const b = await readJson();
       const src = b && b.sentrix ? b : { name: b && b.name, graph: b && b.graph };
-      if (!src.graph || typeof src.graph !== 'object') return { status: 400, body: { error: 'not a Sentrix workflow file: it needs a graph' } };
+      if (!src.graph || typeof src.graph !== 'object') return { status: 400, body: { error: 'not a IDENT workflow file: it needs a graph' } };
       const taken = new Set(engine.listWorkflows().map((w) => w.name));
       let name = String(src.name || 'Imported workflow').slice(0, 120), n = 1; const base = name;
       while (taken.has(name)) name = `${base} (${++n})`;

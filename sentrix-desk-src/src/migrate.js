@@ -17,7 +17,7 @@ const LATEST = MIGRATIONS[MIGRATIONS.length - 1].v;
 function migrate(db, { dbFile, log = () => {} } = {}) {
   db.exec('CREATE TABLE IF NOT EXISTS schema_meta (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, updated_at TEXT NOT NULL)');
   const row = db.prepare('SELECT version FROM schema_meta WHERE id = 1').get(), current = row ? row.version : 0;
-  if (current > LATEST) throw new Error(`the database is at schema version ${current}, but this program only understands up to ${LATEST}. A newer version of Sentrix has used it. Update the program, or restore a backup made before that update.`);
+  if (current > LATEST) throw new Error(`the database is at schema version ${current}, but this program only understands up to ${LATEST}. A newer version of IDENT has used it. Update the program, or restore a backup made before that update.`);
   const pending = MIGRATIONS.filter((m) => m.v > current);
   if (!pending.length) return { from: current, to: current, backup: null };
   let backup = null;

@@ -15,9 +15,9 @@ def raster(rows,sc,b):
     return im
 def decodes(rows,text):  # a valid code decodes at some scale; the OpenCV detector is picky about a few sizes
     return any(cv2.QRCodeDetector().detectAndDecode(raster(rows,sc,b))[0]==text for sc,b in [(10,4),(8,6),(6,4),(5,8)])
-OTP='otpauth://totp/Sentrix:nina%40shop.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Sentrix&algorithm=SHA1&digits=6&period=30'
+OTP='otpauth://totp/IDENT:nina%40shop.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=IDENT&algorithm=SHA1&digits=6&period=30'
 versions=set(); bad=[]
-for t in ['A','hello world',OTP,'مرحبا بكم في Sentrix 🔐']+['x'*n for n in (14,26,42,62,84,106,122,154,180,213,231)]+['https://example.com/'+'abc123'*k for k in (3,7,14,20,31)]:
+for t in ['A','hello world',OTP,'مرحبا بكم في IDENT 🔐']+['x'*n for n in (14,26,42,62,84,106,122,154,180,213,231)]+['https://example.com/'+'abc123'*k for k in (3,7,14,20,31)]:
     o=enc(t); versions.add(o['v'])
     if not decodes(o['rows'],t): bad.append((len(t.encode()),o['v']))
 ok(not bad and versions>=set(range(1,12)),'texts of 1 to 231 bytes (versions 1 to 11) decode back exactly, including Arabic and an emoji, and the real two-factor link',(bad,sorted(versions)))

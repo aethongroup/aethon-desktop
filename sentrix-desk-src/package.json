@@ -1,9 +1,9 @@
 {
   "name": "sentrix-desktop",
-  "productName": "Sentrix",
+  "productName": "IDENT",
   "version": "2.2.4",
   "main": "main.js",
-  "description": "Sentrix automation engine, server edition",
+  "description": "IDENT automation engine, server edition",
   "author": {
     "name": "DATUM",
     "email": "aethontechgroup@gmail.com"
@@ -11,7 +11,7 @@
   "homepage": "https://github.com/aethongroup/aethon-desktop",
   "build": {
     "appId": "group.aethon.sentrix",
-    "productName": "Sentrix",
+    "productName": "IDENT",
     "electronVersion": "37.10.3",
     "asar": false,
     "directories": {
@@ -37,7 +37,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "Sentrix-Setup.${ext}"
+      "artifactName": "IDENT-Setup.${ext}"
     },
     "mac": {
       "target": [
@@ -54,7 +54,7 @@
       "category": "public.app-category.productivity"
     },
     "dmg": {
-      "artifactName": "Sentrix-macOS-${arch}.${ext}"
+      "artifactName": "IDENT-macOS-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -64,13 +64,13 @@
       "icon": "icon.png",
       "category": "Utility",
       "maintainer": "DATUM <aethontechgroup@gmail.com>",
-      "synopsis": "Sentrix workflow automation, desktop edition"
+      "synopsis": "IDENT workflow automation, desktop edition"
     },
     "appImage": {
-      "artifactName": "Sentrix-Linux-x64.${ext}"
+      "artifactName": "IDENT-Linux-x64.${ext}"
     },
     "deb": {
-      "artifactName": "Sentrix-Linux-x64.${ext}"
+      "artifactName": "IDENT-Linux-x64.${ext}"
     }
   },
   "scripts": {

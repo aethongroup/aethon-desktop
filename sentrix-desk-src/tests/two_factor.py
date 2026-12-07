@@ -20,7 +20,7 @@ A=call('POST','/api/setup',{'name':'Root','email':'root@sentrix.test','password'
 call('POST','/api/users',{'name':'Nina','email':'nina@shop.com','password':'ninapassword1','role':'editor'},tok=A)
 login=lambda pw='ninapassword1':call('POST','/api/login',{'email':'nina@shop.com','password':pw})
 N=login()[1]['token']; ok(call('GET','/api/me',tok=N)[1]['twoFactor'] is False,'two-factor starts off')
-s,r=call('POST','/api/2fa/setup',tok=N); SEC=r.get('secret'); QR=r.get('qr',''); ok(s==200 and re.fullmatch(r'[A-Z2-7]{32}',SEC) and r['uri'].startswith('otpauth://totp/Sentrix:nina%40shop.com') and SEC in r['uri'],'setup returns a secret and an otpauth link',r)
+s,r=call('POST','/api/2fa/setup',tok=N); SEC=r.get('secret'); QR=r.get('qr',''); ok(s==200 and re.fullmatch(r'[A-Z2-7]{32}',SEC) and r['uri'].startswith('otpauth://totp/IDENT:nina%40shop.com') and SEC in r['uri'],'setup returns a secret and an otpauth link',r)
 ok(call('POST','/api/2fa/enable',{'code':'000000'},tok=N)[0]==400,'enabling with a wrong code fails')
 s,r=call('POST','/api/2fa/enable',{'code':totp(SEC)},tok=N); RC=r.get('recoveryCodes',[]); ok(s==200 and len(RC)==8 and all(re.fullmatch(r'[0-9a-f]{5}-[0-9a-f]{5}',c) for c in RC) and len(set(RC))==8,'enabling with a right code returns 8 recovery codes',r)
 ok(call('GET','/api/me',tok=N)[1]['twoFactor'] is True,'/api/me shows two-factor is on'); ok(call('POST','/api/2fa/setup',tok=N)[0]==409,'cannot start setup again while it is on')
@@ -86,6 +86,6 @@ try:
     import cv2, numpy as np
     svg=base64.b64decode(QR.split(',',1)[1]).decode(); n=int(re.search(r'viewBox="0 0 (\d+)',svg).group(1)); im=np.full((n*10,n*10),255,np.uint8)
     for x,y in re.findall(r'M(\d+),(\d+)h1v1h-1z',svg): im[int(y)*10:(int(y)+1)*10,int(x)*10:(int(x)+1)*10]=0
-    ok(QR.startswith('data:image/svg+xml;base64,') and cv2.QRCodeDetector().detectAndDecode(im)[0].startswith('otpauth://totp/Sentrix:nina%40shop.com?secret='+SEC),'the setup response includes a QR code that scans back to the otpauth link')
+    ok(QR.startswith('data:image/svg+xml;base64,') and cv2.QRCodeDetector().detectAndDecode(im)[0].startswith('otpauth://totp/IDENT:nina%40shop.com?secret='+SEC),'the setup response includes a QR code that scans back to the otpauth link')
 except ImportError:
     ok(QR.startswith('data:image/svg+xml;base64,'),'the setup response includes a QR code (not decoded: OpenCV is not installed)')

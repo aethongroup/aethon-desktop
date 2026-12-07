@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Sentrix server: the same engine as the browser demo, but real. Webhooks, cron, SMTP and secrets work.
+// IDENT server: the same engine as the browser demo, but real. Webhooks, cron, SMTP and secrets work.
 // No dependencies. Run: node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Tenants } = require('./src/tenants');
@@ -70,9 +70,9 @@ async function sendMail(to, subject, text) {
   if (!mailReady) return false;
   try { await createRegistry().get('email.smtp').run({ to, subject, text }, { smtp }, { signal: AbortSignal.timeout(15000), allowPrivate: true }); return true; } catch (e) { console.log('[mail] failed:', e.message); return false; }
 }
-const mailInvite = (to, wsName, role) => sendMail(to, `You are invited to ${wsName} on Sentrix`, `You were invited to the workspace "${wsName}" as ${role}.\nSign in with this email address: ${PUBLIC_URL}\n\nتمت دعوتك إلى مساحة العمل "${wsName}" بدور ${role}.\nسجّل الدخول بنفس هذا الإيميل: ${PUBLIC_URL}`);
-const mailVerify = (u) => { const t = accounts.issueToken(u.id, 'verify', 3 * 86400000); return sendMail(u.email, 'Confirm your email for Sentrix', `Confirm your email address:\n${PUBLIC_URL}/#verify=${t}\n\nأكّد إيميلك:\n${PUBLIC_URL}/#verify=${t}\n\nIf you did not sign up, ignore this email.`); };
-const mailReset = (u) => { const t = accounts.issueToken(u.id, 'reset', 3600000); return sendMail(u.email, 'Reset your Sentrix password', `Reset your password (the link works once, for 1 hour):\n${PUBLIC_URL}/#reset=${t}\n\nلإعادة تعيين كلمة المرور (الرابط يعمل مرة واحدة ولمدة ساعة):\n${PUBLIC_URL}/#reset=${t}\n\nIf you did not ask for this, ignore this email.`); };
+const mailInvite = (to, wsName, role) => sendMail(to, `You are invited to ${wsName} on IDENT`, `You were invited to the workspace "${wsName}" as ${role}.\nSign in with this email address: ${PUBLIC_URL}\n\nتمت دعوتك إلى مساحة العمل "${wsName}" بدور ${role}.\nسجّل الدخول بنفس هذا الإيميل: ${PUBLIC_URL}`);
+const mailVerify = (u) => { const t = accounts.issueToken(u.id, 'verify', 3 * 86400000); return sendMail(u.email, 'Confirm your email for IDENT', `Confirm your email address:\n${PUBLIC_URL}/#verify=${t}\n\nأكّد إيميلك:\n${PUBLIC_URL}/#verify=${t}\n\nIf you did not sign up, ignore this email.`); };
+const mailReset = (u) => { const t = accounts.issueToken(u.id, 'reset', 3600000); return sendMail(u.email, 'Reset your IDENT password', `Reset your password (the link works once, for 1 hour):\n${PUBLIC_URL}/#reset=${t}\n\nلإعادة تعيين كلمة المرور (الرابط يعمل مرة واحدة ولمدة ساعة):\n${PUBLIC_URL}/#reset=${t}\n\nIf you did not ask for this, ignore this email.`); };
 const aud = (t, p, action, target, detail) => t.engine.audit(action, target, detail, p.actor); // admin actions go in the workspace audit log
 
 const SECURITY_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN', ...(PUBLIC_URL.startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
@@ -543,7 +543,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const n = tenants.list().length;
-  console.log(`Sentrix running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (database: ${DB}, ${n} workspace${n === 1 ? '' : 's'})`);
+  console.log(`IDENT running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (database: ${DB}, ${n} workspace${n === 1 ? '' : 's'})`);
   ops.alert(`started v${release.version()} (schema ${MIG.to}), ${n} workspace${n === 1 ? '' : 's'}` + (MIG.from !== MIG.to ? `. Database upgraded from schema ${MIG.from} to ${MIG.to}` + (MIG.backup ? `, backup: ${MIG.backup}` : '') : ''));
   if (!accounts.hasUsers()) console.log(API_KEY ? 'No accounts yet: open the console, enter the API key, and create the admin.' : 'WARNING: no accounts and no SENTRIX_API_KEY. Anyone who can reach this port controls the engine. Create the admin in the console first.');
   const prov = oauth.list().map((x) => x.label); if (prov.length) console.log('Sign-in with: ' + prov.join(', '));

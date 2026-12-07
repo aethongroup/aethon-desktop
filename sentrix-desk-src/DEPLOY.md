@@ -1,4 +1,4 @@
-# نشر Sentrix على سيرفر بـ HTTPS
+# نشر IDENT على سيرفر بـ HTTPS
 
 الطريقة دي بتشتغل على أي VPS (Hetzner, DigitalOcean, Contabo, AWS Lightsail...). السيرفر بيشتغل جوه Docker، وCaddy قدامه بيجيب شهادة HTTPS من Let's Encrypt ويجدّدها لوحده.
 

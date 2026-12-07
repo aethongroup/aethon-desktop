@@ -1,5 +1,5 @@
 'use strict';
-// Bridge for the in-app update card served from the local Sentrix console.
+// Bridge for the in-app update card served from the local IDENT console.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('aethonUpdater', {
   check: () => ipcRenderer.invoke('update:check'),

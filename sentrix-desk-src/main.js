@@ -1,5 +1,5 @@
 'use strict';
-// Sentrix Desktop: runs the full Sentrix engine locally (own database, webhooks, cron) and opens the console.
+// IDENT Desktop: runs the full IDENT engine locally (own database, webhooks, cron) and opens the console.
 const { app, dialog } = require('electron');
 const { createShell } = require('./shell');
 const { spawn } = require('child_process');
@@ -20,12 +20,12 @@ async function start() {
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
   let log = ''; for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log = (log + d).slice(-4000); });
-  child.on('exit', (c) => { if (!app.isQuitting) { dialog.showErrorBox('Sentrix engine stopped', 'Exit code ' + c + '\n' + log); app.quit(); } });
+  child.on('exit', (c) => { if (!app.isQuitting) { dialog.showErrorBox('IDENT engine stopped', 'Exit code ' + c + '\n' + log); app.quit(); } });
   await waitHealth(port);
 }
 async function createWindow() {
   const origin = 'http://127.0.0.1:' + port;
-  const sh = createShell({ title: 'Sentrix', bg: '#06070d', externalOk: (u) => u.startsWith(origin), contentPreload: path.join(__dirname, 'preload-update.js') });
+  const sh = createShell({ title: 'IDENT', bg: '#06070d', externalOk: (u) => u.startsWith(origin), contentPreload: path.join(__dirname, 'preload-update.js') });
   win = sh.win;
   // In-app updates: the console asks the main process for a new version and installs it.
   try { require('./updater').install({ product: 'sentrix', getView: () => sh.content }); } catch (e) { console.log('updater:', e.message); }
@@ -53,7 +53,7 @@ async function shot(sh) {
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(async () => { try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('Sentrix could not start', String(e.message || e)); app.quit(); } });
+  app.whenReady().then(async () => { try { await start(); await createWindow(); } catch (e) { dialog.showErrorBox('IDENT could not start', String(e.message || e)); app.quit(); } });
   app.on('before-quit', () => { app.isQuitting = true; if (child) child.kill(); });
   app.on('window-all-closed', () => app.quit());
 }

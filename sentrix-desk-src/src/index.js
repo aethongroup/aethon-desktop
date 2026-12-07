@@ -18,7 +18,7 @@ function start(env = process.env) {
   const scheduler = new Scheduler(engine, { log });
   const server = createServer(engine, { apiKey: env.SENTRIX_API_KEY, log, trustProxy: env.SENTRIX_TRUST_PROXY === '1', hookRate: Number(env.SENTRIX_HOOK_RATE || 300), authFailRate: Number(env.SENTRIX_AUTH_FAIL_RATE || 20) });
   if (!env.SENTRIX_API_KEY && host !== '127.0.0.1') log('WARNING: SENTRIX_API_KEY is not set and HOST is not loopback. The management API is open.');
-  server.listen(port, host, () => log(`Sentrix engine listening on http://${host}:${port}`));
+  server.listen(port, host, () => log(`IDENT engine listening on http://${host}:${port}`));
   scheduler.start();
   const stop = () => { scheduler.stop(); engine.store.flush(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);

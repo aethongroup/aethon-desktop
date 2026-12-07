@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# One-shot installer for a fresh Ubuntu/Debian server: Docker + firewall + Sentrix + automatic HTTPS + daily backups.
+# One-shot installer for a fresh Ubuntu/Debian server: Docker + firewall + IDENT + automatic HTTPS + daily backups.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run as root: sudo bash deploy/install.sh"; exit 1; }
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 
 DOMAIN="${DOMAIN:-}"; ACME_EMAIL="${ACME_EMAIL:-}"
-[ -n "$DOMAIN" ] || read -rp "Domain for Sentrix (e.g. app.example.com): " DOMAIN
+[ -n "$DOMAIN" ] || read -rp "Domain for IDENT (e.g. app.example.com): " DOMAIN
 [ -n "$ACME_EMAIL" ] || read -rp "Email for the HTTPS certificate: " ACME_EMAIL
 echo "$DOMAIN" | grep -Eq '^([a-z0-9-]+\.)+[a-z]{2,}$' || { echo "That does not look like a domain name."; exit 1; }
 echo "$ACME_EMAIL" | grep -Eq '^[^ @]+@[^ @]+\.[^ @]+$' || { echo "That does not look like an email."; exit 1; }
@@ -44,12 +44,12 @@ fi
 
 if grep -q '^SENTRIX_IMAGE=' .env; then docker compose pull sentrix && docker compose up -d --no-build; else docker compose up -d --build; fi
 
-echo "Waiting for Sentrix to start..."
+echo "Waiting for IDENT to start..."
 for _ in $(seq 1 40); do
   if docker compose exec -T sentrix node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then OK=1; break; fi
   sleep 3
 done
-[ "${OK:-0}" = 1 ] || { echo "Sentrix did not become healthy. See: docker compose logs sentrix"; exit 1; }
+[ "${OK:-0}" = 1 ] || { echo "IDENT did not become healthy. See: docker compose logs sentrix"; exit 1; }
 
 cat > /etc/cron.d/sentrix-backup <<CRON
 15 3 * * * root cd $HERE && docker compose exec -T sentrix node --disable-warning=ExperimentalWarning scripts/backup.js >> /var/log/sentrix-backup.log 2>&1

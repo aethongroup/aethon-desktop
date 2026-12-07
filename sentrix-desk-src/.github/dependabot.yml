@@ -1,4 +1,4 @@
-# Sentrix has no npm dependencies on purpose. What does age is the Docker base image and the CI actions: keep them current.
+# IDENT has no npm dependencies on purpose. What does age is the Docker base image and the CI actions: keep them current.
 version: 2
 updates:
   - package-ecosystem: docker

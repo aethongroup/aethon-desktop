@@ -11,7 +11,7 @@ const compact = (g) => JSON.stringify({ nodes: g.nodes.map(({ id, type, params }
 function systemPrompt(registry) {
   const lines = helpList().filter((h) => h && registry.has(h.type)).map((h) => `- ${h.type}: ${h.en} Example params: ${JSON.stringify(EXAMPLES[h.type] || {})}`);
   const ex = ['ai-lead-qualifier', 'form-to-airtable'].map((id, i) => { const t = TEMPLATES.find((x) => x.id === id); return t ? `Example ${i + 1}: ${JSON.stringify({ name: t.name, description: t.description, graph: JSON.parse(compact(t.graph)) })}` : ''; }).join('\n');
-  return `You design Sentrix workflows. Reply with ONE JSON object and nothing else:
+  return `You design IDENT workflows. Reply with ONE JSON object and nothing else:
 {"name": "short title", "description": "one sentence", "graph": {"nodes": [{"id": "snake_case_id", "type": "<node type>", "params": {}}], "edges": [{"from": "id", "to": "id", "port": "optional"}]}}
 Rules:
 - Start with exactly one trigger node: trigger.manual, trigger.webhook or trigger.cron.

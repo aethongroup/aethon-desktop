@@ -30,7 +30,7 @@ function api(type, required, build, shape = (body, res) => ({ status: res.status
 const root = (p, dflt) => String(p.baseUrl || dflt).replace(/\/+$/, '');
 
 
-// Google access tokens: pass `token` directly, or `clientId` + `clientSecret` + `refreshToken` and Sentrix fetches (and caches) a fresh token.
+// Google access tokens: pass `token` directly, or `clientId` + `clientSecret` + `refreshToken` and IDENT fetches (and caches) a fresh token.
 const gcache = new Map();
 async function googleToken(p, { signal, allowPrivate }) {
   if (p.token) return p.token;
@@ -76,7 +76,7 @@ module.exports = [
   }, (b) => ({ number: b && b.number, url: b && b.html_url })),
   api('openai.chat', ['apiKey', 'prompt'], (p) => ({ url: `${root(p, 'https://api.openai.com')}/v1/chat/completions`, headers: { authorization: `Bearer ${p.apiKey}` }, body: { model: p.model || 'gpt-4o-mini', messages: [...(p.system ? [{ role: 'system', content: String(p.system) }] : []), { role: 'user', content: String(p.prompt) }], ...(p.maxTokens ? { max_tokens: Number(p.maxTokens) } : {}) } }), (b) => ({ text: b && b.choices && b.choices[0] && b.choices[0].message && b.choices[0].message.content, usage: b && b.usage })),
   api('anthropic.chat', ['apiKey', 'prompt'], (p) => ({ url: `${root(p, 'https://api.anthropic.com')}/v1/messages`, headers: { 'x-api-key': p.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: { model: p.model || 'claude-sonnet-5-5', max_tokens: Number(p.maxTokens) || 1024, ...(p.system ? { system: String(p.system) } : {}), messages: [{ role: 'user', content: String(p.prompt) }] } }), (b) => ({ text: b && Array.isArray(b.content) ? b.content.filter((c) => c.type === 'text').map((c) => c.text).join('') : undefined, usage: b && b.usage })),
-  // Google. The token is an OAuth access token (short lived). Sentrix does not do the OAuth login or refresh yet.
+  // Google. The token is an OAuth access token (short lived). IDENT does not do the OAuth login or refresh yet.
   google('sheets.appendRow', ['spreadsheetId', 'range', 'values'], (p) => {
     const rows = Array.isArray(p.values) ? (p.values.length && p.values.every(Array.isArray) ? p.values : [p.values]) : null;
     if (!rows) throw bad('params.values must be an array (one row) or an array of rows');

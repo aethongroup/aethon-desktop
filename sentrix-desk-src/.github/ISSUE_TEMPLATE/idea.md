@@ -1,6 +1,6 @@
 ---
 name: Idea
-about: Something that would make Sentrix better
+about: Something that would make IDENT better
 ---
 **The problem you want solved**
 

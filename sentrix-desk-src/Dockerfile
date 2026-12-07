@@ -1,6 +1,6 @@
 FROM node:22-alpine
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="Sentrix" org.opencontainers.image.version="$VERSION"
+LABEL org.opencontainers.image.title="IDENT" org.opencontainers.image.version="$VERSION"
 WORKDIR /app
 COPY --chown=node:node . .
 RUN mkdir -p /app/data && chown -R node:node /app/data

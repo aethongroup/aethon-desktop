@@ -1,5 +1,5 @@
 'use strict';
-// Shared window shell: frameless window, custom Sentrix title bar (min/max/close chips) on top, app content below.
+// Shared window shell: frameless window, custom IDENT title bar (min/max/close chips) on top, app content below.
 const { app, BaseWindow, WebContentsView, ipcMain, shell, Menu, nativeTheme } = require('electron');
 const path = require('path'), fs = require('fs');
 const BAR = 36;

@@ -34,7 +34,7 @@ const get = (p, init = {}) => fetch(base + p, { redirect: 'manual', signal: Abor
     r = await get('/api/workflows', { headers: { authorization: 'Bearer wrong-' + key } }); out(r.status === 401 ? 'PASS' : 'FAIL', `a wrong key is refused (${r.status})`);
     if (key.length < 24) out('WARN', 'the API key is short; use openssl rand -hex 32');
   }
-  r = await get('/hooks/none/x', { method: 'POST' }); out(r.status === 404 && (r.headers.get('content-type') || '').includes('json') ? 'PASS' : 'FAIL', `webhook URLs reach Sentrix (${r.status})`);
+  r = await get('/hooks/none/x', { method: 'POST' }); out(r.status === 404 && (r.headers.get('content-type') || '').includes('json') ? 'PASS' : 'FAIL', `webhook URLs reach IDENT (${r.status})`);
   r = await get('/billing/stripe-webhook', { method: 'POST', body: '{}' }); out(r.status === 400 ? 'PASS' : 'FAIL', `unsigned Stripe webhooks are refused (${r.status})`);
   r = await get('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(2 * 1024 * 1024) }).catch(() => ({ status: 0 })); out(r.status === 413 ? 'PASS' : 'WARN', `oversized request is refused (${r.status})`);
   console.log(bad ? `\n${bad} problem(s) to fix.` : '\nAll checks passed.'); process.exit(bad ? 1 : 0);

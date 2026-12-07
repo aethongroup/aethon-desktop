@@ -1,5 +1,5 @@
 'use strict';
-// What people using Sentrix tell us: ideas, bugs, questions. The platform admin reads them in the Platform tab.
+// What people using IDENT tell us: ideas, bugs, questions. The platform admin reads them in the Platform tab.
 const { httpError } = require('./engine');
 const KINDS = ['idea', 'bug', 'question', 'praise'], STATUS = ['new', 'seen', 'done'];
 class Feedback {

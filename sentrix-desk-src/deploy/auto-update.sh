@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update Sentrix to the newest image of its channel (for example ghcr.io/you/sentrix:2, which only moves within version 2),
+# Update IDENT to the newest image of its channel (for example ghcr.io/you/sentrix:2, which only moves within version 2),
 # with a backup first and an automatic rollback if the new version does not come up healthy.
 # Exit codes: 0 updated or already current, 1 failed (or rolled back), 2 not configured, 3 waiting for a newer image than a known bad one.
 set -uo pipefail

@@ -5,7 +5,7 @@ def ok(c,msg,extra=''): print(('PASS ' if c else 'FAIL ')+msg+(('  -> '+str(extr
 def run(cmd,**kw): return subprocess.run(cmd,capture_output=True,text=True,**kw)
 VERSION=json.load(open('package.json'))['version']
 # ---- release notes
-r=run(['node','scripts/release-notes.js',VERSION]); ok(r.returncode==0 and r.stdout.startswith('## Sentrix '+VERSION) and '  - ' in r.stdout,'release notes are built from the changelog (English line + Arabic line)',r.stderr)
+r=run(['node','scripts/release-notes.js',VERSION]); ok(r.returncode==0 and r.stdout.startswith('## IDENT '+VERSION) and '  - ' in r.stdout,'release notes are built from the changelog (English line + Arabic line)',r.stderr)
 ok(run(['node','scripts/release-notes.js','9.9.9']).returncode==1,'a version without a changelog entry cannot be released')
 # ---- bump
 tmp=tempfile.mkdtemp(); shutil.copy('package.json',tmp); shutil.copy('CHANGELOG.md',tmp); env={**os.environ,'SENTRIX_ROOT':tmp}

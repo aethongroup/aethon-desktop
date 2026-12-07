@@ -65,7 +65,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if anth and s.headers.get('x-api-key')!='sk-ant-test': return s.out(401,{'error':{'message':'bad key'}})
         msgs=b['messages']
         system=b.get('system') if anth else (msgs[0]['content'] if msgs and msgs[0]['role']=='system' else '')
-        if 'You design Sentrix workflows' in (system or ''):
+        if 'You design IDENT workflows' in (system or ''):
             txt=gen_reply([m for m in msgs if m['role']!='system'])
             if anth: return s.out(200,{'content':[{'type':'text','text':txt}],'stop_reason':'end_turn','usage':{'input_tokens':100,'output_tokens':50}})
             return s.out(200,{'choices':[{'message':{'role':'assistant','content':txt}}],'usage':{'prompt_tokens':100,'completion_tokens':50}})

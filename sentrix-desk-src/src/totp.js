@@ -19,5 +19,5 @@ function verify(secretB32, code, lastStep = 0, t = Date.now()) {
   return null;
 }
 const newSecret = () => b32encode(crypto.randomBytes(20));
-const uri = (email, secret, issuer = 'Sentrix') => `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+const uri = (email, secret, issuer = 'IDENT') => `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 module.exports = { b32encode, b32decode, hotp, stepOf, verify, newSecret, uri };

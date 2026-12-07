@@ -1,5 +1,5 @@
 'use strict';
-// DATUM in-app updates for Sentrix: check the shared version endpoint, download, verify, install over.
+// DATUM in-app updates for IDENT: check the shared version endpoint, download, verify, install over.
 const { app, ipcMain, shell } = require('electron');
 const path = require('path'), fs = require('fs'), https = require('https'), http = require('http');
 const { spawn } = require('child_process');

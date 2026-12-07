@@ -12,4 +12,4 @@ if (i < 0) { console.error(`CHANGELOG.md has no entry for ${v}. Add one before r
 const body = []; for (let j = i + 1; j < lines.length && !/^##\s/.test(lines[j]); j++) body.push(lines[j]);
 const items = body.map((l) => /^-\s+(.+)$/.exec(l.trim())).filter(Boolean).map((m) => { const [en, ar] = m[1].split(' // '); return `- ${en.trim()}${ar ? `\n  - ${ar.trim()}` : ''}`; });
 if (!items.length || items.some((x) => /TODO/.test(x))) { console.error(`the entry for ${v} is empty or still has TODO in it`); process.exit(1); }
-console.log(`## Sentrix ${v}\n\n${items.join('\n')}\n`);
+console.log(`## IDENT ${v}\n\n${items.join('\n')}\n`);
