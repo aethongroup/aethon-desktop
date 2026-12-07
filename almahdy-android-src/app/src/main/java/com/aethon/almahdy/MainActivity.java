@@ -116,22 +116,8 @@ public class MainActivity extends Activity {
         // Android 12's splash is the one screen before the app; it is held
         // until the page has actually drawn, so it cannot hand over to a black
         // window. On an older phone there is no system splash to hold, and the
-        // hidden WebView over the cream window does the same job.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                getSplashScreen().setKeepOnScreenCondition(
-                        new android.window.SplashScreen.KeepOnScreenCondition() {
-                            @Override
-                            public boolean shouldKeepOnScreen() {
-                                return !pageCommitted
-                                        && SystemClock.uptimeMillis() - createdMs < 12000;
-                            }
-                        });
-                Log.i(TAG, "splash held until the page draws");
-            } catch (Throwable t) {
-                Log.i(TAG, "splash could not be held: " + t);
-            }
-        }
+        // cream sheet over the WebView does the same job.
+        holdSplashUntilPageDraws();
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor(PAGE_BG));
@@ -871,6 +857,47 @@ public class MainActivity extends Activity {
      * moment before they hide themselves again. Applied on every focus change,
      * so a dialog or the keyboard cannot leave the app in a windowed state.
      */
+    /**
+     * Keep Android 12's splash on screen until the page has drawn its first
+     * content. It is the one screen before the app, and without this it hands
+     * over to the WebView's black first surface. Reflection, because the call
+     * exists only on API 31 and the app runs on 23 and up.
+     */
+    private void holdSplashUntilPageDraws() {
+        if (Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        try {
+            final Class<?> cond = Class.forName("android.window.SplashScreen$KeepOnScreenCondition");
+            Object keep = java.lang.reflect.Proxy.newProxyInstance(
+                    cond.getClassLoader(), new Class<?>[]{cond},
+                    new java.lang.reflect.InvocationHandler() {
+                        @Override
+                        public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] a) {
+                            String name = m.getName();
+                            if ("shouldKeepOnScreen".equals(name)) {
+                                return !pageCommitted
+                                        && SystemClock.uptimeMillis() - createdMs < 12000;
+                            }
+                            if ("hashCode".equals(name)) {
+                                return System.identityHashCode(proxy);
+                            }
+                            if ("equals".equals(name)) {
+                                return a != null && a.length == 1 && a[0] == proxy;
+                            }
+                            return "keep-on-screen";
+                        }
+                    });
+            Object splash = Activity.class.getMethod("getSplashScreen").invoke(this);
+            Class.forName("android.window.SplashScreen")
+                    .getMethod("setKeepOnScreenCondition", cond)
+                    .invoke(splash, keep);
+            Log.i(TAG, "splash held until the page draws");
+        } catch (Throwable t) {
+            Log.i(TAG, "splash could not be held: " + t);
+        }
+    }
+
     private void goFullScreen() {
         WindowInsetsControllerCompat c =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
