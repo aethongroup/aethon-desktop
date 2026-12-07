@@ -1,6 +1,6 @@
 {
   "name": "lucid-app",
-  "version": "1.9.36",
+  "version": "1.9.45",
   "private": true,
   "description": "LUCID by DATUM - Capacitor 6 Android app (bundled UI, offline-first)",
   "scripts": {
