@@ -195,6 +195,7 @@ window.LUCIDTR['ar-SA'] = {
   "Sorry, image generation is busy right now. Try again in a moment.": "عذرًا، توليد الصور مشغول الآن. حاول بعد قليل.",
   "Sound is blocked. Tap the screen and try again": "الصوت محظور. اضغط على الشاشة وحاول مرة أخرى",
   "Download app": "نزّل التطبيق",
+  "Install app": "ثبّت التطبيق",
   "Code Canvas": "لوحة الشيفرة",
   "Code": "شيفرة",
   "Split": "تقسيم",

@@ -131,6 +131,8 @@ function loadSettings() {
   });
 }
 let S = loadSettings();
+/* The deferred install prompt, held between the event and the tap. */
+let installEvent = null;
 
 const written = new Map();
 const fp = c => [c.updatedAt || 0, (c.messages || []).length, c.title || '', c.pinned ? 1 : 0, c.folder || '', (c.draft || '').length].join('|');
@@ -1833,6 +1835,28 @@ function openDiff() {
 
 function initTools() {
   buildTools();
+  /* LUCID installs from the browser: it has a service worker and a manifest, but Chrome only offers
+     the install prompt through this event, and with no handler the only way in is the address-bar
+     icon most people never find. The control is hidden until the event fires, and it goes away again
+     once the app is installed or the prompt has been answered - a button that cannot do anything is
+     worse than no button. The pattern is the one PRISM and SENTRIX already use. */
+  const ib = $('#btnInstall');
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installEvent = e;
+    if (ib) ib.hidden = false;
+  });
+  addEventListener('appinstalled', () => {
+    installEvent = null;
+    if (ib) ib.hidden = true;
+  });
+  if (ib) ib.onclick = async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch (e) {}
+    installEvent = null;
+    ib.hidden = true;
+  };
   const sl = $('#setLang');
   if (sl) sl.addEventListener('change', () => setTimeout(buildTools, 80));
   document.addEventListener('keydown', e => {
