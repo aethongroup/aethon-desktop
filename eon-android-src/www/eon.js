@@ -58,7 +58,8 @@ document.addEventListener('keydown',function(e){var o=document.getElementById('l
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.77';
+var VER='0.78';
+var PRODUCT='1.12.7';   /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -514,7 +515,7 @@ function bindNet(){
 }
 function vAbout(){
   var layers=[['EXPERIENCE','dashboard, chat, network map','live'],['IDENTITY','Ed25519 keys, signed messages','live'],['GENESIS','genome, validation, lineage','live'],['COGNITION','free AI chain, bounded','live'],['MEMORY','4 types, export and delete','live'],['RUNTIME','per-entity limits, pause, quarantine','partial'],['NETWORK','EONP/1.0 tasks and results','live'],['EVOLUTION','proposals, tests, rollback','live'],['GOVERNANCE','permissions, audit, human approval','live'],['RELATIONSHIPS','account-scoped entity links and requests','live'],['FEDERATION','signed cross-server connection requests','partial']];
-  return '<h1>'+L('What is v0','ما هي النسخة v0')+'</h1><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.','EON تحوّل الذكاء الاصطناعي إلى كيان مستمر: هوية خاصة، تكوين يعرّفه، ذاكرة تنمو، وقواعد يضعها إنسان. هذه النسخة الأولى تعمل في متصفحك ودالة سحابية مجانية صغيرة.')+'</div></div>'+
+  return '<h1>'+L('What is v0','ما هي النسخة v0')+'</h1><div class="card"><div class="sm"><b>EON '+PRODUCT+'</b> · build '+VER+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.','EON تحوّل الذكاء الاصطناعي إلى كيان مستمر: هوية خاصة، تكوين يعرّفه، ذاكرة تنمو، وقواعد يضعها إنسان. هذه النسخة الأولى تعمل في متصفحك ودالة سحابية مجانية صغيرة.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+T(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+T(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet','لم يُنفذ بعد')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.','الاتحاد بين الخوادم يدعم طلبات الاتصال الموقعة حالياً؛ أما الرسائل المباشرة ونقل الملكية وسمعة الكيانات واستخدام الأدوات الحقيقية (الإجراءات الخارجية مقفلة) والمؤسسات متعددة المستخدمين فلم تُنفذ بعد. لا شيء هنا يدّعي وعياً أو استقلالية حقيقية.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+L('Your data','بياناتك')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.','الكيانات والمفاتيح والذاكرة في هذا المتصفح. مسح بيانات الموقع يحذفها. رسائلك للكيان تُرسل لعقل EON AI للحصول على رد.')+'</div></div>'+vPerm()+vBackup()
@@ -867,7 +868,7 @@ async function otaCheck(opts){
   if(!latest){
     try{var r=await fetch('/api/version',{headers:{accept:'application/json'}});if(!r.ok)throw 0;var d=await r.json();
       /* a packaged app compares product versions; the browser has no product version, only its build
-         counter, so it compares build numbers and never reports itself out of date against 1.12.6 */
+         counter, so it compares build numbers and never reports itself out of date against 1.12.7 */
       latest=otaProduct()?d.version:(d.build||d.version);url=(d.platforms&&d.platforms[OTA.platform])||''}catch(e){OTA.checking=false;return otaSync()}
   }
   OTA.checking=false;OTA.checkedAt=Date.now();OTA.latest=latest||'';OTA.url=url||'';
@@ -939,7 +940,11 @@ window.addEventListener('aethon-auth',function(){sync(true);if(location.hash==='
 /* translate the shared sign-in popup text (its own file only knows EN/AR) */
 (function(){var busy=0;function fix(){if(busy||lang==='en')return;busy=1;try{document.querySelectorAll('[class*="aeth"]').forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){var v=n.textContent,k=v.trim();if(k){var t=T(k);if(t!==k)n.textContent=v.replace(k,t)}}r.querySelectorAll('[aria-label],[title]').forEach(function(e){['aria-label','title'].forEach(function(a){var v=e.getAttribute(a);if(v&&T(v)!==v)e.setAttribute(a,T(v))})})})}catch(e){}busy=0}
 new MutationObserver(function(){fix()}).observe(document.documentElement,{childList:true,subtree:true,characterData:false});window.addEventListener('eon-lang',fix);document.addEventListener('DOMContentLoaded',fix)})();
-loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
+/* the opening screen leaves when the app has actually painted, not on a timer: two frames after the
+   first render, so the person sees chrome rather than a dark window */
+try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
+try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}})})}catch(e){};setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
 window.__EON={DB:function(){return DB},create:createEntity,sign:sign,verify:verify};
 /* offline support: web only (the Android and desktop apps already ship their files) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!window.eonAndroid&&!isDesk()){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}

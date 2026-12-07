@@ -14,6 +14,9 @@ import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.os.SystemClock;
+import android.util.Log;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -77,8 +80,21 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    /* Startup timing, so a slow first paint can be attributed instead of guessed at: every line below
+       prints EONSTART and the milliseconds since the process started. The page adds its own marks
+       (app-first-paint) through eonAndroid.mark(). Read with: adb logcat -s EONSTART */
+    private static final long T0 = SystemClock.elapsedRealtime();
+    private static void mark(String name) { Log.i("EONSTART", name + " " + (SystemClock.elapsedRealtime() - T0) + "ms"); }
+
     public void onCreate(Bundle savedInstanceState) {
+        mark("onCreate");
         super.onCreate(savedInstanceState);
+        mark("bridge-ready");
+        try {
+            getBridge().getWebView().postVisualStateCallback(1L, new WebView.PostVisualStateCallback() {
+                @Override public void onComplete(long id) { mark("webview-first-visual"); }
+            });
+        } catch (Throwable t) { mark("no-visual-callback"); }
         getBridge().getWebView().addJavascriptInterface(new Object() {
             @JavascriptInterface
             public String status() {
@@ -116,48 +132,9 @@ public class MainActivity extends BridgeActivity {
             }
             @JavascriptInterface
             public void openSettings() { open("notif"); }
+            @JavascriptInterface
+            public void mark(final String name) { MainActivity.mark("js-" + name); }
         }, "eonAndroid");
-    }
-
-    /**
-     * A WebView that sat behind another activity comes back with its page
-     * frozen: resumeTimers on its own does not release it, a visibility toggle
-     * in the same message does. The page then reports its own
-     * document.visibilityState, which is what the gate reads - not the absence
-     * of a crash.
-     */
-    @Override
-    public void onResume() {
-        super.onResume();
-        try {
-            final android.webkit.WebView w = getBridge().getWebView();
-            w.onResume();
-            w.resumeTimers();
-            w.setVisibility(android.view.View.INVISIBLE);
-            w.setVisibility(android.view.View.VISIBLE);
-            w.postDelayed(new Runnable() {
-                public void run() {
-                    try {
-                        w.evaluateJavascript(
-                                "(function(){return 'vis='+document.visibilityState+' hidden='+document.hidden;})()",
-                                new android.webkit.ValueCallback<String>() {
-                                    public void onReceiveValue(String v) {
-                                        android.util.Log.i("EON", "after resume " + v);
-                                    }
-                                });
-                    } catch (Exception e) {
-                        android.util.Log.i("EON", "after resume could not be asked " + e);
-                    }
-                }
-            }, 1200);
-        } catch (Exception e) {
-            android.util.Log.i("EON", "after resume failed " + e);
-        }
-    }
-
-    @Override
-    public void onPause() {
-        try { getBridge().getWebView().onPause(); } catch (Exception e) {}
-        super.onPause();
+        mark("onCreate-done");
     }
 }

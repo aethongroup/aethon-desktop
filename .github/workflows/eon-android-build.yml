@@ -49,6 +49,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A versionCode a phone refuses is not caught anywhere else: the build
+      # succeeds, the APK signs, the release goes out, and the person taps
+      # update and gets "App not installed". 1.12.7 as 1127 (the dots stripped
+      # out of the versionName) is smaller than 1.11.9's 11109, which is
+      # exactly that fault. Both halves are checked: the code matches the
+      # versionName, and it rises above the code of the release that actually
+      # went out - not the one we meant to publish.
+      - name: Refuse a versionCode that does not rise
+        shell: bash
+        run: |
+          set -e
+          cat tools/published-versioncode.txt
+          python3 tools/check-versioncode.py --version "$VERSION" --code "$VCODE"
+          node tests/versioncode-floor-regression.mjs
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -68,6 +83,9 @@ jobs:
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
           sed -i -E "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" eon-android-src/package.json
           grep -m1 '"version"' eon-android-src/package.json
+          # the stamped tree is checked too, so the code the build actually
+          # compiles is the one that cleared the floor
+          python3 tools/check-versioncode.py --gradle "$G"
 
       - name: Install the Capacitor libraries the Gradle build links against
         shell: bash
@@ -132,7 +150,7 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; exit 1; }
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
-          grep -q "VER='0.77'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.77"; exit 1; }
+          grep -q "VER='0.78'" /tmp/webver.txt || { echo "FAIL: the packaged web app is not 0.78"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q 'eon-open.js?v=7' || { echo "FAIL: the packaged index does not load the opening screen"; exit 1; }
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
@@ -224,3 +242,18 @@ jobs:
           test "$(sha256sum ./*.apk | cut -d' ' -f1)" = "$(cut -d' ' -f1 EON-Android-$VERSION.sha256)" \
             || { echo "FAIL: the released APK's sha256 is not the one the build recorded"; exit 1; }
           echo "PASS: the release carries versionName $VERSION, versionCode $VCODE, and the recorded sha256"
+          # The floor rises with the release, not with intent. A floor written
+          # when a version is planned stops being a floor the moment that plan
+          # changes, and the next build is then checked against a code that was
+          # never on a phone.
+          echo "$VCODE" > tools/published-versioncode.txt
+          git config user.name "aethon-ci"
+          git config user.email "ci@aethon.invalid"
+          git add tools/published-versioncode.txt
+          if git diff --cached --quiet; then
+            echo "the published floor already reads $VCODE"
+          else
+            git commit -m "EON: published $VERSION as versionCode $VCODE (floor)"
+            git push origin HEAD:main
+            echo "floor now $VCODE"
+          fi
