@@ -6105,5 +6105,23 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
 </script>
 
 
+<script>
+/* The legal footer's node is filled by the shared account script from datumhq, which a packaged app with
+   no network never reaches - so the installed app shipped with an empty footer. The words are already in
+   this app's own dictionary, so fill them here when the host has not done so shortly after load. The host
+   always wins: this only ever runs on a node that is still empty. */
+(function () {
+  function fill() {
+    try {
+      var n = document.querySelector('[data-datum-legal]');
+      if (!n || (n.textContent || '').trim()) return;
+      var s = (typeof t === 'function') ? t('A PRODUCT OF DATUM TECHNOLOGY GROUP') : '';
+      if (s) n.textContent = s;
+    } catch (e) {}
+  }
+  setTimeout(fill, 1800);
+  setTimeout(fill, 4500);
+})();
+</script>
 </body>
 </html>

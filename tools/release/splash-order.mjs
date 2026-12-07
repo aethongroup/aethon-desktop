@@ -41,6 +41,13 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 await page.evaluateOnNewDocument(installPromotionCounter);
+// The packaged app has no network, so the shared host script never arrives. Block it here and require
+// the page to fill its own legal footer from the bundle: that is the state a user with no connection sees.
+await page.setRequestInterception(true);
+page.on('request', (req) => {
+  const u = req.url();
+  if (u.includes('datumhq.pages.dev')) { req.abort().catch(() => {}); } else { req.continue().catch(() => {}); }
+});
 await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
 const cdp = await page.createCDPSession();
 await cdp.send('Network.enable');
@@ -177,9 +184,14 @@ await new Promise((r) => setTimeout(r, 15000));
 const subject = await page.evaluate(() => ({
   title: document.title, href: location.href, host: location.host,
   topbar: !!document.getElementById('topbar'), app: !!document.getElementById('app'),
+  legal: ((document.querySelector('[data-datum-legal]') || {}).textContent || '').trim(),
 }));
 console.log('subject ' + JSON.stringify(subject));
 const wantHost = new URL(URL_ARG).host;
+if (!subject.legal) {
+  console.error('VERDICT FAIL [footer-empty]: with the host script blocked the legal footer is empty, so the packaged app shows no footer at all');
+  process.exit(1);
+}
 if (subject.host !== wantHost || !/PRISM/i.test(subject.title || '') || !subject.topbar || !subject.app) {
   console.error('VERDICT FAIL [not-the-app]: the page in front is not PRISM (title="' + subject.title + '", host=' + subject.host + ', expected host=' + wantHost + ', topbar=' + subject.topbar + ', app=' + subject.app + ')');
   process.exit(1);
