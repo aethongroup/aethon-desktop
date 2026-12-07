@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The top of the screen on a phone that really has a notch.
+#
+# The emulator's cutout overlay would not enable (the list stayed unchecked), so
+# this gate runs on a device profile that ships with a hole punch instead. No
+# overlay, no emulation: the inset is real. The proof is a picture plus the
+# measurement: the page's own content must start below the notch.
+set -u
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+PKG=com.aethon.almahdy
+APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk 2>/dev/null | head -1)}
+EV=ev
+mkdir -p "$EV"
+echo "--- cutout gate: $APK"
+[ -n "$APK" ] || { echo "FAIL: no APK to install"; exit 1; }
+
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+echo "screen: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
+echo "cutouts on this device: $(adb shell dumpsys display 2>/dev/null | grep -o 'DisplayCutout{[^}]*}' | head -2 | tr '\n' ' ')"
+echo "cutout overlays checked: $(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | grep '\[x\]' | tr '\n' ' ')"
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install "$APK" || { echo "FAIL: the APK did not install"; exit 1; }
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$PKG/.MainActivity" --ez almahdy_live_probe true >/dev/null 2>&1 || true
+sleep 14
+adb exec-out screencap -p > "$EV/almahdy-cutout-full.png" 2>/dev/null || true
+adb logcat -d -s ALMAHDY:I > /tmp/cutout-log.txt 2>/dev/null || true
+grep "insets status=" /tmp/cutout-log.txt | tail -2 || true
+CT=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/')
+PB=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/')
+echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
+python3 almahdy-android-src/gate/cutout.py "$EV/almahdy-cutout-full.png" "${CT:-0}" "$EV" || exit 1
+ls -l "$EV"/*.png | head
