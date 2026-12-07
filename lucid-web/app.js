@@ -250,21 +250,39 @@ const DICT = {
     listening: 'Listening…', speaking: 'Speaking…', waitReply: 'Thinking…'
   }
 };
-const t = (k) => (DICT[S.lang] && DICT[S.lang][k]) || (S.lang === 'ar' ? DICT.ar[k] : (DICT.en[k] || DICT.ar[k])) || k;
+const t = (k) => {
+  const d = DICT[S.lang] && DICT[S.lang][k];
+  if (d) return d;
+  const en = DICT.en[k] || k;
+  const p = packOf(S.lang)[en];
+  return p || en;
+};
 
 
 /* ---------------- DOM translator (Arabic source -> English) ---------------- */
 const EN_ENTRIES = Object.entries(window.LUCID_EN || {}).sort((x, y) => y[0].length - x[0].length);
 const HAS_AR = /[\u0600-\u06FF]/;
-const PMAP = new Map();
-if (Array.isArray(window.LUCID_PACK) && window.LUCID_SRC) window.LUCID_SRC.forEach((k, i) => { if (window.LUCID_PACK[i]) PMAP.set(k, window.LUCID_PACK[i]); });
-const PENT = [...PMAP.entries()].filter(e => e[0].length >= 5).sort((x, y) => y[0].length - x[0].length);
-const PACKED = PMAP.size > 0;
+/* The interface language. One file per language, i18n/<code>.js, keyed by the English source string
+   in i18n-src.json - not by position. A positional pack shifts every slot after an inserted string
+   and still reads the right length, which is how LUCID shipped a pack that loaded and left the
+   interface English. A key that is absent here falls back to the English string, so a language can
+   be filled in a few keys at a time and still work. */
+const packOf = (code) => (window.LUCIDTR && window.LUCIDTR[code]) || {};
+const packEntries = new Map();
+function entriesFor(code) {
+  if (!packEntries.has(code)) {
+    const p = packOf(code);
+    packEntries.set(code, Object.keys(p).filter(k => k.length >= 5).map(k => [k, p[k]]).sort((a, b) => b[0].length - a[0].length));
+  }
+  return packEntries.get(code);
+}
+function hasPack(code) { return Object.keys(packOf(code || S.lang)).length > 0; }
 function packText(s) {
   if (s.length > 400) return s;
   const tr = s.trim(); if (!tr) return s;
-  const ex = PMAP.get(tr); if (ex) return s.replace(tr, ex);
-  for (const [k, v] of PENT) { if (s.includes(k)) s = s.split(k).join(v); }
+  const p = packOf(S.lang);
+  const ex = p[tr]; if (ex) return s.replace(tr, ex);
+  for (const [k, v] of entriesFor(S.lang)) { if (s.includes(k)) s = s.split(k).join(v); }
   return s;
 }
 /* Bidi isolation: a Latin run (URL, protocol, version, file name, English word) inside a
@@ -318,7 +336,11 @@ function trText(s) {
   s = String(s).replace(/[\u2066-\u2069]/g, '');
   if (S.lang === 'ar') return HAS_AR.test(s) ? isolateLtr(s) : isolateWhole(s);
   if (HAS_AR.test(s)) { for (const [k, v] of EN_ENTRIES) { if (s.includes(k)) s = s.split(k).join(v); } }
-  const out = PACKED ? packText(s) : s;
+  const out = S.lang === 'en' ? s : packText(s);
+  /* Isolation marks are for a right-to-left interface mixing in a Latin run. On a left-to-right
+     interface they are invisible noise that ends up in anything the person copies, so they are added
+     only when the document is actually rtl. */
+  if (!isRtlUi()) return out;
   return HAS_AR.test(out) ? isolateLtr(out) : isolateWhole(out);
 }
 window.trText = trText;
@@ -328,10 +350,14 @@ function trNode(n) {
   if (n.nodeType === 3) { if ((PACKED || HAS_AR.test(n.nodeValue)) && !(n.parentElement && n.parentElement.closest(SKIP_SEL))) { const v = trText(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
   if (n.nodeType !== 1) return;
   if (n.closest && n.closest(SKIP_SEL)) return;
-  for (const a of ['title', 'placeholder', 'aria-label']) { if (n.hasAttribute(a)) { const o = n.getAttribute(a); if (PACKED || HAS_AR.test(o)) { const v2 = trText(o); if (v2 !== o) n.setAttribute(a, v2); } } }
+  for (const a of ['title', 'placeholder', 'aria-label']) { if (n.hasAttribute(a)) { const o = n.getAttribute(a); if (hasPack() || HAS_AR.test(o)) { const v2 = trText(o); if (v2 !== o) n.setAttribute(a, v2); } } }
   n.childNodes.forEach(trNode);
 }
 function startTranslator() {
+  /* One observer, however many times a language is applied: a second observer would translate the
+     same node twice and, with a mutation observer watching, fight itself. */
+  if (startTranslator.once) { trNode(document.body); return; }
+  startTranslator.once = 1;
   trNode(document.body);
   new MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(trNode); else if (m.type === 'characterData') trNode(m.target); else trNode(m.target); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
@@ -1125,13 +1151,48 @@ function openSettings(tab) {
   if (tab) switchTab(tab);
   syncSettings();
 }
+/* Applying a language: the document's lang and dir first, then the pack, then the render. The pack is
+   a script tag, so it is fetched only when a language is actually used; English needs none. A pack
+   that fails to load is not an error - every key falls back to English, which is the whole point. */
+/* One selector, every language, each listed by its own display name. Built at startup and not when
+   the settings panel happens to be opened: a list that is only filled on demand reads as two
+   languages to anyone who never opens it. */
+function fillLangSelect() {
+  const sl = $('#setLang');
+  if (!sl) return;
+  if (!sl.dataset.full) {
+    sl.dataset.full = 1;
+    sl.innerHTML = (window.LUCID_LANGS || [['en-US', 'English']]).map(l => {
+      const v = l[0] === 'en-US' ? 'en' : l[0] === 'ar-EG' ? 'ar' : l[0];
+      return `<option value="${v}">${l[1]}</option>`;
+    }).join('');
+  }
+  sl.value = S.lang;
+}
+
+function applyLang(code, done) {
+  S.lang = code || 'en';
+  try { saveNow(); } catch (e) {}
+  const rtl = /^(ar|fa|he|ur|ps|sd|ug|ku|yi)(-|$)/i.test(S.lang);
+  document.documentElement.lang = S.lang;
+  document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+  packEntries.delete(S.lang);
+  const finish = () => { try { renderAll(); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
+  if (S.lang === 'en' || (window.LUCIDTR && window.LUCIDTR[S.lang])) { finish(); return; }
+  const v = (document.querySelector('meta[name=lucid-build]') || {}).content || 'v73';
+  const el = document.createElement('script');
+  el.src = 'i18n/' + S.lang + '.js?v=' + v;
+  el.onload = finish; el.onerror = finish;
+  document.head.appendChild(el);
+}
+
 function switchTab(name) {
   $$('#settingsTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('.tab-body').forEach(p => p.hidden = p.dataset.panel !== name);
   if (name === 'appearance') renderAnims();
 }
 function syncSettings() {
-  { const sl = $('#setLang'); if (sl && !sl.dataset.full) { sl.dataset.full = 1; sl.innerHTML = window.LUCID_LANGS.map(l => { const v = l[0] === 'en-US' ? 'en' : l[0] === 'ar-EG' ? 'ar' : l[0]; return `<option value="${v}">${l[1]}</option>`; }).join(''); } sl.value = S.lang; }
+  fillLangSelect();
   $('#setName').value = S.name || '';
   $('#setTheme').value = S.theme;
   $('#setFont').value = S.font;
@@ -1415,7 +1476,7 @@ function wire() {
   $('#settings').onclick = (e) => { if (e.target.id === 'settings') $('#settings').hidden = true; };
   $('#settingsTabs').onclick = (e) => { if (e.target.dataset.tab) switchTab(e.target.dataset.tab); };
 
-  $('#setLang').onchange = (e) => { S.lang = e.target.value; saveNow(); location.reload(); };
+  $('#setLang').onchange = (e) => applyLang(e.target.value);
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(S.lang === 'ar' ? 'تلقائي (نفس لغة رسالتك)' : 'Auto (same as your message)') + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(S.lang === 'ar' ? 'اتحفظ' : 'Saved'); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
   $('#setTheme').onchange = (e) => { S.theme = e.target.value; save(); applyTheme(); };
@@ -1668,7 +1729,7 @@ async function init() {
      it can take a second on a phone and none of it is in the first frame. The overlay hides on
      data-lucid-ready, which is set here, not after the chats load: a mark held for two seconds over a
      page that was ready in six hundred milliseconds is the same fault pointing the other way. */
-  applyTheme(); wire(); renderAll(); startTranslator();
+  applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   markReady();
   await loadChats();
   /* Default folder names are words, not names. Seeding them in the interface language at creation
@@ -1681,7 +1742,7 @@ async function init() {
       ? Object.assign({}, f, { name: PMAP.get(f.name) || f.name }) : f);
     S.foldersSeeded = 1; S.foldersFresh = 0; saveNow();
   }
-  applyTheme(); wire(); renderAll(); startTranslator();
+  applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   if (!S.chats.length) { /* welcome */ }
   else if (!S.activeChat) S.activeChat = S.chats[0].id;
   renderMain();

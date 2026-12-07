@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v73x">
+<meta name="lucid-build" content="v73y">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -101,7 +101,10 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
   document.documentElement.dir=/^(ar|fa|he|ur|ps|sd|ug|ku|yi)/i.test(l)?'rtl':'ltr';
   var m=document.querySelector('meta[name=lucid-build]');
   var v=m&&m.content?m.content:'v73';
-  if(l!=='en'&&l!=='ar')document.write('<script src="l/'+l+'.js?v='+v+'"><\/script>');
+  /* i18n/<code>.js, keyed by the English source string, loaded before app.js builds its text map.
+     The positional l/<code>.js packs are gone: they shifted with every inserted string and the
+     interface stayed English while the pack loaded cleanly. */
+  if(l!=='en')document.write('<script src="i18n/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
 <script src="lucid-open.js?v=85"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
@@ -286,7 +289,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=73"></script>
-<script src="app.js?v=76"></script>
+<script src="app.js?v=77"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";
