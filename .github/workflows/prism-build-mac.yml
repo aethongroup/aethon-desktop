@@ -238,15 +238,24 @@ jobs:
           python3 - <<'PY'
           import hashlib, json, os, sys
           man = json.load(open(os.path.join(os.environ['GITHUB_WORKSPACE'], 'dl', 'prism-payload-manifest.json')))
+          # The manifest's shape is the product's, not this workflow's: PRISM lists a per-file sha256
+          # under desktop_files, the older shape listed files_md5. Read whichever it carries and hash
+          # with the algorithm that goes with it, instead of dying on KeyError after a good build.
+          want_map = man.get('desktop_files') or man.get('files_md5') or {}
+          algo = hashlib.sha256 if man.get('desktop_files') else hashlib.md5
+          if not want_map:
+              sys.exit('the payload manifest lists no per-file hashes, so the readback cannot prove anything')
           pairs = {'main.js': 'ext/main.js', 'preload.js': 'ext/preload.js', 'app/ota.js': 'ext/app/ota.js', 'app/index.html': 'ext/app/index.html', 'app/sw.js': 'ext/app/sw.js'}
           bad = []
           for name, path in pairs.items():
               if not os.path.isfile(path):
                   bad.append(name + ' missing from the asar')
                   continue
-              got = hashlib.md5(open(path, 'rb').read()).hexdigest()
+              got = algo(open(path, 'rb').read()).hexdigest()
               print('%-16s %s' % (name, got))
-              if got != man['files_md5'][name]:
+              if name not in want_map:
+                  bad.append(name + ' is not named in the payload manifest')
+              elif got != want_map[name]:
                   bad.append(name + ' differs from the payload')
           pkg = json.load(open('ext/package.json'))
           print('version in the published dmg:', pkg.get('version'))
