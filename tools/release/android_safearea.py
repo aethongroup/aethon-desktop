@@ -1,4 +1,4 @@
-import sys, glob
+import sys, glob, os
 from PIL import Image
 import numpy as np
 APP=(9,13,23); BAR=(6,7,13); TOL=8
@@ -11,6 +11,14 @@ def bounds(p):
     bot=next((y for y in range(H-1,-1,-1) if rows[y]>0.5), None)
     return H, top, bot
 bad=[]
+# A shot that is not of the app cannot say anything about the app's safe area. The portrait dump is
+# taken right after the shot; if it names another package, the measurement is meaningless and must
+# fail here rather than be reported as a layout fault.
+for dump in ('ev/after-portrait.xml',):
+    if os.path.exists(dump):
+        x = open(dump, encoding='utf-8', errors='replace').read()
+        if 'package="app.sentrix"' not in x:
+            bad.append('%s: the shot is not of app.sentrix, so the safe-area measurement means nothing' % dump)
 for p in sorted(glob.glob('ev/*-portrait.png'))+sorted(glob.glob('ev/*-landscape.png')):
     H,top,bot=bounds(p)
     print('%-26s height=%d appTop=%s appBottom=%s' % (p,H,top,bot))
