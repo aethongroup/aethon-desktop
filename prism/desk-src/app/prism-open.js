@@ -166,16 +166,12 @@
       root.appendChild(box);
       document.body.appendChild(root);
 
-      /* full-resolution mark once it decodes; same artwork, nothing moves */
-      try {
-        var full = new Image();
-        full.onload = function () {
-          [whole, halfL, halfR].forEach(function (n) {
-            try { n.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {}
-          });
-        };
-        full.src = mark;
-      } catch (e) {}
+      /* No load-callback upgrade any more: the mark is the full-resolution file already, embedded, and
+         the layers get their background in the statement that creates them. An assignment inside an
+         image callback is the fault that left the overlay up with nothing on it. */
+      [halfL, halfR].forEach(function (n) {
+        try { n.style.backgroundImage = 'url(' + mark + ')'; } catch (e) {}
+      });
 
       function finish(why) {
         if (done) return;
