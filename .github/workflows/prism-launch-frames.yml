@@ -49,9 +49,11 @@ jobs:
               ev/resources.txt > "ev/res-$r.txt"
             echo "== drawable/$r"
             cat "ev/res-$r.txt"
+            # A release build shortens resource file paths (res/-j.png), so the density is read from
+            # the config column of the table, not from a file path. "(hdpi" cannot match "(xxhdpi)".
             for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-              grep -q "res/drawable-$d/" "ev/res-$r.txt" \
-                || { echo "FAIL: drawable/$r has no $d file in the APK"; exit 1; }
+              grep -qF "($d" "ev/res-$r.txt" \
+                || { echo "FAIL: drawable/$r has no $d entry in the APK table"; exit 1; }
             done
           done
           echo "PASS: splash_mark and splash_icon are in the APK at mdpi hdpi xhdpi xxhdpi xxxhdpi"
@@ -78,4 +80,43 @@ jobs:
         if: always()
         with:
           name: prism-launch-frames
+          path: ev/
+
+  # The same APK on the device that takes the pre-12 path, where the theme's windowBackground is the
+  # <drawable class="..."> the system inflates before the activity exists.
+  legacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh release download "${{ inputs.apk_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir apk
+          sha256sum apk/*.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pre-Android-12 launch path
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_3a
+          disable-animations: true
+          script: bash tools/device/legacy-launch.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-launch-legacy
           path: ev/
