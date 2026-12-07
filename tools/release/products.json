@@ -70,7 +70,6 @@
       "required": [
         "index.html",
         "sw.js",
-        "aethon-auth.js",
         "aethon-splash.js",
         "_worker.js",
         "_headers",
@@ -91,6 +90,11 @@
       ],
       "web_dir": "app",
       "must_contain": {
+        "app/index.html": [
+          "https://datumhq.pages.dev/datum-account.js",
+          "data-datum-account"
+        ],
+        
         "main.js": [
           "UPDATE_BASE",
           "ipcMain.handle('update:check'",

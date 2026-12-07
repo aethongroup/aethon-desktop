@@ -116,7 +116,16 @@ const PROBE = process.env.PRISM_LAUNCH_PROBE === '1';
    anything, and a dot that looks right and closes nothing is the same as no dot. Each click goes through the
    same ipc path a person's click does. */
 const WPROBE = process.env.PRISM_WINDOW_PROBE === '1';
-function probe(tag, extra){ if (PROBE) console.log('PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '')); }
+function probe(tag, extra){
+  if (!PROBE) return;
+  const line = 'PRISMPROBE ' + tag + ' ' + Date.now() + (extra ? ' ' + extra : '');
+  console.log(line);
+  /* A packaged Windows build is a GUI subsystem binary: whatever it writes to stdout usually goes nowhere
+     unless the parent redirected it, so a probe run on the installed app writes the same lines to a file
+     when one is named. Both paths carry identical text. */
+  const f = process.env.PRISM_PROBE_FILE;
+  if (f) { try { fs.appendFileSync(f, line + '\r\n'); } catch (e) {} }
+}
 
 function createWindow(){
   probe('create-window');
