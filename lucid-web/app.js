@@ -1696,6 +1696,11 @@ function markReady() {
   requestAnimationFrame(function () {
     requestAnimationFrame(function () {
       try {
+        /* The app's own "up" instant, on the page's navigation clock. A device run reads this out of
+           the page (MainActivity logs it as `appup nav=`): first-contentful-paint is satisfied by the
+           opening overlay's own fill, so an fcp number is the splash painting itself and can never
+           stand for this. */
+        window.__lucidAppUp = Math.round(performance.now());
         document.documentElement.setAttribute('data-lucid-ready', '1');
         window.dispatchEvent(new Event('lucid:ready'));
       } catch (e) {}

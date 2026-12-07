@@ -1,4 +1,4 @@
-const C = "v73s";
+const C = "v73t";
 const FILES = ["./",
   "index.html",
   "viewer.html",

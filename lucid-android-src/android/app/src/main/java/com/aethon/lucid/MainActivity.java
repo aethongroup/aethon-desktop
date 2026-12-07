@@ -174,7 +174,7 @@ public class MainActivity extends BridgeActivity {
        navigation start, so navwall + fp is the instant the page painted on the
        same clock as everything above. Polled, because a page that has painted
        may still be running its first script. */
-    private boolean pageLogged = false, ovStartLogged = false, ovHideLogged = false;
+    private boolean pageLogged = false, ovStartLogged = false, ovHideLogged = false, appUpLogged = false;
 
     /* The page's first paint, and the opening screen's own clock, read out of the page on the same
      * bridge. lucid-open.js writes its two marks onto window.__lucidOverlay; a console.log from the
@@ -191,9 +191,10 @@ public class MainActivity extends BridgeActivity {
                 + "var ov=window.__lucidOverlay||{};"
                 + "return 'fp='+fp+' fcp='+fcp+' navwall='+Math.round(o)"
                 + "+' now='+Math.round(performance.now())"
+                + "+' appup='+(typeof window.__lucidAppUp==='number'?window.__lucidAppUp:-1)"
                 + "+' ovstart='+(typeof ov.start==='number'?ov.start:-1)"
                 + "+' ovhide='+(typeof ov.hide==='number'?ov.hide:-1);"
-                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 ovstart=-1 ovhide=-1 err='+x}})()";
+                + "}catch(x){return 'fp=-1 fcp=-1 navwall=0 now=0 appup=-1 ovstart=-1 ovhide=-1 err='+x}})()";
         web.evaluateJavascript(js, value -> {
             String v = value == null ? "" : value.replace("\"", "");
             boolean painted = v.matches(".*fp=\\d+.*") || v.matches(".*fcp=\\d+.*");
@@ -201,6 +202,14 @@ public class MainActivity extends BridgeActivity {
                 pageLogged = true;
                 Log.i(TAG, "pagepaint ms=" + (SystemClock.uptimeMillis() - createdMs)
                         + " wall=" + System.currentTimeMillis() + " " + v);
+            }
+            long appUp = num(v, "appup");
+            if (!appUpLogged && appUp >= 0) {
+                appUpLogged = true;
+                /* The app's own report that it is built - not a paint entry. The opening overlay's fill
+                   satisfies first-contentful-paint, so fp/fcp is the splash painting itself; a timing
+                   probe that reads fcp as "the app painted" is reading the splash. */
+                Log.i(TAG, "appup nav=" + appUp);
             }
             long ovStart = num(v, "ovstart"), ovHide = num(v, "ovhide");
             if (!ovStartLogged && ovStart >= 0) {
@@ -211,7 +220,7 @@ public class MainActivity extends BridgeActivity {
                 ovHideLogged = true;
                 Log.i(TAG, "overlay hide nav=" + ovHide);
             }
-            boolean all = pageLogged && ovStartLogged && ovHideLogged;
+            boolean all = pageLogged && ovStartLogged && ovHideLogged && appUpLogged;
             if (!all && attempt < 80) {
                 web.postDelayed(() -> pollPagePaint(web, attempt + 1), 250);
             } else if (!pageLogged) {

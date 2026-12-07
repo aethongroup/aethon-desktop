@@ -30,6 +30,12 @@ paint. `tools/make-open-mark.py` is the only writer of that constant, and
 `tests/open-mark-embedded-regression.mjs` and `tests/lucid-open-trigger.mjs` fail the build if either
 fault returns.
 
-Measured first paint, headless Chrome at 390x844 DPR 3 with gzip on the wire: packaged www on software
-raster at 20x CPU 460ms; over the wire at 20x CPU + 0.8Mbps/300ms 928ms; at 6x CPU 204ms.
+Measured, headless Chrome at 412x915 DPR 2.625 with an Android 14 WebView user agent, file://:
+the app's own report (data-lucid-ready, logged on a device as `appup nav=`) at 774ms on 6x CPU and
+3311ms on 20x CPU + slow 3G; the cover came down 253ms and 264ms after that report.
+
+The paint entries in that same run (first-paint 232ms, first-contentful-paint 260ms) are NOT the app:
+the opening overlay's own fill satisfies first-contentful-paint, so an fcp number is the splash
+painting itself. Numbers quoted here as "first paint" before 1.9.29 were that - the splash, half a
+second before the app existed - and they should not be read as launch times.
 
