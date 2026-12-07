@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.6 - 2026-12-07
+- The opening screen now keeps its mark until the app has drawn, however long that takes, and freezes it instead of leaving it moving; a slow start shows a settled mark rather than a blank window // شاشة البداية بقت تفضل بالعلامة لحد ما التطبيق يرسم، مهما خد وقت، وبتثبّت الحركة؛ البداية البطيئة بتوري علامة ثابتة مش شاشة فاضية
+
 ## 2.2.5 - 2026-12-07
 - The opening screen now stays until the app has actually drawn, so you never look at a black window: the mark on #06070d, then the app // شاشة البداية بقت تفضل لحد ما التطبيق يرسم فعلاً، فمش هتشوف شاشة سودة: العلامة على #06070d وبعدين التطبيق
 

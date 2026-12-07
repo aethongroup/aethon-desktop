@@ -32,18 +32,35 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
     splash.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
     /* The splash hides when the app reports its first paint, not on a timer: a timer that fires
        before the app has painted leaves a flat dark window, which reads as a broken launch even
-       though every instrument says the splash went away on time. Ceiling 2.5 s for a page that never
-       paints. */
-    let fading = false;
+       though every instrument says the splash went away on time.
+       The 2.5 s ceiling is measured from the app's paint, not from the splash's start, so a cold
+       launch that takes 3.5 s keeps its mark for 3.5 s. The 8 s backstop is the last resort for a
+       page that never loads at all, and a backstop hide is a failure wherever it is read.
+       A floor of 650 ms stops a fast load from flashing the mark, and a hold past 2.5 s freezes the
+       mark's motion, because a mark still moving at four seconds looks stuck. */
+    const startAt = Date.now();
+    let fading = false, backstopFired = false, frozen = false, paintedAt = null;
     const kill = () => { try { if (splash) { win.contentView.removeChildView(splash); splash.webContents.close(); } } catch (e) {} splash = null; };
-    const fadeSplash = () => {
+    const record = (hiddenAt) => {
+      const rec = { startAt: startAt, paintedAt: paintedAt, hiddenAt: hiddenAt, backstop: backstopFired };
+      try { global.__sentrixOpen = rec; } catch (e) {}
+      console.log('[open] ' + JSON.stringify(rec));
+    };
+    const fadeSplash = (fromPaint) => {
       if (!splash || fading) return;
+      const now = Date.now();
+      if (fromPaint && now - startAt < 650) { setTimeout(() => fadeSplash(true), 650 - (now - startAt)); return; }
       fading = true;
+      if (now - startAt > 2500 && !frozen) {
+        frozen = true;
+        try { splash.webContents.executeJavaScript("(function(){var b=document.getElementById('b');if(b){b.style.animation='none';b.style.transform='none'}})()").catch(() => {}); } catch (e) {}
+      }
+      record(now);
       try { splash.webContents.executeJavaScript("(document.getElementById('s')||{classList:{add:function(){}}}).classList.add('out')").catch(() => {}); } catch (e) {}
       setTimeout(kill, 220);
     };
-    content.webContents.once('did-finish-load', fadeSplash);
-    setTimeout(fadeSplash, 2500);
+    content.webContents.once('did-finish-load', () => { paintedAt = Date.now(); fadeSplash(true); });
+    setTimeout(() => { backstopFired = true; fadeSplash(false); }, 8000);
   } catch (e) { splash = null; }
 
   const layout = () => { const b = win.getContentBounds(); if (typeof splash !== 'undefined' && splash) splash.setBounds({ x: 0, y: 0, width: b.width, height: b.height }); bar.setBounds({ x: 0, y: 0, width: b.width, height: BAR }); content.setBounds({ x: 0, y: BAR, width: b.width, height: Math.max(0, b.height - BAR) }); };
