@@ -158,6 +158,15 @@ jobs:
           $dir = "$env:RUNNER_TEMP\upd"
           $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
           function Entries([string]$pat) { Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like $pat } }
+          function Show-Hook([string]$d) {
+            foreach ($f in "$env:TEMP\ident-hook.log","$env:TEMP\ident-ps.log") { if (Test-Path $f) { Write-Host "--- $f"; Get-Content $f -Raw | Write-Host } else { Write-Host "--- $f missing" } }
+            Write-Host "--- processes"
+            Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match "IDENT|Sentrix|Uninstall|powershell|cmd" } | ForEach-Object { Write-Host ("{0} {1} started {2}" -f $_.ProcessName,$_.Id,$_.StartTime) }
+            Write-Host "--- dir $d"
+            Get-ChildItem $d -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("{0} {1}" -f $_.Name,$_.Length) }
+            Write-Host "--- temp installers"
+            Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | ForEach-Object { Write-Host ("{0} {1}" -f $_.Name,$_.Length) }
+          }
           # 1. a clean machine with the last build that still carried the old name
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
           $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "old setup timed out" }
@@ -200,7 +209,7 @@ jobs:
           Write-Host "before: $beforeLine"
           # 3. the new installer over it, with no manual step
           $env:AETHON_SETUP_AUTO = "ar"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "new setup timed out" }
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dir; throw "new setup timed out" }
           if ($p.ExitCode -ne 0) { throw "new setup exit code $($p.ExitCode)" }
           $afterI = @(Entries "IDENT*"); $afterS = @(Entries "Sentrix*")
           $folders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
@@ -257,7 +266,7 @@ jobs:
           Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
           if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
           $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "layout B new setup timed out" }
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
           if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
           $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
           $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
