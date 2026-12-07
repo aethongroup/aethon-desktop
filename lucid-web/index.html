@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v754">
+<meta name="lucid-build" content="v755">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -104,6 +104,10 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
    Sindhi, Uyghur and Kurdish get rtl instead of inheriting the document's ltr. */
 (function(){try{
   var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;
+  /* 'ar' is the code an older build saved for Arabic, before the dialect pack was split out as
+     ar-EG. app.js moves the stored value to ar-EG, but that happens after this loader has already
+     written the script tag, so without this line the first load reads the older, thinner pack. */
+  if(l==='ar')l='ar-EG';
   /* Nothing stored yet: the device's language decides, and its direction has to be on the document
      before the first paint. app.js resolves the exact code from the same tags at init; here only the
      direction and the tag are needed, because the shell painted first is language-neutral. */
@@ -302,7 +306,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=103"></script>
+<script src="app.js?v=104"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   var BUILD="v73";

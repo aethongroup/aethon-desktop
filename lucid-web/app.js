@@ -115,6 +115,12 @@ function loadSettings() {
   try { raw = localStorage.getItem(LS); if (raw) s = JSON.parse(raw) || {}; } catch (e) { s = {}; }
   if (Array.isArray(s.chats) && s.chats.length) { legacyChats = s.chats; legacyRaw = raw; backupLegacy(); }
   delete s.chats;
+  /* 'ar' is the code an older build saved for Arabic, from before the dialect pack was split out as
+     ar-EG. A stored 'ar' still loads i18n/ar.js, the first and thinner pack, and it matches no option
+     in the interface-language picker, so that control rendered blank while the interface itself was
+     in Arabic: the value was real and the option was missing. It moves to the pack that replaced it.
+     Any other code is left exactly as stored - the picker shows it rather than guessing at it. */
+  if (s.lang === 'ar') s.lang = 'ar-EG';
   if (!s.design2) { s.accent = '#7C5CFF'; s.design2 = 1; }
   if (!s.ballAnim) { if (!s.anim || s.anim === 'bounce') s.anim = 'ball'; s.ballAnim = 1; }
   const fresh = !Array.isArray(s.folders) || !s.folders.length;
@@ -1211,6 +1217,13 @@ function fillLangSelect() {
       .map(l => ({ v: l[0] === 'en-US' ? 'en' : l[0], name: l[1] }))
       .filter(o => have.indexOf(o.v) >= 0);
     if (have.indexOf('ar') >= 0 && !list.some(o => o.v === 'ar')) list.splice(1, 0, { v: 'ar', name: 'العربية' });
+    /* A stored code the list does not carry is still the language the app is running in, so it gets
+       an option of its own. Without this the control shows nothing at all and the person cannot tell
+       which language they are in, let alone change it. */
+    if (S.lang && !list.some(o => o.v === S.lang)) {
+      const known = (window.LUCID_LANGS || []).find(l => l[0] === S.lang || (l[0] === 'en-US' && S.lang === 'en'));
+      list.unshift({ v: S.lang, name: known ? known[1] : S.lang });
+    }
     sl.innerHTML = list.map(o => `<option value="${o.v}">${o.name}</option>`).join('');
   }
   sl.value = S.lang;
