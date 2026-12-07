@@ -56,10 +56,15 @@
         r.style.cssText='position:absolute;left:50%;top:50%;width:'+S+'px;height:'+S+'px;margin:'+(-S/2)+'px 0 0 '+(-S/2)+'px;border-radius:50%;border:2px solid '+(o.ring||'rgba(170,190,255,.7)')+';opacity:0;pointer-events:none';return r});
       var N=idx===0?6:1,ls=[];
       for(var i=0;i<N;i++){var d=document.createElement('div');
-        d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||'icon-512.png')+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
+        /* The mark is inline, not a file: a background image has to be fetched and decoded
+           before the first overlay frame can contain it, and on a slow device that is an
+           overlay up with no mark on it - a blank dark window, which is worse than the
+           platform splash it replaces (PRISM's frames: 290, 478 and 886 ms pure fill). */
+        d.style.cssText='position:absolute;inset:0;background:url('+(o.icon||INLINE_MARK)+') center/contain no-repeat;opacity:0;will-change:transform,opacity'+(N>1?';clip-path:inset(0 '+(100-(i+1)*100/N)+'% 0 '+(i*100/N)+'%)':'');
         box.appendChild(d);ls.push(d)}
       root.appendChild(glow);rings.forEach(function(r){root.appendChild(r)});root.appendChild(box);
       document.body.appendChild(root);
+      var INLINE_MARK='data:image/webp;base64,UklGRtgDAABXRUJQVlA4WAoAAAAQAAAAXwAAXwAAQUxQSDQBAAABgFxt2/HoHfwF5M8KJWBpNMCOxmYNQQdGE3aytu18gz84J89yEBETQDtKzHehUm/ODnTeK4VuzRLaP6d/iw7YwQ+ib3puT2p3i4FsudX74M/LDGj5nN9J6VszqGufYgdjksFNGLcyFBjggnELRZxBjis28D4G2scLXTLYFwKaCq6KmohOnQy485RI20TW1BK9MOgvJI1hi0ntQ2xD+xMD/xRBFymhK/bQdefo5uzf/z8/ztHNuui6RXTFCLrIA7on6wDbwCqNYotK6AXbM5G2iaypJeJcyBynRKSu4Kqo6PslrgsSFAdQBcRCpExiSihps6mIqGCkbY1xPHEDbS/3rrGsPXLaVXRWRlI+E9EeVa4WipZLRfvl9O/x4eEN4+96jvYvsz0G0o3JoUwa6cCjTUY7AlZQOCB+AgAA0A4AnQEqYABgAD5tNJZHpCMiISnS6KCADYlAzgGlMaLRG9H98snvgG5w7oW7xn6AHSir+zABKpO9teUSRBKRyIyeEunZDgebOhuKow0Z/H6WdOfNwyG4cPv1IkTHAVXG9mQBXLveovCgtu0EdmvrLf1pKx3tVwGBFaFHbL3gAAD++df24XZIH+yejvqLCkxj+1bM5fF9U5WtZKS6mFNXGf/GPEDltE9iyUPbmboX8owiE+OSuZ9TD3KAsNaHot/+dY+8eLt9MLdXJFIF7GjK9ZZ4d2a+CaFb00S3wgCkg9VyOHD4gWX9qz8sZQUuFvJWGdae0y0wOgv90qqFJC+dXd+vPEbz9GYHUkCARothJWU7XzSz1tPgUqRULgoHbxG2dvyOOnkaUBy64bmkhpMHu6KMndCrtMAW4WbkntIKngdHhM9YYLu6PzLWQQRkdfWRCouqwPwyXDQklvznbldgqZ1BFx2dhuoHjveC5wdLLTN8N+jvAXv187dXDUUTH+pk168iVt919C7woOZRf9ibNl4F25v7343rOHyHvrP2k5uIpp/HY7uMAhEa88N1cwKW7ruvj21q576CwdP/mqp9Ocgz4WobCfdSNNSr97HtPhMJ0lE58pKuo2+yi5cxv5jpGZZiVpHDNS5LK6XqS3/e+AjPT5AQhnELebYYyg3UCKNRQNlqE6lhCc48NI3HBnnfQeucwDSEOYlDWHfHiusRVrB3JLwOHfNkiQj649V9Nd0KA4YpDfbsR8WENfVw0qeeK09G82BUT7bmmKTfutNQVY01ALKMMb9JWRoPhSAL7lg0KEL9ypaWt1PEOWCu4QL4mdSCJXLhi02zZ0cwAAA=';
       var finish=function(){if(done)return;done=true;cancelAnimationFrame(raf);try{root.style.opacity='0';setTimeout(function(){root.remove();if(o.onDone)o.onDone()},470)}catch(e){}};
       root.addEventListener('click',finish);
       var frame=function(now){
