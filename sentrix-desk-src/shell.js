@@ -12,22 +12,25 @@ function createShell({ title, bg, icon, externalOk, contentPreload }) {
   // Icon-only 3D splash: a view over the whole window, removed after the spin.
   var splash = null;
   try {
-    const b64 = fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64'); const sbg = bg || '#0b0d12';
-    const html = '<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:' + sbg + ';overflow:hidden}'
-      + '#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;perspective:900px;animation:fo .2s ease 1.5s both}'
-      + '#i{width:160px;height:160px;display:block;transform-style:preserve-3d;will-change:transform;animation:sp 1.5s cubic-bezier(.45,.05,.2,1) both}'
-      + '@keyframes fo{to{opacity:0}}'
-      + '@keyframes sp{0%{transform:translateY(0) translateZ(0) rotateY(0deg) rotateX(0deg) scale(1)}'
-      + '40%{transform:translateY(-14px) translateZ(90px) rotateY(180deg) rotateX(10deg) scale(1.1)}'
-      + '75%{transform:translateY(6px) translateZ(40px) rotateY(330deg) rotateX(-6deg) scale(1.05)}'
-      + '100%{transform:translateY(0) translateZ(0) rotateY(360deg) rotateX(0deg) scale(1)}}'
-      + '</style><div id=s><img id=i src="data:image/png;base64,' + b64 + '"></div>';
+    const b64 = fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64');
+    /* The shared AETHON rhythm: first painted frame 0.00 (the mark in a square box of 0.296 of the
+       short side, contained, on the program's own #06070d), settled 0.50, fade 0.70-0.90, gone 1.15.
+       Both the motion and the fade are CSS animations, so the clock starts on the first painted frame
+       and never in a constructor, and a busy main process cannot hold the screen up. Motion moves the
+       mark; it never touches its opacity. */
+    const html = '<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#06070d;overflow:hidden}'
+      + '#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;animation:fo .20s linear .70s forwards}'
+      + '#b{width:29.6vmin;height:29.6vmin;display:flex;align-items:center;justify-content:center;animation:mv .50s cubic-bezier(.2,.7,.2,1) both}'
+      + '#i{max-width:100%;max-height:100%;display:block}'
+      + '@keyframes mv{0%{transform:translateY(6px) scale(.985)}100%{transform:none}}'
+      + '@keyframes fo{to{opacity:0;visibility:hidden}}'
+      + '</style><div id=s><div id=b><img id=i src="data:image/png;base64,' + b64 + '"></div></div>';
     splash = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true } });
-    splash.setBackgroundColor(sbg);
+    splash.setBackgroundColor('#06070d');
     win.contentView.addChildView(splash);
     splash.webContents.once('did-finish-load', () => { try { win.show(); } catch (e) {} });
     splash.webContents.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    setTimeout(() => { try { win.contentView.removeChildView(splash); splash.webContents.close(); } catch (e) {} splash = null; }, 1750);
+    setTimeout(() => { try { win.contentView.removeChildView(splash); splash.webContents.close(); } catch (e) {} splash = null; }, 1150);
   } catch (e) { splash = null; }
 
   const layout = () => { const b = win.getContentBounds(); if (typeof splash !== 'undefined' && splash) splash.setBounds({ x: 0, y: 0, width: b.width, height: b.height }); bar.setBounds({ x: 0, y: 0, width: b.width, height: BAR }); content.setBounds({ x: 0, y: BAR, width: b.width, height: Math.max(0, b.height - BAR) }); };
