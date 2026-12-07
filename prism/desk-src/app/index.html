@@ -102,6 +102,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 #topbar .logo{font-size:19px;font-weight:800;letter-spacing:.16em;
   background:linear-gradient(120deg,#fff,var(--acc1) 60%,var(--acc2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #topbar .sub{font-size:9px;letter-spacing:.2em;color:var(--dim);margin-top:1px}
+/* The shared DATUM modal, in PRISM's palette. The modal's own sheet is injected into <head> when it loads,
+   which is after this one, so these are scoped one level deeper (html body .aam) rather than relying on
+   source order. Only the variables and the two places the modal hard-codes a colour are overridden: the
+   layout, the RTL rules and the focus rings stay the modal's. Scoped to PRISM's dark theme only: the
+   modal themes itself from data-theme, so light mode keeps the modal's own light palette. */
+html[data-theme=dark] body .aam{--bg:#07040a;--fg:#f4eef8;--mut:#a89bb8;--card:rgba(255,255,255,.05);--bd:rgba(255,255,255,.12);
+  --c1:#ff2d95;--c2:#ff8a3d;--c3:#ffc48a;--r:20px;--shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+html[data-theme=dark] body .aam .amd{background:#0b0610;border-color:rgba(255,255,255,.12)}
+html[data-theme=dark] body .aam .ambk{background:rgba(4,2,7,.78)}
+html[data-theme=dark] body .aam input{background:rgba(255,255,255,.03)}
+html[data-theme=dark] body .aam .btn{color:#1a0410}
+#datumAcctHost{display:inline-flex;align-items:center;flex:0 0 auto}
 .dmk,.dmkl{width:12px;height:12px;vertical-align:-2px;margin-inline-end:5px;opacity:.95}
 .abdmk,.abdmkl{width:26px;height:26px;vertical-align:-6px;margin-inline-end:8px}
 .dmkl,.abdmkl{display:none}
@@ -466,7 +478,11 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
 <link rel="preload" as="image" href="prism-mark.png" fetchpriority="high">
 <script src="prism-mark-inline.js?v=1"></script>
 <script src="prism-open.js?v=84"></script>
-<script src="aethon-auth.js?v=6" defer></script>
+<!-- One DATUM account across every app: this brings the shared modal and a visible account control.
+     It replaces aethon-auth.js, which owned window.AethonAuth and would have kept the shared modal from
+     ever loading (datum-account.js reuses an existing AethonAuth), and whose flow left the app for a
+     secure page and came back with a one-time code. Sign-in now happens in place, against datumhq. -->
+<script src="https://datumhq.pages.dev/datum-account.js" defer></script>
 <script>/* One screen, then the app. The opening screen is always PRISM's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native window would read as two screens. */</script>
@@ -513,6 +529,7 @@ body.is-desktop #modeBar{-webkit-app-region:no-drag}
       <div class="sub"><svg class="dmk" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dmH" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#bcd3ff"/><stop offset=".4" stop-color="#4d73e0"/><stop offset=".52" stop-color="#0f1c66"/><stop offset=".58" stop-color="#e3edff"/><stop offset=".78" stop-color="#7d9cf0"/><stop offset="1" stop-color="#2b46b8"/></linearGradient><linearGradient id="dmI" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#e2ecff"/><stop offset=".3" stop-color="#8aa9ef"/><stop offset=".5" stop-color="#1e3490"/><stop offset=".65" stop-color="#a9c2ff"/><stop offset="1" stop-color="#4560d6"/></linearGradient><linearGradient id="dmJ" gradientUnits="userSpaceOnUse" x1="10" y1="8" x2="90" y2="92"><stop offset="0" stop-color="#9db8ff"/><stop offset=".35" stop-color="#3f5fd8"/><stop offset=".6" stop-color="#14206a"/><stop offset=".8" stop-color="#6b88f0"/><stop offset="1" stop-color="#b8ccff"/></linearGradient></defs><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="url(#dmH)"/><rect x="54" y="14" width="32" height="32" fill="url(#dmI)"/><circle cx="30" cy="70" r="16" fill="url(#dmJ)"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="url(#dmH)"/></svg><svg class="dmkl" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 46V14A32 32 0 0 1 46 46Z" fill="#fff"/><rect x="54" y="14" width="32" height="32" fill="#fff"/><circle cx="30" cy="70" r="16" fill="#fff"/><path d="M54 86V54A32 32 0 0 1 86 86Z" fill="#fff"/></svg><span>by DATUM</span></div>
     </div>
     <div class="sp"></div>
+    <span data-datum-account id="datumAcctHost"></span>
     <button id="btnUndo" title="Undo">↶</button>
     <button id="btnRedo" title="Redo">↷</button>
     <button id="btnProjects" data-i="projects">Projects</button>
@@ -5371,7 +5388,10 @@ window.openPermissions=open;
   b.onclick=()=>{pop.classList.remove("open");open();};
   pop.insertBefore(b,pop.firstChild);
   if(!$("btnAcct")){const a=document.createElement("button");a.id="btnAcct";a.textContent=L("Account / Sign in","الحساب / تسجيل الدخول");
-    a.onclick=()=>{pop.classList.remove("open");try{window.AethonAuth&&window.AethonAuth.open&&window.AethonAuth.open();}catch(e){}};
+    a.onclick=()=>{pop.classList.remove("open");try{
+      if(window.DatumAccount&&window.DatumAccount.open)window.DatumAccount.open();
+      else if(window.AethonAuth&&window.AethonAuth.open)window.AethonAuth.open();
+    }catch(e){}};
     pop.insertBefore(a,b.nextSibling);
     try{new MutationObserver(()=>{a.textContent=L("Account / Sign in","الحساب / تسجيل الدخول");}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});}catch(e){}}
   try{new MutationObserver(()=>{b.textContent=L("Permissions","الأذونات");}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});}catch(e){}
