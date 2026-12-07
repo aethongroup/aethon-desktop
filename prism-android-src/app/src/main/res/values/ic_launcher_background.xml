@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#05070f</color>
+    <!-- Shape only: the glyph is the icon, so the adaptive background is fully transparent. A coloured plate
+         behind it is exactly the backing square the brand rule forbids, and the launcher draws the glyph on
+         whatever wallpaper the phone has. -->
+    <color name="ic_launcher_background">#00000000</color>
 </resources>
