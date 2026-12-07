@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+/* Stamp the served page with the build it belongs to.
+ *
+ * The point of <meta name="build"> is that anyone can ask a browser which build it is holding and get an
+ * answer that came from the build, not from a release note. That only works if the value is written when
+ * the build is made. A number typed into index.html drifts the first time someone bumps the service worker
+ * cache name and forgets the meta, and then the stamp lies in the one situation it exists for.
+ *
+ * So: the build id is read from the service worker's own cache name, which is the same field the payload
+ * manifest and products.json treat as the build, and the meta is rewritten from it. The source tree keeps a
+ * placeholder; every deployed and every packaged copy carries the real value.
+ *
+ * Usage:
+ *   node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/deploy
+ *   node tools/release/stamp-build.mjs --src prism/desk-src/app          (stamps in place)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+const src = opt('--src');
+const out = opt('--out') || src;
+if (!src) { console.error('usage: stamp-build.mjs --src <app dir> [--out <dir>]'); process.exit(2); }
+
+const swPath = path.join(src, 'sw.js');
+if (!fs.existsSync(swPath)) { console.error(`FAIL [stamp-build]: no sw.js in ${src}, so there is no build id to read`); process.exit(1); }
+const sw = fs.readFileSync(swPath, 'utf8');
+const m = sw.match(/CACHE="prism-static-([^"]+)"/);
+if (!m) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-static-..." line'); process.exit(1); }
+const build = m[1];
+
+if (out !== src) fs.cpSync(src, out, { recursive: true });
+const page = path.join(out, 'index.html');
+const html = fs.readFileSync(page, 'utf8');
+const re = /<meta name="build" content="[^"]*">/;
+if (!re.test(html)) { console.error('FAIL [stamp-build]: index.html carries no <meta name="build" content="..."> to stamp'); process.exit(1); }
+const stamped = html.replace(re, `<meta name="build" content="${build}">`);
+fs.writeFileSync(page, stamped);
+
+/* Prove it took, and that it is the only stamp in the file. */
+const found = [...stamped.matchAll(/<meta name="build" content="([^"]*)">/g)].map((x) => x[1]);
+if (found.length !== 1 || found[0] !== build) {
+  console.error(`FAIL [stamp-build]: expected exactly one build meta reading ${build}, found ${JSON.stringify(found)}`);
+  process.exit(1);
+}
+const bytes = Buffer.byteLength(stamped);
+console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(await import('node:crypto')).createHash('sha256').update(stamped).digest('hex')})`);

@@ -41,6 +41,23 @@ console.log(`inline scripts: ${scripts.length} compiled, ${bad} broken`);
 const cache = /prism-static-v(\d+)/.exec(sw);
 if (!cache) { console.error('FAIL: the service worker has no prism-static-vNNN cache name'); failed++; }
 else console.log(`service worker cache: prism-static-v${cache[1]}`);
+/* The build stamp: the source tree must carry the placeholder, so nobody can hardcode a number that drifts
+   the first time the cache name moves; a directory about to be deployed must carry the build it is. */
+{
+  const page = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
+  const stamp = /<meta name="build" content="([^"]*)">/.exec(page);
+  const requireStamp = process.argv.includes('--require-stamp');
+  if (!stamp) {
+    console.error('FAIL: index.html carries no <meta name="build"> - a browser cannot say which build it holds');
+    failed++;
+  } else if (requireStamp && cache && stamp[1] !== 'v' + cache[1]) {
+    console.error(`FAIL: build stamp says ${stamp[1]} but the service worker cache name is v${cache[1]}`);
+    failed++;
+  } else if (!requireStamp && stamp[1] !== 'unstamped') {
+    console.error(`FAIL: the source tree carries build ${stamp[1]}; it must carry the placeholder "unstamped" and be stamped at build time`);
+    failed++;
+  } else console.log(`build stamp: ${stamp[1]}${requireStamp ? ' (required to match the cache name)' : ' (placeholder, stamped at build time)'}`);
+}
 
 if (prevTag && cache) {
   const man = `/tmp/prev-payload-manifest.json`;

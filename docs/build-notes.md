@@ -65,3 +65,16 @@ on the release.
 
 Rule: one shell, one number, across every platform built from it. Do not give two trains separate numbers for
 code that is identical - that is a thing to explain to a user forever.
+## A build stamp is written by the build, never typed into the page
+
+`<meta name="build" content="...">` exists so anyone can ask a browser which build it is actually holding and
+get an answer that came from the build. That only works if the value is produced when the build is made: a
+number typed into index.html drifts the first time someone bumps the service worker cache name and forgets the
+meta, and then the stamp lies in exactly the situation it exists for.
+
+So the source tree carries `<meta name="build" content="unstamped">` and `tools/release/stamp-build.mjs` copies
+the tree and rewrites that one attribute from the service worker's own cache name - the same field the payload
+manifest treats as the build. Deploy and package from the stamped copy, not from the source tree.
+
+`page-integrity` enforces both halves: run on the source it fails if the stamp is anything but the placeholder,
+run on a directory about to ship with `--require-stamp` it fails unless the stamp equals the cache name.
