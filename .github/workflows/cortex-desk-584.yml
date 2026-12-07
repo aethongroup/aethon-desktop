@@ -30,9 +30,10 @@ jobs:
       # self-started only when data-icon was present, so the splash never ran and nothing
       # said so. This test reads the real script tags in the real pages.
       - name: The opening overlay runs, and its mark is embedded
+        # A "with: ref: main" block had been left on this run step. A run step takes no inputs, and
+        # GitHub refuses to parse the whole workflow over it - the dispatch came back 422 and nothing
+        # ran. It is removed; the checkout above is already on the ref being built.
         run: node tests/open-mark-callsite-regression.mjs
-        with:
-          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
