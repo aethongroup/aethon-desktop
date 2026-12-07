@@ -74,35 +74,12 @@ jobs:
 
       - name: Measure with the app in front, cold then warm
         timeout-minutes: 30
+        # The emulator action runs each line of `script` in its own shell, so a loop
+        # written here dies with "end of file unexpected" - run 47934157888 failed that
+        # way before it measured anything. The driving lives in the script below.
         uses: ./.github/actions/android-emu
         with:
-          script: |
-            set -e
-            mkdir -p ev
-            adb install -r LUCID.apk
-            adb logcat -c
-            adb shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1
-            # The app has to be in front with its WebView alive before the bench can attach.
-            for i in $(seq 1 30); do
-              P=$(adb shell pidof com.aethon.lucid | tr -d '\r')
-              [ -n "$P" ] && { echo "com.aethon.lucid is running as pid $P"; break; }
-              sleep 2
-            done
-            sleep 20
-            adb exec-out screencap -p > ev/0-in-front.png || true
-            echo "--- run 1 of 2 (cold device)"
-            python3 bench.py --frames "${{ inputs.frames }}" --panels "${{ inputs.panels }}" > ev/bench-1.json 2> ev/bench-1.err || echo "run 1 exited $?"
-            cat ev/bench-1.json; cat ev/bench-1.err || true
-            sleep 5
-            echo "--- run 2 of 2 (warm device)"
-            python3 bench.py --frames "${{ inputs.frames }}" --panels "${{ inputs.panels }}" > ev/bench-2.json 2> ev/bench-2.err || echo "run 2 exited $?"
-            cat ev/bench-2.json; cat ev/bench-2.err || true
-            adb exec-out screencap -p > ev/3-after.png || true
-            adb logcat -d > ev/logcat.txt || true
-            echo "--- what the two runs said, side by side"
-            for f in ev/bench-1.json ev/bench-2.json; do
-              echo "$f: $(head -c 400 "$f")"
-            done
+          script: bash lucid-android-src/gate/glass-bench.sh "${{ inputs.frames }}" "${{ inputs.panels }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
