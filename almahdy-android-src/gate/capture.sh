@@ -49,31 +49,59 @@ adb shell svc power stayon true >/dev/null 2>&1 || true
 
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
-adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 || true
-adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
-adb shell "sh /sdcard/coldframes.sh $FRAMES" >/tmp/coldframes.txt 2>&1 &
-CF=$!
-# Wait for the loop to actually write a frame before starting the app, instead of sleeping a
-# fixed second and hoping. On LUCID 1.9.31 (run 47750212702) the launch went out on a `sleep 1`
-# and the strip's first frame landed 5.4 s later: the app was already up, so the launch surface
-# was never photographed and the blank-window comparison could only be NOT MEASURED. A frame on
-# disk is the only evidence that the loop is running.
-i=0
-while [ "$i" -lt 80 ]; do
-  if adb shell "[ -s /sdcard/frames/f01.png ]" >/dev/null 2>&1; then break; fi
-  i=$((i + 1))
-  sleep 0.25
-done
-echo "capture: loop writing after ${i} waits of 250 ms; launching now"
-adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
-wait $CF 2>/dev/null || true
-adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
-if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
+# Two capture modes, one order. The launch must be recorded BEFORE `am start`
+# in both, because a capture started next to it lands after the launch window.
+#
+# video (default): screenrecord at the capture size, decoded to frames after the
+#   fact. The on-device screencap loop below blocks for seconds while the app is
+#   launching - on ALMAHDY 1.0.10 (run 47736128989) its frames were 3.5 s apart
+#   and the whole 3.2 s cream window fell between f01 and f02 - while screenrecord
+#   on the same emulator keeps about 4 fps through the launch (splash runs
+#   47826327126). Frame ORDER is all this gate needs from the strip; the timing
+#   comes from the app's own logcat markers, not from the frames.
+# loop (CAPTURE_MODE=loop): the on-device screencap loop, for a device where
+#   recording is unavailable.
+MODE=${CAPTURE_MODE:-video}
+N=0
+if [ "$MODE" = "video" ]; then
+  VSIZE=${CAPTURE_SIZE:-540x960}
+  adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true
+  adb shell "screenrecord --size $VSIZE --bit-rate 8000000 --time-limit ${CAPTURE_SECONDS:-16} /sdcard/launch.mp4" >/tmp/record.txt 2>&1 &
+  REC=$!
+  i=0
+  while [ "$i" -lt 40 ]; do
+    if adb shell "[ -s /sdcard/launch.mp4 ]" >/dev/null 2>&1; then break; fi
+    i=$((i + 1))
+    sleep 0.25
+  done
+  echo "capture: recording at $VSIZE after ${i} waits of 250 ms; launching now"
+  adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
+  wait $REC 2>/dev/null || true
+  adb pull /sdcard/launch.mp4 /tmp/launch.mp4 >/dev/null 2>&1 || true
+  if [ -s /tmp/launch.mp4 ] && command -v ffmpeg >/dev/null; then
+    ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png 2>/dev/null || true
+    echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the recording"
+  fi
+fi
+if [ "$MODE" != "video" ] || [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
+  adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 || true
+  adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
+  adb shell "sh /sdcard/coldframes.sh $FRAMES" >/tmp/coldframes.txt 2>&1 &
+  CF=$!
+  i=0
+  while [ "$i" -lt 80 ]; do
+    if adb shell "[ -s /sdcard/frames/f01.png ]" >/dev/null 2>&1; then break; fi
+    i=$((i + 1))
+    sleep 0.25
+  done
+  echo "capture: loop writing after ${i} waits of 250 ms; launching now"
+  adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
+  wait $CF 2>/dev/null || true
+  adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
+  if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
+  echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the on-device loop"
+fi
 N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
-echo "capture: $N frames from the on-device loop"
-# When the first frame lands after the launch surface is gone, the strip does not contain the
-# start, and a check that needs the start must say NOT MEASURED rather than compare whatever it
-# happened to catch. Named here, in the log the artifact keeps, so the reason travels with it.
 FIRST_MS=$(awk 'NR==1{print $2}' /tmp/frames/ts.txt 2>/dev/null)
 if [ -n "${FIRST_MS:-}" ] && [ "$FIRST_MS" -gt 2500 ] 2>/dev/null; then
   echo "STRIP LATE: the first frame is at +${FIRST_MS} ms, after the launch window; anything measured from these frames is NOT MEASURED"
