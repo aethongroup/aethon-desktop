@@ -1,0 +1,80 @@
+name: Wrapper console gate (does the page's console reach logcat)
+# A wrapper that hides its page's console cannot be debugged on a device, and a
+# code change is not proof. This installs a built APK, launches it for real, and
+# reads logcat for the console lines the page prints. It fails if there are none,
+# so "it logs now" is a line from a launch, not a claim about the source.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run:
+        description: Run id whose artifact holds the APK
+        required: true
+        type: string
+      apk_artifact:
+        description: Artifact name
+        required: true
+        type: string
+      pkg:
+        description: Package id to launch
+        required: true
+        type: string
+      tag:
+        description: Logcat tag the wrapper writes console lines under
+        required: true
+        type: string
+      seconds:
+        description: How long to let the page run before reading the log
+        required: false
+        default: '20'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the built APK from that run
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.apk_artifact }}
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+
+      - name: Name it
+        run: |
+          set -e
+          ls -l apk
+          APK=$(find apk -name '*.apk' | head -1)
+          cp "$APK" "$GITHUB_WORKSPACE/$(basename "$APK")"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch it and read the console out of logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: PKG=${{ inputs.pkg }} CTAG='${{ inputs.tag }}' SECS=${{ inputs.seconds }} bash tools/release/console-gate.sh
+
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: console-evidence
+          path: ev/
+          if-no-files-found: warn
