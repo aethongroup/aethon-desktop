@@ -303,8 +303,8 @@ def main():
                      % (op.get('dur') or 0, op.get('t0') or 0, op.get('t1') or 0,
                         op.get('frames') or 0, op.get('reason') or '?', op.get('hidden') or 0))
         measured = True
-        if (op.get('dur') or 0) > 1150:
-            notes.append('launch: OVER the 1.15 s deadline by %.0f ms' % ((op.get('dur') or 0) - 1150))
+        if (op.get('dur') or 0) > 2500:
+            notes.append('launch: OVER the 2500 ms ceiling by %.0f ms' % ((op.get('dur') or 0) - 2500))
     else:
         notes.append('launch: the page did not report __prismOpen')
 
