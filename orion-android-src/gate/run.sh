@@ -21,7 +21,15 @@ adb pull /sdcard/orion-1.png ev/orion-1-launch.png
 echo "--- app log"
 adb logcat -d -s ORION:I | tail -40
 
-W=$(adb logcat -d -s ORION:I | grep -o 'viewport=[0-9]*' | tail -1 | cut -d= -f2)
+# The probe is a JS round trip on a page that may still be loading, and on a cold emulator it has
+# come back 0. Read it until it answers rather than failing on one slow sample.
+W=""
+for i in $(seq 1 15); do
+  W=$(adb logcat -d -s ORION:I | grep -o 'viewport=[0-9]*' | tail -1 | cut -d= -f2)
+  if [ -n "$W" ] && [ "$W" -ge 1 ] 2>/dev/null; then break; fi
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  sleep 3
+done
 echo "web view innerWidth: $W"
 # The shell switches to its phone layout at 640 CSS px and below. Anything
 # above that is the real desktop shell: same launcher, same taskbar, same
