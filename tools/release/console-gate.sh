@@ -26,21 +26,46 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/tmp/monkey.tx
 tail -2 /tmp/monkey.txt
 sleep "$SECS"
 
+# The app's own pid, so a line counts only if the app under test wrote it. Before this the gate read
+# the whole buffer by tag, and a wrapper that logs under `Capacitor/Console` (EON, LUCID) produced
+# nothing for a tag of `Console` - a plumbing question answered with the wrong filter.
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+echo "--- pid: ${PID:-none}"
 adb logcat -d > /tmp/all-log.txt 2>/dev/null || true
-adb logcat -d -s "$CTAG":I > /tmp/console.txt 2>/dev/null || true
+if [ -n "$PID" ]; then
+  adb logcat -d --pid="$PID" > /tmp/pid-log.txt 2>/dev/null || true
+else
+  : > /tmp/pid-log.txt
+fi
+# Two shapes of the same fact: a plain WebView wrapper writes `<TAG> : console <message>`, a
+# Capacitor one writes `Capacitor/Console: ...`. Both are the page's console reaching logcat.
+{ grep -i "console" /tmp/pid-log.txt 2>/dev/null || true; } > /tmp/console.txt
 cp /tmp/console.txt ev/console.txt 2>/dev/null || true
 cp /tmp/all-log.txt ev/all-log.txt 2>/dev/null || true
 adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" | tee ev/focus.txt || true
 adb exec-out screencap -p > ev/launch.png 2>/dev/null || true
 
-N=$(grep -c "console" /tmp/console.txt 2>/dev/null || echo 0)
-echo "--- console lines under $CTAG: $N"
-grep "console" /tmp/console.txt 2>/dev/null | head -12
-echo "--- console lines anywhere in the log: $(grep -ci "console" /tmp/all-log.txt 2>/dev/null || echo 0)"
+# `grep -c ... || echo 0` made N the two-line string "0\n0" on a miss, so `[ "$N" -lt 1 ]` errored,
+# the if was false and the gate printed PASS: 0. LUCID 1.9.39 and Al-Mahdi 1.0.12 (runs 47849580946
+# and 47849968207) both went green having measured nothing. grep -c always prints a count, so there
+# is nothing to fall back to.
+N=$(grep -ci "console" /tmp/console.txt 2>/dev/null)
+N=${N:-0}
+echo "--- console lines from this app's pid: $N"
+grep -i "console" /tmp/console.txt 2>/dev/null | head -12
+echo "--- console lines anywhere in the log: $(grep -ci "console" /tmp/all-log.txt 2>/dev/null | head -1)"
 grep -i "console" /tmp/all-log.txt 2>/dev/null | grep -v "^---------" | head -8
 
-if [ "${N:-0}" -lt 1 ]; then
-  echo "FAIL: the page's console did not reach logcat under $CTAG in ${SECS}s of a real launch"
+# A capture only counts once the app is the thing in front (main's rule, 17:09).
+if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
+  echo "PASS: the app is the focused window at the capture"
+else
+  echo "FAIL: the app is not the focused window at the capture - nothing here is evidence"
+  adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -2
   exit 1
 fi
-echo "PASS: $N console line(s) from a real launch reached logcat under $CTAG"
+if [ "$N" -lt 1 ]; then
+  echo "FAIL: no console line from $PKG reached logcat in ${SECS}s of a real launch"
+  exit 1
+fi
+echo "PASS: $N console line(s) from a real launch reached logcat (tag $CTAG or the framework's own)"
