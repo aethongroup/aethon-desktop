@@ -24,6 +24,13 @@ jobs:
         shell: bash
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+
+      # The opening overlay has to run at all, and its mark has to be the embedded one.
+      # CORTEX's desk splash was loaded by a tag carrying no data-icon while the script
+      # self-started only when data-icon was present, so the splash never ran and nothing
+      # said so. This test reads the real script tags in the real pages.
+      - name: The opening overlay runs, and its mark is embedded
+        run: node tests/open-mark-callsite-regression.mjs
         with:
           ref: main
       - uses: actions/setup-node@v4

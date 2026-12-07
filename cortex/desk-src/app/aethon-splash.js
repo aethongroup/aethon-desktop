@@ -117,7 +117,10 @@
   }
   window.AethonSplash={play:play,next:next};
   var cs=document.currentScript;
-  if(cs&&cs.getAttribute('data-icon')){
-    var go=function(){play({icon:cs.getAttribute('data-icon'),bg:cs.getAttribute('data-bg')||undefined,glow:cs.getAttribute('data-glow')||undefined})};
+  /* Present is enough. Keyed on data-icon, this overlay never ran on a page whose tag had
+     no attributes - no error, no splash, the app just appeared, and nothing said so. The
+     mark is drawn inline, so there is nothing an attribute has to supply. */
+  if(cs){
+    var go=function(){play({icon:cs.getAttribute('data-icon')||undefined,bg:cs.getAttribute('data-bg')||undefined,glow:cs.getAttribute('data-glow')||undefined})};
     if(document.body)go();else document.addEventListener('DOMContentLoaded',go)}
 })();
