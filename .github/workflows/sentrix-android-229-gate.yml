@@ -117,7 +117,7 @@ jobs:
             python3 tools/release/android_cdp.py "(function(){try{return JSON.stringify(window.__sentrixOpen||null)}catch(e){return 'ERR '+e}})()" > ev/raf-open.txt 2>&1 || true
             cat ev/raf-open.txt
             python3 tools/release/android_raf_assert.py ev/raf-open.txt
-            echo '--- the wrapper\'s own safe-area line, from one clean launch'
+            echo "--- the wrapper safe-area line, from one clean launch"
             adb logcat -c || true
             adb shell am force-stop app.sentrix || true
             sleep 2
