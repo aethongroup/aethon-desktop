@@ -81,3 +81,14 @@ So `frames.py` trims the content area before it measures: 28 dp off the top and
 which covers the status bar and both the three-button and gesture navigation
 bars. Any new pixel check does the same. A number measured over a rectangle
 that includes the phone's own chrome is not a measurement.
+
+## First contentful paint is not "the app is up"
+
+The overlay's own fill counts as content. LUCID measured FCP at 136 ms on a
+page whose app had not loaded at all - the paint it timed was the splash
+itself. Any check that treats FCP as the moment the app is up is measuring the
+splash and calling it the app.
+
+What this gate uses instead: the pixels in the strip for what is on screen and
+in what order, and the app's own logged page-commit / firstframe marker for
+when its page came up. Neither can be satisfied by the overlay painting itself.
