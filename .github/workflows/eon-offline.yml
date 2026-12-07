@@ -1,0 +1,91 @@
+name: EON offline launch on a device
+# EON's offline claim, tested on the Android WebView instead of headless Chrome.
+#
+# The question this answers first: does the wrapper serve the app from an
+# https origin that can register a service worker, or from file://? Capacitor
+# with no server override serves from https://localhost, so the worker can
+# register; this run proves it rather than assuming it, by reading the app's
+# own Cache Storage on disk and, when the WebView exposes its devtools socket,
+# by running the page's own assertions.
+#
+# Sequence per build: launch online, kill the process, airplane mode on,
+# relaunch. Then the control: clear the app's data, stay offline, relaunch and
+# assert the home screen does NOT render.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: The EON APK under test (must carry the fixed precache list)
+        required: true
+        default: ''
+        type: string
+      previous_apk_url:
+        description: Optional. The previously published EON APK, for the returning-user update case
+        required: false
+        default: ''
+        type: string
+      pkg:
+        description: Application id
+        required: true
+        default: 'com.aethon.eon'
+        type: string
+      profile:
+        description: Emulator device profile
+        required: true
+        default: 'pixel_6'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APKs
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+          PREV_URL: ${{ inputs.previous_apk_url }}
+        run: |
+          set -e
+          mkdir -p apks
+          curl -fsSL --retry 3 -o apks/eon-new.apk "$APK_URL"
+          echo "new $(stat -c%s apks/eon-new.apk) $(sha256sum apks/eon-new.apk | cut -c1-16)"
+          if [ -n "$PREV_URL" ]; then curl -fsSL --retry 3 -o apks/eon-prev.apk "$PREV_URL"; echo "prev $(stat -c%s apks/eon-prev.apk) $(sha256sum apks/eon-prev.apk | cut -c1-16)"; fi
+          ls -l apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the CDP client
+        run: python3 -m pip install --quiet websocket-client
+
+      - name: Run the offline sequence on a device
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PKG: ${{ inputs.pkg }}
+          HAS_PREV: ${{ inputs.previous_apk_url != '' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          disable-animations: false
+          script: |
+            export PKG="$PKG"
+            export HAS_PREV="$HAS_PREV"
+            bash tools/splash/eon-offline.sh
+
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eon-offline-evidence
+          path: ev/
+          if-no-files-found: warn
