@@ -134,7 +134,10 @@ tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
         bits = line.split()
-        if len(bits) == 2 and bits[0].isdigit():
+        # Two fields is the older stamp (time after the capture). Three is the current one:
+        # number, uptime before the screencap, uptime after it. The frame is dated from the
+        # first reading, which is when the pixels were read, not when the slow write finished.
+        if len(bits) in (2, 3) and bits[0].isdigit():
             ts[int(bits[0])] = int(bits[1])
 
 rows = []

@@ -77,7 +77,7 @@ ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture
 # pictures rather than a claim: every frame the gate caught, side by side, in
 # the order they were painted, each labelled with its number and its time.
 rm -rf /tmp/frames/lab && mkdir -p /tmp/frames/lab
-while read -r n ms; do
+while read -r n ms _capture_ms; do
   f=$(printf '/tmp/frames/f%02d.png' "$n")
   [ -s "$f" ] || continue
   magick "$f" -resize 240x -gravity south -background '#111111' -splice 0x22 \

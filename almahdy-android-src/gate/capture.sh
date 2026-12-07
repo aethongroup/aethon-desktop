@@ -53,13 +53,33 @@ adb push "$(dirname "$0")/coldframes.sh" /sdcard/coldframes.sh >/dev/null 2>&1 |
 adb shell rm -rf /sdcard/frames >/dev/null 2>&1 || true
 adb shell "sh /sdcard/coldframes.sh $FRAMES" >/tmp/coldframes.txt 2>&1 &
 CF=$!
-sleep 1
+# Wait for the loop to actually write a frame before starting the app, instead of sleeping a
+# fixed second and hoping. On LUCID 1.9.31 (run 47750212702) the launch went out on a `sleep 1`
+# and the strip's first frame landed 5.4 s later: the app was already up, so the launch surface
+# was never photographed and the blank-window comparison could only be NOT MEASURED. A frame on
+# disk is the only evidence that the loop is running.
+i=0
+while [ "$i" -lt 80 ]; do
+  if adb shell "[ -s /sdcard/frames/f01.png ]" >/dev/null 2>&1; then break; fi
+  i=$((i + 1))
+  sleep 0.25
+done
+echo "capture: loop writing after ${i} waits of 250 ms; launching now"
 adb shell am start -n "$ACT" $AM_EXTRA >/dev/null 2>&1 || true
 wait $CF 2>/dev/null || true
 adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
 if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
 N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
 echo "capture: $N frames from the on-device loop"
+# When the first frame lands after the launch surface is gone, the strip does not contain the
+# start, and a check that needs the start must say NOT MEASURED rather than compare whatever it
+# happened to catch. Named here, in the log the artifact keeps, so the reason travels with it.
+FIRST_MS=$(awk 'NR==1{print $2}' /tmp/frames/ts.txt 2>/dev/null)
+if [ -n "${FIRST_MS:-}" ] && [ "$FIRST_MS" -gt 2500 ] 2>/dev/null; then
+  echo "STRIP LATE: the first frame is at +${FIRST_MS} ms, after the launch window; anything measured from these frames is NOT MEASURED"
+  mkdir -p ev 2>/dev/null || true
+  echo "first frame at +${FIRST_MS} ms" > ev/strip-late.txt 2>/dev/null || true
+fi
 if [ "$N" -lt 6 ]; then
   echo "NOTE: the loop produced $N frames; recording video as a fallback"
   adb shell rm -f /sdcard/launch.mp4 >/dev/null 2>&1 || true

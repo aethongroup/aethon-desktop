@@ -14,12 +14,18 @@ mkdir -p $D
 : > $D/ts.txt
 U0=$(cut -d' ' -f1 /proc/uptime)
 i=0
+# Two readings per frame: the uptime just before the screencap and just after. `screencap` on a
+# busy emulator blocks for seconds while the app launches, so the time it finishes is not the time
+# the pixels are from - it is later, sometimes much later. The frame is stamped with the reading
+# taken before the capture (the framebuffer read begins there) and the second number is kept so the
+# cost of the capture itself is visible in the artifact.
 while [ "$i" -lt "$N" ]; do
   i=$((i + 1))
   n=$(printf '%02d' "$i")
+  UB=$(cut -d' ' -f1 /proc/uptime)
   screencap -p $D/f$n.png
-  U=$(cut -d' ' -f1 /proc/uptime)
-  echo "$i $(awk -v a="$U" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}')" >> $D/ts.txt
+  UA=$(cut -d' ' -f1 /proc/uptime)
+  echo "$i $(awk -v a="$UB" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}') $(awk -v a="$UA" -v b="$U0" 'BEGIN{printf "%d", (a-b)*1000}')" >> $D/ts.txt
 done
 echo "captured $i frames"
 cat $D/ts.txt
