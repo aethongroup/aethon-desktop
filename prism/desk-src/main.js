@@ -231,6 +231,17 @@ async function shotRun(win){
       + "return {dir:document.documentElement.dir||'',lang:document.documentElement.lang||'',vw:innerWidth,vh:innerHeight,bar:r?{x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}:null,barDir:cs?cs.direction:null,dots:b,topbar:t,items:it,toast:to};" +
       "})())");
     log('geometry ' + geo);
+    /* The subject check. A picture of something else is worse than no picture, because the picture gets
+       quoted as evidence: EON's gate photographed the phone's launcher for twelve seconds and every
+       layout reading that followed was measuring the home screen. Assert what is in front first, and
+       refuse to write a file when it is not the app. */
+    const subject = JSON.parse(await js("JSON.stringify({title:document.title,url:location.href,topbar:!!document.getElementById('topbar'),app:!!document.getElementById('app'),children:document.body?document.body.children.length:0})"));
+    log('subject ' + JSON.stringify(subject));
+    if (!subject.topbar || !subject.app) {
+      log('FAIL not-the-app: the window is not showing PRISM (title="' + subject.title + '" url=' + subject.url + ')');
+      if (process.env.PRISM_SHOT_FILE) { try { fs.unlinkSync(process.env.PRISM_SHOT_FILE); } catch (e) {} }
+      throw new Error('the window is not showing the app; refusing to write a screenshot of the wrong subject');
+    }
     const img = await win.webContents.capturePage();
     fs.writeFileSync(process.env.PRISM_SHOT_FILE, img.toPNG());
     log('wrote ' + process.env.PRISM_SHOT_FILE + ' bytes=' + fs.statSync(process.env.PRISM_SHOT_FILE).size);

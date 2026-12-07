@@ -28,6 +28,13 @@ for f in files:
     if not geo:
         bad.append(f + ': no geometry line, so nothing was measured')
         continue
+    # A picture of the wrong subject is worse than no picture: EON's gate photographed the phone's
+    # launcher and every reading that followed was of the home screen. The shell now asserts what is in
+    # front, and a probe file that cannot show it is not judged at all.
+    if not any('PRISMSHOT subject ' in l for l in lines):
+        bad.append(f + ': no subject line - the shell never proved the window was showing the app')
+    if any('FAIL not-the-app' in l for l in lines):
+        bad.append(f + ': the window was not showing the app - refusing to judge a picture of something else')
     g = json.loads(geo[0].split('PRISMSHOT geometry ', 1)[1])
     dots = g.get('dots') or []
     if len(dots) != 3:

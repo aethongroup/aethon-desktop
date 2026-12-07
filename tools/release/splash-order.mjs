@@ -172,6 +172,18 @@ await page.goto(URL_ARG, { waitUntil: 'domcontentloaded', timeout: 120000 });
 // The overlay is created around 11 s on a throttled cold load, so a 9 s window ended before it existed
 // and every "stage" sample was empty. Capture past its creation so the animated layers are measured.
 await new Promise((r) => setTimeout(r, 15000));
+// The subject check: the capture is only evidence if the page in front is the product. Assert the
+// title, the host and a known element, and fail rather than write frames of something else.
+const subject = await page.evaluate(() => ({
+  title: document.title, href: location.href, host: location.host,
+  topbar: !!document.getElementById('topbar'), app: !!document.getElementById('app'),
+}));
+console.log('subject ' + JSON.stringify(subject));
+const wantHost = new URL(URL_ARG).host;
+if (subject.host !== wantHost || !/PRISM/i.test(subject.title || '') || !subject.topbar || !subject.app) {
+  console.error('VERDICT FAIL [not-the-app]: the page in front is not PRISM (title="' + subject.title + '", host=' + subject.host + ', expected host=' + wantHost + ', topbar=' + subject.topbar + ', app=' + subject.app + ')');
+  process.exit(1);
+}
 const order = await page.evaluate(() => window.__order);
 const openState = await page.evaluate(() => window.__prismOpen || null);
 try { await cdp.send('Page.stopScreencast'); } catch (e) {}
