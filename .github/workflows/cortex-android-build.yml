@@ -99,10 +99,15 @@ jobs:
       - name: Build and sign
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.LUCID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.LUCID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.LUCID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.LUCID_KEY_PASSWORD }}
+          # The Sentrix key: the certificate the installed CORTEX already
+          # carries (FA:3E:A5:0E:...:4E:76, CN=Sentrix). The LUCID_* pair is a
+          # different key (CN=DATUM, OU=LUCID, e3ff8677...), so signing with it
+          # would make this a second app rather than an update - which the
+          # certificate check below caught on the first build.
+          KEYSTORE_B64: ${{ secrets.PRISM_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PRISM_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PRISM_KEY_PASSWORD }}
         run: |
           set -e
           test -n "$KEYSTORE_B64" || { echo "FAIL: no signing key in this repository's secrets; CORTEX is never shipped unsigned"; exit 1; }
