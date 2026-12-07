@@ -1,12 +1,20 @@
 package com.aethon.lucid;
 
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -31,6 +39,24 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        /* the launch surface: the mark is sized from the real short side of this screen, not from a
+           fixed dp drawable, so the hand-over from the system splash to our own window does not step
+           in size on a phone whose short side is not 360dp. splash_mark.png is trimmed to its ink
+           (canvas == ink) and 0.294 is the fraction this app's own splash draws, measured on it.
+           It is read once here and held for the life of the window, so it cannot resize mid-launch. */
+        DisplayMetrics dm0 = getResources().getDisplayMetrics();
+        int shortSide = Math.min(dm0.widthPixels, dm0.heightPixels);
+        int markW = Math.round(shortSide * 0.294f);
+        int markH = Math.round(shortSide * 0.294f);
+        Drawable markSrc = ContextCompat.getDrawable(this, R.drawable.splash_mark);
+        if (markSrc instanceof BitmapDrawable) {
+            Bitmap scaled = Bitmap.createScaledBitmap(((BitmapDrawable) markSrc).getBitmap(), markW, markH, true);
+            Drawable mark = new BitmapDrawable(getResources(), scaled);
+            LayerDrawable launchBg = new LayerDrawable(new Drawable[]{ new ColorDrawable(Color.parseColor("#06060D")), mark });
+            launchBg.setLayerGravity(1, Gravity.CENTER);
+            getWindow().setBackgroundDrawable(launchBg);
+        }
+
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
 
