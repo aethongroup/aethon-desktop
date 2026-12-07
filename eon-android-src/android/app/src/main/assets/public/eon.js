@@ -717,10 +717,9 @@ window.addEventListener('online',function(){if(location.hash==='#/about')render(
 
 /* ---------- extra device permissions (web: camera, mic, location; app: the full Android/desktop list) ---------- */
 var PX={};
-var XD=[['camera',['Camera','الكاميرا'],['Not used yet. Listed so you control it.','غير مستخدمة حالياً. معروضة للتحكم بها.'],'web'],
- ['mic',['Microphone','الميكروفون'],['Not used yet. Listed so you control it.','غير مستخدم حالياً. معروض للتحكم به.'],'web'],
- ['geo',['Location','الموقع'],['Not used yet. Listed so you control it.','غير مستخدم حالياً. معروض للتحكم به.'],'web'],,,,,,,,
- ['home',['Default home app','تطبيق الشاشة الرئيسية'],['Not used. Android only.','غير مستخدم. أندرويد فقط.'],'and']];
+var XD=[['camera',['Camera','الكاميرا'],['Used when a page asks for your camera.','تُستخدم عندما تطلب الصفحة الكاميرا.'],'web'],
+ ['mic',['Microphone','الميكروفون'],['Used when a page asks for your microphone.','تُستخدم عندما تطلب الصفحة الميكروفون.'],'web'],
+ ['geo',['Location','الموقع'],['Used when a page asks where you are.','تُستخدم عندما تطلب الصفحة موقعك.'],'web']];
 function isDesk(){return !!(window.aethonDesktop&&window.aethonDesktop.permStatus)}
 async function pxRead(){
   var m={};
