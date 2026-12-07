@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PRISM's pre-Android-12 window background, inflated by the system before the activity exists.
-     SplashMarkDrawable paints the fill and then the mark inside a square box of 0.296 of the short
-     side, contained and never stretched - the same box the page draws - so the hand-over from the
-     starting window to the opening screen shows no size step on a phone whose aspect is not the
-     bitmap's own. The old layer-list is kept beside it as launch_background_static.xml. -->
+<!-- PRISM's pre-Android-12 window background, inflated by the system before the activity exists, so it
+     is what the person sees first. SplashMarkDrawable paints the fill and then the mark inside a square
+     box of 0.296 of the short side, contained and never stretched - the same box the page draws - so the
+     hand-over from the starting window to the opening screen shows no size step on a phone whose aspect
+     is not the bitmap's own. fillColor is @color/splash_bg, not a literal, so a night configuration can
+     change it. The layer-list form is kept beside this as launch_background_static.xml. -->
 <drawable class="dev.aethongroup.prism.SplashMarkDrawable"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/splash_mark"
-    fillColor="#07040a"
+    fillColor="@color/splash_bg"
     fraction="0.296" />
