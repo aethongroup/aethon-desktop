@@ -131,8 +131,11 @@ jobs:
           $before = @(Entries "Sentrix*")
           if ($before.Count -ne 1) { throw "the old build did not install: expected one Sentrix entry, got $($before.Count)" }
           if (-not (Test-Path "$dir\Sentrix.exe")) { throw "the old build did not put Sentrix.exe in place" }
-          New-Item -ItemType Directory -Force "$env:APPDATA\Sentrix" | Out-Null
-          Set-Content "$env:APPDATA\Sentrix\update-marker.txt" "old-build-data"
+          # what he made lives in this folder in a real install: the flows database, its json, the profile
+          New-Item -ItemType Directory -Force "$env:APPDATA\Sentrix\data" | Out-Null
+          Set-Content -Path "$env:APPDATA\Sentrix\data\sentrix.db" -Value "flows-db-keep-me" -NoNewline
+          Set-Content -Path "$env:APPDATA\Sentrix\sentrix.json" -Value '{"flows":["gate-marker"]}' -NoNewline
+          Set-Content -Path "$env:APPDATA\Sentrix\update-marker.txt" -Value "old-build-data" -NoNewline
           $beforeLine = "entries=$($before.Count) name=$($before[0].DisplayName) version=$($before[0].DisplayVersion) exe=$(Test-Path "$dir\Sentrix.exe") appdata=$(Test-Path "$env:APPDATA\Sentrix")"
           Write-Host "before: $beforeLine"
           # 2. the new installer over it, with no manual step
@@ -142,7 +145,10 @@ jobs:
           $afterI = @(Entries "IDENT*"); $afterS = @(Entries "Sentrix*")
           $folders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
           $newExe = Test-Path "$dir\IDENT.exe"; $oldGone = -not (Test-Path "$dir\Sentrix.exe")
-          $afterLine = "identEntries=$($afterI.Count) sentrixEntries=$($afterS.Count) name=$($afterI[0].DisplayName) version=$($afterI[0].DisplayVersion) folders=$($folders -join ',') identExe=$newExe sentrixExeGone=$oldGone"
+          $dbMigrated = (Test-Path "$env:APPDATA\IDENT\data\sentrix.db") -and ((Get-Content "$env:APPDATA\IDENT\data\sentrix.db" -Raw) -eq "flows-db-keep-me")
+          $jsonMigrated = (Test-Path "$env:APPDATA\IDENT\sentrix.json") -and ((Get-Content "$env:APPDATA\IDENT\sentrix.json" -Raw) -eq '{"flows":["gate-marker"]}')
+          $markerMigrated = Test-Path "$env:APPDATA\IDENT\update-marker.txt"
+          $afterLine = "identEntries=$($afterI.Count) sentrixEntries=$($afterS.Count) name=$($afterI[0].DisplayName) version=$($afterI[0].DisplayVersion) folders=$($folders -join ',') identExe=$newExe sentrixExeGone=$oldGone dbMigrated=$dbMigrated jsonMigrated=$jsonMigrated markerMigrated=$markerMigrated"
           Write-Host "after: $afterLine"
           "before: $beforeLine`nafter: $afterLine" | Set-Content evidence\update\rename-migration.txt
           if ($afterI.Count -ne 1) { throw "expected exactly one IDENT entry after the rename install, got $($afterI.Count)" }
@@ -152,6 +158,9 @@ jobs:
           if ($folders[0] -ne "IDENT") { throw "the app data folder is not IDENT: $($folders -join ',')" }
           if (-not $newExe) { throw "IDENT.exe is missing after install" }
           if (-not $oldGone) { throw "the old Sentrix.exe is still installed" }
+          if (-not $dbMigrated) { throw "the flows database did not survive the rename at %APPDATA%\IDENT\data\sentrix.db" }
+          if (-not $jsonMigrated) { throw "sentrix.json did not survive the rename" }
+          if (-not $markerMigrated) { throw "a file from the old data folder did not survive the rename" }
           $app = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9335' -PassThru
           npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
           Set-Content -Path langtest.js -Encoding utf8 -Value @'
