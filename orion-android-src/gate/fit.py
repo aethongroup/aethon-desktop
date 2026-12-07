@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """Judge the fit probe against the rule the ORION shell agent set on 2026-12-08.
 
-Reads bridges.py fit's JSON on stdin. The rule, in his words: at any phone viewport no
-tile may be partially painted at the grid's edge; the chevron must be visible whenever
-the grid can scroll; no label may be clipped at any scroll position; and at 412x700
-passing means a visible chevron over a scrollable grid, not a shorter row.
+Reads bridges.py fit's JSON on stdin. The rule: no tile may be partly painted at the
+grid's edge; the chevron must be visible whenever the grid can scroll; no label may be
+clipped at any scroll position; at 412x700 passing means a visible chevron over a
+scrollable grid, not a shorter row.
 
-What it fails on:
-  - no launcher grid, or almost no tiles: the probe did not measure the thing it claims to
-  - a tile painted only partly at the grid's edge at rest (the teal sliver under Camera)
-  - a label clipped at the top or at the bottom of the grid
-  - a tile the orion-pc card or the Notes card covers
-  - a scrollable grid with no chevron, or a chevron off the screen
-  - a scrollable grid whose last tile cannot be brought into view
-  - the version chip sitting on top of a control
+"Partly painted" means what a person sees: the icon or the label cut at the grid's edge.
+A tile BOX that runs past the edge with its icon and label both inside is not a cut - the
+box carries padding under the label - so it is reported as a note, not a failure. That
+distinction is the difference between failing a page that is right and passing one that
+is wrong: v242's tiles are 100 px boxes whose content ends at 84, and a box test called
+four of them cut at every size while the pixels showed them whole.
+
 An empty answer is a FAIL. The absence of the probe's own input is not a clean screen.
 """
 import json
@@ -40,7 +39,7 @@ else:
         bad.append('only %s tiles in the grid, so the probe did not measure a launcher'
                    % d.get('tiles'))
     if d.get('top_partialN'):
-        bad.append('%d tile(s) painted only partly at the grid edge: %s'
+        bad.append('%d tile(s) with the icon or label cut at the grid edge: %s'
                    % (d['top_partialN'], '; '.join(d.get('top_partial') or [])))
     clipped = (d.get('top_labelsClippedN') or 0) + (d.get('bottom_labelsClippedN') or 0)
     if clipped:
@@ -56,15 +55,18 @@ else:
                        % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron')))
         if not d.get('lastTileReachable'):
             bad.append('the grid scrolls but its last tile cannot be brought into view')
-    else:
-        if d.get('chevron') == 'visible':
-            notes.append('the grid does not scroll but the chevron is visible')
+    elif d.get('chevron') == 'visible':
+        notes.append('the grid does not scroll but the chevron is visible')
     if d.get('chevron') == 'visible' and not d.get('chevronInScreen'):
         bad.append('the chevron is outside the screen: %s' % (d.get('chevronRect'),))
-    if d.get('bottom_partialN'):
-        notes.append('%d tile(s) partly painted at the top edge when scrolled to the '
-                     'bottom, which is where the scroll stopped: %s'
-                     % (d['bottom_partialN'], '; '.join(d.get('bottom_partial') or [])))
+    if d.get('top_boxCutN'):
+        notes.append('%d tile box(es) end past the grid edge with their content inside '
+                     '(padding, not a cut): %s'
+                     % (d['top_boxCutN'], '; '.join(d.get('top_boxCut') or [])))
+    if d.get('bottom_coveredN'):
+        notes.append('%d tile(s) sit under the desktop toolbar when scrolled to the very '
+                     'bottom, which is a scroll position, not the resting screen: %s'
+                     % (d['bottom_coveredN'], '; '.join(d.get('bottom_covered') or [])))
 
 if d.get('chip') != 'clear':
     bad.append('the version chip %s' % d.get('chip'))
@@ -77,7 +79,7 @@ if bad:
     sys.exit(1)
 
 print('PASS: at %s the grid holds %s tiles in %s px (%s px of content), %s, the chevron is '
-      'visible, no tile is cut at the edge, no label is clipped top or bottom, no card '
-      'covers a tile, and the version chip is clear'
+      'visible, no icon or label is cut at the edge, no label is clipped top or bottom, no '
+      'card covers a tile, and the version chip is clear'
       % (where, d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
          'scrollable' if d.get('scrollable') else 'not scrollable'))

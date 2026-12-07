@@ -30,12 +30,13 @@ wait_layout() {  # the first layout line after a (re)start, or nothing
   printf '%s' "$L"
 }
 
-check_fit() {  # check_fit <label>: every control on the desktop must be reachable here
+check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phone
   FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
   echo "  fit at $1: ${FIT:-no answer}"
+  printf '%s' "$FIT" > "$2"
   printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
   if ! printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" >/dev/null 2>&1; then
-    echo "FAIL: at $1 the desktop does not fit the phone: ${FIT:-the page did not answer}"
+    echo "FAIL: at $1 the launcher grid does not fit the phone: ${FIT:-the page did not answer}"
     exit 1
   fi
 }
@@ -95,7 +96,7 @@ if [ "$UA" != "mobile" ]; then
   exit 1
 fi
 echo "PASS: upright phone layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
-check_fit "the native phone screen"
+check_fit "the native phone screen" ev/fit-native.json
 
 if adb shell dumpsys window | grep -q 'com.aethon.orion/com.aethon.orion.MainActivity'; then
   echo "PASS: the ORION activity is the one in front"
@@ -433,7 +434,7 @@ for SIZE in 390x844 360x800; do
     exit 1
   fi
   echo "PASS: $SIZE renders at ${W}x${H} CSS px, content ${SW} px wide, no sideways scroll"
-  check_fit "$SIZE"
+  check_fit "$SIZE" "ev/fit-$SIZE.json"
 done
 
 echo "--- the app stays upright when the phone is turned"
@@ -454,6 +455,16 @@ fi
 adb shell screencap -p /sdcard/orion-turned.png >/dev/null 2>&1 || true
 adb pull /sdcard/orion-turned.png ev/orion-turned-landscape.png >/dev/null 2>&1 || true
 echo "PASS: the phone was turned to landscape and the app stayed upright at ${W}x${H}"
+
+# His rule, 2026-12-08: a phone with more room must not offer less. At 412 the dock was
+# dropping Settings, which 360 and 390 keep, so the three readings are compared here.
+echo "--- the dock keeps every pinned app as the phone gets wider"
+python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json | sed 's/^/  /'
+if ! python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json >/dev/null 2>&1; then
+  echo "FAIL: the dock loses a pinned app as the phone gets wider"
+  python3 "$(dirname "$0")/dock-compare.py" ev/fit-native.json ev/fit-360x800.json ev/fit-390x844.json || true
+  exit 1
+fi
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
