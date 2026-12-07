@@ -32,15 +32,23 @@ for (const { app, overlay, src, constant } of APPS) {
   const embed = new RegExp(`var ${constant}\\s*=\\s*'(data:image/webp;base64,[A-Za-z0-9+/=]+)'`).exec(text);
   if (!embed) fail(`${app}: ${constant} is not an inline data URI - a mark that has to load is a blank overlay`);
 
-  // The statement that creates the layer must carry the background.
-  const creates = /style\.cssText\s*=[\s\S]{0,600}?background:url\(/.test(text)
+  /* Two shapes are allowed, and both put the bytes in the first frame: a CSS background assigned in
+     the statement that creates the layer, or an <img> whose src is set at creation with
+     decoding="sync" so the decode happens in the paint that draws it. What is not allowed is a mark
+     that is assigned inside a load or decode callback, which is a blank overlay until it runs. */
+  const bgAtCreation = /style\.cssText\s*=[\s\S]{0,600}?background:url\(/.test(text)
     || /background:url\(/.test(text.slice(text.indexOf('cssText'), text.indexOf('cssText') + 700));
-  if (!creates) fail(`${app}: the background is not assigned in the statement that creates the layer`);
+  const imgAtCreation = /decoding['"]\s*,\s*'sync'/.test(text) && /mark\.src\s*=\s*THUMB|src\s*=\s*INLINE_MARK/.test(text);
+  if (!bgAtCreation && !imgAtCreation) {
+    fail(`${app}: the mark is neither a background at creation nor an <img decoding="sync"> at creation`);
+  }
+  if (imgAtCreation && !/decoding['"]\s*,\s*'sync'/.test(text)) {
+    fail(`${app}: the mark is an <img> without decoding="sync" - the decode can land after the first paint`);
+  }
 
   // And it must not only be assigned inside a load callback.
   const inCallback = /onload\s*=\s*function[\s\S]{0,200}?backgroundImage\s*=/.test(text);
-  const assignsAtCreation = /cssText[\s\S]{0,700}?background:url\(/.test(text);
-  if (inCallback && !assignsAtCreation) fail(`${app}: the mark's background is only assigned inside a load callback`);
+  if (inCallback && !bgAtCreation) fail(`${app}: the mark's background is only assigned inside a load callback`);
 
   const srcHash = createHash('sha256').update(readFileSync(src)).digest('hex');
   const recorded = hashes.get(src);

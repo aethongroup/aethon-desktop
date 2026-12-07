@@ -51,7 +51,7 @@ check('no paint entry can hide the overlay', () => {
     'lucid-open.js still listens for lucid:firstpaint, a name any paint signal can satisfy');
   const calls = (CODE.match(/appPainted\(\)/g) || []).length;
   assert(calls === 2, `appPainted() appears ${calls} times (expected the definition and one call)`);
-  const watch = CODE.slice(CODE.indexOf('function watchShell'), CODE.indexOf('lucid:ready'));
+  const watch = CODE.slice(CODE.indexOf('function watchShell'), CODE.indexOf('current = { fade: fadeNow }'));
   assert(/appPainted\(\)/.test(watch), 'appPainted() is not called from the shell watch');
   return 'the shell watch is the only path';
 });
@@ -70,13 +70,18 @@ check('the hide waits for the app to say it is built', () => {
   return 'after the chrome, before the chat list';
 });
 
-check('the hide waits for the app chrome over presented frames', () => {
-  assert(/function chromeShown\(/.test(CODE), 'no chrome test in lucid-open.js');
+check('the hide is driven by the app\'s own announcement, not a second test', () => {
+  /* 1.9.29 on the emulator: the app announced itself at 2838ms and the mark sat until the 8s backstop,
+     because the hide listened to a separate box test that never passed. One fact, one signal. */
+  assert(/addEventListener\('lucid:ready'/.test(CODE), 'the overlay does not listen for the app announcement');
+  assert(/data-lucid-ready'\) === '1'/.test(CODE), 'the overlay does not read the announcement attribute either');
+  assert(!/chromeShown|boxVisible/.test(CODE),
+    'a second, independent "is the app up" test is back in the overlay - that is the test that never passed');
   const frames = CODE.match(/HOLD_FRAMES = (\d+)/);
   const ms = CODE.match(/HOLD_MS = (\d+)/);
-  assert(frames && Number(frames[1]) >= 4, 'the chrome hold is shorter than 4 frames');
-  assert(ms && Number(ms[1]) >= 150, 'the chrome hold spans less than 150ms of frame time');
-  return `${frames[1]} frames / ${ms[1]}ms`;
+  assert(frames && Number(frames[1]) >= 2, 'the settle after the announcement is shorter than 2 frames');
+  assert(ms && Number(ms[1]) >= 100, 'the settle spans less than 100ms of frame time');
+  return `${frames[1]} frames / ${ms[1]}ms after the app's announcement`;
 });
 
 check('the mark stays until the app paints, and the backstop is the only timer', () => {
@@ -144,13 +149,11 @@ check('the first frame can only draw the embedded mark', () => {
   return 'no call site passes a mark; the embedded constant is the only source';
 });
 
-check('the chrome test checks the stylesheet was applied', () => {
-  assert(/getComputedStyle\(app\)\.display !== 'grid'/.test(CODE),
-    'the chrome test does not check that the stylesheet was applied');
+check('the stylesheets stay render-blocking', () => {
   const index = readFileSync('lucid-web/index.html', 'utf8');
   assert(/<link rel="stylesheet" href="styles.css/.test(index),
     'styles.css is no longer render-blocking - it was measured and reverted, see the note in index.html');
-  return 'computed display + render-blocking stylesheet, as measured';
+  return 'render-blocking, as measured';
 });
 
 check('the page policy lets the embedded mark be drawn', () => {

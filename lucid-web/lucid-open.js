@@ -147,11 +147,21 @@
         'position:absolute;left:50%;top:50%;width:' + S0 + 'px;height:' + S0 + 'px;margin:' +
         (-S0 / 2) + 'px 0 0 ' + (-S0 / 2) + 'px;perspective:' + (S0 * 3) + 'px;will-change:transform';
 
-      /* The mark itself: settled, opaque, exactly the native splash frame. */
-      var mark = document.createElement('div');
+      /* The mark itself: settled, opaque, exactly the native splash frame.
+         An <img decoding="sync">, not a CSS background. A background image is decoded when the
+         compositor gets round to it: on the gate emulator the overlay painted its own fill at 4959ms
+         and the mark did not arrive until 7630ms, so 2.7s of the launch was a flat dark screen that
+         reads as a failed start. decoding="sync" makes the decode part of the paint that draws the
+         element, so the fill and the mark land in the same frame. The bytes are the same embedded
+         constant, and the size and position are unchanged. */
+      var mark = document.createElement('img');
+      mark.setAttribute('decoding', 'sync');
+      mark.setAttribute('alt', '');
+      mark.setAttribute('draggable', 'false');
+      mark.src = THUMB;
       mark.style.cssText =
-        'position:absolute;inset:0;background:url(' + THUMB + ') center/contain no-repeat;opacity:1;' +
-        'will-change:transform,filter;transform-origin:50% 50%';
+        'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;' +
+        'display:block;opacity:1;will-change:transform,filter;transform-origin:50% 50%';
       box.appendChild(mark);
 
       root.appendChild(glow);
@@ -211,45 +221,26 @@
         if (o.onDone) { try { o.onDone(); } catch (e) {} }
       }
 
-      /* What "the app is up" means. Not a paint entry: first-contentful-paint is satisfied by this
-         overlay's own fill, and an Element Timing entry is a paint the renderer recorded for a box,
-         which on an Android WebView can be frames before anything is on the screen. The app is up
-         when the app itself says it is built and the chrome that carries LUCID's identity is
-         visible and has stayed visible across several presented frames. */
-      var HOLD_FRAMES = 4;    /* frames the chrome has to survive, one after another */
-      var HOLD_MS = 200;      /* and the frame time they have to span */
+      /* The hide is driven by the app's own announcement, and by nothing else.
+         app.js sets data-lucid-ready and fires `lucid:ready` after its first render; it also stamps
+         window.__lucidAppUp at that instant, which is the `appup nav=` line a device run logs. This
+         overlay used to add a second, independent test - #app, #modelChip and #composer each visible
+         with a minimum size, plus the shell's computed display - and on 1.9.29 that test never passed
+         on the emulator even though the app had announced itself at 2838ms: the mark sat there until
+         the 8s backstop took it down. Two signals for one fact, and the one that could fail was the
+         one the hide listened to. So there is one signal now, and the settle below is frames, not
+         boxes: the announcement arrives after the app's own two-frame wait, and two more presented
+         frames are all this adds. */
+      var HOLD_FRAMES = 2;    /* presented frames after the announcement */
+      var HOLD_MS = 120;      /* and the frame time they have to span */
 
-      function boxVisible(n, minW, minH) {
-        if (!n) return false;
-        var r = n.getBoundingClientRect();
-        if (r.width < minW || r.height < minH) return false;
-        var cs = getComputedStyle(n);
-        if (cs.display === 'none' || cs.visibility !== 'visible') return false;
-        if (parseFloat(cs.opacity || '1') < 0.5) return false;
-        return true;
+      var announcedAt = 0, held = 0;
+      function announced(now) {
+        if (announcedAt) return;
+        announcedAt = now || performance.now();
+        try { console.log('overlay appup seen nav=' + Math.round(announcedAt)); } catch (e) {}
       }
-
-      function chromeShown() {
-        try {
-          /* app.js sets this after its first render; without it the chrome below may be laid out
-             from the static markup and still be untranslated and unpopulated. */
-          if (document.documentElement.getAttribute('data-lucid-ready') !== '1') return false;
-          var app = document.getElementById('app');
-          if (!boxVisible(app, 40, 40)) return false;
-          /* styles.css sets the shell's grid. If it has not been applied yet the markup is on screen
-             unstyled, which is not "the app is up" - so the stylesheet is part of the test, not an
-             assumption. The stylesheets load off the critical path so the mark can paint without
-             them; this is the other half of that trade. */
-          try { if (getComputedStyle(app).display !== 'grid') return false; } catch (e) { return false; }
-          /* the model chip and the composer are on screen whether a chat is open or the welcome
-             pane is: they are the app's chrome, not one of its states */
-          if (!boxVisible(document.getElementById('modelChip'), 24, 8)) return false;
-          if (!boxVisible(document.getElementById('composer'), 80, 20)) return false;
-          var chip = document.getElementById('modelChip');
-          if (!(chip.innerText || '').replace(/\s+/g, '').length) return false;
-          return true;
-        } catch (e) { return false; }
-      }
+      try { window.addEventListener('lucid:ready', function () { announced(); }); } catch (e) {}
 
       var signalled = false;
       function appPainted() {
@@ -258,24 +249,22 @@
         fadeNow();
       }
 
-      /* The shell watch is the only path to hiding. It counts presented frames, because a layout is
-         not a picture: the chrome can have boxes and text while the compositor is still rasterising
-         the frame it will show. */
-      var held = 0, heldSince = 0;
+      /* The watch exists only to count presented frames after the announcement, because a layout is
+         not a picture: the app can say it is built while the compositor is still rasterising. It
+         also reads the attribute directly, in case the event fired before this script ran. */
       function watchShell(now) {
         if (signalled) return;
-        if (chromeShown()) {
-          if (!held) heldSince = now;
+        if (!announcedAt) {
+          try {
+            if (document.documentElement.getAttribute('data-lucid-ready') === '1') announced(now);
+          } catch (e) {}
+        }
+        if (announcedAt) {
           held++;
-          if (held >= HOLD_FRAMES && (now - heldSince) >= HOLD_MS) { appPainted(); return; }
-        } else {
-          held = 0; heldSince = 0;
+          if (held >= HOLD_FRAMES && (now - announcedAt) >= HOLD_MS) { appPainted(); return; }
         }
         requestAnimationFrame(watchShell);
       }
-      /* A hint that the app has just finished booting: it restarts the count from that moment rather
-         than trusting an earlier run of frames. */
-      try { window.addEventListener('lucid:ready', function () { held = 0; heldSince = 0; }); } catch (e) {}
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(watchShell); });
       } else {

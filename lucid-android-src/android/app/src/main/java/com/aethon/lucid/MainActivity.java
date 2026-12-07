@@ -131,10 +131,16 @@ public class MainActivity extends BridgeActivity {
         });
         ViewCompat.requestApplyInsets(decor);
 
-        /* the page paints on the same near-black, so the hand-off from the launch screen is
-           invisible: one opening screen, then the app */
+        /* The WebView is transparent for as long as it has nothing of its own to show. It paints its
+           background colour the moment it is attached, before the page has anything in it, and on
+           1.9.29 that flat #06060d covered the window's own mark: the gate's frame strip shows the
+           splash with the mark at +4289ms, then nothing but the fill at +4959 and +6280, with the
+           page's mark not arriving until +7630. While the WebView is transparent the window
+           background - the same mark, at the same size, on the same near-black - stays on screen, so
+           the opening screen is one screen from the platform splash to the app. It goes opaque as
+           soon as the page reports its own opening clock, which means the page has painted. */
         if (bridge != null && bridge.getWebView() != null) {
-            bridge.getWebView().setBackgroundColor(Color.parseColor("#06060D"));
+            bridge.getWebView().setBackgroundColor(Color.TRANSPARENT);
             watchFirstFrame(bridge.getWebView());
         }
 
@@ -174,6 +180,9 @@ public class MainActivity extends BridgeActivity {
        navigation start, so navwall + fp is the instant the page painted on the
        same clock as everything above. Polled, because a page that has painted
        may still be running its first script. */
+    /* false until the page has painted its own opening screen: the WebView stays transparent so the
+       window's mark keeps carrying the hand-off instead of a flat fill covering it */
+    private boolean webOpaque = false;
     private boolean pageLogged = false, ovStartLogged = false, ovHideLogged = false, appUpLogged = false;
 
     /* The page's first paint, and the opening screen's own clock, read out of the page on the same
@@ -215,6 +224,13 @@ public class MainActivity extends BridgeActivity {
             if (!ovStartLogged && ovStart >= 0) {
                 ovStartLogged = true;
                 Log.i(TAG, "overlay start nav=" + ovStart);
+                /* the page has painted its own opening screen, so the window's mark is no longer
+                   carrying the hand-off: the WebView takes the near-black back for good */
+                if (!webOpaque) {
+                    webOpaque = true;
+                    web.setBackgroundColor(Color.parseColor("#06060D"));
+                    Log.i(TAG, "webview opaque at ms=" + (SystemClock.uptimeMillis() - createdMs));
+                }
             }
             if (!ovHideLogged && ovHide >= 0) {
                 ovHideLogged = true;
