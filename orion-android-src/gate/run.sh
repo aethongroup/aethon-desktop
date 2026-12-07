@@ -128,6 +128,12 @@ adb pull /sdcard/orion-home.png ev/orion-3-home.png || true
 adb shell dumpsys window windows > /tmp/orion-dumpsys-windows.txt 2>/dev/null || true
 cp /tmp/orion-dumpsys-windows.txt ev/safe-dumpsys-windows.txt 2>/dev/null || true
 adb shell wm size > /tmp/orion-wm-size.txt 2>/dev/null || true
+# The insets line is logged when the window takes focus, and this script clears logcat earlier for
+# the update-check step, so a line from the launch is already gone by the time the safe area is read.
+# Take a fresh cold start here and read the line it logs, rather than depending on what survived.
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+sleep 8
 adb logcat -d > /tmp/orion-insets-all.txt 2>/dev/null || true
 grep -E "insets status=" /tmp/orion-insets-all.txt > /tmp/orion-insets.txt 2>/dev/null || true
 cat /tmp/orion-insets.txt | tail -3
