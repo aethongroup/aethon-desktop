@@ -24,28 +24,42 @@
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 150,
+    "keys": 296,
     "at": "2026-12-07"
   },
   "pt-BR": {
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 120,
+    "keys": 296,
     "at": "2026-12-07"
   },
   "sw-KE": {
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 120,
+    "keys": 239,
     "at": "2026-12-07"
   },
   "th-TH": {
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 90,
+    "keys": 296,
+    "at": "2026-12-07"
+  },
+  "it-IT": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 296,
+    "at": "2026-12-07"
+  },
+  "sl-SI": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 60,
     "at": "2026-12-07"
   }
 }
