@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.13 - 2026-12-07
+- The app carries the new Sentrix mark: the window, the taskbar, the shortcut and the installer show the ribbon instead of the older three-petal mark // التطبيق بقى شايل علامة سينتركس الجديدة: الشباك والتاسك بار والشورتكت والمثبّت بقوا بيوروا الشريط بدل العلامة القديمة اللي كانت تلات فصوص
+
 ## 2.2.12 - 2026-12-07
 - The language picker on the empty screen offers only the five languages the console ships - English, Arabic, German, Persian, Uyghur - instead of twelve, nine of which could not load // قائمة اللغة في الشاشة الفاضية بقت بتوري الخمس لغات اللي الكونسول بيشيلها - الإنجليزي والعربي والألماني والفارسي والأويغوري - بدل اتناشر لغة، تسعة منهم مكانوش بيحملوا
 - Arabic now covers the console: about forty sentences that stayed English are Arabic, and the phrases that glue a name or a number onto a word read in Arabic too // العربي بقى مغطي الكونسول: حوالي أربعين جملة كانت بالإنجليزي بقت بالعربي، والعبارات اللي بتلزق اسم أو رقم في كلمة بقت عربي كمان
