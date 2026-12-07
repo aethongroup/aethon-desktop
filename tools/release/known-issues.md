@@ -81,8 +81,10 @@ Confirm a publish by warming the worker directly and then reading the plain rout
     curl -s 'https://datum-dl.aethongroup.workers.dev/latest/lucid/android?refresh=1' -o /dev/null -w '%{redirect_url}\n'
     curl -s 'https://lucid-aethon.pages.dev/dl/android' -o /dev/null -w '%{redirect_url}\n'
 
-A real fix is to forward `url.search` in `handleDl`. Until then, a stale link is not evidence that a
-release did not land.
+Fixed in the site worker on 2026-12-07 (`33d773b`: `handleDl` forwards `url.search`, with
+`tests/lucid-dl-route.mjs` refusing the shape). It rides the next web build; measured live the same
+minute, the deployed redirect still dropped the query, so until that build lands warm datum-dl
+directly. A stale link is not evidence that a release did not land.
 
 ## A workflow that points at a gate in another workflow has no gate
 

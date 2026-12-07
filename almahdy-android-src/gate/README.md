@@ -170,6 +170,11 @@ Confirm a publish by warming the worker directly, then reading the plain route:
 
 Both must name the new tag. Same shape for `/version/<product>/<os>`.
 
+Measured on 1.9.26: `/dl/mac` answered `lucid-mac-v1.9.25` ten minutes after the release,
+while `datum-dl/latest/lucid/mac?refresh=1` already answered 1.9.26. The pass-through is
+fixed in the site worker (`33d773b`, "site: /dl keeps the caller's query") and rides the next
+web build; until that deploys, the live link still drops it, so warm the worker directly.
+
 ## Which half of a cold start is slow
 
 `oncreate start` -> `webviewfirstframe` is the WebView and process startup; the page's
