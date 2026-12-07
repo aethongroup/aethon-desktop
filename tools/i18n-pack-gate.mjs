@@ -10,7 +10,7 @@
  *   node tools/i18n-pack-gate.mjs --web lucid-web --all
  *   node tools/i18n-pack-gate.mjs --selftest
  */
-import { readFileSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -111,9 +111,27 @@ function selftest() {
 
 if (args.includes('--selftest')) { selftest(); process.exit(0); }
 const src = JSON.parse(readFileSync(join(WEB, 'i18n-src.json'), 'utf8')).keys;
-const codes = args.includes('--all')
-  ? (readFileSync(join(WEB, 'i18n.js'), 'utf8').match(/window\.LUCID_HAVE = (\[.*?\]);/s) ? JSON.parse(readFileSync(join(WEB, 'i18n.js'), 'utf8').match(/window\.LUCID_HAVE = (\[.*?\]);/s)[1]) : [])
-  : [opt('code')];
+// LUCID_HAVE is written with single quotes ('en', 'ar-EG'), which is not JSON - JSON.parse threw
+// here and --all exited on a syntax error instead of gating anything. Read the entries as text,
+// and treat "found no codes" as a failure: a gate that passes because it checked nothing is the
+// exact failure this file exists to catch.
+function haveCodes() {
+  const src = readFileSync(join(WEB, 'i18n.js'), 'utf8');
+  const m = src.match(/window\.LUCID_HAVE\s*=\s*\[([^\]]*)\]/s);
+  if (!m) return [];
+  return m[1].split(',').map(s => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+}
+// --all gates every pack file that exists, not only the ones the picker offers yet: a pack that is
+// on disk but not in LUCID_HAVE is exactly what a half-finished batch leaves behind, and it should
+// be visible as a FAIL rather than invisible because the picker does not list it. 'en' is skipped:
+// English is the source (i18n-src.json), not a translation, so it has no pack to check.
+const onDisk = existsSync(join(WEB, 'i18n')) ? readdirSync(join(WEB, 'i18n')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)) : [];
+const codes = args.includes('--all') ? [...new Set([...haveCodes(), ...onDisk])].filter(c => c !== 'en').sort() : [opt('code')];
+if (args.includes('--all')) console.log('skip en: source language, not a pack');
+if (args.includes('--all') && codes.length === 0) {
+  console.log('FAIL --all: no codes found in window.LUCID_HAVE - refusing to report a pass for checking nothing');
+  process.exit(1);
+}
 let failed = 0;
 for (const code of codes.filter(Boolean)) {
   const f = check(WEB, code, src);
