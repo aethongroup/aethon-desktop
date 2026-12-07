@@ -95,7 +95,15 @@ if (has('gate')) {
       }
     }
   }
-  if (!brandBad) console.log('  product names stay Latin in every pack');
+  /* The old company name must not survive in a translated value after the English was renamed. The
+     English is what gets edited; the translations are what nobody reads, so the stale name lives on
+     there for months. */
+  for (const r of rows) {
+    for (const [key, val] of Object.entries(r.pack || {})) {
+      if (/\bAETHON\b/i.test(String(val))) { console.log(`FAIL ${r.code}: the old company name is still in "${key.slice(0, 40)}"`); brandBad++; }
+    }
+  }
+  if (!brandBad) console.log('  product names stay Latin in every pack, and the old company name is gone');
   bad += brandBad;
   if (bad) { console.log(`${bad} census gate failure(s)`); process.exit(1); }
   console.log('PASS: every pack parses, every key is in the source list, and no language is called complete without every key');
