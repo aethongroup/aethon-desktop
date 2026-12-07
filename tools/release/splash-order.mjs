@@ -61,7 +61,7 @@ cdp.on('Page.screencastFrame', async (f) => {
 });
 
 await page.evaluateOnNewDocument(() => {
-  window.__order = { changes: [], start: Math.round(performance.now()) };
+  window.__order = { changes: [], samples: [], start: Math.round(performance.now()), lastSample: 0 };
   // A layer sitting at full opacity over a painted app is a handover that never happened, and a box
   // size check cannot see it. Record what the layer actually is: full-viewport, opaque, on top, and
   // how many children the app root already has underneath it.
@@ -111,6 +111,11 @@ await page.evaluateOnNewDocument(() => {
     const kids = (document.getElementById('app') || document.body).children.length;
     const rec = window.__order.changes;
     const key = (cover ? '1' : '0') + (app ? '1' : '0');
+    const now = Math.round(performance.now());
+    if (now - window.__order.lastSample >= 250) {
+      window.__order.lastSample = now;
+      window.__order.samples.push({ t: now, cover, app, promoted, marks, staticMarks, kids });
+    }
     if (!rec.length || rec[rec.length - 1].key !== key) {
       rec.push({ t: Math.round(performance.now()), key, cover, app, opacity: covering ? covering.opacity : null, z: covering ? covering.z : null, kids, promoted, marks, staticMarks });
     } else {
@@ -173,6 +178,10 @@ else {
     if (c.cover && c.marks === 0) { bad.push(`the cover at t=${c.t}ms carries no image at all - the mark is missing, not merely unpromoted`); break; }
     if (c.cover && c.staticMarks === 0) { bad.push(`the cover at t=${c.t}ms has ${c.marks} mark(s) and none of them is static - every mark is animated, so a busy main thread can leave a blank fill`); break; }
   }
+  const samples = (order.samples || []).filter((x) => x.cover);
+  const badSample = samples.find((x) => x.staticMarks === 0);
+  if (badSample) bad.push(`at t=${badSample.t}ms the cover was up with no static mark (marks=${badSample.marks}, promotedInside=${badSample.promoted}) - every mark on screen was animated, so a busy main thread can leave a blank fill`);
+  console.log(`sampled the cover every 250 ms: ${samples.length} samples, ${samples.filter((x) => x.staticMarks > 0).length} with a static mark, max promotedInside=${Math.max(0, ...samples.map((x) => x.promoted))}`);
   const last = ch[ch.length - 1];
   if (last && last.cover) {
     bad.push(`covered screen, not a slow load: the opening layer was still covering the app at the end of the capture (t=${last.t}ms, opacity=${last.opacity}, z-index=${last.z}, app drawn=${last.app}, ${last.kids} children under it)`);
