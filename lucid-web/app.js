@@ -268,7 +268,6 @@ const t = (k, vars) => {
 
 
 /* ---------------- DOM translator (Arabic source -> English) ---------------- */
-const EN_ENTRIES = Object.entries(window.LUCID_EN || {}).sort((x, y) => y[0].length - x[0].length);
 const HAS_AR = /[\u0600-\u06FF]/;
 /* The interface language. One file per language, i18n/<code>.js, keyed by the English source string
    in i18n-src.json - not by position. A positional pack shifts every slot after an inserted string
@@ -347,7 +346,6 @@ function trText(s) {
      is what makes the observer safe. */
   s = String(s).replace(/[\u2066-\u2069]/g, '');
   if (isAr()) return HAS_AR.test(s) ? isolateLtr(s) : isolateWhole(s);
-  if (HAS_AR.test(s)) { for (const [k, v] of EN_ENTRIES) { if (s.includes(k)) s = s.split(k).join(v); } }
   const out = S.lang === 'en' ? s : packText(s);
   /* Isolation marks are for a right-to-left interface mixing in a Latin run. On a left-to-right
      interface they are invisible noise that ends up in anything the person copies, so they are added
@@ -676,7 +674,7 @@ function renderSuggest() {
   $('#welcomeP').textContent = t('welcomeP');
   const st = $('#heroState'); st.innerHTML = '';
   st.appendChild(el('span', 'pill', 'Lucid'));
-  st.appendChild(el('span', 'pill', navigator.onLine ? 'متصل' : t('offline')));
+  st.appendChild(el('span', 'pill', navigator.onLine ? t('Online') : t('Offline')));
 }
 
 function providerLabel() {
