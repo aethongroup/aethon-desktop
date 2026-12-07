@@ -164,6 +164,25 @@ if ! in_front; then
   sleep 3
 fi
 
+# The system's own "isn't responding" panel is not the app. The strip's screencap
+# loop runs on the device through the launch and can starve the main thread past
+# the 5 s the input dispatcher waits, so Android puts its ANR panel over the page:
+# run 47881538752 had the app's own permission explanation rendered underneath it
+# (ev/almahdy-2-permissions-explain.png, متابعة and لاحقًا both on screen) and this
+# step still read "no متابعة", because the panel holds the focus and uiautomator
+# reports only its two buttons. Name the panel, keep the app running with its Wait
+# button, and let the proof below decide: if the app were really hung, the متابعة
+# tap would not land and the run would still fail.
+for i in 1 2 3; do
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/anr.xml > /tmp/anr.xml 2>/dev/null || true
+  grep -qE "isn't responding|is not responding|لا يستجيب" /tmp/anr.xml 2>/dev/null || break
+  adb logcat -b events -d 2>/dev/null | grep 'am_anr' | tail -1 | sed 's/^/  the system reported: /' || true
+  echo "the system's ANR panel is over the app; tapping Wait so the app keeps running"
+  python3 almahdy-android-src/gate/tap.py 'Wait|انتظار' || true
+  sleep 3
+done
+
 echo "--- first-launch permission proof"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
