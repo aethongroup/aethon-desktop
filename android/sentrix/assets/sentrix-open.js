@@ -357,14 +357,18 @@
            the console page - which never reported anything - left the cover on the 8 s backstop, so
            the layer went away on a timer instead of on the app being ready. */
         var raise = function () {
-          requestAnimationFrame(function () {
-            requestAnimationFrame(function () {
-              try {
-                if (document.documentElement.getAttribute('data-sentrix-painted') !== '1')
-                  document.documentElement.setAttribute('data-sentrix-painted', '1');
-              } catch (e) {}
-            });
-          });
+          var mark = function () {
+            try {
+              if (document.documentElement.getAttribute('data-sentrix-painted') !== '1')
+                document.documentElement.setAttribute('data-sentrix-painted', '1');
+            } catch (e) {}
+          };
+          /* A timer owns this report, not a frame. requestAnimationFrame is starved exactly when the
+             main thread is busy, which is the condition the cover exists to survive: a report that
+             waits for two frames never arrives, and the cover then sits until the 8 s backstop - the
+             one outcome the gate counts as a failure. Frames only make it faster when they flow. */
+          setTimeout(mark, 60);
+          try { requestAnimationFrame(function () { requestAnimationFrame(mark); }); } catch (e) {}
         };
         if (document.readyState === 'complete' || document.readyState === 'interactive') raise();
         else window.addEventListener('load', raise, { once: true });
