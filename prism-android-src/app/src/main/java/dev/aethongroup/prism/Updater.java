@@ -70,7 +70,7 @@ final class Updater {
      */
     static void checkNow(final Activity act) {
         if (act == null || act.isFinishing()) return;
-        Toast.makeText(act, act.getString(R.string.update_checking), Toast.LENGTH_SHORT).show();
+        Ui.toast(act, "ndUpdChecking", null);
         askedThisRun = false;
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
@@ -92,14 +92,13 @@ final class Updater {
                         if (act.isFinishing()) return;
                         if (failed || found == null) {
                             Log.i(TAG, "manual check: could not reach the release list");
-                            Toast.makeText(act, R.string.update_unreachable, Toast.LENGTH_LONG).show();
+                            Ui.toast(act, "ndUpdUnreachable", null);
                         } else if (isNewer(found.version, BuildConfig.VERSION_NAME)) {
                             Log.i(TAG, "manual check: update available " + found.version);
                             prompt(act, found);
                         } else {
                             Log.i(TAG, "manual check: up to date at " + BuildConfig.VERSION_NAME);
-                            Toast.makeText(act, act.getString(R.string.update_current,
-                                    BuildConfig.VERSION_NAME), Toast.LENGTH_LONG).show();
+                            Ui.toast(act, "ndUpdCurrent", Ui.args("v", BuildConfig.VERSION_NAME));
                         }
                     }
                 });
@@ -242,19 +241,14 @@ final class Updater {
             download(act, rel);
             return;
         }
-        new AlertDialog.Builder(act)
-                .setTitle(act.getString(R.string.update_title))
-                .setMessage(act.getString(R.string.update_message,
-                        rel.version, BuildConfig.VERSION_NAME))
-                .setPositiveButton(act.getString(R.string.update_now),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int which) {
-                                download(act, rel);
-                            }
-                        })
-                .setNegativeButton(act.getString(R.string.update_later), null)
-                .show();
+        Ui.dialog(act, "ndUpdTitle", "ndUpdMessage",
+                Ui.args("v", rel.version, "cur", BuildConfig.VERSION_NAME),
+                "ndUpdNow", "ndUpdLater", new Ui.Pick() {
+                    @Override
+                    public void onPick(boolean positive) {
+                        if (positive) download(act, rel);
+                    }
+                });
     }
 
     private static void download(final Activity act, final Release rel) {
@@ -344,10 +338,10 @@ final class Updater {
                         if (!ok) {
                             //noinspection ResultOfMethodCallIgnored
                             apk.delete();
-                            Toast.makeText(act, R.string.update_bad_checksum, Toast.LENGTH_LONG).show();
+                            Ui.toast(act, "ndUpdBadSum", null);
                             return;
                         }
-                        Toast.makeText(act, R.string.update_verified, Toast.LENGTH_SHORT).show();
+                        Ui.toast(act, "ndUpdVerified", null);
                         install(act, apk);
                     }
                 });
@@ -375,22 +369,18 @@ final class Updater {
                 && !act.getPackageManager().canRequestPackageInstalls()) {
             pendingApk = apk;
             Log.i(TAG, "install blocked: explaining the unknown-apps switch");
-            new AlertDialog.Builder(act)
-                    .setTitle(R.string.install_title)
-                    .setMessage(R.string.install_explain)
-                    .setPositiveButton(R.string.install_open_settings,
-                            new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface d, int which) {
-                                    Intent settings = new Intent(
-                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:" + act.getPackageName()));
-                                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                    act.startActivity(settings);
-                                }
-                            })
-                    .setNegativeButton(R.string.update_later, null)
-                    .show();
+            Ui.dialog(act, "ndInstTitle", "ndInstExplain", null,
+                    "ndInstSettings", "ndUpdLater", new Ui.Pick() {
+                        @Override
+                        public void onPick(boolean positive) {
+                            if (!positive) return;
+                            Intent settings = new Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + act.getPackageName()));
+                            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            act.startActivity(settings);
+                        }
+                    });
             return;
         }
         Uri uri = FileProvider.getUriForFile(act,

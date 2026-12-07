@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
         s.setUserAgentString(DESKTOP_UA + " PRISM-Android/" + BuildConfig.VERSION_NAME);
 
         web.addJavascriptInterface(new NativeBridge(), "PrismNative");
+        Ui.attach(web);
         /* Console messages reach logcat, so the launch gate can read the app's own clock instead of
            inferring timings from a frame strip that is slower than the thing being measured. The page
            logs PRISMCLOCK marks from performance.now(); this is the pipe. */
@@ -261,6 +262,15 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() { Updater.checkNow(MainActivity.this); }
+            });
+        }
+
+        /* The page reports which button a shell dialog got. 1 is the positive one, 0 anything else. */
+        @android.webkit.JavascriptInterface
+        public void uiResult(final String id, final int which) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { Ui.result(id, which); }
             });
         }
     }
