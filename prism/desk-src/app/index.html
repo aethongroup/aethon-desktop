@@ -568,7 +568,10 @@ html[data-theme=light] #topbar .logo{-webkit-text-fill-color:#14080f;color:#1408
   #panel::after{content:"";position:absolute;inset-inline:0;bottom:0;height:26px;pointer-events:none;
     background:linear-gradient(to top,var(--panel2),transparent);opacity:0;transition:opacity .15s}
   #panel.more::after{opacity:1}
-}
+  /* The Media tab's shelf row holds Templates plus Photo studio and does not wrap: at 320 it came to
+     403px of content in a 300px row, so the sheet gained a sideways scroll in every language (403 in
+     English, 438 in Kyrgyz and Tajik). Wrapping the row keeps both buttons inside the sheet. */
+  .shelfRow{flex-wrap:wrap}
 #toast{pointer-events:none;opacity:0;transition:transform .3s,opacity .2s}
 #toast.show{pointer-events:none;opacity:1}
 @media (max-height:480px) and (orientation:landscape) and (max-width:899px){
@@ -5321,7 +5324,7 @@ function openStudio(){if(!ov)build();
 const pop=$("morePop");const pb=document.createElement("button");pb.id="btnPhoto";pb.dataset.i="psTitle";pb.textContent=T("psTitle");pop.insertBefore(pb,pop.firstChild);pb.onclick=()=>{pop.classList.remove("open");openStudio();};
 const _bt=buildTabs;buildTabs=function(){_bt.apply(this,arguments);
   try{const btns=[...document.querySelectorAll("#tabBody button")].filter(b=>Tcmp(b.textContent)===Tcmp(T("templates")));
-    btns.forEach(tb=>{if(tb.parentNode.querySelector(".psTab"))return;const b=document.createElement("button");b.className="psTab";b.textContent=T("psTitle");b.onclick=openStudio;tb.parentNode.insertBefore(b,tb.nextSibling);});}catch(e){}};
+    btns.forEach(tb=>{if(tb.parentNode.querySelector(".psTab"))return;const b=document.createElement("button");b.className="psTab";b.textContent=T("psTitle");b.onclick=openStudio;tb.parentNode.insertBefore(b,tb.nextSibling);tb.parentNode.classList.add("shelfRow");});}catch(e){}};
 window.openPhotoStudio=openStudio;
 })();
 
