@@ -140,15 +140,28 @@ public class MainActivity extends BridgeActivity {
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
         c.setAppearanceLightStatusBars(false);
         c.setAppearanceLightNavigationBars(false);
+        /* Fullscreen means the bars are gone, not transparent: a transparent status bar still takes a
+           strip of the screen, which is what he complained about. A swipe from the edge brings them
+           back for a moment, which is Android's own behaviour and the only way out of a fullscreen
+           app, so it is left switched on. Re-applied in onResume and onWindowFocusChanged because a
+           dialog, the keyboard or a permission sheet puts them back. */
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        hideBars();
 
         final View decor = w.getDecorView();
         ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets kb = insets.getInsets(WindowInsetsCompat.Type.ime());
-            t = bars.top / density;
-            b = bars.bottom / density;
-            l = bars.left / density;
-            r = bars.right / density;
+            /* With the bars hidden, systemBars() reports zero - and a zero bottom would drop the
+               composer onto the gesture handle, where a tap becomes a swipe. The gesture insets do not
+               go away with the bars, so each edge takes the larger of the two, and the cutout always
+               wins at the top: fullscreen removes the bars, not the padding content needs to stay
+               reachable and unclipped. */
+            Insets g = insets.getInsets(WindowInsetsCompat.Type.systemGestures() | WindowInsetsCompat.Type.displayCutout());
+            t = Math.max(bars.top, g.top) / density;
+            b = Math.max(bars.bottom, g.bottom) / density;
+            l = Math.max(bars.left, g.left) / density;
+            r = Math.max(bars.right, g.right) / density;
             ime = kb.bottom / density;
             push();
             return insets;
@@ -187,6 +200,28 @@ public class MainActivity extends BridgeActivity {
            lives in that notification - without the permission the stop control does not exist, and a
            task with no visible stop is not a task this app is allowed to run. */
         decor.postDelayed(this::controlOnboarding, 2500L);
+    }
+
+    private void hideBars() {
+        try {
+            Window w = getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            c.hide(WindowInsetsCompat.Type.systemBars());
+        } catch (Throwable t) {
+            Log.w(TAG, "fullscreen: could not hide the bars: " + t);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideBars();
     }
 
     /* the WebView's first drawn frame, and then the page's own first paint */
