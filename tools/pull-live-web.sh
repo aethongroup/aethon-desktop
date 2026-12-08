@@ -14,10 +14,12 @@ while IFS= read -r p; do
   case "$p" in \#*) continue;; esac
   mkdir -p "$dest/$(dirname "$p")"
   if [ "$p" = "index.html" ]; then url="$base/"; else url="$base/$p"; fi
-  # --retry-all-errors is the load-bearing flag: without it curl does not retry an HTTP error at all,
+  # -L is load-bearing too: auditor.html and auditor-portal.html answer 308 to a directory form, and
+# without following the redirect curl wrote an empty file that strict mode then reported as missing.
+# --retry-all-errors is the load-bearing flag: without it curl does not retry an HTTP error at all,
   # so a 404 from one edge of the site's CDN was a hard build failure with three retries configured
   # and never used.
-  if curl -fsS --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
+  if curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
     ok=$((ok+1))
   else
     miss=$((miss+1)); echo "MISSING $p"
@@ -36,7 +38,7 @@ if [ "$miss" -gt 0 ]; then
     [ -s "$dest/$p" ] && continue
     if [ "$p" = "index.html" ]; then url="$base/"; else url="$base/$p"; fi
     mkdir -p "$dest/$(dirname "$p")"
-    if curl -fsS --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
+    if curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
       ok=$((ok+1)); echo "RECOVERED $p"
     else
       miss2=$((miss2+1)); echo "STILL MISSING $p"
