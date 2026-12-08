@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the service may do once the user turns it on. Window content is read only while a task is
-     running; interactive windows are listed so the task can find the screen it just opened. -->
+<!-- What the service may do once the user turns it on.
+     flagRetrieveInteractiveWindows is deliberately absent: with it the system re-binds this service
+     whenever the set of interactive windows changes, and the emulator log shows exactly that - bound,
+     unbound, bound, about once a second while anything is moving on screen, with a 52-second gap in the
+     same log while the gate sat waiting. The task does not need the window list: it works on the active
+     window, which is the Settings screen it just opened. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:notificationTimeout="50"
