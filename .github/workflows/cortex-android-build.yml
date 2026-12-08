@@ -254,9 +254,23 @@ jobs:
             BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
             echo "baseline: $PROVE, the package this one must update"
           else
-            curl -sSL -o "$BASE" https://datum-dl.pages.dev/dl/cortex/android
+            # The live /dl route is a convenience, not a source. While the download worker is over
+            # its daily request cap it answers 429, the Pages route falls back to the page's own
+            # HTML, and this step downloaded 17862 bytes of HTML as "the baseline" (run
+            # 48110671649). The release feed cannot be capped, so the baseline comes from there.
+            TAG=$(git ls-remote --tags --refs origin 'refs/tags/cortex-android-v*' \
+              | sed 's#.*refs/tags/##' | sort -V | tail -1)
+            test -n "$TAG" || { echo "FAIL: no cortex-android-v* tag to use as the baseline"; exit 1; }
+            mkdir -p "$RUNNER_TEMP/base"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base"
+            BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
+            echo "baseline: $TAG from the release feed, not from the live /dl route"
           fi
           test -s "$BASE" || { echo "FAIL: no baseline APK to compare the manifest against"; exit 1; }
+          # A file that is not a zip is not a baseline: refuse it here rather than let the drift
+          # check report "failed opening zip: Invalid file" three steps later.
+          unzip -l "$BASE" >/dev/null 2>&1 \
+            || { echo "FAIL: the baseline is not an APK zip ($(stat -c%s "$BASE") bytes, $(head -c 40 "$BASE" | tr -d '\0' | head -1))"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
           if [ "$EDITION" = "plain" ]; then
