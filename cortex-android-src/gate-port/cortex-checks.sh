@@ -164,6 +164,14 @@ else
   if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
     set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump settings
     note "tapped '$3' to open the app's settings"
+    # The settings app is a web view inside the shell: the dashboard's own text is still on screen for a
+    # moment after the tap, and run #3 dumped it and concluded the app offered no Permissions section. Wait
+    # for the dashboard's marker to disappear before reading the screen.
+    for wait in $(seq 1 10); do
+      grep -q 'PHONE APPS' ev/c-settings.xml 2>/dev/null || break
+      sleep 1; ui_dump settings
+    done
+    note "the settings screen is up after ${wait}s (dashboard text present: $(grep -c 'PHONE APPS' ev/c-settings.xml 2>/dev/null || echo 0))"
     for try in 1 2 3; do
       grep -qiE 'permission|الأذونات|أذونات' ev/c-settings.xml && break
       adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
@@ -217,12 +225,19 @@ else
     sleep 0.2
   done
   note "after a swipe up from the bottom edge the navigation bar's isVisible over 2.5 s: $B"
-  adb shell input swipe $(( W / 2 )) 4 $(( W / 2 )) $(( HH / 2 )) 400
+  # The status bar pull needs a drag that starts inside the very top edge and moves slowly enough for the
+  # system to treat it as a pull, and it can take longer than 2.5 s to appear; run #3 saw it stay false with a
+  # 400 ms flick, while run #11 saw it true with the same flick, so the gesture is retried once, slower.
   T=false
-  for i in $(seq 1 12); do
-    one=$(bar_visible StatusBar)
-    [ "${one:-}" = true ] && { T=true; break; }
-    sleep 0.2
+  for attempt in 1 2; do
+    if [ "$attempt" = 1 ]; then adb shell input swipe $(( W / 2 )) 2 $(( W / 2 )) $(( HH / 2 )) 600
+    else adb shell input swipe $(( W / 2 )) 1 $(( W / 2 )) $(( HH * 3 / 4 )) 900; fi
+    for i in $(seq 1 20); do
+      one=$(bar_visible StatusBar)
+      [ "${one:-}" = true ] && { T=true; break 2; }
+      sleep 0.2
+    done
+    sleep 1
   done
   note "after a swipe down from the top edge the status bar's isVisible over 2.5 s: $T"
   shot 10-after-swipes
@@ -241,7 +256,18 @@ if ! app_in_front; then
   unmeasured "at 360 the app was not in front, so the keyboard case was not measured"
 else
   ui_dump 360
+  # The only EditText on the dashboard at 360 is the home screen's own search box (resource-id hs-input) at
+  # the top of the screen. A composer lives at the bottom, so an EditText in the top half is not one: open an
+  # app that has a composer and look again there.
+  H360=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
   xy=$(edittext_center ev/c-360.xml)
+  if [ -n "${xy:-}" ]; then
+    set -- $xy
+    if [ "$2" -lt $(( ${H360:-800} / 2 )) ]; then
+      note "the only EditText at 360 is at y=$2, in the top half: that is the home screen's search box, not a composer"
+      xy=""
+    fi
+  fi
   if [ -z "${xy:-}" ]; then
     if out=$(tap_any ev/c-360.xml "notes" "ملاحظات"); then
       set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/c-360-notes.xml)
