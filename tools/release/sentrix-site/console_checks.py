@@ -29,13 +29,18 @@ def sha256_b64(text):
     return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
 
 
-def script_src(csp_header):
-    """The script-src directive's tokens from a Content-Security-Policy header value, or [] if absent."""
-    for directive in (csp_header or "").split(";"):
-        parts = directive.split()
-        if parts and parts[0].lower() == "script-src":
-            return parts[1:]
+def directive(csp_header, name):
+    """One directive's tokens from a Content-Security-Policy header value, or [] if it is not there."""
+    for part in (csp_header or "").split(";"):
+        tokens = part.split()
+        if tokens and tokens[0].lower() == name:
+            return tokens[1:]
     return []
+
+
+def script_src(csp_header):
+    """The tokens that govern scripts: script-src, else default-src, else nothing."""
+    return directive(csp_header, "script-src") or directive(csp_header, "default-src")
 
 
 def blocked_inline(page, csp_header):
@@ -47,6 +52,9 @@ def blocked_inline(page, csp_header):
     if not (csp_header or "").strip():
         return []
     tokens = script_src(csp_header)
+    # A policy that says nothing about scripts - /get sends only frame-ancestors - does not restrict them.
+    if not tokens or "'unsafe-inline'" in tokens:
+        return []
     blocked = []
     for _tag, body, executable in inline_scripts(page):
         if not executable:

@@ -75,9 +75,18 @@ def main():
     check("no policy header blocks nothing", blocked_inline(page, ""), [])
     check("no policy header (None) blocks nothing", blocked_inline(page, None), [])
 
-    # 7. A policy that exists but says nothing about scripts falls back to default-src, which blocks them.
+    # 7. A policy with only default-src falls back to it for scripts, which blocks them.
     check("a policy with only default-src blocks the inline scripts",
           blocked_inline(page, "default-src 'self'"), [sha256_b64(ALLOWED), sha256_b64(DISALLOWED)])
+
+    # 8. /get sends frame-ancestors only. It says nothing about scripts, so nothing is blocked - this is the
+    #    2026-12-08 second defect, which rolled back a deploy for editing the page's own script.
+    check("a frame-ancestors-only policy blocks nothing",
+          blocked_inline(page, "frame-ancestors https://orion-2t5.pages.dev https://*.orion-2t5.pages.dev"), [])
+
+    # 9. 'unsafe-inline' allows the inline scripts it names nothing about.
+    check("script-src 'unsafe-inline' blocks nothing",
+          blocked_inline(page, "script-src 'unsafe-inline' 'self'"), [])
 
     print("%d check(s) failed" % failures if failures else "all console-check tests passed")
     return 1 if failures else 0
