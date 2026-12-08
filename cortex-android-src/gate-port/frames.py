@@ -45,6 +45,13 @@ MARK_COLOURS = tuple(
 )
 MARK_FUZZ = int(os.environ.get('FRAME_MARK_FUZZ', '18'))          # % per channel, for antialiasing
 MARK_MIN_SHARE = float(os.environ.get('FRAME_MARK_MIN_SHARE', '0.002'))  # of the app area
+# How much of a frame has to be the app's own fill for the frame to be the app at all. The app's
+# page is drawn on that fill, so any frame of CORTEX carries a large share of it. A frame that
+# carries almost none is something else on the screen - the device's lock screen, another app, the
+# launcher - and calling that "the page" is how run 48114998503 reported a strip that ended on the
+# lock screen as 23 frames of "the page". The threshold is low because a page can be mostly a
+# photo or a card; what it is not is zero.
+FILL_SHARE_MIN = float(os.environ.get('FRAME_FILL_SHARE_MIN', '0.25'))
 MARK_ASPECT = (float(os.environ.get('FRAME_MARK_ASPECT_MIN', '0.6')),
                float(os.environ.get('FRAME_MARK_ASPECT_MAX', '1.7')))
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
@@ -68,6 +75,30 @@ def prop(path, fmt):
     r = subprocess.run(['magick', path, '-format', fmt, 'info:'],
                        capture_output=True, text=True)
     return r.stdout.strip()
+
+
+def fill_share(path):
+    """The largest share of the frame taken by one of the app's own fills.
+
+    Counted pixel by pixel, within 4 per channel, in Python rather than through a fuzz: at 8% fuzz
+    the emulator's lock-screen wallpaper #131A0C counted as CORTEX's #04100B (15 off in red, inside
+    the threshold) and run 48114998503 read 23 frames of the device's lock screen as "the page".
+    """
+    try:
+        from PIL import Image
+    except ImportError:
+        return 1.0          # no PIL: do not invent a verdict about what is on the screen
+    im = Image.open(path).convert('RGB')
+    px = list(im.getdata())
+    total = float(len(px)) or 1.0
+    best = 0.0
+    for f in FILLS:
+        n = 0
+        for p in px:
+            if abs(p[0] - f[0]) <= 4 and abs(p[1] - f[1]) <= 4 and abs(p[2] - f[2]) <= 4:
+                n += 1
+        best = max(best, n / total)
+    return best
 
 
 def rgb(text):
@@ -185,6 +216,9 @@ def classify(path):
             return 'page', colours, dom, box
     if colours <= 8:
         return 'fill', colours, dom, None
+    # Not the fill, and not something drawn on the fill: is any of the app on this frame at all?
+    if fill_share(path) < FILL_SHARE_MIN:
+        return 'not-the-app', colours, dom, None
     return 'page', colours, dom, None
 
 
@@ -216,7 +250,24 @@ for k, path in enumerate(frames, 1):
         print('%-8s %-5s colours=%-4d fill=#%02x%02x%02x'
               % (os.path.basename(path), kind, colours, dom[0], dom[1], dom[2]))
 
+# What each frame was, in a file a phase can read without re-deriving it: the last line is the last
+# thing on the screen, which is the frame a "is the app up at the end" phase judges.
+with open(os.path.join(sys.argv[1], 'classes.txt'), 'w') as cls:
+    for k, path, kind, colours, dom, box in rows:
+        cls.write('%s %s #%02x%02x%02x\n' % (os.path.basename(path), kind, dom[0], dom[1], dom[2]))
+
 bad = []
+
+# 0. A frame that is not the app is a loud failure with its own name. The strip is the evidence for
+# every reading below it, and a lock screen in the strip means those readings are about the lock
+# screen. Naming it separately keeps it from hiding inside "the page".
+strangers = [(k, path, dom) for k, path, kind, colours, dom, box in rows if kind == 'not-the-app']
+for k, path, dom in strangers:
+    bad.append('FRAME IS NOT THE APP: %s is #%02x%02x%02x and carries almost none of the app\'s own '
+               'fill %s - something other than the app was on the screen (a lock screen, another '
+               'app or the launcher), so every reading taken from this frame is about that screen'
+               % (os.path.basename(path), dom[0], dom[1], dom[2],
+                  ', '.join('#%02x%02x%02x' % f for f in FILLS)))
 
 # 1. The window before anything is drawn must be the fill and nothing else.
 for k, path, kind, colours, dom, box in rows:

@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
        fill with no mark at all, because onCreate replaced the themed window background with a ColorDrawable. */
     View cover;
     boolean pageShown;          // the platform splash has been released: our own opening is on screen
+    boolean webDrawn;           // the WebView has drawn a frame of its own at least once
     boolean coverGone;          // and the WebView has a frame, so our opening has come away
     /* Which signal lifted the opening. The 700 ms backstop exists so a cover can never stick, but a
        backstop that fires is not a pass: it is the same defect with a longer timer. So the reveal line
@@ -163,43 +164,59 @@ public class MainActivity extends Activity {
         }
         this.pageShown = true;
         android.util.Log.i("CORTEX", "splash released, the app's own opening is up");
+        /* The WebView may already have a frame: it draws as soon as it has content, which is before
+           the page calls pageReady(). Then there is nothing to wait for and our opening has done its
+           job, so it comes away at once. */
+        if (this.webDrawn) {
+            this.revealPath = "drawn-before-release";
+            removeCover();
+            return;
+        }
         revealWhenDrawn();
     }
 
     private void revealWhenDrawn() {
-        if (this.cover == null || Build.VERSION.SDK_INT < 23) {
-            if (this.cover != null) {
-                this.revealPath = "no-visual-state-api";
-            }
-            removeCover();
+        if (this.cover == null) {
             return;
         }
-        try {
-            this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
-                @Override
-                public void onComplete(long requestId) {
-                    MainActivity.this.revealPath = "drawn";
-                    removeCover();
-                }
-            });
-            this.web.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (!MainActivity.this.coverGone) {
-                        android.util.Log.i("CORTEX", "webview did not report a drawn frame, opening removed anyway");
-                        MainActivity.this.revealPath = "backstop-700ms";
-                        removeCover();
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        onWebDrawn("drawn");
                     }
-                }
-            }, 700);
-        } catch (Throwable t) {
-            android.util.Log.i("CORTEX", "no visual-state callback: " + t.getClass().getName());
-            this.revealPath = "callback-refused";
-            removeCover();
+                });
+            } catch (Throwable t) {
+                android.util.Log.i("CORTEX", "no visual-state callback: " + t.getClass().getName());
+            }
         }
+        /* No timer here. Run 48114998503 showed what a timer does: the cover came away 700 ms after
+           the splash was released because the callback had not completed, and the strip caught a pure
+           black frame in the gap. The only other signal is the WebView's own onDraw (see the subclass
+           where the WebView is built), and the 8 s timer at the top is the last resort, named as such
+           in the log so a run that needed it cannot read as a pass. */
     }
 
-    /** The WebView has a frame to show: take our own opening away, once. */
+    /** The WebView has drawn a frame of its own: take our opening away, once, and say which signal. */
+    private void onWebDrawn(String path) {
+        this.webDrawn = true;
+        if (this.coverGone) {
+            /* Late: the cover is already gone. Worth a line, because it says how late the compositor
+               was, and a late signal is how the next run can tell a slow frame from a missing one. */
+            android.util.Log.i("CORTEX", "webview drew a frame after the opening was already gone (" + path + ")");
+            return;
+        }
+        if (!this.pageShown) {
+            /* Drawn before the splash was released: remember it, and let revealPage() decide. */
+            android.util.Log.i("CORTEX", "webview drew a frame before the splash was released (" + path + ")");
+            return;
+        }
+        this.revealPath = path;
+        removeCover();
+    }
+
+    /** Take our own opening away, once. */
     private void removeCover() {
         if (this.coverGone) {
             return;
@@ -1127,7 +1144,18 @@ public class MainActivity extends Activity {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        this.web = new WebView(this);
+        this.web = new WebView(this) {
+            /* The WebView's own draw. postVisualStateCallback is the compositor's word and it is
+               asked for too, but on run 48114998503 it had not completed 2.4 s after the page's paint,
+               so this is the second, earlier signal: the view itself drawing. */
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (!MainActivity.this.webDrawn) {
+                    MainActivity.this.onWebDrawn("view-drawn");
+                }
+            }
+        };
         OmniNotifications.ui = this;
         FrameLayout frameLayout = new FrameLayout(this);
         frameLayout.addView(this.web, new FrameLayout.LayoutParams(-1, -1));
@@ -1135,6 +1163,10 @@ public class MainActivity extends Activity {
         this.cover.setBackgroundResource(R.drawable.launch_background);
         frameLayout.addView(this.cover, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frameLayout);
+        /* The window's own background is the opening fill. Whatever happens between the platform
+           splash leaving and the first frame of the app's content, the frame behind it is #04100b and
+           never black: run 48114998503 caught exactly one pure black frame in that gap. */
+        getWindow().setBackgroundDrawable(new ColorDrawable(getResources().getColor(R.color.splash_bg)));
         /* The gate's full-screen proof reads the bars' real state, so the window reports the insets it
            actually has on every change instead of what applyImmersive() asked for. Below API 30 there is
            no way to ask whether a bar is visible - the flags only say what was requested - so it says so
