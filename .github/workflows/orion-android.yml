@@ -113,6 +113,8 @@ jobs:
       - name: Cut the opening mark from the site's own icon
         run: |
           set -e
+          # The runner image has shipped without ImageMagick; ORION's first run died here.
+          command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           # The committed splash_mark was a plated mark while the site serves the petals bare, and
           # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
           # icon the page shows, is what makes the two the same picture by construction.

@@ -242,6 +242,8 @@ jobs:
         shell: bash
         run: |
           set -e
+          # The runner image has shipped without ImageMagick; ORION's first run died here.
+          command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           # LUCID's opening mark is a committed PNG, and a committed copy drifts from the icon the page
           # serves. Cutting it here, from that same file, is what makes the two the same picture by
           # construction rather than by anybody remembering to update both.
