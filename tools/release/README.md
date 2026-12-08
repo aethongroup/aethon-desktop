@@ -50,7 +50,7 @@ bite, all found on 2026-12-08 while making the payload for 1.9.49:
 
 ### The payload tag is a counter, and the build inside it is not the same number
 
-`lucide-payload-v784` carries web build `v785`: `make-payload` stamps a fresh build id when it
+`lucid-payload-v788` carries web build `v788`: `make-payload` stamps a fresh build id when it
 packs, so the tag cannot be the build id. Two numbers in one release, and guessing which is which
 has cost hours before. The rule: **every payload release body names both**, the tag and the
 `web_build` from its manifest.
@@ -104,3 +104,12 @@ counts ten times, and when the allowance runs out the builds stop with no obviou
 flipped to private therefore moves its whole pipeline onto a quota silently. So before flipping one:
 change its triggers to tag-only, stop running the full OS matrix on every push, and tell the owner.
 `overdrive`, 2026-12-08: a floor of 100 runs and 292 wall-clock minutes in one day in a private repo.
+
+### One spelling for a payload tag, and the old one is not renamed
+
+Payload tags are `lucid-payload-*` for LUCID. Twenty-two older releases are `lucide-payload-*`, a
+typo that spread from the example value in four workflow descriptions; that example is fixed, and the
+old tags stay as they are because renaming a tag means deleting and recreating a release. The APK
+workflow's "newest payload" guard matches the correct spelling, so a dispatch carrying the old one is
+refused with the newest tag named, rather than silently building from something the guard cannot see.
+A copy-pasteable wrong example is worse than no example: it cost a wasted release on 2026-12-08.

@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       payload_tag:
-        description: Payload release tag to build (for example lucide-payload-v73e)
+        description: Payload release tag to build (for example lucid-payload-v788)
         required: true
         type: string
       tag:
