@@ -539,7 +539,11 @@ public class MainActivity extends Activity {
                             + " fp=" + ms + " fcp=" + ms + " navwall=" + nav
                             + " now=" + ms + " base=" + base);
                     android.util.Log.i("CORTEX", "page signalled its first painted frame");
-                    MainActivity.this.revealWhenDrawn();
+                    /* The page's paint is the trigger, not the reveal: it releases the platform splash so
+                       our own opening is on screen, and the cover itself comes away on the WebView's
+                       drawn callback. Calling revealWhenDrawn() here skipped the splash release
+                       entirely, which would have held the platform splash for the 8 s backstop. */
+                    MainActivity.this.revealPage();
                 }
             });
         }
