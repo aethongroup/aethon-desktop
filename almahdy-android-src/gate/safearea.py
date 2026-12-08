@@ -128,9 +128,13 @@ def main():
         print("SAFE AREA: reserved at the top %.1f dp (cutout %s px), at the bottom %.1f dp (padBottom %s px, gesture %s px, nav %s px)"
               % (dp(top_px, a.density), ins["cutoutTop"], dp(bottom_px, a.density), ins["padBottom"], ins["gesture"], ins["navBottom"]))
         bad = 0
-        if ins["status"] == "true" or ins["nav"] == "true":
-            print("FAIL: the system bars are visible and the app reserves only its own insets - a visible bar can overlap the page")
-            bad = 1
+        # A visible bar is not a defect by itself: hiding the bars is what raises Android's own
+        # "Viewing full screen" hint, and this app stopped hiding them on 2026-12-08 for that reason.
+        # The rule that has to hold is that the page stays clear of them: the bottom is checked below
+        # against the gesture strip and the navigation bar height, the cutout check is unchanged, and a
+        # visible status bar is printed as NOT PROVED because this log carries no status-bar height.
+        if ins["status"] == "true":
+            print("NOTE: the status bar is visible and this log carries no status-bar height, so clearance at the top is not proved here; the frame check owns that")
         if (ins["gesture"] or 0) > 0 and (ins["padBottom"] or 0) < (ins["gesture"] or 0):
             print("FAIL: the gesture strip is %d px and only %s px is reserved below the page, so the bottom row sits under it"
                   % (ins["gesture"], ins["padBottom"]))
