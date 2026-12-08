@@ -25,9 +25,12 @@ inputs:
       fresh on every run is a version that can truncate on every run: run 48104551083 died with
       "An error occurred while preparing SDK package Android Emulator: Premature EOF" and the
       action then reported a dead emulator on port 5554, which reads like a gate verdict.
-      Channel-0 (stable) in Google's repository2-3.xml on 2026-12-08 is emulator;37.3.10.
+      Channel-0 (stable) in Google's repository2-3.xml on 2026-12-08 is emulator;37.3.10, but this
+      runner's sdkmanager answers "Failed to find package 'emulator;37.3.10'" for it (run
+      48113103019), so the default is the package name and the channel resolves it. The installed
+      version is printed on the success line, so the log still says which build measured the app.
     required: false
-    default: 'emulator;37.3.10'
+    default: 'emulator'
 runs:
   using: composite
   steps:
@@ -68,7 +71,7 @@ runs:
         echo "using sdkmanager $SDKMANAGER"
         want="${EMU_PKG##*;}"
         if [ -x "$EMU" ]; then
-          have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1)
+          have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1 || true)
           echo "emulator present: ${have:-unknown}, pinned $want"
           if [ -n "$have" ] && [ "$have" = "$want" ]; then
             echo "PASS: the pinned emulator $want is already installed"
@@ -88,7 +91,9 @@ runs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           if "$SDKMANAGER" --install "$EMU_PKG" "platform-tools" >"/tmp/emulator-install-$attempt.log" 2>&1 \
              && [ -x "$EMU" ]; then
-            have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1)
+            # Under pipefail and set -e a probe that cannot run aborts the whole step with 127,
+            # which is how run 48113103019 died one line after the emulator had installed fine.
+            have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1 || true)
             echo "PASS: installed $EMU_PKG on attempt $attempt (emulator reports ${have:-unknown})"
             exit 0
           fi
