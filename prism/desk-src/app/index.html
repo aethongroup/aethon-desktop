@@ -475,9 +475,12 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
    tools live behind its own ⋯ rather than wrapping onto a second row that costs the track area. */
 @media (max-width:380px){
   #tlHeadBtns #btnWave,#tlHeadBtns #btnFit,#tlHeadBtns #btnMSel,#tlHeadBtns #addShape,#tlHeadBtns #addDesign,#tlHeadBtns #addCaptions,#tlHeadBtns #btnVO,#tlHeadBtns #btnMusic,#tlHeadBtns #btnSfx{display:none}
-  /* The row now fits, so the fade that hints at more content only ate the overflow button itself. */
-  #tlHeadBtns{-webkit-mask-image:none;mask-image:none}
-  #btnTlMore{display:inline-flex;align-items:center;justify-content:center}
+  /* The row still overran by 20px at 320 with the overflow button on it, which put the button itself
+     past the edge. Tighter padding and gaps buy the 20px back instead of hiding another control. */
+  #tlHead{padding:4px 6px;gap:4px}
+  #tlHeadBtns{gap:4px;-webkit-mask-image:none;mask-image:none}
+  #tlHead button{padding:4px 8px}
+  #btnTlMore{display:inline-flex;align-items:center;justify-content:center;min-width:32px}
 }
 #photom,#csm,#bcm{position:fixed;inset:0;z-index:96;display:none;flex-direction:column;background:var(--bg)}
 #photom.open,#csm.open,#bcm.open{display:flex}
