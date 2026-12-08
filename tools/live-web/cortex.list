@@ -12,7 +12,6 @@ anim/cortex-anim.js
 app.css
 app.js
 apple-touch-icon.png
-cortex-anim.js
 favicon-32.png
 favicon-48.png
 hls.min.js
@@ -129,6 +128,5 @@ icons/maskable.svg
 icons/splash.svg
 index.html
 manifest.webmanifest
-ota.js
 playlists/index.json
 version.json
