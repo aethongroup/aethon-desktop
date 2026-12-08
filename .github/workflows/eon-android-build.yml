@@ -201,7 +201,16 @@ jobs:
               }
           }
           GRADLE
-            ./gradlew --no-daemon assembleRelease
+            # Maven Central answered HTTP 429 on 59 dependency requests during run 48173472198 and the
+            # build died on a fetch that had nothing to do with EON. Three attempts with backoff; the
+            # third failure is still a failure, so this is a retry and not a way to pass.
+            ok=0
+            for attempt in 1 2 3; do
+              if ./gradlew --no-daemon assembleRelease; then ok=1; break; fi
+              echo "gradle attempt $attempt failed; retrying in $((attempt*30))s in case the registry is rate limiting"
+              sleep $((attempt*30))
+            done
+            [ "$ok" = 1 ] || { echo "FAIL: the release build failed 3 times"; exit 1; }
             APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
