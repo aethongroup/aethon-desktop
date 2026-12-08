@@ -89,6 +89,11 @@ grep -q '"ok": false' "$OUT/probe-full.jsonl" && fail "a probe in the full pass 
 shot qa-02-after-probe
 # and again with nothing focused, so the composer's ring can be told from a stuck one
 "$ADB" exec-out screencap -p > "$OUT/qa-02b-composer-blurred.png" 2>/dev/null; echo "  shot qa-02b-composer-blurred.png"
+# The composer's weight in both themes at this one width, focused and blurred, with the computed style
+# printed beside each frame. A dark 412 frame against a light 360 frame moves theme and width at once and
+# can answer neither question.
+MODE=halo python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-halo-412.jsonl"
+grep -q '"ok": false' "$OUT/probe-halo-412.jsonl" && fail "a halo probe at 412 reported ok:false"
 
 echo "=== 5. the same app at 360px, measured"; elapsed
 adb_t shell wm size 360x800; adb_t shell wm density 160; sleep 2
@@ -98,6 +103,8 @@ sleep 8
 shot qa-03-360
 MODE=width python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-360.jsonl"
 grep -q '"ok": false' "$OUT/probe-360.jsonl" && fail "a probe in the 360 pass reported ok:false"
+MODE=halo python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-halo-360.jsonl"
+grep -q '"ok": false' "$OUT/probe-halo-360.jsonl" && fail "a halo probe at 360 reported ok:false"
 adb_t shell wm size reset; adb_t shell wm density reset
 
 echo "=== 6. crashes"; elapsed

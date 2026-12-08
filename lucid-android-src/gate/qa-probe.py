@@ -98,6 +98,42 @@ def width_probe(ev):
           var r=c.getBoundingClientRect(); return {top:Math.round(r.top), bottom:Math.round(r.bottom), w:Math.round(r.width), vh:window.innerHeight};})()"""))
 
 
+
+def shot(name):
+    """A frame taken from inside the probe, so the picture and the numbers are the same moment."""
+    path = os.path.join(os.environ.get("OUT", "/tmp/lucid-qa"), name + ".png")
+    with open(path, "wb") as f:
+        f.write(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    return os.path.getsize(path)
+
+
+def halo_probe(ev):
+    """The composer's weight, in both themes at the width the run is at.
+
+    A bright ring in a screenshot can be a focus state, a theme's glass, or a software renderer
+    blooming a backdrop filter, and comparing a dark 412 frame with a light 360 frame moves all three
+    at once. So: the same width, both themes, focused and blurred, with the computed style reported
+    beside each frame.
+    """
+    width = ev("document.documentElement.clientWidth")
+    for _ in range(2):
+        theme = ev("document.documentElement.dataset.theme || 'none'")
+        for state in ("focused", "blurred"):
+            if state == "focused":
+                ev("(function(){var c=document.getElementById('composer');var t=c&&c.querySelector('textarea');if(t)t.focus();return 1;})()")
+            else:
+                ev("(function(){var a=document.activeElement;if(a&&a.blur)a.blur();return 1;})()")
+            time.sleep(0.5)
+            out(ok=True, probe="halo", width=width, theme=theme, state=state,
+                focus_within=ev("(function(){var c=document.getElementById('composer');return c?c.matches(':focus-within'):'no composer';})()"),
+                shadow=ev("(function(){var c=document.getElementById('composer');return c?getComputedStyle(c).boxShadow:'none';})()"),
+                border=ev("(function(){var c=document.getElementById('composer');return c?getComputedStyle(c).borderColor:'none';})()"),
+                backdrop=ev("(function(){var c=document.getElementById('composer');return c?getComputedStyle(c).backdropFilter:'none';})()"),
+                shot_bytes=shot("halo-%s-%s-%s" % (width, theme, state)))
+        switched = ev("(function(){var b=document.getElementById('themeBtn');if(!b)return 'no themeBtn';b.click();return 'clicked';})()")
+        out(ok=True, probe="halo-theme-switch", to=switched, now=ev("document.documentElement.dataset.theme || 'none'"))
+        time.sleep(0.8)
+
 def main():
     mode = os.environ.get("MODE", "full")
     ws, ev = connect()
@@ -107,6 +143,12 @@ def main():
         css_width=ev("document.documentElement.clientWidth"),
         dpr=ev("window.devicePixelRatio"),
         inner=ev("window.innerWidth + 'x' + window.innerHeight"))
+
+    if mode == "halo":
+        halo_probe(ev)
+        ws.close()
+        out(ok=True, probe="done", mode=mode)
+        return
 
     if mode == "width":
         # The width is asserted, not just reported: a `wm size` override that silently does not take
