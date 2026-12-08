@@ -58,6 +58,8 @@ rmSync(shimPath, { force: true });
 const REPO_DEFAULT = 'aethongroup/aethon-desktop';
 const PRODUCTS = R.PRODUCTS;
 const PLATFORMS = R.PLATFORMS;
+const ALIASES = R.ALIASES;        // historical product keys, the worker's own table (sentrix -> ident)
+const canonical = R.canonical;    // old key -> the key the routes use today
 
 // Labels are what a person reads. The tag families still say sentrix; the product is IDENT.
 const LABEL = {
@@ -322,9 +324,91 @@ for (const product of Object.keys(PRODUCTS)) {
   lines.push(`/version/${product} /version/${product}.json 200`);
   lines.push(`/dl/${product} /version/${product}.json 200`);
 }
+
+// Historical routes: three kinds of row, one table, because they fail the same way. A caller with an
+// old link gets a 404 that reads like a missing file, and an updater that follows a 404 does not fall
+// back, it stops updating, which looks like an app that quietly froze at an old version.
+//   product key    - a name we used to ship under; the worker's ALIASES is the source (sentrix -> ident)
+//   route shape    - a path shape handed out before /dl existed, /<product>/<os>
+//   platform alias - a platform name the routes used to accept, mac-arm64 and mac-x64
+// Every row must produce a rule; the build fails below if one does not.
+const RENAMED = Object.entries(ALIASES);
+const LEGACY_SHAPES = [(product, os) => `/${product}/${os}`];
+const PLATFORM_ALIASES = { 'mac-arm64': 'mac', 'mac-x64': 'mac-intel' };
+const allKeys = () => Object.keys(PRODUCTS).concat(Object.keys(ALIASES));
+
+// Old product keys: the same destination as the current key's rule rather than a hop through it,
+// because the publish check in downloads-page.yml requires every /dl and /latest rule to name a
+// release asset.
+for (const [alias, target] of RENAMED) {
+  for (const os of PLATFORMS) {
+    const r = resolved[target] && resolved[target][os];
+    if (!r || !r.ok) continue;
+    lines.push(`/dl/${alias}/${os} ${r.url} 302`);
+    lines.push(`/latest/${alias}/${os} ${r.url} 302`);
+    lines.push(`/version/${alias}/${os} /version/${target}/${os}.json 200`);
+    if (r.sha256) lines.push(`/sha256/${alias}/${os} /sha256/${target}/${os}.txt 200`);
+  }
+  lines.push(`/version/${alias} /version/${target}.json 200`);
+  lines.push(`/dl/${alias} /version/${target}.json 200`);
+}
+
+// Old platform names, for every product rather than only the one that was reported: the routes
+// accepted them across the board, so a link built with mac-arm64 has to keep resolving.
+for (const product of allKeys()) {
+  const target = canonical(product);
+  for (const [oldOs, os] of Object.entries(PLATFORM_ALIASES)) {
+    const r = resolved[target] && resolved[target][os];
+    if (!r || !r.ok) continue;
+    lines.push(`/dl/${product}/${oldOs} ${r.url} 302`);
+    lines.push(`/latest/${product}/${oldOs} ${r.url} 302`);
+    lines.push(`/version/${product}/${oldOs} /version/${target}/${os}.json 200`);
+    if (r.sha256) lines.push(`/sha256/${product}/${oldOs} /sha256/${target}/${os}.txt 200`);
+  }
+}
+
+// Old route shapes, including the platform aliases: /<product>/<os> was handed out by the worker and
+// by hand, so it goes to the current route with the platform segment preserved.
+for (const product of allKeys()) {
+  const target = canonical(product);
+  for (const [shapeOs, os] of Object.entries(Object.assign({}, PLATFORMS.reduce((a, p) => (a[p] = p, a), {}), PLATFORM_ALIASES))) {
+    const r = resolved[target] && resolved[target][os];
+    if (!r || !r.ok) continue;
+    for (const shape of LEGACY_SHAPES) lines.push(`${shape(product, shapeOs)} /latest/${target}/${os} 301`);
+  }
+}
+lines.push('/index.html / 301');
 lines.push('/versions /versions.json 200');
 lines.push('/build /build.json 200');
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
+
+// A row in any of the three tables with no rule is a build failure, not a page nobody notices.
+for (const [alias, target] of RENAMED) {
+  for (const family of ['/dl/', '/latest/', '/version/', '/sha256/']) {
+    const want = lines.filter((l) => l.startsWith(`${family}${target}/`)).length;
+    const got = lines.filter((l) => l.startsWith(`${family}${alias}/`)).length;
+    if (want !== got) {
+      console.error(`FAIL: ${alias} is in ALIASES but has ${got} ${family}* rule(s) where ${target} has ${want}`);
+      process.exit(1);
+    }
+  }
+}
+for (const product of allKeys()) {
+  const target = canonical(product);
+  if (!resolved[target]) continue;
+  const shapes = Object.assign({}, PLATFORMS.reduce((a, p) => (a[p] = p, a), {}), PLATFORM_ALIASES);
+  for (const [shapeOs, os] of Object.entries(shapes)) {
+    const r = resolved[target][os];
+    if (!r || !r.ok) continue;
+    for (const shape of LEGACY_SHAPES) {
+      const rule = `${shape(product, shapeOs)} /latest/${target}/${os} 301`;
+      if (!lines.includes(rule)) {
+        console.error(`FAIL: the legacy route ${shape(product, shapeOs)} is missing its rule`);
+        process.exit(1);
+      }
+    }
+  }
+}
 
 // A real 404 page. Pages falls back to the root index.html for any path it cannot match, and a
 // top-level 404.html disables that fallback: with one present, an unmatched path always has a page
