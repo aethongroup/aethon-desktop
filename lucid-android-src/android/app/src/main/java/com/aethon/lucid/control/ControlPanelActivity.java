@@ -39,7 +39,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     private static final int CARD = 0xFF141227;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView status, stepText, outcome;
+    private TextView status, stepText, outcome, diag;
     private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn;
     private static final int REQ_NOTIFY = 7401;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
@@ -106,6 +106,15 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         /* How the last task ended, on its own line. The status line above follows the permission, and the
            system can re-bind the service mid-task and flip that line to "off" - which must not be the
            last thing a person reads about a task they just started. */
+        /* The diagnostics, on the screen: the same line the log carries. A phone in someone's hand
+           cannot give us a logcat, so the panel has to be able to show what the task could see. */
+        diag = new TextView(this);
+        diag.setTextColor(MUTED);
+        diag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        diag.setPadding(dp(12), dp(4), dp(12), dp(4));
+        diag.setVisibility(View.GONE);
+        col.addView(diag, full());
+
         outcome = new TextView(this);
         outcome.setTextColor(INK);
         outcome.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -333,5 +342,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         ControlEngine.State last = ControlEngine.get(this).lastFinished();
         outcome.setText(last == null ? "" : last.text);
         outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
+        boolean failed = last != null && "failed".equals(last.outcome);
+        diag.setText(failed ? ControlEngine.get(this).lastSearch() : "");
+        diag.setVisibility(failed ? View.VISIBLE : View.GONE);
     }
 }

@@ -91,6 +91,9 @@ public final class ControlEngine {
 
     public State lastFinished() { return lastFinished; }
 
+    /** What the last look at the screen saw. Shown on the panel when a task fails, and in the log. */
+    public String lastSearch() { return lastSearch; }
+
     public boolean isRunning() { return worker != null && worker.isAlive(); }
 
     /* ---------------------------------------------------------------- run */
