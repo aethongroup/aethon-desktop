@@ -96,7 +96,13 @@ function selftest() {
     const f = check(WEB, code, src);
     ok('the hand-written pack ' + code + ' passes', f.length === 0, f.join(' | ') || 'clean');
   }
-  const stub = check(WEB, 'de-DE', src);
+  /* An empty stub really written to disk, then removed. The earlier version of this check called
+     check() on de-DE - a real, full pack - so it passed whether or not an empty pack was caught,
+     which is exactly the kind of check that reports zero because it is broken. */
+  const stubPath = join(WEB, 'i18n', 'xx-YY.js');
+  writeFileSync(stubPath, "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-YY'] = {\n};\n");
+  const stub = check(WEB, 'xx-YY', src);
+  unlinkSync(stubPath);
   ok('an empty stub is rejected', stub.length > 0, stub[0] || 'no reason given');
   /* a planted pack that is English with a French header: the failure this gate exists for */
   const plant = 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-XX\'] = {' + src.slice(0, 40).map(k => JSON.stringify(k) + ':' + JSON.stringify(k)).join(',') + '};\n';

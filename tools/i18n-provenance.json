@@ -119,5 +119,215 @@
     "gate": "tools/i18n-pack-gate.mjs",
     "keys": 30,
     "at": "2026-12-07"
+  },
+  "gl-ES": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "gu-IN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ha-NG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "he-IL": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "hr-HR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ht-HT": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "hy-AM": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ig-NG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "is-IS": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "jv-ID": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ka-GE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "kk-KZ": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "km-KH": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "kn-IN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ku-TR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ky-KG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "la": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "lb-LU": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "lo-LA": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "lt-LT": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "lv-LV": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "mg-MG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "mk-MK": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ml-IN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "mn-MN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "mr-IN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "ms-MY": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "mt-MT": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "sq-AL": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "sr-RS": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
   }
 }
