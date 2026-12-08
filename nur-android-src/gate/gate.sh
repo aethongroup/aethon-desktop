@@ -103,8 +103,14 @@ echo "--- the adhan fires with the app closed"
 # way the user closes it - home, then the process killed. force-stop is the wrong tool here: it puts
 # the package in the stopped state, where Android delivers no alarms at all, so it would prove
 # nothing about a phone that has simply been left alone.
+# The app is already in front from the phases above, and an intent to a running activity goes to
+# onNewIntent instead of onCreate, where the probe is read - which is why the first attempt reported
+# "the app never armed the probe prayer". Stop it first, and grant the notification permission the
+# foreground service needs on API 33+, so the service is not what fails.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" --ez nur_adhan_probe true >/dev/null 2>&1 || true
-sleep 8
+sleep 10
 adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
 grep -E "probe=adhan scheduled|adhan armed" /tmp/nur-adhan.txt | tail -3 || true
 if grep -q "probe=adhan scheduled times=1" /tmp/nur-adhan.txt; then
