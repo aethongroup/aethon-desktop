@@ -143,6 +143,31 @@ clear_system_hint() {
     sleep 1
   done
 }
+edittext_center() { # $1 = dump; prints "x y" for the largest visible EditText, nothing if there is none
+  python3 - "$1" <<'PYINNER'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+best = None
+for node in re.findall(r'<node[^>]*>', xml):
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'EditText' not in cls:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 < 20 or y2 - y1 < 10:
+        continue
+    area = (x2 - x1) * (y2 - y1)
+    if best is None or area > best[0]:
+        best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+if best:
+    print(best[1], best[2])
+PYINNER
+}
 launch_and_wait() {
   adb logcat -c
   adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
@@ -190,8 +215,21 @@ done
 echo "=== a swipe from the bottom edge brings them back, and they go again"
 adb exec-out screencap > ev/_before-swipe.raw 2>/dev/null
 adb shell input swipe $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) - 4 )) $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) / 2 )) 250
-sleep 1; shot 02-bars-transient
-v=$(bar_visible NavigationBar)
+# The bar is transient: it shows for about a second after the gesture and hides itself again. A single read
+# taken after a screenshot can land in the gap and call a working swipe a failure, so poll the bar's own
+# isVisible for 2.5 s and keep the strongest reading. The screenshot is taken first so the frame exists.
+shot 02-bars-transient
+v=""
+for i in $(seq 1 12); do
+  one=$(bar_visible NavigationBar)
+  case "${one:-absent}" in
+    true) v=true; break ;;
+    false) [ -z "$v" ] && v=false ;;
+    absent) [ -z "$v" ] && v=absent ;;
+  esac
+  sleep 0.2
+done
+note "the navigation bar's isVisible over 2.5 s after the swipe: ${v:-not reported}"
 case "${v:-absent}" in
   true) note "the navigation bar came back on a swipe, as Android expects" ;;
   absent) unmeasured "no navigation bar window appeared after the swipe" ;;
@@ -229,8 +267,19 @@ if launch_and_wait; then
   device_ready
   clear_system_hint
   ui_dump 360
-  if field=$(tap_by_text ev/ui-360.xml "message" "رسالة" "textfield" "edittext"); then
-    set -- $field; note "tapping the composer '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
+  # The composer has to be an input, not a control that happens to be called "Messages": the previous
+  # needle matched the launcher's Messages tile, tapped it, and failed the keyboard case on a tap that never
+  # reached a text field. An EditText is the only thing a keyboard answers.
+  xy=$(edittext_center ev/ui-360.xml)
+  if [ -z "${xy:-}" ]; then
+    # No input on the dashboard. Open the app that has one (Notes) through the app's own tree and look again.
+    if tap_text ev/ui-360.xml "notes" "ملاحظات"; then
+      sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/ui-360.xml)
+      [ -n "${xy:-}" ] && note "the composer is in the Notes app (ev/ui-360-notes.xml)"
+    fi
+  fi
+  if [ -n "${xy:-}" ]; then
+    set -- $xy; note "tapping the composer EditText at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
     if [ "$(ime_shown)" = "true" ]; then
       note "the keyboard is up (mInputShown=true)"
       adb shell input text "gate%scheck"; sleep 3; shot 04-360-keyboard-up
@@ -253,7 +302,7 @@ if launch_and_wait; then
       fail "tapping the composer did not raise the keyboard (mInputShown=$(ime_shown)), so the keyboard case was not measured"
     fi
   else
-    unmeasured "no composer was found by name in the accessibility tree at 360 (ev/ui-360.xml), so the keyboard case was not measured"
+    unmeasured "no EditText composer was in the accessibility tree at 360, on the dashboard or in Notes (ev/ui-360.xml, ev/ui-360-notes.xml), so the keyboard case was not measured"
   fi
 else
   fail "the page never ran its own JS at 360, so the keyboard case was not measured"
