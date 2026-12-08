@@ -9,9 +9,25 @@ mkdir -p ev
 #   layout=w=411 sw=411 h=914 sh=1820 ua=mobile (page finished)
 # w is the CSS width the page took, sw the width its content wants, h and sh its
 # height. The gate asserts those numbers, never a layout mode name.
-layout_line() {
+layout_line() {  # the layout line of the page that actually laid out
+  # A WebView can hold more than one page target, and a blank one reports 0x0: on run
+  # 47956116648 the app logged w=412 h=732 and w=0 h=0 at the same instant, and taking the
+  # last line let the blank target answer for the app's own page. So keep every distinct
+  # line, print them all when there is more than one so a second target is visible rather
+  # than silently skipped, and return the last line with a real width and height. If none
+  # has one, the last line comes back and the caller fails on the numbers actually logged.
   adb logcat -d -s ORION:I 2>/dev/null \
-    | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' | tail -1 || true
+    | grep -o 'layout=w=[0-9]* sw=[0-9]* h=[0-9]* sh=[0-9]* ua=[a-z]*' \
+    | awk '!seen[$0]++' > /tmp/orion-layouts.txt || true
+  local n
+  n=$(wc -l < /tmp/orion-layouts.txt || true)
+  if [ "${n:-0}" -gt 1 ]; then
+    echo "  ${n} page targets reported a layout, judging the one that laid out:" >&2
+    sed 's/^/    /' /tmp/orion-layouts.txt >&2
+  fi
+  awk '{w=$1; sub(/^.*w=/,"",w); h=$3; sub(/^h=/,"",h); all=$0;
+        if (w+0>0 && h+0>0) good=$0}
+       END {if (good!="") print good; else if (all!="") print all}' /tmp/orion-layouts.txt
 }
 lf() {  # lf "<layout line>" w -> that field's value, empty when the line has none
   # The field has to start at a boundary: a bare "w=" also matches inside "sw=390",
