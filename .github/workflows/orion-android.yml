@@ -172,7 +172,9 @@ jobs:
           APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: no ORION APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           test -f /tmp/orion-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
-          bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png
+          # The cut's own files are the reference, at the same size as the asset being judged: a
+          # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
+          SPLASH_RES=orion-android-src/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash

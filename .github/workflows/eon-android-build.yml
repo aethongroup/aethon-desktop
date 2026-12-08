@@ -249,7 +249,9 @@ jobs:
           # The same sizes the cut wrote, or this looks for the 108 dp defaults and judges
           # whatever else in the APK happens to be that size: run 48181959201 failed on a
           # 324 px asset that was never the opening mark.
-          bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 106.5 288
+          # The cut's own files are the reference, at the same size as the asset being judged: a
+          # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
+          SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 106.5 288
 
       - name: Read the APK back, and prove what is inside it
         shell: bash
