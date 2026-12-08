@@ -75,57 +75,95 @@ save_strip() {
 }
 trap save_strip EXIT
 
-# One capture, shared with every other gate.
-ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
-adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
-grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreate start" /tmp/opening-log.txt | tail -12 || true
-# The app's own date for its first frame, for frames.py: an app that starts faster than the
-# capture loop can be photographed (ALMAHDY 1.0.11, firstframe ms=52) has no launch surface in
-# the strip, and that is the instrument's limit, not a missing launch.
-FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
-# The page's own paint time, same source: the strip's frame times stall while the page loads.
-PAGE_PAINT_MS=$(sed -n 's/.*pagepaint ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
-echo "app's own clock: firstframe ${FIRSTFRAME_MS:-not reported} ms, pagepaint ${PAGE_PAINT_MS:-not reported} ms"
+run_strip() {
+  # One capture, shared with every other gate.
+  ACT="$ACT" bash "$(dirname "$0")/capture.sh" || exit $?
+  adb logcat -d > /tmp/opening-log.txt 2>/dev/null || true
+  grep -E "firstframe|pagepaint|launch surface|lifecycle|webviewfirstframe|oncreate start" /tmp/opening-log.txt | tail -12 || true
+  # The app's own date for its first frame, for frames.py: an app that starts faster than the
+  # capture loop can be photographed (ALMAHDY 1.0.11, firstframe ms=52) has no launch surface in
+  # the strip, and that is the instrument's limit, not a missing launch.
+  FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
+  # The page's own paint time, same source: the strip's frame times stall while the page loads.
+  PAGE_PAINT_MS=$(sed -n 's/.*pagepaint ms=\([0-9][0-9]*\).*/\1/p' /tmp/opening-log.txt | head -1)
+  echo "app's own clock: firstframe ${FIRSTFRAME_MS:-not reported} ms, pagepaint ${PAGE_PAINT_MS:-not reported} ms"
 
-# Two numbers behind one cold start: the WebView's first drawn frame, and the
-# page's own first paint read out of the page. "The app is slow" and "the app is
-# fine but the phone took four seconds to start a WebView" are the same number
-# without them, and they need different fixes. An app that does not report both
-# halves is NOT MEASURED here - never a pass - and PAINT_REQUIRED=1 makes that
-# fail the gate.
-# A pipeline reports the status of its LAST command, so `python ... | tee` gave this gate tee's
-# exit status: `|| PAINT_RC=${PIPESTATUS[0]}` never fired, and a NOT MEASURED or a FAIL from the
-# clock walked through as a pass. LUCID 1.9.26 (run 47743693532) went green on a build that
-# reported no overlay clock at all - the verdict text said NOT MEASURED and the gate exited 0.
-# The probe's own status is taken now, and a FAIL from it fails the gate.
-PAINT_RC=0
-python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt > /tmp/paint.txt 2>&1 || PAINT_RC=$?
-cat /tmp/paint.txt | tee -a "$EV/verdict.txt"
-# Both instruments report before either decides the gate. Stopping at the clock left the strip
-# unclassified in the artifact of run 47744254965, so the next person could not tell a blank
-# window from a pass - and the strip is the half that shows what a person saw.
-PAINT_BAD=0
-PAINT_NM=0
-if [ "$PAINT_RC" = 1 ]; then
-  echo "FAIL: the app's own clock puts the opening screen outside its ceiling or before its own paint" | tee -a "$EV/verdict.txt"
-  PAINT_BAD=1
-fi
-if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
-  echo "NOT MEASURED: this gate requires the cold start's own numbers (both halves and the overlay's clock) and the app did not report them" | tee -a "$EV/verdict.txt"
-  PAINT_NM=1
+  # Two numbers behind one cold start: the WebView's first drawn frame, and the
+  # page's own first paint read out of the page. "The app is slow" and "the app is
+  # fine but the phone took four seconds to start a WebView" are the same number
+  # without them, and they need different fixes. An app that does not report both
+  # halves is NOT MEASURED here - never a pass - and PAINT_REQUIRED=1 makes that
+  # fail the gate.
+  # A pipeline reports the status of its LAST command, so `python ... | tee` gave this gate tee's
+  # exit status: `|| PAINT_RC=${PIPESTATUS[0]}` never fired, and a NOT MEASURED or a FAIL from the
+  # clock walked through as a pass. LUCID 1.9.26 (run 47743693532) went green on a build that
+  # reported no overlay clock at all - the verdict text said NOT MEASURED and the gate exited 0.
+  # The probe's own status is taken now, and a FAIL from it fails the gate.
+  PAINT_RC=0
+  python3 almahdy-android-src/gate/paint-probe.py /tmp/opening-log.txt > /tmp/paint.txt 2>&1 || PAINT_RC=$?
+  cat /tmp/paint.txt | tee -a "$EV/verdict.txt"
+  # Both instruments report before either decides the gate. Stopping at the clock left the strip
+  # unclassified in the artifact of run 47744254965, so the next person could not tell a blank
+  # window from a pass - and the strip is the half that shows what a person saw.
+  PAINT_BAD=0
+  PAINT_NM=0
+  if [ "$PAINT_RC" = 1 ]; then
+    echo "FAIL: the app's own clock puts the opening screen outside its ceiling or before its own paint" | tee -a "$EV/verdict.txt"
+    PAINT_BAD=1
+  fi
+  if [ "$PAINT_RC" = 3 ] && [ "${PAINT_REQUIRED:-0}" = "1" ]; then
+    echo "NOT MEASURED: this gate requires the cold start's own numbers (both halves and the overlay's clock) and the app did not report them" | tee -a "$EV/verdict.txt"
+    PAINT_NM=1
+  fi
+
+  # The density the FRAMES were taken at, not the phone's own. capture.sh sets the screen to
+  # CAPTURE_SIZE at CAPTURE_DENSITY and restores both when it exits, so reading `wm density` here
+  # read the restored 420 while the strip was 540x960 at 240 - and every dp in the verdict was
+  # scaled by 240/420. LUCID 1.9.26 (run 47743693532) reported the launch mark as 65.9 dp on a
+  # "206 dp short side" for a strip that is 360 dp wide.
+  D=$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')
+  [ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
+  DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
+  echo "density: ${D:-420} dpi = $DENSITY px per dp"
+  FRAME_RC=0
+  FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
+}
+
+# Poll for the app's own opening mark, instead of assuming a fixed time to it.
+# A slow emulator used to end this gate at NOT MEASURED (run 48171133718: the platform splash, four
+# blank frames, the page, and never a frame of the app's own opening mark), and that held a build
+# whose cover was already proven blue out of the APK. What the gate exists for is the opening mark,
+# so it now keeps taking cold starts until a strip contains it, and records how long that took.
+# A mark that never appears within the hard timeout is a real red: an opening mark that never paints
+# is exactly the regression that was reported.
+MARK_TIMEOUT_S=${MARK_TIMEOUT_S:-240}
+poll_start=$(date +%s)
+strip_attempt=0
+while :; do
+  strip_attempt=$((strip_attempt + 1))
+  if [ "$strip_attempt" -gt 1 ]; then
+    # Each poll is its own cold start: without this the second attempt photographs a warm app.
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 1
+  fi
+  FRAME_RC=0
+  run_strip
+  if [ "$FRAME_RC" != "3" ]; then
+    break
+  fi
+  waited=$(( $(date +%s) - poll_start ))
+  echo "attempt $strip_attempt: the strip has no frame of the app's own opening mark after ${waited}s of ${MARK_TIMEOUT_S}s" | tee -a "$EV/verdict.txt"
+  if [ "$waited" -ge "$MARK_TIMEOUT_S" ]; then
+    echo "FAIL: the app's own opening mark never appeared in any of the $strip_attempt cold starts within ${MARK_TIMEOUT_S}s; an opening mark that never paints is the regression this gate exists for" | tee -a "$EV/verdict.txt"
+    FRAME_RC=1
+    break
+  fi
+  sleep 2
+done
+if [ "$strip_attempt" -gt 1 ] && [ "$FRAME_RC" = "0" ]; then
+  echo "MARK WAIT: the app's own opening mark appeared on cold start $strip_attempt, after $(( $(date +%s) - poll_start ))s of polling" | tee -a "$EV/verdict.txt"
 fi
 
-# The density the FRAMES were taken at, not the phone's own. capture.sh sets the screen to
-# CAPTURE_SIZE at CAPTURE_DENSITY and restores both when it exits, so reading `wm density` here
-# read the restored 420 while the strip was 540x960 at 240 - and every dp in the verdict was
-# scaled by 240/420. LUCID 1.9.26 (run 47743693532) reported the launch mark as 65.9 dp on a
-# "206 dp short side" for a strip that is 360 dp wide.
-D=$(cat ev/capture-density.txt 2>/dev/null | tr -d '\r\n')
-[ -n "${D:-}" ] || D=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
-DENSITY=$(awk -v d="${D:-420}" 'BEGIN{printf "%.4f", d/160}')
-echo "density: ${D:-420} dpi = $DENSITY px per dp"
-FRAME_RC=0
-FIRSTFRAME_MS=${FIRSTFRAME_MS:-} PAGE_PAINT_MS=${PAGE_PAINT_MS:-} FRAME_DENSITY=$DENSITY FRAME_FRACTION=$FRACTION FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} python3 almahdy-android-src/gate/frames.py /tmp/frames "$EV/opening-first-launch.png" || FRAME_RC=$?
 ls -l "$EV"/*.png | head
 # --- safe area ---------------------------------------------------------------------------------
 # The user's rule, 2026-12-07 02:31: in every program nothing is drawn under the phone's status bar
