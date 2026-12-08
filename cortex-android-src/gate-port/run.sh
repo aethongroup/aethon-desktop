@@ -805,8 +805,17 @@ echo "--- back button proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -n "$ACT" --ez aethon_console_probe true --ez aethon_back_probe true >/dev/null 2>&1 || true
-PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+# The pid is read straight after `am start` and was empty in run 48123242814, which made every
+# pattern below ` I CORTEX : ...` with an empty pid match nothing and failed a correct app. Wait for
+# the process, and if it never appears say so instead of judging.
+PID=""
+for i in $(seq 1 10); do
+  PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  [ -n "$PID" ] && break
+  sleep 1
+done
 echo "the app's pid for the back proof: ${PID:-unknown}"
+[ -n "$PID" ] || not_measured "the app's pid could not be read after the launch, so the back proof could not be pinned to this instance"
 for i in $(seq 1 15); do
   adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-back-log.txt 2>/dev/null || true
   grep -qE " +${PID} +${PID} I ${LOG_TAG} : backprobe=pushed" /tmp/cortex-back-log.txt && break
@@ -1030,7 +1039,9 @@ sleep 2
 # all. The phase could not pass and its failure named a capture sheet this app does not have.
 # What is kept is the intent: the app offers a camera tile, and opening it reaches the wrapper.
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+# With the console probe on: when the page does nothing after the tap, its own JS error is the
+# answer, and the wrapper forwards console only when this extra is set.
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1 || true
 sleep 12
 TILE=no
 for i in 1 2 3 4; do
