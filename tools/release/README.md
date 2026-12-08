@@ -77,3 +77,30 @@ writes the bump, commits it as `automated: lucid-desk-src/package.json -> <versi
 <tag>`, pushes it, and **fails if the working tree is dirty** rather than committing on top of
 someone else's half-finished edit. Do not "fix" this back into a manual step.
 
+
+## The chain: a web tree cuts a payload, a payload cuts the APK
+
+A pinned payload means every web release needs a fresh payload and a rebuild, and nobody remembers.
+PRISM, 2026-12-08: its APK and desktop installers carried web build v216 with twelve complete
+language packs while the site served v232 with sixty-two of ninety-six. Months of translation work
+sat on the server and never reached the app, and the only reason anyone noticed was somebody reading
+pack counts out of the asar.
+
+So it is a chain with one entry point, not three habits:
+
+- `release-payload.yml` is how a payload is cut, for any product with an entry in `products.json`. It
+  reads the product's site, web tree, desktop shell and build-id regex from that file, refuses a tree
+  older than the site, records `site_build_at_pack`, bumps the desktop package itself, and publishes.
+- Each APK workflow refuses a payload that is not the **newest** one for its product. That is the
+  same shape as the versionCode floor: the run fails rather than shipping something the product has
+  already moved past.
+- A site that has moved on since the payload was packed only warns. A newer site is expected; a
+  payload older than the site it was packed against is the defect.
+
+## Before a repository goes private, its pipeline moves onto a quota
+
+Public repositories run Actions unmetered; private ones are metered, Windows counts double and macOS
+counts ten times, and when the allowance runs out the builds stop with no obvious reason. A repository
+flipped to private therefore moves its whole pipeline onto a quota silently. So before flipping one:
+change its triggers to tag-only, stop running the full OS matrix on every push, and tell the owner.
+`overdrive`, 2026-12-08: a floor of 100 runs and 292 wall-clock minutes in one day in a private repo.

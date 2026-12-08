@@ -16,10 +16,11 @@
         "file": "sw.js",
         "regex": "const C = \"([^\"]+)\""
       },
-      "min_files": 50
+      "min_files": 50,
+      "dir": "lucid-web"
     },
     "desktop": {
-      "dir": "apps/d",
+      "dir": "lucid-desk-src",
       "files": [
         "main.js",
         "preload.js",
@@ -57,7 +58,8 @@
       "web": "{p}-{build}-web",
       "desktop": "{p}-desktop-{build}",
       "android": "{p}-android-{build}"
-    }
+    },
+    "site": "https://lucid-aethon.pages.dev"
   },
   "prism": {
     "manifest": "prism-payload-manifest.json",
@@ -74,7 +76,8 @@
         "file": "sw.js",
         "regex": "CACHE=\"prism-static-([^\"]+)\""
       },
-      "min_files": 100
+      "min_files": 100,
+      "dir": "prism/desk-src/app"
     },
     "desktop": {
       "dir": "prism/desk-src",
@@ -109,6 +112,7 @@
     "assets": {
       "web": "{p}-{build}-web",
       "desktop": "{p}-desktop-{build}"
-    }
+    },
+    "site": "https://prism-axd.pages.dev"
   }
 }

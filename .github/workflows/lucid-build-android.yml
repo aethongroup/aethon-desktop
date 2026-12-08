@@ -53,6 +53,22 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: The payload must be the newest one for this product
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # The chain is web tree -> payload -> APK, and this is the step that stops it being started at
+          # the middle: an APK built from a payload the product has already moved past is the pinned
+          # payload defect with a green tick on it. A newer payload existing means this run is stale.
+          WANT="${{ inputs.payload_tag }}"
+          NEWEST=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | test("^lucid-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+          echo "newest LUCID payload: ${NEWEST:-none}; this run was given $WANT"
+          test -n "$NEWEST" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
+          test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest LUCID payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
+
       - name: Install the Capacitor packages the native project points at
         shell: bash
         run: |

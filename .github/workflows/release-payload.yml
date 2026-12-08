@@ -1,0 +1,145 @@
+name: Release chain - a payload from the repo's web tree
+# Step one of three, for every product that has an entry in tools/release/products.json:
+#   a web tree that is the deployed site  ->  a payload release  ->  the APK built from it.
+#
+# This is the step that used to be somebody remembering. It is a workflow now, and it is the only way
+# a payload is cut, so the chain cannot start at step two: an APK build refuses a payload that is not
+# the newest one for its product (that guard lives in each APK workflow, next to the versionCode floor).
+#
+# The product's facts come from products.json - the site it deploys to, its web tree, its desktop
+# shell, the regex that reads its build id - so adding a product is an entry there, not a new script.
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: The product in tools/release/products.json
+        required: true
+        type: choice
+        options: [lucid, prism]
+      tag:
+        description: Payload release tag (a counter, for example prism-payload-v132)
+        required: true
+        type: string
+      version:
+        description: The product version the payload carries (for example 1.0.94)
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      product: {required: true, type: string}
+      tag: {required: true, type: string}
+      version: {required: true, type: string}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-payload-${{ inputs.product }}
+  cancel-in-progress: false
+
+jobs:
+  payload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The product's facts, out of products.json
+        shell: bash
+        run: |
+          set -e
+          P="${{ inputs.product }}"
+          test "$(jq -r 'has("'"$P"'")' tools/release/products.json)" = "true" || {
+            echo "FAIL: products.json has no $P entry, so the chain does not know this product's site, tree or build id"; exit 1; }
+          echo "PRODUCT=$P" >> "$GITHUB_ENV"
+          echo "SITE=$(jq -r --arg p "$P" '.[$p].site' tools/release/products.json)" >> "$GITHUB_ENV"
+          echo "WEBDIR=$(jq -r --arg p "$P" '.[$p].web.dir' tools/release/products.json)" >> "$GITHUB_ENV"
+          echo "DESKDIR=$(jq -r --arg p "$P" '.[$p].desktop.dir' tools/release/products.json)" >> "$GITHUB_ENV"
+          echo "MANIFEST=$(jq -r --arg p "$P" '.[$p].manifest' tools/release/products.json)" >> "$GITHUB_ENV"
+          source "$GITHUB_ENV"
+          test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for $P"; exit 1; }
+          test -n "$WEBDIR" -a "$WEBDIR" != "null" || { echo "FAIL: products.json names no web tree for $P"; exit 1; }
+          test -d "$WEBDIR" || { echo "FAIL: the web tree $WEBDIR does not exist in this checkout"; exit 1; }
+          echo "$P: site $SITE, web tree $WEBDIR, desktop $DESKDIR"
+
+      - name: The desktop package must carry the version being released
+        shell: bash
+        run: |
+          set -e
+          # make-payload refuses to pack when the desktop package disagrees with --version. Made a manual
+          # step, every APK waits on someone landing one line, and the release that stalls at 3am is the
+          # one nobody is awake to unstick. So the chain owns the bump. A dirty tree is a FAIL, never a
+          # commit: a bump landed on top of somebody's half-finished edit is how a working tree is lost.
+          test -z "$(git status --porcelain)" || { echo "FAIL: the working tree is not clean, so this chain will not commit a version bump on top of it:"; git status --short; exit 1; }
+          HAVE=$(jq -r .version "$DESKDIR/package.json")
+          WANT="${{ inputs.version }}"
+          if [ "$HAVE" = "$WANT" ]; then echo "$DESKDIR/package.json already says $WANT"; exit 0; fi
+          echo "$DESKDIR/package.json says $HAVE; this release is $WANT, so the chain bumps it"
+          jq --arg v "$WANT" '.version = $v' "$DESKDIR/package.json" > /tmp/pkg.json
+          mv /tmp/pkg.json "$DESKDIR/package.json"
+          git config user.email "ci@aethongroup.dev"
+          git config user.name "aethon-ci-agent"
+          git add "$DESKDIR/package.json"
+          git commit -q -m "automated: $DESKDIR/package.json -> $WANT for payload ${{ inputs.tag }}" \
+            -m "Written by the release chain, which owns this line: make-payload refuses to pack a payload whose desktop package disagrees with the version being released."
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
+            if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; break; fi
+            echo "push rejected by a concurrent push, retrying"; sleep 3
+          done
+
+      - name: Record the build the site is serving, and refuse a payload older than it
+        shell: bash
+        run: |
+          set -e
+          # The comparison that matters is against the site as it was WHEN THIS PACKED, and it has to be
+          # recorded, because these sites deploy every few minutes: a check against the live site at APK
+          # time fails a correct payload the moment the next deploy lands, and a guard that cries wolf
+          # gets deleted. So the live build is written into the manifest, and the APK job holds the
+          # payload to that number rather than to whatever is live at that later minute.
+          LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js")
+          REPO=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
+          echo "live site build at pack time: $LIVE; repo tree build: $REPO"
+          test -n "$LIVE" -a -n "$REPO" || { echo "FAIL: could not read a build id from the site or the tree"; exit 1; }
+          LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
+          RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)
+          test -n "$LN" -a -n "$RN" || { echo "FAIL: could not read a numeric build from live '$LIVE' or repo '$REPO'"; exit 1; }
+          if [ "$RN" -lt "$LN" ]; then
+            echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
+            exit 1
+          fi
+          if [ "$RN" -gt "$LN" ]; then
+            echo "WARN: the tree is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+          fi
+          echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
+
+      - name: Make the payload
+        shell: bash
+        run: |
+          set -e
+          node tools/release/make-payload.mjs --product "$PRODUCT" --web "$WEBDIR" --desktop "$DESKDIR" \
+            --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload
+          jq --arg site "$SITE_BUILD_AT_PACK" '. + {site_build_at_pack: $site}' \
+            "dist/payload/$MANIFEST" > /tmp/manifest.json
+          mv /tmp/manifest.json "dist/payload/$MANIFEST"
+          jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' "dist/payload/$MANIFEST"
+          jq -e '.site_build_at_pack | type == "string" and length > 0' "dist/payload/$MANIFEST" > /dev/null \
+            || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
+
+      - name: Publish it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd dist/payload
+          gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --title "$PRODUCT payload ${{ inputs.tag }}" \
+            --notes "Payload for $PRODUCT ${{ inputs.version }}, packed from $WEBDIR in this repo.
+
+          Two numbers: the tag ${{ inputs.tag }} is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build $SITE was serving when this was packed, which is what the APK job holds this payload to." \
+            *.tar.gz *.zip "$MANIFEST"
