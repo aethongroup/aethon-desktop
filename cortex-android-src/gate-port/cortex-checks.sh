@@ -204,11 +204,19 @@ else
       sleep 3; ui_dump settings; shot 03b-after-motionevent
       note "after the held DOWN/UP pair, dashboard text present: $(grep -c 'PHONE APPS' ev/c-settings.xml 2>/dev/null || echo 0)"
     fi
-    for try in 1 2 3; do
+    # Scroll until the Permissions section is on screen. Three fixed 800px swipes were not enough: in the
+    # payload the phone actually ships, Permissions is the eleventh section of twelve and the whole settings
+    # page is over 8000px tall, so the check dumped the top of the page and reported "no Permissions section"
+    # for a section that was simply further down (run #12). The distance now comes from the display, and the
+    # budget is enough for a long page.
+    SDISP=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)
+    SH=${SDISP#*x}; [ -z "${SH:-}" ] && SH=1920
+    for try in $(seq 1 10); do
       grep -qiE 'permission|الأذونات|أذونات' ev/c-settings.xml && break
-      adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
+      adb shell input swipe 540 $(( SH * 82 / 100 )) 540 $(( SH * 22 / 100 )) 250 >/dev/null 2>&1 || true
       sleep 1; ui_dump settings
     done
+    note "settings scrolled ${try} time(s) looking for the Permissions section" 
     # Arrange the state instead of reporting it unmeasured. The tile press is a synthesised gesture into a
     # WebView and it misses (run #10 dumped the dashboard and gave up), so re-dump, find the tile, press it
     # again and wait for the settings text - three rounds - before concluding anything about the app.
@@ -235,6 +243,12 @@ else
         if ! expect_screen ev/c-perms.xml "app Permissions section" "Permissions"; then
           continue
         fi
+        # The rows themselves can be below the fold too, so scroll the Permissions screen before looking.
+        for try in $(seq 1 6); do
+          grep -qiE 'camera|الكاميرا|location|الموقع' ev/c-perms.xml && break
+          adb shell input swipe 540 $(( SH * 82 / 100 )) 540 $(( SH * 22 / 100 )) 250 >/dev/null 2>&1 || true
+          sleep 1; ui_dump perms
+        done
         if out=$(tap_any ev/c-perms.xml "camera" "الكاميرا" "location" "الموقع"); then
           set -- $out; note "pressing the $want row '$3' at $1,$2"; press "$1" "$2"; sleep 3; shot "05-$want-tap"
           if system_sheet_up; then
