@@ -12,3 +12,10 @@ name = "datum-dl"
 main = "worker.js"
 compatibility_date = "2026-11-20"
 workers_dev = true
+
+# One line per request, kept a week: route, product, user agent, country, status, duration.
+# Added after aethon-dl took 4,048 requests in an hour at 03:00 his time with no client or cron of
+# ours to explain it. Remove this block to stop counting without touching worker.js.
+[[analytics_engine_datasets]]
+binding = "DL_ANALYTICS"
+dataset = "dl_requests"

@@ -650,8 +650,7 @@ function sniffOs(request) {
   return "";
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     var url = new URL(request.url);
     var refresh = url.searchParams.get("refresh") === "1";
     var origin = url.origin;
@@ -925,8 +924,50 @@ export default {
     var fname = asset.split("/").pop();
     out.set("content-disposition", resp.headers.get("content-disposition") || 'attachment; filename="' + fname + '"');
     return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: out });
+}
+
+// One line per request: route, product, user agent, country, status, duration. This exists because
+// aethon-dl took 4,048 requests between 01:00Z and 02:00Z on 2026-12-08 - about 1.1 a second for an
+// hour, at a time nobody was awake - and no client and no cron of ours explains it. Reconstructing
+// that from arithmetic after the fact was the wrong way round; the next time it happens the answer
+// should already be written down.
+//
+// The write is best effort and never changes the response: a counter that can fail a download is
+// worse than no counter. Analytics Engine writes are metered, so the binding can be dropped from
+// wrangler.toml to turn it off without touching this code.
+function countRequest(env, request, res, started) {
+  var a = env && env.DL_ANALYTICS;
+  if (!a || typeof a.writeDataPoint !== "function") return;
+  var u = new URL(request.url);
+  var seg = u.pathname.split("/").filter(Boolean);
+  var first = "/" + (seg[0] || "");
+  var known = { "/dl": 1, "/latest": 1, "/version": 1, "/gh": 1, "/sha256": 1, "/releases": 1 };
+  var route = known[first] ? first : (seg.length ? "/other" : "/root");
+  var cf = request.cf || {};
+  a.writeDataPoint({
+    indexes: [route],
+    blobs: [
+      route,
+      String(seg[1] || "").slice(0, 40),
+      String(seg[2] || "").slice(0, 20),
+      String(request.headers.get("user-agent") || "").slice(0, 120),
+      String(cf.country || request.headers.get("cf-ipcountry") || "").slice(0, 4),
+      String(request.method || "GET"),
+      String(res && res.status)
+    ],
+    doubles: [1, Date.now() - started]
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    var started = Date.now();
+    var res = await handle(request, env);
+    try { countRequest(env, request, res, started); } catch (e) {}
+    return res;
   }
 };
+
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
