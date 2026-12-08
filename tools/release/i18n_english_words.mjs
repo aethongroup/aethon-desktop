@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { WORDS, englishWordRx } from './i18n-english-words-common.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -26,16 +27,10 @@ const maxReport = Number(opt('--max-report') || 4);
 const BASE = opt('--baseline') || 'tools/release/i18n_english_words-baseline.json';
 const app = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--'))) || 'prism/desk-src/app';
 
-/* 'into' is not in this list: it is a real word in Xhosa and Zulu ("into" = thing, "yonke into" =
- * everything), and a per-locale exemption for a token that earns almost nothing is a list to maintain.
- * Nouns stay out for the same reason: apps, site and dashboard are legitimate loanwords. */
-const WORDS = ['the', 'and', 'with', 'your', 'onto', 'that', 'from', 'this', 'these', 'those',
-  'their', 'there', 'which', 'while', 'would', 'should', 'because', 'before', 'after', 'about', 'only'];
-/* JavaScript's \b is ASCII-only, so /\bthe\b/ matches the letters "and" inside Lithuanian "Los Andželas"
- * and inside Albanian "pandërtuara": a correct string in a language with diacritics gets flagged and the
- * failure is invisible to anyone reading the gate in English. The boundary is a Unicode letter class
- * instead, marks included, so a word only counts when it stands alone in any script. */
-const RX = new RegExp(`(?<![\\p{L}\\p{M}])(${WORDS.join('|')})(?![\\p{L}\\p{M}])`, 'iu');
+/* The word list and the boundary are imported, not copied: two copies of the same set is how the
+ * ASCII-only boundary bug had to be fixed twice in one night. That module owns why 'into' is absent
+ * (it is a real word in Xhosa and Zulu) and why the boundary is a Unicode letter, number and mark
+ * class instead of \b (which matches inside Lithuanian "Los Andzelas" and Albanian "pandertuara"). */
 
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 const start = html.indexOf('const I18N=');
@@ -73,7 +68,7 @@ for (const f of fs.readdirSync(dir)) {
     const v = pack[k];
     if (typeof v !== 'string' || !v.trim()) continue;
     if (v.trim().toLowerCase() === k.trim().toLowerCase()) continue;  // that is the identity rule's job
-    const m = RX.exec(v);
+    const m = englishWordRx().exec(v);
     if (m) hits.push({ key: k, word: m[1].toLowerCase(), value: v });
   }
   if (hits.length) found[code] = hits;
