@@ -138,7 +138,11 @@ fi
 # mode but video, so a marks strip was taken and then overwritten by a second launch's loop: ALMAHDY
 # 1.0.13 (run 47884298793) captured its 4 marks frames, relaunched, and the pre12 job judged a
 # 4-frame loop strip whose first frame was at +52420 ms. A marks strip keeps its own frames.
-if [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; then
+# The loop is also the DEFAULT mode, and until now this branch only ran for a video capture that came
+# back thin: with MODE=loop (the default) nothing captured at all and the gate reported "0 frames, too
+# thin to be a cold-start strip" - the Al-Mahdi build, run 48003816148, died 4 s into the capture with
+# the app never started. The default mode has to be a mode that captures.
+if [ "$MODE" = "loop" ] || { [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt 6 ]; }; then
   # The app was started once already, in the video attempt. A loop launched
   # against a running app photographs a resume, not a cold start, so the package
   # is stopped first: the strip below must be the same launch the video wanted.
@@ -168,6 +172,9 @@ if [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)" -lt
   echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the on-device loop"
 fi
 N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
+if [ "$N" -eq 0 ]; then
+  echo "capture: MODE=$MODE produced no frame at all; the recorder said: $(tail -2 /tmp/record.txt 2>/dev/null | tr '\n' ' ')"
+fi
 FIRST_MS=$(awk 'NR==1{print $2}' /tmp/frames/ts.txt 2>/dev/null)
 if [ -n "${FIRST_MS:-}" ] && [ "$FIRST_MS" -gt 2500 ] 2>/dev/null; then
   echo "STRIP LATE: the first frame is at +${FIRST_MS} ms, after the launch window; anything measured from these frames is NOT MEASURED"
