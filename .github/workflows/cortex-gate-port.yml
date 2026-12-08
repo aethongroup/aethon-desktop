@@ -68,7 +68,7 @@ jobs:
           # Block scalar on purpose: a plain scalar with "RESULT: " in it is parsed as a mapping and the whole
           # workflow is rejected (run #2 failed at 08:51:42 for exactly that).
           script: >-
-            bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1";
+            LAUNCH_SAME_AS_PAGE=1 LAUNCH_FILL=#04100b FRAME_FILL='#04100b,#04100b' bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1";
             bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2";
             [ $r1 -eq 0 ] && [ $r2 -eq 0 ]
 
