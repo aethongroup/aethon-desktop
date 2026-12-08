@@ -19,7 +19,7 @@ var PRODUCTS = {
   // The store build lives under ident-android-store-v* and is deliberately NOT listed: its in-app
   // updater is compiled off (AppGallery review guidelines 3.9), so offering it to an install as an
   // update would hand out a download that can never install.
-  sentrix: { desk: ["ident-v", "sentrix-v"], mac: ["ident-mac-v", "sentrix-mac-v", "ident-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["ident-web-v", "sentrix-web-v"] },
+  ident: { desk: ["ident-v", "sentrix-v"], mac: ["ident-mac-v", "sentrix-mac-v", "ident-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["ident-web-v", "sentrix-web-v"] },
   prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
@@ -38,13 +38,14 @@ var PRODUCTS = {
   "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true }
 };
 
-// IDENT is the product's name now, and its releases say so: sentrix-v2.2.13 carries
-// IDENT-Setup-2.2.13.exe and the mac release carries IDENT-macOS-arm64.dmg. The tags still say
-// sentrix, and every install shipped before the rename asks with that name, so both names are the
-// same family here: ident-v* and sentrix-v* both resolve, and neither name is dropped while an
-// installed copy might still be calling it. An update check that breaks on the day we tidy a name
-// is a worse trade than a tag that reads oddly.
-var ALIASES = { ident: "sentrix" };
+// The product is IDENT, and that is the name every list shows: its releases already say so
+// (sentrix-v2.2.13 carries IDENT-Setup-2.2.13.exe, sentrix-mac-v2.2.16 carries
+// IDENT-macOS-arm64.dmg). The tags still say sentrix, and every install shipped before the rename
+// asks with that name, so sentrix is an alias of ident: both names resolve to one family, and the
+// alias is not dropped while an installed copy might still be calling it. The label and the
+// resolution are separate things and are allowed to differ - the table says ident, the tags say
+// sentrix, and an update check keeps working either way.
+var ALIASES = { sentrix: "ident" };
 
 function canonical(product) {
   var k = String(product || "").toLowerCase();

@@ -120,6 +120,7 @@ const versions = await ask('/dl/versions');
 ok(versions.status === 200, '/dl/versions answers 200', versions.status + ' ' + versions.body.slice(0, 120));
 const table = versions.json && versions.json.products ? versions.json.products : {};
 ok(table.orion && !table.orion.windows, '/dl/versions has no Windows entry for ORION', JSON.stringify(table.orion));
+ok(table.ident && !table.sentrix, '/dl/versions names the family ident, not sentrix', Object.keys(table).join(','));
 ok(!JSON.stringify(table).includes('orion-sim'), '/dl/versions offers the Simulator to nobody', JSON.stringify(table).slice(0, 200));
 
 fs.unlinkSync(tmp);
