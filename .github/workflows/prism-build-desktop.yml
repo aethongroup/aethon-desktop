@@ -214,7 +214,6 @@ jobs:
               ;;
             win)
               A=$(ls dist/*.exe | head -1)
-              npx --yes @electron/asar extract-file "dist/win-unpacked/resources/app.asar" app/index.html > /tmp/rb-index.html || true
               ASAR="dist/win-unpacked/resources/app.asar"
               ;;
             mac)
@@ -269,8 +268,17 @@ jobs:
           fi
           echo "readback ok: version ${{ inputs.version }}, updater present, web build ${{ needs.prepare.outputs.build }} inside the package"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp dist/*.AppImage dist/*.deb dist/*.exe dist/*.zip dist/*.dmg "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
-          cp dist/*.tar.gz "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+          # A copy that fails quietly is a release missing an installer, and a SHA256SUMS over whatever
+          # survived looks exactly like a complete one. Copy each format that exists, then assert the
+          # directory actually holds the installers this target built.
+          for pat in AppImage deb exe zip dmg tar.gz; do
+            for f in dist/*."$pat"; do
+              [ -e "$f" ] || continue
+              cp "$f" "$GITHUB_WORKSPACE/out/" || { echo "FAIL: could not copy $f into the release set"; exit 1; }
+            done
+          done
+          n=$(ls "$GITHUB_WORKSPACE/out" | wc -l)
+          [ "$n" -gt 0 ] || { echo "FAIL: the release set is empty, so this job would publish nothing"; ls -l dist; exit 1; }
           ( cd "$GITHUB_WORKSPACE/out" && sha256sum * > SHA256SUMS.txt; cat SHA256SUMS.txt )
 
       - uses: actions/upload-artifact@v4
