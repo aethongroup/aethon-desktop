@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# The QA variant: built from the same payload as the release, installed beside it, and asked the
+# questions a screenshot cannot answer.
+#
+# The release APK is not made debuggable for our convenience. So the DOM numbers - the CSS width at
+# 360, whether the settings panel scrolls, whether a sent message becomes a node - come from this
+# variant, and every report says which binary each verdict came from.
+set -uo pipefail
+SRC="${SRC:-$PWD/lucid-android-src}"
+OUT="${OUT:-$PWD/qa-evidence}"
+PAYLOAD="${PAYLOAD:?set PAYLOAD to the payload tag the release was built from}"
+ADB="${ADB:-adb}"
+QA_PKG=com.aethon.lucid.qa
+FAILS=0
+mkdir -p "$OUT"
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "  shot $1.png"; }
+
+echo "=== 1. a copy of the wrapper, patched outside LUCID's tree"
+rm -rf "$OUT/src"
+cp -a "$SRC" "$OUT/src"
+python3 "$SRC/gate/qa-patch.py" "$OUT/src" || fail "the QA patch did not apply"
+git -C "$PWD" status --short lucid-android-src | sed 's/^/  source tree: /'
+[ -z "$(git -C "$PWD" status --porcelain lucid-android-src)" ] || fail "LUCID's own tree was modified by the gate; it must only ever be read"
+
+echo "=== 2. the same web tree the release carries"
+curl -fsSL --retry 6 --retry-all-errors -o /tmp/manifest.json \
+  "https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/lucid-payload-manifest.json" || fail "no manifest for $PAYLOAD"
+WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
+WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
+WEB_BUILD=$(jq -r '.web_build' /tmp/manifest.json)
+curl -fsSL --retry 6 --retry-all-errors -o /tmp/web.tar.gz \
+  "https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/$WEB_NAME" || fail "no web asset in $PAYLOAD"
+test "$(sha256sum /tmp/web.tar.gz | cut -d' ' -f1)" = "$WEB_SHA" || fail "the web payload is not the one the manifest names"
+rm -rf "$OUT/src/android/app/src/main/assets/public" /tmp/wp
+mkdir -p "$OUT/src/android/app/src/main/assets" /tmp/wp
+tar xzf /tmp/web.tar.gz -C /tmp/wp
+cp -a /tmp/wp "$OUT/src/android/app/src/main/assets/public"
+echo "  payload $PAYLOAD carries web build $WEB_BUILD ($WEB_NAME)"
+
+echo "=== 3. build the QA variant"
+cd "$OUT/src/android" || fail "no android project in the copy"
+chmod +x gradlew
+./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1
+RC=$?
+if [ $RC -ne 0 ]; then tail -30 "$OUT/gradle.log" | sed 's/^/  /'; fail "the QA variant did not build"; fi
+APK=$(ls "$OUT/src/android/app/build/outputs/apk/debug/"*.apk 2>/dev/null | head -1)
+[ -n "$APK" ] || fail "no debug APK was produced"
+echo "  built $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+cd "$PWD" || true
+AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+[ -n "$AAPT" ] || fail "no aapt2 on the runner"
+"$AAPT" dump badging "$APK" | head -1 | sed 's/^/  /'
+"$AAPT" dump badging "$APK" | head -1 | grep -q "package: name='com.aethon.lucid.qa'" || fail "the QA variant is not com.aethon.lucid.qa"
+"$AAPT" dump badging "$APK" | grep -q "application-debuggable" || fail "the QA variant is not debuggable, so the socket will not exist"
+
+echo "=== 4. install it beside the release build and open it"
+"$ADB" install -r "$APK" > "$OUT/install.txt" 2>&1 || true
+grep -q Success "$OUT/install.txt" || { cat "$OUT/install.txt" | sed 's/^/  /'; fail "the QA variant did not install"; }
+"$ADB" logcat -c 2>/dev/null
+"$ADB" shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 8
+shot qa-01-launch
+python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-full.jsonl"
+grep -q '"ok": false' "$OUT/probe-full.jsonl" && fail "a probe in the full pass reported ok:false"
+shot qa-02-after-probe
+
+echo "=== 5. the same app at 360px, measured"
+"$ADB" shell wm size 360x800; "$ADB" shell wm density 160; sleep 2
+"$ADB" shell am force-stop "$QA_PKG"
+"$ADB" shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 8
+shot qa-03-360
+MODE=width python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-360.jsonl"
+grep -q '"ok": false' "$OUT/probe-360.jsonl" && fail "a probe in the 360 pass reported ok:false"
+"$ADB" shell wm size reset; "$ADB" shell wm density reset
+
+echo "=== 6. crashes"
+"$ADB" logcat -d > "$OUT/logcat.txt" 2>/dev/null
+if grep -qE "FATAL EXCEPTION|ANR in $QA_PKG" "$OUT/logcat.txt"; then
+  grep -nE "FATAL EXCEPTION|ANR in $QA_PKG" "$OUT/logcat.txt" | head -5 | sed 's/^/  /'
+  fail "the log carries a crash or ANR for the QA variant"
+else
+  echo "  no FATAL EXCEPTION, no ANR in the log"
+fi
+
+echo "=== summary"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+echo "RESULT: no check failed. These verdicts are the QA variant, not the release binary."
