@@ -122,6 +122,14 @@ def main():
     if blanks:
         print('FAIL: %s is a near-black window, so a frame was never drawn' % ', '.join(blanks[:4]))
         return 1
+    if fills == 0:
+        # Zero frames is a fact about the strip, not about the app: the launch surface can fall between two
+        # frames (run #10 caught none of it while run #9 caught eight on the same APK). Saying FAIL here
+        # would blame the payload for the camera; saying PASS would claim a surface nobody saw. The strip
+        # still proves one thing on its own, and it says so: no frame carries a mark on the fill.
+        print('NOT MEASURED: no frame in the strip carries the fill #%s, so the launch surface was not in '
+              'front of the camera; all this strip proves is that no frame shows a mark on it' % want)
+        return 3
     if fills < min_fill:
         print('FAIL: only %d frames carry the app\'s own fill #%s, fewer than the %d expected'
               % (fills, want, min_fill))
