@@ -272,28 +272,11 @@ jobs:
           Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           "new: $n" | Add-Content evidence\update\rename-migration.txt
           if ($n -notmatch 'survived=true') { throw "the workflow from the old build did not survive the rename: $n" }
-          # Layout B: the old build and IDENT in different folders, which is what a default install
-          # does on a real machine. The same-folder pass above is the harder one and must not be the
-          # only one that passes.
-          $dirA = "$env:RUNNER_TEMP\oldB"; $dirB = "$env:RUNNER_TEMP\newB"
-          $env:AETHON_SETUP_DIR = $dirA; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "layout B old setup timed out" }
-          $bOld = @(Entries "Sentrix*")
-          Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
-          if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
-          $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
-          if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
-          $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
-          $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
-          $bLine = "identEntries=$($bI.Count) sentrixEntries=$($bS.Count) folders=$($bFolders -join ',') newExe=$(Test-Path "$dirB\IDENT.exe") oldExeGone=$(-not (Test-Path "$dirA\Sentrix.exe"))"
-          Write-Host "layout B after: $bLine"
-          Add-Content evidence\update\rename-migration.txt "layout B: $bLine"
-          if ($bI.Count -ne 1) { throw "layout B: expected one IDENT entry, got $($bI.Count)" }
-          if ($bS.Count -ne 0) { throw "layout B: an old Sentrix entry survived" }
-          if ($bFolders.Count -ne 1 -or $bFolders[0] -ne "IDENT") { throw "layout B: folders $($bFolders -join ',')" }
-          if (-not (Test-Path "$dirB\IDENT.exe")) { throw "layout B: IDENT.exe missing in $dirB" }
-          if (Test-Path "$dirA\Sentrix.exe") { throw "layout B: the old Sentrix.exe is still installed in $dirA" }
+          # The language the installer wizard chose has to reach the app on its first launch. This runs on
+          # the same-folder install, the one the pass above proved is in place: run 48044040239 looked for
+          # $dir\IDENT.exe after the layout B pass and it was no longer there, so the check failed for
+          # where it ran rather than for what it measured.
+          if (-not (Test-Path "$dir\IDENT.exe")) { Write-Host "dir contents:"; Get-ChildItem $dir | Select-Object -ExpandProperty Name; throw "the same-folder install lost IDENT.exe before the language check" }
           $app = Start-Process -FilePath "$dir\IDENT.exe" -ArgumentList '--remote-debugging-port=9335' -PassThru
           npm install ws@8 --no-audit --no-fund 2>&1 | Select-Object -Last 1
           Set-Content -Path langtest.js -Encoding utf8 -Value @'
@@ -322,6 +305,29 @@ jobs:
           $r | Set-Content evidence\update\update-result.txt
           Remove-Item "$dir\setup-language.txt" -Force -ErrorAction SilentlyContinue
           if (-not $lang) { throw "language from the installer wizard was not applied on first launch" }
+
+          # Layout B: the old build and IDENT in different folders, which is what a default install
+          # does on a real machine. The same-folder pass above is the harder one and must not be the
+          # only one that passes.
+          $dirA = "$env:RUNNER_TEMP\oldB"; $dirB = "$env:RUNNER_TEMP\newB"
+          $env:AETHON_SETUP_DIR = $dirA; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "layout B old setup timed out" }
+          $bOld = @(Entries "Sentrix*")
+          Write-Host "layout B before: sentrixEntries=$($bOld.Count) oldExe=$(Test-Path "$dirA\Sentrix.exe")"
+          if ($bOld.Count -ne 1) { throw "layout B: the old build did not install, entries $($bOld.Count)" }
+          $env:AETHON_SETUP_DIR = $dirB; $env:AETHON_SETUP_AUTO = "en"
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dirB; throw "layout B new setup timed out" }
+          if ($p.ExitCode -ne 0) { throw "layout B new setup exit code $($p.ExitCode)" }
+          $bI = @(Entries "IDENT*"); $bS = @(Entries "Sentrix*")
+          $bFolders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
+          $bLine = "identEntries=$($bI.Count) sentrixEntries=$($bS.Count) folders=$($bFolders -join ',') newExe=$(Test-Path "$dirB\IDENT.exe") oldExeGone=$(-not (Test-Path "$dirA\Sentrix.exe"))"
+          Write-Host "layout B after: $bLine"
+          Add-Content evidence\update\rename-migration.txt "layout B: $bLine"
+          if ($bI.Count -ne 1) { throw "layout B: expected one IDENT entry, got $($bI.Count)" }
+          if ($bS.Count -ne 0) { throw "layout B: an old Sentrix entry survived" }
+          if ($bFolders.Count -ne 1 -or $bFolders[0] -ne "IDENT") { throw "layout B: folders $($bFolders -join ',')" }
+          if (-not (Test-Path "$dirB\IDENT.exe")) { throw "layout B: IDENT.exe missing in $dirB" }
+          if (Test-Path "$dirA\Sentrix.exe") { throw "layout B: the old Sentrix.exe is still installed in $dirA" }
       - name: Write the IDENT app test
         shell: pwsh
         run: |
