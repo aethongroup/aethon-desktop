@@ -345,8 +345,46 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   elif [ $rc -ne 0 ]; then
     fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
   fi
-elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png; then
-  fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
+else
+  # The strip is judged here, and "the camera missed it" is not "the app is wrong". Run 48093018129
+  # caught the launcher at f01 and the page at f02 with nothing in between: the whole opening lived
+  # inside one interval of a loop that writes about a frame a second, and this branch turned the
+  # check's NOT MEASURED (exit 3) into "a distinct coloured screen" - a verdict about the app that
+  # the strip never supported. So: judge, and when the launch was faster than the cadence, record it
+  # again with the video capture, which keeps several frames a second through a launch, and judge
+  # whichever strip saw it. Only a strip that shows a mark on the fill, or a window that was never
+  # drawn, fails the build.
+  frames_verdict() {
+    local d
+    d=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)
+    FRAME_DENSITY=$(awk -v d="${d:-420}" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+    FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} \
+    FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+      python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png
+  }
+  FRAME_RC=0
+  frames_verdict || FRAME_RC=$?
+  if [ $FRAME_RC -eq 3 ]; then
+    for attempt in 1 2; do
+      echo "--- launch surface, attempt $attempt: recording the launch at 360x640 (the loop missed it)"
+      adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      sleep 2
+      CAPTURE_MODE=video CAPTURE_SIZE=360x640 CAPTURE_SECONDS=8 FRAMES=40 \
+        ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" \
+        bash "$(dirname "$0")/capture.sh" >/tmp/launch-frames-$attempt.txt 2>&1 || true
+      grep -E "capture: (recording|[0-9]+ frames)" /tmp/launch-frames-$attempt.txt 2>/dev/null | sed 's/^/  /' || true
+      FRAME_RC=0
+      frames_verdict || FRAME_RC=$?
+      [ $FRAME_RC -ne 3 ] && break
+    done
+  fi
+  if [ $FRAME_RC -eq 3 ]; then
+    echo "NOT MEASURED: the launch surface was not caught in any of the three strips, so the opening"
+    echo "  screen's mark is unproven on this device. The app's own log for this launch:"
+    grep -E "oncreate start|pagepaint ms=|page signalled|page shown|page committed" /tmp/cortex-cold-log.txt 2>/dev/null | sed 's/^/  /' || true
+  elif [ $FRAME_RC -ne 0 ]; then
+    fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
+  fi
 fi
 sleep 8
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
