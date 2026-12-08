@@ -27,6 +27,7 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -74,6 +75,12 @@ public class MainActivity extends Activity {
     String pendingGeoOrigin;
     android.webkit.GeolocationPermissions.Callback pendingGeoCallback;
     WebView web;
+    /* The opening. The window background is the same layer-list Android's own splash draws - the mark at
+       83 dp of ink on the app's fill - and this cover holds it over the page until the page has painted, so
+       the mark never disappears and comes back. Run 48018233237 measured the old code: twelve frames of flat
+       fill with no mark at all, because onCreate replaced the themed window background with a ColorDrawable. */
+    View cover;
+    boolean pageShown;
     BroadcastReceiver pkgRx = new BroadcastReceiver() { // from class: com.aethon.omniverse.MainActivity.1
         @Override // android.content.BroadcastReceiver
         public void onReceive(Context context, Intent intent) {
@@ -94,6 +101,51 @@ public class MainActivity extends Activity {
     String pendingShare = null;
 
     /* loaded from: classes.dex */
+    /**
+     * Keep Android 12's splash on screen until the page has drawn, so there is one opening and not two.
+     *
+     * Below Android 12 there is no platform splash to hold, and the cover is the opening instead. Reflection,
+     * because the class does not exist on an older platform and a direct call would crash there.
+     */
+    private void holdSplashUntilPageDraws() {
+        if (Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        try {
+            final Class<?> cond = Class.forName("android.window.SplashScreen$KeepOnScreenCondition");
+            Object keep = java.lang.reflect.Proxy.newProxyInstance(cond.getClassLoader(), new Class[]{cond},
+                    new java.lang.reflect.InvocationHandler() {
+                        @Override
+                        public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                            if ("shouldKeepOnScreen".equals(method.getName())) {
+                                return Boolean.valueOf(!MainActivity.this.pageShown);
+                            }
+                            return null;
+                        }
+                    });
+            Object splash = Activity.class.getMethod("getSplashScreen").invoke(this);
+            Class.forName("android.window.SplashScreen")
+                    .getMethod("setKeepOnScreenCondition", cond)
+                    .invoke(splash, keep);
+            android.util.Log.i("CORTEX", "splash held until the page draws");
+        } catch (Throwable t) {
+            android.util.Log.i("CORTEX", "splash could not be held: " + t);
+        }
+    }
+
+    /** The page has painted: take the opening away, once, and let the splash go with it. */
+    private void revealPage() {
+        if (this.pageShown) {
+            return;
+        }
+        this.pageShown = true;
+        if (this.cover != null) {
+            this.cover.setVisibility(View.GONE);
+            this.cover = null;
+        }
+        android.util.Log.i("CORTEX", "page shown, opening removed");
+    }
+
     class Bridge {
         File file;
         String mime;
@@ -826,12 +878,27 @@ public class MainActivity extends Activity {
         OmniNotifications.ui = this;
         FrameLayout frameLayout = new FrameLayout(this);
         frameLayout.addView(this.web, new FrameLayout.LayoutParams(-1, -1));
+        this.cover = new View(this);
+        this.cover.setBackgroundResource(R.drawable.launch_background);
+        frameLayout.addView(this.cover, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frameLayout);
+        holdSplashUntilPageDraws();
+        this.web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!MainActivity.this.pageShown) {
+                    android.util.Log.i("CORTEX", "page shown without a commit signal, after 2.5 s");
+                    MainActivity.this.revealPage();
+                }
+            }
+        }, 2500);
         this.web.setBackgroundColor(-16315626);
         this.web.setFocusable(true);
         this.web.setFocusableInTouchMode(true);
         this.web.requestFocus();
-        getWindow().setBackgroundDrawable(new ColorDrawable(-16315626));
+        /* Not a flat colour: the window background IS the opening screen, the same layer-list the platform
+           splash draws, so the hand-over from the splash to this window changes nothing a person can see. */
+        getWindow().setBackgroundDrawable(getResources().getDrawable(R.drawable.launch_background));
         WebSettings settings = this.web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -846,6 +913,16 @@ public class MainActivity extends Activity {
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
+            @Override // android.webkit.WebViewClient
+            public void onPageCommitVisible(WebView webView, String url) {
+                MainActivity.this.revealPage();
+            }
+
+            @Override // android.webkit.WebViewClient
+            public void onPageFinished(WebView webView, String url) {
+                MainActivity.this.revealPage();
+            }
+
             @Override // android.webkit.WebViewClient
             public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest webResourceRequest) {
                 Uri url = webResourceRequest.getUrl();
