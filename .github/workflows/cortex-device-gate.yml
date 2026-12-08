@@ -1,0 +1,89 @@
+name: CORTEX device gate
+# Two proofs, run separately on purpose: the permission sheet is not the fullscreen layout, and a layout
+# regression must not be able to hide behind a permission pass (or the other way round).
+#
+#   mode: perms       - Android's own sheet appears on a tap, the grant sticks, and nothing of the app's own
+#                       stands in for the dialog
+#   mode: fullscreen  - both bars hidden, swipe brings them back, and the composer lifts above the keyboard
+#                       at 360 wide
+#
+# Takes the APK from a build run's artifact, so the binary gated is the binary built, and every verdict is
+# PASS, FAIL or NOT MEASURED - the last one fails the ship too, because a gate that could not get its
+# evidence has not answered the question.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+      mode:
+        description: perms, fullscreen or both
+        required: true
+        default: both
+        type: choice
+        options: [both, perms, fullscreen]
+      api_level:
+        description: API level of the emulator (34 for the permission controller and gesture bars)
+        required: true
+        default: '34'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cortex-device-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the gate looks for it
+        run: |
+          set -e
+          ls -l apk
+          found=$(ls apk/CORTEX-*Android-*.apk 2>/dev/null | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
+          cp "$found" .
+          sha256sum CORTEX-*Android-*.apk
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install, open and measure it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          # One line: this action runs the script through /usr/bin/sh, and a multi-line if/exit block did
+          # not take once tonight - the step inherited the script's exit code and went red on a pass.
+          script: "set +e; rc=0; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'perms' ]; then bash cortex-android-src/gate/perms.sh; p=$?; [ $p -ne 0 ] && rc=$p; rm -rf ev-perms; mv ev ev-perms; fi; if [ '${{ inputs.mode }}' = 'both' ] || [ '${{ inputs.mode }}' = 'fullscreen' ]; then bash cortex-android-src/gate/fullscreen.sh; f=$?; [ $f -ne 0 ] && rc=$f; rm -rf ev-fullscreen; mv ev ev-fullscreen; fi; exit $rc"
+
+      - name: The frames and the logs, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-${{ inputs.mode }}-gate-evidence
+          path: ev-*/
+          if-no-files-found: warn

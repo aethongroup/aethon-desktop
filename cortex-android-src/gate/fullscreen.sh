@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# CORTEX fullscreen gate: both bars gone, swipe brings them back, and the composer still lifts above the
+# keyboard at 360 wide.
+#
+# The complaint: the navigation bar was taking a strip off the bottom of every screen. Hiding only the status
+# bar looks like fullscreen and is not. This gate asks the window manager, not the eye: the app's own window
+# must own the whole display, and the status and navigation bars must report themselves invisible. The one
+# thing the window manager cannot answer is the keyboard case, so that one is measured from the frame: with
+# the keyboard up at 360, the composer has to be lit in the band just above the keyboard's own top edge.
+set -uo pipefail
+mkdir -p ev
+APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
+PKG=com.aethon.omniverse
+ACT=$PKG/.MainActivity
+FAILS=0
+UNMEASURED=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+note() { echo "  $*"; }
+shot() {
+  local sz
+  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
+  echo "  shot ev/$1.png ($sz bytes)"
+  if [ "$sz" -lt 1000 ]; then fail "the screencap for $1 came back empty ($sz bytes)"; fi
+}
+display_size() { adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+# The frame the app's own window occupies, as the window manager reports it.
+app_frame() {
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v pkg="$PKG" '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ pkg) }
+    inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }'
+}
+# isVisible for a named system bar window: prints true/false, or "absent".
+bar_visible() { # $1 = StatusBar|NavigationBar
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v want="$1" '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ want) }
+    inwin && /isVisible=/ { for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub("isVisible=", "", $i); print $i; exit } }
+    END { }' | head -1
+}
+ime_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
+ime_top() { # top edge of the keyboard window, in device px, or empty
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /InputMethod/) }
+    inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) {
+      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ","); print tl[2]; exit } }'
+}
+# How much of a horizontal band of a raw screencap is lit. Raw frames need nothing but python3.
+band_lit() { # $1 = raw frame, $2 = y0, $3 = y1
+  python3 - "$1" "$2" "$3" <<'PY'
+import struct, sys
+path, y0, y1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+try:
+    data = open(path, 'rb').read()
+except OSError:
+    print(0); raise SystemExit
+if len(data) < 64:
+    print(0); raise SystemExit
+w, h, _ = struct.unpack('<III', data[:12])
+body = data[12:]
+if len(body) < w * h * 4:
+    body = data[16:]
+y0, y1 = max(0, y0), min(h, y1)
+lit = tot = 0
+for y in range(y0, y1, 2):
+    row = y * w * 4
+    for x in range(0, w, 6):
+        i = row + x * 4
+        if i + 3 > len(body):
+            continue
+        tot += 1
+        if (body[i] + body[i + 1] + body[i + 2]) / 3 > 60:
+            lit += 1
+print(f"{100.0 * lit / tot:.1f}" if tot else 0)
+PY
+}
+ui_dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true; }
+tap_by_text() {
+  local f="$1"; shift
+  python3 - "$f" "$@" <<'PY'
+import re, sys
+path, needles = sys.argv[1], [s.lower() for s in sys.argv[2:]]
+try:
+    xml = open(path, encoding='utf-8', errors='replace').read()
+except OSError:
+    sys.exit(2)
+for node in re.findall(r'<node[^>]*>', xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or ''
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    hay = (text + ' ' + desc + ' ' + cls).lower()
+    if any(n in hay for n in needles):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if x2 - x1 < 4 or y2 - y1 < 4:
+            continue
+        print((x1 + x2) // 2, (y1 + y2) // 2, text or desc or cls)
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+launch_and_wait() {
+  adb logcat -c
+  adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
+  local i
+  for i in $(seq 1 30); do
+    if adb logcat -d 2>/dev/null | grep -q "console-gate probe"; then note "the page ran its own JS after $(( i * 2 ))s"; return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+echo "=== the file"; ls -l "$APK" || { echo "FAIL: no CORTEX APK in the workspace"; exit 1; }; sha256sum "$APK"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$APK" | tail -1
+DISP=$(display_size); echo "  display: $DISP"
+
+echo "=== the app's window owns the display"
+if ! launch_and_wait; then fail "the page never ran its own JS, so nothing here was measured against a live app"; fi
+sleep 2; shot 01-fullscreen
+FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
+if [ -z "$FRAME" ]; then
+  unmeasured "the window manager did not report the app's frame, so 'the app owns the whole display' was not measured"
+else
+  DW=${DISP%x*}; DH=${DISP#*x}
+  RIGHT=$(echo "$FRAME" | sed -E 's/.*\]\[([0-9]+),([0-9]+)\]/\1/')
+  BOT=$(echo "$FRAME" | sed -E 's/.*\]\[([0-9]+),([0-9]+)\]/\2/')
+  if [ "$RIGHT" = "$DW" ] && [ "$BOT" = "$DH" ]; then
+    note "the app window is ${FRAME}, the whole ${DISP} display"
+  else
+    fail "the app window is ${FRAME} against a ${DISP} display: $(( DH - BOT ))px of height and $(( DW - RIGHT ))px of width are being taken by something else, which is the strip he sees"
+  fi
+fi
+for bar in StatusBar NavigationBar; do
+  v=$(bar_visible "$bar")
+  case "${v:-absent}" in
+    false|absent) note "$bar: ${v:-no window}" ;;
+    true) fail "$bar is visible while the app is in front, so the screen is not full" ;;
+    *) unmeasured "$bar reported isVisible=${v}, which this gate cannot read as either state" ;;
+  esac
+done
+
+echo "=== a swipe from the bottom edge brings them back, and they go again"
+adb exec-out screencap > ev/_before-swipe.raw 2>/dev/null
+adb shell input swipe $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) - 4 )) $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) / 2 )) 250
+sleep 1; shot 02-bars-transient
+v=$(bar_visible NavigationBar)
+case "${v:-absent}" in
+  true) note "the navigation bar came back on a swipe, as Android expects" ;;
+  absent) unmeasured "no navigation bar window appeared after the swipe" ;;
+  false) fail "a swipe from the bottom edge did not bring the navigation bar back" ;;
+  *) unmeasured "the navigation bar reported isVisible=${v} after the swipe" ;;
+esac
+sleep 4; shot 03-bars-gone-again
+adb exec-out screencap > ev/_after-swipe.raw 2>/dev/null
+D=$(python3 - <<'PY'
+import sys
+try:
+    a = open('ev/_before-swipe.raw', 'rb').read()[12:]
+    b = open('ev/_after-swipe.raw', 'rb').read()[12:]
+except OSError:
+    print(0); raise SystemExit
+if not a or len(a) != len(b):
+    print(0); raise SystemExit
+step = 4 * 97
+diff = tot = 0
+for i in range(0, len(a) - 4, step):
+    tot += 1
+    if abs(a[i] - b[i]) > 8 or abs(a[i+1] - b[i+1]) > 8 or abs(a[i+2] - b[i+2]) > 8:
+        diff += 1
+print(f"{100.0 * diff / tot:.1f}" if tot else 0)
+PY
+)
+note "the screen differs from the pre-swipe frame by ${D}% (a transient bar that came and went should leave it near zero)"
+
+echo "=== 360 wide, keyboard up, composer above it"
+adb shell wm size 360x800; adb shell wm density 160; sleep 3
+DISP=$(display_size); echo "  display now $DISP at 160dpi"
+adb shell am force-stop "$PKG"
+if launch_and_wait; then
+  ui_dump 360
+  if field=$(tap_by_text ev/ui-360.xml "message" "رسالة" "textfield" "edittext"); then
+    set -- $field; note "tapping the composer '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
+    if [ "$(ime_shown)" = "true" ]; then
+      note "the keyboard is up (mInputShown=true)"
+      adb shell input text "gate%scheck"; sleep 3; shot 04-360-keyboard-up
+      adb exec-out screencap > ev/_kb.raw 2>/dev/null
+      TOP=$(ime_top); echo "  keyboard window top: ${TOP:-not reported}"
+      if [ -n "${TOP:-}" ]; then
+        LIT=$(band_lit ev/_kb.raw $(( TOP - 150 )) "$TOP")
+        note "${LIT}% of the band just above the keyboard is lit (the composer's own bar)"
+        if awk "BEGIN{exit !(${LIT:-0} >= 3)}"; then
+          note "the composer is above the keyboard, not under it"
+        else
+          fail "the band just above the keyboard is empty (${LIT}% lit), so the composer is not lifted above it at 360"
+        fi
+      else
+        unmeasured "the keyboard's top edge was not reported, so 'the composer is above the keyboard' was not measured; ev/04-360-keyboard-up.png is the photograph"
+      fi
+      adb shell input keyevent 4; sleep 1
+      shot 05-360-keyboard-down
+    else
+      fail "tapping the composer did not raise the keyboard (mInputShown=$(ime_shown)), so the keyboard case was not measured"
+    fi
+  else
+    unmeasured "no composer was found by name in the accessibility tree at 360 (ev/ui-360.xml), so the keyboard case was not measured"
+  fi
+else
+  fail "the page never ran its own JS at 360, so the keyboard case was not measured"
+fi
+adb shell wm size reset; adb shell wm density reset
+
+echo "=== summary"
+echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEASURED" -gt 0 ]; then echo "RESULT: NOT MEASURED - $UNMEASURED check(s) could not get their evidence"; exit 1; fi
+echo "RESULT: all checks passed"
