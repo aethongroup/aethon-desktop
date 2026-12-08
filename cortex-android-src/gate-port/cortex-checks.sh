@@ -192,6 +192,18 @@ else
       sleep 1; ui_dump settings
     done
     note "the settings screen is up after ${wait}s (dashboard text present: $(grep -c 'PHONE APPS' ev/c-settings.xml 2>/dev/null || echo 0))"
+    if grep -q 'PHONE APPS' ev/c-settings.xml 2>/dev/null; then
+      # A second input path, so a miss says which thing missed: `input tap` and a 120 ms press both go through
+      # the same synthesised gesture, while a held DOWN/UP pair through `input motionevent` is a different
+      # path into the WebView. If this opens the app and the press did not, it is the gesture; if neither does,
+      # it is the tap target or the page.
+      note "the dashboard is still up after the press: trying a held DOWN/UP pair through input motionevent"
+      adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || true
+      sleep 0.15
+      adb shell input motionevent UP "$1" "$2" >/dev/null 2>&1 || true
+      sleep 3; ui_dump settings; shot 03b-after-motionevent
+      note "after the held DOWN/UP pair, dashboard text present: $(grep -c 'PHONE APPS' ev/c-settings.xml 2>/dev/null || echo 0)"
+    fi
     for try in 1 2 3; do
       grep -qiE 'permission|الأذونات|أذونات' ev/c-settings.xml && break
       adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
