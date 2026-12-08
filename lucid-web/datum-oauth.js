@@ -1,0 +1,96 @@
+/* LUCID as a public DATUM OAuth client: authorization code with PKCE, no secret.
+ *
+ * Loaded before anything else that touches the session. It owns the callback: on /auth?code=... it
+ * takes the code out of the URL, exchanges it, and stores the session in the same two keys the rest of
+ * the app reads, so no second store appears.
+ *
+ * The two endpoint URLs are the only things here that are not self-contained. They are constants and
+ * begin() refuses to redirect while either is empty: a flow that sends the person to a guessed path
+ * spends their click on a 404 and looks like the app is broken. Fill them from the client registration
+ * (client_id datum_0bcb0c53b9552345, redirect https://lucid-aethon.pages.dev/auth) and nothing else
+ * has to change.
+ */
+(function () {
+  var CLIENT_ID = 'datum_0bcb0c53b9552345';
+  var REDIRECT = 'https://lucid-aethon.pages.dev/auth';
+  var AUTHORIZE = '';   /* e.g. https://datumhq.pages.dev/api/auth/oauth/datum/authorize */
+  var TOKEN = 'https://datumhq.pages.dev/api/auth/oauth/datum/token';
+  var USERINFO = '';    /* e.g. https://datumhq.pages.dev/api/auth/userinfo */
+  var K_VERIFIER = 'lucid.pkce.v', K_STATE = 'lucid.pkce.s';
+
+  var unreserved = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  function randomString(n) {
+    var out = '', buf = new Uint8Array(n);
+    (window.crypto || window.msCrypto).getRandomValues(buf);
+    for (var i = 0; i < n; i++) out += unreserved[buf[i] % unreserved.length];
+    return out;
+  }
+  function b64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  /* S256 challenge: base64url of the SHA-256 of the verifier, padding stripped. */
+  function challenge(verifier) {
+    var data = new TextEncoder().encode(verifier);
+    return crypto.subtle.digest('SHA-256', data).then(function (d) { return b64url(new Uint8Array(d)); });
+  }
+
+  function begin() {
+    if (!AUTHORIZE) return Promise.reject(new Error('authorize url not configured'));
+    var verifier = randomString(64), state = randomString(32);
+    try { sessionStorage.setItem(K_VERIFIER, verifier); sessionStorage.setItem(K_STATE, state); } catch (e) {}
+    return challenge(verifier).then(function (c) {
+      var u = AUTHORIZE + (AUTHORIZE.indexOf('?') > -1 ? '&' : '?') +
+        'response_type=code' +
+        '&client_id=' + encodeURIComponent(CLIENT_ID) +
+        '&redirect_uri=' + encodeURIComponent(REDIRECT) +
+        '&state=' + encodeURIComponent(state) +
+        '&code_challenge=' + encodeURIComponent(c) +
+        '&code_challenge_method=S256';
+      location.href = u;
+    });
+  }
+
+  function clearUrl() {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+
+  /* Returns a promise of {ok, email} or {ok:false, error}. Never retries with the same values: a spent
+     code and a mismatched state both need a fresh attempt. */
+  function finish() {
+    var q = new URLSearchParams(location.search);
+    var code = q.get('code'), state = q.get('state'), err = q.get('error');
+    if (!code && !err) return Promise.resolve({ ok: false, error: 'no code' });
+    clearUrl();
+    if (err) return Promise.resolve({ ok: false, error: err });
+    var verifier = '', want = '';
+    try { verifier = sessionStorage.getItem(K_VERIFIER) || ''; want = sessionStorage.getItem(K_STATE) || ''; } catch (e) {}
+    if (!verifier || !want || state !== want) return Promise.resolve({ ok: false, error: 'state mismatch' });
+    try { sessionStorage.removeItem(K_VERIFIER); sessionStorage.removeItem(K_STATE); } catch (e) {}
+    if (!TOKEN) return Promise.resolve({ ok: false, error: 'token url not configured' });
+    var body = new URLSearchParams();
+    body.set('grant_type', 'authorization_code');
+    body.set('code', code);
+    body.set('redirect_uri', REDIRECT);
+    body.set('client_id', CLIENT_ID);
+    body.set('code_verifier', verifier);
+    return fetch(TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+      .then(function (r) { return r.ok ? r.json() : r.text().then(function (t) { throw new Error('token ' + r.status + ' ' + String(t).slice(0, 120)); }); })
+      .then(function (j) {
+        var tok = j.access_token || (j.token) || '';
+        if (!tok) throw new Error('no access_token');
+        try {
+          localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: j.email || '' }));
+          localStorage.setItem('aethon_token', tok);
+        } catch (e) {}
+        if (!USERINFO) return { ok: true, email: j.email || '' };
+        return fetch(USERINFO, { headers: { authorization: 'Bearer ' + tok } })
+          .then(function (r) { return r.ok ? r.json() : {}; })
+          .then(function (u) { return { ok: true, email: (u && (u.email || (u.user && u.user.email))) || j.email || '' }; });
+      })
+      .catch(function (e) { return { ok: false, error: String(e.message || e) }; });
+  }
+
+  window.DatumOAuth = { begin: begin, finish: finish, _internals: { randomString: randomString, challenge: challenge, b64url: b64url, clearUrl: clearUrl, K: { verifier: K_VERIFIER, state: K_STATE }, ids: { CLIENT_ID: CLIENT_ID, REDIRECT: REDIRECT, AUTHORIZE: AUTHORIZE, TOKEN: TOKEN, USERINFO: USERINFO } } };
+})();
