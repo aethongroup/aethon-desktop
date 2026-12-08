@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
            the browser directly - which in a WebView is a refusal with no dialog. permState answers "on",
            "off" or "denied", where "denied" means denied for good and the only cure is App info; that is
            the only case the user should ever be sent to Settings. */
-        private static String permFor(String id) {
+        private String permFor(String id) {
             if ("camera".equals(id)) {
                 return "android.permission.CAMERA";
             }
