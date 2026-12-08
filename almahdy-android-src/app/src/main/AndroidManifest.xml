@@ -9,6 +9,11 @@
          and asked for at the moment the page needs them. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Asked for at first open on Android 13+, but it was never declared here,
+         and Android answers a request for an undeclared permission with a refusal
+         that never shows a dialog. That is a permission the app asked for and
+         could never be granted. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
