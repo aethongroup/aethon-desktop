@@ -435,9 +435,11 @@ grep -q "insets status=true" /tmp/almahdy-insets2.txt \
   || fail "the edge swipe did not reveal the system bars"
 echo "PASS: the edge swipe revealed the system bars"
 LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
+# Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
+# that hid them again here would be back to the behaviour that raises Android's full-screen hint.
 case "$LAST" in
-  *"status=false nav=false"*) echo "PASS: the bars hid themselves again" ;;
-  *) fail "the bars did not hide again after the edge swipe ($LAST)" ;;
+  *"status=true nav=true"*) echo "PASS: the bars stayed visible after the edge swipe" ;;
+  *) fail "the app hid the bars after the edge swipe ($LAST); that is the behaviour that brings the full-screen hint back" ;;
 esac
 
 # The microphone: the page asks for it, Android raises its own dialog, the gate
