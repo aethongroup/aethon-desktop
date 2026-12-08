@@ -304,4 +304,6 @@ window.LUCIDTR['it-IT'] = {
   "Nothing saved yet.": "Non c'è ancora niente di salvato.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Salvato solo in questo browser. Cancellando i dati del sito si perde, e un altro dispositivo parte vuoto.",
   "Remove everything LUCID remembers here?": "Cancellare tutto ciò che LUCID ricorda qui?"
+,
+ "Auto (same as your message)": "Automatico (come il tuo messaggio)"
 };

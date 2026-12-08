@@ -304,4 +304,6 @@ window.LUCIDTR['az-AZ'] = {
  "Nothing saved yet.": "Hələ heç nə yadda saxlanılmayıb.",
  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Yalnız bu brauzerdə yadda saxlanılıb. Sayt məlumatlarını təmizlədikdə o itəcək və başqa cihaz boş başlayacaq.",
  "Remove everything LUCID remembers here?": "LUCID-in burada xatırladığı hər şeyi silək?"
+,
+ "Auto (same as your message)": "Avtomatik (mesajınızla eyni)"
 };

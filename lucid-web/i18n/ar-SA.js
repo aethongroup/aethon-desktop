@@ -307,4 +307,6 @@ window.LUCIDTR['ar-SA'] = {
   "Nothing saved yet.": "لم يُحفظ شيء بعد.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "محفوظ في هذا المتصفح فقط. مسح بيانات الموقع يفقده، ويبدأ جهاز آخر فارغًا.",
   "Remove everything LUCID remembers here?": "أمسح كل ما يتذكره LUCID هنا؟"
+,
+ "Auto (same as your message)": "تلقائي (مثل رسالتك)"
 };

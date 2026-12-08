@@ -304,4 +304,6 @@ window.LUCIDTR['be-BY'] = {
  "Nothing saved yet.": "Пакуль нічога не захавана.",
  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Захавана толькі ў гэтым браўзеры. Пры ачыстцы даных сайта яны страчваюцца, а іншая прылада пачынае з пустога.",
  "Remove everything LUCID remembers here?": "Выдаліць усё, што памятае LUCID тут?"
+,
+ "Auto (same as your message)": "Аўтаматычна (як ваша паведамленне)"
 };

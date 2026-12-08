@@ -304,4 +304,6 @@ window.LUCIDTR['bs-BA'] = {
   "Nothing saved yet.": "Još ništa nije sačuvano.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Sačuvano samo u ovom pregledniku. Brisanjem podataka sajta to nestaje, a drugi uređaj počinje prazan.",
   "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?"
+,
+ "Auto (same as your message)": "Automatski (isto kao vaša poruka)"
 };

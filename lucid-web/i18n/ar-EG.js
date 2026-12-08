@@ -303,4 +303,6 @@ window.LUCIDTR['ar-EG'] = {
   "Nothing saved yet.": "مفيش حاجة محفوظة لسه.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "محفوظ في المتصفح ده بس. لو مسحت بيانات الموقع هيضيع، وجهاز تاني هيبدأ فاضي.",
   "Remove everything LUCID remembers here?": "أمسح كل حاجة LUCID فاكرها هنا؟"
+,
+ "Auto (same as your message)": "تلقائي (نفس لغة رسالتك)"
 };

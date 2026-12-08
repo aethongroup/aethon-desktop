@@ -304,4 +304,6 @@ window.LUCIDTR['af-ZA'] = {
  "Nothing saved yet.": "Niks nog gestoor nie.",
  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Slegs in hierdie blaaier gestoor. Om werfdata skoon te maak, verloor dit, en 'n ander toestel begin leeg.",
  "Remove everything LUCID remembers here?": "Verwyder alles wat LUCID hier onthou?"
+,
+ "Auto (same as your message)": "Outomaties (soos jou boodskap)"
 };

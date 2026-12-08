@@ -1,0 +1,42 @@
+name: LUCID served i18n gate
+
+# The release gate for translations: the app's asked-key list against the pack the site actually
+# serves. Not a key count, not a neighbouring pack, not the repo checkout - the served file is what
+# the browser loads. Fails naming the locale and the exact strings it is short.
+#
+# The second step is the negative control. A green that cannot go red is decoration, so the gate is
+# pointed at a site with no LUCID pack and the job fails unless the gate reports red there.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/i18n/**'
+      - 'lucid-web/i18n.js'
+      - 'lucid-web/i18n-src.json'
+      - 'lucid-web/app.js'
+      - 'tools/release/i18n-served-gate.mjs'
+      - '.github/workflows/lucid-served-i18n.yml'
+
+jobs:
+  served:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The served packs carry every string the app asks for
+        run: node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev --selftest
+      - name: The same gate must go red where there is no LUCID pack
+        run: |
+          set +e
+          node tools/release/i18n-served-gate.mjs --base https://example.com > /tmp/control.log 2>&1
+          rc=$?
+          cat /tmp/control.log
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::the gate passed on a site with no LUCID packs, so a pass means nothing"
+            exit 1
+          fi
+          echo "control ok: the gate went red where there is no pack (exit $rc)"

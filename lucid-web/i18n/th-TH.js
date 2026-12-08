@@ -304,4 +304,6 @@ window.LUCIDTR['th-TH'] = {
   "Nothing saved yet.": "ยังไม่มีอะไรถูกบันทึก",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น หากล้างข้อมูลเว็บไซต์จะหายไป และอุปกรณ์อื่นจะเริ่มจากว่าง",
   "Remove everything LUCID remembers here?": "ล้างทุกอย่างที่ LUCID จำไว้ที่นี่หรือไม่"
+,
+ "Auto (same as your message)": "อัตโนมัติ (เหมือนข้อความของคุณ)"
 };

@@ -243,4 +243,6 @@ window.LUCIDTR['sw-KE'] = {
  "/ls — list the files in this project": "/ls — orodhesha faili katika mradi huu",
  "/open index.html — print a whole file": "/open index.html — chapisha faili nzima",
  "/run — run this project in a sandbox": "/run — endesha mradi huu katika sanduku la mchanga"
+,
+ "Auto (same as your message)": "Kiotomatiki (kama ujumbe wako)"
 };

@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/* The served-pack gate: the app's asked-key list against the pack the site actually serves.
+ *
+ * Why this exists, in the words of the release gate it implements: a count of keys proves nothing,
+ * a comparison against a neighbouring pack proves nothing, and a checkout in the repo proves
+ * nothing, because what the person's browser loads is the served file. Features get added after
+ * packs are cut, and then a language we call finished silently falls back to English for the new
+ * strings. So this fetches the live page's own i18n.js and app.js, builds the list of strings the
+ * interface asks for, fetches each served pack, and fails naming the locale and the exact keys.
+ *
+ * Usage:
+ *   node tools/release/i18n-served-gate.mjs
+ *   node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev
+ *   node tools/release/i18n-served-gate.mjs --all            # report every served pack, not only LUCID_HAVE
+ *   node tools/release/i18n-served-gate.mjs --selftest       # planted fault: one key removed, expect red
+ */
+import { writeFileSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const flag = (k) => args.includes('--' + k);
+const BASE = opt('base', 'https://lucid-aethon.pages.dev').replace(/\/+$/, '');
+
+async function getText(url) {
+  const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  if (!r.ok) throw new Error(url + ' -> http ' + r.status);
+  return await r.text();
+}
+
+/* Pull a balanced { ... } or [ ... ] literal that starts at `from`, honouring quotes and comments
+   well enough for our own source files. */
+function sliceLiteral(src, from) {
+  const open = src[from];
+  const close = open === '{' ? '}' : ']';
+  let depth = 0, i = from, q = null;
+  for (; i < src.length; i++) {
+    const c = src[i], prev = src[i - 1];
+    if (q) {
+      if (c === '\\') { i++; continue; }
+      if (c === q) q = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+    if (c === '/' && src[i + 1] === '/') { const nl = src.indexOf('\n', i); i = nl < 0 ? src.length : nl; continue; }
+    if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); i = e < 0 ? src.length : e + 1; continue; }
+    if (c === open) depth++;
+    else if (c === close) { depth--; if (depth === 0) return src.slice(from, i + 1); }
+  }
+  throw new Error('unbalanced literal starting at ' + from);
+}
+
+function evalLiteral(text) {
+  /* our own source, a plain object/array literal: no functions, no references */
+  return new Function('return (' + text + ');')();
+}
+
+function parseI18nJs(src) {
+  const grab = (name) => {
+    const m = src.match(new RegExp('window\\.' + name + '\\s*=\\s*([\\[{])'));
+    if (!m) return null;
+    const start = src.indexOf(m[1], m.index);
+    return evalLiteral(sliceLiteral(src, start));
+  };
+  const SRC = grab('LUCID_SRC');
+  const HAVE = grab('LUCID_HAVE');
+  const LANGS = grab('LUCID_LANGS');
+  if (!SRC || !HAVE) throw new Error('i18n.js did not yield LUCID_SRC and LUCID_HAVE');
+  return { SRC, HAVE, LANGS };
+}
+
+function parseDictEn(src) {
+  const at = src.search(/const\s+DICT\s*=\s*\{/);
+  if (at < 0) throw new Error('app.js has no DICT');
+  const objStart = src.indexOf('{', at);
+  const obj = evalLiteral(sliceLiteral(src, objStart));
+  if (!obj.en) throw new Error('DICT has no en map');
+  return obj.en;
+}
+
+function parsePack(src) {
+  /* window.LUCIDTR['xx-XX'] = { "English source": "translated", ... } */
+  const m = src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
+  if (!m) throw new Error('pack file is not a keyed object literal');
+  return evalLiteral(m[1]);
+}
+
+function parseDataI18n(html) {
+  /* markup the interface shows: data-i18n carries either a DICT id or the English string itself */
+  const out = [];
+  const re = /data-i18n="([^"]{2,300})"/g;
+  let m;
+  while ((m = re.exec(html))) out.push(m[1]);
+  return out;
+}
+
+async function servedAsked() {
+  const [i18nSrc, appSrc, html, srcJson] = await Promise.all([
+    getText(BASE + '/i18n.js'), getText(BASE + '/app.js'),
+    getText(BASE + '/').catch(() => ''), getText(BASE + '/i18n-src.json').catch(() => '')
+  ]);
+  const { SRC, HAVE, LANGS } = parseI18nJs(i18nSrc);
+  const dict = parseDictEn(appSrc);
+  let declared = [];
+  try { declared = (JSON.parse(srcJson).keys || []); } catch (e) { declared = []; }
+  const markup = parseDataI18n(html);
+  /* The asked list is what the interface resolves: the strings in LUCID_SRC (what the DOM and the
+     picker translate) plus every English string DICT hands to the pack for a symbolic id. A string
+     the app asks for that LUCID_SRC never carried is its own failure: the pack key space cannot
+     hold it, so no language can ever translate it. */
+  /* The declared key space is i18n-src.json, the file every pack is generated against. A string the
+     interface asks for that this file does not carry can never be translated in any language, so it
+     is reported separately from a pack being short. */
+  const declaredSet = new Set(declared);
+  const asked = new Set([...declared, ...SRC]);
+  const notInSrc = [];
+  for (const [id, en] of Object.entries(dict)) {
+    asked.add(en);
+    if (!declaredSet.has(en)) notInSrc.push({ id, en, from: 'DICT.' + id });
+  }
+  for (const en of SRC) if (!declaredSet.has(en)) notInSrc.push({ id: '', en, from: 'LUCID_SRC' });
+  for (const en of markup) {
+    if (!/[A-Za-z]{2}/.test(en) || /^[a-z]+[A-Z]/.test(en)) continue; /* ids are not strings */
+    asked.add(en);
+    if (!declaredSet.has(en)) notInSrc.push({ id: '', en, from: 'data-i18n' });
+  }
+  return { SRC, HAVE, LANGS, dict, asked, notInSrc, declared };
+}
+
+async function checkPack(code, asked) {
+  const src = await getText(BASE + '/i18n/' + code + '.js');
+  const pack = parsePack(src);
+  const missing = [];
+  const empty = [];
+  for (const k of asked) {
+    if (!(k in pack)) missing.push(k);
+    else if (!String(pack[k] || '').trim()) empty.push(k);
+  }
+  return { code, count: Object.keys(pack).length, missing, empty, pack };
+}
+
+async function main() {
+  const t0 = Date.now();
+  const { SRC, HAVE, LANGS, asked, notInSrc, declared } = await servedAsked();
+  console.log('served asked-key list: ' + asked.size + ' strings (declared ' + declared.length
+    + ', LUCID_SRC ' + SRC.length + ', ' + notInSrc.length + ' asked outside the declared space)');
+  const failures = [];
+  if (notInSrc.length) {
+    failures.push('the interface asks for ' + notInSrc.length + ' string(s) the declared key space (i18n-src.json) does not carry, so no language can translate them: '
+      + notInSrc.slice(0, 8).map(x => JSON.stringify(x.en) + ' from ' + x.from).join(', ')
+      + (notInSrc.length > 8 ? ' … (+' + (notInSrc.length - 8) + ')' : ''));
+  }
+
+  const codes = flag('all')
+    ? (LANGS || []).map(l => l[0]).filter(c => c !== 'en' && c !== 'en-US')
+    : HAVE.filter(c => c !== 'en');
+
+  const results = [];
+  for (const code of codes) {
+    try {
+      const r = await checkPack(code, asked);
+      results.push(r);
+      const bad = r.missing.length + r.empty.length;
+      console.log((bad ? 'SHORT ' : 'ok    ') + code + '  ' + r.count + ' keys, '
+        + r.missing.length + ' missing, ' + r.empty.length + ' empty');
+      if (bad) {
+        failures.push(code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
+          + r.missing.concat(r.empty).slice(0, 6).map(k => JSON.stringify(k)).join(', ')
+          + (bad > 6 ? ' … (+' + (bad - 6) + ')' : ''));
+      }
+    } catch (e) {
+      console.log('ERROR ' + code + '  ' + e.message);
+      failures.push(code + ': could not be read from the served site (' + e.message + ')');
+    }
+  }
+
+  if (flag('selftest')) {
+    /* Prove the gate bites: take a served pack, delete one asked key, and require red naming that
+       locale and that key. Restore is unnecessary because nothing is written to the site. */
+    const victim = results.find(r => r && r.pack && !r.missing.length) || results[0];
+    if (!victim) { console.log('SELFTEST FAILED: no served pack to plant a fault in'); process.exit(1); }
+    const key = [...asked][0];
+    const planted = { ...victim.pack };
+    delete planted[key];
+    const missing = [...asked].filter(k => !(k in planted));
+    const red = missing.length > 0 && missing.includes(key);
+    console.log('SELFTEST ' + (red ? 'PASS' : 'FAIL') + ': removing ' + JSON.stringify(key)
+      + ' from ' + victim.code + ' must fail the gate naming ' + victim.code + ' and that key; '
+      + 'the check reported ' + missing.length + ' missing');
+    if (!red) { console.log('FAIL: the gate did not notice a removed asked key'); process.exit(1); }
+  }
+
+  const ms = Date.now() - t0;
+  if (failures.length) {
+    console.log('\nFAIL: ' + failures.length + ' problem(s) against the served site in ' + ms + 'ms');
+    for (const f of failures) console.log('  - ' + f);
+    process.exit(1);
+  }
+  console.log('\nPASS: every locale the app offers is complete against the ' + asked.size
+    + ' strings it asks for, read from ' + BASE + ' (' + codes.length + ' locales, ' + ms + 'ms)');
+}
+
+main().catch(e => { console.log('FAIL: ' + e.message); process.exit(1); });

@@ -64,4 +64,6 @@ window.LUCIDTR['sl-SI'] = {
  "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.": "Plačila niso povezana. Ti načrti določajo samo omejitve uporabe v tej napravi. Nikoli se nič ne zaračuna.",
  "Listening…": "Poslušam…",
  "Mute replies": "Utišaj odgovore"
+,
+ "Auto (same as your message)": "Samodejno (kot vaše sporočilo)"
 };

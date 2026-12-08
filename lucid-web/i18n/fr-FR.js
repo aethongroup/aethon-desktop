@@ -304,4 +304,6 @@ window.LUCIDTR['fr-FR'] = {
   "Nothing saved yet.": "Rien n'est encore enregistré.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Enregistré dans ce navigateur uniquement. Effacer les données du site le supprime, et un autre appareil commence vide.",
   "Remove everything LUCID remembers here?": "Supprimer tout ce que LUCID garde ici ?"
+,
+ "Auto (same as your message)": "Automatique (comme votre message)"
 };
