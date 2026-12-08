@@ -48,6 +48,11 @@ require_alive() {
 }
 # A tap needs two numbers. An element the page did not draw has a 0x0 rect, and tapping 0 0 is not a
 # finger on anything - it is a command that can only produce a misleading result.
+#
+# The coordinates must be device pixels: getBoundingClientRect answers in CSS pixels, and `input tap`
+# takes the screen's own pixels. On this emulator that is a factor of 2.625, so every tap was landing
+# in the wrong place (a finger aimed at the file input at CSS (206,278) landed at device (206,278),
+# which is a different control entirely). Each coordinate ask multiplies by devicePixelRatio.
 tapxy() {
   local xy="$1" who="$2"
   case "$xy" in
@@ -114,7 +119,7 @@ note "installed versionName: ${V:-unknown}"
 srt_ok() {
   local row
   row=$(adb_t shell content query --uri "content://media/external/file" \
-        --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+        --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
         | grep -E '_display_name=[^,]*(\\.srt)' | head -3)
   [ -n "$row" ] || return 1
   echo "  MediaStore: $row"
@@ -132,14 +137,18 @@ saved_ok() {
   # previous run reported three saved files as missing while they sat in the folder.
   local name="$1" dir="$2" row size pending
   row=$(adb_t shell content query --uri "content://media/external/file" \
-        --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+        --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
         | grep -F "_display_name=$name" | head -1)
   if [ -z "$row" ]; then
     echo "  no MediaStore row for $name"
     # What the database does hold for this folder, if anything: a row that is there and still hidden
-    # is a pending file, which is a different answer from no row at all.
+    # is a pending file, which is a different answer from no row at all. The raw output is printed
+    # too, because a query that was refused looks exactly like a query that found nothing.
     adb_t shell content query --uri "content://media/external/file" \
-      --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+      --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
+      | head -6 | sed 's/^/    raw: /'
+    adb_t shell content query --uri "content://media/external/file" \
+      --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
       | grep -F "/PRISM/" | head -6 | sed 's/^/    row: /'
     adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
     adb_t shell ls "/sdcard/$dir/" 2>/dev/null | sed 's/^/    parent: /' | head -8
@@ -175,7 +184,7 @@ adb_t shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d fil
 # lays its own visible input on top of the page and taps that instead. The app's own import path is
 # still what gets exercised: the file the picker returns is handed to #fileIn below and the timeline
 # is what gets asserted.
-XY=$(ask "(function(){var i=document.getElementById('gateFileIn')||document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.cssText='position:fixed;left:50%;top:38%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647;display:block';document.body.appendChild(i);window.__gateIn=i;var r=i.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+XY=$(ask "(function(){var i=document.getElementById('gateFileIn')||document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.cssText='position:fixed;left:50%;top:38%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647;display:block';document.body.appendChild(i);window.__gateIn=i;var r=i.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "the gate's file input is at: $XY"
 if tapxy "$XY" "the gate's file input"; then
   note "tapped a real file input inside the app's page (a real gesture), so the shell has to answer onShowFileChooser"
@@ -273,14 +282,14 @@ for n in 1 2 3; do saved_ok "prism-gate-part-$n.mp4" Movies && POK=$((POK+1)); d
 # button only exists once the CAPTIONS tab has rendered, and a project with no caption refuses the
 # export by design, so the gate opens the tab and adds one caption first. Adding the caption is
 # setup, not the behaviour under test; the export below is a real tap on the app's own button.
-CAPTAB=$(ask "(function(){var b=[].slice.call(document.querySelectorAll('#tabs button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('captionTab'):'Captions');})[0];if(!b)return 'no-tab';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+CAPTAB=$(ask "(function(){var b=[].slice.call(document.querySelectorAll('#tabs button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('captionTab'):'Captions');})[0];if(!b)return 'no-tab';var r=b.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "captions tab at: $CAPTAB"
 tapxy "$CAPTAB" "the captions tab" || true
 sleep 1
 ADDED=$(ask "(function(){var t=document.getElementById('capIn');if(!t)return 'no-capIn';t.value='PRISM gate caption';var b=[].slice.call(document.querySelectorAll('#tabBody button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('capAdd'):'Add captions');})[0];if(!b)return 'no-add';b.click();return 'added';})()")
 note "caption added: $ADDED"
 sleep 2
-SRTXY=$(ask "(function(){var b=document.getElementById('btnSrtOut');if(!b)return 'no-button';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+SRTXY=$(ask "(function(){var b=document.getElementById('btnSrtOut');if(!b)return 'no-button';var r=b.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "SRT export button at: $SRTXY"
 if tapxy "$SRTXY" "the SRT export button"; then
   sleep 3
@@ -309,11 +318,11 @@ require_alive "step 3"
 # A finger on the app's own controls: the More menu, then its full-screen button. requestFullscreen
 # called from the debug socket carries no user activation and Chrome refuses it, so the gate presses
 # the button a person presses.
-MORE=$(ask "(function(){var b=document.getElementById('btnMore');if(!b)return 'no-btnMore';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+MORE=$(ask "(function(){var b=document.getElementById('btnMore');if(!b)return 'no-btnMore';var r=b.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "More button at: $MORE"
 tapxy "$MORE" "the More button" || true
 sleep 1
-FULLBTN=$(ask "(function(){var b=document.getElementById('btnFull');if(!b)return 'no-btnFull';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+FULLBTN=$(ask "(function(){var b=document.getElementById('btnFull');if(!b)return 'no-btnFull';var r=b.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "full-screen button at: $FULLBTN"
 tapxy "$FULLBTN" "the app's full-screen button" || true
 sleep 2
@@ -373,7 +382,7 @@ require_alive "step 5"
 BEFORE=$(ask "location.href")
 # A real tap on a real anchor, not a script click: a script click has no user activation and the
 # WebView may drop the navigation for a reason that has nothing to do with the shell.
-LXY=$(ask "(function(){var a=document.createElement('a');a.id='gateLink';a.href='https://example.com/prism-gate';a.target='_blank';a.rel='noopener';a.textContent='gate';a.style.cssText='position:fixed;left:50%;top:62%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647';document.body.appendChild(a);var r=a.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+LXY=$(ask "(function(){var a=document.createElement('a');a.id='gateLink';a.href='https://example.com/prism-gate';a.target='_blank';a.rel='noopener';a.textContent='gate';a.style.cssText='position:fixed;left:50%;top:62%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647';document.body.appendChild(a);var r=a.getBoundingClientRect();return Math.round((r.left+r.width/2)*(window.devicePixelRatio||1))+' '+Math.round((r.top+r.height/2)*(window.devicePixelRatio||1));})()")
 note "the new-window link is at: $LXY"
 tapxy "$LXY" "the new-window link" || true
 sleep 6
