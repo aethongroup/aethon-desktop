@@ -1047,7 +1047,12 @@ print('192x192 launcher entry: %s' % n192)
 for d, px in want.items():
     if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
         raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
-if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
+# Only res/ entries can be an adaptive icon. The first version of this scanned the
+# whole zip and fired on the packaged web payload's own icon files -
+# assets/icons/adaptive-bg.svg, adaptive-fg.svg, adaptive-mono.svg - which are the
+# site's SVGs, not Android resource layers. Run 48104961057 was failed by that,
+# while the APK had no anydpi entry of any kind.
+if any(n.startswith('res/') and ('anydpi' in n or 'adaptive' in n.lower()) for n in z.namelist()):
     raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
 print('icon: five densities present, no adaptive layer')
 for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
