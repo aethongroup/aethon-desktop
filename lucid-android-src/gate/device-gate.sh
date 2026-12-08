@@ -75,6 +75,23 @@ read_geom() {
 }
 frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
 # The composer's centre, from the element's own rect in CSS px converted with the device's real density.
+# The send button's centre, from the same recorded reading of its own rect.
+send_xy() {
+  python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
+import json, sys
+path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
+rects = json.load(open(path))
+r = None
+for k, v in rects.items():
+    if k.isdigit() and abs(int(k) - width) <= 2:
+        r = v.get("send")
+        break
+if not r:
+    print(""); raise SystemExit
+dpr = dens / 160.0
+print(int(round((r["left"] + r["right"]) / 2 * dpr)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
+PY
+}
 composer_xy() {
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
 import json, sys
@@ -198,8 +215,11 @@ focus_composer() {
 
 # Enter does not send in this app, so the send button is tapped - with the keyboard away first, so the
 # composer is at the bottom of the viewport at every width - and the result is measured from the screen.
+# Enter does not send in this app, so the send button is tapped at the centre of its own rect, and the
+# result is measured from the screen: the keyboard is put away first so the composer is at its resting
+# place, the app must be the app, and the frame has to change.
 send_message() {
-  local before="$OUT/_before-send-$CSSW.raw" after="$OUT/_after-send-$CSSW.raw" pct d
+  local xy before="$OUT/_before-send-$CSSW.raw" after="$OUT/_after-send-$CSSW.raw" d
   if [ "$(ime_shown)" = "mInputShown=true" ]; then
     adb_t shell input keyevent 4
     sleep 1
@@ -208,21 +228,23 @@ send_message() {
     note "the keyboard was already away, so Back was not pressed"
   fi
   ensure_app "send" || return 1
+  xy=$(send_xy "$CSSW")
+  if [ -z "$xy" ]; then
+    fail "no send-button rect is recorded for ${CSSW} CSS px, so the gate does not know where the send button is on this layout; read it from the QA probe (document.getElementById('sendBtn').getBoundingClientRect()) and add it to composer-rect.json"
+    return 1
+  fi
+  note "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px"
   adb_t exec-out screencap > "$before" 2>/dev/null
-  for pct in 89 85 92; do
-    note "tapping the send button at ${pct}% of the width, 88% of the height"
-    adb_t shell input tap "$(( W * pct / 100 ))" "$(( H * 88 / 100 ))"
-    sleep 6
-    adb_t exec-out screencap > "$after" 2>/dev/null
-    d=$(frame_diff "$before" "$after")
-    note "the screen changed by ${d}% of its pixels"
-    if awk "BEGIN{exit !(${d:-0} > 3)}"; then
-      note "the send took: the screen changed by ${d}%"
-      return 0
-    fi
-    cp "$after" "$before" 2>/dev/null
-  done
-  fail "tapping the send button at 89%, 85% and 92% of the width changed less than 3% of the screen, so no message went out"
+  adb_t shell input tap $xy
+  sleep 6
+  adb_t exec-out screencap > "$after" 2>/dev/null
+  d=$(frame_diff "$before" "$after")
+  note "the screen changed by ${d}% of its pixels"
+  if awk "BEGIN{exit !(${d:-0} > 3)}"; then
+    note "the send took: the screen changed by ${d}%"
+    return 0
+  fi
+  fail "tapping the send button at $xy, the centre of its own rect at ${CSSW} CSS px, changed ${d:-0}% of the screen (under 3%), so no message went out"
   return 1
 }
 
@@ -323,4 +345,11 @@ echo "  relaunches because the system killed the app: $RELAUNCHES"
 echo "=== summary"; elapsed
 echo "  screenshots: $(ls "$OUT"/*.png 2>/dev/null | wc -l)"
 if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+# Every check passed, but the emulator killed the app mid-run and the harness had to relaunch it. That is a
+# valid pass over an interfering environment, not a clean one, and the run must read as neither a failure of
+# the build nor a clean green: exit 3 and let the workflow say which.
+if [ "$RELAUNCHES" -gt 0 ]; then
+  echo "RESULT: INFRASTRUCTURE - every check passed, but the system killed the app $RELAUNCHES time(s) and the harness relaunched it; the checks ran on the relaunched app"
+  exit 3
+fi
 echo "RESULT: all checks passed"

@@ -85,6 +85,10 @@ def connect():
 def width_probe(ev):
     """The 360px layout, measured rather than eyeballed: the CSS viewport, anything sticking out
     past it, and where the composer sits against the visible height."""
+    # Blurred first: a focused field pushes the bar up with the keyboard, and the gate needs the resting
+    # rect of both the composer and the send button.
+    ev("(function(){var a=document.activeElement; if(a&&a.blur) a.blur(); return 1;})()")
+    time.sleep(0.3)
     out(ok=True, probe="width-360", css_width=ev("document.documentElement.clientWidth"),
         dpr=ev("window.devicePixelRatio"),
         overflow_x=ev("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
@@ -95,7 +99,12 @@ def width_probe(ev):
           });
           return bad.slice(0,12);})()"""),
         composer=ev("""(function(){var c=document.getElementById('composer'); if(!c) return 'none';
-          var r=c.getBoundingClientRect(); return {top:Math.round(r.top), bottom:Math.round(r.bottom), w:Math.round(r.width), vh:window.innerHeight};})()"""))
+          var r=c.getBoundingClientRect(); return {top:Math.round(r.top), bottom:Math.round(r.bottom), w:Math.round(r.width), vh:window.innerHeight};})()"""),
+        # The send button by its own id, in the same reading as the composer, so the device gate taps the
+        # element rather than a percentage of the screen.
+        send=ev("""(function(){var b=document.getElementById('sendBtn'); if(!b) return 'none';
+          var r=b.getBoundingClientRect(); return {top:Math.round(r.top), bottom:Math.round(r.bottom),
+          left:Math.round(r.left), right:Math.round(r.right), w:Math.round(r.width), vh:window.innerHeight};})()"""))
 
 
 

@@ -68,7 +68,28 @@ jobs:
           # written into the gate: a gate that only knows 1.9.49 cannot gate 1.9.52.
           EXPECT_VERSION: ${{ inputs.tag }}
         with:
-          script: timeout 720 bash lucid-android-src/gate/device-gate.sh
+          script: |
+            set +e
+            timeout 720 bash lucid-android-src/gate/device-gate.sh
+            rc=$?
+            echo "GATE_EXIT=$rc" >> "$GITHUB_ENV"
+            if [ "$rc" = 3 ]; then
+              echo "::warning title=INFRASTRUCTURE::every check passed, but the emulator's Play Services died mid-run and killed the app with it; the harness relaunched it and the checks ran on the relaunched app. This is not a clean pass and not a failure of the build."
+              exit 0
+            fi
+            exit "$rc"
+
+      - name: What this run is evidence of
+        if: always()
+        shell: bash
+        run: |
+          {
+            case "${GATE_EXIT:-missing}" in
+              0) echo "GATE: clean pass - every check passed and the emulator did not interfere." ;;
+              3) echo "GATE: INFRASTRUCTURE - every check passed, but the emulator's Play Services died mid-run and killed the app; the harness relaunched it and the checks ran on the relaunched app. A valid pass over a broken environment, not a clean one, and not evidence of a build fault." ;;
+              *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the evidence, whatever happened
         if: always()
