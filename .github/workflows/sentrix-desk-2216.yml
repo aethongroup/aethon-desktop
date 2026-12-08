@@ -209,7 +209,23 @@ jobs:
           Write-Host "before: $beforeLine"
           # 3. the new installer over it, with no manual step
           $env:AETHON_SETUP_AUTO = "ar"
-          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); Show-Hook $dir; throw "new setup timed out" }
+          # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
+          # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
+          # second it appeared, so the minutes land on a named step instead of on "the setup".
+          $t0 = Get-Date
+          $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+          $n = 0
+          while (-not $p.HasExited) {
+            $el = [int]((Get-Date) - $t0).TotalSeconds
+            if (Test-Path "$env:TEMP\ident-hook.log") {
+              $lines = @(Get-Content "$env:TEMP\ident-hook.log" -ErrorAction SilentlyContinue)
+              for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
+              $n = $lines.Count
+            }
+            if ($el -gt 600) { $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s" }
+            Start-Sleep -Seconds 3
+          }
+          Write-Host ("new setup finished in {0} s, exit code {1}" -f [int]((Get-Date) - $t0).TotalSeconds, $p.ExitCode)
           if ($p.ExitCode -ne 0) { throw "new setup exit code $($p.ExitCode)" }
           $afterI = @(Entries "IDENT*"); $afterS = @(Entries "Sentrix*")
           $folders = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "Sentrix" -or $_.Name -eq "IDENT" } | ForEach-Object { $_.Name })
