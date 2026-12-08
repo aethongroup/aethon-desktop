@@ -1,7 +1,7 @@
 {
   "name": "lucid-desktop",
   "productName": "LUCID",
-  "version": "1.9.74",
+  "version": "1.9.75",
   "description": "LUCID by DATUM - desktop app (bundled UI, offline-first)",
   "author": "DATUM <aethontechgroup@gmail.com>",
   "main": "main.js",
