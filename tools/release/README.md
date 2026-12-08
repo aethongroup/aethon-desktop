@@ -105,6 +105,18 @@ flipped to private therefore moves its whole pipeline onto a quota silently. So 
 change its triggers to tag-only, stop running the full OS matrix on every push, and tell the owner.
 `overdrive`, 2026-12-08: a floor of 100 runs and 292 wall-clock minutes in one day in a private repo.
 
+### The emulator's Play Services cascade, counted rather than re-diagnosed
+
+Google Play services on these emulators restarts itself, and when it dies the system kills every app that
+depends on its font provider - our Capacitor app included. It has cost three gate runs across two builds on
+2026-12-08: 47969510857 (8s after a clean display), 47972267540 (15s into the 360 pass, after which the gate
+typed into the launcher's search box), 47991194240 (15s into the 360 pass; the harness detected it, relaunched
+once, and the pass completed, which the run then reported as INFRASTRUCTURE rather than as a failure). The
+logcat line is always "Killing <pid>:com.aethon.lucid ... depends on provider
+com.google.android.gms/.fonts.provider in dying proc com.google.android.gms.persistent". Read it as the
+environment, say so in the run's summary, and keep the count - if it starts landing on most runs the lever is a
+different image, not a different gate.
+
 ### A readiness check must assert the app has left its opening screen
 
 Not that pixels arrived. Every product here has an opening animation now, and the orb on LUCID's opening
