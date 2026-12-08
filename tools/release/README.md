@@ -112,8 +112,12 @@ screen is 129 KB at 412 and 28 KB at 360 - it passes any "did anything draw" thr
 waits for pixels starts tapping a screen that has no composer on it yet. Wait until the frame is several
 times the opening frame (the gate uses three times, with a floor), and fail saying the app never left its
 opening screen when it does not: that is a true statement about the run either way, which a false pass is
-not. Measured on 2026-12-08, after a gate typed into the launcher's search box believing it had a
-composer.
+not. The check that works is the one that asks for the app's own furniture: LUCID's composer is 0.0% lit
+inside its own rect on the opening screen and 18.7% at 412 / 28.6% at 360 on the home screen, so the gate
+waits for the composer to appear in the rect the app reports for it. A size ratio is not a substitute - a
+fast boot reaches the home screen before the first sample, and then the ratio can never be met, which is how
+run 47989252734 failed a healthy pass on 2026-12-08. Measured after a gate typed into the launcher's search
+box believing it had a composer.
 
 ### A payload tag is `lucide-payload-*`, and both spellings resolve
 

@@ -14,7 +14,8 @@
 # The rules below are all from one night of getting this wrong, 2026-12-08:
 #   - A readiness check must assert the app has LEFT ITS OPENING SCREEN, not that pixels arrived. The
 #     opening orb is 129 KB at 412 and 28 KB at 360; a "did anything draw" threshold accepts it and the
-#     gate then taps a screen with no composer on it.
+#     gate then taps a screen with no composer on it. Readiness here is the composer being in its own
+#     recorded rect (composer-present.py), which is 0.0% lit on the orb and 18.7%/28.6% on the home screen.
 #   - A control is found from the element's own rect (composer-rect.json, read out of the app's DOM), not
 #     from a percentage of the screen. Percentage taps produced four false greens in one night, including
 #     one that typed into Google Search and one that typed into the launcher's search box.
@@ -158,10 +159,15 @@ ensure_app() {
   assert_ours "$1"
 }
 
-# Ready means the app has left its opening screen, not that something drew: the opening orb passes any
-# "did pixels arrive" test.
+# Ready means the app has left its opening screen, and the proof is the composer being in its own rect.
+# Not bytes: the opening orb is 129 KB at 412 and 28 KB at 360, so any size threshold accepts it - and a
+# size ratio is worse, because a fast boot reaches the home screen before the first sample and then the
+# ratio can never be met (run 47989252734 failed both passes that way, the 360 one on a frame that was the
+# home screen all along). On the opening screen the composer's rect is empty black (0.0% of samples lit at
+# both widths); on the home screen it is 18.7% lit at 412 and 28.6% at 360. Three percent is the line.
+composer_lit() { python3 "$(dirname "$0")/composer-present.py" "$1" "$(dirname "$0")/composer-rect.json" "$CSSW" "${DENS:-160}"; }
 wait_for_paint() {
-  local label="$1" i sz=0 first=0 why
+  local label="$1" i lit=0 why
   for i in $(seq 1 30); do
     if [ -z "$(alive)" ]; then
       why=$(last_kill)
@@ -183,17 +189,17 @@ wait_for_paint() {
       fail "the app went unresponsive during $label, before the gate touched the screen: $(anr_reason)"
       return 1
     fi
-    adb_t exec-out screencap -p > "$OUT/_paint.png" 2>/dev/null
-    sz=$(stat -c%s "$OUT/_paint.png" 2>/dev/null || echo 0)
-    if [ "$sz" -gt 40000 ] && [ "$first" = 0 ]; then first=$sz; fi
-    if [ "$first" -gt 0 ] && [ "$sz" -gt 120000 ] && [ "$sz" -ge $(( first * 3 )) ]; then
-      note "the app left its opening screen after $(( i * 2 ))s (opening ${first} bytes, app ${sz} bytes)"
+    adb_t exec-out screencap > "$OUT/_paint.raw" 2>/dev/null
+    lit=$(composer_lit "$OUT/_paint.raw")
+    if awk "BEGIN{exit !(${lit:-0} >= 3)}"; then
+      note "the app has left its opening screen after $(( i * 2 ))s: the composer is on screen, ${lit}% of its own rect lit"
       return 0
     fi
     sleep 2
   done
-  cp "$OUT/_paint.png" "$OUT/00-never-left-opening.png" 2>/dev/null
-  fail "the app never left its opening screen for $label: the opening frame was ${first:-0} bytes and the largest after it ${sz} bytes (kept as 00-never-left-opening.png), so nothing below this line was tested"
+  adb_t exec-out screencap -p > "$OUT/00-never-left-opening.png" 2>/dev/null
+  cp "$OUT/_paint.raw" "$OUT/00-never-left-opening.raw" 2>/dev/null
+  fail "the app never left its opening screen for $label: after a minute the composer was still not in its own rect (${lit:-0}% of it lit, under 3%), so nothing below this line was tested. The last frame is 00-never-left-opening.png"
   return 1
 }
 
