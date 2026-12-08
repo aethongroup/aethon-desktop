@@ -644,9 +644,29 @@ function renderChats() {
   }
 }
 
+/* How long a thread ran, as a number in the reader's own language: Intl formats the unit, so
+   there is no "m" to translate and no new string in 98 packs. A thread with one message has no
+   duration to show. */
+function chatDuration(c) {
+  const ms = (c.messages || []).map(m => m.ts).filter(Boolean);
+  if (ms.length < 2) return '';
+  const mins = Math.max(1, Math.round((Math.max(...ms) - Math.min(...ms)) / 60000));
+  try { return new Intl.NumberFormat(S.lang || 'en', { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(mins); }
+  catch (e) { return mins + 'm'; }
+}
+function chatClock(c) {
+  const ms = (c.messages || []).map(m => m.ts).filter(Boolean);
+  if (!ms.length) return '';
+  try { return new Date(Math.max(...ms)).toLocaleTimeString(S.lang || 'en', { hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { return ''; }
+}
+
 function chatRow(c) {
   const row = el('div', 'chat-item' + (c.id === S.activeChat ? ' active' : ''));
-  row.innerHTML = `<span class="t">${esc(c.title)}</span>${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
+  const dur = chatDuration(c);
+  const clock = chatClock(c);
+  const meta = [clock, dur].filter(Boolean).join(' \u00b7 ');
+  row.innerHTML = `<span class="row-main"><span class="t">${esc(c.title)}</span>${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span>${dur ? `<span class="dur">${esc(dur)}</span>` : ''}${c.pinned ? '<span class="pin"><svg class="ic" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 4.6l2.3 4.6 5.1.8-3.7 3.6.9 5.1-4.6-2.5-4.6 2.5.9-5.1-3.7-3.6 5.1-.8z"/></svg></span>' : ''}<button class="more" title="${t('Options')}"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button>`;
   row.onclick = (e) => { if (e.target.classList.contains('more')) { openChatMenu(c.id); } else { setActive(c.id); closeSidebar(); } };
   return row;
 }
@@ -680,11 +700,22 @@ const SUGGESTIONS = [
   { en: ['Translate and polish', 'Arabic to English, natural tone'] }
 ];
 
+/* The row icons belong to the row and to its place in the list, never to the label: the list is
+   translated into 98 languages, and an icon chosen from translated words would change shape with
+   the language. Same order as SUGGESTIONS above. */
+const SUG_ICONS = [
+  '<path d="M7 3.5h7l3.5 3.5v13.5H7z"/><path d="M14 3.5V7h3.5"/><path d="M9.5 12h5M9.5 15h5"/>',
+  '<path d="M9 8.5L5.5 12 9 15.5"/><path d="M15 8.5L18.5 12 15 15.5"/>',
+  '<path d="M12 4a5 5 0 00-3 9v2h6v-2a5 5 0 00-3-9z"/><path d="M10 18.5h4"/>',
+  '<rect x="4" y="5.5" width="16" height="13" rx="2.5"/><circle cx="9" cy="10" r="1.4"/><path d="M5 16.5l4.5-4 4 3.5 2.5-2 3 3"/>',
+  '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 3 2.6 13 0 16M12 4c-2.6 3-2.6 13 0 16"/>'
+];
 function renderSuggest() {
   const box = $('#suggest'); box.innerHTML = '';
-  for (const s of SUGGESTIONS) {
+  for (const [i, s] of SUGGESTIONS.entries()) {
     const [a, b] = [t(s.en[0]), t(s.en[1])];
-    const n = el('button', 'sug', `<b>${esc(a)}</b><span>${esc(b)}</span>`);
+    const ico = `<span class="s-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SUG_ICONS[i % SUG_ICONS.length]}</svg></span>`;
+    const n = el('button', 'sug', `${ico}<b>${esc(a)}</b><span>${esc(b)}</span>`);
     n.onclick = () => { $('#input').value = s.fill || a; $('#composer').classList.add('has-text'); autosize(); focusInput(); };
     box.appendChild(n);
   }
@@ -810,6 +841,11 @@ function renderMessages() {
   box.innerHTML = '';
   if (!c) return;
   for (const m of c.messages) box.appendChild(msgNode(m, c));
+  /* The glass panel sits behind the first reply only, the way the direction was drawn: one object
+     carrying the material, and the rest of the thread read as a document. Marked here, after the
+     nodes exist, so a redraw or a streaming update cannot leave the panel on the wrong reply. */
+  const firstReply = box.querySelector('.msg.ai');
+  if (firstReply) firstReply.classList.add('first-reply');
 }
 
 function msgNode(m, c) {
@@ -820,9 +856,10 @@ function msgNode(m, c) {
       <div class="msg-meta"><span>${esc(m.time || '')}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('edit')}</button></span></div></div>`;
   } else {
     wrap.innerHTML = `<div class="avatar"><span class="orb orb-sm"></span></div><div class="bubble" dir="auto">
+      <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
       ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
-      <span class="msg-tools"><button class="tool-btn" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn" data-regen="${m.id}">${t('regen')}</button></span></div></div>`;
+      <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>`;
   }
   if (m.role !== 'user') { const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); } }
   return wrap;

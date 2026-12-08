@@ -1,4 +1,4 @@
-const C = "v796";
+const C = "v797";
 const FILES = ["./",
   "viewer",
   "app.js",
@@ -7,6 +7,7 @@ const FILES = ["./",
   "looks.css",
   "looks.js",
   "styles.css",
+  "redesign.css",
   "fonts.css",
   "lucid-device.js",
   "lucid-extras.js",

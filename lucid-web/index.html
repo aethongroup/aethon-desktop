@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v796">
+<meta name="lucid-build" content="v797">
 <meta name="build" content="v774">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -88,6 +88,7 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      thing it was meant to help is not a change. -->
 <link rel="stylesheet" href="looks.css?v=61">
 <link rel="stylesheet" href="styles.css?v=779">
+<link rel="stylesheet" href="redesign.css?v=1">
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -175,6 +176,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
   <main class="main">
     <header class="topbar">
       <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menu" data-i18n-aria="Menu"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <div class="top-brand"><span class="orb orb-xs" aria-hidden="true"></span><b>LUCID</b><span class="top-on"><i aria-hidden="true"></i><span data-i18n="Online">Online</span></span></div>
       <button class="model-chip" id="modelChip" title="Model" data-i18n-title="Model">
         <span class="orb orb-xs"></span>
         <span id="modelChipTxt">Lucid</span>
@@ -317,7 +319,7 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 
 <div class="toasts" id="toasts"></div>
 <script src="i18n.js?v=82"></script>
-<script src="app.js?v=777"></script>
+<script src="app.js?v=778"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal
