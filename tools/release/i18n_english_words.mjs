@@ -23,7 +23,7 @@ const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const write = argv.includes('--write-baseline');
 const maxReport = Number(opt('--max-report') || 4);
-const BASE = opt('--baseline') || 'tools/release/i18n-english-words-baseline.json';
+const BASE = opt('--baseline') || 'tools/release/i18n_english_words-baseline.json';
 const app = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--'))) || 'prism/desk-src/app';
 
 /* 'into' is not in this list: it is a real word in Xhosa and Zulu ("into" = thing, "yonke into" =
