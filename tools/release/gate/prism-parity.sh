@@ -145,6 +145,42 @@ else
 fi
 
 echo
+echo "=== 2b. the three named saves: split parts, a caption SRT, a Photo Studio PNG"; elapsed
+saved_ok() {
+  # One file, by name, in the directory the shell says it writes to, with bytes in it.
+  local name="$1" dir="$2" size
+  adb_t shell ls "/sdcard/$dir/PRISM/$name" >/dev/null 2>&1 || { echo "  missing: $dir/PRISM/$name"; return 1; }
+  size=$(adb_t shell stat -c%s "/sdcard/$dir/PRISM/$name" 2>/dev/null | tr -d '\r')
+  echo "  found: $dir/PRISM/$name, ${size:-0} bytes"
+  [ "${size:-0}" -gt 0 ]
+}
+
+# Splitting: the export writes one file per part through the same save path each part uses. This
+# drives that path with three parts; the encoder that produces the parts is gated by the export itself.
+PARTS=$(ask "(function(){var ps=[];for(var i=1;i<=3;i++){ps.push(saveBlobToDevice(new Blob(['prism gate part '+i],{type:'video/mp4'}),'prism-gate-part-'+i+'.mp4','video/mp4'));}return Promise.all(ps).then(function(r){return r.filter(Boolean).length;}).catch(function(e){return 'err:'+e.message;});})()")
+note "three part saves asked for, resolved: $PARTS"
+sleep 3
+POK=0
+for n in 1 2 3; do saved_ok "prism-gate-part-$n.mp4" Movies && POK=$((POK+1)); done
+[ "$POK" = "3" ] || fail "the split parts did not all land in Movies/PRISM ($POK of 3)"
+
+# Captions: the page's own text save, which is what the SRT export calls.
+SRT=$(ask "save('1\\n00:00:00,000 --> 00:00:02,000\\nprism gate caption\\n','prism-gate-captions.srt');'asked'")
+note "caption SRT save: $SRT"
+sleep 3
+saved_ok "prism-gate-captions.srt" Downloads || fail "the caption SRT did not land in Downloads/PRISM"
+
+# Photo Studio: open the studio and press its own Download PNG button, then look for the file.
+STUDIO=$(ask "(function(){if(!window.openPhotoStudio)return 'no-studio';openPhotoStudio();var lbl=(window.T?T('psDownload'):'Download PNG');var b=[].slice.call(document.querySelectorAll('#xbox button,#psBox button,button')).filter(function(x){return (x.textContent||'').trim()===lbl;});if(!b.length)return 'no-button:'+lbl;b[0].click();return 'clicked:'+lbl;})()")
+note "studio save: $STUDIO"
+sleep 4
+if [ "${STUDIO#clicked:}" != "$STUDIO" ]; then
+  if saved_ok "prism-photo.png" Downloads; then :; else fail "the Photo Studio reported a save but no prism-photo.png is in Downloads/PRISM"; fi
+else
+  unproven "the Photo Studio save button could not be pressed from the page ($STUDIO), so its PNG is unproven"
+fi
+
+echo
 echo "=== 3. full screen, and Back leaving full screen before the page"; elapsed
 FS=$(ask "document.getElementById('stage').requestFullscreen().then(function(){return !!document.fullscreenElement;})")
 note "document.fullscreenElement after requestFullscreen: $FS"
