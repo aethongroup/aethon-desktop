@@ -930,3 +930,6 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
   pointer-events:none;border-radius:0 0 22px 22px;
 }
 .modal-card:not(:has(*))::after{display:none}
+
+/* the last-five-messages line, above the composer */
+.daily-line{max-width:760px;margin:0 auto 6px;padding:0 16px;font-size:12px;color:var(--muted,#8b8b9a);text-align:center;line-height:1.4}

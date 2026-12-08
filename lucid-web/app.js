@@ -498,6 +498,16 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const nowTime = () => (() => { const lc = isAr() ? 'ar-EG' : S.lang === 'en' ? 'en-GB' : S.lang; try { return new Date().toLocaleTimeString(lc, { hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } })();
 const estTokens = (s) => Math.max(1, Math.round((s || '').length / 4));
 
+/* The last-five line. Numbers plus the already-translated "Today" label: adding a new English string
+   would leave every complete pack one string short and the served-i18n gate fails on any shortfall. */
+function showDailyLine(used, limit) {
+  const el = document.getElementById('dailyLine');
+  if (!el) return;
+  el.textContent = used + ' / ' + limit + ' · ' + t('Today');
+  el.hidden = false;
+  clearTimeout(showDailyLine._t);
+  showDailyLine._t = setTimeout(function () { el.hidden = true; }, 12000);
+}
 function toast(msg) {
   const box = $('#toasts');
   const n = el('div', 'toast', esc(msg));
@@ -837,7 +847,8 @@ function autosize() {
 }
 function updateTokenEst() {
   const v = $('#input').value;
-  $('#tokenEst').textContent = estTokens(v) + ' ' + t('tokens');
+  /* An empty draft is not one token. It used to read "1 tokens" because the estimate floors at 1. */
+  $('#tokenEst').textContent = v.trim() ? estTokens(v) + ' ' + t('tokens') : '';
 }
 function focusInput() { setTimeout(() => $('#input').focus({ preventScroll: true }), 60); }
 function scrollBottom(force) {
@@ -1012,6 +1023,12 @@ async function* callProvider(provider, model, messages, signal) {
     for (const at of attempts) {
       try {
         const res = await fetch(apiUrl(at.url), { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(at.body) });
+        /* How many messages are left today, from the same counter the worker refused on. Shown only
+           in the last five, and only when the worker actually counted this one. */
+        try {
+          const used = Number(res.headers.get('x-lucid-used') || 0), lim = Number(res.headers.get('x-lucid-limit') || 0);
+          if (used && lim && lim - used >= 0 && lim - used <= 5) showDailyLine(used, lim);
+        } catch (e) {}
         if (res.status === 429 && at.url === '/api/chat') {
           let lj = null; try { lj = await res.json(); } catch (e) {}
           if (lj && lj.error === 'daily_limit' && lj.message) { yield lj.message; return; }

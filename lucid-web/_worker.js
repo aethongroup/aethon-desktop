@@ -813,10 +813,20 @@ async function checkLimit(req, env) {
     if (Math.random() < 0.01) { try { await env.LUCID_DB.prepare('DELETE FROM lim WHERE d < ?1').bind(day).run(); } catch (e) {} }
     if (row.n > DAILY_LIMIT) {
       const mins = (24 * 60) - (parseInt(c.hour, 10) * 60 + parseInt(c.minute, 10));
-      return { limit: DAILY_LIMIT, hours: Math.floor(mins / 60), minutes: mins % 60 };
+      return { over: true, limit: DAILY_LIMIT, hours: Math.floor(mins / 60), minutes: mins % 60 };
     }
-    return null;
+    /* Not refused: hand the count back so every reply can carry it. The client shows a line only in
+       the last five, and the number comes from this same atomic statement, not from a second read. */
+    return { used: row.n, limit: DAILY_LIMIT };
   } catch (e) { return { unavailable: true }; }
+}
+/* Same response, extra headers. Used to carry the day's count on a streamed reply, where the body
+   cannot say anything about it. */
+function withHeaders(res, extra) {
+  if (!extra || !Object.keys(extra).length) return res;
+  const h = new Headers(res.headers);
+  for (const k of Object.keys(extra)) h.set(k, extra[k]);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 function limitReply(l, body) {
   const ar = /[\u0600-\u06FF]/.test(JSON.stringify((body && body.messages || []).slice(-1)));
@@ -971,7 +981,7 @@ async function tgHandle(env, update) {
   if (now - last < TG_RATE_MS) return tgSend(env, chat, tgT('wait', ar0));
   await tgPut(env, 'tg:rate:' + chat, String(now), 60);
   const lm = await checkLimit(new Request('https://tg/', { headers: { 'cf-connecting-ip': 'tg-' + chat } }), env);
-  if (lm) { const r = limitReply(lm, { messages: [{ role: 'user', content: text }] }); const j = await r.json(); return tgSend(env, chat, j.message); }
+  if (lm && (lm.over || lm.unavailable)) { const r = limitReply(lm, { messages: [{ role: 'user', content: text }] }); const j = await r.json(); return tgSend(env, chat, j.message); }
   await tgApi(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
   try {
     if (msg.photo) {
@@ -1011,8 +1021,11 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       if (req.method !== 'POST') return new Response('POST only', { status: 405 });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
-      const lm = await checkLimit(req, env); if (lm) return limitReply(lm, body);
-      try { return await brain(env, body, ctx); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
+      const lm = await checkLimit(req, env);
+      if (lm && (lm.over || lm.unavailable)) return limitReply(lm, body);
+      const counted = lm ? { 'x-lucid-used': String(lm.used), 'x-lucid-limit': String(lm.limit),
+                             'access-control-expose-headers': 'x-lucid-used, x-lucid-limit' } : {};
+      try { return withHeaders(await brain(env, body, ctx), counted); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
     }
     if (url.pathname === '/api/search') return handleSearch(url);
     if (url.pathname === '/api/tts') return handleTts(url, env, ctx);
