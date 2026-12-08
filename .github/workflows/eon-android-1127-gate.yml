@@ -72,7 +72,11 @@ jobs:
             set -e
             mkdir -p ev
             adb install -r EON-Android.apk
-            V=$(adb shell dumpsys package com.aethon.eon | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.12.7"
+            # A probe reports; it does not judge. || true keeps a missing version line from killing
+            # the step at the assignment, before this line can say what it found and what it expected.
+            V=$(adb shell dumpsys package com.aethon.eon | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true)
+            echo "installed versionName: '${V}' (expected '1.12.7')"
+            test "$V" = "1.12.7" || { echo "FAIL: the installed versionName is '${V}', expected '1.12.7'"; exit 1; }
             adb logcat -c
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 20

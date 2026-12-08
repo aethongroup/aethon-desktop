@@ -53,7 +53,11 @@ jobs:
             adb uninstall app.sentrix || true
             echo '--- after: 2.2.3'
             adb install -r sxa223/Sentrix-Android-2.2.3.apk
-            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "2.2.3"
+            # A probe reports; it does not judge. || true keeps a missing version line from killing
+            # the step at the assignment, before this line can say what it found and what it expected.
+            V=$(adb shell dumpsys package app.sentrix | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r' || true)
+            echo "installed versionName: '${V}' (expected '2.2.3')"
+            test "$V" = "2.2.3" || { echo "FAIL: the installed versionName is '${V}', expected '2.2.3'"; exit 1; }
             adb shell am start -n app.sentrix/app.sentrix.MainActivity --ez webdebug true >/dev/null
             sleep 16
             python3 tools/release/android_tap.py 'Got it' || true
