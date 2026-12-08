@@ -12,5 +12,9 @@
   "fr::minutes": "Same word in the target language, so the pack is right and the check's question is a person's to answer. Ruled to keep it (user, via main, 2026-12-08).",
   "it::Reset": "Same word in the target language, so the pack is right and the check's question is a person's to answer. Ruled to keep it (user, via main, 2026-12-08).",
   "nl::Later": "Same word in the target language, so the pack is right and the check's question is a person's to answer. Ruled to keep it (user, via main, 2026-12-08).",
-  "pl::Folder": "Same word in the target language, so the pack is right and the check's question is a person's to answer. Ruled to keep it (user, via main, 2026-12-08)."
+  "pl::Folder": "Same word in the target language, so the pack is right and the check's question is a person's to answer. Ruled to keep it (user, via main, 2026-12-08).",
+  "_note_fleet_rulings": "Fleet rulings below are the agents' own, not the user's, and are kept separate so the entries recording his decisions stay countable and trustworthy. A fleet ruling may be overturned by one line.",
+  "mt::Folder": "Fleet ruling: the Maltese pack's own prose says il-folder, so a button that disagrees with the sentence above it is the worse defect. Loanword kept.",
+  "mt::Panel": "Fleet ruling: the pack's prose says il-panel, so the button follows it rather than inventing Pannell. Loanword kept.",
+  "mt::Preset": "Fleet ruling: the pack already ships Presets, so the singular stays Preset instead of a new coinage. Loanword kept."
 }

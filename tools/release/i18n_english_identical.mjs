@@ -102,7 +102,9 @@ for (const code of SCOPE) {
 }
 const back = Object.entries(backlog).map(([c, ks]) => `${c} ${ks.length}`).join(', ');
 const backTotal = Object.values(backlog).reduce((n, ks) => n + ks.length, 0);
-console.log(`rulings on record: ${Object.keys(allow).length}`);
+const allowKeys = Object.keys(allow).filter((k) => k.includes('::'));
+const fleetRuled = allowKeys.filter((k) => /^Fleet ruling/i.test(String(allow[k])));
+console.log(`rulings on record: ${allowKeys.length - fleetRuled.length} from the user, ${fleetRuled.length} from the fleet`);
 console.log(`outside the twelve (backlog, not failed): ${backTotal}${backTotal ? ' -> ' + back : ''}`);
 const failed = SCOPE.filter((c) => (holes[c] || []).length);
 if (failed.length) { console.error(`FAIL: ${failed.join(', ')} carry English where nothing agrees and nobody has ruled`); process.exit(1); }
