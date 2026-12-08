@@ -21,3 +21,7 @@ jobs:
           node-version: '20'
       - name: Ask the worker about the products it must not confuse
         run: node tests/dl-route-families.mjs
+      - name: The versions table must stay well inside the subrequest ceiling
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tests/dl-subrequest-budget.mjs

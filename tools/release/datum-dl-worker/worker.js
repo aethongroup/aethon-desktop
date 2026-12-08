@@ -621,10 +621,12 @@ export default {
           (cfg[k] || []).forEach(function (x) { if (allPre.indexOf(x) === -1) allPre.push(x); });
         });
         if (!allPre.length) { table[prod] = null; continue; }
-        // No fillChain here on purpose: the table is a snapshot built from the feed, and asking every
-        // product to chase a missing platform through tag lookups is what pushed this route past the
-        // fifty-subrequest ceiling. A platform with no build in the feed is reported as such; the
-        // per-platform routes (/version/<product>/<os>) still do the thorough walk for that one answer.
+        // No fillChain here, on purpose, and do not add one back: the table is a snapshot built from
+        // the feed, and asking every product to chase a missing platform through tag lookups is what
+        // pushed this route past the fifty-subrequest ceiling and made it answer 500 to every client
+        // that asked, ORION's shipped update check included. A platform with no build in the feed is
+        // reported as such; the per-platform routes (/version/<product>/<os>) still do the thorough
+        // walk for that one answer. tests/dl-subrequest-budget.mjs asserts the count stays under 30.
         var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo, null);
         lists[prod] = c.list;
         if (c.failures.length) problems.push({ product: prod, failures: c.failures });

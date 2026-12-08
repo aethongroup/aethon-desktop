@@ -94,10 +94,17 @@ jobs:
           cat "$ENTRY"
           grep -qi '^Name=.*CORTEX' "$ENTRY" || { echo "FAIL: the desktop entry does not name CORTEX"; exit 1; }
           grep -qi 'omniverse' "$ENTRY" && { echo "FAIL: the desktop entry still carries the old name"; exit 1; }
-          echo "--- the binary it installs"
-          BIN=$(dpkg -L "$PKG" | grep -E '/usr/bin/' | sed -n 1p)
-          echo "$BIN"
-          case "$BIN" in *cortex*) echo "PASS: the installed binary is named for CORTEX ($BIN)";; *) echo "FAIL: the installed binary is $BIN, not a CORTEX name"; exit 1;; esac
+          # The binary the menu actually launches, read out of the desktop entry rather than guessed.
+          # Looking for /usr/bin was wrong twice over: electron-builder installs to /opt/CORTEX/cortex
+          # and the entry runs that path directly, so the lookup found nothing and a bare grep under
+          # pipefail ended the step with no message at all.
+          echo "--- the binary the launcher runs"
+          EXEC=$(sed -n 's/^Exec=//p' "$ENTRY" | sed -n 1p)
+          BIN=${EXEC%% *}
+          echo "Exec line: $EXEC"
+          test -n "$BIN" || { echo "FAIL: the desktop entry names no program to run"; exit 1; }
+          test -x "$BIN" || { echo "FAIL: the desktop entry runs $BIN, which is not an executable this package installed"; exit 1; }
+          case "$(basename "$BIN")" in *cortex*) echo "PASS: the launcher runs a CORTEX-named binary ($BIN)";; *) echo "FAIL: the launcher runs $(basename "$BIN"), not a CORTEX name"; exit 1;; esac
           echo "--- launching it headless for a few seconds"
           ( xvfb-run -a "$BIN" > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid )
           sleep 12

@@ -39,6 +39,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "What this comparison is and is not: the deployed script is wrangler's bundle of the repo"
+          echo "copy, so byte equality is the wrong test - comments are stripped and every function is"
+          echo "wrapped in __name(fn,\"fn\"). Comparing literals in order is a proxy: it cannot catch two"
+          echo "programs that use the same literals in a different order. The artifact of the live script"
+          echo "is the direct evidence, and it is uploaded by the last step of this job."
           python3 - <<'PY'
           import re, sys
           live = open('/tmp/live.js', encoding='utf-8', errors='replace').read()
