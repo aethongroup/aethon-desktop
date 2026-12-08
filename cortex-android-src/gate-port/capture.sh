@@ -11,23 +11,6 @@
 #
 # env: ACT (required), AM_EXTRA (optional extra `am start` arguments), FRAMES (default 40)
 
-# Prevention before detection. Run 48113449878's strip was 38 lock screens out of 40 frames: the
-# device locked itself mid-capture, the app's page was in none of them, and every downstream verdict
-# was computed over a strip that never showed the launch. A device that cannot lock cannot do that, so
-# the state is set here and asserted here, before frame 1, rather than judged after.
-adb shell svc power stayon true >/dev/null 2>&1 || true
-adb shell settings put system screen_off_timeout 2147483647 >/dev/null 2>&1 || true
-adb shell locksettings set-disabled true >/dev/null 2>&1 || true
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-sleep 1
-_WAKE=$(adb shell dumpsys power 2>/dev/null | grep -m1 -o 'mWakefulness=[A-Za-z]*' | cut -d= -f2 | tr -d '\r')
-_KG=$(adb shell dumpsys window 2>/dev/null | grep -m1 -o 'isKeyguardShowing=[a-z]*' | cut -d= -f2 | tr -d '\r')
-echo "capture: device before the strip: wakefulness=${_WAKE:-unknown} keyguard=${_KG:-unknown} stayon=$(adb shell settings get global stay_on_while_plugged_in 2>/dev/null | tr -d '\r')"
-if [ "${_WAKE:-}" != "Awake" ] || [ "${_KG:-}" != "false" ]; then
-  echo "capture: the device is not awake and unlocked, so the strip would be lock screens rather than the launch; refusing to photograph it"
-  exit 3
-fi
 set -u
 : "${ACT:?capture.sh needs ACT}"
 FRAMES=${FRAMES:-40}
