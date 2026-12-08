@@ -96,6 +96,29 @@ jobs:
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
           fi
 
+      - name: What the project's settings actually say
+        # The PATCH answers success and an unknown path still returns the page, so print what the
+        # project reports about itself instead of assuming the field took.
+        if: ${{ inputs.skip_deploy != 'true' }}
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" -o /tmp/proj.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/proj.json'))
+          r = d.get('result') or {}
+          print('success:', d.get('success'), 'errors:', [e.get('message') for e in (d.get('errors') or [])])
+          dc = r.get('deployment_configs') or {}
+          for env in ('production', 'preview'):
+              cfg = dc.get(env) or {}
+              print(f'{env}: single_page_application =', cfg.get('single_page_application'))
+          print('subdomain:', r.get('subdomain'), 'domains:', r.get('domains'))
+          print('latest deployment:', ((r.get('latest_deployment') or {}).get('url') or ''), ((r.get('latest_deployment') or {}).get('created_on') or ''))
+          PY
+
       - name: A missing file must answer 404, not the page
         # datum-dl had single-page-application handling on, so an unknown path answered index.html
         # at 200. That makes every broken asset path and every missing feed look healthy, which is
