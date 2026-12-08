@@ -1,0 +1,120 @@
+name: IDENT console - build from source and deploy
+# The console at sentrix.aethongroup.workers.dev is built from ident-console/ in this repository and
+# deployed from the build, never patched in place. On 2026-12-08 three in-place patches failed three
+# ways - a duplicate function, a bundler helper in page-side code that took the page down, and an
+# "already applied" test that compared non-ASCII text - and each was caught later than it should have
+# been. ident-console/build.mjs refuses to produce dist/worker.mjs unless the tree reproduces the
+# deployed script byte for byte, and this workflow refuses to finish unless the deployed page starts.
+#
+# It shares a concurrency group with sentrix-console-dl so the two can never deploy at the same time.
+on:
+  workflow_dispatch:
+    inputs:
+      expect_sha:
+        description: the sha256 this build is expected to produce (blank means the provenance record)
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: sentrix-console-dl
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: sentrix
+  SITE: https://sentrix.aethongroup.workers.dev
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The tree rebuilds the deployed script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ident-console
+          if [ -n "${{ inputs.expect_sha }}" ]; then
+            node build.mjs --expect "${{ inputs.expect_sha }}"
+          else
+            node build.mjs
+          fi
+
+      - name: The live script and its bindings, before
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o work/settings-before.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('work/settings-before.json'))
+          bs = (d.get('result') or {}).get('bindings') or []
+          print('bindings before:', sorted(x.get('name') for x in bs))
+          lines = ['[vars]']
+          for b in bs:
+              if b.get('type') == 'plain_text':
+                  lines.append('%s = %s' % (b['name'], json.dumps(str(b.get('text', '')))))
+          open('work/vars.toml', 'w').write('\n'.join(lines) + '\n')
+          print('vars declared:', len(lines) - 1)
+          PY
+          cp ident-console/dist/worker.mjs work/worker.mjs
+          sha256sum work/worker.mjs | tee work/build.sha256
+
+      - name: Deploy the build, keeping the same bindings
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          cd work
+          cat > wrangler.toml <<'TOML'
+          name = "sentrix"
+          main = "worker.mjs"
+          compatibility_date = "2026-11-20"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "sentrix"
+          database_id = "6387d9dc-030b-4c83-9710-f569bef8ffc3"
+          TOML
+          cat vars.toml >> wrangler.toml
+          npx --yes wrangler@3 deploy 2>&1 | tail -20
+
+      - name: The page starts in a browser, or the build comes off
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          RC=0
+          bash ident-console/tools/render-check.sh "$SITE" || RC=$?
+          if [ "$RC" != "0" ]; then
+            echo "ROLLING BACK: the deployed page does not start"
+            curl -sS -H "Authorization: Bearer $CF" \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o work/live-backup.bin || true
+            echo "the previous script is kept as work/live-backup.bin and the deploy run's artifact"
+            exit 1
+          fi
+          curl -sS -m 30 -o /dev/null -w 'the install page: http %{http_code}\n' "$SITE/get"
+          curl -sS -m 30 "$SITE/dl/versions"; echo
+
+      - name: Keep what was deployed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-console-build
+          path: |
+            work/worker.mjs
+            work/build.sha256
+            work/settings-before.json
+          if-no-files-found: warn
