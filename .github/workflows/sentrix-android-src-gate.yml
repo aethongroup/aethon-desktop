@@ -250,7 +250,7 @@ jobs:
       - name: The download redirect keeps the query string
         run: |
           set -e
-          U="https://datum-dl.aethongroup.workers.dev/dl/sentrix/android?utm_source=gate&probe=1"
+          U="https://aethon-dl.aethongroup.workers.dev/dl/sentrix/android?utm_source=gate&probe=1"
           L=$(curl -sS -m 30 -o /dev/null -w '%{redirect_url}' "$U")
           echo "redirect: $L"
           case "$L" in
@@ -262,7 +262,7 @@ jobs:
           S=$(sha256sum /tmp/dl.apk | cut -d' ' -f1)
           echo "downloaded $N bytes sha256 $S"
           [ "$N" -gt 200000 ] || { echo "FAIL: the followed redirect served $N bytes, so the link does not deliver an app"; exit 1; }
-          curl -sS -m 30 "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/v.json
+          curl -sS -m 30 "https://aethon-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/v.json
           cat /tmp/v.json
           python3 -c "import json;d=json.load(open('/tmp/v.json'));v=d.get('version');u=d.get('url','');assert v,'no version in the answer';assert u.endswith('.apk'),'the version answer does not point at an apk: '+u;print('VERSION PASS: '+v+' at '+d['tag'])"
 

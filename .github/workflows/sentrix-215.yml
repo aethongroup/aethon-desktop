@@ -118,7 +118,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://datum-dl.aethongroup.workers.dev/latest/sentrix/windows" -OutFile $old
+          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/latest/sentrix/windows" -OutFile $old
           $dir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""
           $env:AETHON_SETUP_AUTO = "en"
