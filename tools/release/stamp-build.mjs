@@ -46,3 +46,19 @@ if (found.length !== 1 || found[0] !== build) {
 }
 const bytes = Buffer.byteLength(stamped);
 console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(await import('node:crypto')).createHash('sha256').update(stamped).digest('hex')})`);
+
+/* /version.json, written from the same build id as the page stamp and the cache name.
+ *
+ * A drift check needs a machine-readable answer. Without this file the site's own fallback serves
+ * index.html for /version.json: a 200 with 640 KB of HTML, which reads as a hit and parses as nothing.
+ * The build id comes from the service worker's cache name, the same source the meta stamp uses, so the
+ * two can never be written from different numbers. */
+const version = { product: 'prism', build };
+const versionPath = path.join(out, 'version.json');
+fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
+const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
+if (reread.build !== build || reread.product !== 'prism') {
+  console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
+  process.exit(1);
+}
+console.log(`wrote ${versionPath} with build ${build}`);

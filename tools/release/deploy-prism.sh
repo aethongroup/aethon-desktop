@@ -25,6 +25,9 @@ echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
+# The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
+jq -e --arg b "$B" '.build==$b and .product=="prism"' "$OUT/version.json" >/dev/null \
+  || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 node tools/release/check-cache-version.mjs --pre "$APP"
 node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
 
@@ -40,6 +43,19 @@ for i in $(seq 1 12); do
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
 done
 curl -fsS "https://${PROJECT}-axd.pages.dev/api/health"; echo
+
+echo "== 4b/6 /version.json answers JSON, and the page agrees with it"
+# A drift check reads /version.json and expects JSON. Without the file the site's fallback serves the
+# page: a 200 with 640 KB of HTML, which looks like a hit and parses as nothing. So this reads the live
+# URL, requires it to parse, and requires the file and the page stamp to be the same number.
+VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
+printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
+  || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
+VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
+PAGEB=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | grep -o 'name="build" content="[^"]*"' | head -1 | grep -o 'v[0-9]*')
+[ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
+[ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
+echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
 START=$(date -u +%s)

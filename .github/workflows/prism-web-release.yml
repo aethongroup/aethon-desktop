@@ -36,6 +36,8 @@ jobs:
           node tools/release/page-integrity.mjs /tmp/out --require-stamp
           test "$(grep -o 'name="build" content="[^"]*"' /tmp/out/index.html | head -1)" = "name=\"build\" content=\"$B\"" || {
             echo "FAIL: the stamped page does not carry $B"; exit 1; }
+          jq -e --arg b "$B" '.build==$b and .product=="prism"' /tmp/out/version.json >/dev/null || {
+            echo "FAIL: version.json in this tree does not carry $B"; cat /tmp/out/version.json 2>/dev/null | head -c 200; exit 1; }
           ( cd /tmp/out && zip -qry "/tmp/prism-$B-web.zip" . )
           ls -l "/tmp/prism-$B-web.zip"
           echo "zip files: $(unzip -l "/tmp/prism-$B-web.zip" | tail -1)"
@@ -51,6 +53,16 @@ jobs:
           echo "live build $LB; this zip is $B; live index sha $LIVE; zip index sha $WANT"
           test "$LB" = "$B" || { echo "FAIL: the live site serves $LB, not $B, so this release would not be the build people get"; exit 1; }
           test "$LIVE" = "$WANT" || { echo "FAIL: the zip's index.html is not byte-identical to the live page"; exit 1; }
+          # The machine-readable answer: a drift check reads /version.json, so it has to be JSON and it has
+          # to name the same build the page carries. A 200 with HTML in it reads as a hit and proves nothing.
+          curl -fsSL --retry 4 --retry-all-errors https://prism-axd.pages.dev/version.json -o /tmp/live-version.json || {
+            echo "FAIL: /version.json did not answer"; exit 1; }
+          jq -e . /tmp/live-version.json >/dev/null 2>&1 || {
+            echo "FAIL: /version.json did not answer JSON: $(head -c 160 /tmp/live-version.json)"; exit 1; }
+          LV=$(jq -r '.build // empty' /tmp/live-version.json)
+          echo "live /version.json build $LV; live page build $LB; this zip is $B"
+          test "$LV" = "$LB" || { echo "FAIL: /version.json says $LV while the live page says $LB"; exit 1; }
+          test "$LV" = "$B" || { echo "FAIL: /version.json says $LV, not $B"; exit 1; }
       - name: Publish prism-web-<build>, then read the route back cold
         shell: bash
         env:
