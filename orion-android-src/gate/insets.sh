@@ -69,6 +69,16 @@ grab() {
   echo "--- [$label] the wrapper's own insets line"
   grep "insets status=" "/tmp/orion-$label.txt" | tail -2 || echo "(none)"
   adb shell dumpsys window 2>/dev/null | grep -m2 -E "mCurrentFocus|mFocusedApp" || true
+  # A frame that carries the system cling is not evidence about the app, however the focus line reads:
+  # run 47849572601 saved a "landscape" frame with "Viewing full screen" across the middle of it and was
+  # recorded as a success. The cling is a window in its own right, so it is looked for as one, at the
+  # moment of the capture, and its presence fails the leg instead of becoming a picture in the artifact.
+  if adb shell dumpsys window windows 2>/dev/null | grep -q 'ImmersiveModeConfirmation'; then
+    echo "FAIL: the system cling window is up at the $label capture, so this frame is not the app"
+    adb shell dumpsys window windows 2>/dev/null | grep -m2 'ImmersiveModeConfirmation' || true
+    exit 1
+  fi
+  device_assert_no_cling || exit 1
   adb exec-out screencap -p > "ev/$label.png" 2>/dev/null || true
   adb shell wm size | tr -d '\r' | sed 's/^/    screen: /'
 }
@@ -163,5 +173,14 @@ echo "--- host insets: top=${HT:-?} bottom=${HB:-?}"
 if [ -n "$HB" ] && [ "$HB" -gt 0 ]; then echo "PASS: the wrapper reports a real bottom inset of $HB px"; else echo "FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1; fi
 if [ -n "$HT" ] && [ "$HT" -gt 0 ]; then echo "PASS: the wrapper reports a real top inset of $HT px under the cutout"; else echo "NOTE: the host top is ${HT:-missing}; no cutout reached the window"; fi
 echo "--- portrait: locked by the manifest (screenOrientation), so this wrapper cannot show one; the landscape reading above is the only orientation there is"
+# The numbers go into the evidence as text, so nobody has to read them off a picture.
+{
+  echo "apk: $APK"
+  echo "apk sha256: $(sha256sum "$APK" | awk '{print $1}')"
+  echo "insets line: $LINE"
+  echo "host top: ${HT:-?} bottom: ${HB:-?}"
+  echo "capture: ${W}x${H}"
+} > ev/insets.txt
+cat ev/insets.txt
 echo "PASS: ORION's safe area is measured from the wrapper's own numbers"
 
