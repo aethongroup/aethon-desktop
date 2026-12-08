@@ -62,7 +62,7 @@ def connect():
     tgt = want[0]
     out(ok=True, probe="target", url=tgt.get("url"), title=tgt.get("title"))
     import websocket
-    ws = websocket.create_connection(tgt["webSocketDebuggerUrl"], timeout=20)
+    ws = websocket.create_connection(tgt["webSocketDebuggerUrl"], suppress_origin=True, timeout=30)
     seq = [0]
 
     def ev(expr):
