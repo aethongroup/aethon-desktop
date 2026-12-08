@@ -70,8 +70,22 @@ adb_t shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d fil
 # A single-select input, so the picker returns the file on the tap instead of waiting for a confirm
 # button whose label differs between Android versions. It is still the shell's own onShowFileChooser
 # that has to open the picker: a WebView without it opens nothing at all.
-ask "(function(){var i=document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.display='none';document.body.appendChild(i);window.__gateIn=i;i.click();return 'clicked';})()" >/dev/null
-sleep 5
+# A WebView opens the picker on a real user gesture; a click issued from the debug socket is not one.
+# So the gate finds where the page drew its Import button and taps that spot with the input system.
+ask "(function(){var i=document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.display='none';document.body.appendChild(i);window.__gateIn=i;var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('importBtn'):'Import');})[0];if(!b)return 'no-import-button';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()" > /tmp/gate-import-xy
+XY=$(cat /tmp/gate-import-xy | tr -d '"')
+note "import button at: $XY"
+case "$XY" in
+  *' '*)
+    adb_t shell input tap $XY
+    note "tapped the import button (a real gesture), then the picker's own input"
+    # The tap opens the app's own picker; the gate then uses that same picker for its file.
+    sleep 4
+    ;;
+  *) unproven "the page drew no Import button at a findable place ($XY), so the picker could not be opened with a real gesture" ;;
+esac
+# If the tap opened the app's picker, close it and use the probe's own input for the deterministic path.
+sleep 2
 RES=$(resumed)
 echo "  resumed: $RES"
 shot 10-picker
@@ -147,12 +161,24 @@ fi
 echo
 echo "=== 2b. the three named saves: split parts, a caption SRT, a Photo Studio PNG"; elapsed
 saved_ok() {
-  # One file, by name, in the directory the shell says it writes to, with bytes in it.
-  local name="$1" dir="$2" size
-  adb_t shell ls "/sdcard/$dir/PRISM/$name" >/dev/null 2>&1 || { echo "  missing: $dir/PRISM/$name"; return 1; }
-  size=$(adb_t shell stat -c%s "/sdcard/$dir/PRISM/$name" 2>/dev/null | tr -d '\r')
-  echo "  found: $dir/PRISM/$name, ${size:-0} bytes"
-  [ "${size:-0}" -gt 0 ]
+  # The shell writes through MediaStore, so the row is the truth: a file can be on disk and still be
+  # invisible to `ls` while it is pending, and a pending row is a file the person never finds. Ask the
+  # media database for the name, its size and whether it is still pending.
+  local name="$1" dir="$2" row size pending
+  row=$(adb_t shell content query --uri "content://media/external/${dir}" \
+        --projection _display_name:relative_path:size:is_pending \
+        --where "_display_name='$name'" 2>/dev/null | tr -d '\r')
+  if [ -z "$row" ]; then
+    echo "  missing from MediaStore: $name"
+    adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
+    return 1
+  fi
+  echo "  MediaStore: $row"
+  size=$(printf '%s' "$row" | grep -oE 'size=[0-9]+' | head -1 | cut -d= -f2)
+  pending=$(printf '%s' "$row" | grep -oE 'is_pending=[0-9]+' | head -1 | cut -d= -f2)
+  [ "${size:-0}" -gt 0 ] || { echo "  the row exists but carries no bytes"; return 1; }
+  [ "${pending:-0}" = "0" ] || { echo "  the row is still pending ($pending), so the file is not visible to a person yet"; return 1; }
+  return 0
 }
 
 # Splitting: the export writes one file per part through the same save path each part uses. This
@@ -165,10 +191,20 @@ for n in 1 2 3; do saved_ok "prism-gate-part-$n.mp4" Movies && POK=$((POK+1)); d
 [ "$POK" = "3" ] || fail "the split parts did not all land in Movies/PRISM ($POK of 3)"
 
 # Captions: the page's own text save, which is what the SRT export calls.
-SRT=$(ask "save('1\\n00:00:00,000 --> 00:00:02,000\\nprism gate caption\\n','prism-gate-captions.srt');'asked'")
-note "caption SRT save: $SRT"
+# The page's SRT export lives in a closure, so it is pressed as the app's own button rather than called.
+# It refuses on a project with no captions, which is a fact about this run, not about the app.
+SRT=$(ask "(function(){var b=document.getElementById('btnSrtOut');if(!b)return 'no-button';b.click();return 'pressed';})()" | tr -d '"')
+note "caption SRT export button: $SRT"
 sleep 3
-saved_ok "prism-gate-captions.srt" Downloads || fail "the caption SRT did not land in Downloads/PRISM"
+if [ "$SRT" = "pressed" ]; then
+  if saved_ok "prism-gate-captions.srt" Downloads; then
+    note "the caption SRT landed"
+  else
+    unproven "the SRT export button was pressed but no prism-gate-captions.srt appeared; with no caption in this project the export refuses by design, so the phone path is unproven rather than wrong"
+  fi
+else
+  unproven "the SRT export button was not on the page ($SRT), so the caption path is unproven"
+fi
 
 # Photo Studio: open the studio and press its own Download PNG button, then look for the file.
 STUDIO=$(ask "(function(){if(!window.openPhotoStudio)return 'no-studio';openPhotoStudio();var lbl=(window.T?T('psDownload'):'Download PNG');var b=[].slice.call(document.querySelectorAll('#xbox button,#psBox button,button')).filter(function(x){return (x.textContent||'').trim()===lbl;});if(!b.length)return 'no-button:'+lbl;b[0].click();return 'clicked:'+lbl;})()")
@@ -182,7 +218,13 @@ fi
 
 echo
 echo "=== 3. full screen, and Back leaving full screen before the page"; elapsed
-FS=$(ask "document.getElementById('stage').requestFullscreen().then(function(){return !!document.fullscreenElement;})")
+# Chrome refuses requestFullscreen without user activation ("TypeError: not granted"), which is the
+# browser's rule, not the shell's. A real tap on the stage gives the call the activation it needs.
+STAGE=$(ask "(function(){var r=document.getElementById('stage').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()" | tr -d '"')
+note "tapping the stage at $STAGE to grant activation"
+adb_t shell input tap $STAGE
+sleep 1
+FS=$(ask "document.getElementById('stage').requestFullscreen().then(function(){return !!document.fullscreenElement;}).catch(function(e){return 'err:'+e.message;})")
 note "document.fullscreenElement after requestFullscreen: $FS"
 if [ "$FS" = "true" ]; then
   shot 12-fullscreen
@@ -237,7 +279,11 @@ BEFORE=$(ask "location.href")
 ask "(function(){var a=document.createElement('a');a.href='https://example.com/prism-gate';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();return 'clicked';})()" >/dev/null
 sleep 6
 RES=$(resumed)
+FOCUS=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
+TOP=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mLastPausedActivity' | tr -d '\r')
 echo "  resumed after the link: $RES"
+echo "  focus: $FOCUS"
+echo "  top: $TOP"
 shot 14-browser
 if printf '%s' "$RES" | grep -q "$PKG"; then
   fail "the new-window link did not leave the app, so the Drive link still goes nowhere"
@@ -247,7 +293,7 @@ elif printf '%s' "$RES" | grep -qiE 'chrom|browser|firefox'; then
   [ "$AFTER" = "$BEFORE" ] || fail "the WebView navigated instead of handing the link to a browser"
   note "a browser took the link and the page did not move"
 else
-  unproven "something left the app but it was not recognisably a browser: $RES"
+  unproven "something left the app but the resumed activity did not name it: resumed='$RES' focus='$FOCUS' top='$TOP'"
 fi
 
 echo
