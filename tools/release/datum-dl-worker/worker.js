@@ -462,7 +462,10 @@ function jsonOut(obj, status) {
     status: status || 200,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=300",
+      // Every answer this builds is build metadata: which version a product offers, which assets a
+      // release carries. Five minutes of edge cache is what made the router lag a published build, so
+      // the version answer now ages out in one minute. An updater that asks after a publish sees it.
+      "cache-control": "public, max-age=60",
       "access-control-allow-origin": "*"
     }
   });
