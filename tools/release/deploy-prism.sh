@@ -42,15 +42,24 @@ done
 curl -fsS "https://${PROJECT}-axd.pages.dev/api/health"; echo
 
 echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
-RUN=$(gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" --json 2>/dev/null || true)
-sleep 8
-ID=$(gh run list --repo "$REPO" --workflow prism-web-release.yml --limit 5 --json databaseId,displayTitle,createdAt \
-      --jq "[.[] | select(.displayTitle | test(\"${B}\"))] | .[0].databaseId")
-[ -n "$ID" ] || { echo "FAIL: the web release run was not dispatched"; exit 1; }
+START=$(date -u +%s)
+gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" \
+  || { echo "FAIL: could not dispatch the web release workflow for $B"; exit 1; }
+ID=""
+for i in $(seq 1 24); do
+  ID=$(gh run list --repo "$REPO" --workflow prism-web-release.yml --limit 1 \
+        --json databaseId,createdAt \
+        --jq ".[0] | select((.createdAt | fromdateiso8601) >= ($START - 60)) | .databaseId")
+  [ -n "$ID" ] && break
+  sleep 5
+done
+[ -n "$ID" ] || { echo "FAIL: no new prism-web-release run appeared after the dispatch, so nothing proved the route"; exit 1; }
 echo "   run $ID"
 gh run watch "$ID" --repo "$REPO" --exit-status >/dev/null || {
   echo "FAIL: the web release run $ID failed - prism/web may not be serving $B"; gh run view "$ID" --repo "$REPO" --log-failed | tail -30; exit 1; }
 
 echo "== 6/6 route"
-curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | head -c 300; echo
-echo "PASS: $B deployed and prism/web serves it"
+NUM=${B#v}
+GOTV=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | tee /tmp/webroute.json | jq -r '.version // empty')
+test "$GOTV" = "$NUM" || { echo "FAIL: prism/web answers version '$GOTV', not $NUM"; head -c 300 /tmp/webroute.json; echo; exit 1; }
+echo "PASS: $B deployed and prism/web answers version $GOTV (run $ID)"
