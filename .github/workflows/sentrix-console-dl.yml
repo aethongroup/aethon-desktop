@@ -1,0 +1,171 @@
+name: Sentrix console - the install page stops handing out an old build
+# The console at sentrix.aethongroup.workers.dev is the page a stranger lands on from the app. Its /dl and
+# /dl/versions ask GitHub for releases through a table that only knows the sentrix-android-v family, so the
+# Android button and the version labels both showed 2.2.15 while the router served 2.2.19.
+#
+# The Worker's source project is not in any repository, so this patches the LIVE script and refuses to
+# deploy if an anchor is missing. It keeps the live script as an artifact, verifies the page and the routes
+# after the deploy, and puts the live script back if anything about the console changed for the worse.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sentrix-console-dl
+  cancel-in-progress: false
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: sentrix
+  SITE: https://sentrix.aethongroup.workers.dev
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The live script, and its bindings, before
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o work/live.multipart
+          python3 - <<'PY'
+          import re
+          raw = open('work/live.multipart','rb').read()
+          print('multipart bytes:', len(raw))
+          m = re.search(rb'name="worker\.js"; filename="[^"]*"\r\n(?:[^\r\n]*\r\n)*\r\n', raw)
+          assert m, 'no worker.js part in the multipart body'
+          start = m.end()
+          end = raw.find(b'\r\n--', start)
+          body = raw[start:end]
+          open('work/live.mjs','wb').write(body)
+          print('live script bytes:', len(body))
+          PY
+          sha256sum work/live.mjs | tee work/live.sha256
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o work/settings-before.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('work/settings-before.json'))
+          bs = (d.get('result') or {}).get('bindings') or []
+          print('bindings before:', sorted(x.get('name') for x in bs))
+          open('work/bindings-before.txt', 'w').write('\n'.join(sorted(x.get('name') for x in bs)))
+          # Plain-text vars have to be declared in the deploy config or the upload drops them. Secrets are
+          # kept by wrangler itself and their values are not readable here, which is why they are not in it.
+          lines = ['[vars]']
+          for b in bs:
+              if b.get('type') == 'plain_text':
+                  lines.append('%s = %s' % (b['name'], json.dumps(str(b.get('text', '')))))
+          open('work/vars.toml', 'w').write('\n'.join(lines) + '\n')
+          print('vars declared:', len(lines) - 1)
+          PY
+
+      - name: Patch the two defects
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/release/sentrix-site/patch-site-worker.py work/live.mjs work/patched.mjs
+
+      - name: Deploy the patched script, keeping the same bindings
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          cd work
+          cat > wrangler.toml <<'TOML'
+          name = "sentrix"
+          main = "patched.mjs"
+          compatibility_date = "2026-11-20"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "sentrix"
+          database_id = "6387d9dc-030b-4c83-9710-f569bef8ffc3"
+          TOML
+          cat vars.toml >> wrangler.toml
+          tail -20 wrangler.toml
+          npx --yes wrangler@3 deploy 2>&1 | tail -20
+
+      - name: Prove it, or put the live script back
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          S=$SITE
+          FAIL=0
+          say() { echo "$@"; }
+          say "== the console still answers, and it is the same build"
+          curl -sS -m 30 -o /tmp/page.html -w '  page http %{http_code} %{size_download} bytes\n' "$S/" || FAIL=1
+          STAMP=$(grep -oE '<meta name="build" content="[^"]*"' /tmp/page.html | head -1)
+          say "  build stamp: ${STAMP:-none}"
+          say "== the Android button points at the router"
+          grep -q 'https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android' /tmp/page.html && say "  PASS: button href is the router" || { say "  FAIL: the page does not carry the router href"; FAIL=1; }
+          say "== /dl/versions reads the release that exists"
+          curl -sS -m 30 "$S/dl/versions?cb=$(date +%s)" -o /tmp/ver.json; cat /tmp/ver.json; say
+          python3 - <<'PY' || FAIL=1
+          import json
+          d = json.load(open('/tmp/ver.json'))
+          print('  versions:', d)
+          bad = []
+          if not d.get('android'): bad.append('no android version')
+          elif tuple(int(x) for x in str(d['android']).split('.')) < (2, 2, 17):
+              bad.append('android is %s, older than the ident channel build' % d['android'])
+          if not d.get('desk'): bad.append('no desktop version')
+          if not d.get('mac'): bad.append('no mac version')
+          if bad:
+              print('  FAIL: ' + '; '.join(bad)); raise SystemExit(1)
+          print('  PASS: the page advertises the current release')
+          PY
+          say "== /dl/android now resolves through the router"
+          L=$(curl -sS -m 30 -o /dev/null -w '%{redirect_url}' "$S/dl/android?cb=$(date +%s)")
+          say "  redirect: $L"
+          case "$L" in
+            *ident-android-v*|*latest/sentrix/android*) say "  PASS: it no longer resolves a Sentrix Android build" ;;
+            *) say "  FAIL: still resolving $L"; FAIL=1 ;;
+          esac
+          say "== the bindings are the same set the live script had"
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o /tmp/settings-after.json
+          python3 - <<'PY' || FAIL=1
+          import json
+          before = [l for l in open('work/bindings-before.txt').read().split('\n') if l]
+          d = json.load(open('/tmp/settings-after.json'))
+          after = sorted(x.get('name') for x in (d.get('result') or {}).get('bindings') or [])
+          print('  before:', before)
+          print('  after: ', after)
+          missing = [b for b in before if b not in after]
+          if missing:
+              print('  FAIL: bindings lost: %s' % missing); raise SystemExit(1)
+          print('  PASS: no binding was lost')
+          PY
+          say "== the console's own script hash check"
+          python3 tools/sentrix-console-verify.py --url "$S/" > /tmp/console-verify.txt 2>&1 || FAIL=1
+          tail -5 /tmp/console-verify.txt
+          if [ "$FAIL" != "0" ]; then
+            echo "ROLLING BACK: putting the live script back"
+            cd work
+            cp live.mjs patched.mjs
+            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
+            curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$S/"
+            exit 1
+          fi
+          echo "PASS: the install page serves the current build and nothing else changed"
+
+      - name: The live script as it was, and as it is now
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentrix-console-script
+          path: |
+            work/live.mjs
+            work/patched.mjs
+            work/live.sha256
+            work/settings-before.json
+          if-no-files-found: warn
