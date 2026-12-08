@@ -54,7 +54,18 @@ def main():
                            check=True, capture_output=True)
             tabs = json.load(urllib.request.urlopen(
                 'http://127.0.0.1:%d/json' % a.port, timeout=10))
-            page = [t for t in tabs if t.get('type') == 'page'][0]
+            pages = [t for t in tabs if t.get('type') == 'page']
+            # The app can hold more than one page target: the bridge test that opens a
+            # link in its own window leaves one behind, and run 47949930348's capture
+            # attached to https://example.com/ and reported a bundle it had never seen.
+            # The bundle's page is the target whose URL is the app's own assets.
+            mine = [t for t in pages
+                    if 'android_asset/www/index.html' in (t.get('url') or '')]
+            if not mine:
+                print('FAIL: no page target is the app\'s own page; the targets were: %s'
+                      % ', '.join((t.get('url') or '?') for t in pages))
+                return 1
+            page = mine[0]
             break
         except Exception as e:
             print('retry: %s' % str(e)[:80], file=sys.stderr)
