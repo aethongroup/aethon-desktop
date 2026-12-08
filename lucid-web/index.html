@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v804">
+<meta name="lucid-build" content="v805">
 <meta name="build" content="v774">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -236,6 +236,12 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <button class="tab" data-tab="about" data-i18n="About Lucid">About Lucid</button>
     </div>
 
+    <!-- The legal links sit here, under the tabs and outside every panel, so they are on screen the
+         moment Settings opens. They used to be the only copy, inside the About panel's tab-body, which
+         is hidden until that tab is picked: the links were in the DOM, both pages answered 200 in both
+         languages, and nobody could reach them. -->
+    <div class="legal-row"><span data-datum-legal="lucid"></span></div>
+
     <div class="tab-body" data-panel="general">
       <label class="row"><span data-i18n="Interface language">Interface language</span>
         <select id="setLang" data-notr><option value="en">English</option><option value="ar">العربية</option></select>
@@ -288,7 +294,6 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         <h3>LUCID</h3>
         <div class="about-meta"><span id="tokenEst" data-i18n="0 tokens">0 tokens</span><span class="sep">·</span><span id="routeNote" data-i18n="Auto routing">Auto routing</span></div>
         <div class="about-brand"><span class="brand-mini">LUCID <span class="credit-mark" data-i18n="by DATUM">by DATUM</span></span></div>
-        <div class="privacy-row"><span data-datum-legal="lucid"></span></div>
         <button type="button" class="dl-btn" id="btnInstall" hidden><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 8v6M9 11l3 3 3-3"/></svg><span class="dl-t" data-i18n="Install app">Install app</span></button>
         <p class="credit-mark" data-i18n="by DATUM. Web 1.0, built from scratch.">by DATUM. Web 1.0, built from scratch.</p>
         <ul class="truth">
