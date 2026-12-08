@@ -151,7 +151,16 @@ trap save_strip EXIT
 adb logcat -d -s ALMAHDY:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/cortex-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
-if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png; then
+if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
+  # This app's launch surface is the same colour as its page, so the Al-Mahdi premise - a launch frame in a
+  # colour the page does not use - cannot hold, and forcing it would report a FAIL for an app doing exactly
+  # what it was built to do (parent's direction, 2026-12-08 10:52). What is asserted instead, from the same
+  # frames: the strip starts on the app's own fill, no frame is a window that was never drawn, and the fill is
+  # the page colour too. Every other check in this gate is unchanged.
+  SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1); rc=$?
+  echo "$SAME"
+  [ $rc -ne 0 ] && fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
+elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
 sleep 8
