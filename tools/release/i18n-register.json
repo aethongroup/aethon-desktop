@@ -131,7 +131,7 @@
  },
  "ha": {
   "register": "informal",
-  "decided_by": "Delete = Share",
+  "decided_by": "Try again = Sake gwadawa",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "haw": {
@@ -403,7 +403,7 @@
  },
  "sw": {
   "register": "informal",
-  "decided_by": "Delete = Futa",
+  "decided_by": "Try again = Jaribu tena",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ta": {
@@ -483,7 +483,7 @@
  },
  "zu": {
   "register": "informal",
-  "decided_by": "Delete = Susa",
+  "decided_by": "Try again = Zama futhi",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  }
 }
