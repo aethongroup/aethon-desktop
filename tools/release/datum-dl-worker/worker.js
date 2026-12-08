@@ -565,7 +565,10 @@ function rowFor(origin, repo, prod, pl, c) {
   };
 }
 
-function describe(product, os, env, origin, refresh) {
+// memo: one release-feed read shared by every platform in the same request. /version/<product> asks
+// about all seven platforms at once, and without a shared memo each one read the feed itself, ten
+// pages deep, which put the request over Cloudflare's subrequest ceiling and left holes in a 200.
+function describe(product, os, env, origin, refresh, memo) {
   var key = canonical(product);
   var p = PRODUCTS[key];
   if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
@@ -578,7 +581,7 @@ function describe(product, os, env, origin, refresh) {
     return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404));
   }
   var repo = repoFor(key);
-  return candidateList(env, repo, prefixes, refresh, null, [os]).then(function (c) {
+  return candidateList(env, repo, prefixes, refresh, memo || null, [os]).then(function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
@@ -630,10 +633,32 @@ export default {
         var p = PRODUCTS[product];
         if (!p) return jsonOut({ error: "unknown_product", product, products: productNames() }, 404);
         var out = {};
+        // One feed read for all seven platforms. Each describe used to read the feed on its own, so
+        // with ?refresh=1 this route made seven feed walks of up to ten pages each and blew the
+        // subrequest ceiling: the later platforms came back lookup_failed and the route answered 200
+        // with a hole in it, which reads to one caller as "no build" and to another as "not asked".
+        var memo = {};
         var jobs = PLATFORMS.map(function (pl) {
-          return describe(product, pl, env, origin, refresh).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
+          return describe(product, pl, env, origin, refresh, memo).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
         });
         await Promise.all(jobs);
+        // A platform whose lookup failed is not an answer about the release, so it may not be folded
+        // into a 200. Say 503 and name what could not be read; a caller that retries then gets the
+        // whole set or an error, never half a set that looks complete.
+        var unread = [];
+        PLATFORMS.forEach(function (pl) {
+          if (out[pl] && out[pl].error === "lookup_failed") unread.push(pl);
+        });
+        if (unread.length) {
+          return jsonOut({
+            error: "incomplete",
+            product: product,
+            repo: repoFor(product),
+            failed: unread,
+            platforms: out,
+            message: "the release feed could not be read for " + unread.join(", ") + ". This is not an answer about what " + product + " has on those platforms."
+          }, 503);
+        }
         return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
       }
       return describe(product, os, env, origin, refresh);

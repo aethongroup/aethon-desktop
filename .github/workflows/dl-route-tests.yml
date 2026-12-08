@@ -25,3 +25,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node tests/dl-subrequest-budget.mjs
+      - name: The aggregate route reads the feed once and never answers 200 with a hole
+        run: node tests/dl-aggregate.mjs
