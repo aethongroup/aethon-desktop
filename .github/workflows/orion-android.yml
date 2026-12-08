@@ -110,6 +110,16 @@ jobs:
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
           echo "stamped versionName $VERSION versionCode $VCODE"
 
+      - name: Cut the opening mark from the site's own icon
+        run: |
+          set -e
+          # The committed splash_mark was a plated mark while the site serves the petals bare, and
+          # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
+          # icon the page shows, is what makes the two the same picture by construction.
+          curl -fsS --max-time 60 -o /tmp/orion-icon-512.png "$SITE/icon-512.png"
+          bash orion-android-src/gate/splash-mark.sh /tmp/orion-icon-512.png \
+            orion-android-src/app/src/main/res 108 288
+
       - name: Build the APK
         id: build
         shell: bash
@@ -153,6 +163,14 @@ jobs:
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
           cp "$APK" "$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: The opening mark in the APK is the site's petals, nothing behind them
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no ORION APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          test -f /tmp/orion-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
+          bash orion-android-src/gate/splash-check.sh "$APK" /tmp/orion-icon-512.png
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash
