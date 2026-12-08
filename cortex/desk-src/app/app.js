@@ -4265,7 +4265,7 @@ void main() {
       <p class="muted small" id="st-install-note">${fE()}</p>
       <h3>${l("Desktop installer")}</h3>
       <p class="muted small">${l("Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.")}</p>
-      <a class="ghost" id="st-desk" href="https://aethon-dl.aethongroup.workers.dev/latest/cortex/windows" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">${l("Download for Windows")}</a>
+      <a class="ghost" id="st-desk" href="https://datum-dl.pages.dev/latest/cortex/windows" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none">${l("Download for Windows")}</a>
       <h3>${l("Permissions")}</h3>
       <div id="st-perms"></div>
       <h3>${l("Favorite apps")}</h3>

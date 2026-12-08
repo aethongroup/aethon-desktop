@@ -224,7 +224,7 @@ jobs:
             BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
             echo "baseline: $PROVE, the package this one must update"
           else
-            curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/cortex/android
+            curl -sSL -o "$BASE" https://datum-dl.pages.dev/dl/cortex/android
           fi
           test -s "$BASE" || { echo "FAIL: no baseline APK to compare the manifest against"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
