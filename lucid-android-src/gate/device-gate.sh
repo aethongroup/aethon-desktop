@@ -96,6 +96,31 @@ focus_composer() {
   return 1
 }
 
+# How much of the screen changed between two raw captures, as a percentage of sampled pixels.
+frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
+# Enter does not send in this app (run 47969510857: the field still held "gate check" eight seconds after
+# the key event). The send button sits at the right end of the composer, and the only signal the release
+# build gives that it took the message is that the screen changed - the home screen becomes a conversation.
+send_message() {
+  local before="$OUT/_before-send.raw" after="$OUT/_after-send.raw" pct d
+  adb_t exec-out screencap > "$before" 2>/dev/null
+  for pct in 89 85 92; do
+    note "tapping the send button at ${pct}%,49%"
+    tap_pct "$pct" 49
+    sleep 6
+    adb_t exec-out screencap > "$after" 2>/dev/null
+    d=$(frame_diff "$before" "$after")
+    note "the screen changed by ${d}% of its pixels"
+    if awk "BEGIN{exit !(${d:-0} > 3)}"; then
+      note "the send took: the screen changed by ${d}%"
+      return 0
+    fi
+    cp "$after" "$before" 2>/dev/null
+  done
+  fail "tapping the send button at 89%, 85% and 92% of the width changed less than 3% of the screen, so no message went out"
+  return 1
+}
+
 # Wait for the app to paint, and treat never-painting as a failure of the run rather than something
 # the next step can work around.
 wait_for_paint() {
@@ -172,7 +197,8 @@ if [ "$PAINTED" = 1 ] && assert_ours "chat send"; then
   if focus_composer; then
     shot 05-composer-focused
     adb_t shell input text "gate%scheck"; sleep 2; shot 06-typed
-    adb_t shell input keyevent 66; sleep 8; shot 07-after-send
+    send_message
+    sleep 4; shot 07-after-send
     if assert_ours "after the send"; then
       note "the app is still in front after the send"
       SENT=1
@@ -207,6 +233,7 @@ if [ "$G360" = 1 ]; then
   if wait_for_paint "the 360px pass" && assert_ours "360px pass"; then
     if focus_composer; then shot 12-360-composer; fi
     adb_t shell input text "gate%scheck"; sleep 2; shot 13-360-typed
+    send_message && { sleep 3; shot 14-360-after-send; }
     adb_t shell input keyevent 4; sleep 1
   fi
 else
