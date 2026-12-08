@@ -77,20 +77,37 @@ runs:
         fi
         # A truncated SDK download is a coin flip, not a signal. Retry it here, named, so the
         # gate action cannot turn it into a dead emulator on port 5554 and a red run.
+        #
+        # A pin this runner's repository does not offer is a different fault from a truncated
+        # download, and it needs a different answer: "Failed to find package 'emulator;37.3.10'"
+        # three times is not a network problem, it is a pin that cannot resolve. Run 48112573422
+        # died exactly that way. When the pin is not offered, fall back to the channel default and
+        # say so, rather than failing the gate for a version nobody can install.
         for attempt in 1 2 3; do
           echo "emulator install attempt $attempt of 3: $EMU_PKG"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           if "$SDKMANAGER" --install "$EMU_PKG" "platform-tools" >"/tmp/emulator-install-$attempt.log" 2>&1 \
              && [ -x "$EMU" ]; then
-            echo "PASS: installed $EMU_PKG on attempt $attempt"
+            have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1)
+            echo "PASS: installed $EMU_PKG on attempt $attempt (emulator reports ${have:-unknown})"
             exit 0
           fi
+          if grep -q "Failed to find package" "/tmp/emulator-install-$attempt.log"; then
+            echo "the pin $EMU_PKG is not offered by this runner's repository:"
+            grep "Failed to find package" "/tmp/emulator-install-$attempt.log" | tail -1
+            if [ "$EMU_PKG" != "emulator" ]; then
+              echo "falling back to the channel default (emulator), unpinned, for the remaining attempts"
+              EMU_PKG="emulator"
+              continue
+            fi
+          fi
           echo "attempt $attempt did not produce $EMU:"
-          tail -6 "/tmp/emulator-install-$attempt.log" || true
+          grep -v '^\[' "/tmp/emulator-install-$attempt.log" | tail -6 || true
           sleep $((attempt * 10))
         done
         echo "FAIL: the emulator package $EMU_PKG could not be installed in 3 attempts."
-        echo "      This is a download fault, not a gate verdict: nothing was measured."
+        echo "      A truncated download or an unreachable repository is not a gate verdict: nothing"
+        echo "      was measured. The install logs above say which of the two it was."
         exit 1
 
     - name: Install, launch and drive the app on an emulator
