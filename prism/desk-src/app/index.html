@@ -54,7 +54,11 @@ html{background:var(--bg,#07040a)}
      the bar's own height, the same shape as the composer fix on EON. */
   #app{overflow-y:auto;height:auto;min-height:100dvh;padding-bottom:calc(62px + var(--sab))}
   #app>*{flex-shrink:0}
-  #app>#timeline{flex:0 0 auto;height:auto;min-height:0}
+  /* The timeline is the item that gives way. With a fixed-height timeline and a 30dvh sheet, a locale
+     whose longer labels add a toolbar row made the column taller than the viewport, the app scrolled,
+     and at rest the sheet's own edge sat under the mode bar (Yiddish: sheet bottom 803, bar top 788).
+     A shrinkable timeline keeps the whole column inside the space above the bar at any label length. */
+  #app>#timeline{flex:0 1 auto;height:auto;min-height:0;overflow:hidden}
   /* The track gutter: the label holds V1 plus its three toggles, which came to 115px of content in a
      54px box, so in Arabic - where the strip opens at its right end - the row read as a clipped stub.
      The gutter is wide enough for the name and its toggles stacked, and the toggles are thumb-sized. */
