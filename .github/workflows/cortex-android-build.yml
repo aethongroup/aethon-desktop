@@ -117,6 +117,27 @@ jobs:
           grep -q '<style name="AppTheme"' "$RES/values-v31/styles.xml" || { echo "FAIL: the 12+ items are not under AppTheme"; exit 1; }
           grep -q 'public SplashMarkDrawable()' "$SRC/SplashMarkDrawable.java" || { echo "FAIL: no no-argument constructor"; exit 1; }
 
+      - name: The launcher icon and the opening mark come from two files
+        run: |
+          set -euo pipefail
+          RES=cortex-android-src/app/src/main/res
+          # Two sources, not one. The home-screen icon may carry its own plate;
+          # the opening mark may not, because a plated mark is the blue square he
+          # complained about. mark.sh applies each rule to its own file and checks
+          # every output it writes: size, transparent corner, one solid tone.
+          md5sum -c <<'EOF'
+          eedbc29d34c21563e4701a48299b5b50  cortex-android-src/design/icon-512.png
+          3e40c58e2250f33556d1c38c399c3652  cortex-android-src/design/mark-512.png
+          EOF
+          # An adaptive icon would take over from ic_launcher.png and bring its own
+          # layers, so its presence is a failure here rather than something to draw.
+          if find "$RES" -maxdepth 1 -name 'mipmap-anydpi*' | grep -q .; then
+            echo "FAIL: an adaptive icon is in the tree and would replace the launcher icon"; exit 1
+          fi
+          bash cortex-android-src/gate-port/mark.sh \
+            cortex-android-src/design/mark-512.png "$RES" 83 288 \
+            cortex-android-src/design/icon-512.png
+
       - name: Stamp the version
         run: |
           set -e
