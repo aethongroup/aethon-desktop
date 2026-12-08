@@ -1,0 +1,83 @@
+name: App and site, side by side on one device
+# The parity question is answered with pictures and a text comparison taken on the same emulator at the
+# same size: one frame of the app, one frame of the same site in the device browser, the visible text of
+# each, and the payload build line the APK carries next to the build the site serves.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+      apk_glob:
+        description: Shell glob for the APK inside that artifact
+        required: true
+        type: string
+      pkg:
+        description: Package name
+        required: true
+        type: string
+      act:
+        description: Launch activity
+        required: true
+        type: string
+      site:
+        description: The site the app must match
+        required: true
+        type: string
+      api_level:
+        description: API level of the emulator
+        required: true
+        default: '34'
+        type: string
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the gate looks for it
+        run: |
+          set -e
+          found=$(find apk -name "${{ inputs.apk_glob }}" | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no APK matching ${{ inputs.apk_glob }}"; exit 1; }
+          cp "$found" ./app.apk
+          sha256sum ./app.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The app and the site, on one screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: "APK=app.apk PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' SITE='${{ inputs.site }}' bash tools/release/gate/web-parity-device.sh"
+
+      - name: The frames and the text, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-parity-${{ inputs.pkg }}-evidence
+          path: ev/
+          if-no-files-found: warn
