@@ -25,11 +25,32 @@ const EXCLUDE = new Map([
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
-const res = await fetch(BASE + '/manifest-files.json', { cache: 'no-store' });
-if (!res.ok) { console.log('FAIL the site published no file list: ' + res.status); process.exit(1); }
-const manifest = await res.json();
-const paths = Object.keys(manifest.files || {});
-if (!paths.length) { console.log('FAIL the published file list is empty'); process.exit(1); }
+// A mirror source is not stable. On 8 Dec the site published a build whose catch-all 404'd its own
+// assets, its deploy gate refused it, and the corrected build went out two minutes later - and a
+// build that mirrored in that window failed on a 404 that said nothing about the code being built.
+// So: ask, and if the answer is not usable ask once more with a cache-buster. The status, the type
+// and the start of the body go in the log either way, so the next reader can tell which side failed.
+async function readManifest(attempt) {
+  const url = BASE + '/manifest-files.json' + (attempt > 1 ? '?cb=' + Date.now() : '');
+  const res = await fetch(url, { cache: 'no-store' });
+  const body = await res.text();
+  let json = null;
+  try { json = JSON.parse(body); } catch (e) { json = null; }
+  const paths = json && json.files ? Object.keys(json.files) : [];
+  const head = body.replace(/\s+/g, ' ').slice(0, 200);
+  console.log('manifest attempt ' + attempt + ': status ' + res.status + ', ' + (res.headers.get('content-type') || 'no content-type') + ', ' + paths.length + ' files' + (res.ok && paths.length ? '' : ', body: ' + head));
+  return { ok: res.ok && paths.length > 0, status: res.status, json, paths, head };
+}
+
+let m = await readManifest(1);
+if (!m.ok) {
+  console.log('the file list was not usable; waiting 20 s and asking once more with a cache-buster');
+  await new Promise((r) => setTimeout(r, 20000));
+  m = await readManifest(2);
+}
+if (!m.ok) { console.log('FAIL the site published no usable file list: status ' + m.status + ', body ' + m.head); process.exit(1); }
+const manifest = m.json;
+const paths = m.paths;
 console.log('live build ' + manifest.build + ', ' + paths.length + ' files');
 
 const missing = [], stale = [], wrote = [], replaced = [];
