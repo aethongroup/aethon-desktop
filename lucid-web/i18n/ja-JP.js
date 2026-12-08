@@ -312,5 +312,6 @@ window.LUCIDTR["ja-JP"] = {
  "Machine translation": "機械翻訳",
  "Listen": "読み上げ",
  "Quote": "引用",
- "Shortcuts": "ショートカット"
+ "Shortcuts": "ショートカット",
+ "The preview did not open.": "プレビューが開きませんでした。"
 };

@@ -312,5 +312,6 @@ window.LUCIDTR["ko-KR"] = {
  "Machine translation": "기계 번역",
  "Listen": "듣기",
  "Quote": "인용",
- "Shortcuts": "단축키"
+ "Shortcuts": "단축키",
+ "The preview did not open.": "미리보기가 열리지 않았습니다."
 };

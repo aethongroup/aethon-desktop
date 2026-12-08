@@ -312,5 +312,6 @@ window.LUCIDTR["pl-PL"] = {
  "Machine translation": "Tłumaczenie maszynowe",
  "Listen": "Słuchaj",
  "Quote": "Cytuj",
- "Shortcuts": "Skróty"
+ "Shortcuts": "Skróty",
+ "The preview did not open.": "Podgląd się nie otworzył."
 };

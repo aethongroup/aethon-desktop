@@ -106,8 +106,11 @@
     var row = nm.closest('label') || nm.parentElement; if (!row || !row.parentElement) return;
     var d = document.createElement('div'); d.className = 'row'; d.id = 'xAccount';
     var s = document.createElement('span'); var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost-btn';
-    function paint() { var A = window.AethonAuth; s.textContent = tt('Account'); b.textContent = A && A.signedIn ? (tt('Sign out') + ' (' + (A.email || '') + ')') : tt('Sign in'); }
-    b.onclick = function () { var A = window.AethonAuth; if (!A) return; if (A.signedIn && A.signOut) { A.signOut(); paint(); } else if (A.open) A.open(); else if (A.signIn) A.signIn(); };
+    /* LucidAuth is this page's own auth module. window.AethonAuth can be the shared sign-in modal's
+       object instead (it claims the same global), and reading it there reported every signed-in user as
+       signed out. */
+    function paint() { var A = window.LucidAuth || window.AethonAuth; s.textContent = tt('Account'); b.textContent = A && A.signedIn ? (tt('Sign out') + ' (' + (A.email || '') + ')') : tt('Sign in'); }
+    b.onclick = function () { var A = window.LucidAuth || window.AethonAuth; if (!A) return; if (A.signedIn && A.signOut) { A.signOut(); paint(); } else if (A.open) A.open(); else if (A.signIn) A.signIn(); };
     d.appendChild(s); d.appendChild(b); row.parentElement.insertBefore(d, row.nextSibling); paint();
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
     window.addEventListener('aethon-auth', paint);

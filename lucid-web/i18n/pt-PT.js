@@ -314,5 +314,6 @@ window.LUCIDTR["pt-PT"] = {
  "Machine translation": "Tradução automática",
  "Listen": "Ouvir",
  "Quote": "Citar",
- "Shortcuts": "Atalhos"
+ "Shortcuts": "Atalhos",
+ "The preview did not open.": "A pré-visualização não abriu."
 };

@@ -312,5 +312,6 @@ window.LUCIDTR["fa-IR"] = {
  "Machine translation": "ترجمه ماشینی",
  "Listen": "گوش دادن",
  "Quote": "نقل قول",
- "Shortcuts": "میانبرها"
+ "Shortcuts": "میانبرها",
+ "The preview did not open.": "پیش‌نمایش باز نشد."
 };

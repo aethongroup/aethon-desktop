@@ -312,5 +312,6 @@ window.LUCIDTR["id-ID"] = {
  "Machine translation": "Terjemahan mesin",
  "Listen": "Dengarkan",
  "Quote": "Kutip",
- "Shortcuts": "Pintasan"
+ "Shortcuts": "Pintasan",
+ "The preview did not open.": "Pratinjau tidak terbuka."
 };

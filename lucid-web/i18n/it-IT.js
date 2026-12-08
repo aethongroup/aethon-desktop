@@ -309,5 +309,6 @@ window.LUCIDTR["it-IT"] = {
  "Machine translation": "Traduzione automatica",
  "Listen": "Ascolta",
  "Quote": "Cita",
- "Shortcuts": "Scorciatoie"
+ "Shortcuts": "Scorciatoie",
+ "The preview did not open.": "L’anteprima non si è aperta."
 };

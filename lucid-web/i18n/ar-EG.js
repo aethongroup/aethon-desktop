@@ -308,5 +308,6 @@ window.LUCIDTR["ar-EG"] = {
  "Machine translation": "ترجمة آلية",
  "Listen": "اسمع",
  "Quote": "اقتبس",
- "Shortcuts": "اختصارات"
+ "Shortcuts": "اختصارات",
+ "The preview did not open.": "المعاينة ما فتحتش."
 };

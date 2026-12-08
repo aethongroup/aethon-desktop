@@ -312,5 +312,6 @@ window.LUCIDTR["hi-IN"] = {
  "Machine translation": "मशीन अनुवाद",
  "Listen": "सुनें",
  "Quote": "उद्धृत करें",
- "Shortcuts": "शॉर्टकट"
+ "Shortcuts": "शॉर्टकट",
+ "The preview did not open.": "पूर्वावलोकन नहीं खुला।"
 };

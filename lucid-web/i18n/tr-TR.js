@@ -312,5 +312,6 @@ window.LUCIDTR["tr-TR"] = {
  "Machine translation": "Makine çevirisi",
  "Listen": "Dinle",
  "Quote": "Alıntıla",
- "Shortcuts": "Kısayollar"
+ "Shortcuts": "Kısayollar",
+ "The preview did not open.": "Önizleme açılmadı."
 };

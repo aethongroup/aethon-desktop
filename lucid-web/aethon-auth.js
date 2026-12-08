@@ -11,10 +11,34 @@
      the flow works end to end. Sign-in therefore opens the page on datumhq and exchanges the code
      there too; aethongroup is not used for either. */
   var BASE = 'https://datumhq.pages.dev', API = 'https://datumhq.pages.dev', SK = 'aethon_auth_v1';
+  /* The shared DATUM sign-in control (datumhq.pages.dev/datum-account.js, mounted at
+     [data-datum-account] in the header) keeps its session in localStorage["aethon_token"], and this
+     module kept LUCID's in "aethon_auth_v1". Two stores, one session: signing in here left the header
+     control reading "Sign in" because it asked its own store, and signing in there left LUCID's own
+     account row signed out. The token is the session, so it is written to both keys from this one
+     place and read from either on load - the control and this module now read the same session
+     instead of each keeping a copy. */
+  var SHARED = 'aethon_token';
   var nat = window.AethonAuthNative, desk = window.aethonDesktop, cbs = {}, seq = 0;
   var st = { token: '', email: '' };
   try { var j = JSON.parse(localStorage.getItem(SK) || 'null'); if (j && j.token) st = j; } catch (e) {}
-  function save() { try { if (st.token) localStorage.setItem(SK, JSON.stringify(st)); else localStorage.removeItem(SK); } catch (e) {} }
+  /* A session that came from the shared control is already in "aethon_token" and has no email yet;
+     check() fills the email from /api/auth/me on boot. */
+  if (!st.token) { try { var sh = localStorage.getItem(SHARED); if (sh) st = { token: sh, email: '' }; } catch (e) {} }
+  /* Mirror a session that only exists in LUCID's own key into the shared one at boot, not just when it
+     changes. Without this, anyone who signed in before the two keys were joined has a live token the
+     shared control cannot see, and its button and its dialog disagree about whether they are signed in:
+     the button reads the account from this module while the dialog's own fetchMe finds no token. */
+  if (st.token) save();
+  function save() {
+    try {
+      if (st.token) { localStorage.setItem(SK, JSON.stringify(st)); localStorage.setItem(SHARED, st.token); }
+      else { localStorage.removeItem(SK); localStorage.removeItem(SHARED); }
+    } catch (e) {}
+  }
+  /* Tell the shared header control to re-read the session, so it cannot keep showing the state it had
+     before this module changed it. */
+  function notifyShared() { try { if (window.DatumAccount && window.DatumAccount.refresh) window.DatumAccount.refresh(); } catch (e) {} }
   function call(path, method, auth, body) {
     var url = API + path, b = body ? JSON.stringify(body) : '';
     if (nat && nat.fetch) return new Promise(function (res) { var id = 'c' + (++seq); cbs[id] = res; nat.fetch(id, url, method, auth || '', b); });
@@ -73,9 +97,12 @@
     ui.pop.style.display = 'none';
     ui.mail.textContent = st.email;
   }
-  function fire() { paint(); try { window.dispatchEvent(new CustomEvent('aethon-auth', { detail: { signedIn: !!st.token, email: st.email } })); } catch (e) {} }
-  var A = window.AethonAuth = {
+  function fire() { paint(); notifyShared(); try { window.dispatchEvent(new CustomEvent('aethon-auth', { detail: { signedIn: !!st.token, email: st.email } })); } catch (e) {} }
+  var A = {
     get signedIn() { return !!st.token; }, get email() { return st.email; }, get token() { return st.token; },
+    /* The shape the shared control asks for (datum-account.js refresh() calls window.AethonAuth.user()).
+       Same state as the getters above - one source, read two ways. */
+    user: function () { return st.token ? { email: st.email } : null; },
     _cb: function (id, status, text) { var f = cbs[id]; delete cbs[id]; if (f) f({ status: status, text: text }); },
     signIn: function () {
       if (nat && nat.open) { nat.open(BASE + '/?return=' + encodeURIComponent(nat.scheme() + '://auth')); return Promise.resolve(); }
@@ -92,6 +119,15 @@
     },
     open: function () { build(); if (ui.modal) { ui.modal.classList.toggle('lt', isLight()); ui.modal.classList.add('o'); } },
     signOut: function () { st = { token: '', email: '' }; save(); fire(); },
+    /* The shared control can also sign the user out, and its own modal overwrites window.AethonAuth when
+       it loads. Both are handled here: the event keeps this module's state in step, and LucidAuth keeps
+       a stable reference for anything on the page that wants LUCID's view rather than whichever object
+       holds the global. */
+    adopt: function (u) {
+      if (!u) { if (st.token) { st = { token: '', email: '' }; save(); fire(); } return; }
+      var t = ''; try { t = localStorage.getItem(SHARED) || ''; } catch (e) {}
+      if (t && (t !== st.token || (u.email || '') !== st.email)) { st = { token: t, email: u.email || st.email || '' }; save(); fire(); }
+    },
     check: function () {
       if (!st.token) return Promise.resolve(false);
       return call('/api/auth/me', 'GET', st.token).then(function (r) {
@@ -102,6 +138,15 @@
   };
   var G = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
   var H = '<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
+  window.LucidAuth = A;
+  /* window.AethonAuth is claimed by both this module and the shared sign-in modal, and whichever loads
+     last wins: after the modal loaded, window.AethonAuth.signedIn was undefined, so LUCID's own account
+     row read "Sign in" for a signed-in user. Take the name back only when nothing else holds it. */
+  if (!window.AethonAuth) window.AethonAuth = A;
+  try {
+    window.addEventListener('datum-auth', function (e) { A.adopt(e && e.detail); });
+  } catch (e) {}
+
   function isLight() {
     try {
       var h = document.documentElement, t = h.getAttribute('data-theme') || (document.body && document.body.getAttribute('data-theme'));

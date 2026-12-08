@@ -136,7 +136,12 @@
     return true;
   }
 
-  window.AethonAuthNative = {
+  /* Only the app gets this bridge. aethon-auth.js takes its native branch whenever the object exists,
+     and that branch sends sign-in to the lucid:// scheme, which a browser cannot follow: on the live
+     site "Continue with Google" opened datumhq and asked it to return to lucid://auth, so the handoff
+     code never reached the page and the session never arrived. The listeners further down were already
+     guarded; the export was not. */
+  if (isNative) window.AethonAuthNative = {
     scheme: function () { return AUTH_SCHEME; },
     open: function (url) {
       call('Browser', 'open', { url: url, presentationStyle: 'popover', toolbarColor: '#06060d' })

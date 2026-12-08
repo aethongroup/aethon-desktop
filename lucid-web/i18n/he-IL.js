@@ -310,5 +310,6 @@ window.LUCIDTR["he-IL"] = {
  "Machine translation": "תרגום מכונה",
  "Listen": "האזן",
  "Quote": "ציטוט",
- "Shortcuts": "קיצורים"
+ "Shortcuts": "קיצורים",
+ "The preview did not open.": "התצוגה המקדימה לא נפתחה."
 };

@@ -312,5 +312,6 @@ window.LUCIDTR["ar-SA"] = {
  "Machine translation": "ترجمة آلية",
  "Listen": "استمع",
  "Quote": "اقتباس",
- "Shortcuts": "الاختصارات"
+ "Shortcuts": "الاختصارات",
+ "The preview did not open.": "لم تُفتح المعاينة."
 };

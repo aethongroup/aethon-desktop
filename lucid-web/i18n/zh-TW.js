@@ -312,5 +312,6 @@ window.LUCIDTR["zh-TW"] = {
  "Machine translation": "機器翻譯",
  "Listen": "朗讀",
  "Quote": "引用",
- "Shortcuts": "快速鍵"
+ "Shortcuts": "快速鍵",
+ "The preview did not open.": "預覽未能開啟。"
 };

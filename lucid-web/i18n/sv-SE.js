@@ -315,5 +315,6 @@ window.LUCIDTR["sv-SE"] = {
  "Machine translation": "Maskinöversättning",
  "Listen": "Lyssna",
  "Quote": "Citera",
- "Shortcuts": "Genvägar"
+ "Shortcuts": "Genvägar",
+ "The preview did not open.": "Förhandsgranskningen öppnades inte."
 };

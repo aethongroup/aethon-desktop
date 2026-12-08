@@ -309,5 +309,6 @@ window.LUCIDTR["es-ES"] = {
  "Machine translation": "Traducción automática",
  "Listen": "Escuchar",
  "Quote": "Citar",
- "Shortcuts": "Atajos"
+ "Shortcuts": "Atajos",
+ "The preview did not open.": "La vista previa no se abrió."
 };

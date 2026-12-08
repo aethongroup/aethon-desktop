@@ -310,5 +310,6 @@ window.LUCIDTR["el-GR"] = {
  "Machine translation": "Μηχανική μετάφραση",
  "Listen": "Ακρόαση",
  "Quote": "Παράθεση",
- "Shortcuts": "Συντομεύσεις"
+ "Shortcuts": "Συντομεύσεις",
+ "The preview did not open.": "Η προεπισκόπηση δεν άνοιξε."
 };

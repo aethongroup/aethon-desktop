@@ -940,3 +940,10 @@ html[dir="rtl"] .brand-txt b{letter-spacing:.14em!important}
 
 /* the last-five-messages line, above the composer */
 .daily-line{max-width:760px;margin:0 auto 6px;padding:0 16px;font-size:12px;color:var(--muted,#8b8b9a);text-align:center;line-height:1.4}
+
+/* A preview or a reply that stops short says so in words and offers the retry, instead of leaving a
+   white rectangle or an empty bubble with no way out. */
+.pv-note{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px;margin-top:8px;border:1px dashed var(--line2);border-radius:12px;font-size:13px;color:var(--txt)}
+.stall-retry{margin-top:10px;display:flex;gap:8px}
+.pv-note .retry-btn,.stall-retry .retry-btn{border:1px solid var(--line2);background:var(--bg2);color:var(--txt);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+.pv-note .retry-btn:hover,.stall-retry .retry-btn:hover{border-color:#7c5cff}

@@ -312,5 +312,6 @@ window.LUCIDTR["nl-NL"] = {
  "Machine translation": "Machinaal vertaald",
  "Listen": "Luisteren",
  "Quote": "Citeren",
- "Shortcuts": "Sneltoetsen"
+ "Shortcuts": "Sneltoetsen",
+ "The preview did not open.": "Het voorbeeld is niet geopend."
 };

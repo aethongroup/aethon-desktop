@@ -309,5 +309,6 @@ window.LUCIDTR["ru-RU"] = {
  "Machine translation": "Машинный перевод",
  "Listen": "Слушать",
  "Quote": "Цитировать",
- "Shortcuts": "Горячие клавиши"
+ "Shortcuts": "Горячие клавиши",
+ "The preview did not open.": "Предпросмотр не открылся."
 };

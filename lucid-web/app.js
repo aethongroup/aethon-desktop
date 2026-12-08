@@ -839,6 +839,52 @@ async function publishLink(html) {
   const b64 = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return location.origin + '/viewer.html#d=' + b64;
 }
+/* A preview that never opens is a white rectangle with no way out: an iframe has no error state of its
+   own, so a page that fails to render looks exactly like one still loading, and the only exit is a
+   reload that loses the conversation. Every preview gets a deadline; when it passes the pane says so in
+   words and offers the retry, and the retry re-injects the same html. */
+function previewWatch(frame, html, box) {
+  if (!frame) return;
+  const host = box || frame.parentNode;
+  let timer = 0, fired = false;
+  /* A sandboxed frame's document cannot be read from here (contentDocument is null), and an empty
+     document fires load exactly like a rendered one, so the load event is not evidence that the
+     preview appeared. The injected bootstrap posts back once it has actually run: that message is
+     the only signal used, and its absence is what the deadline reports. */
+  const tok = 'pv' + Math.random().toString(36).slice(2);
+  const note = () => host.querySelector('.pv-note');
+  const drop = () => { const n = note(); if (n) n.remove(); };
+  const onmsg = (e) => {
+    if (!e || !e.data || e.data.lucidPreview !== tok) return;
+    if (fired) return;
+    try { clearTimeout(timer); } catch (err) {}
+    drop(); done();
+  };
+  const done = () => { try { window.removeEventListener('message', onmsg); } catch (e) {} };
+  const fail = () => {
+    fired = true; done();
+    drop();
+    const n = el('div', 'pv-note');
+    const sp = el('span', '', t('The preview did not open. Try again.'));
+    const b = el('button', 'retry-btn', t('Try again'));
+    b.type = 'button';
+    b.onclick = () => { n.remove(); start(); };
+    n.appendChild(sp); n.appendChild(b);
+    host.appendChild(n);
+  };
+  const boot = (h) => '<scr' + 'ipt>try{parent.postMessage({lucidPreview:' + JSON.stringify(tok) + '},"*")}catch(e){}</scr' + 'ipt>' + h;
+  function start() {
+    fired = false;
+    drop();
+    done();
+    if (!String(html || '').replace(/<[^>]*>/g, '').trim()) { fail(); return; }
+    window.addEventListener('message', onmsg);
+    frame.srcdoc = boot(html);
+    try { clearTimeout(timer); } catch (e) {}
+    timer = setTimeout(fail, Number(window.__pvMs) || 8000);
+  }
+  start();
+}
 const ART_CACHE = {};
 function artifactNode(m) {
   const html = extractHtml(m.content); if (!html) return null;
@@ -853,7 +899,7 @@ function artifactNode(m) {
      <button data-art="zip" data-id="${m.id}">${t('Download ZIP')}</button>
      <button class="pri" data-art="link" data-id="${m.id}">${t('Get link')}</button>
    </div><div class="art-link" hidden></div>`;
-  d.querySelector('iframe').srcdoc = html;
+  previewWatch(d.querySelector('iframe'), html, d);
   return d;
 }
 async function artAction(btn) {
@@ -864,7 +910,7 @@ async function artAction(btn) {
   else if (kind === 'zip') { saveBlob(makeZip([['index.html', html], ['README.txt', 'Made with Lucid by DATUM. Open index.html in a browser.\n']]), 'lucid-site.zip'); toast(t('Downloaded')); }
   else if (kind === 'full') {
     const o = el('div', 'pv-full'); o.innerHTML = '<button class="pv-x" aria-label="Close"></button><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe>';
-    o.querySelector('iframe').srcdoc = html; o.querySelector('.pv-x').onclick = () => o.remove(); document.body.appendChild(o);
+    o.querySelector('.pv-x').onclick = () => o.remove(); document.body.appendChild(o); previewWatch(o.querySelector('iframe'), html, o);
   } else if (kind === 'link') {
     btn.disabled = true;
     try {
@@ -914,7 +960,7 @@ function msgNode(m, c) {
       <div class="reply-head"><span class="orb orb-xs" aria-hidden="true"></span><span class="reply-name">LUCID</span></div>
       ${m.image ? `<div class="gen"><img class="gen-img" src="${m.image}" alt=""><a class="dl" download="lucid-image.jpg" href="${m.image}"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9.5"/><path d="M8 10l4 4 4-4"/><path d="M5 19.5h14"/></svg> Save</a></div>` : ''}<div class="md">${isolateHtml(mdToHtml(m.content))}</div>${m.sources && m.sources.length ? `<div class="sources">${m.sources.map((s, i) => `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">[${i + 1}] ${esc(clipTitle(s.title, 52))}</a>`).join('')}</div>` : ''}
       <div class="msg-meta"><span>${m.provider && m.provider !== 'lucid' ? esc(PROVIDERS[m.provider]?.name || m.provider) + (m.model ? ' · ' + esc(m.model) : '') : 'Lucid'}</span><span>${esc(m.time || '')}</span>
-      <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>`;
+      <span class="msg-tools"><button class="tool-btn pill" data-copy-msg="${m.id}">${t('copy')}</button><button class="tool-btn pill" data-regen="${m.id}">${t('regen')}</button></span></div></div>${m.stalled ? `<div class="stall-retry"><button type="button" class="retry-btn" data-retry="${m.id}">${t('Try again')}</button></div>` : ''}`;
   }
   if (m.role !== 'user') { const an = artifactNode(m); if (an) { const bb = wrap.querySelector('.bubble'); bb.classList.add('has-art'); bb.insertBefore(an, wrap.querySelector('.msg-meta')); } }
   return wrap;
@@ -1310,12 +1356,16 @@ async function sendMessage(text, attachments) {
 
   if (stalled && acc.trim()) {
     aiMsg.error = false;
+    /* Keep the partial text AND put the retry in the reply itself: "send again" asks the user to retype
+       a question the app already has. The button re-issues the same request through the same path the
+       Regenerate pill uses. */
+    aiMsg.stalled = true;
     aiMsg.content = acc.trim() + '\n\n' + t('The answer stopped arriving. What is above is what came through - send again to continue.');
     aiMsg.provider = (used && used.provider) || 'lucid';
     aiMsg.model = (used && used.model) || 'lucid';
   } else if (!acc.trim()) {
     aiMsg.error = true;
-    if (stalled) { aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
+    if (stalled) { aiMsg.stalled = true; aiMsg.content = t('The answer stopped arriving before any text came through. Check your connection and send again.'); }
     else aiMsg.content = isAr()
       ? t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' })
       : t('Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})', { error: err || 'unknown' });
@@ -2151,6 +2201,8 @@ function wire() {
     if (cm) { const c = activeChat(); const m = c && c.messages.find(x => x.id === cm.dataset.copyMsg); if (m) navigator.clipboard.writeText(m.content).then(() => toast(t('copied'))); }
     const rg = e.target.closest('[data-regen]');
     if (rg) regenerate(rg.dataset.regen);
+    const rt = e.target.closest('[data-retry]');
+    if (rt) { rt.disabled = true; regenerate(rt.dataset.retry); }
     const ed = e.target.closest('[data-edit]');
     if (ed) {
       const c = activeChat(); const m = c && c.messages.find(x => x.id === ed.dataset.edit); if (!m) return;
@@ -2310,7 +2362,7 @@ function cvSetFile(f) { cvFile = f; cvSync(); }
 function cvSetMode(m) { cvMode = m; cvSync(); if (m !== 'code') cvRun(); }
 function cvRun() {
   const p = cvCur(); const f = $('#cvFrame'); if (!f) return;
-  f.srcdoc = cvCompose(p);
+  previewWatch(f, cvCompose(p), f.parentNode);
 }
 function openCanvas() {
   cvBuild(); cvLoad();
@@ -2670,7 +2722,7 @@ async function tmRunProject() {
   tmSetBusy(true);
   tmBadge();
   tmBlock('note', t('Running in the sandbox. Output appears below; Stop is next to the input.'));
-  f.srcdoc = html;
+  previewWatch(f, html, prev || f.parentNode);
 }
 
 function tmStop() {

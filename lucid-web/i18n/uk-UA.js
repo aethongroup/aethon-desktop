@@ -312,5 +312,6 @@ window.LUCIDTR["uk-UA"] = {
  "Machine translation": "Машинний переклад",
  "Listen": "Слухати",
  "Quote": "Цитувати",
- "Shortcuts": "Гарячі клавіші"
+ "Shortcuts": "Гарячі клавіші",
+ "The preview did not open.": "Попередній перегляд не відкрився."
 };
