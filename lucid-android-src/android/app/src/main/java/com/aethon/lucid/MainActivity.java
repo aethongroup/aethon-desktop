@@ -147,6 +147,12 @@ public class MainActivity extends BridgeActivity {
            dialog, the keyboard or a permission sheet puts them back. */
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         hideBars();
+        /* BridgeActivity's own onResume is not overridable from here, so the bars are re-hidden on a
+           short schedule after launch as well: a dialog, the keyboard or the notification sheet puts
+           them back, and focus does not always change when that happens. */
+        for (long d : new long[] {600L, 1500L, 4000L, 8000L}) {
+            getWindow().getDecorView().postDelayed(this::hideBars, d);
+        }
 
         final View decor = w.getDecorView();
         ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
@@ -210,12 +216,6 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable t) {
             Log.w(TAG, "fullscreen: could not hide the bars: " + t);
         }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        hideBars();
     }
 
     @Override
