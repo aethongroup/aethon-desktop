@@ -56,3 +56,25 @@ placeholder fits in that box in every language it ships in. Measure, do not coun
 
 A future batch from the language audit needs this pass before it ships. Counting characters in the
 source string is not enough, because the same length is wider in Greek or Vietnamese than in English.
+
+## The Android releases, and what each gate actually proved
+
+Every one of these is a published release on `aethongroup/aethon-desktop`. A release is not evidence;
+the gate run named beside it is. Two gates exist: `lucid-device-gate.yml` (the chat, and later the
+fullscreen layout) and `lucid-control-gate.yml` (phone control on an API 34 emulator).
+
+| release | what changed | what the gate proved | what it did not |
+| --- | --- | --- | --- |
+| 1.9.53 | baseline the control work started from | build and publish only | nothing about phone control |
+| 1.9.54 | first control layer: service, engine, panel | the panel opened, the service bound | the notification ask landed on top of the panel and hid Start |
+| 1.9.55 | the ask moved off the opening screen | panel reachable | a gate retry force-stopped the app and unbound the service it was waiting on |
+| 1.9.56 | the ask moved to the Start tap | ask appears at the moment of use | on a re-launch the panel never came to the front |
+| 1.9.57 | `onNewIntent` for the panel, fullscreen | the chat gate passed at 411 and 360: bars hidden, composer above the keyboard | phone control still not exercised end to end |
+| 1.9.58 | `onNewIntent` kept, `setServiceInfo` dropped | service bound, Start tapped, Settings asked for | the task never turned Wi-Fi on; the log showed connect/unbind pairs once a second |
+| 1.9.59 | `awaitService` (ten seconds, not one sample) | the same | the loop survived, so `setServiceInfo` was not the cause |
+| 1.9.60 | `flagRetrieveInteractiveWindows` dropped from the service xml | the same | the loop survived that too, so the flag was not the cause either |
+| 1.9.61 | (same service xml, diagnostics in the gate) | the task opened Settings itself and the Wi-Fi switch was on screen, off; the notification carried Stop; no crash, no ANR | the switch was never pressed, and the panel's last line had been overwritten by the service's own off state, so the failing step could not be named |
+
+The pattern worth remembering: five releases in a row failed the same gate for five different reasons,
+and each reason came out of the log, not out of the diff. A gate that reports "Wi-Fi is still off" without
+the app's own last line cannot tell a search that missed from a press that did not take.
