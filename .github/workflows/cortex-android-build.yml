@@ -148,7 +148,10 @@ jobs:
           grep -qi 'fa3ea50e' /tmp/certs.txt || { echo "FAIL: not signed with the Sentrix key"; exit 1; }
           # Every permission the old APK declares must still be here, except the
           # notification listener, which is the whole point of the plain build.
-          WANT="INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE REQUEST_DELETE_PACKAGES"
+          # CAMERA and both location permissions are requested at runtime by the shell, so they must be
+          # declared: an undeclared runtime permission is refused with no dialog at all. This is the build
+          # half of "any permission requested at runtime must be declared in the manifest".
+          WANT="INTERNET ACCESS_WIFI_STATE WRITE_SETTINGS EXPAND_STATUS_BAR FLASHLIGHT RECORD_AUDIO MANAGE_EXTERNAL_STORAGE READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE REQUEST_DELETE_PACKAGES CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION"
           if [ "$EDITION" = "full" ]; then WANT="$WANT BIND_NOTIFICATION_LISTENER_SERVICE"; fi
           for p in $WANT; do
             grep -q "android.permission.$p" /tmp/badging.txt || { echo "FAIL: $p was dropped from the manifest"; exit 1; }

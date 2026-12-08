@@ -64,9 +64,15 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final int PERM = 8;
     static final int PICK = 7;
+    /* Geolocation gets its own request code: the callback it has to answer is a
+       GeolocationPermissions.Callback, not a PermissionRequest, so sharing PERM
+       would deliver the answer to the wrong object. */
+    static final int GEO = 12;
     ValueCallback<Uri[]> chooser;
     Object nativeRef;
     PermissionRequest pendingPerm;
+    String pendingGeoOrigin;
+    android.webkit.GeolocationPermissions.Callback pendingGeoCallback;
     WebView web;
     BroadcastReceiver pkgRx = new BroadcastReceiver() { // from class: com.aethon.omniverse.MainActivity.1
         @Override // android.content.BroadcastReceiver
@@ -96,6 +102,55 @@ public class MainActivity extends Activity {
         Uri uri;
 
         Bridge() {
+        }
+
+        /* The web layer calls these three when the shell has them, and otherwise falls back to asking
+           the browser directly - which in a WebView is a refusal with no dialog. permState answers "on",
+           "off" or "denied", where "denied" means denied for good and the only cure is App info; that is
+           the only case the user should ever be sent to Settings. */
+        private static String permFor(String id) {
+            if ("camera".equals(id)) {
+                return "android.permission.CAMERA";
+            }
+            if ("microphone".equals(id)) {
+                return "android.permission.RECORD_AUDIO";
+            }
+            if ("location".equals(id)) {
+                return "android.permission.ACCESS_FINE_LOCATION";
+            }
+            return null;
+        }
+
+        @JavascriptInterface
+        public String permState(String id) {
+            String p = permFor(id);
+            if (p == null) {
+                return "na";
+            }
+            if (MainActivity.this.checkSelfPermission(p) == 0) {
+                return "on";
+            }
+            return MainActivity.this.shouldShowRequestPermissionRationale(p) ? "off" : "denied";
+        }
+
+        @JavascriptInterface
+        public void requestPerm(String id) {
+            String p = permFor(id);
+            if (p == null || MainActivity.this.checkSelfPermission(p) == 0) {
+                return;
+            }
+            MainActivity.this.requestPermissions(new String[]{p}, MainActivity.PERM);
+        }
+
+        @JavascriptInterface
+        public void openPermSettings(String id) {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + MainActivity.this.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                MainActivity.this.startActivity(i);
+            } catch (Exception ignored) {
+            }
         }
 
         private void closeQuietly() {
@@ -766,6 +821,7 @@ public class MainActivity extends Activity {
         WebSettings settings = this.web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -856,21 +912,67 @@ public class MainActivity extends Activity {
                 MainActivity.this.runOnUiThread(new Runnable() { // from class: com.aethon.omniverse.MainActivity.4.1
                     @Override // java.lang.Runnable
                     public void run() {
+                        /* The old body allowed audio only, so a camera request from the page was refused
+                           before Android was ever asked - the user saw the app's own card and no system
+                           sheet. Both captures are allowed here; anything else stays refused, and the
+                           request is held until Android answers it (pendingPerm, one at a time). */
                         String[] resources = permissionRequest.getResources();
-                        boolean audioOnly = resources.length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0]);
-                        if (!audioOnly || !MainActivity.HOST.equals(permissionRequest.getOrigin().getHost())) {
+                        if (!MainActivity.HOST.equals(permissionRequest.getOrigin().getHost())) {
                             permissionRequest.deny();
                             return;
                         }
-                        if (MainActivity.this.checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
-                            MainActivity.this.pendingPerm = permissionRequest;
-                            MainActivity.this.requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, MainActivity.PERM);
-                        } else {
-                            PermissionRequest permissionRequest2 = permissionRequest;
-                            permissionRequest2.grant(permissionRequest2.getResources());
+                        boolean audio = false;
+                        boolean video = false;
+                        for (String r : resources) {
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                                audio = true;
+                            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                                video = true;
+                            } else {
+                                permissionRequest.deny();
+                                return;
+                            }
                         }
+                        java.util.ArrayList<String> need = new java.util.ArrayList<String>();
+                        if (audio && MainActivity.this.checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
+                            need.add("android.permission.RECORD_AUDIO");
+                        }
+                        if (video && MainActivity.this.checkSelfPermission("android.permission.CAMERA") != 0) {
+                            need.add("android.permission.CAMERA");
+                        }
+                        if (need.isEmpty()) {
+                            permissionRequest.grant(permissionRequest.getResources());
+                            return;
+                        }
+                        if (MainActivity.this.pendingPerm != null) {
+                            permissionRequest.deny();
+                            return;
+                        }
+                        MainActivity.this.pendingPerm = permissionRequest;
+                        MainActivity.this.requestPermissions(need.toArray(new String[0]), MainActivity.PERM);
                     }
                 });
+            }
+
+            @Override // android.webkit.WebChromeClient
+            public void onGeolocationPermissionsShowPrompt(final String origin,
+                    final android.webkit.GeolocationPermissions.Callback callback) {
+                /* Without this override the default refuses geolocation outright: navigator.geolocation
+                   never raises a sheet, so a page that asks for location looks like a page that was
+                   refused. Only our own origin is answered, and Android is asked first. */
+                if (!MainActivity.HOST.equals(android.net.Uri.parse(origin).getHost())) {
+                    callback.invoke(origin, false, false);
+                    return;
+                }
+                final String[] perms = {"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"};
+                if (MainActivity.this.checkSelfPermission(perms[0]) == 0
+                        || MainActivity.this.checkSelfPermission(perms[1]) == 0) {
+                    callback.invoke(origin, true, false);
+                    return;
+                }
+                MainActivity.this.pendingGeoOrigin = origin;
+                MainActivity.this.pendingGeoCallback = callback;
+                MainActivity.this.requestPermissions(perms, MainActivity.GEO);
             }
         });
         if (bundle != null) {
@@ -929,6 +1031,11 @@ public class MainActivity extends Activity {
                 permissionRequest.grant(permissionRequest.getResources());
             }
             this.pendingPerm = null;
+        } else if (i == GEO && this.pendingGeoCallback != null) {
+            this.pendingGeoCallback.invoke(this.pendingGeoOrigin,
+                    iArr.length > 0 && iArr[0] == PackageManager.PERMISSION_GRANTED, false);
+            this.pendingGeoOrigin = null;
+            this.pendingGeoCallback = null;
         }
     }
 
