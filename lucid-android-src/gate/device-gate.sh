@@ -26,6 +26,9 @@
 set -u
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
+# The version comes from the tag being gated, so the gate is not tied to one release.
+EXPECT_VERSION="${EXPECT_VERSION:-lucid-android-v0}"
+EXPECT_VERSION="${EXPECT_VERSION#lucid-android-v}"
 OUT="${OUT:-/tmp/lucid-device}"
 ADB="${ADB:-adb}"
 T0=$(date +%s)
@@ -175,7 +178,7 @@ adb_t install -r "$APK" > "$OUT/install.txt" 2>&1
 cat "$OUT/install.txt"
 grep -q "Success" "$OUT/install.txt" || fail "adb install did not report Success"
 adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode|lastUpdateTime" | head -4 | tee "$OUT/package.txt" | sed 's/^/  /'
-grep -q "versionName=1.9.49" "$OUT/package.txt" || fail "the installed package does not report versionName 1.9.49"
+grep -q "versionName=${EXPECT_VERSION}" "$OUT/package.txt" || fail "the installed package does not report versionName ${EXPECT_VERSION}, so this is not the build that was asked for"
 
 echo "=== 3. geometry"; elapsed
 read_geom

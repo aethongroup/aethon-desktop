@@ -55,14 +55,17 @@ jobs:
           test "$GOT" = "${{ inputs.sha256 }}" || {
             echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test, so it would be testing a different file"; exit 1; }
           # adb needs the .apk extension; the bytes are not touched, and the sha above is the proof.
-          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/LUCID-1.9.49-release.apk"
-          sha256sum "$GITHUB_WORKSPACE/LUCID-1.9.49-release.apk"
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+          sha256sum "$GITHUB_WORKSPACE/release.apk"
 
       - name: Install it and drive it
         uses: ./.github/actions/android-emu
         env:
-          APK: ${{ github.workspace }}/LUCID-1.9.49-release.apk
+          APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/device-evidence
+          # The version the installed package must report, taken from the tag being gated rather than
+          # written into the gate: a gate that only knows 1.9.49 cannot gate 1.9.52.
+          EXPECT_VERSION: ${{ inputs.tag }}
         with:
           script: timeout 720 bash lucid-android-src/gate/device-gate.sh
 
