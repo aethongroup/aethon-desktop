@@ -19,6 +19,7 @@ import android.util.Base64;
 import android.webkit.DownloadListener;
 import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -40,6 +41,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -66,6 +68,18 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
     private WebView web;
+
+    /* The page is served from this https origin instead of file:///android_asset. A WebView refuses
+       getUserMedia on a file:// page before Android is ever asked, so no manifest entry and no
+       onPermissionRequest override can produce a permission sheet there. The host is the one
+       androidx.webkit reserves for exactly this. */
+    static final String ASSET_ORIGIN = "https://appassets.androidplatform.net/assets/www/index.html";
+    WebViewAssetLoader assetLoader;
+    /* The page's localStorage lives per origin, so moving the page to https leaves everything saved
+       under file:// behind. On the first launch after this change the old origin is read once and
+       copied into the new one before the shell is shown there. */
+    boolean migrating;
+    String pendingStorage;
 
     /* True once the page has painted its first frame: the splash may go. */
     boolean pageShown;
@@ -99,6 +113,51 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);
         }
+    }
+
+    /**
+     * Carry the page's storage from the old file:// origin to the https one, once, on the first launch
+     * after the move. Returns true when this page finish was a migration step, so the shell is not
+     * revealed yet: the old page is read, the new one is loaded, the keys are written, and only then
+     * does the splash let go. The count is logged as "storage migrated keys=N", which is what the
+     * build gate reads; a zero or a missing line is a failed migration, not a note.
+     */
+    private boolean migrateOnPageFinished(WebView view, String url) {
+        if (!this.migrating) {
+            return false;
+        }
+        if (url != null && url.startsWith("file:")) {
+            view.evaluateJavascript(
+                    "(function(){try{return JSON.stringify(Object.assign({},localStorage));}catch(e){return '{}';}})()",
+                    new ValueCallback<String>() {
+                        @Override
+                        public void onReceiveValue(String v) {
+                            pendingStorage = v;
+                            Log.i(TAG, "old origin read, moving the shell to " + ASSET_ORIGIN);
+                            web.loadUrl(ASSET_ORIGIN);
+                        }
+                    });
+            return true;
+        }
+        if (url != null && url.startsWith("https://appassets.androidplatform.net")) {
+            String dump = (pendingStorage == null || "null".equals(pendingStorage)) ? "{}" : pendingStorage;
+            view.evaluateJavascript(
+                    "(function(){try{var o=" + dump + ";var n=0;for(var k in o){try{localStorage.setItem(k,o[k]);n++;}catch(e){}}return n;}catch(e){return -1;}})()",
+                    new ValueCallback<String>() {
+                        @Override
+                        public void onReceiveValue(String n) {
+                            Log.i(TAG, "storage migrated keys=" + n);
+                            getSharedPreferences("orion", MODE_PRIVATE).edit()
+                                    .putBoolean("httpsMigrated", true).apply();
+                            migrating = false;
+                            pendingStorage = null;
+                            revealPage();
+                        }
+                    });
+            return true;
+        }
+        /* Any other url while migrating: hold the shell back rather than show the old origin. */
+        return true;
     }
 
     /** The page has painted: let the splash go, once. The wrapper draws nothing here. */
@@ -147,16 +206,28 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07090f"));
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
 
         // If the page never reports a first paint, let the splash go after 2.5 s:
-        // a held splash must not become a stuck one.
+        // a held splash must not become a stuck one. A migration that has not
+        // finished by then is abandoned rather than left holding the screen.
         web.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (!MainActivity.this.pageShown) {
-                    Log.i(TAG, "no page paint in 2.5 s, releasing the splash");
-                    MainActivity.this.revealPage();
+                if (MainActivity.this.pageShown) {
+                    return;
                 }
+                if (MainActivity.this.migrating) {
+                    Log.i(TAG, "migration did not finish in 2.5 s, going straight to the new origin");
+                    MainActivity.this.migrating = false;
+                    MainActivity.this.pendingStorage = null;
+                    web.loadUrl(ASSET_ORIGIN);
+                    return;
+                }
+                Log.i(TAG, "no page paint in 2.5 s, releasing the splash");
+                MainActivity.this.revealPage();
             }
         }, 2500);
 
@@ -365,12 +436,23 @@ public class MainActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return MainActivity.this.assetLoader == null
+                        ? null : MainActivity.this.assetLoader.shouldInterceptRequest(req.getUrl());
+            }
+
+            @Override
             public void onPageCommitVisible(WebView view, String url) {
-                MainActivity.this.revealPage();
+                if (!MainActivity.this.migrating) {
+                    MainActivity.this.revealPage();
+                }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (MainActivity.this.migrateOnPageFinished(view, url)) {
+                    return;
+                }
                 MainActivity.this.revealPage();
                 logLayout("page finished");
             }
@@ -449,7 +531,13 @@ public class MainActivity extends Activity {
 
         setContentView(rootView);
         rootView.requestApplyInsets();
-        web.loadUrl("file:///android_asset/www/index.html");
+        if (getSharedPreferences("orion", MODE_PRIVATE).getBoolean("httpsMigrated", false)) {
+            web.loadUrl(ASSET_ORIGIN);
+        } else {
+            /* One launch on the old origin to carry its storage across, then the shell lives on https. */
+            migrating = true;
+            web.loadUrl("file:///android_asset/www/index.html");
+        }
         /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
            call console.log inside the page's own JS context. A page that prints nothing on its own
            cannot tell a wrapper that forwards console from one that swallows it - both leave an

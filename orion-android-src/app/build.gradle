@@ -35,4 +35,7 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.12.0'
+    // WebViewAssetLoader: the shell is served from an https origin instead of file://, because a WebView
+    // refuses getUserMedia on a file:// page before Android is ever asked for the permission.
+    implementation 'androidx.webkit:webkit:1.10.0'
 }
