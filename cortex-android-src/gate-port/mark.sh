@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the launcher icon and the opening-screen mark from the store's own mark.
 #
-#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp]
+#   mark.sh <mark.png> <res-dir> [dp] [canvas-dp] [launcher-source] [max-tones]
 #
 # The store serves one mark file. Everything in the APK that shows that mark is
 # made from it here, so the app cannot open on, or sit on his home screen with,
@@ -21,15 +21,25 @@ set -euo pipefail
 
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
 src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; icon=${5:-$src}
+# How many flat tones the mark is allowed to have. One, everywhere, unless a product says otherwise
+# in the call that builds it - and the exception is named in that call with its reason, not turned
+# into a default. The one-tone rule came from a two-tone mark whose recoloured outline read as a
+# wireframe; that was a problem with that drawing, not a law about all marks.
+#
+# CORTEX is the exception: its mark is the three-leaf symbol the site and the PWA icon draw, in
+# #10B981, #0F8F65 and #FFD86B, and it is meant to be three flat tones. The build passes 3 for it
+# (see .github/workflows/cortex-android-build.yml). Every other product stays at 1.
+max_tones=${6:-1}
+case "$max_tones" in
+  ''|*[!0-9]*) echo "FAIL: max-tones must be a number, got '$max_tones'"; exit 1 ;;
+esac
 tmp=$(mktemp -d)
 
-one_colour() { # <file> <label>
-  # One solid tone: a dominant opaque colour, nothing far from it, and only
-  # renderer noise beside it. The mark this replaces was two tones (light
-  # bricks inside dark outlines), which is what read as a wireframe once the
-  # outline was recoloured - so a second tone has to fail here, and two stray
-  # pixels one unit off the fill must not.
-  "$MAGICK" "$1" txt:- | awk -F'[(,)]' -v label="$2" '
+one_colour() { # <file> <label> [max-tones]
+  # A flat tone is a colour that covers at least 2% of the opaque pixels. Every other opaque pixel
+  # has to sit within 8 of one of those tones, which is renderer noise rather than a drawing. With
+  # max-tones at 1 this is the old single-tone rule: a second colour of any size fails.
+  "$MAGICK" "$1" txt:- | awk -F'[(,)]' -v label="$2" -v max="${3:-1}" '
     /^[0-9]+,[0-9]+:/ {
       split($0, a, ": "); split(a[2], c, ",");
       if (c[4] + 0 != 255) next;
@@ -38,19 +48,41 @@ one_colour() { # <file> <label>
     }
     END {
       if (tot == 0) { printf "FAIL: %s has no opaque pixel at all\n", label; exit 1 }
-      dom = ""; best = -1;
-      for (k in cnt) if (cnt[k] > best) { best = cnt[k]; dom = k }
-      off = 0; far = 0;
-      for (k in cnt) if (k != dom) {
-        off += cnt[k];
-        d1 = R[k] - R[dom]; if (d1 < 0) d1 = -d1;
-        d2 = G[k] - G[dom]; if (d2 < 0) d2 = -d2;
-        d3 = B[k] - B[dom]; if (d3 < 0) d3 = -d3;
-        if (d1 > 8 || d2 > 8 || d3 > 8) far += cnt[k];
+      n = 0;
+      for (k in cnt) if (cnt[k] * 1000 >= tot * 20) { tone[++n] = k }
+      if (n == 0) { printf "FAIL: %s has no flat tone at all\n", label; exit 1 }
+      if (n > max) {
+        printf "FAIL: %s carries %d flat tones, %d allowed:", label, n, max;
+        for (i = 1; i <= n; i++) printf " #%s", tone[i];
+        printf "\n"; exit 1
       }
-      if (far > 0) { printf "FAIL: %s carries a second tone - %d of %d opaque pixels are a different colour\n", label, far, tot; exit 1 }
-      if (off * 1000 > tot * 5) { printf "FAIL: %s is not one solid colour - %d of %d opaque pixels are off #%s\n", label, off, tot, dom; exit 1 }
-      printf "  %-18s one solid colour #%s, %d of %d opaque pixels%s\n", label, dom, best, tot, (off ? " (" off " within renderer noise)" : "");
+      far = 0;
+      for (k in cnt) {
+        ok = 0;
+        for (i = 1; i <= n; i++) {
+          t = tone[i];
+          d1 = R[k] - R[t]; if (d1 < 0) d1 = -d1;
+          d2 = G[k] - G[t]; if (d2 < 0) d2 = -d2;
+          d3 = B[k] - B[t]; if (d3 < 0) d3 = -d3;
+          if (d1 <= 8 && d2 <= 8 && d3 <= 8) { ok = 1; break }
+        }
+        if (!ok && max > 1) {
+          for (i = 1; i <= n && !ok; i++) for (j = i; j <= n && !ok; j++) {
+            for (step = 0; step <= 16; step++) {
+              f = step / 16;
+              e1 = R[tone[i]] * f + R[tone[j]] * (1 - f) - R[k]; if (e1 < 0) e1 = -e1;
+              e2 = G[tone[i]] * f + G[tone[j]] * (1 - f) - G[k]; if (e2 < 0) e2 = -e2;
+              e3 = B[tone[i]] * f + B[tone[j]] * (1 - f) - B[k]; if (e3 < 0) e3 = -e3;
+              if (e1 <= 12 && e2 <= 12 && e3 <= 12) { ok = 1; break }
+            }
+          }
+        }
+        if (!ok) far += cnt[k];
+      }
+      if (far > 0) { printf "FAIL: %s carries a colour that is not one of its tones - %d of %d opaque pixels\n", label, far, tot; exit 1 }
+      printf "  %-18s %d flat tone(s):", label, n;
+      for (i = 1; i <= n; i++) printf " #%s (%d px)", tone[i], cnt[tone[i]];
+      printf ", %d opaque pixels\n", tot;
     }'
 }
 
@@ -88,7 +120,7 @@ else
 echo "launcher source: $icon $("$MAGICK" identify -format '%wx%h' "$icon") md5 $(md5sum "$icon" | cut -d' ' -f1)"
 [ "$("$MAGICK" "$icon" -format '%[fx:mean]' info:)" != "0" ] || { echo "FAIL: the launcher source is blank"; exit 1; }
 fi
-one_colour "$src" "the source mark"
+one_colour "$src" "the source mark" "$max_tones"
 corner "$src" "the source mark"
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png")"
@@ -109,16 +141,16 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
 
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
-  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"
+  dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d" "$max_tones"
 
   p="$res/drawable-$d/splash_icon.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
-  dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d"
+  dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d" "$max_tones"
   echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
 
 if [ "$icon" = "none" ]; then
-  echo "PASS: launcher icon left exactly as committed (launcher source: none), opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
+  echo "PASS: launcher icon left exactly as committed (launcher source: none), opening mark from the store's mark at ${dp} dp of ink, ${max_tones} tone(s) allowed and no others, transparent at the corner, every density"
 else
   echo "PASS: launcher icon from the launcher source and the opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
 fi

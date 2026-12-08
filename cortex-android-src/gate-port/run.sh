@@ -1094,7 +1094,126 @@ grep -E "^application-icon-" /tmp/icon-badging.txt | sed 's/^/  /' || true
 IMG=$(command -v magick || command -v convert || true)
 [ -n "$IMG" ] || { echo "FAIL: no ImageMagick to compare the icon pixels"; return 1; }
 RESDIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/res"
-python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt "$(cd "$(dirname "$0")/.." && pwd)/tools/make-launcher-icons.py" <<'PYICON'
+# The mark is compared to the SITE, not to the repository. The repository can hold a file the build
+# overwrites, and that is exactly how the app came to open on a brown stack of bars that appears
+# nowhere else in the product while the site and the PWA icon drew three leaves: the build regenerated
+# splash_mark.png from design/mark-512.png at build time, and every check compared the APK to the
+# repository's copy of it. So this phase reads the mark the site serves and holds the APK to that.
+SITE_MARK_URL="${CORTEX_SITE:-https://cortex-datum.pages.dev}/icon.svg"
+if curl -fsS --max-time 30 "$SITE_MARK_URL" -o /tmp/site-icon.svg && [ -s /tmp/site-icon.svg ]; then
+  echo "the site's mark: $SITE_MARK_URL, $(wc -c < /tmp/site-icon.svg) bytes"
+  if "$IMG" -background none -density 384 /tmp/site-icon.svg -depth 8 -resize 512x512 "PNG32:/tmp/site-mark.png" 2>/tmp/site-render.log; then
+    echo "  rendered to /tmp/site-mark.png $("$IMG" identify -format '%wx%h' /tmp/site-mark.png)"
+  else
+    echo "NOT MEASURED: the site's mark could not be rendered"
+    head -3 /tmp/site-render.log || true
+    not_measured "the site mark could not be rendered, so the APK was not compared to the site"
+    return 0
+  fi
+else
+  echo "NOT MEASURED: the site's mark could not be fetched from $SITE_MARK_URL"
+  not_measured "the site mark could not be fetched, so the APK was not compared to the site"
+  return 0
+fi
+python3 - "$APK" "$IMG" /tmp/site-mark.png <<'PYICON'
+import struct, sys, zipfile
+from collections import Counter
+from PIL import Image
+
+apk, img, site = sys.argv[1:4]
+FILL = (4, 16, 11)                       # res/values/colors.xml splash_bg, the opening screen's fill
+
+def flat_tones(path, share=0.02):
+    im = Image.open(path).convert('RGBA')
+    px = [p[:3] for p in im.getdata() if p[3] > 250]
+    if not px:
+        return [], im
+    c = Counter(px)
+    tot = len(px)
+    return [t for t, n in c.most_common() if n >= tot * share], im
+
+def near(a, b):
+    return max(abs(a[i] - b[i]) for i in range(3)) <= 8
+
+def blend(p, tones, tol=12):
+    # An edge between two tones is a blend of them, so a pixel that sits on the line between any two
+    # of the allowed colours is a drawn edge, not a second drawing.
+    for i, a in enumerate(tones):
+        for b in tones[i:]:
+            for step in range(17):
+                f = step / 16.0
+                if all(abs(p[c] - (a[c] * f + b[c] * (1 - f))) <= tol for c in range(3)):
+                    return True
+    return False
+
+def hexs(tones):
+    return ", ".join("#%02X%02X%02X" % t for t in tones)
+
+site_tones, site_im = flat_tones(site)
+print("  the site mark carries %d flat tone(s): %s" % (len(site_tones), hexs(site_tones)))
+if not site_tones:
+    raise SystemExit("FAIL: the site mark has no flat tone at all")
+allowed = list(site_tones) + [FILL]
+
+z = zipfile.ZipFile(apk)
+by_size = {}
+for n in z.namelist():
+    if n.startswith("res/") and n.endswith(".png"):
+        data = z.read(n)
+        if len(data) >= 24:
+            w, h = struct.unpack(">II", data[16:24])
+            by_size.setdefault((w, h), []).append((n, data))
+
+bad = 0
+ink = {83: "mdpi", 125: "hdpi", 166: "xhdpi", 249: "xxhdpi", 332: "xxxhdpi"}
+for size, dens in ink.items():
+    found = None
+    for n, data in by_size.get((size, size), []):
+        path = "/tmp/splash-%s.png" % dens
+        open(path, "wb").write(data)
+        tones, im = flat_tones(path)
+        off = [p[:3] for p in im.getdata() if p[3] > 250
+               and not any(near(p[:3], t) for t in site_tones) and not blend(p[:3], site_tones)]
+        if off:
+            continue
+        found = (n, tones)
+        break
+    if found is None:
+        print("  %-7s opening mark %dpx: NOT FOUND with the site tones" % (dens, size))
+        bad += 1
+    else:
+        print("  %-7s opening mark %dpx: %s, tones %s" % (dens, size, found[0], hexs(found[1])))
+if bad:
+    raise SystemExit("FAIL: %d of 5 opening marks are not the mark the site draws" % bad)
+
+bad = 0
+legacy = {48: "mdpi", 72: "hdpi", 96: "xhdpi", 144: "xxhdpi", 192: "xxxhdpi"}
+for size, dens in legacy.items():
+    found = None
+    for n, data in by_size.get((size, size), []):
+        path = "/tmp/icon-%s.png" % dens
+        open(path, "wb").write(data)
+        im = Image.open(path).convert("RGBA")
+        px = [p[:3] for p in im.getdata() if p[3] > 250]
+        if not px:
+            continue
+        off = [p for p in px if not any(near(p, a) for a in allowed) and not blend(p, allowed)]
+        shares = [sum(1 for p in px if near(p, t)) / float(len(px)) for t in site_tones]
+        # A 48px icon is resampled from a vector, and the resampler rings a little past the tones it
+        # interpolates. A small unexplained share is that ringing; anything more is another colour.
+        if len(off) > len(px) * 0.015 or min(shares) < 0.02:
+            continue
+        found = n
+        break
+    if found is None:
+        print("  %-7s launcher %dpx: NOT FOUND with the site tones on the opening fill" % (dens, size))
+        bad += 1
+    else:
+        print("  %-7s launcher %dpx: %s, every site tone present" % (dens, size, found))
+if bad:
+    raise SystemExit("FAIL: %d of 5 launcher icons are not the site mark on the opening fill" % bad)
+print("PASS: the opening mark and the launcher icon are the mark the site serves, at every density")
+PYICON'
 import os, re, struct, subprocess, sys, zipfile
 apk, resdir, img, badging, script = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 z = zipfile.ZipFile(apk)

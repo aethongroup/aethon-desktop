@@ -130,7 +130,7 @@ jobs:
           # every output it writes: size, transparent corner, one solid tone.
           md5sum -c <<'EOF'
           eedbc29d34c21563e4701a48299b5b50  cortex-android-src/design/icon-512.png
-          3e40c58e2250f33556d1c38c399c3652  cortex-android-src/design/mark-512.png
+          b268c4a51f3a68bf769bf63366753631  cortex-android-src/design/mark-512.png
           EOF
           # An adaptive icon used to be refused here, because an earlier false FAIL came from
           # comparing a re-encoded PNG. That was wrong on Android 8 and later, which is every phone
@@ -154,8 +154,12 @@ jobs:
           # committed mipmap ic_launcher.png files are the launcher; the opening mark is still
           # generated from mark-512.png with its one-tone and transparent-corner rules.
           echo "launcher icon: NOT generated (launcher source: none) - the committed mipmap ic_launcher.png files are the launcher"
+          # The 3 is CORTEX's named exception to mark.sh's single-tone rule. design/mark-512.png is
+          # rendered from the site's own icon.svg, so the opening screen draws the same three-leaf
+          # mark the site and the PWA icon draw: #10B981, #0F8F65 and #FFD86B. Before this the app
+          # opened on a brown stack of bars that appears nowhere else in the product.
           bash cortex-android-src/gate-port/mark.sh \
-            cortex-android-src/design/mark-512.png "$RES" 83 288 none
+            cortex-android-src/design/mark-512.png "$RES" 83 288 none 3
 
       - name: Stamp the version
         run: |
