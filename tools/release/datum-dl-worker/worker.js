@@ -19,7 +19,7 @@ var PRODUCTS = {
   // The store build lives under ident-android-store-v* and is deliberately NOT listed: its in-app
   // updater is compiled off (AppGallery review guidelines 3.9), so offering it to an install as an
   // update would hand out a download that can never install.
-  sentrix: { desk: ["sentrix-v"], mac: ["sentrix-mac-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["sentrix-web-v"] },
+  sentrix: { desk: ["ident-v", "sentrix-v"], mac: ["ident-mac-v", "sentrix-mac-v", "ident-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["ident-web-v", "sentrix-web-v"] },
   prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
@@ -37,6 +37,24 @@ var PRODUCTS = {
   // button on the download page: reachable and unadvertised.
   "cortex-full": { desk: null, mac: null, android: ["cortex-full-android-v"], web: null, hidden: true }
 };
+
+// IDENT is the product's name now, and its releases say so: sentrix-v2.2.13 carries
+// IDENT-Setup-2.2.13.exe and the mac release carries IDENT-macOS-arm64.dmg. The tags still say
+// sentrix, and every install shipped before the rename asks with that name, so both names are the
+// same family here: ident-v* and sentrix-v* both resolve, and neither name is dropped while an
+// installed copy might still be calling it. An update check that breaks on the day we tidy a name
+// is a worse trade than a tag that reads oddly.
+var ALIASES = { ident: "sentrix" };
+
+function canonical(product) {
+  var k = String(product || "").toLowerCase();
+  return ALIASES[k] || k;
+}
+
+// Every name a caller may use, so an unknown_product answer lists the aliases too.
+function productNames() {
+  return Object.keys(PRODUCTS).concat(Object.keys(ALIASES));
+}
 
 var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
 
@@ -130,7 +148,7 @@ function bestAsset(assets, os) {
 }
 
 function repoFor(product) {
-  var p = PRODUCTS[product];
+  var p = PRODUCTS[canonical(product)];
   return (p && p.repo) || REPO_DEFAULT;
 }
 
@@ -446,9 +464,10 @@ function textOut(body, status) {
 
 // One line that is true for the exact file being downloaded, or a loud JSON 404.
 async function hashLine(env, product, os, refresh) {
-  var p = PRODUCTS[product];
-  if (!p) return jsonOut({ error: "unknown_product", product: product, products: Object.keys(PRODUCTS) }, 404);
-  var retired = retiredFor(product, os);
+  var key = canonical(product);
+  var p = PRODUCTS[key];
+  if (!p) return jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404);
+  var retired = retiredFor(key, os);
   if (retired) return jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404);
   var prefixes = prefixesFor(p, os);
   if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404);
@@ -532,9 +551,10 @@ function rowFor(origin, repo, prod, pl, c) {
 }
 
 function describe(product, os, env, origin, refresh) {
-  var p = PRODUCTS[product];
-  if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: Object.keys(PRODUCTS) }, 404));
-  var retired = retiredFor(product, os);
+  var key = canonical(product);
+  var p = PRODUCTS[key];
+  if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
+  var retired = retiredFor(key, os);
   if (retired) {
     return Promise.resolve(jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404));
   }
@@ -542,7 +562,7 @@ function describe(product, os, env, origin, refresh) {
   if (!prefixes) {
     return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404));
   }
-  var repo = repoFor(product);
+  var repo = repoFor(key);
   return candidateList(env, repo, prefixes, refresh, null, [os]).then(function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
@@ -593,7 +613,7 @@ export default {
       var os = normOs(vm[2]);
       if (!os) {
         var p = PRODUCTS[product];
-        if (!p) return jsonOut({ error: "unknown_product", product, products: Object.keys(PRODUCTS) }, 404);
+        if (!p) return jsonOut({ error: "unknown_product", product, products: productNames() }, 404);
         var out = {};
         var jobs = PLATFORMS.map(function (pl) {
           return describe(product, pl, env, origin, refresh).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
@@ -751,10 +771,10 @@ export default {
       var product2 = lm[1].toLowerCase();
       var os2 = normOs(lm[2]) || sniffOs(request);
       if (os2 === "ios") {
-        return jsonOut({ error: "not_available", product: product2, os: "ios", message: "No iOS build. Products: " + Object.keys(PRODUCTS).join(", ") }, 404);
+        return jsonOut({ error: "not_available", product: product2, os: "ios", message: "No iOS build. Products: " + productNames().join(", ") }, 404);
       }
       if (!os2) {
-        return jsonOut({ error: "os_required", product: product2, products: Object.keys(PRODUCTS), os: PLATFORMS }, 400);
+        return jsonOut({ error: "os_required", product: product2, products: productNames(), os: PLATFORMS }, 400);
       }
       if (PLATFORMS.indexOf(os2) === -1) {
         return jsonOut({ error: "unknown_os", product: product2, os: os2, platforms: PLATFORMS }, 404);
@@ -771,7 +791,7 @@ export default {
       return jsonOut({
         error: "bad_path",
         message: "Use /gh/<owner>/<repo>/<tag>/<file>, /latest/<product>/<os>, /version/<product>/<os> or /sha256/<product>/<os>.",
-        products: Object.keys(PRODUCTS),
+        products: productNames(),
         os: PLATFORMS
       }, 404);
     }

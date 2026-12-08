@@ -13,6 +13,12 @@ const SRC = 'tools/release/datum-dl-worker/worker.js';
 const rel = (tag, assets, at) => ({ tag_name: tag, html_url: 'https://example.invalid/' + tag, draft: false, prerelease: false, published_at: at, assets: assets.map((name) => ({ name, size: 1 })) });
 
 const RELEASES = [
+  // IDENT and sentrix are one family: the tags still say sentrix, the assets already say IDENT, and
+  // the post-rename family ident-v* has to resolve as soon as a tag is cut in it.
+  rel('sentrix-v2.2.13', ['IDENT-Setup-2.2.13.exe', 'IDENT-Linux-x64-2.2.13.AppImage', 'IDENT-Linux-x64-2.2.13.deb', 'SHA256SUMS.txt'], '2026-12-07T15:14:00Z'),
+  rel('ident-v2.2.14', ['IDENT-Setup-2.2.14.exe'], '2026-12-08T09:00:00Z'),
+  rel('sentrix-mac-v2.2.16', ['IDENT-macOS-arm64.dmg'], '2026-12-08T08:00:00Z'),
+  rel('ident-android-v2.2.23', ['IDENT-Android-2.2.23.apk'], '2026-12-08T08:30:00Z'),
   // The Simulator is its own product and its tags must never satisfy an ORION route.
   rel('orion-sim-v0.3.4', ['ORION-Simulator-0.3.4-x64.exe'], '2026-12-05T00:00:00Z'),
   rel('orion-android-v0.5.1', ['ORION-Android-0.5.1-release.apk'], '2026-12-08T00:00:00Z'),
@@ -82,6 +88,25 @@ ok(!/orion-sim/i.test(orionLatest.location), '/latest/orion/windows never redire
 // The Simulator keeps a route under its own name.
 const simWin = await ask('/latest/orion-sim/windows');
 ok(simWin.status === 302 && /orion-sim-v0\.3\.4/.test(simWin.location), '/latest/orion-sim/windows still reaches the Simulator', simWin.status + ' ' + simWin.location);
+
+// IDENT and sentrix are the same desktop family, and both names have to work: the tags still say
+// sentrix, the installed base asks with sentrix, and the product's name is IDENT.
+const identWin = await ask('/version/ident/windows');
+ok(identWin.status === 200 && identWin.json && identWin.json.version === '2.2.14', '/version/ident/windows answers the newest build of the family', identWin.status + ' ' + JSON.stringify(identWin.json && identWin.json.version));
+ok(/^IDENT-/.test((identWin.json && identWin.json.file) || ''), '/version/ident/windows names an IDENT file, not a Sentrix one', identWin.json && identWin.json.file);
+const sentrixWin = await ask('/version/sentrix/windows');
+ok(sentrixWin.status === 200 && sentrixWin.json && sentrixWin.json.tag === identWin.json.tag, '/version/sentrix/windows still answers, from the same family', sentrixWin.status + ' ' + JSON.stringify(sentrixWin.json && sentrixWin.json.tag));
+const identLatest = await ask('/latest/ident/windows');
+ok(identLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(identLatest.location), '/latest/ident/windows ends in a real IDENT-named file', identLatest.status + ' ' + identLatest.location);
+const sentrixLatest = await ask('/latest/sentrix/windows');
+ok(sentrixLatest.status === 302 && /IDENT-Setup-2\.2\.14\.exe$/.test(sentrixLatest.location), '/latest/sentrix/windows ends in the same IDENT-named file', sentrixLatest.status + ' ' + sentrixLatest.location);
+ok(sentrixLatest.location === identLatest.location, 'the old name and the new name resolve to the same bytes', sentrixLatest.location + ' vs ' + identLatest.location);
+const identLinux = await ask('/version/ident/linux');
+ok(identLinux.status === 200 && /^IDENT-Linux/.test((identLinux.json && identLinux.json.file) || ''), '/version/ident/linux walks back to the release that has a Linux asset', identLinux.status + ' ' + JSON.stringify(identLinux.json && identLinux.json.file));
+const identMac = await ask('/version/ident/mac');
+ok(identMac.status === 200 && /^IDENT-macOS/.test((identMac.json && identMac.json.file) || ''), '/version/ident/mac answers the IDENT dmg', identMac.status + ' ' + JSON.stringify(identMac.json && identMac.json.file));
+const identAndroid = await ask('/version/ident/android');
+ok(identAndroid.status === 200 && identAndroid.json && identAndroid.json.version === '2.2.23', '/version/ident/android answers 2.2.23', identAndroid.status + ' ' + JSON.stringify(identAndroid.json && identAndroid.json.version));
 
 // Everything that worked before still works, and drafts and prereleases stay invisible.
 const lucid = await ask('/version/lucid/android');
