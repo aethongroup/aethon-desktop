@@ -5193,14 +5193,16 @@ addEventListener("keydown",e=>{if(e.key==="Escape")set(false);});
 (function(){
 const $=i=>document.getElementById(i);
 const bar=$("tlHeadBtns");if(!bar)return;
-const SECONDARY=["btnWave","btnFit","btnMSel","addShape","addDesign","addCaptions","btnVO","btnMusic","btnSfx"];
+/* Every one of these already has a dictionary id, so the menu speaks all 96 languages with no new keys:
+   waveBoost, fit, msel, sticker, designBtn, captionTab, vo, music, sfx. */
+const SECONDARY=[["btnWave","waveBoost"],["btnFit","fit"],["btnMSel","msel"],["addShape","sticker"],["addDesign","designBtn"],["addCaptions","captionTab"],["btnVO","vo"],["btnMusic","music"],["btnSfx","sfx"]];
 const pop=document.createElement("div");pop.id="tlOverPop";document.body.appendChild(pop);
 const mb=document.createElement("button");mb.id="btnTlMore";mb.textContent="\u22ef";mb.title="More";mb.setAttribute("aria-label","More");mb.setAttribute("aria-haspopup","true");mb.setAttribute("aria-expanded","false");
 bar.appendChild(mb);
 /* Copies forward their click to the real control, so there is still one implementation of each tool. */
-SECONDARY.forEach(id=>{const src=$(id);if(!src)return;const b=document.createElement("button");b.dataset.fwd=id;
-  const paint=()=>{b.textContent=(src.title||src.textContent.trim()||src.getAttribute("aria-label")||"");b.title=src.title||"";};paint();
-  new MutationObserver(paint).observe(src,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["title"]});
+SECONDARY.forEach(([id,key])=>{const src=$(id);if(!src)return;const b=document.createElement("button");b.dataset.fwd=id;b.dataset.i=key;
+  const paint=()=>{b.textContent=T(key);b.title=T(key);};paint();
+  new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["lang","dir"]});
   b.addEventListener("click",()=>{set(false);src.click();});
   pop.appendChild(b);});
 const place=()=>{const r=mb.getBoundingClientRect();pop.style.top=Math.max(8,r.top-pop.offsetHeight-6)+"px";pop.style.left=Math.min(r.left,innerWidth-pop.offsetWidth-8)+"px";};
