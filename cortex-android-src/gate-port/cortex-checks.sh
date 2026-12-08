@@ -53,6 +53,37 @@ sys.exit(1)
 PYTAP
 }
 
+
+# Every node matching the needles, in document order: one "x y label" per line. tap_any stops at the first,
+# and on a CORTEX home that lists the phone's own apps the first "Settings" is not always the app's own
+# Settings - run #14 tapped a tile and landed in Android's Settings, then scrolled it looking for CORTEX's
+# Permissions section. With every candidate listed, the caller can try each one and check where it landed.
+tap_all() { # $1 = dump, rest = needles
+  local f="$1"; shift
+  python3 - "$f" "$@" <<'PYALL'
+import re, sys
+path, needles = sys.argv[1], [s.lower() for s in sys.argv[2:]]
+try:
+    xml = open(path, encoding='utf-8', errors='replace').read()
+except OSError:
+    sys.exit(2)
+for node in re.findall(r'<node[^>]*>', xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or ''
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    hay = (text + ' ' + desc + ' ' + cls).lower()
+    if not any(n in hay for n in needles):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 < 8 or y2 - y1 < 8:
+        continue
+    print((x1 + x2) // 2, (y1 + y2) // 2, (text or desc or cls).replace(' ', '_'))
+PYALL
+}
+
 # The lowest visible EditText: the composer sits at the bottom, and the highest-area one is a search field.
 edittext_center() {
   python3 - "$1" <<'PYET'
@@ -168,6 +199,35 @@ app_in_front() { # the app's own tree on screen, never a lock screen
   return 1
 }
 
+
+# Opens CORTEX's own Settings and proves it: the app's settings screen carries "Language" and "Permissions",
+# Android's carries "Network & internet". Each candidate tile is tried in turn, and a landing in the system
+# Settings is backed out of rather than measured.
+open_cortex_settings() { # $1 = the dump to search
+  local f="$1" x y label
+  tap_all "$f" "settings" "الإعدادات" > /tmp/cand.txt 2>/dev/null || return 1
+  while read -r x y label; do
+    [ -z "${x:-}" ] && continue
+    note "trying settings tile '$label' at $x,$y"
+    press "$x" "$y"
+    for w in 1 2 3 4 5 6; do
+      sleep 1; ui_dump settings
+      if grep -qiE 'Language|Permissions|Home screen|اللغة|الأذونات' ev/c-settings.xml 2>/dev/null; then
+        note "CORTEX's own Settings is up (from '$label')"
+        CS_X=$x; CS_Y=$y
+        return 0
+      fi
+      if grep -qiE 'Network &amp; internet|Connected devices|Search settings' ev/c-settings.xml 2>/dev/null; then
+        note "that tile opened Android's Settings, not the app's; backing out"
+        adb shell input keyevent 4 >/dev/null 2>&1 || true
+        sleep 1
+        break
+      fi
+    done
+  done < /tmp/cand.txt
+  return 1
+}
+
 echo "=== CORTEX check 1: the app's own permission row raises Android's sheet"
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -181,9 +241,9 @@ else
   else
     note "no permission sheet at open, as intended"
   fi
-  if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
-    set -- $out; press "$1" "$2"; sleep 2; ui_dump settings; shot 03-after-settings-press
-    note "pressed '$3' to open the app's settings"
+  if open_cortex_settings ev/c-front.xml; then
+    sleep 1; ui_dump settings; shot 03-after-settings-press
+    note "the app's own settings tile opened CORTEX Settings"
     # The settings app is a web view inside the shell: the dashboard's own text is still on screen for a
     # moment after the tap, and run #3 dumped it and concluded the app offered no Permissions section. Wait
     # for the dashboard's marker to disappear before reading the screen.
@@ -198,9 +258,9 @@ else
       # path into the WebView. If this opens the app and the press did not, it is the gesture; if neither does,
       # it is the tap target or the page.
       note "the dashboard is still up after the press: trying a held DOWN/UP pair through input motionevent"
-      adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || true
+      adb shell input motionevent DOWN "${CS_X:-540}" "${CS_Y:-960}" >/dev/null 2>&1 || true
       sleep 0.15
-      adb shell input motionevent UP "$1" "$2" >/dev/null 2>&1 || true
+      adb shell input motionevent UP "${CS_X:-540}" "${CS_Y:-960}" >/dev/null 2>&1 || true
       sleep 3; ui_dump settings; shot 03b-after-motionevent
       note "after the held DOWN/UP pair, dashboard text present: $(grep -c 'PHONE APPS' ev/c-settings.xml 2>/dev/null || echo 0)"
     fi
@@ -223,9 +283,8 @@ else
     for round in 1 2 3; do
       grep -qiE 'Permissions|Favorite apps|الأذونات' ev/c-settings.xml 2>/dev/null && break
       ui_dump front
-      if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
-        set -- $out; note "settings round $round: pressing '$3' at $1,$2"
-        press "$1" "$2"
+      if open_cortex_settings ev/c-front.xml; then
+        note "settings round $round: the app's own settings tile opened CORTEX Settings"
         for w in $(seq 1 10); do
           sleep 1; ui_dump settings
           grep -qiE 'Permissions|Favorite apps|الأذونات' ev/c-settings.xml 2>/dev/null && break
