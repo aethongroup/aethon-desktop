@@ -581,6 +581,51 @@ fi
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
 
 echo "=== CORTEX checks: $FAILS failed, $UNMEASURED not measured"
+echo "=== CORTEX check 4: the download bridge, through the Files app's own Download button"
+# Every download the payload offers used to be a blob: URL handed to a[download], which a WebView never passes
+# to DownloadListener: the button looked like it worked and no file existed. The page now reads the bytes and
+# calls OmniNative.saveBase64 when the shell has it. This check does not read that code and infer success: it
+# presses the app's own button and then looks for a file in the phone's Downloads folder, which is the only
+# evidence that counts. An install with nothing to download is reported as NOT MEASURED, never as a pass.
+adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
+DL=/sdcard/Download
+before=$(adb shell ls -1 $DL 2>/dev/null | tr -d '\r' | sort | md5sum | cut -d' ' -f1)
+note "the Downloads folder before the tap: $(adb shell ls -1 $DL 2>/dev/null | tr -d '\r' | wc -l) file(s)"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+if ! app_in_front; then
+  unmeasured "the app was not in front, so the Files app's Download button was not reached"
+elif ! ensure_app_home; then
+  unmeasured "the app's home was not reachable, so the Files app was not opened"
+else
+  ui_dump dl0
+  if out=$(tap_any ev/c-dl0.xml "files" "الملفات"); then
+    set -- $out; note "opening the '$3' tile at $1,$2"; press "$1" "$2"; sleep 3; ui_dump dl1; shot 08-files-open
+    if out=$(tap_any ev/c-dl1.xml "kb" "mb" "note" "ملاحظة" ".txt" ".json"); then
+      set -- $out; note "opening the file row '$3' at $1,$2"; press "$1" "$2"; sleep 3; ui_dump dl2; shot 09-file-open
+      if out=$(tap_any ev/c-dl2.xml "download" "تنزيل"); then
+        set -- $out; note "pressing the Download button '$3' at $1,$2"; press "$1" "$2"; sleep 6; ui_dump dl3; shot 10-after-download
+        after=$(adb shell ls -1 $DL 2>/dev/null | tr -d '\r' | sort | md5sum | cut -d' ' -f1)
+        newest=$(adb shell ls -lt $DL 2>/dev/null | tr -d '\r' | sed -n '2p')
+        note "the Downloads folder after the tap: $(adb shell ls -1 $DL 2>/dev/null | tr -d '\r' | wc -l) file(s), newest: ${newest:-none}"
+        note "the shell's own download log: $(adb logcat -d -s CORTEX 2>/dev/null | grep -m2 -i download | tr -d '\r' | tr '\n' ' ')"
+        if [ "$before" != "$after" ] && [ -n "$newest" ]; then
+          note "PASS: the Download button wrote a file into the phone's Downloads folder"
+        else
+          fail "the Files app's own Download button wrote nothing into $DL: the download does not reach the phone"
+        fi
+      else
+        unmeasured "no Download button on the open file's screen (ev/c-dl2.xml)"
+      fi
+    else
+      unmeasured "the Files app listed nothing to download on this install (ev/c-dl1.xml), so the download bridge was not exercised"
+    fi
+  else
+    unmeasured "no Files tile in the app's own tree (ev/c-dl0.xml)"
+  fi
+fi
+
 if [ "$FAILS" -gt 0 ]; then echo "CORTEX RESULT: $FAILS check(s) failed"; exit 1; fi
 if [ "$UNMEASURED" -gt 0 ]; then echo "CORTEX RESULT: NOT MEASURED - $UNMEASURED check(s)"; exit 1; fi
 echo "CORTEX RESULT: all three checks passed"
