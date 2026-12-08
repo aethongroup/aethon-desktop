@@ -168,14 +168,11 @@ public class MainActivity extends Activity {
                 // than by CSS: with the viewport clear of the notch the WebView
                 // reports a zero safe area, so nothing is counted twice.
                 v.setPadding(cutoutLeft, cutoutTop, cutoutRight, bottom);
-                if (status || nav) {
-                    v.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            goFullScreen();
-                        }
-                    });
-                }
+                // Nothing hides the bars from here. When a swipe brings them
+                // back, Android draws them over the page for a few seconds and
+                // takes them away itself; hiding them at this point would kill
+                // the swipe before he could reach anything on them. They are
+                // hidden again on the next resume, focus or rotation.
                 return insets;
             }
         });
@@ -971,12 +968,12 @@ public class MainActivity extends Activity {
     private void goFullScreen() {
         WindowInsetsControllerCompat c =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        // Sticky immersive makes Android show its own "Viewing full screen /
-        // To exit, swipe down from the top / Got it" card over the app, which
-        // is a second screen between the launch screen and the store. The
-        // default behaviour hides the bars without it; a swipe still brings
-        // them back, and the insets listener hides them again.
-        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+        // Both bars are hidden, so the store gets the whole screen. A swipe
+        // from the edge brings them back the way Android does it: as a
+        // temporary overlay that goes away by itself, and never by the app
+        // snatching them off the screen while he is reaching for them. That is
+        // why the inset listener below no longer hides them again.
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         c.hide(WindowInsetsCompat.Type.systemBars());
     }
 
@@ -1057,6 +1054,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Log.i(TAG, "lifecycle resume");
+        // Coming back from the camera, the picker or the settings page: the
+        // bars are hidden again here, so the store is full screen every time it
+        // is in front and not only on a cold start.
+        goFullScreen();
         bringPageBack("resume");
         if (web != null) {
             Updater.checkQuietly(this);
