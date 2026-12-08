@@ -71,8 +71,20 @@ PATCHES = [
     (
         "a network failure reads as a plain sentence, not the browser's own error string, and it is the only place errors are turned into text",
         "async function api(m,p,b){",
-        "function errText(e) {\n  const s = String((e && e.message) || '');\n  if (!s || /failed to fetch|networkerror|load failed|fetch|aborted|timeout|network connection/i.test(s))\n    return T('The server could not answer just now. Try again.');\n  return s;\n}\n__name(errText, \"errText\");\n__name2(errText, \"errText\");\nasync function api(m,p,b) {",
-        "__name2(errText, \"errText\");",
+        "function errText(e) {\n  const s = String((e && e.message) || '');\n  if (!s || /failed to fetch|networkerror|load failed|fetch|aborted|timeout|network connection/i.test(s))\n    return (typeof window.T === 'function' ? window.T : function (x) { return x; })('The server could not answer just now. Try again.');\n  return s;\n}\n/* errText runs in the page script, where the bundler helpers do not exist */\nasync function api(m,p,b) {",
+        "function errText(e) {",
+    ),
+    (
+        "the plain sentence must not call a T that only exists inside the console's own scope - that was a ReferenceError on every failed request",
+        "    return T('The server could not answer just now. Try again.');",
+        "    return (typeof window.T === 'function' ? window.T : function (x) { return x; })('The server could not answer just now. Try again.');",
+        "typeof window.T === 'function' ? window.T",
+    ),
+    (
+        "the page script has no __name helper, so the two bundler calls after errText are removed - they threw ReferenceError and took the whole console with them",
+        "__name(errText, \"errText\");\n__name2(errText, \"errText\");",
+        "/* errText runs in the page script, where the bundler helpers do not exist */",
+        "/* errText runs in the page script",
     ),
     (
         "the fetch in api() turns a dropped connection into that sentence instead of throwing the engine's TypeError",
