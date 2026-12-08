@@ -58,7 +58,7 @@ window.LUCIDTR['am-ET'] = {
  "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.": "ድምጽ፡ የስልክዎን የንግግር ሞተር (ማዳመጥ እና የተነገረ ምላሽ) ይጠቀማል፣ የእውነተኛ ጊዜ የአቅራቢ ጥሪ አይደለም።",
  "Plans: display and local limits only. No payments are connected.": "እቅዶች፡ ማሳያ እና የአካባቢ ገደቦች ብቻ። ምንም ክፍያዎች አልተገናኙም።",
  "Plans": "እቅዶች",
- "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.": "ክፍያዎች አልተገናኙም። እነዚህ እቅዶች በዚህ መሳሪያ ላይ የአጠቃቀም ገደቦችን ብቻ ያዘጋጃሉ። කිසිවිටෙክ ክፍያ አይጠየቅም።",
+ "Payments are not connected. These plans only set usage limits on this device. Nothing is ever charged.": "ክፍያዎች አልተገናኙም። እነዚህ እቅዶች በዚህ መሳሪያ ላይ የአጠቃቀም ገደቦችን ብቻ ያዘጋጃሉ። ክፍያ አይጠየቅም።",
  "Listening…": "በማዳመጥ ላይ...",
  "Mute replies": "ምላሾችን ድምጸ-አድርግ",
  "End": "ጨርስ",

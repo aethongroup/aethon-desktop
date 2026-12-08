@@ -23,6 +23,45 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const flag = (k) => args.includes('--' + k);
 const BASE = opt('base', 'https://lucid-aethon.pages.dev').replace(/\/+$/, '');
 
+
+/* Which script a language must be written in, and which scripts mean the generator was handed the
+ * wrong language. This is the check that caught an Amharic pack carrying Korean, Thai, Telugu and a
+ * Persian/Hebrew mix while every key was present: presence proves nothing about the language. */
+const SCRIPTS = [
+  ['arabic', /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/],
+  ['hebrew', /[\u0590-\u05FF]/], ['greek', /[\u0370-\u03FF]/], ['cyrillic', /[\u0400-\u04FF]/],
+  ['devanagari', /[\u0900-\u097F]/], ['bengali', /[\u0980-\u09FF]/], ['gurmukhi', /[\u0A00-\u0A7F]/],
+  ['gujarati', /[\u0A80-\u0AFF]/], ['tamil', /[\u0B80-\u0BFF]/], ['telugu', /[\u0C00-\u0C7F]/],
+  ['kannada', /[\u0C80-\u0CFF]/], ['malayalam', /[\u0D00-\u0D7F]/], ['sinhala', /[\u0D80-\u0DFF]/],
+  ['thai', /[\u0E00-\u0E7F]/], ['lao', /[\u0E80-\u0EFF]/], ['myanmar', /[\u1000-\u109F]/],
+  ['georgian', /[\u10A0-\u10FF]/], ['ethiopic', /[\u1200-\u137F]/], ['khmer', /[\u1780-\u17FF]/],
+  ['kana', /[\u3040-\u30FF]/], ['han', /[\u4E00-\u9FFF\u3400-\u4DBF]/], ['hangul', /[\uAC00-\uD7AF\u1100-\u11FF]/],
+  ['armenian', /[\u0530-\u058F]/]
+];
+const PRIMARY = { ar: 'arabic', 'ar-SA': 'arabic', 'fa-IR': 'arabic', 'ur-PK': 'arabic', 'ps-AF': 'arabic', 'sd-PK': 'arabic', 'ug-CN': 'arabic',
+  'he-IL': 'hebrew', 'el-GR': 'greek', 'ru-RU': 'cyrillic', 'uk-UA': 'cyrillic', 'bg-BG': 'cyrillic', 'sr-RS': 'cyrillic', 'mk-MK': 'cyrillic',
+  'be-BY': 'cyrillic', 'kk-KZ': 'cyrillic', 'ky-KG': 'cyrillic', 'tg-TJ': 'cyrillic', 'mn-MN': 'cyrillic',
+  'hi-IN': 'devanagari', 'mr-IN': 'devanagari', 'ne-NP': 'devanagari', 'bn-BD': 'bengali', 'pa-IN': 'gurmukhi', 'gu-IN': 'gujarati',
+  'ta-IN': 'tamil', 'te-IN': 'telugu', 'kn-IN': 'kannada', 'ml-IN': 'malayalam', 'si-LK': 'sinhala', 'th-TH': 'thai', 'lo-LA': 'lao',
+  'my-MM': 'myanmar', 'ka-GE': 'georgian', 'am-ET': 'ethiopic', 'km-KH': 'khmer', 'ja-JP': 'kana', 'zh-CN': 'han', 'zh-TW': 'han',
+  'ko-KR': 'hangul', 'hy-AM': 'armenian' };
+const primaryOf = (code) => PRIMARY[code] || PRIMARY[String(code).split('-')[0]] || 'latin';
+function wrongScriptIn(code, pack) {
+  const primary = primaryOf(code);
+  const out = [];
+  for (const [key, val] of Object.entries(pack)) {
+    const v = String(val);
+    for (const [name, re] of SCRIPTS) {
+      if (name === primary) continue;
+      if (primary === 'kana' && (name === 'han' || name === 'kana')) continue;
+      if (primary === 'han' && name === 'kana') continue;
+      if (primary === 'latin' && name === 'arabic') continue;
+      if (re.test(v)) { out.push({ key, val: v, script: name }); break; }
+    }
+  }
+  return out;
+}
+
 async function getText(url) {
   const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
   if (!r.ok) throw new Error(url + ' -> http ' + r.status);
@@ -137,7 +176,7 @@ async function checkPack(code, asked) {
     if (!(k in pack)) missing.push(k);
     else if (!String(pack[k] || '').trim()) empty.push(k);
   }
-  return { code, count: Object.keys(pack).length, missing, empty, pack };
+  return { code, count: Object.keys(pack).length, missing, empty, pack, wrong: wrongScriptIn(code, pack) };
 }
 
 async function main() {
@@ -157,13 +196,22 @@ async function main() {
     : HAVE.filter(c => c !== 'en');
 
   const results = [];
+  let empty = 0;
   for (const code of codes) {
     try {
       const r = await checkPack(code, asked);
       results.push(r);
+      if (!r.count) { empty++; continue; } /* a pack with no keys is not short, it was never cut */
       const bad = r.missing.length + r.empty.length;
       console.log((bad ? 'SHORT ' : 'ok    ') + code + '  ' + r.count + ' keys, '
-        + r.missing.length + ' missing, ' + r.empty.length + ' empty');
+        + r.missing.length + ' missing, ' + r.empty.length + ' empty, '
+        + r.wrong.length + ' wrong-script'
+        + (r.wrong.length ? ' (' + [...new Set(r.wrong.map(w => w.script))].join(',') + ')' : ''));
+      if (r.wrong.length && HAVE.includes(code)) {
+        failures.push(code + ' carries ' + r.wrong.length + ' value(s) in a script it does not use ('
+          + [...new Set(r.wrong.map(w => w.script))].join(', ') + '): '
+          + r.wrong.slice(0, 4).map(w => JSON.stringify(w.key.slice(0, 40)) + ' -> ' + JSON.stringify(w.val.slice(0, 30))).join(', '));
+      }
       if (bad) {
         failures.push(code + ' is short by ' + bad + ' asked string(s) of ' + asked.size + ': '
           + r.missing.concat(r.empty).slice(0, 6).map(k => JSON.stringify(k)).join(', ')
@@ -189,6 +237,19 @@ async function main() {
       + ' from ' + victim.code + ' must fail the gate naming ' + victim.code + ' and that key; '
       + 'the check reported ' + missing.length + ' missing');
     if (!red) { console.log('FAIL: the gate did not notice a removed asked key'); process.exit(1); }
+  }
+
+  if (empty) console.log('(and ' + empty + ' pack(s) that carry no keys at all, so they were never cut)');
+  const wrongLangs = results.filter(r => r.count && r.wrong.length);
+  if (wrongLangs.length) {
+    console.log('\nwrong-script values, by locale:');
+    for (const r of wrongLangs.sort((a, b) => b.wrong.length - a.wrong.length)) {
+      console.log('  ' + r.code + '  ' + r.wrong.length + ' value(s)  [' + [...new Set(r.wrong.map(w => w.script))].join(',') + ']  e.g. '
+        + JSON.stringify(r.wrong[0].key.slice(0, 34)) + ' -> ' + JSON.stringify(r.wrong[0].val.slice(0, 26)));
+    }
+    console.log('  ' + wrongLangs.length + ' locale(s) carry text in a script they do not use');
+  } else {
+    console.log('\nno wrong-script values in any served pack that has content');
   }
 
   const ms = Date.now() - t0;
