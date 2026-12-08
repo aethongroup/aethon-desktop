@@ -28,6 +28,11 @@ on:
         description: One line naming the app and the build, used in the evidence
         required: true
         type: string
+      fill:
+        description: The app's opening fill colour, which is what the launch surface is anchored on
+        required: true
+        default: '#f4efe8'
+        type: string
       api_level:
         description: API level of the emulator
         required: true
@@ -92,7 +97,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' APK='${{ inputs.apk }}' OUT=ev bash tools/release/gate/opening-ms.sh"
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' APK='${{ inputs.apk }}' FILL='${{ inputs.fill }}' OUT=ev bash tools/release/gate/opening-ms.sh"
 
       - name: The triple, the strip and the logs
         if: always()
@@ -109,4 +114,5 @@ jobs:
             ev/strip/
             ev/open.mp4
             ev/ui-ready.xml
+            ev/home.png
           if-no-files-found: warn

@@ -17,6 +17,7 @@ OUT=${OUT:-ev}
 CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}
 CAPTURE_DENSITY=${CAPTURE_DENSITY:-240}
 RECORD_S=${RECORD_S:-9}
+FILL=${FILL:-}
 FAILS=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 mkdir -p "$OUT"
@@ -53,7 +54,11 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 # The screen before the launch has to be the launcher, or the first change in the recording is not a launch.
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-sleep 2
+sleep 3
+# The screen before the recording has to be the launcher, and it is kept as evidence: if this picture is
+# the app, the launch below is not a cold start and the frames are not the opening.
+adb exec-out screencap -p > "$OUT/home.png" 2>/dev/null || true
+ls -l "$OUT/home.png" 2>/dev/null || true
 
 echo "=== recording the launch"
 adb shell rm -f /sdcard/open.mp4 >/dev/null 2>&1 || true
@@ -84,7 +89,7 @@ FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -
 echo "  frame rate: $FPS fps"
 
 echo "=== the launch surface and the three frames"
-python3 tools/release/gate/opening-ms-cut.py "$OUT" "$FPS" | tee "$OUT/triple.txt" || FAILS=$((FAILS+1))
+python3 tools/release/gate/opening-ms-cut.py "$OUT" "$FPS" "$FILL" | tee "$OUT/triple.txt" || FAILS=$((FAILS+1))
 
 if [ "$FAILS" -gt 0 ]; then
   echo "NOT MEASURED: $FAILS step(s) could not produce the frames, so nothing is claimed about the opening"
