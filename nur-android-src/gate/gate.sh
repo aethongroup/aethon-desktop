@@ -83,9 +83,11 @@ fi
 echo "--- both bars"
 if grep -q "insets status=" "$LOG"; then
   grep -m1 "insets status=" "$LOG"
-  S=$(grep -m1 -o "insets status=[0-9]*" "$LOG" | cut -d= -f2)
-  N=$(grep -m1 -o "nav=[0-9]*" "$LOG" | cut -d= -f2)
-  if [ "${S:-0}" -gt 0 ] && [ "${N:-0}" -gt 0 ]; then
+  # The app prints these as booleans ("insets status=false nav=false"), not as counts, so the
+  # check reads the words: this run failed the bars phase on an empty reading, not on a hidden bar.
+  S=$(grep -m1 -o "insets status=[a-z]*" "$LOG" | cut -d= -f2)
+  N=$(grep -m1 -o "nav=[a-z]*" "$LOG" | cut -d= -f2)
+  if [ "$S" = "true" ] && [ "$N" = "true" ]; then
     echo "PASS: both system bars are visible and the app pads clear of them"
   else
     fail "the bars are not both visible (status=$S nav=$N)"
