@@ -109,9 +109,18 @@ send_message() {
   # With the keyboard up the composer sits wherever the keyboard leaves it - 49% of the height at 412,
   # 57% at 360 - so a fixed y misses one of the two widths. The keyboard is put away first, which puts the
   # composer at the bottom of the viewport at every width, and the field's own state is checked afterwards.
-  adb_t shell input keyevent 4
-  sleep 1
-  note "keyboard hidden before the send ($(ime_shown))"
+  # Back only dismisses a keyboard that is actually there. With the keyboard already away, Back leaves the
+  # app - run 47971497928 ended on the launcher at 360 that way, and the frame it kept as "after the send"
+  # was the home screen. So: press it only when the input method says the keyboard is up, and require the
+  # app to still be in front before the send is even attempted.
+  if [ "$(ime_shown)" = "mInputShown=true" ]; then
+    adb_t shell input keyevent 4
+    sleep 1
+    note "keyboard hidden before the send ($(ime_shown))"
+  else
+    note "the keyboard was already away, so Back was not pressed"
+  fi
+  assert_ours "send" || return 1
   adb_t exec-out screencap > "$before" 2>/dev/null
   for pct in 89 85 92; do
     note "tapping the send button at ${pct}%,87.5%"
@@ -266,13 +275,19 @@ if [ "$G360" = 1 ]; then
   if wait_for_paint "the 360px pass" && assert_ours "360px pass"; then
     if focus_composer; then shot 12-360-composer; fi
     adb_t shell input text "gate%scheck"; sleep 2; shot 13-360-typed
-    send_message && { sleep 3; shot 14-360-after-send; }
-    adb_t shell input keyevent 4; sleep 1
+    if send_message; then
+      sleep 3; shot 14-360-after-send
+      assert_ours "after the 360 send"
+    fi
+    if [ "$(ime_shown)" = "mInputShown=true" ]; then adb_t shell input keyevent 4; sleep 1; fi
   fi
 else
   fail "the display could not be put at 360 CSS px (it reads ${W}x${H} at ${DENS}dpi = ${CSSW}), so the 360 pass did not happen and this run says nothing about 360"
 fi
 adb_t shell wm size reset; adb_t shell wm density reset
+
+echo "=== 6b. the app is still the app"; elapsed
+assert_ours "the end of the run"
 
 echo "=== 7. what the app logged"; elapsed
 adb_t logcat -d > "$OUT/logcat.txt" 2>/dev/null
