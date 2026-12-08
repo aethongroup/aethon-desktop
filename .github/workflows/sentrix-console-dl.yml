@@ -119,9 +119,14 @@ jobs:
           FAIL=0
           say() { echo "$@"; }
           say "== the console still answers, and it is the same build"
-          # Cache-busted: the page is cached at the edge, and a check that reads a cached copy is a check
-          # of the deploy before this one.
-          curl -sS -m 30 -D /tmp/page.head -o /tmp/page.html -w '  page http %{http_code} %{size_download} bytes\n' "$S/?cb=$(date +%s)" || FAIL=1
+          # Cache-busted, and retried: the page can be cached at the edge (or by the worker itself) for a
+          # few minutes, and a check that reads the copy from before the deploy judges the previous script.
+          for attempt in 1 2 3 4 5; do
+            curl -sS -m 30 -D /tmp/page.head -o /tmp/page.html -w "  attempt $attempt: page http %{http_code} %{size_download} bytes\n" "$S/?cb=$(date +%s%N)" || true
+            if grep -q 'https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android' /tmp/page.html 2>/dev/null; then break; fi
+            say "  the new button is not in the served page yet, waiting 15 s"
+            sleep 15
+          done
           STAMP=$(grep -oE '<meta name="build" content="[^"]*"' /tmp/page.html | head -1)
           say "  build stamp: ${STAMP:-none}"
           say "== the Android button points at the router"
