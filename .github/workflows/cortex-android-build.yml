@@ -132,11 +132,21 @@ jobs:
           eedbc29d34c21563e4701a48299b5b50  cortex-android-src/design/icon-512.png
           3e40c58e2250f33556d1c38c399c3652  cortex-android-src/design/mark-512.png
           EOF
-          # An adaptive icon would take over from ic_launcher.png and bring its own
-          # layers, so its presence is a failure here rather than something to draw.
-          if find "$RES" -maxdepth 1 -name 'mipmap-anydpi*' | grep -q .; then
-            echo "FAIL: an adaptive icon is in the tree and would replace the launcher icon"; exit 1
-          fi
+          # An adaptive icon used to be refused here, because an earlier false FAIL came from
+          # comparing a re-encoded PNG. That was wrong on Android 8 and later, which is every phone
+          # this ships to: without an adaptive icon the launcher takes the legacy bitmap and shrinks
+          # it inside its own mask, so the mark sits at two thirds the size of every icon beside it.
+          # It is required now, and the device gate draws its layers from the same script and
+          # compares them to the mark, so the icon cannot drift from the opening screen.
+          AICON="$RES/mipmap-anydpi-v26/ic_launcher.xml"
+          test -f "$AICON" || { echo "FAIL: no mipmap-anydpi-v26/ic_launcher.xml: Android 8+ would shrink the legacy icon inside its own mask"; exit 1; }
+          grep -q '@color/splash_bg' "$AICON" || { echo "FAIL: the adaptive icon's background is not the opening fill"; exit 1; }
+          grep -q '@drawable/ic_launcher_foreground' "$AICON" || { echo "FAIL: the adaptive icon's foreground is not the mark"; exit 1; }
+          for dens in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            test -f "$RES/mipmap-$dens/ic_launcher.png" || { echo "FAIL: no legacy ic_launcher.png for $dens"; exit 1; }
+            test -f "$RES/drawable-$dens/ic_launcher_foreground.png" || { echo "FAIL: no adaptive foreground for $dens"; exit 1; }
+          done
+          echo "launcher icon: adaptive (mark on splash_bg) plus the legacy bitmaps for older launchers"
           # Launcher source: none. CORTEX's approved launcher is the mark on transparency
           # (mean alpha 0.294) and design/icon-512.png is an opaque tile (0.986), so generating
           # the launcher from that file replaces the artwork instead of restyling it - run

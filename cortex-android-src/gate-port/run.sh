@@ -1099,6 +1099,84 @@ import os, re, struct, subprocess, sys, zipfile
 apk, resdir, img, badging, script = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 z = zipfile.ZipFile(apk)
 names = z.namelist()
+# This phase used to refuse an adaptive icon outright, because an earlier false FAIL came from
+# comparing a re-encoded PNG. Refusing it was wrong for a different reason: on Android 8 and later a
+# package without one gets its legacy bitmap shrunk inside the launcher's own mask, so the mark sits
+# at two thirds the size of every icon beside it. The rule is not "no adaptive icon" but "the adaptive
+# icon carries the mark at the safe-zone size on the opening fill", judged by drawing it rather than
+# by comparing bytes.
+ADAPTIVE_XML = os.path.join(resdir, 'mipmap-anydpi-v26', 'ic_launcher.xml')
+if not os.path.exists(ADAPTIVE_XML):
+    raise SystemExit('FAIL: no mipmap-anydpi-v26/ic_launcher.xml: on Android 8+ the launcher would shrink the legacy bitmap inside its own mask')
+xml = open(ADAPTIVE_XML, encoding='utf-8').read()
+for need in ('@color/splash_bg', '@drawable/ic_launcher_foreground'):
+    if need not in xml:
+        raise SystemExit('FAIL: the adaptive icon does not use %s' % need)
+print('icon: adaptive icon declared, background @color/splash_bg, foreground @drawable/ic_launcher_foreground')
+
+# The manifest's icon, per density, straight out of aapt.
+want = {160: 'mdpi', 240: 'hdpi', 320: 'xhdpi', 480: 'xxhdpi', 640: 'xxxhdpi'}
+entries = {}
+for line in open(badging, encoding='utf-8', errors='replace'):
+    m = re.match(r"application-icon-(\d+):'([^']+)'", line.strip())
+    if m:
+        entries[int(m.group(1))] = m.group(2)
+if not entries:
+    raise SystemExit('FAIL: the manifest declares no launcher icon at all')
+
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+# Every PNG in the APK, by size, so each layer can be found by what it is rather than by its
+# obfuscated name.
+in_zip = {}
+for n in names:
+    if not (n.startswith('res/') and n.endswith('.png')):
+        continue
+    data = z.read(n)
+    if len(data) < 24:
+        continue
+    w, h = struct.unpack('>II', data[16:24])
+    in_zip.setdefault((w, h), []).append(n)
+
+def ae(a, b):
+    r = subprocess.run([img, 'compare', '-metric', 'AE', a, b, 'null:'], capture_output=True, text=True)
+    return (r.stderr or r.stdout).strip().split(' ')[0].split('.')[0]
+
+bad = 0
+legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+fore = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
+for dens in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+    # the legacy fallback, drawn at its own size
+    ref = '/tmp/iconcheck/ref-legacy-%s.png' % dens
+    subprocess.run([sys.executable, script, '--render', str(legacy[dens]), ref], check=True)
+    hits = []
+    for n in in_zip.get((legacy[dens], legacy[dens]), []):
+        out = '/tmp/iconcheck/legacy-%s.png' % dens
+        open(out, 'wb').write(z.read(n))
+        if ae(out, ref) == '0':
+            hits.append(n)
+    print('  %-7s legacy %dpx: %s' % (dens, legacy[dens], ', '.join(hits) if hits else 'NOT FOUND'))
+    if not hits:
+        bad += 1
+    # the adaptive foreground, drawn on the 108dp canvas with the mark inside the safe zone
+    ref2 = '/tmp/iconcheck/ref-fore-%s.png' % dens
+    subprocess.run([sys.executable, script, '--render-foreground', str(fore[dens]), ref2], check=True)
+    hits2 = []
+    for n in in_zip.get((fore[dens], fore[dens]), []):
+        out2 = '/tmp/iconcheck/fore-%s.png' % dens
+        open(out2, 'wb').write(z.read(n))
+        if ae(out2, ref2) == '0':
+            hits2.append(n)
+    print('  %-7s foreground %dpx: %s' % (dens, fore[dens], ', '.join(hits2) if hits2 else 'NOT FOUND'))
+    if not hits2:
+        bad += 1
+if bad:
+    raise SystemExit('FAIL: %d launcher layers are not the mark drawn by tools/make-launcher-icons.py' % bad)
+print('PASS: every density carries the mark as a legacy bitmap and as an adaptive foreground, pixel for pixel')
+PYICON'
+import os, re, struct, subprocess, sys, zipfile
+apk, resdir, img, badging, script = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+z = zipfile.ZipFile(apk)
+names = z.namelist()
 # An adaptive icon can only be a resource. The web payload ships its own
 # assets/icons/adaptive-*.svg, which the first version of this check read as resource
 # layers and reported as an adaptive icon (run 48104961057).

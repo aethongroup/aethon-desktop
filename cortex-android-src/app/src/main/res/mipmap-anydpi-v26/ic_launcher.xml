@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon on Android 8 and later. Without this the launcher takes the legacy PNG and
+     shrinks it inside its own shape, so the mark sits at two thirds the size of every icon beside it
+     and the fill is cropped by a mask we do not control. Here the launcher masks this instead: the
+     background is the opening screen's fill, the foreground is the same mark the opening draws, drawn
+     on the 108dp canvas with the mark inside the 72dp safe zone, and the legacy PNGs stay as the
+     fallback for older launchers. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/splash_bg" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
