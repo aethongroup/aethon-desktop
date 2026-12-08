@@ -54,12 +54,16 @@ compile_gradle() {
     return 0
   fi
   echo "FAIL: $name does not compile"
+  # -A3 was too few: EON failed on 2026-12-08 with "Could not resolve kotlin-bom:1.9.10" and the line
+  # that says WHY - the repository it was looked for in, or the status it got back - is the fourth
+  # line of the block, so the verdict named the artifact and not the cause. Take twelve lines, and
+  # always print the tail as well, because the reason is sometimes below the grep's reach.
   local why
-  why=$(grep -E "error:|FAILURE|What went wrong" -A3 "$OUT/$name-gradle.log" | head -20 || true)
+  why=$(grep -E "error:|FAILURE|What went wrong" -A12 "$OUT/$name-gradle.log" | head -40 || true)
   if [ -n "$why" ]; then printf '%s\n' "$why"; else
     echo "  no gradle error lines; the tail of the log:"
-    tail -25 "$OUT/$name-gradle.log" | sed 's/^/  /'
   fi
+  tail -25 "$OUT/$name-gradle.log" | sed 's/^/  /'
   return 1
 }
 
