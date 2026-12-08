@@ -89,6 +89,15 @@ echo "--- cold start frames"
 # One capture, shared with every other gate: the loop is already running
 # when `am start` fires, which is the ordering that decides whether the
 # launch window is in the strip at all.
+# The bottom inset the splash is drawn above, measured on the device rather than assumed: the launch
+# window is the screen minus whatever the phone keeps for its gesture or navigation bar, so the mark's
+# centre is the middle of that window, not the middle of the screen. Run 48005296690 put the mark at
+# 540,1070 on a 1080x2220 screen - exactly (2220-80)/2 - and the gate called it off centre because
+# INSET_BOTTOM defaulted to 0. Measured before the launch, while the bars are still up.
+INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+  | sed -nE 's/.*mStableInsets=Rect\((-?[0-9]+), (-?[0-9]+) - (-?[0-9]+), (-?[0-9]+)\).*/\4/p' | head -1)
+export INSET_BOTTOM
+echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the window manager}"
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
 
 # The state of the device the strip was taken on, captured while it is still the
