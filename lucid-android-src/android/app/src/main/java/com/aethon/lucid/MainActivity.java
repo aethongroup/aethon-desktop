@@ -114,6 +114,17 @@ public class MainActivity extends BridgeActivity {
             }, 4000);
         }
 
+        /* The phone-control screen, opened by a launch extra rather than by an exported activity: the
+           panel stays private to this app, and the only thing that can open it from outside is the
+           launcher entry the user already has. Used by the gate and by the notification. */
+        if (getIntent() != null && getIntent().getBooleanExtra("aethon_control_panel", false)) {
+            try {
+                startActivity(new android.content.Intent(this, com.aethon.lucid.control.ControlPanelActivity.class));
+            } catch (Throwable t) {
+                Log.w(TAG, "control panel did not open: " + t);
+            }
+        }
+
         density = getResources().getDisplayMetrics().density;
 
         Window w = getWindow();

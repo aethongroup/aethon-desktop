@@ -15,7 +15,7 @@
 set -u
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
-PANEL="$PKG/.control.ControlPanelActivity"
+PANEL="$PKG/.MainActivity"
 APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/lucid-control}"
 ADB="${ADB:-adb}"
@@ -91,7 +91,7 @@ PY
 open_panel() {
   adb_t shell am force-stop "$PKG" >/dev/null 2>&1
   sleep 1
-  adb_t shell am start -n "$PANEL" >/dev/null 2>&1
+  adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   sleep 3
   local fg
   fg=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
