@@ -664,21 +664,27 @@ public class MainActivity extends Activity {
         if (this.web == null) {
             return;
         }
+        /* Both bars, not just the status bar: hiding only statusBars() left the navigation bar taking a
+           strip off the bottom of every screen, which is the thing he sees. The page keeps its own
+           padding from the safe-area insets, so this stops the bars taking space without running content
+           under them, and BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE is the swipe Android expects. */
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController insetsController = getWindow().getInsetsController();
             if (insetsController == null) {
                 return;
             }
             if (!this.immersive) {
-                insetsController.show(WindowInsets.Type.statusBars());
+                insetsController.show(WindowInsets.Type.systemBars());
                 return;
             } else {
-                insetsController.hide(WindowInsets.Type.statusBars());
-                insetsController.setSystemBarsBehavior(2);
+                insetsController.hide(WindowInsets.Type.systemBars());
+                insetsController.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                 return;
             }
         }
-        getWindow().getDecorView().setSystemUiVisibility(this.immersive ? 4356 : 256);
+        /* 5894 = HIDE_NAVIGATION(2) | FULLSCREEN(4) | LAYOUT_STABLE(256) | LAYOUT_HIDE_NAVIGATION(512)
+           | LAYOUT_FULLSCREEN(1024) | IMMERSIVE_STICKY(4096). The old 4356 left the navigation bar up. */
+        getWindow().getDecorView().setSystemUiVisibility(this.immersive ? 5894 : 0);
     }
 
     @Override // android.app.Activity, android.view.Window.Callback
@@ -808,6 +814,14 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        /* With the bars hidden the display cutout is the only thing left at the top edge; letting the
+           window use it is what makes the page's own safe-area padding the thing that decides, rather
+           than a black band. */
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         this.web = new WebView(this);
         OmniNotifications.ui = this;
         FrameLayout frameLayout = new FrameLayout(this);
