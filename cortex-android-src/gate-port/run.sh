@@ -164,7 +164,11 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   # what it was built to do (parent's direction, 2026-12-08 10:52). What is asserted instead, from the same
   # frames: the strip starts on the app's own fill, no frame is a window that was never drawn, and the fill is
   # the page colour too. Every other check in this gate is unchanged.
-  SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1); rc=$?
+  # `SAME=$(...); rc=$?` under set -e never reaches rc: a failing command substitution in an assignment
+  # ends the shell, so the phase exited 1 with no verdict at all and looked identical to a pass. Every run
+  # so far died here, before same-fill.py printed a word. `|| rc=$?` keeps set -e and records the status.
+  rc=0
+  SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1) || rc=$?
   echo "$SAME"
   [ $rc -ne 0 ] && fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
 elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png; then
