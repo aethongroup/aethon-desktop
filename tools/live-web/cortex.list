@@ -1,3 +1,6 @@
+# SUPERSEDED: cortex-android-build.yml now derives the package list from the site's own
+# manifest-files.json (tools/live-web/derive-list.mjs). This file is kept only because the archived
+# cortex-apk-5161/5162 workflows name it, and those are history, not a build path.
 aethon-auth.js
 aethon-splash.js
 anim/cortex-1.phone.mp4

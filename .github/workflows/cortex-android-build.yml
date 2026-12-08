@@ -64,7 +64,13 @@ jobs:
           set -e
           bash tools/live-web-guard.sh cortex 577
           rm -rf /tmp/live-cortex
-          bash tools/pull-live-web.sh "$SITE" /tmp/live-cortex tools/live-web/cortex.list --strict
+          # The package list is read from the site's own manifest, not from a hand-kept copy of it.
+          # cortex.list drifted from the site: it demanded files the site had stopped serving, and no
+          # Android build could pass while it did. tools/live-web/cortex.extra.list holds anything the
+          # app needs that the manifest does not declare, and is empty today.
+          node tools/live-web/derive-list.mjs "$SITE" tools/live-web/cortex.extra.list > /tmp/cortex.list
+          wc -l < /tmp/cortex.list
+          bash tools/pull-live-web.sh "$SITE" /tmp/live-cortex /tmp/cortex.list --strict
           rm -rf cortex-android-src/app/src/main/assets
           mkdir -p cortex-android-src/app/src/main/assets
           cp -r /tmp/live-cortex/. cortex-android-src/app/src/main/assets/

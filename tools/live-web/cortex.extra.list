@@ -1,0 +1,5 @@
+# Files CORTEX's package needs that the live site's manifest does not declare.
+# Empty on purpose: the list is derived from the site's own manifest-files.json, so a file the site
+# adds cannot be missing from the package, and a file the site drops cannot be demanded of it.
+# Add a path here only when something inside the app needs a file the manifest does not list, and
+# say in a comment why.

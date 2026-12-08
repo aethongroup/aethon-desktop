@@ -14,11 +14,36 @@ while IFS= read -r p; do
   case "$p" in \#*) continue;; esac
   mkdir -p "$dest/$(dirname "$p")"
   if [ "$p" = "index.html" ]; then url="$base/"; else url="$base/$p"; fi
-  if curl -fsS --retry 3 --retry-delay 2 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
+  # --retry-all-errors is the load-bearing flag: without it curl does not retry an HTTP error at all,
+  # so a 404 from one edge of the site's CDN was a hard build failure with three retries configured
+  # and never used.
+  if curl -fsS --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
     ok=$((ok+1))
   else
     miss=$((miss+1)); echo "MISSING $p"
   fi
 done < "$man"
+# A second pass over whatever the first one missed, once, after a pause: the site's edge answers a file
+# it does not hold in one location and does hold in another, and a package that fails on that is
+# reporting the CDN's mood rather than the app's content.
+if [ "$miss" -gt 0 ]; then
+  echo "second pass for $miss missing file(s) after 10s"
+  sleep 10
+  miss2=0
+  while IFS= read -r p; do
+    [ -z "$p" ] && continue
+    case "$p" in \#*) continue;; esac
+    [ -s "$dest/$p" ] && continue
+    if [ "$p" = "index.html" ]; then url="$base/"; else url="$base/$p"; fi
+    mkdir -p "$dest/$(dirname "$p")"
+    if curl -fsS --retry 3 --retry-all-errors --retry-delay 3 --retry-max-time 45 "$url" -o "$dest/$p" && [ -s "$dest/$p" ]; then
+      ok=$((ok+1)); echo "RECOVERED $p"
+    else
+      miss2=$((miss2+1)); echo "STILL MISSING $p"
+    fi
+  done < "$man"
+  miss=$miss2
+  echo "after the second pass: $ok pulled, $miss missing"
+fi
 echo "pulled $ok files from $base, $miss missing"
 if [ "$strict" = "--strict" ] && [ "$miss" -gt 0 ]; then echo "FAIL: the live web did not serve every file the package needs"; exit 1; fi
