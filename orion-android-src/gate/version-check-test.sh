@@ -4,10 +4,16 @@
 # tested: this plants the exact line ORION 0.4.9 shipped with and requires a red.
 set -uo pipefail
 cd "$(dirname "$0")"
+# The host is read out of the checker itself, never typed here. This fixture used to
+# name the old Worker URL, and when the app's update check moved to the static feed the
+# checker asked for the new host while the fixture still said the old one: run
+# 48184105138 failed "a good line against the download host" on a check that was right.
+HOST=$(sed -n 's/^HOST="\([^"]*\)"$/\1/p' version-check.sh)
+test -n "$HOST" || { echo "FAIL: version-check.sh names no download host to test against"; exit 1; }
 GOOD_LOG=$(mktemp)
-cat > "$GOOD_LOG" <<'LOG'
-release list: https://aethon-dl.aethongroup.workers.dev/dl/versions
-release list: orion android 0.4.10 at https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.4.10/ORION-Android-0.4.10-release.apk
+cat > "$GOOD_LOG" <<LOG
+release list: $HOST
+release list: orion android 0.4.10 at https://github.com/aethongroup/aethon-desktop/releases/download/orion-android-v0.4.10/ORION-Android-0.4.10-release.apk
 manual check: up to date at 0.4.10
 LOG
 OLD_LOG=$(mktemp)

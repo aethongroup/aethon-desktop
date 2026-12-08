@@ -315,14 +315,13 @@ jobs:
           unzip -p "$APK" assets/public/index.html | grep -qE '<meta name="build" content="[^"]*[0-9a-f]{8}">' \
             || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -oE '<meta name="build"[^>]*>'
-          # The stamp inside the APK has to be the stamp of the payload this build
-          # fetched: the packaged page and the live page are compared through it.
-          WANTSTAMP=$(python3 -c "import json;print(json.load(open('eon-android-src/live-pins.json'))['stamp'])")
-          GOTSTAMP=$(unzip -p "$APK" assets/public/index.html \
-            | grep -oE '<meta name="build" content="[^"]*"' | sed 's/.*content="//;s/"$//')
-          echo "build stamp: live $WANTSTAMP, packaged $GOTSTAMP"
-          test "$GOTSTAMP" = "$WANTSTAMP" \
-            || { echo "FAIL: the packaged page says build $GOTSTAMP, the payload fetched was $WANTSTAMP"; exit 1; }
+          # The rule: the APK ships the payload this build fetched. The page's build meta
+          # cannot carry that fact - the stamp step rewrites it with this APK's own build -
+          # so payload-check.sh compares the payload's own bytes, and separately that the
+          # page names this APK. It proves itself on the fetched tree first, because a gate
+          # that fails a good build is worse than no gate.
+          bash eon-android-src/gate/payload-check.sh --selftest eon-android-src/www eon-android-src/live-pins.json
+          bash eon-android-src/gate/payload-check.sh eon-android-src/live-pins.json "$APK" apk "$VERSION"
           echo "opening screen: $TREEOPEN, the tree's own"
           # The opening screen's fade must be a compositor animation, not a
           # value the frame loop writes: a blocked main thread cannot delay a
