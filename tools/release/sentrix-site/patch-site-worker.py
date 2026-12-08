@@ -56,14 +56,9 @@ PATCHES = [
         '<footer style="text-align:center;padding:18px;font-size:12px"><span id="getapp"><a href="/get" style="color:#94a0bd">Get the app (Android, Windows, Mac, Linux)</a> &middot; </span>',
     ),
     (
-        "one sentence instead of a stacked prompt: the detail card waits until a workflow is picked",
+        "one sentence instead of a stacked prompt: the detail card waits until a workflow is picked, and the sentence carries its own Arabic",
         "$('#list').textContent=T(st.usersEnabled?'Log in first.':'Connect or create the admin.')",
-        "var _d=$('#detail');if(_d)_d.style.display=st.usersEnabled?'none':'';$('#list').textContent=T(st.usersEnabled?'Log in first, then pick a workflow.':'Connect or create the admin.')",
-    ),
-    (
-        "the new sentence has its Arabic",
-        "'Log in first.':'سجّل دخول الأول.'",
-        "'Log in first.':'سجّل دخول الأول.','Log in first, then pick a workflow.':'سجّل دخول الأول، وبعدين اختار أتمتة.'",
+        "var _d=$('#detail');if(_d)_d.style.display=st.usersEnabled?'none':'';try{AR['Log in first, then pick a workflow.']='سجّل دخول الأول، وبعدين اختار أتمتة.'}catch(e){}$('#list').textContent=T(st.usersEnabled?'Log in first, then pick a workflow.':'Connect or create the admin.')",
     ),
     (
         "the version list asks the router for the Android build instead of trusting the release feed",
