@@ -132,11 +132,18 @@ wait_for_paint() {
       # 1.16s display at 360). That is the environment, not the app, so it is retried once and reported;
       # anything else that kills the app is a failure.
       local why
-      why=$(adb_t logcat -d 2>/dev/null | grep -m1 "Killing .*$PKG" | sed 's/.*Killing/Killing/' | cut -c1-180)
+      # The LAST kill, not the first: the first one in the log is the gate's own force-stop from the step
+      # before, which would hide the real reason (run 47970030065 failed on exactly that).
+      why=$(adb_t logcat -d 2>/dev/null | grep "Killing .*$PKG" | tail -1 | sed 's/.*Killing/Killing/' | cut -c1-180)
       if printf '%s' "$why" | grep -q "depends on provider"; then
-        note "the system killed the app with another process: $why - relaunching"
-        adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/relaunch.txt" 2>&1
-        sleep 4
+        RELAUNCHES=$(( ${RELAUNCHES:-0} + 1 ))
+        if [ "$RELAUNCHES" -gt 2 ]; then
+          fail "the system has now killed the app $RELAUNCHES times because a process it depends on died ($why); that is the emulator, not the app, and this pass could not be completed on it"
+          return 1
+        fi
+        note "the system killed the app with another process: $why - relaunching ($RELAUNCHES of 2)"
+        adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/relaunch-$RELAUNCHES.txt" 2>&1
+        sleep 5
         continue
       fi
       fail "the app has no process $(( i * 2 ))s after launch, so $label was never reached${why:+ ($why)}"
