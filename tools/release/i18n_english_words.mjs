@@ -26,9 +26,16 @@ const maxReport = Number(opt('--max-report') || 4);
 const BASE = opt('--baseline') || 'tools/release/i18n-english-words-baseline.json';
 const app = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--'))) || 'prism/desk-src/app';
 
-const WORDS = ['the', 'and', 'with', 'your', 'onto', 'into', 'that', 'from', 'this', 'these', 'those',
+/* 'into' is not in this list: it is a real word in Xhosa and Zulu ("into" = thing, "yonke into" =
+ * everything), and a per-locale exemption for a token that earns almost nothing is a list to maintain.
+ * Nouns stay out for the same reason: apps, site and dashboard are legitimate loanwords. */
+const WORDS = ['the', 'and', 'with', 'your', 'onto', 'that', 'from', 'this', 'these', 'those',
   'their', 'there', 'which', 'while', 'would', 'should', 'because', 'before', 'after', 'about', 'only'];
-const RX = new RegExp(`\\b(${WORDS.join('|')})\\b`, 'iu');
+/* JavaScript's \b is ASCII-only, so /\bthe\b/ matches the letters "and" inside Lithuanian "Los Andželas"
+ * and inside Albanian "pandërtuara": a correct string in a language with diacritics gets flagged and the
+ * failure is invisible to anyone reading the gate in English. The boundary is a Unicode letter class
+ * instead, marks included, so a word only counts when it stands alone in any script. */
+const RX = new RegExp(`(?<![\\p{L}\\p{M}])(${WORDS.join('|')})(?![\\p{L}\\p{M}])`, 'iu');
 
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 const start = html.indexOf('const I18N=');
@@ -51,11 +58,6 @@ for (const k of Object.keys(inline.en)) {
   else if (v && typeof v === 'object') for (const kk in v) asked.add(v[kk]);
 }
 
-/* A word on the list that is also the target language's own word. "into" is Xhosa and Zulu for
- * "things", so those two strings are correct and flagging them would teach everyone to ignore this gate. */
-const EXC = 'tools/release/i18n-english-words-exceptions.json';
-const exceptions = fs.existsSync(EXC) ? JSON.parse(fs.readFileSync(EXC, 'utf8')) : {};
-
 const dir = path.join(app, 'i18n');
 const found = {};                     // code -> [{key, word}]
 for (const f of fs.readdirSync(dir)) {
@@ -72,7 +74,7 @@ for (const f of fs.readdirSync(dir)) {
     if (typeof v !== 'string' || !v.trim()) continue;
     if (v.trim().toLowerCase() === k.trim().toLowerCase()) continue;  // that is the identity rule's job
     const m = RX.exec(v);
-    if (m && !exceptions[`${code}::${k}`]) hits.push({ key: k, word: m[1].toLowerCase(), value: v });
+    if (m) hits.push({ key: k, word: m[1].toLowerCase(), value: v });
   }
   if (hits.length) found[code] = hits;
 }
