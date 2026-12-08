@@ -332,7 +332,7 @@ public class MainActivity extends Activity {
                 Log.i("CORTEX", "download saved: " + safe + " (" + bytes.length + " bytes)");
                 return true;
             } catch (Throwable t) {
-                Log.w("CORTEX", "download failed: " + t);
+                Log.w("CORTEX", "download failed: " + t.getClass().getSimpleName() + ": " + t.getMessage());
                 return false;
             }
         }
