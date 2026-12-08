@@ -111,19 +111,26 @@ device_ready() {
   adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
   adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-  local i kg
+  # API 34 does not unlock on the MENU key, and its keyguard reports isKeyguardShowing=false while the
+  # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to
+  # unlock" with the app already focused. So the swipe is issued and the screen itself is asked, not the
+  # window manager: a dump that still says "Swipe up to unlock" is a locked phone, whatever the flags say.
+  local i
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell input keyevent 82 >/dev/null 2>&1 || true
+    adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
     sleep 2
-    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -2 | tr '\n' ' ' || true)
-    case "$kg" in
-      *true*) sleep 2 ;;
-      *) note "device awake, keyguard: ${kg:-not reported}"; return 0 ;;
-    esac
+    ui_dump ready
+    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
+      note "the lock screen is still up (attempt $i), swiping again"
+      continue
+    fi
+    note "the device is out of its lock screen after $i attempt(s)"
+    return 0
   done
-  fail "the keyguard is still up after five attempts ($kg), so nothing measured after this is the app"
+  fail "the lock screen was still up after five unlocks, so nothing measured after this is the app"
 }
 clear_system_hint() {
   local i out
@@ -155,6 +162,7 @@ DISP=$(display_size); echo "  display: $DISP"
 
 echo "=== the app's window owns the display"
 if ! launch_and_wait; then fail "the page never ran its own JS, so nothing here was measured against a live app"; fi
+device_ready
 clear_system_hint
 sleep 2; shot 01-fullscreen
 FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
@@ -218,6 +226,7 @@ DISP=$(display_size); echo "  display now $DISP at 160dpi"
 adb shell am force-stop "$PKG"
 device_ready
 if launch_and_wait; then
+  device_ready
   clear_system_hint
   ui_dump 360
   if field=$(tap_by_text ev/ui-360.xml "message" "رسالة" "textfield" "edittext"); then

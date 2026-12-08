@@ -67,19 +67,26 @@ device_ready() {
   adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
   adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
-  local i kg
+  # API 34 does not unlock on the MENU key, and its keyguard reports isKeyguardShowing=false while the
+  # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to
+  # unlock" with the app already focused. So the swipe is issued and the screen itself is asked, not the
+  # window manager: a dump that still says "Swipe up to unlock" is a locked phone, whatever the flags say.
+  local i
   for i in 1 2 3 4 5; do
     adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell input keyevent 82 >/dev/null 2>&1 || true
+    adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
     sleep 2
-    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -2 | tr '\n' ' ' || true)
-    case "$kg" in
-      *true*) sleep 2 ;;
-      *) note "device awake, keyguard: ${kg:-not reported}"; return 0 ;;
-    esac
+    ui_dump ready
+    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
+      note "the lock screen is still up (attempt $i), swiping again"
+      continue
+    fi
+    note "the device is out of its lock screen after $i attempt(s)"
+    return 0
   done
-  fail "the keyguard is still up after five attempts ($kg), so nothing measured after this is the app"
+  fail "the lock screen was still up after five unlocks, so nothing measured after this is the app"
 }
 clear_system_hint() {
   local i out
@@ -91,6 +98,44 @@ clear_system_hint() {
     note "cleared Android's own overlay ('$3')"
     sleep 1
   done
+}
+frame_lit() { # $1 = raw frame; prints the percentage of sampled pixels that are lit
+  python3 - "$1" <<'PY'
+import struct, sys
+try:
+    data = open(sys.argv[1], 'rb').read()
+except OSError:
+    print(0); raise SystemExit
+if len(data) < 64:
+    print(0); raise SystemExit
+w, h, _ = struct.unpack('<III', data[:12])
+body = data[12:]
+if len(body) < w * h * 4:
+    body = data[16:]
+lit = tot = 0
+for y in range(0, h, 16):
+    row = y * w * 4
+    for x in range(0, w, 16):
+        i = row + x * 4
+        if i + 3 > len(body):
+            continue
+        tot += 1
+        if (body[i] + body[i + 1] + body[i + 2]) / 3 > 60:
+            lit += 1
+print(f"{100.0 * lit / tot:.1f}" if tot else 0)
+PY
+}
+tap_text() { # $1 = dump, rest = needles; taps the first match, 0 if it tapped something
+  local f="$1"; shift
+  local out
+  out=$(tap_by_text "$f" "$@") || return 1
+  set -- $out
+  adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+  note "tapped '$3' at $1,$2"
+  return 0
+}
+print_texts() { # $1 = dump; every text node, for the log and the evidence
+  grep -o 'text="[^"]*"' "$1" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | sort -u | head -40 | sed 's/^/    /'
 }
 perm_granted() { # $1 = permission
   adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -A3 "android.permission.$1" | grep -q "granted=true"
@@ -148,6 +193,26 @@ adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
 sleep 3; shot 01-open
 if wait_page; then :; else fail "the page never ran its own JS within a minute, so nothing about permissions was tested"; fi
 clear_system_hint
+# The page's JS runs seconds before the page paints: run 48013268947 dumped an empty tree and a 12 KB black
+# frame four seconds after the probe, while the same app rendered its dashboard a minute later. Nothing is
+# measured here until a frame is lit and the tree has nodes.
+PAINTED=no
+LIT=0; NODES=0
+for i in $(seq 1 20); do
+  adb exec-out screencap > ev/_paint.raw 2>/dev/null || true
+  LIT=$(frame_lit ev/_paint.raw)
+  ui_dump open
+  NODES=$(grep -o '<node' ev/ui-open.xml 2>/dev/null | wc -l | tr -d ' ')
+  if awk "BEGIN{exit !(${LIT:-0} >= 5)}" && [ "${NODES:-0}" -ge 3 ] \
+     && ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-open.xml 2>/dev/null; then
+    note "the page is painted: ${LIT}% of the frame lit, ${NODES} nodes in the tree, $(( i * 2 ))s after the probe"
+    PAINTED=yes; break
+  fi
+  sleep 2
+done
+if [ "$PAINTED" != yes ]; then
+  fail "the page never painted a lit frame with a readable tree in 40 s (last: ${LIT:-0}% lit, ${NODES:-0} nodes; a lock screen counts as neither), so nothing about the permission UI was measured"
+fi
 sleep 1; shot 02-page
 FOCUS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 "mCurrentFocus" || true)
 case "$FOCUS" in
@@ -160,42 +225,51 @@ else
   note "no system permission dialog at open, as intended"
 fi
 
-echo "=== the app's own permission UI"
-ui_dump open
-ROWS=$(grep -o 'text="[^"]*"' ev/ui-open.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -iE "camera|microphone|location|الكاميرا|الميكروفون|الموقع" | head -6)
-if [ -z "$ROWS" ]; then
-  unmeasured "the accessibility tree exposed no permission row (camera, microphone, location in either language), so the sheet could not be raised by name. The dump is ev/ui-open.xml; the frames are ev/01-open.png and ev/02-page.png"
-else
-  echo "  rows on screen:"; printf '    %s\n' $ROWS
+# The permission rows are not on the dashboard: the dashboard's "Camera" tile opens a camera. They live in
+# the app's own settings, under Permissions, which is what the patch's permState/requestPerm hooks feed.
+echo "=== the app's own permission rows, through the app's own settings"
+REACHED=no
+if [ "$PAINTED" = yes ]; then
+  if tap_text ev/ui-open.xml "settings" "الإعدادات" "الاعدادات"; then
+    sleep 2; shot 03-settings; ui_dump settings
+    echo "  what the settings screen shows:"; print_texts ev/ui-settings.xml
+    if tap_text ev/ui-settings.xml "permissions" "الأذونات" "الاذونات" "أذونات" "اذونات"; then
+      sleep 2; shot 04-permissions; ui_dump perms
+      echo "  what the permissions screen shows:"; print_texts ev/ui-perms.xml
+      REACHED=yes
+    else
+      unmeasured "the app's settings screen offered no permissions section to open (ev/ui-settings.xml), so its permission rows were never reached"
+    fi
+  else
+    unmeasured "no settings tile was found in the app's own tree (ev/ui-open.xml), so its permission rows were never reached"
+  fi
 fi
 
-for want in "CAMERA:camera الكاميرا" "ACCESS_FINE_LOCATION:location الموقع"; do
-  perm="${want%%:*}"; words="${want#*:}"
+for want in "CAMERA:camera,كاميرا:CAMERA,allow,ask,طلب,سماح,تفعيل" "ACCESS_FINE_LOCATION:location,الموقع:allow,ask,طلب,سماح,تفعيل"; do
+  perm="${want%%:*}"; rest="${want#*:}"; words="${rest%%:*}"; acts="${rest#*:}"
   echo "=== $perm"
-  if [ -z "$ROWS" ]; then
-    unmeasured "$perm was not driven: no row was found to tap"
+  if [ "$REACHED" != yes ]; then
+    unmeasured "$perm was not driven: the app's own permission rows were never reached"
     continue
   fi
   ui_dump "before-$perm"
-  # shellcheck disable=SC2086
-  if ! out=$(tap_by_text "ev/ui-before-$perm.xml" $words); then
-    unmeasured "$perm was not driven: no node matching '$words' in ev/ui-before-$perm.xml"
+  if ! out=$(python3 cortex-android-src/gate/rowtap.py "ev/ui-before-$perm.xml" "$words" "$acts"); then
+    unmeasured "$perm was not driven: no row labelled '$words' with an action of its own in ev/ui-before-$perm.xml"
     continue
   fi
-  note "tapping '$out'"
+  note "tapping $out"
   set -- $out; adb shell input tap "$1" "$2"
-  sleep 3; shot "03-$perm-after-tap"
+  sleep 3; shot "05-$perm-after-tap"
   if system_sheet_up; then
     note "the system permission controller is up, so this is Android's own sheet"
   else
-    fail "tapping the $perm row raised no system permission sheet: the app is still answering the request itself"
+    fail "tapping the app's own $perm row raised no system permission sheet: the app is still answering the request itself"
     continue
   fi
   ui_dump "sheet-$perm"
-  # shellcheck disable=SC2086
   if allow=$(tap_by_text "ev/ui-sheet-$perm.xml" "allow" "while using" "only this time" "السماح" "أثناء"); then
     set -- $allow; adb shell input tap "$1" "$2"
-    sleep 3; shot "04-$perm-after-allow"
+    sleep 3; shot "06-$perm-after-allow"
   else
     fail "the system sheet for $perm had no Allow button in its tree (ev/ui-sheet-$perm.xml)"
     continue
