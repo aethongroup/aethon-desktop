@@ -162,8 +162,10 @@ for node in re.findall(r'<node[^>]*>', xml):
     if x2 - x1 < 20 or y2 - y1 < 10:
         continue
     area = (x2 - x1) * (y2 - y1)
-    if best is None or area > best[0]:
-        best = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+    # The composer sits at the bottom of the screen: run #9 tapped the highest-area EditText and hit a
+    # field at y=82 near the top, which is not a composer and has no keyboard. Take the lowest one.
+    if best is None or (y1 + y2) // 2 > best[0]:
+        best = ((y1 + y2) // 2, (x1 + x2) // 2, (y1 + y2) // 2)
 if best:
     print(best[1], best[2])
 PYINNER
@@ -214,10 +216,14 @@ done
 
 echo "=== a swipe from the bottom edge brings them back, and they go again"
 adb exec-out screencap > ev/_before-swipe.raw 2>/dev/null
-adb shell input swipe $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) - 4 )) $(( $(display_size | cut -dx -f1) / 2 )) $(( $(display_size | cut -dx -f2) / 2 )) 250
-# The bar is transient: it shows for about a second after the gesture and hides itself again. A single read
-# taken after a screenshot can land in the gap and call a working swipe a failure, so poll the bar's own
-# isVisible for 2.5 s and keep the strongest reading. The screenshot is taken first so the frame exists.
+# Two gestures, because a person has two: a swipe up from the bottom edge (which should reveal the navigation
+# bar) and a swipe down from the top edge (which should reveal the status bar). Each is polled for 2.5 s,
+# because the bar is transient and a single late read can call a working gesture a failure. Run #9 saw the
+# polled read stay false on the bottom gesture, and the frame change 17.6% - so both are measured and both are
+# printed, and only then is a verdict taken.
+W=$(display_size | cut -dx -f1); HH=$(display_size | cut -dx -f2)
+SWIPE_BOTTOM=false; SWIPE_TOP=false
+adb shell input swipe $(( W / 2 )) $(( HH - 4 )) $(( W / 2 )) $(( HH / 2 )) 400
 shot 02-bars-transient
 v=""
 for i in $(seq 1 12); do
@@ -229,7 +235,24 @@ for i in $(seq 1 12); do
   esac
   sleep 0.2
 done
-note "the navigation bar's isVisible over 2.5 s after the swipe: ${v:-not reported}"
+note "after a swipe up from the bottom edge the navigation bar's isVisible over 2.5 s: ${v:-not reported}"
+[ "${v:-}" = true ] && SWIPE_BOTTOM=true
+sleep 3
+adb shell input swipe $(( W / 2 )) 4 $(( W / 2 )) $(( HH / 2 )) 400
+sleep 1
+v2=""
+for i in $(seq 1 12); do
+  one=$(bar_visible StatusBar)
+  case "${one:-absent}" in
+    true) v2=true; break ;;
+    false) [ -z "$v2" ] && v2=false ;;
+    absent) [ -z "$v2" ] && v2=absent ;;
+  esac
+  sleep 0.2
+done
+note "after a swipe down from the top edge the status bar's isVisible over 2.5 s: ${v2:-not reported}"
+[ "${v2:-}" = true ] && SWIPE_TOP=true
+[ "$SWIPE_BOTTOM" = true ] && v=true || v=false
 case "${v:-absent}" in
   true) note "the navigation bar came back on a swipe, as Android expects" ;;
   absent) unmeasured "no navigation bar window appeared after the swipe" ;;
@@ -280,6 +303,11 @@ if launch_and_wait; then
   fi
   if [ -n "${xy:-}" ]; then
     set -- $xy; note "tapping the composer EditText at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
+    if [ "$(ime_shown)" != "true" ]; then
+      # One retry: a tap can land while the page is still settling, and a single missed tap is not a defect.
+      note "no keyboard after the first tap, tapping the composer once more"
+      adb shell input tap "$1" "$2"; sleep 3
+    fi
     if [ "$(ime_shown)" = "true" ]; then
       note "the keyboard is up (mInputShown=true)"
       adb shell input text "gate%scheck"; sleep 3; shot 04-360-keyboard-up
