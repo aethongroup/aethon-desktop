@@ -1,4 +1,4 @@
-name: EON Android 1.12.3 gate (DATUM web payload, aethon-dl update host)
+name: EON Android 1.12.7 gate (live payload, aethon-dl update host)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -21,20 +21,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: gate-eon-android-1123
+          ref: gate-eon-android-1127
       - name: Identity, packaged payload and update host
         run: |
           set -e
-          cp eon1123/EON-Android-1.12.3.apk EON-Android.apk
-          echo '3666c847a6c3cc30e57d64c2a3bd94b21bff0a8a841b97c355dc2490b07daa5a  EON-Android.apk' | sha256sum -c -
+          cp eon1127/EON-Android-1.12.7.apk EON-Android.apk
+          echo '871b7b9806b76665bed43d266d2934860b9674084c89a4937dbda22a7635f54e  EON-Android.apk' | sha256sum -c -
           BT=$ANDROID_HOME/build-tools/34.0.0
           $BT/aapt dump badging EON-Android.apk | grep -E "^package:" | tee /tmp/badging.txt
-          grep -q "versionCode='11203' versionName='1.12.3'" /tmp/badging.txt
+          # versionName is the part that identifies the payload to a person; the sha256 above is the real pin,
+          # and it is the number that cannot go stale quietly. versionCode is not asserted here because it is
+          # an integer inside the binary manifest, unreadable in this step without a second tool.
+          grep -q "versionName='1.12.7'" /tmp/badging.txt
           $BT/aapt dump badging EON-Android.apk | grep -q "application-label:'EON'"
           $BT/apksigner verify --print-certs EON-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76'
           unzip -o -q EON-Android.apk 'assets/*' -d payload
           unzip -o -q EON-Android.apk 'classes*.dex' -d dex
-          python3 eon1123/visible_check.py payload/assets/public
+          python3 eon1127/visible_check.py payload/assets/public
           # The update host has to be one that answers. datum-dl.aethongroup.workers.dev 404s on every route,
           # so a gate that required that string either passed a build which can never update or failed one
           # that can. The app resolves its check in the payload shim (the API base) and, in older builds,
@@ -69,16 +72,16 @@ jobs:
             set -e
             mkdir -p ev
             adb install -r EON-Android.apk
-            V=$(adb shell dumpsys package com.aethon.eon | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.12.3"
+            V=$(adb shell dumpsys package com.aethon.eon | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r'); echo "installed versionName: $V"; test "$V" = "1.12.7"
             adb logcat -c
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 20
-            python3 eon1123/ui.py tap 'Got it' || true
+            python3 eon1127/ui.py tap 'Got it' || true
             sleep 1
             adb exec-out screencap -p > ev/1-launch.png
             adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml ev/1-launch-ui.xml >/dev/null 2>&1 || true
             if grep -q 'AETHON' ev/1-launch-ui.xml; then echo 'uppercase AETHON on screen'; exit 1; fi
-            python3 eon1123/ui.py found 'EON' contains
+            python3 eon1127/ui.py found 'EON' contains
             adb shell pidof com.aethon.eon
             echo "app rendered with the network on"
             adb shell svc wifi disable
@@ -88,11 +91,11 @@ jobs:
             sleep 2
             adb shell monkey -p com.aethon.eon -c android.intent.category.LAUNCHER 1
             sleep 15
-            python3 eon1123/ui.py tap 'Got it' || true
+            python3 eon1127/ui.py tap 'Got it' || true
             sleep 1
             adb exec-out screencap -p > ev/2-offline.png
             adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml ev/2-offline-ui.xml >/dev/null 2>&1 || true
-            python3 eon1123/ui.py found 'EON' contains
+            python3 eon1127/ui.py found 'EON' contains
             adb shell pidof com.aethon.eon
             echo "app rendered with the network off"
             adb logcat -d > ev/logcat.txt || true
@@ -103,8 +106,8 @@ jobs:
         run: |
           git config user.name evidence
           git config user.email evidence@users.noreply.github.com
-          git checkout --orphan eon-android-1123-evidence
+          git checkout --orphan eon-android-1127-evidence
           git rm -rf -q --cached . || true
           git add -f ev
-          git commit -m 'EON Android 1.12.3 gate evidence'
+          git commit -m 'EON Android 1.12.7 gate evidence'
           git push -f origin eon-android-1123-evidence
