@@ -170,6 +170,30 @@ if best:
     print(best[1], best[2])
 PYINNER
 }
+# A locked phone is not the app. Run #9's fullscreen frames are the device lock screen ("Swipe up to
+# unlock", 08:20) while the log said the window owned the display and the bars were hidden - so those
+# verdicts, and the swipe FAIL after them, were measurements of a phone. The app is asserted in front, and a
+# phone that will not stay unlocked fails the run as a lock failure instead of inventing app defects.
+app_in_front() {
+  local i
+  for i in 1 2 3; do
+    ui_dump front
+    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-front.xml 2>/dev/null; then
+      note "the lock screen is up (attempt $i): unlocking and bringing the app back to the front"
+      device_ready
+      adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+      sleep 3
+      continue
+    fi
+    if grep -qi 'CORTEX' ev/ui-front.xml 2>/dev/null; then
+      note "the app is in front: its own tree is on screen (ev/ui-front.xml)"
+      return 0
+    fi
+    note "the tree in front is not the app yet (attempt $i)"
+    sleep 3
+  done
+  return 1
+}
 launch_and_wait() {
   adb logcat -c
   adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
@@ -191,7 +215,10 @@ echo "=== the app's window owns the display"
 if ! launch_and_wait; then fail "the page never ran its own JS, so nothing here was measured against a live app"; fi
 device_ready
 clear_system_hint
-sleep 2; shot 01-fullscreen
+if ! app_in_front; then
+  fail "the phone would not stay unlocked with the app in front, so nothing in the fullscreen phase is a measurement of CORTEX"
+fi
+sleep 1; shot 01-fullscreen
 FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
 if [ -z "$FRAME" ]; then
   unmeasured "the window manager did not report the app's frame, so 'the app owns the whole display' was not measured"
@@ -289,6 +316,9 @@ device_ready
 if launch_and_wait; then
   device_ready
   clear_system_hint
+  if ! app_in_front; then
+    fail "at 360 the phone would not stay unlocked with the app in front, so the keyboard case is not a measurement of CORTEX"
+  fi
   ui_dump 360
   # The composer has to be an input, not a control that happens to be called "Messages": the previous
   # needle matched the launcher's Messages tile, tapped it, and failed the keyboard case on a tap that never
