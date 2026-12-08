@@ -1,4 +1,4 @@
-const C = "v858";
+const C = "v859";
 const FILES = ["./",
   "viewer",
   "app.js",
@@ -12,7 +12,6 @@ const FILES = ["./",
   "lucid-device.js",
   "lucid-extras.js",
   "lucid-union.js",
-  "aethon-auth.js",
   "aethon-splash.js",
   "manifest.webmanifest",
   "datum-mark-glyph.svg",
