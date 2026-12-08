@@ -429,7 +429,11 @@ async function hashLine(env, product, os, refresh) {
   var prefixes = prefixesFor(p, os);
   if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404);
   var repo = repoFor(product);
-  var c = await candidateList(env, repo, prefixes, refresh);
+  // The os hint matters: without it fillChain() returns immediately and the walk back through older
+  // releases never happens, so a platform whose newest tag has no build for it (linux sits at 5.83.0
+  // while the newest tag is 5.84.0) resolved to no_asset here while /version/<product>/<os> resolved it
+  // fine. Same call describe() makes, for the same reason.
+  var c = await candidateList(env, repo, prefixes, refresh, null, [os]);
   var r = resolve(c.list, prefixes, os);
   if (!r.rel || !r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel ? r.rel.tag : null }, 404);
   var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
