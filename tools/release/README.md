@@ -105,6 +105,16 @@ flipped to private therefore moves its whole pipeline onto a quota silently. So 
 change its triggers to tag-only, stop running the full OS matrix on every push, and tell the owner.
 `overdrive`, 2026-12-08: a floor of 100 runs and 292 wall-clock minutes in one day in a private repo.
 
+### A readiness check must assert the app has left its opening screen
+
+Not that pixels arrived. Every product here has an opening animation now, and the orb on LUCID's opening
+screen is 129 KB at 412 and 28 KB at 360 - it passes any "did anything draw" threshold, so a gate that
+waits for pixels starts tapping a screen that has no composer on it yet. Wait until the frame is several
+times the opening frame (the gate uses three times, with a floor), and fail saying the app never left its
+opening screen when it does not: that is a true statement about the run either way, which a false pass is
+not. Measured on 2026-12-08, after a gate typed into the launcher's search box believing it had a
+composer.
+
 ### A payload tag is `lucide-payload-*`, and both spellings resolve
 
 The convention in `make-payload.mjs` and in every historical tag is `lucide-payload-vNNN` - with the e.

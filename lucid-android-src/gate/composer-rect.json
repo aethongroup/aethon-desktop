@@ -1,0 +1,5 @@
+{
+  "_about": "The composer element's rect in CSS px, read from the app's own DOM by the QA probe (document.getElementById('composer').getBoundingClientRect()) with the keyboard away, at each viewport width the gate drives. The gate converts these with the device's real density, so the tap lands on the element rather than on a percentage of the screen. Regenerate them from the QA gate's probe-*.jsonl when the shell changes; a width with no rect here fails the gate loudly instead of tapping a guess.",
+  "412": { "top": 605, "bottom": 666, "w": 384, "vh": 732 },
+  "360": { "top": 672, "bottom": 734, "w": 332, "vh": 800 }
+}
