@@ -38,8 +38,8 @@
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 239,
-    "at": "2026-12-07"
+    "keys": 303,
+    "at": "2026-12-08"
   },
   "th-TH": {
     "source": "machine",
@@ -89,8 +89,8 @@
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
-    "keys": 300,
-    "at": "2026-12-07"
+    "keys": 303,
+    "at": "2026-12-08"
   },
   "az-AZ": {
     "source": "machine",
@@ -324,6 +324,34 @@
     "at": "2026-12-08"
   },
   "sr-RS": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "xh-ZA": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "so-SO": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "yo-NG": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 303,
+    "at": "2026-12-08"
+  },
+  "zu-ZA": {
     "source": "machine",
     "reviewed": false,
     "gate": "tools/i18n-pack-gate.mjs",
