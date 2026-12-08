@@ -211,7 +211,18 @@ dump_ui "$OUT/ui-after-task.xml"
 note "the panel says after the task, whole:"
 panel_text "$OUT/ui-after-task.xml" | tr '|' '\n' | sed -n '1,40p' | cut -c1-140
 adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control|LUCID .*control" | tail -25 > "$OUT/control-log.txt"
-note "control log:"; sed -n 1,15p "$OUT/control-log.txt" | cut -c1-160
+note "control log:"; sed -n 1,40p "$OUT/control-log.txt" | cut -c1-200
+# The task now says how it ended on its own line, and that line has to survive the service bouncing:
+# if it is missing, the phone has no answer to give a person about the task they just started.
+case "$(panel_text "$OUT/ui-after-task.xml")" in
+  *"Wi-Fi is on"*|*"Wi-Fi switch"*|*"Wi-Fi is still off"*|*"would not take a press"*|*"Could not open Settings"*)
+    note "the panel carries the task's own last line" ;;
+  *) fail "the panel does not carry how the task ended (read: $(panel_text "$OUT/ui-after-task.xml" | cut -c1-200))" ;;
+esac
+# Why the service unbinds is the system's answer, not ours: our service logs every connect and unbind,
+# but only AccessibilityManagerService says what made it do that.
+adb_t logcat -d 2>/dev/null | grep -iE "AccessibilityManagerService|AccessibilityServiceConnection" | tail -60 > "$OUT/a11y-after-task.txt"
+note "the system's own accessibility log, after the task:"; cut -c1-200 "$OUT/a11y-after-task.txt" | sed -n 1,25p
 adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "settings" \
   && note "Settings is in front, which is where the task left the phone" \
   || note "Settings is not in front at the end; the task may have finished from another screen"

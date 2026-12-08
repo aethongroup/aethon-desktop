@@ -31,6 +31,12 @@ public final class ControlEngine {
 
     private static final String TAG = "LUCID-Control";
 
+    /* The last finished task, kept so the panel can still say how it ended after the system has
+       re-bound the service and published a fresh "off" state over the top of it. */
+    private State lastFinished;
+    /** What the last look for the Wi-Fi switch actually saw, so a search that finds nothing can say why. */
+    private volatile String lastSearch = "no search yet";
+
     public static final int TOTAL_STEPS = 4;
 
     /** What the panel and the notification are told, every time something changes. */
@@ -82,6 +88,8 @@ public final class ControlEngine {
     public void setListener(Listener l) { this.listener = l; }
 
     public State state() { return state; }
+
+    public State lastFinished() { return lastFinished; }
 
     public boolean isRunning() { return worker != null && worker.isAlive(); }
 
@@ -186,11 +194,14 @@ public final class ControlEngine {
     /* ------------------------------------------------------------- helpers */
 
     private void step(int n, String text) {
+        Log.i(TAG, "step " + n + "/" + TOTAL_STEPS + ": " + text);
         publish(new State(true, n, TOTAL_STEPS, text, null));
     }
 
     private void finish(String outcome, String text) {
-        publish(new State(false, TOTAL_STEPS, TOTAL_STEPS, text, outcome));
+        Log.i(TAG, "task ended " + outcome + ": " + text);
+        lastFinished = new State(false, TOTAL_STEPS, TOTAL_STEPS, text, outcome);
+        publish(lastFinished);
         Thread t = worker;
         worker = null;
         if (t != null && t != Thread.currentThread()) { /* the thread ends by itself */ }
@@ -217,10 +228,22 @@ public final class ControlEngine {
         while (System.currentTimeMillis() < end) {
             if (stopRequested) return null;
             AccessibilityNodeInfo n = findSwitch();
-            if (n != null) return n;
+            if (n != null) { Log.i(TAG, "the Wi-Fi switch was found: " + describe(n)); return n; }
             try { Thread.sleep(250); } catch (InterruptedException e) { return null; }
         }
+        Log.i(TAG, "no Wi-Fi switch in " + ms + "ms; the last look saw " + lastSearch);
         return null;
+    }
+
+    private String describe(AccessibilityNodeInfo n) {
+        try {
+            String cls = n.getClassName() == null ? "?" : n.getClassName().toString();
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            return cls + "#" + id + " checkable=" + n.isCheckable() + " checked=" + n.isChecked()
+                    + " clickable=" + n.isClickable();
+        } catch (Throwable t) {
+            return "a node that would not describe itself: " + t.getClass().getSimpleName();
+        }
     }
 
     private boolean switchReadsOn() {
@@ -231,42 +254,67 @@ public final class ControlEngine {
     /** The Wi-Fi toggle, searched across every window the service can see. */
     private AccessibilityNodeInfo findSwitch() {
         LucidControlService s = LucidControlService.get();
-        if (s == null) return null;
+        if (s == null) { lastSearch = "the service is not bound, so there is no screen to read"; return null; }
+        StringBuilder diag = new StringBuilder();
         List<AccessibilityNodeInfo> roots = new ArrayList<AccessibilityNodeInfo>();
         try {
             List<AccessibilityWindowInfo> wins = s.getWindows();
+            diag.append("windows=").append(wins == null ? "null" : String.valueOf(wins.size()));
             if (wins != null) {
                 for (AccessibilityWindowInfo w : wins) {
                     AccessibilityNodeInfo r = w.getRoot();
                     if (r != null) roots.add(r);
                 }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            diag.append(" windows threw ").append(t.getClass().getSimpleName());
+        }
         try {
             AccessibilityNodeInfo active = s.getRootInActiveWindow();
+            diag.append(" active=")
+                .append(active == null ? "null" : String.valueOf(active.getPackageName()));
             if (active != null) roots.add(active);
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            diag.append(" active threw ").append(t.getClass().getSimpleName());
+        }
         for (AccessibilityNodeInfo r : roots) {
-            AccessibilityNodeInfo hit = breadthFirst(r);
+            AccessibilityNodeInfo hit = breadthFirst(r, diag);
             if (hit != null) return hit;
         }
+        lastSearch = diag.toString();
         return null;
     }
 
-    private AccessibilityNodeInfo breadthFirst(AccessibilityNodeInfo root) {
+    private AccessibilityNodeInfo breadthFirst(AccessibilityNodeInfo root, StringBuilder diag) {
         Deque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
         q.add(root);
         int guard = 0;
+        int checkables = 0;
         while (!q.isEmpty() && guard++ < 4000) {
             AccessibilityNodeInfo n = q.poll();
             if (n == null) continue;
             if (looksLikeWifiSwitch(n)) return n;
+            /* Every checkable node the walk passes is named in the log, so a search that comes back
+               empty says what the screen had on it instead of only that the switch was not there. */
+            if (checkables < 8) {
+                boolean chk = false;
+                try { chk = n.isCheckable(); } catch (Throwable ignored) { }
+                if (chk) {
+                    checkables++;
+                    String cls = n.getClassName() == null ? "?" : n.getClassName().toString();
+                    String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+                    CharSequence t = n.getText();
+                    diag.append(" [checkable ").append(cls).append('#').append(id)
+                        .append(" text=").append(t == null ? "" : t.toString()).append(']');
+                }
+            }
             int kids = n.getChildCount();
             for (int i = 0; i < kids; i++) {
                 AccessibilityNodeInfo c = n.getChild(i);
                 if (c != null) q.add(c);
             }
         }
+        diag.append(" walked=").append(guard).append(" checkables=").append(checkables);
         return null;
     }
 

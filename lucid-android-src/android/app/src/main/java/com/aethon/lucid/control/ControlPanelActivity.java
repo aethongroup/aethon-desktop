@@ -39,7 +39,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     private static final int CARD = 0xFF141227;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView status, stepText;
+    private TextView status, stepText, outcome;
     private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn;
     private static final int REQ_NOTIFY = 7401;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
@@ -102,6 +102,17 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         status.setPadding(dp(12), dp(10), dp(12), dp(10));
         status.setBackgroundColor(CARD);
         col.addView(status, full());
+
+        /* How the last task ended, on its own line. The status line above follows the permission, and the
+           system can re-bind the service mid-task and flip that line to "off" - which must not be the
+           last thing a person reads about a task they just started. */
+        outcome = new TextView(this);
+        outcome.setTextColor(INK);
+        outcome.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        outcome.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams olp = full();
+        olp.topMargin = dp(8);
+        col.addView(outcome, olp);
 
         /* --- the permission block, shown while it is off --- */
         LinearLayout setup = new LinearLayout(this);
@@ -313,5 +324,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         }
         stepText.setText(TextUtils.isEmpty(s.text) ? "" : s.text);
         stopBtn.setEnabled(s.running);
+        ControlEngine.State last = ControlEngine.get(this).lastFinished();
+        outcome.setText(last == null ? "" : last.text);
+        outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
     }
 }
