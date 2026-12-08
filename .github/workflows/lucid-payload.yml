@@ -31,15 +31,63 @@ jobs:
         with:
           node-version: 22
 
-      - name: The web tree must be the deployed site
+      - name: The desktop package must carry the version being released
         shell: bash
         run: |
           set -e
-          LIVE=$(curl -fsSL https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"')
+          # make-payload refuses to pack when lucid-desk-src/package.json disagrees with --version. Made
+          # a manual step, every APK waits on someone landing one line, and the release that stalls at
+          # 3am is the one nobody is awake to unstick. So this workflow owns the bump: it writes it,
+          # commits it under a label that says a machine did it, and pushes.
+          #
+          # A dirty tree is a FAIL, never a commit: a bump landed on top of somebody's half-finished
+          # edit is how a working tree gets lost. Stash or commit your work, then dispatch again.
+          test -z "$(git status --porcelain)" || { echo "FAIL: the working tree is not clean, so this workflow will not commit a version bump on top of it:"; git status --short; exit 1; }
+          HAVE=$(jq -r .version lucid-desk-src/package.json)
+          WANT="${{ inputs.version }}"
+          if [ "$HAVE" = "$WANT" ]; then echo "lucid-desk-src/package.json already says $WANT"; exit 0; fi
+          echo "lucid-desk-src/package.json says $HAVE; this release is $WANT, so the workflow bumps it"
+          jq --arg v "$WANT" '.version = $v' lucid-desk-src/package.json > /tmp/pkg.json
+          mv /tmp/pkg.json lucid-desk-src/package.json
+          git config user.email "ci@aethongroup.dev"
+          git config user.name "aethon-ci-agent"
+          git add lucid-desk-src/package.json
+          git commit -q -m "automated: lucid-desk-src/package.json -> $WANT for payload ${{ inputs.tag }}" \
+            -m "Written by the payload workflow, which owns this line: make-payload refuses to pack a payload whose desktop package disagrees with the version being released."
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git rebase origin/main > /tmp/rb.log 2>&1 || { echo "FAIL: the rebase onto origin/main failed, so the bump was not pushed"; tail -5 /tmp/rb.log; exit 1; }
+            if git push origin HEAD:main; then echo "pushed the version bump: $(git log --oneline -1)"; break; fi
+            echo "push rejected by a concurrent push, retrying"
+            sleep 3
+          done
+          test "$(jq -r .version lucid-desk-src/package.json)" = "$WANT" || { echo "FAIL: the package still does not say $WANT"; exit 1; }
+
+      - name: Record the build the site is serving, and refuse a payload older than it
+        shell: bash
+        run: |
+          set -e
+          # The comparison that matters is against the site as it was WHEN THIS PACKED, and it has to be
+          # recorded, because the site moves every few minutes: a build-time check against the live site
+          # would fail for a correct payload the moment the next deploy landed, and a guard that cries
+          # wolf gets deleted. So the live build is written into the manifest here, and the APK job
+          # compares the payload against this number, not against whatever is live at that later minute.
+          LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"')
           REPO=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | grep -o '"[^"]*"' | tr -d '"')
-          echo "live site build: $LIVE; repo lucid-web build: $REPO"
-          test -n "$LIVE" || { echo "FAIL: the live site served no build id"; exit 1; }
-          test "$LIVE" = "$REPO" || { echo "FAIL: the repo's lucid-web is $REPO and the deployed site is $LIVE, so a payload from this tree would not be the site it claims"; exit 1; }
+          echo "live site build at pack time: $LIVE; repo lucid-web build: $REPO"
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id, so there is nothing to record for this payload"; exit 1; }
+          test -n "$REPO" || { echo "FAIL: lucid-web/sw.js carries no build id"; exit 1; }
+          LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
+          RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)
+          test -n "$LN" -a -n "$RN" || { echo "FAIL: could not read a numeric build from live '$LIVE' or repo '$REPO'"; exit 1; }
+          if [ "$RN" -lt "$LN" ]; then
+            echo "FAIL: lucid-web is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into lucid-web, then pack."
+            exit 1
+          fi
+          if [ "$RN" -gt "$LN" ]; then
+            echo "WARN: lucid-web is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+          fi
+          echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
 
       - name: Make the payload
         shell: bash
@@ -47,7 +95,14 @@ jobs:
           set -e
           node tools/release/make-payload.mjs --product lucid --web lucid-web --desktop lucid-desk-src \
             --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload
-          jq '{payload_tag, version, web_build, assets: (.assets|map_values(.name))}' dist/payload/lucid-payload-manifest.json
+          # The manifest has to say which build the site was serving when this was packed, or the APK job
+          # has no honest number to compare against and would have to fall back to the live site.
+          jq --arg site "$SITE_BUILD_AT_PACK" '. + {site_build_at_pack: $site}' \
+            dist/payload/lucid-payload-manifest.json > /tmp/manifest.json
+          mv /tmp/manifest.json dist/payload/lucid-payload-manifest.json
+          jq '{payload_tag, version, web_build, site_build_at_pack, assets: (.assets|map_values(.name))}' dist/payload/lucid-payload-manifest.json
+          jq -e '.site_build_at_pack | type == "string" and length > 0' dist/payload/lucid-payload-manifest.json > /dev/null \
+            || { echo "FAIL: the manifest did not keep site_build_at_pack"; exit 1; }
 
       - name: Publish it
         shell: bash
@@ -58,5 +113,7 @@ jobs:
           cd dist/payload
           gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
             --title "LUCID payload ${{ inputs.tag }}" \
-            --notes "Payload for LUCID ${{ inputs.version }}, packed from lucid-web in this repo." \
+            --notes "Payload for LUCID ${{ inputs.version }}, packed from lucid-web in this repo.
+          
+          Two numbers: the tag ${{ inputs.tag }} is a counter, and the web build inside is the manifest's web_build. The manifest also records site_build_at_pack, the build the site was serving when this was packed, which is what the APK job checks this payload against." \
             *.tar.gz *.zip lucid-payload-manifest.json

@@ -53,6 +53,27 @@ bite, all found on 2026-12-08 while making the payload for 1.9.49:
 `lucide-payload-v784` carries web build `v785`: `make-payload` stamps a fresh build id when it
 packs, so the tag cannot be the build id. Two numbers in one release, and guessing which is which
 has cost hours before. The rule: **every payload release body names both**, the tag and the
-`web_build` from its manifest, and the APK workflow compares that `web_build` against the live
-site before it builds anything.
+`web_build` from its manifest.
+
+### The payload is held to the site as it was when it was packed, not as it is now
+
+The site deploys every few minutes, so a build-time comparison against the live site fails a correct
+payload the moment the next deploy lands. A guard that cries wolf twice gets switched off, and then
+there is no guard. So the payload records `site_build_at_pack` in its manifest, and the rules are:
+
+- Pack time: the repo's `lucid-web` must not be older than the site; a tree newer than the site is a
+  deploy in flight and only warns.
+- Build time: the payload must not be older than the `site_build_at_pack` it records. That is the
+  defect the guard exists for, and it fails.
+- Build time, live site newer than the payload: expected, so it warns and the APK ships the shell it
+  carries. The next payload picks up the newer site.
+
+### The payload workflow owns the desktop package version
+
+`lucid-desk-src/package.json` must equal the version being released or `make-payload` refuses. That
+bump is the workflow's job, not a person's: a manual step means every APK waits on someone landing
+one line, and the release that stalls at 3am is the one nobody is awake to unstick. The workflow
+writes the bump, commits it as `automated: lucid-desk-src/package.json -> <version> for payload
+<tag>`, pushes it, and **fails if the working tree is dirty** rather than committing on top of
+someone else's half-finished edit. Do not "fix" this back into a manual step.
 
