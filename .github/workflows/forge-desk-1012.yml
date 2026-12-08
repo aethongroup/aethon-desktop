@@ -38,7 +38,7 @@ jobs:
           mkdir -p work
           cp -r forge-desk-src/. work/
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ matrix.ver }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win --publish never -c.nsis.artifactName=${{ matrix.p }}-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -465,7 +465,7 @@ jobs:
           mkdir -p work out
           cp -r forge-desk-src/. work/
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ matrix.ver }}';j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ matrix.ver }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe work/dist/*.AppImage dist/*.exe dist/*.AppImage 2>/dev/null | head -1)"
           cp work/dist/*.AppImage work/dist/*.deb out/
           ls -l out

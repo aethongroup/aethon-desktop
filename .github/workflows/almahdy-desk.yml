@@ -27,7 +27,7 @@ jobs:
       - name: Build the AppImage and the deb
         run: |
           set -e
-          node -e "const f='almahdy-desk-src/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${{ inputs.version }}';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='almahdy-desk-src/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ inputs.version }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)}"
           grep -q "المهدي" almahdy-desk-src/main.js || { echo "FAIL: the shell does not name the store"; exit 1; }
           grep -q "https://almahdy-store.pages.dev/" almahdy-desk-src/main.js || { echo "FAIL: the shell does not point at the live store"; exit 1; }
           (cd almahdy-desk-src && npm install --no-audit --no-fund 2>&1 | tail -3)

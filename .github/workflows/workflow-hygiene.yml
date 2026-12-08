@@ -1,0 +1,25 @@
+name: Workflow hygiene
+# The one rule that keeps 8 Dec from happening again: a workflow reads the payload's version and
+# asserts it, it never writes a version over the package. tests/no-version-writes.mjs holds the rule
+# and tests/version-write-exceptions.json freezes the workflows that still do it, so the list can
+# shrink and cannot grow. This runs on any change to a workflow, which is when a new writer would land.
+on:
+  push:
+    paths:
+      - '.github/workflows/**'
+      - 'tests/no-version-writes.mjs'
+      - 'tests/version-write-exceptions.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  no-version-writes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No workflow writes a version over the package it builds
+        run: node tests/no-version-writes.mjs
