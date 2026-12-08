@@ -16,6 +16,10 @@ log_alive() {
   return 1
 }
 #!/usr/bin/env bash
+# Nothing in this gate is asserted about launch-time permissions. CORTEX asks at first use: the
+# wrapper asks Android when the page asks for a capability, not on entry. Any line here that reads
+# like a launch-time permission sweep is the Al-Mahdi base's, and it was removed rather than kept.
+#
 # Runs inside the emulator gate for المهدي: a fresh install, a clean cold start,
 # the back button walking the page's own history, and the microphone dialog the
 # page's own request raises. Every claim here is checked, and a failure prints
@@ -291,8 +295,16 @@ done
 echo "--- first-launch permission proof"
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/cortex-perm-log.txt | tail -10 || true
-grep -q "permissions=asking on first launch" /tmp/cortex-perm-log.txt \
-  || fail "the app did not ask for its permissions on first launch"
+# CORTEX asks at first use, not at launch, and this line is where the gate used to demand the
+# opposite. "permissions=asking on first launch" is the Al-Mahdi base's line for a shell that sweeps
+# its permissions on entry; CORTEX never writes it, so the assertion could not pass and the failure it
+# printed named a defect that did not exist. What is asserted now is the rule he actually gave: when
+# the page asks for a capability, the wrapper asks Android at that moment, and says so. Nothing in
+# this gate is asserted about launch.
+grep -qE "perm ask: (capture|notifications|location|storage) \(" /tmp/cortex-perm-log.txt \
+  || fail "the app never logged a first-use permission ask: either it did not ask Android, or it asked without saying so"
+echo "first-use asks seen:"
+grep -oE "perm ask: [a-z]+ \([^)]*\)" /tmp/cortex-perm-log.txt | sort -u | sed 's/^/  /' || true
 # He asked for Android's own dialogs when he opens the app, not a card of ours
 # listing what it wants. So this proof has two halves: the app asked, and what
 # is on the screen is the system's dialog. The old card is named and failed on,

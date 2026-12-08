@@ -211,6 +211,7 @@ public class MainActivity extends Activity {
     /* Posts one notification, asking for POST_NOTIFICATIONS first on API 33+ where Android requires it. */
     boolean postNotification(String title, String body) {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.i("CORTEX", "perm ask: notifications (POST_NOTIFICATIONS) at first use");
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PERM);
             return false;
         }
@@ -847,12 +848,14 @@ public class MainActivity extends Activity {
     boolean askFiles() {
         try {
             if (Build.VERSION.SDK_INT >= 30) {
+                android.util.Log.i("CORTEX", "perm ask: storage (MANAGE_APP_ALL_FILES_ACCESS_PERMISSION) at first use");
                 try {
                     startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", Uri.parse("package:" + getPackageName())));
                 } catch (Exception e) {
                     startActivity(new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"));
                 }
             } else {
+                android.util.Log.i("CORTEX", "perm ask: storage (READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE) at first use");
                 requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"}, 9);
             }
             return true;
@@ -1224,6 +1227,8 @@ public class MainActivity extends Activity {
                             return;
                         }
                         MainActivity.this.pendingPerm = permissionRequest;
+                        android.util.Log.i("CORTEX", "perm ask: capture (" + android.text.TextUtils.join(", ", need)
+                                + ") at first use, because the page asked for it");
                         MainActivity.this.requestPermissions(need.toArray(new String[0]), MainActivity.PERM);
                     }
                 });
@@ -1247,6 +1252,7 @@ public class MainActivity extends Activity {
                 }
                 MainActivity.this.pendingGeoOrigin = origin;
                 MainActivity.this.pendingGeoCallback = callback;
+                android.util.Log.i("CORTEX", "perm ask: location (ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION) at first use, because the page asked for it");
                 MainActivity.this.requestPermissions(perms, MainActivity.GEO);
             }
         });
@@ -1298,6 +1304,13 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     public void onRequestPermissionsResult(int i, String[] strArr, int[] iArr) {
+        /* What Android answered, one line per permission. The emulator gate reads these to prove the
+           dialog was answered and not merely photographed, and until now it was looking for a line
+           this app never wrote - it was inherited from the Al-Mahdi base, which logs it. */
+        for (int k = 0; k < strArr.length && k < iArr.length; k++) {
+            android.util.Log.i("CORTEX", "first-run permission " + strArr[k]
+                    + " granted=" + (iArr[k] == PackageManager.PERMISSION_GRANTED));
+        }
         PermissionRequest permissionRequest;
         if (i == PERM && (permissionRequest = this.pendingPerm) != null) {
             if (iArr.length <= 0 || iArr[0] != 0) {
