@@ -44,8 +44,12 @@ html{background:var(--bg,#07040a)}
 @media (max-width:560px){
   #app>#stage{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0;height:auto;max-height:none;min-height:0}
   #preview{max-height:none;max-width:100%}
-  #tlHeadBtns{flex-wrap:wrap;overflow-x:visible;height:auto;justify-content:center;row-gap:4px}
+  /* v257: the timeline header holds one row. Wrapping it onto a second row cost 40px, and at 360 that
+     40px was the whole track area - zero scrubbable pixels on the commonest Android width there is. The
+     secondary tools move behind the header's own ⋯ instead of onto a second row. */
+  #tlHeadBtns{flex-wrap:nowrap;overflow-x:auto;height:auto;justify-content:flex-start;row-gap:0}
   #tlHeadBtns>*{flex:0 0 auto}
+  #btnTlMore{display:none;min-width:36px}
   #timeline{flex:1 1 auto;min-height:0}
   #tlScroll{min-height:96px}
   /* Below 560 the app itself scrolls, and the mode bar is fixed over the bottom of the viewport. With no
@@ -464,6 +468,15 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
 #morePop.open{display:flex}
 #morePop button,#morePop select{width:100%;text-align:start}
 #btnMore{min-width:36px}
+#tlOverPop{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;z-index:70;min-width:190px}
+#tlOverPop.open{display:flex}
+#tlOverPop button{width:100%;text-align:start}
+/* v257: below 381px the timeline header cannot carry all thirteen tools on one row, so the secondary
+   tools live behind its own ⋯ rather than wrapping onto a second row that costs the track area. */
+@media (max-width:380px){
+  #tlHeadBtns #btnWave,#tlHeadBtns #btnFit,#tlHeadBtns #btnMSel,#tlHeadBtns #addShape,#tlHeadBtns #addDesign,#tlHeadBtns #addCaptions,#tlHeadBtns #btnVO,#tlHeadBtns #btnMusic,#tlHeadBtns #btnSfx{display:none}
+  #btnTlMore{display:inline-flex;align-items:center;justify-content:center}
+}
 #photom,#csm,#bcm{position:fixed;inset:0;z-index:96;display:none;flex-direction:column;background:var(--bg)}
 #photom.open,#csm.open,#bcm.open{display:flex}
 #psHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
@@ -5165,6 +5178,28 @@ const paintFwd=()=>{pop.querySelectorAll("button[data-fwd]").forEach(b=>{const f
 paintFwd();
 new MutationObserver(paintFwd).observe(document.documentElement,{attributes:true,attributeFilter:["lang","dir"]});
 const set=o=>{pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
+mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
+document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
+pop.addEventListener("click",e=>{if(e.target.tagName==="BUTTON")set(false);});
+addEventListener("keydown",e=>{if(e.key==="Escape")set(false);});
+})();
+
+/* ---------- v257: timeline header overflow ---------- */
+(function(){
+const $=i=>document.getElementById(i);
+const bar=$("tlHeadBtns");if(!bar)return;
+const SECONDARY=["btnWave","btnFit","btnMSel","addShape","addDesign","addCaptions","btnVO","btnMusic","btnSfx"];
+const pop=document.createElement("div");pop.id="tlOverPop";document.body.appendChild(pop);
+const mb=document.createElement("button");mb.id="btnTlMore";mb.textContent="\u22ef";mb.title="More";mb.setAttribute("aria-label","More");mb.setAttribute("aria-haspopup","true");mb.setAttribute("aria-expanded","false");
+bar.appendChild(mb);
+/* Copies forward their click to the real control, so there is still one implementation of each tool. */
+SECONDARY.forEach(id=>{const src=$(id);if(!src)return;const b=document.createElement("button");b.dataset.fwd=id;
+  const paint=()=>{b.textContent=(src.title||src.textContent.trim()||src.getAttribute("aria-label")||"");b.title=src.title||"";};paint();
+  new MutationObserver(paint).observe(src,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["title"]});
+  b.addEventListener("click",()=>{set(false);src.click();});
+  pop.appendChild(b);});
+const place=()=>{const r=mb.getBoundingClientRect();pop.style.top=Math.max(8,r.top-pop.offsetHeight-6)+"px";pop.style.left=Math.min(r.left,innerWidth-pop.offsetWidth-8)+"px";};
+const set=o=>{if(o){pop.classList.add("open");place();}else pop.classList.remove("open");mb.setAttribute("aria-expanded",String(o));};
 mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
 document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
 pop.addEventListener("click",e=>{if(e.target.tagName==="BUTTON")set(false);});
