@@ -251,6 +251,19 @@ const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { c
 /* Gemini first for builds: its quota is its own, while Workers AI is a 10,000-neuron daily pool
    shared with the other DATUM products, and the build path was spending refusals out of it. Workers
    AI stays as the fallback, not the road. */
+/* WHAT ONE BUILD COSTS IN WORKERS AI NEURONS
+   Workers AI does not return a neuron count, so this is computed from what it does return (tokens)
+   times Cloudflare's published per-model rate, and every Workers AI build row now records the token
+   counts it was computed from. Input is measured from BUILD_SYS (1,831 chars, ~490 tokens); output
+   is the 13,200-character document the build path actually returns (~3,300 tokens).
+     qwen2.5-coder-32b-instruct   60,000 in / 90,909 out per M  -> ~329 neurons  (30 builds a day)
+     llama-3.3-70b-instruct-fp8   26,668 in / 204,805 out per M -> ~689 neurons  (14 builds a day)
+     mistral-small-3.1-24b        31,876 in / 50,488 out per M  -> ~182 neurons  (54 builds a day)
+     llama-3.1-8b-instruct         4,119 in / 34,868 out per M  -> ~117 neurons  (85 builds a day)
+   flux-1-schnell at 768x768 and 6 steps is ~68 neurons per image (146 images a day).
+   Rates: https://developers.cloudflare.com/workers-ai/platform/pricing/ (read 2026-12-08).
+   Which is why the order below is Gemini, Gemini lite, Pollinations, and Workers AI last: one build
+   through the 70b is 7% of the whole account's daily allowance, shared with three other products. */
 async function buildAnswer(env, ctx, bm) {
   /* Every provider is its own path with its own record. geminiCall walks the whole chain and reports
      only the last error, which made a 503 on flash-lite and a 503 on the pool look like the same
@@ -313,7 +326,11 @@ async function buildAnswer(env, ctx, bm) {
         const r = await timeout(env.AI.run(m, { messages: bm, max_tokens: 4500 }), 45000);
         const text = textOf(r).trim();
         const ok = isHtmlDoc(text);
-        usage(env, ctx, 'build', (m + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0);
+        /* Workers AI does not return neurons, so the row carries the token counts the response does
+           carry when it carries any. Neurons are those tokens times Cloudflare's published rate for
+           the model - see the cost note above buildAnswer. */
+        const u = (r && r.usage) ? (' in=' + (r.usage.prompt_tokens == null ? '?' : r.usage.prompt_tokens) + ' out=' + (r.usage.completion_tokens == null ? '?' : r.usage.completion_tokens)) : '';
+        usage(env, ctx, 'build', (m + u + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0);
         if (ok) return { text, model: m };
       } catch (e) { usage(env, ctx, 'build', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0); }
     }
