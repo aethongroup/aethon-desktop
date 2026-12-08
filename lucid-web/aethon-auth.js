@@ -31,7 +31,27 @@
      loaded still reaches these strings, and so the popup's labels are translatable like every
      other string in the product instead of living in a private two-language table. Same shape
      PRISM already runs, so every product behaves the same way. */
-  function tr(s) { try { if (typeof window.__PTR === 'function') { var v = window.__PTR(s); if (v) return v; } } catch (e) {} return s; }
+  /* Bidi isolate marks are not a translation. The page's translator wraps a value in U+2066..U+2069 for
+     a right-to-left interface, so an English string comes back wrapped and truthy: "if (v) return v"
+     accepted that as a translation, which is how this control read English inside an Arabic interface.
+     So the marks are stripped before the value is compared with the source, and the stripped text is
+     what comes back - a label that is still English is then visibly English, not English wearing the
+     costume of a translation. */
+  var BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+  function tr(s) {
+    try {
+      if (typeof window.__PTR === 'function') {
+        var v = window.__PTR(s);
+        if (v) {
+          var plain = String(v).replace(BIDI, '');
+          var src = String(s).replace(BIDI, '');
+          if (plain && plain !== src) return plain;
+          if (plain) return plain;
+        }
+      }
+    } catch (e) {}
+    return s;
+  }
   Object.keys(TEN).forEach(function (k) { var e = TEN[k]; Object.defineProperty(TEN, k, { get: function () { return tr(e); }, configurable: true }); });
   var T = ar ? TAR : TEN;
   /* Direction is not the same question as which table to read. The Arabic table is Arabic only, but
