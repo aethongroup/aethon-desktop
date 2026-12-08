@@ -1,4 +1,4 @@
-name: CORTEX desktop Linux (.deb)
+name: CORTEX desktop Linux (.deb and .AppImage)
 # CORTEX has shipped Windows only: cortex-desk-512.yml builds --win nsis and its setup host is a
 # .NET WinForms program, so no Linux package has ever existed and the program list correctly said so.
 # The app itself is Electron, so the payload can be packaged for Linux; this job does exactly that and
@@ -50,14 +50,22 @@ jobs:
           # nothing has been installed from it; the appId is deliberately NOT touched, because that is
           # what Windows identifies the product by and changing it would break upgrades for the people
           # who already have CORTEX there.
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.name='cortex-desktop';j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='DATUM <builds@aethongroup.example>';j.build.linux.executableName='cortex';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.name='cortex-desktop';j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb','AppImage'];j.build.linux.category='Utility';j.build.linux.maintainer='DATUM <builds@aethongroup.example>';j.build.linux.executableName='cortex';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const j=require('./work/package.json');console.log('packaging name:',j.name,'productName:',j.productName,'appId:',j.build.appId,'linux executable:',j.build.linux.executableName)"
-          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux deb --x64 --publish never) ) && break; echo "attempt $a failed, retrying"; sleep 10; done
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux deb AppImage --x64 --publish never) ) && break; echo "attempt $a failed, retrying"; sleep 10; done
           ls -l work/dist || true
           test -n "$(ls work/dist/*.deb 2>/dev/null)" || { echo "FAIL: the Linux build produced no .deb"; ls -l work/dist 2>/dev/null | head; exit 1; }
+          # The AppImage is built in the same run as the deb, on purpose: the download page was offering
+          # an AppImage two versions behind the deb beside it, because only the older workflow built one
+          # and this one had quietly stopped. A product that ships two Linux packages builds both or the
+          # page lies about one of them.
+          test -n "$(ls work/dist/*.AppImage 2>/dev/null)" || { echo "FAIL: the Linux build produced no .AppImage, so the page would keep offering an older one"; ls -l work/dist 2>/dev/null | head; exit 1; }
           echo "--- the deb"
           ls -l work/dist/*.deb
           sha256sum work/dist/*.deb | tee deb.sha256
+          echo "--- the AppImage"
+          ls -l work/dist/*.AppImage
+          sha256sum work/dist/*.AppImage | tee appimage.sha256
       - name: The deb must declare the version it was built for
         shell: bash
         run: |
@@ -70,6 +78,27 @@ jobs:
           # dpkg-deb dies of SIGPIPE, which under set -e failed this step after it had already passed.
           dpkg-deb -c "$DEB" > deb-contents.txt
           head -5 deb-contents.txt
+      - name: The AppImage declares the version it was built for
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPIMG=$(ls work/dist/*.AppImage | head -1)
+          chmod +x "$APPIMG"
+          # Structure only. This does not launch the AppImage, so it proves what is inside the package
+          # and says nothing about it starting; the deb gets the launch proof, and the two are not the
+          # same evidence.
+          ./"$APPIMG" --appimage-extract >/dev/null 2>&1
+          test -d squashfs-root || { echo "FAIL: $APPIMG does not extract"; exit 1; }
+          PV=$(node -p "require('./squashfs-root/resources/app/package.json').version")
+          echo "AppImage payload version: $PV | ordered as: $VERSION"
+          test "$PV" = "$VERSION" || { echo "FAIL: the AppImage carries $PV, not $VERSION"; exit 1; }
+          test -x squashfs-root/AppRun || { echo "FAIL: the AppImage has no executable AppRun"; exit 1; }
+          DE=$(ls squashfs-root/*.desktop | head -1)
+          test -n "$DE" || { echo "FAIL: the AppImage carries no desktop entry"; exit 1; }
+          grep -qi '^Name=.*CORTEX' "$DE" || { echo "FAIL: the AppImage desktop entry does not name CORTEX"; exit 1; }
+          grep -qi 'omniverse' "$DE" && { echo "FAIL: the AppImage desktop entry still carries the old name"; exit 1; }
+          echo "PASS: $APPIMG carries $VERSION, an AppRun and a CORTEX desktop entry (structure, not a launch)"
+
       - name: Install it and prove it comes up as CORTEX
         shell: bash
         run: |
@@ -140,9 +169,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cortex-linux-deb
+          name: cortex-linux
           path: |
             work/dist/*.deb
+            work/dist/*.AppImage
             deb.sha256
+            appimage.sha256
             deb.txt
           if-no-files-found: error
