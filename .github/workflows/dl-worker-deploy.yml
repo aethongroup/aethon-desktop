@@ -64,6 +64,34 @@ jobs:
           grep -q 'ident-android-v' /tmp/live-after.txt || { echo "FAIL: the live script still does not name ident-android-v"; exit 1; }
           echo "PASS: the live script names the ident-android-v family"
 
+      - name: Deploy the old hostname the 2.2.15 installs already call
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        working-directory: tools/release/datum-dl-worker
+        run: |
+          set -euo pipefail
+          # IDENT 2.2.15's own update check calls datum-dl, and datum-dl was never deployed. The same script
+          # under that name is what lets a stranded install update itself instead of waiting for a hand install.
+          npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -12
+          sleep 5
+          echo "== the route an IDENT 2.2.15 install asks (its own update check)"
+          curl -sS "https://datum-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/old-host.json
+          cat /tmp/old-host.json; echo
+          python3 - <<'PY2'
+          import json
+          d = json.load(open('/tmp/old-host.json'))
+          bad = []
+          if not d.get('version'):
+              bad.append('no version, so a 2.2.15 install would still see nothing')
+          if 'store' in str(d.get('file', '')).lower():
+              bad.append('offers the store build to an install that updates itself')
+          if bad:
+              print('FAIL: ' + '; '.join(bad)); raise SystemExit(1)
+          print('PASS: datum-dl answers the old install with %s (%s)' % (d.get('version'), d.get('file')))
+          PY2
+
       - name: The routes an app asks
         shell: bash
         env:

@@ -1,0 +1,14 @@
+# The hostname the first IDENT installs already ask for.
+#
+# IDENT 2.2.15 - the build our own /get page has been handing out - calls
+# https://datum-dl.aethongroup.workers.dev/version/sentrix/android for its update check. That worker was
+# never deployed (the answer is 404 "error code: 1042"), so every phone that installed 2.2.15 from our page
+# sits on it with an updater that cannot see anything, and the only way off it is a manual install.
+#
+# This is the same script as aethon-dl, deployed under the name those phones already call, so their own
+# updater starts answering without anyone touching the phone. Keep it deployed for as long as a 2.2.15
+# install can exist: removing it re-strands exactly the phones it un-strands.
+name = "datum-dl"
+main = "worker.js"
+compatibility_date = "2026-11-20"
+workers_dev = true
