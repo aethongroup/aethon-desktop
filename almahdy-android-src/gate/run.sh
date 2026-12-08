@@ -94,10 +94,16 @@ echo "--- cold start frames"
 # centre is the middle of that window, not the middle of the screen. Run 48005296690 put the mark at
 # 540,1070 on a 1080x2220 screen - exactly (2220-80)/2 - and the gate called it off centre because
 # INSET_BOTTOM defaulted to 0. Measured before the launch, while the bars are still up.
-INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
-  | sed -nE 's/.*mStableInsets=Rect\((-?[0-9]+), (-?[0-9]+) - (-?[0-9]+), (-?[0-9]+)\).*/\4/p' | head -1)
+# The app's own insets log is the authority when the wrapper writes one - cutout.sh already reads padBottom
+# from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
+# mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
+INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2)
+if [ -z "${INSET_BOTTOM:-}" ]; then
+  INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+    | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+fi
 export INSET_BOTTOM
-echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the window manager}"
+echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
 
 # The state of the device the strip was taken on, captured while it is still the
