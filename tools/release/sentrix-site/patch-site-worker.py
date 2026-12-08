@@ -65,12 +65,14 @@ PATCHES = [
     (
         "the version list asks the router for the Android build instead of trusting the release feed",
         "async function latestReleases(env) {",
-        "async function routerVersion() {\n  try {\n    const r = await fetch(\"https://aethon-dl.aethongroup.workers.dev/version/sentrix/android\", { signal: AbortSignal.timeout(5e3) });\n    if (!r.ok) return null;\n    const j = await r.json();\n    const s = String(j && j.version || \"\");\n    return /^\\d+\\.\\d+\\.\\d+$/.test(s) ? s : null;\n  } catch (e) {\n    return null;\n  }\n}\n__name(routerVersion, \"routerVersion\");\n__name2(routerVersion, \"routerVersion\");\nasync function latestReleases(env) {",
+        "async function routerVersion() {\n  try {\n    const r = await fetch(\"https://aethon-dl.aethongroup.workers.dev/version/sentrix/android\", { signal: AbortSignal.timeout(5e3) });\n    if (!r.ok) return null;\n    const j = await r.json();\n    const s = String(j && j.version || \"\");\n    return /^\\d+\\.\\d+\\.\\d+$/.test(s) ? s : null;\n  } catch (e) {\n    return null;\n  }\n}\n__name(routerVersion, \"routerVersion\");\n__name2(routerVersion, \"routerVersion\");\nasync function latestReleases(env){",
+        "__name2(routerVersion, \"routerVersion\");",
     ),
     (
         "a network failure reads as a plain sentence, not the browser's own error string, and it is the only place errors are turned into text",
         "async function api(m,p,b){",
-        "function errText(e) {\n  const s = String((e && e.message) || '');\n  if (!s || /failed to fetch|networkerror|load failed|fetch|aborted|timeout|network connection/i.test(s))\n    return T('The server could not answer just now. Try again.');\n  return s;\n}\n__name(errText, \"errText\");\n__name2(errText, \"errText\");\nasync function api(m,p,b){",
+        "function errText(e) {\n  const s = String((e && e.message) || '');\n  if (!s || /failed to fetch|networkerror|load failed|fetch|aborted|timeout|network connection/i.test(s))\n    return T('The server could not answer just now. Try again.');\n  return s;\n}\n__name(errText, \"errText\");\n__name2(errText, \"errText\");\nasync function api(m,p,b) {",
+        "__name2(errText, \"errText\");",
     ),
     (
         "the fetch in api() turns a dropped connection into that sentence instead of throwing the engine's TypeError",
@@ -110,12 +112,15 @@ def main() -> int:
         # Comparing the replacement itself fails when the replacement holds non-ASCII text (the live bundle
         # does not keep Arabic byte-identical to this file) or when the replacement is edited after a deploy.
         marker = entry[3] if len(entry) > 3 else repl
+        # The marker is checked before the anchor: a patch whose replacement keeps part of the anchor text
+        # would otherwise be applied again on every run, and two copies of a function is a syntax error in
+        # a module. Already applied wins over the anchor still being there.
+        if text.count(marker) >= 1:
+            print("already applied: %s" % what)
+            already += 1
+            continue
         n = text.count(anchor)
         if n == 0:
-            if text.count(marker) >= 1:
-                print("already applied: %s" % what)
-                already += 1
-                continue
             print("FAIL: anchor not found, nothing written: %s" % what)
             print("  looked for: %s" % anchor)
             return 2
