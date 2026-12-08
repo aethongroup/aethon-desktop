@@ -2039,25 +2039,22 @@ function wire() {
 
   $('#setLang').onchange = (e) => {
     const code = e.target.value;
-    /* The switch path re-renders only what renderAll() rebuilds; static markup keeps the previous
-       language until a reload (measured: 17 Latin words left after switching to Arabic, 8 after a
-       reload). Persist the choice and let the boot path, which is the one proven to render fully,
-       draw it. applyLang() stays for callers that already hold the pack. */
-    const inMemory = !!(window.LUCIDTR && window.LUCIDTR[code]);
-    if (code !== 'en' && !inMemory) { S.lang = code; try { saveNow(); } catch (err) {} location.reload(); return; }
-    applyLang(code);
-    /* hasPack() answers "is the pack in memory", and applyLang() fetches it asynchronously, so asking
-       it here said "not translated" for Arabic on the very pick that was loading Arabic. The
-       declaration in LUCID_HAVE is the honest question: does a pack exist on disk. */
-    const declared = window.LUCID_HAVE || ['en'];
-    const mach = window.LUCID_MACHINE || [];
-    if (code !== 'en' && mach.indexOf(code) >= 0) {
-      /* Said once, at the pick, because the group label is above the list and the person has already
-         scrolled past it by the time the interface changes. */
-      toast(t('Machine translation'));
-    } else if (code !== 'en' && declared.indexOf(code) < 0) {
-      toast(t('That language is not translated yet - the interface stays English until it is'));
-    }
+    if (code === S.lang) return;
+    /* One path for every pick, and it includes the way back to English. Measured on the live v833
+       page: picking Hausa and then English left the static markup in Hausa ("Daga DATUM", "Sabuwar
+       hira") while the picker said English, because the reload was wired only for the direction away
+       from English and applyLang() cannot repaint the strings that are in the markup. Persist the
+       choice and let the boot path draw, which is the one path proven to repaint every string. */
+    S.lang = code;
+    try { saveNow(); } catch (err) {}
+    try {
+      if (code !== 'en' && (window.LUCID_MACHINE || []).indexOf(code) >= 0) {
+        sessionStorage.setItem('lucidMachineNotice', code);
+      } else {
+        sessionStorage.removeItem('lucidMachineNotice');
+      }
+    } catch (err) {}
+    location.reload();
   };
   { const r = $('#setReply'); r.innerHTML = '<option value="auto">' + trText(t('Auto')) + '</option>' + window.LUCID_LANGS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join(''); r.value = S.reply || 'auto'; r.onchange = () => { S.reply = r.value; save(); toast(t('Saved')); }; }
   $('#setName').oninput = (e) => { S.name = e.target.value.slice(0, 40); save(); };
@@ -2418,6 +2415,16 @@ async function init() {
   if (S.lang && S.lang !== 'en' && !(window.LUCIDTR && window.LUCIDTR[S.lang])) applyLang(S.lang);
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   markReady();
+  /* The machine-translation notice used to be a toast at the moment of the pick, and the reload above
+     would swallow it. It is kept, once per pick, from the flag the picker leaves behind: a machine
+     pack is never presented as a reviewed one, in the list or after the switch. */
+  try {
+    const notice = sessionStorage.getItem('lucidMachineNotice');
+    if (notice && notice === S.lang) {
+      sessionStorage.removeItem('lucidMachineNotice');
+      setTimeout(() => { try { toast(t('Machine translation')); } catch (e) {} }, 700);
+    }
+  } catch (e) {}
   await loadChats();
   /* Default folder names are words, not names. Seeding them in the interface language at creation
      is what makes a German user's folders born Arbeit and Lernen; painting them at render time
