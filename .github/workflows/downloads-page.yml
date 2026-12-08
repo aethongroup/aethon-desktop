@@ -195,9 +195,18 @@ jobs:
           grep -q 'There is no download at this address' /tmp/nf.html || { echo "FAIL: the 404 body is not our 404 page"; head -c 200 /tmp/nf.html; exit 1; }
           # A checksum route that answers the page is a soft pass, the same defect class as a missing
           # file that returns 200. A known key must be 64 hex characters and an unknown key a real 404.
-          SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows")
+          # Same propagation as the header: the first read after a deploy can still be the previous
+          # deployment, which answered this path with the page. Retry, then judge.
+          SHA=""
+          for i in $(seq 1 12); do
+            SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows" | tr -d '\n')
+            case "$SHA" in
+              *'<html'*|'') echo "sha256 route not the new one yet ($i)"; sleep 5;;
+              *) break;;
+            esac
+          done
           echo "sha256/eon/windows: $SHA"
-          printf '%s' "$SHA" | tr -d '\n' | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: /sha256/eon/windows is not a 64-character hex digest"; exit 1; }
+          printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: /sha256/eon/windows is not a 64-character hex digest"; exit 1; }
           SHACODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
           echo "sha256 for an unknown key answered $SHACODE"
           test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
