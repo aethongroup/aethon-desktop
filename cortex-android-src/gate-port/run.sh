@@ -272,7 +272,16 @@ echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own inse
 APP_COLORS=cortex-android-src/app/src/main/res/values/colors.xml
 APP_SPLASH=$(sed -n 's/.*name="splash_bg">\(#[0-9a-fA-F]\{6\}\).*/\1/p' "$APP_COLORS" 2>/dev/null | head -1)
 APP_PAGE=""
+# The page colour the phone actually serves is in the APK's own assets, because the web build is
+# packaged there and the tree's assets/ directory is empty. Reading the tree is what made this gate
+# report the splash colour as the page colour and call the step "no theme-color in the tree".
+if [ -n "${APK:-}" ] && [ -f "$APK" ]; then
+  APP_PAGE=$(unzip -p "$APK" assets/index.html 2>/dev/null \
+    | sed -n 's/.*name="theme-color" content="\(#[0-9a-fA-F]\{6\}\)".*/\1/p' | head -1 || true)
+  [ -n "$APP_PAGE" ] && echo "page colour read from the APK's own assets/index.html ($APK)"
+fi
 for cand in cortex-android-src/app/src/main/assets/index.html cortex-src/public/index.html; do
+  [ -n "$APP_PAGE" ] && break
   [ -f "$cand" ] || continue
   APP_PAGE=$(sed -n 's/.*name="theme-color" content="\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$cand" 2>/dev/null | head -1)
   [ -n "$APP_PAGE" ] && { echo "page colour read from $cand"; break; }
@@ -280,6 +289,20 @@ done
 [ -n "$APP_SPLASH" ] || fail "could not read splash_bg from $APP_COLORS"
 [ -n "$APP_PAGE" ] || { APP_PAGE=$APP_SPLASH; echo "no theme-color in the tree, so the splash colour is also the page colour"; }
 echo "the app's own fills: splash $APP_SPLASH, page $APP_PAGE"
+# What the mark looks like, read from the app's own mark image composited over its own fill. A
+# constant list in the harness is how the pill in the top right came to be read as the launch mark
+# (run 48090242312): "not the fill" is not a description of a mark.
+MARK_PNG=$(ls cortex-android-src/app/src/main/res/drawable-xxhdpi/splash_mark.png \
+             cortex-android-src/app/src/main/res/drawable-*/splash_mark.png 2>/dev/null | head -1 || true)
+if [ -n "$MARK_PNG" ] && command -v magick >/dev/null 2>&1; then
+  MARK_COLOURS=$(magick "$MARK_PNG" -background "$APP_SPLASH" -flatten -format %c histogram:info:- 2>/dev/null \
+    | sort -rn | sed -n 's/.*#\([0-9A-Fa-f]\{6\}\).*/\1/p' \
+    | awk -v f="${APP_SPLASH#\#}" 'tolower($0) != tolower(f)' | head -3 | sed 's/^/#/' | paste -sd, - || true)
+  if [ -n "$MARK_COLOURS" ]; then
+    export FRAME_MARK_COLOURS=$MARK_COLOURS
+    echo "the mark's own colours: $MARK_COLOURS (from $MARK_PNG over $APP_SPLASH)"
+  fi
+fi
 LAUNCH_FILL=${LAUNCH_FILL:-$APP_SPLASH}
 FRAME_FILL=${FRAME_FILL:-$APP_SPLASH,$APP_PAGE}
 if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then

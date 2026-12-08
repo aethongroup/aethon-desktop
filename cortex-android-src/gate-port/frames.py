@@ -35,6 +35,18 @@ FILLS = tuple(
     for h in os.environ.get('FRAME_FILL', '#f4efe8,#12161b').split(',')
 )
 LIGHT, NIGHT = (FILLS + ((244, 239, 232), (18, 22, 27)))[:2]
+# The mark's own colours, from the app's drawable: emerald #10b981, its darker edge #0f8f65, gold
+# #ffd86b on CORTEX's fill. "Not the fill" is not a mark: run 48090242312 read the page's own
+# Sign in pill (a grey/white rounded rect in the top right) as the launch mark and then failed the
+# launch for a mark that was "off centre". A mark is the mark's colours, in the middle, square.
+MARK_COLOURS = tuple(
+    tuple(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+    for h in os.environ.get('FRAME_MARK_COLOURS', '#10b981,#0f8f65,#ffd86b').split(',')
+)
+MARK_FUZZ = int(os.environ.get('FRAME_MARK_FUZZ', '18'))          # % per channel, for antialiasing
+MARK_MIN_SHARE = float(os.environ.get('FRAME_MARK_MIN_SHARE', '0.002'))  # of the app area
+MARK_ASPECT = (float(os.environ.get('FRAME_MARK_ASPECT_MIN', '0.6')),
+               float(os.environ.get('FRAME_MARK_ASPECT_MAX', '1.7')))
 DENSITY = float(os.environ.get('FRAME_DENSITY', '3.0'))   # px per dp on the device
 SHORT_DP = float(os.environ.get('FRAME_SHORT_DP', '360'))
 FRACTION = float(os.environ.get('FRAME_FRACTION', '0.296'))
@@ -117,19 +129,60 @@ def ink_box(path, fill, fuzz=8):
     return bw, bh, bx, by + top, w, h
 
 
+def mark_ink(path):
+    """The mark's own pixels: its palette, inside the app's area, as a box and a share of the area.
+
+    Painted white where a pixel matches the palette, black everywhere else, so the box is the mark's
+    shape rather than "whatever is not the background". A rounded grey pill, a white button and a
+    status-bar icon all come back with no palette pixels at all, which is what makes them not marks.
+    """
+    out = prop(path, '%[fx:w]x%[fx:h]')
+    w, h = [int(v) for v in out.split('x')]
+    top = int(round(BAR_TOP_DP * DENSITY))
+    bottom = int(round(BAR_BOTTOM_DP * DENSITY))
+    ch = h - top - bottom
+    if ch < h // 2:
+        top, bottom, ch = 0, 0, h
+    args = ['magick', path, '-crop', '%dx%d+0+%d' % (w, ch, top), '+repage']
+    for c in MARK_COLOURS:
+        args += ['-fuzz', '%d%%' % MARK_FUZZ, '-fill', 'white', '-opaque', 'rgb(%d,%d,%d)' % c]
+    args += ['-fill', 'black', '+opaque', 'white', '-colorspace', 'gray', '-threshold', '50%']
+    r = subprocess.run(args + ['-format', '%[fx:mean]', 'info:'], capture_output=True, text=True)
+    try:
+        share = float(r.stdout.strip() or 0)
+    except ValueError:
+        share = 0.0
+    r = subprocess.run(args + ['-trim', '-format', '%wx%h%X%Y', 'info:'], capture_output=True, text=True)
+    m = re.match(r'(\d+)x(\d+)\+(-?\d+)\+(-?\d+)', r.stdout.strip())
+    if not m:
+        return share, None
+    bw, bh, bx, by = (int(g) for g in m.groups())
+    if bw <= 2 or bh <= 2:
+        return share, None
+    return share, (bw, bh, bx, by + top, w, h)
+
+
 def classify(path):
     colours = int(prop(path, '%k') or 0)
     dom = dominant(path)
     fill = dom if dom in FILLS else None
-    box = None
     if fill is not None:
+        share, mbox = mark_ink(path)
+        if mbox is not None and share >= MARK_MIN_SHARE:
+            bw, bh = mbox[0], mbox[1]
+            aspect = bw / float(bh)
+            if MARK_ASPECT[0] <= aspect <= MARK_ASPECT[1] and (bw * bh) / float(mbox[4] * mbox[5]) < 0.12:
+                return 'mark', colours, dom, mbox
         box = ink_box(path, fill)
-    if box is not None:
-        bw, bh, bx, by, w, h = box
-        area = (bw * bh) / float(w * h)
-        if area < 0.12:
-            return 'mark', colours, dom, box
-        return 'page', colours, dom, box
+        if box is not None:
+            bw, bh, bx, by, w, h = box
+            area = (bw * bh) / float(w * h)
+            if area < 0.12:
+                # Something is drawn on the fill, and it is not the mark's colours: the page's own
+                # chrome on a window that has not painted yet, or an overlay. Not a mark, and named
+                # as its own thing so the strip can say what it actually caught.
+                return 'content', colours, dom, box
+            return 'page', colours, dom, box
     if colours <= 8:
         return 'fill', colours, dom, None
     return 'page', colours, dom, None
@@ -227,7 +280,10 @@ if not fillframes:
 
 # 2b. The launch surface must actually be in the strip, and centred.
 if not marks:
-    bad.append('FAIL: no cold-start frame shows the launch mark; the first screen is not the package')
+    bad.append('NO MARK IN ANY FRAME: no cold-start frame shows the launch mark in its own colours, '
+               'centred - the app never paints it (the frames above are what the strip did catch: '
+               '%s)'
+               % (', '.join('%s %s' % (os.path.basename(p), k) for _, p, k, _, _, _ in rows) or 'nothing'))
 for k, path, box, when in marks:
     bw, bh, bx, by, w, h = box
     cx, cy = bx + bw / 2.0, by + bh / 2.0

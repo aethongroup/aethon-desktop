@@ -452,6 +452,22 @@ public class MainActivity extends Activity {
          * answers false, and its bridge has no notification methods, so the page
          * can say what it is instead of showing a panel that can never fill.
          */
+        /* The page's own first painted frame. The shell holds its opening until this arrives, so the
+           hand-over happens on a paint. Run 48090242312 measured what the old signals did: the cover was
+           taken away at onPageCommitVisible (the page has a document, not a frame) and again at
+           onPageFinished (before the page's boot class is dropped), and the strip caught the empty window
+           between them as a frame of flat fill. Neither of those is a paint; this is. */
+        @JavascriptInterface
+        public void pageReady() {
+            MainActivity.this.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    android.util.Log.i("CORTEX", "page signalled its first painted frame");
+                    MainActivity.this.revealPage();
+                }
+            });
+        }
+
         @JavascriptInterface
         public boolean hasNotificationCentre() {
             return false;
@@ -1039,12 +1055,18 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 if (!MainActivity.this.pageShown) {
-                    android.util.Log.i("CORTEX", "page shown without a commit signal, after 2.5 s");
+                    /* A backstop only. The page signals its own first frame; this exists for a page
+                       that cannot (an old build, a script error) and it is long enough that it cannot
+                       fire while the app is still painting. */
+                    android.util.Log.i("CORTEX", "page never signalled a paint, opening removed after 8 s");
                     MainActivity.this.revealPage();
                 }
             }
-        }, 2500);
-        this.web.setBackgroundColor(-16315626);
+        }, 8000);
+        /* The window behind the page is the app's own launch fill, not a second dark. It was #070b16
+           here while the splash and the page are #04100b, so any frame between the cover and the
+           page's first paint was a different colour from both sides of it. */
+        this.web.setBackgroundColor(getResources().getColor(R.color.splash_bg));
         this.web.setFocusable(true);
         this.web.setFocusableInTouchMode(true);
         this.web.requestFocus();
@@ -1085,7 +1107,9 @@ public class MainActivity extends Activity {
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
             @Override // android.webkit.WebViewClient
             public void onPageCommitVisible(WebView webView, String url) {
-                MainActivity.this.revealPage();
+                /* Not a paint: the document has committed and nothing of the app is on screen yet.
+                   The opening stays until the page calls pageReady(). */
+                android.util.Log.i("CORTEX", "page committed, opening still up");
             }
 
             @Override // android.webkit.WebViewClient
@@ -1127,7 +1151,8 @@ public class MainActivity extends Activity {
 
             @Override // android.webkit.WebViewClient
             public void onPageFinished(WebView webView, String str) {
-                MainActivity.this.revealPage();
+                /* Also not a paint, and it fires before the page's own first frame: the opening waits
+                   for pageReady() from the page itself. */
                 webView.evaluateJavascript(MainActivity.HOOK, null);
                 webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
                 MainActivity mainActivity = MainActivity.this;
