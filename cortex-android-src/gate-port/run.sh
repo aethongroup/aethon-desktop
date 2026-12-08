@@ -388,6 +388,23 @@ else
 fi
 sleep 8
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
+# Which signal lifted the opening. A backstop that fires is not a pass - it is the same defect with a
+# longer timer - so a cover that came away on a clock fails this phase even when the frames look right.
+# The app names the path on its own reveal line, and an APK that does not name one cannot be credited
+# with a hand-over it never showed.
+REVEAL=$(grep -o 'page shown, opening removed path=[a-z0-9-]*' /tmp/cortex-cold-log.txt 2>/dev/null | tail -1 | sed 's/.*path=//' || true)
+case "${REVEAL:-none}" in
+  drawn)
+    echo "PASS: the opening was lifted by the WebView's own drawn-frame callback (path=drawn)" ;;
+  backstop-700ms|timer-8s)
+    fail "the opening came away on a clock (path=$REVEAL), not on a drawn frame" ;;
+  no-visual-state-api|callback-refused)
+    echo "NOT MEASURED: the drawn-frame callback was unavailable on this device (path=$REVEAL), so the hand-over's signal is unproven" ;;
+  none)
+    echo "NOTE: this APK logs no reveal path, so which signal lifted the opening is unproven on it" ;;
+  *)
+    echo "NOTE: the app reported an unknown reveal path ($REVEAL)" ;;
+esac
 }
 
 
