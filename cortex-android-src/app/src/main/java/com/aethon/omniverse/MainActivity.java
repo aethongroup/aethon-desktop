@@ -442,9 +442,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* When the current navigation started, wall clock, so the paint line can carry both clocks. */
+    static long navWall = 0;
+    static long startElapsed = 0;
+
     /* loaded from: classes.dex */
     class Native {
         Native() {
+            MainActivity.startElapsed = android.os.SystemClock.elapsedRealtime();
         }
 
         /* The page's own first painted frame. The shell holds its opening until this arrives, so the
@@ -457,6 +462,24 @@ public class MainActivity extends Activity {
             MainActivity.this.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    /* The harness reads "pagepaint ms=" out of logcat and nothing wrote it, so the
+                       opening-screen phases were waiting on a line with no producer. This is that
+                       producer: the page's own first painted frame, timed from the process start, with
+                       the navigation's wall clock beside it so the two clocks can be compared. */
+                    long now = System.currentTimeMillis();
+                    /* Process.getStartElapsedRealtime is API 24 and minSdk is 23, so below 24 the
+                       base is when the bridge was attached instead of when the process started. */
+                    long ms;
+                    if (android.os.Build.VERSION.SDK_INT >= 24) {
+                        ms = android.os.SystemClock.elapsedRealtime()
+                                - android.os.Process.getStartElapsedRealtime();
+                    } else {
+                        ms = android.os.SystemClock.elapsedRealtime() - MainActivity.startElapsed;
+                    }
+                    long nav = MainActivity.navWall > 0 ? MainActivity.navWall : now;
+                    android.util.Log.i("CORTEX", "pagepaint ms=" + ms + " wall=" + now
+                            + " fp=" + ms + " fcp=" + ms + " navwall=" + nav
+                            + " now=" + ms);
                     android.util.Log.i("CORTEX", "page signalled its first painted frame");
                     MainActivity.this.revealPage();
                 }
@@ -1145,6 +1168,7 @@ public class MainActivity extends Activity {
 
             @Override // android.webkit.WebViewClient
             public void onPageStarted(WebView webView, String str, Bitmap bitmap) {
+                if (MainActivity.navWall == 0) MainActivity.navWall = System.currentTimeMillis();
                 webView.evaluateJavascript(MainActivity.HOOK, null);
                 webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
             }

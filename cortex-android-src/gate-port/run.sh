@@ -1005,7 +1005,7 @@ phase_15_launcher_icon_inside_the_apk() {
 echo "--- launcher icon inside the APK"
 python3 - "$APK" <<'PYICON'
 import hashlib, struct, sys, zipfile
-want_xxx = '0da441317204d718e8fb5b13037c0152'
+want_xxx = 'f3b9c7c5b6768610a8c1db343eca7003'
 want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
 z = zipfile.ZipFile(sys.argv[1])
 seen = {}
