@@ -84,7 +84,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release upload eon-desktop-v1.12.7 eon-desk-src/dist/*.exe eon-desk-src/dist/*.dmg eon-desk-src/EON-1.12.7-*.sha256 --clobber
+          shopt -s nullglob
+          files=(eon-desk-src/dist/*.exe eon-desk-src/dist/*.dmg eon-desk-src/EON-1.12.7-*.sha256)
+          printf 'uploading: %s\n' "${files[@]}"
+          gh release upload eon-desktop-v1.12.7 "${files[@]}" --clobber
       - name: The route now offers 1.12.7 for this platform
         shell: bash
         run: |
