@@ -66,6 +66,26 @@ PATCHES = [
         "async function routerVersion() {\n  try {\n    const r = await fetch(\"https://aethon-dl.aethongroup.workers.dev/version/sentrix/android\", { signal: AbortSignal.timeout(5e3) });\n    if (!r.ok) return null;\n    const j = await r.json();\n    const s = String(j && j.version || \"\");\n    return /^\\d+\\.\\d+\\.\\d+$/.test(s) ? s : null;\n  } catch (e) {\n    return null;\n  }\n}\n__name(routerVersion, \"routerVersion\");\n__name2(routerVersion, \"routerVersion\");\nasync function latestReleases(env) {",
     ),
     (
+        "a network failure reads as a plain sentence, not the browser's own error string, and it is the only place errors are turned into text",
+        "async function api(m,p,b){",
+        "function errText(e) {\n  const s = String((e && e.message) || '');\n  if (!s || /failed to fetch|networkerror|load failed|fetch|aborted|timeout|network connection/i.test(s))\n    return T('The server could not answer just now. Try again.');\n  return s;\n}\n__name(errText, \"errText\");\n__name2(errText, \"errText\");\nasync function api(m,p,b){",
+    ),
+    (
+        "the fetch in api() turns a dropped connection into that sentence instead of throwing the engine's TypeError",
+        "body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json()",
+        "body:b===undefined?undefined:JSON.stringify(b)}).catch(function(net){throw new Error(errText(net))});const j=await r.json()",
+    ),
+    (
+        "the workflow list says the server could not answer and offers a retry, instead of printing the raw error",
+        "catch(e){$('#list').textContent=e.message}",
+        "catch(e){console.warn(e);const _l=$('#list');_l.textContent=errText(e);_l.append(el('button',{class:'g',style:'margin-top:8px',onclick:()=>loadList()},'Retry'))}",
+    ),
+    (
+        "a failed view says the same thing and offers a retry, instead of printing the raw error",
+        "catch(e){v.replaceChildren(el('div',{class:'failed'},e.message))}",
+        "catch(e){console.warn(e);v.replaceChildren(el('div',{class:'mut'},errText(e)),el('button',{class:'g',onclick:()=>show()},'Retry'))}",
+    ),
+    (
         "/dl/versions reports the Android version the router is actually serving",
         'return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
         'const _rv = await routerVersion();\n      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
