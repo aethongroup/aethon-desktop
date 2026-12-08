@@ -113,7 +113,9 @@ jobs:
           FAIL=0
           say() { echo "$@"; }
           say "== the console still answers, and it is the same build"
-          curl -sS -m 30 -o /tmp/page.html -w '  page http %{http_code} %{size_download} bytes\n' "$S/" || FAIL=1
+          # Cache-busted: the page is cached at the edge, and a check that reads a cached copy is a check
+          # of the deploy before this one.
+          curl -sS -m 30 -D /tmp/page.head -o /tmp/page.html -w '  page http %{http_code} %{size_download} bytes\n' "$S/?cb=$(date +%s)" || FAIL=1
           STAMP=$(grep -oE '<meta name="build" content="[^"]*"' /tmp/page.html | head -1)
           say "  build stamp: ${STAMP:-none}"
           say "== the Android button points at the router"
@@ -156,9 +158,29 @@ jobs:
               print('  FAIL: bindings lost: %s' % missing); raise SystemExit(1)
           print('  PASS: no binding was lost')
           PY
-          say "== the console's own script hash check"
-          python3 tools/sentrix-console-verify.py --url "$S/" > /tmp/console-verify.txt 2>&1 || FAIL=1
-          tail -5 /tmp/console-verify.txt
+          say "== the console's inline script is still allowed by its own CSP"
+          # tools/sentrix-console-verify.py judges the Sentrix console (its title and its SENTRIX wordmark),
+          # and this page is the IDENT console, so it failed a correct deploy on 2026-12-08. What matters
+          # here is only that the CSP still allows the script the page ships: if it does not, the browser
+          # blocks the console's own logic while the page still looks right.
+          python3 - <<'PY' || FAIL=1
+          import base64, hashlib, re
+          head = open('/tmp/page.head').read()
+          page = open('/tmp/page.html').read()
+          csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
+          scripts = [s for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S) if s.strip()]
+          if not scripts:
+              print('  FAIL: the page carries no inline script, so this is not the console')
+              raise SystemExit(1)
+          bad = 0
+          for s in scripts:
+              d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
+              if csp and ("'sha256-%s'" % d) in csp[0]:
+                  print('  inline script allowed by CSP: sha256-%s... (%d chars)' % (d[:16], len(s)))
+              else:
+                  print('  FAIL: inline script NOT allowed by CSP: sha256-%s...' % d[:16]); bad = 1
+          raise SystemExit(bad)
+          PY
           if [ "$FAIL" != "0" ]; then
             echo "ROLLING BACK: putting the live script back"
             cd work

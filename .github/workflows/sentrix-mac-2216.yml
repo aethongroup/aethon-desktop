@@ -39,7 +39,7 @@ jobs:
         run: |
           set -e
           cd work
-          APP=$(ls -d dist/mac/Sentrix.app 2>/dev/null || ls -d dist/mac*/Sentrix.app | head -1)
+          APP=$(ls -d dist/mac/*.app 2>/dev/null || ls -d dist/mac*/*.app | head -1)
           echo "app: $APP"
           ls -l "$APP/Contents/Resources" | head -20
           ICNS=$(ls "$APP/Contents/Resources"/*.icns | head -1)
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -eo pipefail
           cd work
-          APP=$(ls -d dist/mac/Sentrix.app 2>/dev/null || ls -d dist/mac*/Sentrix.app | head -1); echo "app: $APP"
+          APP=$(ls -d dist/mac/*.app 2>/dev/null || ls -d dist/mac*/*.app | head -1); echo "app: $APP"
           BIN="$APP/Contents/MacOS/Sentrix"
           ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
           ok=""
@@ -138,9 +138,9 @@ jobs:
             console.log('MAC APP GATE PASS');
           })().catch((e) => { console.log('FAIL: ' + e.message); process.exit(1); });
           JS
-          node ../../chk.js > ../../dom.txt 2>&1 || { cat ../../dom.txt; pkill -f Sentrix.app || true; exit 1; }
+          node ../../chk.js > ../../dom.txt 2>&1 || { cat ../../dom.txt; pkill -f *.app || true; exit 1; }
           cat ../../dom.txt
-          pkill -f Sentrix.app || true
+          pkill -f *.app || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
