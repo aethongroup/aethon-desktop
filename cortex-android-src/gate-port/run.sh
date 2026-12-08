@@ -104,7 +104,14 @@ if [ -z "${INSET_BOTTOM:-}" ]; then
 fi
 export INSET_BOTTOM
 echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
-ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
+CAP_RC=0
+ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" bash "$(dirname "$0")/capture.sh" || CAP_RC=$?
+# A capture that failed is reported, and the gate carries on to the launch phase: a phase that never runs looks
+# exactly like a phase that passed, which is the failure mode this gate exists to remove (parent, 2026-12-08
+# 11:19). If the strip really is missing, the launch phase says so itself, from the frames it does not have.
+if [ "$CAP_RC" -ne 0 ]; then
+  echo "NOTE: the cold-start capture returned $CAP_RC; the launch phase runs anyway and reports what it can see"
+fi
 
 # The state of the device the strip was taken on, captured while it is still the
 # state of the run. A single black frame followed by a live launcher with the app
