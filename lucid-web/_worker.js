@@ -772,7 +772,7 @@ async function handleDl(id, search) {
   /* The download worker caches the release list for 600s and only ?refresh=1 bypasses it. Dropping the
      query here made that documented switch unreachable from the site: minutes after a release, /dl/mac
      still answered with the previous tag and nothing the caller did could change it. */
-  return new Response(null, { status: 302, headers: { location: 'https://datum-dl.aethongroup.workers.dev/latest/lucid/' + id + (search || ''), 'cache-control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { location: 'https://aethon-dl.aethongroup.workers.dev/latest/lucid/' + id + (search || ''), 'cache-control': 'no-store' } });
 }
 
 /* Build-side files must never be served. A missing asset falls through to the app shell, so an old
