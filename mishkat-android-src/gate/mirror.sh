@@ -43,34 +43,62 @@ for f in data.json data.js stories.js; do
   if get "$f" 2>/dev/null; then echo "  data file: $f ($(stat -c%s "$DEST/$f") bytes)"; fi
 done
 
-# The recitation files, taken from the data the site itself ships.
-python3 - "$DEST" <<'PY' > /tmp/mishkat-audio.txt
-import os,re,sys
+# The recitation files. The site does not publish a list of them, and its story data does not name
+# files either: it names verses, as {k: surah, a: ayah}. The file for a verse is the verse, so the
+# list is derived from the catalog rather than guessed - audio/012004.mp3 is Yusuf 12:4 - and every
+# file the catalog implies has to answer as audio, not as the host's html fallback.
+python3 - "$DEST" <<'PY2' > /tmp/mishkat-audio.txt
+import json,os,sys
 d=sys.argv[1]
+path=os.path.join(d,'data.json')
 names=set()
-for root,_,files in os.walk(d):
-    for f in files:
-        if not f.endswith(('.json','.js')): continue
-        try: t=open(os.path.join(root,f),encoding='utf-8',errors='replace').read()
-        except OSError: continue
-        for m in re.finditer(r'["\'\(]([A-Za-z0-9_./-]*\.mp3)["\'\)]', t):
-            names.add(m.group(1).lstrip('./'))
+if os.path.exists(path):
+    try:
+        data=json.load(open(path,encoding='utf-8'))
+    except Exception:
+        data=None
+    def walk(o):
+        if isinstance(o,dict):
+            if 'k' in o and 'a' in o:
+                try: names.add('audio/%03d%03d.mp3' % (int(o['k']), int(o['a'])))
+                except (TypeError,ValueError): pass
+            for v in o.values(): walk(v)
+        elif isinstance(o,list):
+            for v in o: walk(v)
+    if data is not None: walk(data)
 for n in sorted(names): print(n)
-PY
+PY2
 COUNT=$(wc -l < /tmp/mishkat-audio.txt)
-echo "recitation files named by the site's own data: $COUNT"
-# A site that names no recitation is not a broken mirror, it is a site without sound yet: say so
-# loudly and build, so the app can be proved on everything else. The gate then reports the audio
-# proof NOT MEASURED rather than passing it, which is the difference between a gap and a lie.
+echo "recitation files implied by the catalog's own verses: $COUNT"
 if [ "$COUNT" -eq 0 ]; then
-  echo "WARNING: the site's own data names no mp3 at all - this bundle will have no sound,"
+  echo "WARNING: the catalog names no verses, so this bundle will have no sound,"
   echo "         and the audio proof will be NOT MEASURED, not passed."
 fi
+FAILED=0
 while read -r rel; do
   [ -n "$rel" ] || continue
   mkdir -p "$DEST/$(dirname "$rel")"
-  get "$rel" || { echo "FAIL: the site names $rel but did not serve it"; exit 1; }
+  if ! get "$rel"; then
+    echo "  MISSING: the catalog names $rel and the site did not serve audio"
+    FAILED=$((FAILED+1))
+    continue
+  fi
+  # An mp3 starts with an ID3 tag or an MPEG frame sync (0xFF). Read the bytes, not the file name:
+  # the host answers a missing path with html and a 200, and only the bytes tell the two apart.
+  H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
+  case "$H" in
+    fff*|494433*) : ;;
+    *) echo "  NOT AUDIO: $rel starts with $H, which is not an mp3 frame"; FAILED=$((FAILED+1)); rm -f "$DEST/$rel"; continue ;;
+  esac
+  if false; then
+    echo "  NOT AUDIO: $rel came back as $(file -b "$DEST/$rel" | cut -c1-40)"
+    FAILED=$((FAILED+1))
+    rm -f "$DEST/$rel"
+  fi
 done < /tmp/mishkat-audio.txt
-
+if [ "$FAILED" -gt 0 ]; then
+  echo "FAIL: $FAILED of $COUNT recitation files the catalog implies did not come back as audio"
+  exit 1
+fi
 echo "bundle: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1), audio $(du -sh "$DEST/audio" 2>/dev/null | cut -f1 || echo none)"
 test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }
