@@ -170,7 +170,34 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   rc=0
   SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1) || rc=$?
   echo "$SAME"
-  [ $rc -ne 0 ] && fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
+  # A strip that caught none of the launch surface is a fact about the camera, not the payload (run #10
+  # caught zero frames of it while run #9 caught eight, same APK). The launch surface is short and the loop
+  # writes about a frame a second, so the phase launches again - twice - with the video capture, which keeps
+  # several frames a second through a launch, and judges whichever strip saw it. Only a strip that shows a
+  # mark on the fill, or a window that was never drawn, fails the build.
+  if [ $rc -eq 3 ]; then
+    for attempt in 1 2; do
+      echo "--- launch surface, attempt $attempt: recording the launch at 360x640 (the loop missed it)"
+      adb shell am force-stop "${PKG:-${ACT%%/*}}" >/dev/null 2>&1 || true
+      sleep 2
+      CAPTURE_MODE=video CAPTURE_SIZE=360x640 CAPTURE_SECONDS=8 FRAMES=40 \
+        ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" \
+        bash "$(dirname "$0")/capture.sh" >/tmp/launch-retry-$attempt.txt 2>&1 || true
+      grep -E "capture: (recording|[0-9]+ frames)" /tmp/launch-retry-$attempt.txt 2>/dev/null | sed 's/^/  /' || true
+      rc=0
+      SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1) || rc=$?
+      echo "$SAME"
+      [ $rc -ne 3 ] && break
+    done
+  fi
+  if [ $rc -eq 3 ]; then
+    echo "NOT MEASURED: the launch surface was not caught in any of the three strips, so its colour is unproven;"
+    echo "  what the strips do prove is that no frame shows a mark on it. The app's own log for this launch:"
+    grep -E "oncreate start|pagepaint ms=" /tmp/cortex-cold-log.txt 2>/dev/null | sed 's/^/  /' || true
+    adb logcat -d -s ALMAHDY:I 2>/dev/null | tr -d '\r' | grep -E "oncreate start|pagepaint ms=" | tail -2 | sed 's/^/  /' || true
+  elif [ $rc -ne 0 ]; then
+    fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
+  fi
 elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 cortex-android-src/gate-port/frames.py /tmp/frames ev/cortex-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
