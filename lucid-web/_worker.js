@@ -771,7 +771,15 @@ async function relList() {
    because every later one failed its gate is worse than a link that serves nothing. It goes back in
    when a build passes, and the gated publish makes that automatic. */
 const DL_OS = new Set(['linux', 'linux-deb', 'windows', 'mac', 'mac-intel']);
+/* The web build as a zip, for anyone who wants to run LUCID from their own folder. The shared download
+   worker serves it by exact release path, because its "latest" resolution does not match a payload
+   release by name: /latest/lucid/web answers 404 while the file itself is there and answers 200. So the
+   route is pinned to the payload that carries the build this site is serving, and the pin moves with
+   the payload, not with a guess. */
+const DL_WEB = 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucide-payload-v808/lucid-v806-web.zip';
+
 async function handleDl(id, search) {
+  if (id === 'web') return new Response(null, { status: 302, headers: { location: DL_WEB, 'cache-control': 'no-store' } });
   if (!DL_OS.has(id)) return new Response('unknown platform', { status: 404, headers: { 'cache-control': 'no-store' } });
   /* The download worker caches the release list for 600s and only ?refresh=1 bypasses it. Dropping the
      query here made that documented switch unreachable from the site: minutes after a release, /dl/mac
