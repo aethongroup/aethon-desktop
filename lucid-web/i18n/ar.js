@@ -307,5 +307,8 @@ window.LUCIDTR['ar'] = {
  "Auto (same as your message)": "تلقائي (نفس لغة رسالتك)"
 ,
  "Written by hand": "مكتوبة يدويًا",
- "Machine translation": "ترجمة آلية"
+ "Machine translation": "ترجمة آلية",
+ "Listen": "استمع",
+ "Quote": "الاقتباس",
+ "Shortcuts": "الاختصارات"
 };

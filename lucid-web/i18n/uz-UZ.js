@@ -1,5 +1,6 @@
 /* uz-UZ - LUCID interface strings.
-   MACHINE TRANSLATION, UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08.
+   Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['uz-UZ'] = {
   "New chat": "Yangi chat",
@@ -53,7 +54,7 @@ window.LUCIDTR['uz-UZ'] = {
   "Import JSON": "JSON-ni import qiling",
   "Erase all data": "Barcha ma'lumotlarni o'chirib tashlang",
   "Erase": "Oʻchirish",
-  "by DATUM. Web 1.0, built from scratch.": "DATU tomonidan. Web 1.0, noldan qurilgan.",
+  "by DATUM. Web 1.0, built from scratch.": "DATUM tomonidan. Web 1.0, noldan qurilgan.",
   "Chat, streaming and code: working.": "Chat, oqim va kod: ish.",
   "Voice: uses your phone speech engine (listen and spoken reply), not a realtime provider call.": "Ovoz: real vaqtda provayder qo‘ng‘irog‘idan emas, telefoningiz nutq mexanizmidan (tinglash va og‘zaki javob) foydalanadi.",
   "Accounts: local on this device, not cloud.": "Hisoblar: bu qurilmada mahalliy, bulutda emas.",
@@ -65,12 +66,12 @@ window.LUCIDTR['uz-UZ'] = {
   "End": "Oxiri",
   "Sign out": "tizimdan chiqish",
   "Welcome back": "qaytib kelganingizdan xursandmiz",
-  "One account for every DATUM app. Optional.": "Har bir DAUM ilovasi uchun bitta hisob. Ixtiyoriy.",
+  "One account for every DATUM app. Optional.": "Har bir DATUM ilovasi uchun bitta hisob. Ixtiyoriy.",
   "Continue with email": "Elektron pochta orqali davom eting",
   "OR": "YOKI",
   "Continue with Google": "Google bilan davom eting",
   "Continue with GitHub": "GitHub bilan davom eting",
-  "You enter your password on the secure DATUM page, never inside this app.": "Siz parolingizni xavfsiz DAUM sahifasiga kiritasiz, bu ilova ichida hech qachon.",
+  "You enter your password on the secure DATUM page, never inside this app.": "Siz parolingizni xavfsiz DATUM sahifasiga kiritasiz, bu ilova ichida hech qachon.",
   "Close": "Yopish",
   "Search chats": "Chatlarni qidirish",
   "Menu": "Menyu",
@@ -230,7 +231,7 @@ window.LUCIDTR['uz-UZ'] = {
   "No project": "Loyiha yo'q",
   "Add": "Qo'shish",
   "Tools": "Asboblar",
-  "by DATUM": "DATU tomonidan",
+  "by DATUM": "DATUM tomonidan",
   "Version": "Versiya",
   "Search the web": "Internetda qidiring",
   "0 tokens": "0 ta token",

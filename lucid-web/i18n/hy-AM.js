@@ -308,4 +308,7 @@ window.LUCIDTR['hy-AM'] = {
   "Auto (same as your message)": "Ավտոմատ (ինչպես քո հաղորդագրությունը)",
   "Written by hand": "Գրված ձեռքով",
   "Machine translation": "Մեքենայական թարգմանություն",
+ "Listen": "Լսել",
+ "Quote": "Մեջբերում",
+ "Shortcuts": "Ստեղնաշարի հապավումներ"
 };

@@ -310,4 +310,7 @@ window.LUCIDTR['nl-NL'] = {
   "Auto (same as your message)": "Automatisch (zoals je bericht)",
   "Written by hand": "Met de hand geschreven",
   "Machine translation": "Machinaal vertaald",
+ "Listen": "Luisteren",
+ "Quote": "Citaat",
+ "Shortcuts": "Sneltoetsen"
 };

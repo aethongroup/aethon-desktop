@@ -308,4 +308,7 @@ window.LUCIDTR['sk-SK'] = {
   "Auto (same as your message)": "Automaticky (ako vaša správa)",
   "Written by hand": "Napísané ručne",
   "Machine translation": "Strojový preklad",
+ "Listen": "Počúvať",
+ "Quote": "Citovať",
+ "Shortcuts": "Klávesové skratky"
 };

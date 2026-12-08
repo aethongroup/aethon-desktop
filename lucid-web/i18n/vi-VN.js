@@ -310,4 +310,7 @@ window.LUCIDTR['vi-VN'] = {
   "Auto (same as your message)": "Tự động (giống tin nhắn của bạn)",
   "Written by hand": "Viết tay",
   "Machine translation": "Dịch máy",
+ "Listen": "Nghe",
+ "Quote": "Trích dẫn",
+ "Shortcuts": "Phím tắt"
 };

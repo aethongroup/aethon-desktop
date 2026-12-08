@@ -308,4 +308,6 @@ window.LUCIDTR['ky-KG'] = {
   "Auto (same as your message)": "Автоматтык (билдирүүңүз сыяктуу)",
   "Written by hand": "Кол менен жазылган",
   "Machine translation": "Машиналык котормо",
+ "Quote": "Котировка",
+ "Shortcuts": "Шорткаттар"
 };

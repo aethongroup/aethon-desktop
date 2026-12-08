@@ -308,5 +308,8 @@ window.LUCIDTR['bs-BA'] = {
  "Auto (same as your message)": "Automatski (isto kao vaša poruka)"
 ,
  "Written by hand": "Napisano ručno",
- "Machine translation": "Mašinsko prevođenje"
+ "Machine translation": "Mašinsko prevođenje",
+ "Listen": "Slušaj",
+ "Quote": "Citiraj",
+ "Shortcuts": "Prečaci"
 };

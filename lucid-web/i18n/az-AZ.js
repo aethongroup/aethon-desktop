@@ -308,5 +308,6 @@ window.LUCIDTR['az-AZ'] = {
  "Auto (same as your message)": "Avtomatik (mesajınızla eyni)"
 ,
  "Written by hand": "Əl ilə yazılıb",
- "Machine translation": "Maşın tərcüməsi"
+ "Machine translation": "Maşın tərcüməsi",
+ "Quote": "Sitat"
 };

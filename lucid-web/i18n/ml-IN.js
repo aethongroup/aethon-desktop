@@ -308,4 +308,7 @@ window.LUCIDTR['ml-IN'] = {
   "Auto (same as your message)": "സ്വയമേവ (നിങ്ങളുടെ സന്ദേശം പോലെ)",
   "Written by hand": "കൈകൊണ്ട് എഴുതിയത്",
   "Machine translation": "യന്ത്ര വിവർത്തനം",
+ "Listen": "കേൾക്കുക",
+ "Quote": "ഉദ്ധരണി",
+ "Shortcuts": "ചുരുക്കുകൾ"
 };

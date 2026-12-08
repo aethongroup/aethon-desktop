@@ -308,5 +308,8 @@ window.LUCIDTR['es-ES'] = {
  "Auto (same as your message)": "Automático (igual que tu mensaje)"
 ,
  "Written by hand": "Escrito a mano",
- "Machine translation": "Traducción automática"
+ "Machine translation": "Traducción automática",
+ "Listen": "Escuchar",
+ "Quote": "Cotizar",
+ "Shortcuts": "Atajos"
 };

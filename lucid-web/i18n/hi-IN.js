@@ -310,4 +310,6 @@ window.LUCIDTR['hi-IN'] = {
   "Auto (same as your message)": "स्वचालित (आपके संदेश जैसा)",
   "Written by hand": "हाथ से लिखा",
   "Machine translation": "मशीन अनुवाद",
+ "Listen": "सुनें",
+ "Shortcuts": "शॉर्टकट"
 };

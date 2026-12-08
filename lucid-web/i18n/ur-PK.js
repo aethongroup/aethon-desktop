@@ -1,5 +1,6 @@
 /* ur-PK - LUCID interface strings.
-   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08.
+   Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['ur-PK'] = {
   "New chat": "نئی چیٹ",
@@ -68,7 +69,7 @@ window.LUCIDTR['ur-PK'] = {
   "One account for every DATUM app. Optional.": "ہر DATUM ایپ کے لیے ایک اکاؤنٹ۔ اختیاری",
   "Continue with email": "ای میل کے ساتھ جاری رکھیں",
   "OR": "یا",
-  "Continue with Google": "گوگل کے ساتھ جاری رکھیں",
+  "Continue with Google": "Google کے ساتھ جاری رکھیں",
   "Continue with GitHub": "GitHub کے ساتھ جاری رکھیں",
   "You enter your password on the secure DATUM page, never inside this app.": "آپ محفوظ DATUM صفحہ پر اپنا پاس ورڈ درج کریں، اس ایپ کے اندر کبھی نہیں۔",
   "Close": "بند",
@@ -184,7 +185,7 @@ window.LUCIDTR['ur-PK'] = {
   "Move to": "میں منتقل کریں۔",
   "No folder": "کوئی فولڈر نہیں۔",
   "Microphone permission needed": "مائیکروفون کی اجازت درکار ہے۔",
-  "Voice is not supported in this browser. Try Chrome.": "اس براؤزر میں آواز تعاون یافتہ نہیں ہے۔ کروم کو آزمائیں۔",
+  "Voice is not supported in this browser. Try Chrome.": "اس براؤزر میں آواز تعاون یافتہ نہیں ہے۔ Chrome کو آزمائیں۔",
   "Building your site…": "آپ کی سائٹ کی تعمیر…",
   "Could not speak the reply, read the text": "جواب نہیں بول سکا، متن پڑھا۔",
   "Here you go. Tell me what to change.": "یہ لو۔ مجھے بتائیں کہ کیا بدلنا ہے۔",

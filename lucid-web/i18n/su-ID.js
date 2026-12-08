@@ -304,5 +304,8 @@ window.LUCIDTR['su-ID'] = {
   "Remove everything LUCID remembers here?": "Hapus sadayana anu émut LUCID di dieu?",
   "Auto (same as your message)": "Otomatis (sarua sareng pesen anjeun)",
   "Written by hand": "Ditulis ku leungeun",
-  "Machine translation": "Tarjamahan mesin"
+  "Machine translation": "Tarjamahan mesin",
+ "Listen": "Dengarkan",
+ "Quote": "Kutipan",
+ "Shortcuts": "Panyingkat"
 };

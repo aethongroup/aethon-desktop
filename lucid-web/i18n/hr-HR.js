@@ -308,4 +308,7 @@ window.LUCIDTR['hr-HR'] = {
   "Auto (same as your message)": "Automatski (kao tvoja poruka)",
   "Written by hand": "Napisano rukom",
   "Machine translation": "Strojni prijevod",
+ "Listen": "Slušaj",
+ "Quote": "Citiraj",
+ "Shortcuts": "Prečaci"
 };

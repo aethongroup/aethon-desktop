@@ -308,4 +308,6 @@ window.LUCIDTR['nb-NO'] = {
   "Auto (same as your message)": "Automatisk (samme som meldingen din)",
   "Written by hand": "Skrevet for hånd",
   "Machine translation": "Maskinoversettelse",
+ "Listen": "Lytt",
+ "Shortcuts": "Snarveier"
 };

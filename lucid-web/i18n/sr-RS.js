@@ -308,4 +308,7 @@ window.LUCIDTR['sr-RS'] = {
   "Auto (same as your message)": "Аутоматски (као твоја порука)",
   "Written by hand": "Написано руком",
   "Machine translation": "Машински превод",
+ "Listen": "Слушај",
+ "Quote": "Цитат",
+ "Shortcuts": "Пречице"
 };

@@ -308,5 +308,7 @@ window.LUCIDTR['th-TH'] = {
  "Auto (same as your message)": "อัตโนมัติ (เหมือนข้อความของคุณ)"
 ,
  "Written by hand": "เขียนด้วยมือ",
- "Machine translation": "การแปลด้วยเครื่อง"
+ "Machine translation": "การแปลด้วยเครื่อง",
+ "Listen": "ฟัง",
+ "Shortcuts": "คีย์ลัด"
 };

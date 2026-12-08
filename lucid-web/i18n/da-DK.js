@@ -308,4 +308,7 @@ window.LUCIDTR['da-DK'] = {
   "Auto (same as your message)": "Automatisk (samme som din besked)",
   "Written by hand": "Skrevet i hånden",
   "Machine translation": "Maskinoversættelse",
+ "Listen": "Lyt",
+ "Quote": "Citat",
+ "Shortcuts": "Genveje"
 };

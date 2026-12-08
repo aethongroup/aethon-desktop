@@ -310,4 +310,7 @@ window.LUCIDTR['uk-UA'] = {
   "Auto (same as your message)": "Автоматично (як ваше повідомлення)",
   "Written by hand": "Написано вручну",
   "Machine translation": "Машинний переклад",
+ "Listen": "Слухати",
+ "Quote": "Цитата",
+ "Shortcuts": "Шорткати"
 };

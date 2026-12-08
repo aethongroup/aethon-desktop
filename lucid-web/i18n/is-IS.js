@@ -308,4 +308,6 @@ window.LUCIDTR['is-IS'] = {
   "Auto (same as your message)": "Sjálfvirkt (eins og skilaboðin þín)",
   "Written by hand": "Skrifað í hönd",
   "Machine translation": "Vélþýðing",
+ "Listen": "Hlusta",
+ "Shortcuts": "Flýtileiðir"
 };

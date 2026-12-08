@@ -308,4 +308,6 @@ window.LUCIDTR['ka-GE'] = {
   "Auto (same as your message)": "ავტომატური (როგორც შენი შეტყობინება)",
   "Written by hand": "ხელით დაწერილი",
   "Machine translation": "მანქანური თარგმანი",
+ "Listen": "მოსმენა",
+ "Quote": "ციტატა"
 };

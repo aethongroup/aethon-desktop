@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+/* Fill named keys into LUCID's .js packs through the datum-tr worker, one locale per request.
+ *
+ * Written for the 7 labels that used to be hardcoded Arabic in lucid-extras.js: they are keys in
+ * LUCID_SRC now, so every pack has to carry them or the served-i18n gate fails - which is the gate
+ * doing its job, not a reason to keep the literals.
+ *
+ * Resumable: a key a pack already has is never replaced, so running it again fills only what is
+ * missing. A reply that is empty, identical to the English, or in the wrong script for the locale is
+ * refused rather than written.
+ *
+ *   node tools/release/lucid-fill-keys.mjs --dir lucid-web/i18n --keys-file /tmp/keys.json [--limit 20]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const DIR = opt('dir', 'lucid-web/i18n');
+const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
+const LIMIT = Number(opt('limit', '0')) || 0;
+const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+
+const SCRIPTS = {
+  ar: /[\u0600-\u06FF]/, fa: /[\u0600-\u06FF]/, ur: /[\u0600-\u06FF]/, ps: /[\u0600-\u06FF]/, sd: /[\u0600-\u06FF]/,
+  he: /[\u0590-\u05FF]/, ru: /[\u0400-\u04FF]/, uk: /[\u0400-\u04FF]/, bg: /[\u0400-\u04FF]/, sr: /[\u0400-\u04FF]/,
+  mk: /[\u0400-\u04FF]/, be: /[\u0400-\u04FF]/, kk: /[\u0400-\u04FF]/, ky: /[\u0400-\u04FF]/, tg: /[\u0400-\u04FF]/,
+  mn: /[\u0400-\u04FF]/, el: /[\u0370-\u03FF]/, hy: /[\u0530-\u058F]/, ka: /[\u10A0-\u10FF]/, am: /[\u1200-\u137F]/,
+  hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ne: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, gu: /[\u0A80-\u0AFF]/,
+  pa: /[\u0A00-\u0A7F]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/,
+  si: /[\u0D80-\u0DFF]/, th: /[\u0E00-\u0E7F]/, lo: /[\u0E80-\u0EFF]/, my: /[\u1000-\u109F\uAA60-\uAA7F]/,
+  km: /[\u1780-\u17FF]/, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/, zh: /[\u4E00-\u9FFF]/, ko: /[\uAC00-\uD7AF\u1100-\u11FF]/,
+};
+
+function parsePack(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  const start = src.indexOf('{', src.indexOf('window.LUCIDTR['));
+  const end = src.lastIndexOf('}');
+  const body = src.slice(start + 1, end);
+  const map = new Map();
+  const re = /"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+  let m;
+  while ((m = re.exec(body))) map.set(JSON.parse('"' + m[1] + '"'), JSON.parse('"' + m[2] + '"'));
+  return { src, start, end, map, file };
+}
+
+const files = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort();
+let done = 0, calls = 0;
+for (const f of files) {
+  if (LIMIT && calls >= LIMIT) break;
+  const code = f.replace(/\.js$/, '');
+  const p = parsePack(path.join(DIR, f));
+  const missing = KEYS.filter(k => !p.map.has(k));
+  if (!missing.length) continue;
+  const body = { source: 'en', target: code.split('-')[0], strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
+  calls++;
+  let j;
+  try {
+    const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
+      method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body)
+    });
+    if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); continue; }
+    j = await r.json();
+  } catch (e) { console.log('skip ' + code + ': ' + String(e.message).slice(0, 60)); continue; }
+  const got = new Map();
+  for (const res of (j.results || [])) {
+    const out = res && res.out ? String(res.out).trim() : '';
+    if (!out) continue;
+    if (out === res.in) continue;
+    const pat = SCRIPTS[code.split('-')[0]];
+    if (pat && !pat.test(out)) continue;
+    got.set(res.in, out);
+  }
+  if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
+  let insert = at.endsWith(',') ? '\n' : ',\n';
+  let first = true;
+  for (const [k, v] of got) { if (!first) insert += ',\n'; first = false; insert += ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v); }
+  const at = p.src.slice(0, p.end).replace(/\s*$/, '');
+  const out = at + insert + '\n' + p.src.slice(p.end);
+  fs.writeFileSync(p.file, out);
+  done += got.size;
+  console.log('ok   ' + code.padEnd(6) + got.size + '/' + missing.length + '  ' + [...got.keys()].join(' | ').slice(0, 70));
+}
+console.log('filled ' + done + ' values across ' + calls + ' locale request(s)');

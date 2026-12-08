@@ -304,5 +304,7 @@ window.LUCIDTR['ta-IN'] = {
   "Remove everything LUCID remembers here?": "LUCID நினைவில் உள்ள அனைத்தையும் இங்கே அகற்றவா?",
   "Auto (same as your message)": "தானியங்கு (உங்கள் செய்தியைப் போன்றது)",
   "Written by hand": "கையால் எழுதப்பட்டது",
-  "Machine translation": "இயந்திர மொழிபெயர்ப்பு"
+  "Machine translation": "இயந்திர மொழிபெயர்ப்பு",
+ "Listen": "கேளுங்கள்",
+ "Quote": "மேற்கோள்"
 };

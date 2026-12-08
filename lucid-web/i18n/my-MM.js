@@ -304,5 +304,6 @@ window.LUCIDTR['my-MM'] = {
   "Remove everything LUCID remembers here?": "ဤနေရာတွင် LUCID မှတ်မိသမျှကို ဖယ်ရှားမလား။",
   "Auto (same as your message)": "အလိုအလျောက် (သင့်မက်ဆေ့ချ်ကဲ့သို့)",
   "Written by hand": "လက်ဖြင့်ရေးသည်။",
-  "Machine translation": "စက်ဘာသာပြန်"
+  "Machine translation": "စက်ဘာသာပြန်",
+ "Listen": "နားထောင်"
 };

@@ -308,4 +308,5 @@ window.LUCIDTR['km-KH'] = {
   "Auto (same as your message)": "ស្វ័យប្រវត្តិ (ដូចសាររបស់អ្នក)",
   "Written by hand": "សរសេរដោយដៃ",
   "Machine translation": "ការបកប្រែដោយម៉ាស៊ីន",
+ "Listen": "ស្តាប់"
 };

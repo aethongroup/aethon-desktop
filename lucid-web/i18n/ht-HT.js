@@ -308,4 +308,5 @@ window.LUCIDTR['ht-HT'] = {
   "Auto (same as your message)": "Otomatik (menm jan ak mesaj ou)",
   "Written by hand": "Ekri alamen",
   "Machine translation": "Tradiksyon machin",
+ "Listen": "Ekoute"
 };

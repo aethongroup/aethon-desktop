@@ -308,4 +308,6 @@ window.LUCIDTR['hu-HU'] = {
   "Auto (same as your message)": "Automatikus (mint az üzeneted)",
   "Written by hand": "Kézzel írva",
   "Machine translation": "Gépi fordítás",
+ "Quote": "Idézet",
+ "Shortcuts": "Gyorsbillentyűk"
 };

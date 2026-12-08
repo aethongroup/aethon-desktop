@@ -308,4 +308,7 @@ window.LUCIDTR['eo'] = {
   "Auto (same as your message)": "Aŭtomata (sama kiel via mesaĝo)",
   "Written by hand": "Manskribita",
   "Machine translation": "Maŝintraduko",
+ "Listen": "Aŭskultu",
+ "Quote": "Citu",
+ "Shortcuts": "Mallongigoj"
 };

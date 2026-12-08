@@ -304,5 +304,7 @@ window.LUCIDTR['sw-KE'] = {
   "Remove everything LUCID remembers here?": "Ungependa kuondoa kila kitu ambacho LUCID anakumbuka hapa?",
   "Auto (same as your message)": "Kiotomatiki (kama ujumbe wako)",
   "Written by hand": "Imeandikwa kwa mkono",
-  "Machine translation": "Tafsiri ya mashine"
+  "Machine translation": "Tafsiri ya mashine",
+ "Listen": "Sikiliza",
+ "Quote": "Nukuu"
 };

@@ -308,4 +308,7 @@ window.LUCIDTR['cy-GB'] = {
   "Auto (same as your message)": "Awtomatig (yr un fath â dy neges)",
   "Written by hand": "Wedi'i ysgrifennu â llaw",
   "Machine translation": "Cyfieithiad peirianyddol",
+ "Listen": "Gwrando",
+ "Quote": "Dyfyniad",
+ "Shortcuts": "Llwybrau Byr"
 };

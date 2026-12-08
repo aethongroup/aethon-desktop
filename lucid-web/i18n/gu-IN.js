@@ -308,4 +308,7 @@ window.LUCIDTR['gu-IN'] = {
   "Auto (same as your message)": "આપોઆપ (તમારા સંદેશા જેવું)",
   "Written by hand": "હાથે લખેલું",
   "Machine translation": "મશીન અનુવાદ",
+ "Listen": "સાંભળો",
+ "Quote": "ઉદ્ધરણ",
+ "Shortcuts": "શોર્ટકટ્સ"
 };

@@ -308,4 +308,7 @@ window.LUCIDTR['mt-MT'] = {
   "Auto (same as your message)": "Awtomatiku (bħall-messaġġ tiegħek)",
   "Written by hand": "Miktub bl-idejn",
   "Machine translation": "Traduzzjoni tal-magna",
+ "Listen": "Smigħ",
+ "Quote": "Kwotazzjoni",
+ "Shortcuts": "Kontrolli Mal-Shortcuts"
 };

@@ -310,4 +310,7 @@ window.LUCIDTR['ko-KR'] = {
   "Auto (same as your message)": "자동 (메시지와 같음)",
   "Written by hand": "직접 작성",
   "Machine translation": "기계 번역",
+ "Listen": "듣기",
+ "Quote": "인용문",
+ "Shortcuts": "쇼트컷"
 };

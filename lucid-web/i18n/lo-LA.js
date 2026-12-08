@@ -308,4 +308,6 @@ window.LUCIDTR['lo-LA'] = {
   "Auto (same as your message)": "ອັດຕະໂນມັດ (ຄືກັບຂໍ້ຄວາມຂອງເຈົ້າ)",
   "Written by hand": "ຂຽນດ້ວຍມື",
   "Machine translation": "ການແປດ້ວຍເຄື່ອງ",
+ "Listen": "ຟັງ",
+ "Shortcuts": "ຄຳສັ່ງງ່າງ"
 };

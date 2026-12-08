@@ -308,4 +308,5 @@ window.LUCIDTR['ku-TR'] = {
   "Auto (same as your message)": "Xweber (wek peyama te)",
   "Written by hand": "Bi dest hat nivîsandin",
   "Machine translation": "Wergera makîneyê",
+ "Shortcuts": "کورتەپەیوەندیدارەکان"
 };

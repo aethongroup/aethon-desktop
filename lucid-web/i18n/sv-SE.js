@@ -313,4 +313,7 @@ window.LUCIDTR['sv-SE'] = {
   "Auto (same as your message)": "Automatiskt (samma som ditt meddelande)",
   "Written by hand": "Skriven för hand",
   "Machine translation": "Maskinöversättning",
+ "Listen": "Lyssna",
+ "Quote": "Citera",
+ "Shortcuts": "Genvägar"
 };

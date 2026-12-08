@@ -308,4 +308,8 @@ window.LUCIDTR['ar-EG'] = {
 ,
  "Written by hand": "مكتوبة يدويًا",
  "Machine translation": "ترجمة آلية"
+,
+ "Listen": "اسمع",
+ "Quote": "اقتبس",
+ "Shortcuts": "اختصارات",
 };

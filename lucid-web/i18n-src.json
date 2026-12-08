@@ -303,6 +303,9 @@
   "Remove everything LUCID remembers here?",
   "Auto (same as your message)",
   "Written by hand",
-  "Machine translation"
+  "Machine translation",
+  "Listen",
+  "Quote",
+  "Shortcuts"
  ]
 }

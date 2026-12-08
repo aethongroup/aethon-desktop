@@ -1,5 +1,6 @@
 /* tg-TJ - LUCID interface strings.
-   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08.
+   Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['tg-TJ'] = {
   "New chat": "Чати нав",
@@ -65,12 +66,12 @@ window.LUCIDTR['tg-TJ'] = {
   "End": "Охир",
   "Sign out": "Хуруҷ кунед",
   "Welcome back": "Боз хуш омадед",
-  "One account for every DATUM app. Optional.": "Як ҳисоб барои ҳар як барномаи DAUM. Ихтиёрӣ.",
+  "One account for every DATUM app. Optional.": "Як ҳисоб барои ҳар як барномаи DATUM. Ихтиёрӣ.",
   "Continue with email": "Бо почтаи электронӣ идома диҳед",
   "OR": "Ё",
   "Continue with Google": "Бо Google идома диҳед",
   "Continue with GitHub": "Бо GitHub идома диҳед",
-  "You enter your password on the secure DATUM page, never inside this app.": "Шумо гузарвожаи худро дар саҳифаи бехатари DAUM ворид мекунед, на дар дохили ин барнома.",
+  "You enter your password on the secure DATUM page, never inside this app.": "Шумо гузарвожаи худро дар саҳифаи бехатари DATUM ворид мекунед, на дар дохили ин барнома.",
   "Close": "Пӯшед",
   "Search chats": "Ҷустуҷӯи чатҳо",
   "Menu": "Меню",

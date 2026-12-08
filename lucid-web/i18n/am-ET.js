@@ -304,5 +304,5 @@ window.LUCIDTR['am-ET'] = {
   "Remove everything LUCID remembers here?": "LUCID እዚህ ያስታወሰውን ሁሉ ማስወገድ?",
   "Auto (same as your message)": "በራስ-ሰር (እንደ መልእክትዎ)",
   "Written by hand": "በእጅ የተጻፈ",
-  "Machine translation": "የማሽን ትርጉም"
+  "Machine translation": "የማሽን ትርጉም",
 };

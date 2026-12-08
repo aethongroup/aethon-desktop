@@ -310,4 +310,7 @@ window.LUCIDTR['tr-TR'] = {
   "Auto (same as your message)": "Otomatik (mesajınla aynı)",
   "Written by hand": "Elle yazıldı",
   "Machine translation": "Makine çevirisi",
+ "Listen": "Dinle",
+ "Quote": "Alıntı",
+ "Shortcuts": "Kısayollar"
 };

@@ -308,4 +308,6 @@ window.LUCIDTR['gl-ES'] = {
   "Auto (same as your message)": "Automático (igual que a túa mensaxe)",
   "Written by hand": "Escrito á man",
   "Machine translation": "Tradución automática",
+ "Listen": "Escoitar",
+ "Quote": "Citar"
 };

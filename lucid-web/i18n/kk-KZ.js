@@ -308,4 +308,5 @@ window.LUCIDTR['kk-KZ'] = {
   "Auto (same as your message)": "Автоматты (хабарыңыз сияқты)",
   "Written by hand": "Қолмен жазылған",
   "Machine translation": "Машиналық аударма",
+ "Listen": "Дыңдау"
 };

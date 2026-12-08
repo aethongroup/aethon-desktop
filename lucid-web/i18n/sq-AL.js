@@ -308,4 +308,6 @@ window.LUCIDTR['sq-AL'] = {
   "Auto (same as your message)": "Automatike (si mesazhi yt)",
   "Written by hand": "Shkruar me dorë",
   "Machine translation": "Përkthim makine",
+ "Listen": "Dëgjo",
+ "Shortcuts": "Shkurtime"
 };

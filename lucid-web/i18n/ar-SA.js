@@ -312,4 +312,8 @@ window.LUCIDTR['ar-SA'] = {
 ,
  "Written by hand": "مكتوبة يدويًا",
  "Machine translation": "ترجمة آلية"
+,
+ "Listen": "استمع",
+ "Quote": "اقتباس",
+ "Shortcuts": "الاختصارات",
 };

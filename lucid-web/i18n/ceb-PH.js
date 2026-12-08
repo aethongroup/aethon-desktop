@@ -308,4 +308,5 @@ window.LUCIDTR['ceb-PH'] = {
   "Auto (same as your message)": "Awtomatiko (pareho sa imong mensahe)",
   "Written by hand": "Gisulat sa kamot",
   "Machine translation": "Makina nga hubad",
+ "Listen": "Paminaw"
 };

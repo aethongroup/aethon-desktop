@@ -307,5 +307,8 @@ window.LUCIDTR['et-EE'] = {
   "Remove everything LUCID remembers here?": "Eemaldada kõik, mida LUCID siin mäletab?",
   "Auto (same as your message)": "Automaatne (sama mis sinu sõnum)",
   "Written by hand": "Käsitsi kirjutatud",
-  "Machine translation": "Masintõlge"
+  "Machine translation": "Masintõlge",
+ "Listen": "Kuula",
+ "Quote": "Tsitaat",
+ "Shortcuts": "Lühiklõpsud"
 };

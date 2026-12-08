@@ -6,10 +6,15 @@
      the download labels in English for every Arabic interface that ships today. */
   var ar = function () { return /^ar/i.test(String(root.lang || '')); };
   var $ = function (s) { return document.querySelector(s); };
-  var tx = { listen: ['Listen', 'اسمع'], stop: ['Stop', 'وقّف'], quote: ['Quote', 'اقتبس'], keys: [
-    'Shortcuts: Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, / focus message, Esc stop or close, Ctrl/Cmd+, settings',
-    'اختصارات: Ctrl/Cmd+K بحث، Ctrl/Cmd+Shift+O محادثة جديدة، / للكتابة، Esc للإيقاف أو الإغلاق، Ctrl/Cmd+, إعدادات'] };
-  function T(k) { return tx[k][ar() ? 1 : 0]; }
+  /* One English source string per label, resolved by the page translator at render. The old table held
+     one Arabic and one English string and chose by "is this Arabic", so a Hebrew or Hindi interface got
+     English it could never change, and no pack could reach these labels at all. */
+  var tx = { listen: 'Listen', stop: 'Stop', quote: 'Quote',
+    keys: 'Shortcuts' };
+  /* The key combinations stay Latin in every language: a translated key name would be a lie about
+     which key to press, and the label in front of them is the only part a pack translates. */
+  var KEYS_HINT = 'Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, / focus message, Esc stop or close, Ctrl/Cmd+, settings';
+  function T(k) { return tt(tx[k]); }
   function toast(m) { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} }
 
   var speaking = null;
@@ -101,7 +106,7 @@
     var row = nm.closest('label') || nm.parentElement; if (!row || !row.parentElement) return;
     var d = document.createElement('div'); d.className = 'row'; d.id = 'xAccount';
     var s = document.createElement('span'); var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost-btn';
-    function paint() { var A = window.AethonAuth; s.textContent = ar() ? 'الحساب' : 'Account'; b.textContent = A && A.signedIn ? (ar() ? 'خروج (' + (A.email || '') + ')' : 'Sign out (' + (A.email || '') + ')') : (ar() ? 'تسجيل الدخول' : 'Sign in'); }
+    function paint() { var A = window.AethonAuth; s.textContent = tt('Account'); b.textContent = A && A.signedIn ? (tt('Sign out') + ' (' + (A.email || '') + ')') : tt('Sign in'); }
     b.onclick = function () { var A = window.AethonAuth; if (!A) return; if (A.signedIn && A.signOut) { A.signOut(); paint(); } else if (A.open) A.open(); else if (A.signIn) A.signIn(); };
     d.appendChild(s); d.appendChild(b); row.parentElement.insertBefore(d, row.nextSibling); paint();
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
@@ -149,7 +154,7 @@
     if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); var n = $('#newChat'); if (n) n.click(); return; }
     if (mod && e.key === ',') { e.preventDefault(); var st = $('#settingsBtn'); if (st) st.click(); return; }
     if (e.key === '/' && !typing && !mod) { var i = $('#input'); if (i) { e.preventDefault(); i.focus(); } return; }
-    if (e.key === '?' && !typing) { toast(T('keys')); return; }
+    if (e.key === '?' && !typing) { toast(T('keys') + ': ' + KEYS_HINT); return; }
     if (e.key === 'Escape') {
       var open = document.querySelector('.modal:not([hidden])'); if (open) { var c = open.querySelector('.icon-btn'); if (c) c.click(); return; }
       var sb2 = $('.composer.gen #sendBtn'); if (sb2) sb2.click();
@@ -174,14 +179,12 @@
   else if (/Mac/i.test(plat) || /Macintosh/i.test(ua)) os = 'mac';
   else if (/Linux|X11|CrOS/i.test(plat + ua)) os = 'linux';
   var NAMES = { android: 'Android', windows: 'Windows', linux: 'Linux', mac: 'macOS', ios: '' };
-  var OS_AR = { android: 'أندرويد', windows: 'ويندوز', linux: 'لينكس', mac: 'ماك', ios: '' };
   /* Chip names stay as they are in every language, the way the sheet below already shows them. */
   var CHIP = { arm64: 'Apple silicon', x86: 'Intel' };
   var arch = null;   // null means this browser did not say, not that the Mac is unknown
   function macHref() { return arch === 'x86' ? '/dl/mac-intel' : '/dl/mac'; }
   function label() {
-    var isAr = /^ar/i.test(String(document.documentElement.lang || ''));
-    var base = isAr ? (OS_AR[os] || '') : (NAMES[os] || '');
+    var base = NAMES[os] ? tt(NAMES[os]) : '';
     if (os === 'mac' && arch && CHIP[arch]) base += ' · ' + CHIP[arch];
     return base;
   }
@@ -196,6 +199,12 @@
       if (os && os !== 'ios') b.href = href;
       var o = b.querySelector('.dl-os'); if (o) o.textContent = label();
     });
+    /* The sheet is built once and kept, so a language change has to relabel it in place or it stays
+       in the language it was opened in. */
+    if (sheet) {
+      var sh = sheet.querySelector('h4'); if (sh) sh.textContent = tt('Download app');
+      sheet.querySelectorAll('a[data-code]').forEach(function (l) { l.textContent = tt(l.getAttribute('data-code')); });
+    }
     document.querySelectorAll('[data-dl-arch]').forEach(function (row) {
       row.hidden = os !== 'mac';
       row.querySelectorAll('a[data-arch]').forEach(function (a) {
@@ -209,7 +218,6 @@
      does not offer Android either. Both come back in the same change that turns the route on. */
   var OFF = ['android'];
   var ALL = [['Android', 'android'], ['Windows', 'windows'], ['macOS (Apple silicon)', 'mac'], ['macOS (Intel)', 'mac-intel'], ['Linux AppImage', 'linux'], ['Linux .deb', 'linux-deb']];
-  var ALL_AR = { 'Android': 'أندرويد', 'Windows': 'ويندوز', 'macOS (Apple silicon)': 'ماك (Apple silicon)', 'macOS (Intel)': 'ماك (Intel)', 'Linux AppImage': 'لينكس AppImage', 'Linux .deb': 'لينكس deb' };
   var sheet = null;
   function tt(s) { try { return window.trText ? window.trText(s) : s; } catch (e) { return s; } }
   function openSheet(e) {
@@ -217,8 +225,8 @@
     if (!sheet) {
       sheet = document.createElement('div'); sheet.className = 'dl-sheet'; sheet.hidden = true;
       var c = document.createElement('div'); c.className = 'dl-card';
-      var h = document.createElement('h4'); h.textContent = tt('نزّل التطبيق'); c.appendChild(h);
-      ALL.forEach(function (a) { if (OFF.indexOf(a[1]) >= 0) return; var l = document.createElement('a'); l.href = '/dl/' + a[1]; l.textContent = (document.documentElement.lang === 'ar') ? (ALL_AR[a[0]] || a[0]) : a[0]; c.appendChild(l); });
+      var h = document.createElement('h4'); h.textContent = tt('Download app'); c.appendChild(h);
+      ALL.forEach(function (a) { if (OFF.indexOf(a[1]) >= 0) return; var l = document.createElement('a'); l.href = '/dl/' + a[1]; l.setAttribute('data-code', a[0]); l.textContent = tt(a[0]); c.appendChild(l); });
       sheet.appendChild(c); sheet.onclick = function (ev) { if (ev.target === sheet) sheet.hidden = true; };
       document.body.appendChild(sheet);
     }

@@ -308,4 +308,5 @@ window.LUCIDTR['kn-IN'] = {
   "Auto (same as your message)": "ಸ್ವಯಂಚಾಲಿತ (ನಿಮ್ಮ ಸಂದೇಶದಂತೆ)",
   "Written by hand": "ಕೈಯಿಂದ ಬರೆದದ್ದು",
   "Machine translation": "ಯಂತ್ರ ಅನುವಾದ",
+ "Listen": "ಕೇಳಿ"
 };

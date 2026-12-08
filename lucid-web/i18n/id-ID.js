@@ -310,4 +310,7 @@ window.LUCIDTR['id-ID'] = {
   "Auto (same as your message)": "Otomatis (sama dengan pesanmu)",
   "Written by hand": "Ditulis dengan tangan",
   "Machine translation": "Terjemahan mesin",
+ "Listen": "Dengarkan",
+ "Quote": "Kutipan",
+ "Shortcuts": "Pintasan"
 };

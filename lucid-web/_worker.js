@@ -1054,6 +1054,17 @@ export default {
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
       try { return url.pathname === '/api/image' ? await handleImage(env, body, ctx) : await handleVision(env, body, ctx); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
     }
+    /* An unknown /api/ path is not the app. Every real route returns above this line, so anything still
+       here under /api/ does not exist - and the single-page fallback used to answer it with the HTML
+       page and a 200. Measured today: /api/ping answered 200 text/html, and another agent reading the
+       site concluded there was a ping endpoint to health-check against. A missing API route answers 404
+       with JSON, never the page. */
+    if (url.pathname.startsWith('/api/')) {
+      return new Response(JSON.stringify({ error: 'no such endpoint', path: url.pathname }), {
+        status: 404,
+        headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+      });
+    }
     const asset = await env.ASSETS.fetch(req);
     /* A missing pack must not answer 200. The site falls back to the app for unknown paths, so
        /i18n/typo.js used to return the HTML page with a success status: a loader that checks "did the

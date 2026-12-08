@@ -308,4 +308,5 @@ window.LUCIDTR['ga-IE'] = {
   "Auto (same as your message)": "Uathoibríoch (mar do theachtaireacht)",
   "Written by hand": "Scríofa de láimh",
   "Machine translation": "Aistriúchán meaisín",
+ "Listen": "Éist"
 };

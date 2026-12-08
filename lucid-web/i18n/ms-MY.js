@@ -308,4 +308,7 @@ window.LUCIDTR['ms-MY'] = {
   "Auto (same as your message)": "Auto (sama seperti mesej anda)",
   "Written by hand": "Ditulis dengan tangan",
   "Machine translation": "Terjemahan mesin",
+ "Listen": "Dengar",
+ "Quote": "Petikan",
+ "Shortcuts": "Pintasan"
 };

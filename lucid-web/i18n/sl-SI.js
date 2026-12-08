@@ -304,5 +304,6 @@ window.LUCIDTR['sl-SI'] = {
   "Remove everything LUCID remembers here?": "Odstraniti vse, kar si LUCID zapomni tukaj?",
   "Auto (same as your message)": "Samodejno (kot vaše sporočilo)",
   "Written by hand": "Napisano ročno",
-  "Machine translation": "Strojni prevod"
+  "Machine translation": "Strojni prevod",
+ "Listen": "Poslušaj"
 };

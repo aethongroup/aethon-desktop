@@ -310,4 +310,7 @@ window.LUCIDTR['fa-IR'] = {
   "Auto (same as your message)": "خودکار (مثل پیام شما)",
   "Written by hand": "دست‌نویس",
   "Machine translation": "ترجمه ماشینی",
+ "Listen": "گوش دادن",
+ "Quote": "نقل قول",
+ "Shortcuts": "کلیدهای میانبر"
 };

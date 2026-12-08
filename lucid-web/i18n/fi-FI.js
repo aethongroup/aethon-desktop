@@ -308,4 +308,7 @@ window.LUCIDTR['fi-FI'] = {
   "Auto (same as your message)": "Automaattinen (sama kuin viestisi)",
   "Written by hand": "Kirjoitettu käsin",
   "Machine translation": "Konekäännös",
+ "Listen": "Kuuntele",
+ "Quote": "Sitaatti",
+ "Shortcuts": "Pikanäppäimet"
 };

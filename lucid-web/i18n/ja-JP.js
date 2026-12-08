@@ -310,4 +310,5 @@ window.LUCIDTR['ja-JP'] = {
   "Auto (same as your message)": "自動 (メッセージと同じ)",
   "Written by hand": "手書き",
   "Machine translation": "機械翻訳",
+ "Shortcuts": "ショートカット"
 };

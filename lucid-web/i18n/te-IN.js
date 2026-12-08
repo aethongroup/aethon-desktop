@@ -304,5 +304,7 @@ window.LUCIDTR['te-IN'] = {
   "Remove everything LUCID remembers here?": "ఇక్కడ LUCID గుర్తున్న ప్రతిదాన్ని తీసివేయాలా?",
   "Auto (same as your message)": "ఆటో (మీ సందేశం వలె)",
   "Written by hand": "చేతితో వ్రాయబడింది",
-  "Machine translation": "యంత్ర అనువాదం"
+  "Machine translation": "యంత్ర అనువాదం",
+ "Listen": "విను",
+ "Shortcuts": "షార్ట్‌కట్స్"
 };

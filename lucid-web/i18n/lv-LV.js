@@ -308,4 +308,7 @@ window.LUCIDTR['lv-LV'] = {
   "Auto (same as your message)": "Automātiski (kā tavs ziņojums)",
   "Written by hand": "Rakstīts ar roku",
   "Machine translation": "Mašīntulkojums",
+ "Listen": "Klausīties",
+ "Quote": "Citāts",
+ "Shortcuts": "Saīsinājumi"
 };

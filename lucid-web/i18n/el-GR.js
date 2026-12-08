@@ -308,4 +308,7 @@ window.LUCIDTR['el-GR'] = {
   "Auto (same as your message)": "Αυτόματα (όπως το μήνυμά σου)",
   "Written by hand": "Γραμμένο στο χέρι",
   "Machine translation": "Μηχανική μετάφραση",
+ "Listen": "Ακούστε",
+ "Quote": "Παράθεση",
+ "Shortcuts": "Συντομεύσεις"
 };

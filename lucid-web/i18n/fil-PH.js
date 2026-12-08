@@ -308,4 +308,6 @@ window.LUCIDTR['fil-PH'] = {
   "Auto (same as your message)": "Awtomatiko (katulad ng mensahe mo)",
   "Written by hand": "Isinulat sa kamay",
   "Machine translation": "Salin ng makina",
+ "Listen": "Pakinggan",
+ "Quote": "Kuwota"
 };

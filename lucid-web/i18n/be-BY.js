@@ -308,5 +308,7 @@ window.LUCIDTR['be-BY'] = {
  "Auto (same as your message)": "Аўтаматычна (як ваша паведамленне)"
 ,
  "Written by hand": "Напісана ўручную",
- "Machine translation": "Машынны пераклад"
+ "Machine translation": "Машынны пераклад",
+ "Listen": "Слухаць",
+ "Quote": "Цытата"
 };

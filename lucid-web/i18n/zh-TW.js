@@ -310,4 +310,6 @@ window.LUCIDTR['zh-TW'] = {
   "Auto (same as your message)": "自動（與你的訊息相同）",
   "Written by hand": "手工撰寫",
   "Machine translation": "機器翻譯",
+ "Listen": "监听",
+ "Shortcuts": "快捷方式"
 };

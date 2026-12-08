@@ -304,5 +304,7 @@ window.LUCIDTR['ug-CN'] = {
   "Remove everything LUCID remembers here?": "LUCID ئەستە ساقلىغان نەرسىلەرنىڭ ھەممىسىنى بۇ يەردىن ئۆچۈرۈڭ؟",
   "Auto (same as your message)": "ئاپتوماتىك (ئۇچۇرىڭىزغا ئوخشاش)",
   "Written by hand": "قولدا يېزىلغان",
-  "Machine translation": "ماشىنا تەرجىمىسى"
+  "Machine translation": "ماشىنا تەرجىمىسى",
+ "Listen": "ئاڭلا",
+ "Shortcuts": "Қисқартмалар"
 };

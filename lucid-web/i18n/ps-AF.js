@@ -1,5 +1,6 @@
 /* ps-AF - LUCID interface strings.
-   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08.
+   Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['ps-AF'] = {
   "New chat": "نوې خبرې اترې",
@@ -184,7 +185,7 @@ window.LUCIDTR['ps-AF'] = {
   "Move to": "ته لاړ شه",
   "No folder": "هیڅ فولډر نشته",
   "Microphone permission needed": "د مایکروفون اجازې ته اړتیا ده",
-  "Voice is not supported in this browser. Try Chrome.": "غږ په دې براوزر کې نه ملاتړ کیږي. د کروم هڅه وکړئ.",
+  "Voice is not supported in this browser. Try Chrome.": "غږ په دې براوزر کې نه ملاتړ کیږي. د Chrome هڅه وکړئ.",
   "Building your site…": "ستاسو سایټ جوړول…",
   "Could not speak the reply, read the text": "د ځواب خبرې نشو کولی، متن ولولئ",
   "Here you go. Tell me what to change.": "دلته تاسو لاړ شئ. ما ته ووایه چې څه بدل کړم.",

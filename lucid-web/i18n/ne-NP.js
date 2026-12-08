@@ -304,5 +304,7 @@ window.LUCIDTR['ne-NP'] = {
   "Remove everything LUCID remembers here?": "LUCID ले यहाँ सम्झने सबै कुरा हटाउने हो?",
   "Auto (same as your message)": "स्वतः (तपाईंको सन्देश जस्तै)",
   "Written by hand": "हातले लेखेको",
-  "Machine translation": "मेसिन अनुवाद"
+  "Machine translation": "मेसिन अनुवाद",
+ "Listen": "सुन्नुहोस्",
+ "Shortcuts": "शॉर्टकट"
 };

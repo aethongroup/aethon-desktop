@@ -304,5 +304,8 @@ window.LUCIDTR['bn-BD'] = {
   "Remove everything LUCID remembers here?": "এখানে LUCID মনে রাখা সমস্ত কিছু সরান?",
   "Auto (same as your message)": "স্বয়ংক্রিয় (আপনার বার্তার মতো)",
   "Written by hand": "হাতে লেখা",
-  "Machine translation": "মেশিন অনুবাদ"
+  "Machine translation": "মেশিন অনুবাদ",
+ "Listen": "শোনা",
+ "Quote": "উদ্ধৃতি",
+ "Shortcuts": "শর্টকাট"
 };

@@ -308,5 +308,7 @@ window.LUCIDTR['af-ZA'] = {
  "Auto (same as your message)": "Outomaties (soos jou boodskap)"
 ,
  "Written by hand": "Met die hand geskryf",
- "Machine translation": "Masjienvertaling"
+ "Machine translation": "Masjienvertaling",
+ "Listen": "Luister",
+ "Quote": "Aanhaling",
 };

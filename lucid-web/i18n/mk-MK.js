@@ -308,4 +308,6 @@ window.LUCIDTR['mk-MK'] = {
   "Auto (same as your message)": "Автоматски (како твојата порака)",
   "Written by hand": "Напишано рачно",
   "Machine translation": "Машински превод",
+ "Listen": "Слушај",
+ "Quote": "Цитат"
 };

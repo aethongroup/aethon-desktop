@@ -308,4 +308,7 @@ window.LUCIDTR['ro-RO'] = {
   "Auto (same as your message)": "Automat (la fel ca mesajul tău)",
   "Written by hand": "Scris de mână",
   "Machine translation": "Traducere automată",
+ "Listen": "Ascultă",
+ "Quote": "Citație",
+ "Shortcuts": "Scurtături"
 };

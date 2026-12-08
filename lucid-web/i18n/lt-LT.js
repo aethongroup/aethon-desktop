@@ -308,4 +308,6 @@ window.LUCIDTR['lt-LT'] = {
   "Auto (same as your message)": "Automatiškai (kaip jūsų žinutė)",
   "Written by hand": "Rašyta ranka",
   "Machine translation": "Mašininis vertimas",
+ "Listen": "Klausyti",
+ "Quote": "Cituoti"
 };

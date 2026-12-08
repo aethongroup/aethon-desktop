@@ -1,5 +1,6 @@
 /* sd-PK - LUCID interface strings.
-   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08.
+   Platform and product names restored in Latin. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['sd-PK'] = {
   "New chat": "نئون گپ شپ",
@@ -68,7 +69,7 @@ window.LUCIDTR['sd-PK'] = {
   "One account for every DATUM app. Optional.": "هر DATUM ايپ لاءِ هڪ اڪائونٽ. اختياري.",
   "Continue with email": "اي ميل سان جاري رکو",
   "OR": "يا",
-  "Continue with Google": "گوگل سان جاري رکو",
+  "Continue with Google": "Google سان جاري رکو",
   "Continue with GitHub": "GitHub سان جاري رکو",
   "You enter your password on the secure DATUM page, never inside this app.": "توهان پنهنجو پاسورڊ محفوظ DATUM صفحي تي داخل ڪريو، هن ايپ ۾ ڪڏهن به نه.",
   "Close": "بند",
@@ -184,7 +185,7 @@ window.LUCIDTR['sd-PK'] = {
   "Move to": "ڏانهن منتقل ڪريو",
   "No folder": "ڪوبه فولڊر",
   "Microphone permission needed": "مائڪروفون جي اجازت گهربل",
-  "Voice is not supported in this browser. Try Chrome.": "هن برائوزر ۾ آواز سپورٽ نه آهي. ڪوشش ڪريو ڪروم.",
+  "Voice is not supported in this browser. Try Chrome.": "هن برائوزر ۾ آواز سپورٽ نه آهي. ڪوشش ڪريو Chrome.",
   "Building your site…": "توهان جي سائيٽ ٺاهي رهيو آهي…",
   "Could not speak the reply, read the text": "جواب ڳالهائي نه سگهيو، متن پڙهو",
   "Here you go. Tell me what to change.": "هتي توهان وڃو. مون کي ٻڌايو ته ڇا تبديل ڪجي.",

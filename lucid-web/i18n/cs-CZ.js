@@ -308,4 +308,6 @@ window.LUCIDTR['cs-CZ'] = {
   "Auto (same as your message)": "Automaticky (jako vaše zpráva)",
   "Written by hand": "Napsáno ručně",
   "Machine translation": "Strojový překlad",
+ "Listen": "Poslouchat",
+ "Shortcuts": "Klávesové zkratky"
 };

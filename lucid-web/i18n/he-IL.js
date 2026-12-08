@@ -308,4 +308,7 @@ window.LUCIDTR['he-IL'] = {
   "Auto (same as your message)": "אוטומטי (כמו ההודעה שלך)",
   "Written by hand": "נכתב ביד",
   "Machine translation": "תרגום מכונה",
+ "Listen": "האזן",
+ "Quote": "ציטוט",
+ "Shortcuts": "קיצורי דרך"
 };

@@ -308,4 +308,5 @@ window.LUCIDTR['eu-ES'] = {
   "Auto (same as your message)": "Automatikoa (zure mezua bezala)",
   "Written by hand": "Eskuz idatzita",
   "Machine translation": "Makina-itzulpena",
+ "Listen": "Entzun"
 };

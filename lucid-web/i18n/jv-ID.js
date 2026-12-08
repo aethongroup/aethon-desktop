@@ -308,4 +308,6 @@ window.LUCIDTR['jv-ID'] = {
   "Auto (same as your message)": "Otomatis (kaya pesen sampeyan)",
   "Written by hand": "Ditulis kanthi tangan",
   "Machine translation": "Terjemahan mesin",
+ "Listen": "Dengar",
+ "Quote": "Kutip"
 };

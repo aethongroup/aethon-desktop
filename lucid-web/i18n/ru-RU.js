@@ -308,5 +308,8 @@ window.LUCIDTR['ru-RU'] = {
  "Auto (same as your message)": "Автоматически (как ваше сообщение)"
 ,
  "Written by hand": "Написано вручную",
- "Machine translation": "Машинный перевод"
+ "Machine translation": "Машинный перевод",
+ "Listen": "Слушать",
+ "Quote": "Цитата",
+ "Shortcuts": "Клавишные сокращения"
 };

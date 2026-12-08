@@ -304,5 +304,7 @@ window.LUCIDTR['pa-IN'] = {
   "Remove everything LUCID remembers here?": "LUCID ਨੂੰ ਇੱਥੇ ਯਾਦ ਰੱਖਣ ਵਾਲੀ ਹਰ ਚੀਜ਼ ਨੂੰ ਹਟਾਓ?",
   "Auto (same as your message)": "ਆਟੋ (ਤੁਹਾਡੇ ਸੁਨੇਹੇ ਵਾਂਗ)",
   "Written by hand": "ਹੱਥ ਨਾਲ ਲਿਖਿਆ",
-  "Machine translation": "ਮਸ਼ੀਨ ਅਨੁਵਾਦ"
+  "Machine translation": "ਮਸ਼ੀਨ ਅਨੁਵਾਦ",
+ "Listen": "ਸੁਣੋ",
+ "Shortcuts": "ਸ਼ਾਰਟਕੱਟਸ"
 };
