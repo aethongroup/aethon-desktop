@@ -49,7 +49,12 @@ on:
         default: ''
         type: string
       mark_md5:
-        description: "md5 of the store's icon-512.png the launcher icon and the opening mark are built from"
+        description: "md5 of the store's icon-512.png, the launcher icon source (the home-screen tile may carry its own plate)"
+        required: true
+        default: ''
+        type: string
+      opening_md5:
+        description: "md5 of the store's mark-512.png, the one-tone opening mark the splash is built from"
         required: true
         default: ''
         type: string
@@ -85,14 +90,16 @@ jobs:
         env:
           PAGE_MD5: ${{ inputs.page_md5 }}
           MARK_MD5: ${{ inputs.mark_md5 }}
+          OPENING_MD5: ${{ inputs.opening_md5 }}
         run: |
           set -e
-          # Two things come from the store, and both are checked against the
+          # Three things come from the store, and each is checked against the
           # digest the build was ordered with, not against the URL that served
           # them: the edge served the previous page for about twenty seconds
           # after the last deploy.
           test -n "$PAGE_MD5" || { echo "FAIL: no page digest was given, so there is nothing to check the page against"; exit 1; }
           test -n "$MARK_MD5" || { echo "FAIL: no mark digest was given, so there is nothing to check the mark against"; exit 1; }
+          test -n "$OPENING_MD5" || { echo "FAIL: no opening-mark digest was given, so there is nothing to check the opening mark against"; exit 1; }
 
           curl -fsS -o /tmp/page.html "$SITE/"
           GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
@@ -113,15 +120,27 @@ jobs:
           echo "remaining #2f8bff / #0f3b8c, each one printed with its line:"
           grep -n -o '.\{0,60\}\(2f8bff\|0f3b8c\).\{0,30\}' /tmp/page.html || echo "  (none)"
 
-          curl -fsS -o /tmp/mark.png "$SITE/icon-512.png"
-          GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
-          echo "mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
-          test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served mark $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
+          # Two files, because they are two different things and one file cannot
+          # be both. icon-512.png is the home-screen tile: it carries its own blue
+          # plate on purpose, so a plate is allowed there and nowhere else.
+          # mark-512.png is the one-tone opening mark the splash is built from,
+          # and it must be one solid colour, transparent at the corner, or the
+          # opening comes up as the blue square he complained about.
+          curl -fsS -o /tmp/icon.png "$SITE/icon-512.png"
+          GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
+          echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
+          test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
 
-          # The launcher icon and the app's own opening screen are generated from
-          # that mark, every density, and each one is checked: the size, a
-          # transparent corner, and one solid tone with no second tone anywhere.
-          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
+          curl -fsS -o /tmp/mark.png "$SITE/mark-512.png"
+          GOT=$(md5sum /tmp/mark.png | cut -d' ' -f1)
+          echo "opening mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
+          test "$GOT" = "$OPENING_MD5" || { echo "FAIL: the store served opening mark $GOT, not the $OPENING_MD5 this build was ordered with"; exit 1; }
+
+          # The launcher icon comes from the icon file and the opening screen from
+          # the mark, every density, and every output is checked: the size, a
+          # transparent corner on the opening mark, and one solid tone with no
+          # second tone anywhere.
+          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288 /tmp/icon.png
 
       - name: Check the opening screen is the package's own
         shell: bash
