@@ -1,0 +1,80 @@
+[
+ {
+  "file": "001-__defProp.mjs",
+  "bytes": 62095,
+  "sha256": "a67e944b1a035d828d88d67974ac872356fcaeb88ea9d5a8899394b969e790b7",
+  "starts_with": "var __defProp = Object.defineProperty;\nvar __name = (target,"
+ },
+ {
+  "file": "002-require_netguard.mjs",
+  "bytes": 55380,
+  "sha256": "ec1df2c65c98518cb409ffab23544c6c24091fdace043077ae8fc3aedfb64c72",
+  "starts_with": "var require_netguard = __commonJS({\n  \"src/netguard.js\"(expo"
+ },
+ {
+  "file": "003-require_connectors.mjs",
+  "bytes": 55605,
+  "sha256": "ce73c8266fe64c2d1fe03a50500d0d256df22600862149fce842562613cfe105",
+  "starts_with": "var require_connectors = __commonJS({\n  \"src/connectors/inde"
+ },
+ {
+  "file": "004-require_explain.mjs",
+  "bytes": 141098,
+  "sha256": "b09ce0ad3e40220a57c7bd68c3937eb8996f24400484b116518664e80e88fdcc",
+  "starts_with": "var require_explain = __commonJS({\n  \"src/explain.js\"(export"
+ },
+ {
+  "file": "005-LANG.mjs",
+  "bytes": 50273,
+  "sha256": "998eb8bb1c341077219033939a5d8143e7010e7b2e469e9a5f1c83d9caa244f1",
+  "starts_with": "const LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';"
+ },
+ {
+  "file": "006-visualEditor.mjs",
+  "bytes": 56772,
+  "sha256": "4e7861d2c517f34d05f80e8d2daf9933b348857b96f82a974d5ca2f659ff743e",
+  "starts_with": "function visualEditor(graph,box,say){\n const g=JSON.parse(JS"
+ },
+ {
+  "file": "007-ask2fa.mjs",
+  "bytes": 135233,
+  "sha256": "1e4aeeb486b129a67f9f8eab238ee9840364389cae57d5f79edc61094c0e3ae2",
+  "starts_with": "const ask2fa=(ch)=>{const code=el('input',{placeholder:'6-di"
+ },
+ {
+  "file": "008-ICONS.mjs",
+  "bytes": 283540,
+  "sha256": "72a0a066fac02b351a471ace5a7cf1353242a5b20999370084c930bf25e4a322",
+  "starts_with": "var ICONS = { \"icon-192\": \"iVBORw0KGgoAAAANSUhEUgAAAMAAAADAC"
+ },
+ {
+  "file": "009-APK_B64.mjs",
+  "bytes": 110353,
+  "sha256": "2f002680ba1049bfa66768aed45121adfb5eaf0cd3067c6fc39d32c26e163920",
+  "starts_with": "var APK_B64 = \"UEsDBAAAAAAIAAAQIQC7KjEjYwQAACANAAATAAAAQW5kc"
+ },
+ {
+  "file": "010-MANIFEST.mjs",
+  "bytes": 189172,
+  "sha256": "df8a4e73a31070dcb7e204faaf314f73856529cc5007bde9acd5ada83e9b8841",
+  "starts_with": "var MANIFEST = {\n  name: \"IDENT\",\n  short_name: \"IDENT\",\n  d"
+ },
+ {
+  "file": "011-pwaResponse.mjs",
+  "bytes": 48959,
+  "sha256": "ad7d77a57c0d05ebfec4e3b90ce479c76b34909da572b0ce36d5b613805e080f",
+  "starts_with": "function pwaResponse(path) {\n  if (path === \"/privacy\")\n    "
+ },
+ {
+  "file": "012-enc2.mjs",
+  "bytes": 49408,
+  "sha256": "ce8df8c02d65d330d3c66d8f420e56a695dc019c4d795c62ea85982a1a4e5407",
+  "starts_with": "var enc2 = new TextEncoder();\nvar b64u2 = /* @__PURE__ */ __"
+ },
+ {
+  "file": "013-locate.mjs",
+  "bytes": 23266,
+  "sha256": "afafde2e334ccdce4b1d656999b50e2d4c176294a5f7ae3491eff43a86b60069",
+  "starts_with": "async function locate(env, path) {\n  const rest = path.slice"
+ }
+]

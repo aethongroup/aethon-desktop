@@ -1,0 +1,17 @@
+{
+ "worker": {
+  "name": "sentrix",
+  "account_id": "958e5017e0e74e6858938ea978382ae9",
+  "url": "https://sentrix.aethongroup.workers.dev",
+  "sha256": "c5f5d1635d34ef15247d1c65b5f8fd7753293b0bdebd1919dfb588808e1e26e9",
+  "bytes": 1261166,
+  "fetched_at": "2026-12-08T11:47:30Z",
+  "fetched_by": "download of the sentrix-console-script artifact kept by the deploy workflow, run 48053063391 of aethongroup/aethon-desktop, whose patched.mjs is the script that run deployed",
+  "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it"
+ },
+ "history": [
+  {"at": "2026-12-07T11:16:27Z", "bytes": 979227, "note": "the baseline recorded in aethon-desktop/sentrix-engine/deployed/PROVENANCE.md"},
+  {"at": "2026-12-08T11:39:00Z", "bytes": 1254568, "note": "after the console page fixes; the bundle grows with each patched deploy"},
+  {"at": "2026-12-08T11:47:30Z", "bytes": 1261166, "note": "this record"}
+ ]
+}
