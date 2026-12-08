@@ -31,7 +31,9 @@ compile_javac() {
   # A failure has to carry its reason. ORION's gradle job failed in ten seconds on 2026-12-08 and this
   # line printed nothing at all, because the log did not match "error:" - so the verdict was "does not
   # compile" with no way to tell a Java error from a wrapper that never started.
-  if ! grep -E "error:|warning:" "$OUT/$name.log" | head -12; then
+  local why
+  why=$(grep -E "error:|warning:" "$OUT/$name.log" | head -12 || true)
+  if [ -n "$why" ]; then printf '%s\n' "$why"; else
     echo "  no javac error lines; the tail of the log:"
     tail -20 "$OUT/$name.log" | sed 's/^/  /'
   fi
@@ -52,7 +54,9 @@ compile_gradle() {
     return 0
   fi
   echo "FAIL: $name does not compile"
-  if ! grep -E "error:|FAILURE|What went wrong" -A3 "$OUT/$name-gradle.log" | head -20; then
+  local why
+  why=$(grep -E "error:|FAILURE|What went wrong" -A3 "$OUT/$name-gradle.log" | head -20 || true)
+  if [ -n "$why" ]; then printf '%s\n' "$why"; else
     echo "  no gradle error lines; the tail of the log:"
     tail -25 "$OUT/$name-gradle.log" | sed 's/^/  /'
   fi
