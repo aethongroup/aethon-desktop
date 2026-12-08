@@ -5,9 +5,14 @@
  * moved. That happened once (a sed pattern that matched nothing), so the deploy now fails instead.
  *
  *   --pre  <dir>  before deploying: the build's cache version must be ahead of the live one.
- *   --post <dir>  after deploying: what a phone fetches must be this build - the live page bytes and the
- *                 live sw.js cache name both compared against the built directory, not against a stamp
- *                 we wrote ourselves.
+ *   --post <dir>  after deploying: what a phone fetches must be this build. Two different things are
+ *                 checked, and they answer different questions:
+ *                   build id            - the CACHE constant, a version. Which version is live.
+ *                   content fingerprint - the sha256 of the built bytes. Whether what is served is what
+ *                                         was built.
+ *                 The build id is checked against the served sw.js; the fingerprint against the served
+ *                 page, worker and one pack. Checking the version with a fingerprint, or the bytes with a
+ *                 version, gives a confident wrong answer to whichever question was actually asked.
  * Usage: node tools/release/check-cache-version.mjs --pre|--post <built-dir> [live-base-url] */
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -44,17 +49,19 @@ if (mode === '--pre') {
   let ok = true;
   const liveSw = (await get('/sw.js')).toString('utf8');
   const liveCache = pick(liveSw);
-  if (liveCache !== mine) { console.error(`FAIL post: live sw.js serves cache ${liveCache}, the build is ${mine}`); ok = false; }
+  if (liveCache !== mine) { console.error(`FAIL post: build id - live sw.js serves ${liveCache}, the build is ${mine}`); ok = false; }
+  else console.log(`ok post: build id ${mine} is what the served worker carries`);
   /* Three things must agree with the build on disk: the page, the service worker, and one asset that is
    * part of the build rather than of the shell. Nothing here writes, so the check cannot move the build
    * it is checking. */
   for (const [label, path] of [['page', '/'], ['sw.js', '/sw.js'], ['pack', '/i18n/de.json']]) {
     const want = sha(fs.readFileSync(`${dir}${path === '/' ? '/index.html' : path}`));
     const got = sha(await get(path));
-    if (want !== got) { console.error(`FAIL post: the served ${label} is ${got.slice(0, 16)}, the build is ${want.slice(0, 16)}`); ok = false; }
+    if (want !== got) { console.error(`FAIL post: content fingerprint - the served ${label} is ${got.slice(0, 16)}, the build is ${want.slice(0, 16)}`); ok = false; }
+    else console.log(`ok post: content fingerprint of ${label} is ${got.slice(0, 16)}, same as the build`);
   }
   console.log(ok
-    ? `ok post: page, sw.js and a pack all match the build (cache ${liveCache})`
+    ? `ok post: served bytes and build id both match the build on disk (${mine})`
     : 'the served page is not this build yet (alias lag is 12-16 s)');
   process.exit(ok ? 0 : 1);
 }
