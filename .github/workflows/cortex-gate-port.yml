@@ -67,7 +67,10 @@ jobs:
           # either one fails the run, and each prints its own PASS/FAIL/NOT MEASURED lines.
           # Block scalar on purpose: a plain scalar with "RESULT: " in it is parsed as a mapping and the whole
           # workflow is rejected (run #2 failed at 08:51:42 for exactly that).
-          script: >-
+          # Literal block, not folded: `>-` joins every line with a space, so the if/then/else/fi arrived at
+          # /usr/bin/sh as one line with no separator after `fi`, and run #17 died with
+          # "Syntax error: end of file unexpected (expecting fi)" before a single check ran.
+          script: |
             LAUNCH_SAME_AS_PAGE=1 LAUNCH_FILL=#04100b FRAME_FILL='#04100b,#04100b' bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1";
             if [ "$r1" -eq 0 ]; then
               bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2";
