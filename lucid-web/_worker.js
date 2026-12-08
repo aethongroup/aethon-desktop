@@ -341,7 +341,12 @@ async function brain(env, body, ctx) {
     }
   }
   for (const m of ['openai-fast']) {
-    try { return jsonReply(await pollinations(messages, m), 'pollinations ' + m); } catch (e) {}
+    const tp = Date.now();
+    try {
+      const t = await pollinations(messages, m);
+      usage(env, ctx, 'chat', 'pollinations ' + m, 1, Date.now() - tp);
+      return jsonReply(t, 'pollinations ' + m);
+    } catch (e) { usage(env, ctx, 'chat', 'pollinations ' + m, 0, Date.now() - tp); }
   }
   const ar = /[\u0600-\u06FF]/.test(JSON.stringify(body.messages || '').slice(-400));
   return jsonReply(ar ? 'لسه بفكر وشبكتي زحمة دلوقتي. ابعت رسالتك تاني بعد ثواني وهرد عليك.' : 'My connection is busy right now. Please send that again in a few seconds.', 'fallback-text');
@@ -364,24 +369,28 @@ async function imagePrompt(env, prompt) {
   }
   return subject + ', highly detailed, sharp focus, beautiful natural lighting, high quality';
 }
-async function handleImage(env, body) {
+async function handleImage(env, body, ctx) {
   const prompt = String(body.prompt || '').slice(0, 800);
   if (!prompt) return new Response('no prompt', { status: 400, headers: CORS });
   const en = await imagePrompt(env, prompt);
   const jsonImg = (b64, src) => new Response(JSON.stringify({ image: b64, prompt: en }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
   if (env.AI) {
     for (const [m, args] of [['@cf/black-forest-labs/flux-1-schnell', { prompt: en, steps: 6 }], ['@cf/bytedance/stable-diffusion-xl-lightning', { prompt: en }]]) {
+      const ti = Date.now();
       try {
         const r = await timeout(env.AI.run(m, args), 40000);
-        if (r && r.image) return jsonImg(r.image, m);
+        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti); return jsonImg(r.image, m); }
         if (r instanceof ReadableStream || (r && r.getReader)) {
           const buf = new Uint8Array(await new Response(r).arrayBuffer());
           let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+          usage(env, ctx, 'image', m, 1, Date.now() - ti);
           return jsonImg(btoa(s), m);
         }
-      } catch (e) {}
+        usage(env, ctx, 'image', m, 0, Date.now() - ti);
+      } catch (e) { usage(env, ctx, 'image', m, 0, Date.now() - ti); }
     }
   }
+  const tp = Date.now();
   try {
     /* POST with the prompt in the body: a prompt in a URL path is written down by every proxy and log on the way. */
     const r = await timeout(fetch('https://image.pollinations.ai/v1/images/generations', {
@@ -394,17 +403,17 @@ async function handleImage(env, body) {
       if (/json/.test(ct)) {
         const j = await r.json();
         const b64 = (j && j.data && j.data[0] && (j.data[0].b64_json || j.data[0].b64)) || (j && j.image) || '';
-        if (b64) return jsonImg(String(b64).replace(/^data:[^,]+,/, ''), 'pollinations');
+        if (b64) { usage(env, ctx, 'image', 'pollinations', 1, Date.now() - tp); return jsonImg(String(b64).replace(/^data:[^,]+,/, ''), 'pollinations'); }
       } else {
         const buf = new Uint8Array(await r.arrayBuffer());
         let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-        if (buf.byteLength > 2000) return jsonImg(btoa(s), 'pollinations');
+        if (buf.byteLength > 2000) { usage(env, ctx, 'image', 'pollinations', 1, Date.now() - tp); return jsonImg(btoa(s), 'pollinations'); }
       }
     }
   } catch (e) {}
   return new Response(JSON.stringify({ error: 'busy' }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }
-async function handleVision(env, body) {
+async function handleVision(env, body, ctx) {
   const data = String(body.image || '').replace(/^data:[^,]+,/, '');
   if (!data || !env.AI) return new Response(JSON.stringify({ error: 'no image' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
   const bytes = [...b64ToBytes(data)];
@@ -412,10 +421,12 @@ async function handleVision(env, body) {
   const errs = [];
   const mime = (String(body.image || '').match(/^data:([^;,]+)[;,]/) || [])[1] || 'image/jpeg';
   if (geminiKey(env)) {
+    const tg = Date.now();
     try {
       const g = await geminiVision(env, data, mime, prompt);
+      usage(env, ctx, 'vision', 'gemini ' + g.model, 1, Date.now() - tg);
       return new Response(JSON.stringify({ text: g.text }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'gemini ' + g.model } });
-    } catch (e) { errs.push('gemini: ' + String(e.message || e).slice(0, 140)); }
+    } catch (e) { usage(env, ctx, 'vision', 'gemini', 0, Date.now() - tg); errs.push('gemini: ' + String(e.message || e).slice(0, 140)); }
   }
   const dataUrl = 'data:' + mime + ';base64,' + data;
   const msgInput = { messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 600 };
@@ -425,17 +436,19 @@ async function handleVision(env, body) {
     ['@cf/meta/llama-4-scout-17b-16e-instruct', msgInput]
   ];
   for (const [m, input] of tries) {
+    const tv = Date.now();
     try {
       const r = await timeout(env.AI.run(m, input), 40000);
       const t = textOf(r).trim() || (r && r.description) || '';
-      if (t) return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } });
+      if (t) { usage(env, ctx, 'vision', m, 1, Date.now() - tv); return new Response(JSON.stringify({ text: t }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': m } }); }
+      usage(env, ctx, 'vision', m, 0, Date.now() - tv);
       errs.push(m + ': empty');
-    } catch (e) { errs.push(m + ': ' + String(e.message || e).slice(0, 140)); }
+    } catch (e) { usage(env, ctx, 'vision', m, 0, Date.now() - tv); errs.push(m + ': ' + String(e.message || e).slice(0, 140)); }
   }
   return new Response(JSON.stringify({ error: 'vision busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }
 
-async function handleStt(env, body) {
+async function handleStt(env, body, ctx) {
   const b64 = String(body.audio || '').replace(/^data:[^,]+,/, '');
   if (!b64) return new Response(JSON.stringify({ error: 'no audio' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
   const errs = [];
@@ -443,13 +456,17 @@ async function handleStt(env, body) {
   const mime = String(body.mime || 'audio/webm').slice(0, 40);
   /* Gemini first: it answers in about 1.7 s, transcribes Egyptian Arabic accurately, and does not
      touch the neuron allowance that every other part of Lucid spends. */
+  const ts0 = Date.now();
   const gt = await geminiStt(env, b64, mime, lang, errs);
+  usage(env, ctx, 'stt', 'gemini', gt ? 1 : 0, Date.now() - ts0);
   if (gt) return new Response(JSON.stringify({ text: gt, via: 'gemini' }), { headers: { ...CORS, 'content-type': 'application/json' } });
   if (env.AI) {
     try {
+      const tw = Date.now();
       const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
       const t = (r.text || '').trim();
-      if (t) return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+      if (t) { usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 1, Date.now() - tw); return new Response(JSON.stringify({ text: t, via: 'whisper' }), { headers: { ...CORS, 'content-type': 'application/json' } }); }
+      usage(env, ctx, 'stt', '@cf/openai/whisper-large-v3-turbo', 0, Date.now() - tw);
       errs.push('whisper: empty');
     } catch (e) { errs.push(String(e.message || e).slice(0, 140)); }
     try {
@@ -462,7 +479,7 @@ async function handleStt(env, body) {
 /* Every synthesis records which provider actually served it, so /api/health can report the
    voice chain in one call instead of anyone diffing response headers between deploys. */
 const ttsSeen = { last: {}, at: null };
-async function handleTts(url, env) {
+async function handleTts(url, env, ctx) {
   const text = (url.searchParams.get('text') || '').slice(0, 400);
   if (!text) return new Response('no text', { status: 400, headers: CORS });
   const isAr = /[\u0600-\u06FF]/.test(text);
@@ -471,7 +488,9 @@ async function handleTts(url, env) {
   /* The modern voice first. Gemini's neural voices speak Egyptian Arabic properly, which neither
      Workers AI (aura covers English and Spanish only) nor translate_tts (which reads MSA even when
      the words are Egyptian, and caps at 200 characters) can do. */
+  const tt0 = Date.now();
   const g = await geminiTts(env, text, lang);
+  usage(env, ctx, 'tts', 'gemini ' + (g ? g.src : ''), g ? 1 : 0, Date.now() - tt0);
   if (g) { ttsSeen.last[lang] = g.src; ttsSeen.at = new Date().toISOString(); return new Response(g.bytes, { headers: audioHdr(g.ct, g.src) }); }
   /* Workers AI first: the text stays inside the account. aura covers English and Spanish only;
      melotts is deprecated and does not cover Arabic, so those replies still fall through to the third party below. */
@@ -480,17 +499,20 @@ async function handleTts(url, env) {
   if (!isAr && lang.startsWith('es')) AI_TTS.push(['@cf/deepgram/aura-2-es', 'celeste']);
   if (env && env.AI && AI_TTS.length) {
     for (const [m, speaker] of AI_TTS) {
+      const ta0 = Date.now();
       try {
         const r = await timeout(env.AI.run(m, { text, speaker }, { returnRawResponse: true }), 20000);
         const ct = (r && r.headers && r.headers.get('content-type')) || '';
-        if (r && r.body && /audio|octet/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 1000) { ttsSeen.last[lang] = m; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr(ct.includes('audio') ? ct : 'audio/mpeg', m) }); } }
-      } catch (e) {}
+        if (r && r.body && /audio|octet/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 1000) { usage(env, ctx, 'tts', m, 1, Date.now() - ta0); ttsSeen.last[lang] = m; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr(ct.includes('audio') ? ct : 'audio/mpeg', m) }); } }
+        usage(env, ctx, 'tts', m, 0, Date.now() - ta0);
+      } catch (e) { usage(env, ctx, 'tts', m, 0, Date.now() - ta0); }
     }
   }
+  const t0g = Date.now();
   try {
     const r = await timeout(fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + encodeURIComponent(lang) + '&q=' + encodeURIComponent(text.slice(0, 200)), { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/130 Mobile Safari/537.36' } }), 15000);
     const ct = r.headers.get('content-type') || '';
-    if (r.ok && /audio/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 500) { ttsSeen.last[lang] = 'google'; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr('audio/mpeg', 'google') }); } }
+    if (r.ok && /audio/.test(ct)) { const buf = await r.arrayBuffer(); if (buf.byteLength > 500) { usage(env, ctx, 'tts', 'google', 1, Date.now() - t0g); ttsSeen.last[lang] = 'google'; ttsSeen.at = new Date().toISOString(); return new Response(buf, { headers: audioHdr('audio/mpeg', 'google') }); } }
   } catch (e) {}
   return new Response('tts busy', { status: 502, headers: CORS });
 }
@@ -905,18 +927,18 @@ export default {
       try { return await brain(env, body, ctx); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
     }
     if (url.pathname === '/api/search') return handleSearch(url);
-    if (url.pathname === '/api/tts') return handleTts(url, env);
+    if (url.pathname === '/api/tts') return handleTts(url, env, ctx);
     if (url.pathname === '/api/health') return handleHealth(url, env);
     if (url.pathname === '/api/memory') return handleMemory(req, env);
     if (url.pathname === '/api/stt') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
-      try { return await handleStt(env, body); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
+      try { return await handleStt(env, body, ctx); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
     }
     if (url.pathname === '/api/image' || url.pathname === '/api/vision') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
-      try { return url.pathname === '/api/image' ? await handleImage(env, body) : await handleVision(env, body); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
+      try { return url.pathname === '/api/image' ? await handleImage(env, body, ctx) : await handleVision(env, body, ctx); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
     }
     return env.ASSETS.fetch(req);
   }
