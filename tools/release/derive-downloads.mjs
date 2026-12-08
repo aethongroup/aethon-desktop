@@ -242,7 +242,7 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
   if (!os) return '';
   return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a></li>`;
 }).join('')}</ul></section>` : ''}
-<footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one.</footer>
+<footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 </body>
 </html>
