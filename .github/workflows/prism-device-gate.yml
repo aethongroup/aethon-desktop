@@ -88,7 +88,7 @@ jobs:
           OUT: ${{ github.workspace }}/ev
           EXPECT_VERSION: ${{ inputs.version }}
         with:
-          script: bash tools/release/gate/prism-device.sh
+          script: timeout 720 bash tools/release/gate/prism-device.sh
 
       - name: Keep the evidence, whatever happened
         if: always()

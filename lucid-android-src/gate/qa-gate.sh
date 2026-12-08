@@ -11,19 +11,24 @@ OUT="${OUT:-$PWD/qa-evidence}"
 PAYLOAD="${PAYLOAD:?set PAYLOAD to the payload tag the release was built from}"
 ADB="${ADB:-adb}"
 QA_PKG=com.aethon.lucid.qa
+T0=$(date +%s)
+elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
+# Every adb call is capped: a hung screencap or install must fail in a minute, not hold the gate open
+# for fifteen, which is how a gate stops being run.
+adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "  shot $1.png"; }
+shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "  $(elapsed) shot $1.png"; }
 
-echo "=== 1. a copy of the wrapper, patched outside LUCID's tree"
+echo "=== 1. a copy of the wrapper, patched outside LUCID's tree"; elapsed
 rm -rf "$OUT/src"
 cp -a "$SRC" "$OUT/src"
 python3 "$SRC/gate/qa-patch.py" "$OUT/src" || fail "the QA patch did not apply"
 git -C "$PWD" status --short lucid-android-src | sed 's/^/  source tree: /'
 [ -z "$(git -C "$PWD" status --porcelain lucid-android-src)" ] || fail "LUCID's own tree was modified by the gate; it must only ever be read"
 
-echo "=== 2. the same web tree the release carries"
+echo "=== 2. the same web tree the release carries"; elapsed
 curl -fsSL --retry 6 --retry-all-errors -o /tmp/manifest.json \
   "https://github.com/$GITHUB_REPOSITORY/releases/download/$PAYLOAD/lucid-payload-manifest.json" || fail "no manifest for $PAYLOAD"
 WEB_NAME=$(jq -r '.assets.web.name' /tmp/manifest.json)
@@ -38,7 +43,7 @@ tar xzf /tmp/web.tar.gz -C /tmp/wp
 cp -a /tmp/wp "$OUT/src/android/app/src/main/assets/public"
 echo "  payload $PAYLOAD carries web build $WEB_BUILD ($WEB_NAME)"
 
-echo "=== 3. build the QA variant"
+echo "=== 3. build the QA variant"; elapsed
 cd "$OUT/src/android" || fail "no android project in the copy"
 chmod +x gradlew
 if ! ./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1; then
@@ -62,29 +67,29 @@ AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/d
 "$AAPT" dump badging "$APK" | head -1 | grep -q "package: name='com.aethon.lucid.qa'" || fail "the QA variant is not com.aethon.lucid.qa"
 "$AAPT" dump badging "$APK" | grep -q "application-debuggable" || fail "the QA variant is not debuggable, so the socket will not exist"
 
-echo "=== 4. install it beside the release build and open it"
-"$ADB" install -r "$APK" > "$OUT/install.txt" 2>&1 || true
+echo "=== 4. install it beside the release build and open it"; elapsed
+adb_t install -r "$APK" > "$OUT/install.txt" 2>&1 || true
 grep -q Success "$OUT/install.txt" || { cat "$OUT/install.txt" | sed 's/^/  /'; fail "the QA variant did not install"; }
-"$ADB" logcat -c 2>/dev/null
-"$ADB" shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+adb_t logcat -c 2>/dev/null
+adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 8
 shot qa-01-launch
 python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-full.jsonl"
 grep -q '"ok": false' "$OUT/probe-full.jsonl" && fail "a probe in the full pass reported ok:false"
 shot qa-02-after-probe
 
-echo "=== 5. the same app at 360px, measured"
-"$ADB" shell wm size 360x800; "$ADB" shell wm density 160; sleep 2
-"$ADB" shell am force-stop "$QA_PKG"
-"$ADB" shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+echo "=== 5. the same app at 360px, measured"; elapsed
+adb_t shell wm size 360x800; adb_t shell wm density 160; sleep 2
+adb_t shell am force-stop "$QA_PKG"
+adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 8
 shot qa-03-360
 MODE=width python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-360.jsonl"
 grep -q '"ok": false' "$OUT/probe-360.jsonl" && fail "a probe in the 360 pass reported ok:false"
-"$ADB" shell wm size reset; "$ADB" shell wm density reset
+adb_t shell wm size reset; adb_t shell wm density reset
 
-echo "=== 6. crashes"
-"$ADB" logcat -d > "$OUT/logcat.txt" 2>/dev/null
+echo "=== 6. crashes"; elapsed
+adb_t logcat -d > "$OUT/logcat.txt" 2>/dev/null
 if grep -qE "FATAL EXCEPTION|ANR in $QA_PKG" "$OUT/logcat.txt"; then
   grep -nE "FATAL EXCEPTION|ANR in $QA_PKG" "$OUT/logcat.txt" | head -5 | sed 's/^/  /'
   fail "the log carries a crash or ANR for the QA variant"
@@ -92,6 +97,6 @@ else
   echo "  no FATAL EXCEPTION, no ANR in the log"
 fi
 
-echo "=== summary"
+echo "=== summary"; elapsed
 if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
 echo "RESULT: no check failed. These verdicts are the QA variant, not the release binary."

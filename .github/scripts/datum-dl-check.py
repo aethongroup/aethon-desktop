@@ -192,16 +192,25 @@ def github_digest(tag, asset_name):
 
 
 def hash_download(url):
+    """The bytes the route serves, and their hash, and the first bytes of what it served.
+
+    The head is kept so a failure can say what arrived instead of only that it did not match: a route
+    that answers a JSON error body with a 200 hands back a file that is not an installer, and "hash
+    mismatch" describes that as the wrong problem entirely.
+    """
     h = hashlib.sha256()
     size = 0
+    head = b""
     with fetch(url) as r:
         while True:
             chunk = r.read(1 << 20)
             if not chunk:
                 break
+            if len(head) < 400:
+                head += chunk[:400 - len(head)]
             size += len(chunk)
             h.update(chunk)
-    return h.hexdigest(), size
+    return h.hexdigest(), size, head
 
 
 def main():
@@ -270,7 +279,7 @@ def main():
         pick = checked[(int(os.environ.get("DATUM_DL_ROTATION", "0")) or 0) % len(checked)]
         product, platform, tag, asset, served, file_url = pick
         try:
-            got, size = hash_download(file_url)
+            got, size, head = hash_download(file_url)
         except Exception as e:  # noqa: BLE001
             failures.append("%s/%s: download failed: %s" % (product, platform, e))
             byte_row = (product, platform, "FAIL", "download failed")
@@ -278,8 +287,20 @@ def main():
             if got == served:
                 byte_row = (product, platform, "ok", "%d bytes, sha256 %s" % (size, got[:12]))
             else:
-                failures.append("%s/%s: downloaded bytes hash %s, checksum says %s" % (product, platform, got, served))
-                byte_row = (product, platform, "FAIL", "bytes do not match the checksum")
+                # Name what arrived. A JSON error body saved as an installer is the failure mode that
+                # reads as "failed opening zip: Invalid file" at the consumer, which is the wrong problem.
+                text = head.decode("utf-8", "replace").strip()
+                if text.startswith("{") and "error" in text:
+                    try:
+                        err = json.loads(text).get("error", "")
+                    except Exception:  # noqa: BLE001 - a truncated body still names itself below
+                        err = ""
+                    failures.append("%s/%s: the route served a JSON error body, not the artifact%s (hash %s, checksum says %s)" % (
+                        product, platform, (" (%s)" % err) if err else "", got[:12], served[:12]))
+                    byte_row = (product, platform, "FAIL", "served a JSON error body%s, not the file" % ((" (%s)" % err) if err else ""))
+                else:
+                    failures.append("%s/%s: downloaded bytes hash %s, checksum says %s" % (product, platform, got, served))
+                    byte_row = (product, platform, "FAIL", "bytes do not match the checksum")
 
     width = max(len(p) for p in PRODUCTS) + 2
     print("%-*s %-10s %-5s %s" % (width, "product", "platform", "state", "detail"))

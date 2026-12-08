@@ -59,7 +59,7 @@ jobs:
           PAYLOAD: ${{ inputs.payload }}
           OUT: ${{ github.workspace }}/qa-evidence
         with:
-          script: bash lucid-android-src/gate/qa-gate.sh
+          script: timeout 720 bash lucid-android-src/gate/qa-gate.sh
 
       - name: Keep the evidence, whatever happened
         if: always()

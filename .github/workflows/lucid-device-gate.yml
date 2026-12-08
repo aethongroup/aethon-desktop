@@ -64,7 +64,7 @@ jobs:
           APK: ${{ github.workspace }}/LUCID-1.9.49-release.apk
           OUT: ${{ github.workspace }}/device-evidence
         with:
-          script: bash lucid-android-src/gate/device-gate.sh
+          script: timeout 720 bash lucid-android-src/gate/device-gate.sh
 
       - name: Keep the evidence, whatever happened
         if: always()
