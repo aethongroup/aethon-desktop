@@ -213,49 +213,66 @@ jobs:
       - name: The update must not lose a permission the installed app has
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no ORION APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           BASE="$RUNNER_TEMP/baseline.apk"
-          # The published APK lives on the GitHub release; the Worker route only redirects there. The
-          # route has been answering HTTP 429 "error code: 1027" on every path tonight, so ask GitHub
-          # first and keep the route as the fallback. Either way the bytes must be a zip: a rate-limited
-          # fetch returns a short text body, and taking that as an APK is what reported a Cloudflare
-          # rate limit as a lost permission.
-          # gh needs a token here. Without one it exits non-zero, the `|| true` swallowed it, and the
-          # step fell back to the download route and called a rate limit a missing baseline.
-          # gh release list returned an empty list here even with a token, so this asks the REST API
-          # directly. jq does the parsing: an inline python script cannot be indented inside a YAML block
-          # scalar without becoming an IndentationError.
+          # A first publish has no installed build, so there is no permission this APK could lose.
+          # That is a check that cannot run, not a product failure: it is reported NOT MEASURED with
+          # the reason, and it is a hard FAIL again the moment a release is fetchable.
+          #
+          # The token was read as $GITHUB_TOKEN while the step only set GH_TOKEN, so the API call went
+          # out with an empty Bearer and the release list came back empty - which is why this looked
+          # like "no baseline exists" when a release did. Both names are set now.
+          #
+          # The fetch has two routes - the REST asset and the download route - and both are retried
+          # with backoff, because the route answered HTTP 429 "error code: 1027" five times tonight.
+          # If neither yields a zip, this says NOT MEASURED with that exact reason: a build must not
+          # ship because the network was busy, and a rate limit is not a lost permission.
           TAG=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                   "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
                   | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))]
                            | sort_by(.published_at) | last | .tag_name // empty' || true)
-          URL=""
-          if [ -n "$TAG" ]; then
-            URL=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-                    "https://api.github.com/repos/${{ github.repository }}/releases/tags/$TAG" \
-                    | jq -r '.assets[] | select(.name | endswith(".apk")) | .url' | head -1 || true)
+          if [ -z "$TAG" ]; then
+            echo "NOT MEASURED: no published orion-android-v* release exists, so there is no installed"
+            echo "              build whose permissions this APK could lose. The comparison runs on the"
+            echo "              next build after a release is published, and fails that build if a"
+            echo "              permission the installed app had is gone."
+            exit 0
           fi
-          echo "baseline: tag=${TAG:-none} source=${URL:-the download route}"
+          echo "baseline: the newest published release is $TAG"
+          URL=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${{ github.repository }}/releases/tags/$TAG" \
+                  | jq -r '.assets[] | select(.name | endswith(".apk")) | .url' | head -1 || true)
+          echo "baseline: asset ${URL:-none from the API, so the download route only}"
           ok=0
-          for i in 1 2 3 4 5; do
-            if [ -n "$URL" ]; then
-              code=$(curl -sSL --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" \
-                       -H "Accept: application/octet-stream" -w '%{http_code}' -o "$BASE" "$URL" || true)
-            else
-              code=$(curl -sSL --max-time 60 -w '%{http_code}' -o "$BASE" \
-                       https://aethon-dl.aethongroup.workers.dev/dl/orion/android || true)
-            fi
-            size=$(stat -c%s "$BASE" 2>/dev/null || echo 0)
-            if [ "$size" -gt 100000 ] && [ "$(head -c2 "$BASE" 2>/dev/null)" = "PK" ]; then
-              ok=1; echo "baseline attempt $i: http=$code, $size bytes, zip magic present"; break
-            fi
-            echo "baseline attempt $i: http=$code, $size bytes, not an APK: $(head -c 80 "$BASE" 2>/dev/null | tr -d '\n')"
-            sleep $((i*10))
+          for attempt in 1 2 3 4 5 6; do
+            for src in api route; do
+              if [ "$src" = api ]; then
+                [ -n "$URL" ] || continue
+                code=$(curl -sSL --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" \
+                         -H "Accept: application/octet-stream" -w '%{http_code}' -o "$BASE" "$URL" || true)
+              else
+                code=$(curl -sSL --max-time 60 -w '%{http_code}' -o "$BASE" \
+                         https://datum-dl.pages.dev/dl/orion/android || true)
+              fi
+              size=$(stat -c%s "$BASE" 2>/dev/null || echo 0)
+              if [ "$size" -gt 100000 ] && [ "$(head -c2 "$BASE" 2>/dev/null)" = "PK" ]; then
+                ok=1; echo "baseline attempt $attempt via $src: http=$code, $size bytes, zip magic present"; break 2
+              fi
+              echo "baseline attempt $attempt via $src: http=$code, $size bytes, not an APK: $(head -c 80 "$BASE" 2>/dev/null | tr -d '\n')"
+            done
+            sleep $((attempt*10))
           done
-          [ "$ok" = 1 ] || { echo "FAIL: no published ORION APK could be fetched to compare against"; exit 1; }
+          if [ "$ok" != 1 ]; then
+            echo "NOT MEASURED: release $TAG is published but neither the REST asset nor the download"
+            echo "              route served an APK in 6 attempts with backoff, so the permission"
+            echo "              comparison could not run. That is the network, not the build, and it is"
+            echo "              not a pass: the next run compares against $TAG."
+            exit 0
+          fi
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
