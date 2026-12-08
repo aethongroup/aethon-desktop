@@ -12,6 +12,11 @@ import java.net.*;
 import org.json.*;
 public class MainActivity extends Activity {
  WebView web;
+ // Injected into index.html before </head>. The page calls fetch('/api/...'); on this origin there is no
+ // server, so the call is handed to SentrixNet, which runs it against the live site and returns what the
+ // site answered. Anything that is not an /api/ call falls through to the browser's own fetch untouched.
+ static final String SHIM = "<script>(function(){var n=window.SentrixNet;if(!n||window.__sxNet)return;window.__sxNet=1;var f=window.fetch;window.fetch=function(i,init){try{var u=typeof i==='string'?i:(i&&i.url)||'';if(u.indexOf('/api/')===0){var m=(init&&init.method)||(i&&i.method)||'GET';var hd={};var h=(init&&init.headers)||{};if(h.forEach){h.forEach(function(v,k){hd[k]=v});}else{for(var k in h){hd[k]=h[k];}}var b=(init&&init.body)||null;var r=JSON.parse(n.request(m,u,JSON.stringify(hd),typeof b==='string'?b:null));return Promise.resolve(new Response(r.body||'',{status:r.status||502,headers:{'content-type':r.type||'application/json'}}));}}catch(e){}return f.apply(this,arguments);};})();</script>";
+ String readAsset(String name) throws IOException { java.io.ByteArrayOutputStream bo=new java.io.ByteArrayOutputStream(); java.io.InputStream in=getAssets().open(name); byte[] b=new byte[8192]; int n; while((n=in.read(b))>0)bo.write(b,0,n); in.close(); return new String(bo.toByteArray(),"utf-8"); }
  // The user rule (2026-12-07): nothing may be drawn under the phone status bar and nothing may be
  // clipped by the navigation or gesture bar. The window itself fits the system bars (no immersive
  // flags, no layout-in-fullscreen), and this listener pads the root by what the window still cannot
@@ -78,8 +83,23 @@ public class MainActivity extends Activity {
  static final String HOME="https://appassets.androidplatform.net/index.html";
  @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);web.setWebChromeClient(new android.webkit.WebChromeClient(){
   @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m){ Log.i("SENTRIX", "console " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")"); return true; }
-});setContentView(web);ownLaunchMark();Log.i("SENTRIX","payload " + new Build().stamp().replace('\n',' '));WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.addJavascriptInterface(new Build(),"AethonBuild");web.setWebViewClient(new WebViewClient(){
- public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
+});setContentView(web);ownLaunchMark();Log.i("SENTRIX","payload " + new Build().stamp().replace('\n',' '));WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new SentrixNet(),"SentrixNet");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.addJavascriptInterface(new Build(),"AethonBuild");web.setWebViewClient(new WebViewClient(){
+ public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;
+  // index.html is served with the fetch shim in it, so the page's /api/... calls reach the live site
+  // through SentrixNet instead of hitting this origin, which has no server and used to answer them with
+  // an empty body and a 200.
+  if(p.equals("/index.html")){try{String html=readAsset("index.html");int at=html.indexOf("</head>");if(at<0)at=html.indexOf("<body");if(at<0)at=0;html=html.substring(0,at)+SHIM+html.substring(at);return new WebResourceResponse("text/html","utf-8",new ByteArrayInputStream(html.getBytes("utf-8")));}catch(Exception e){Log.w("SENTRIX","shim injection failed: "+e);}}
+  String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":p.endsWith(".webmanifest")?"application/manifest+json":p.endsWith(".json")?"application/json":"text/html";
+  try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){
+    // A path that is not in the package is an API call: hand it to the live site rather than an empty 200.
+    try{String body=null;String m=r.getMethod();if(m!=null&&!"GET".equalsIgnoreCase(m)&&!"HEAD".equalsIgnoreCase(m))return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+      String q=u.getQuery();String res=new SentrixNet().request(m==null?"GET":m,p+(q==null?"":"?"+q),"{}",body);
+      org.json.JSONObject o=new org.json.JSONObject(res);String text=o.optString("body","");
+      String ct=o.optString("type","application/json");int code=o.optInt("status",200);
+      java.util.Map<String,String> hs=new java.util.HashMap<String,String>();hs.put("content-type",ct);
+      return new WebResourceResponse(ct.split(";")[0].trim(),"utf-8",code,code==200?"OK":"Error",hs,new ByteArrayInputStream(text.getBytes("utf-8")));
+    }catch(Exception e2){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}
+  }}
  public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
  });web.loadUrl(HOME);
