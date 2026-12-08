@@ -233,9 +233,9 @@ build does not ship on it.
 ## A download link can serve the previous tag for ten minutes
 
 The site's `/dl/<os>` route answers 302 with a fixed location
-(`https://datum-dl.aethongroup.workers.dev/latest/lucid/<os>`) and no query string, so
+(`https://aethon-dl.aethongroup.workers.dev/latest/lucid/<os>`) and no query string, so
 `/dl/android?refresh=1` never reaches the worker: what arrives is the plain
-`/latest/...`, which is the 600 s feed cache. datum-dl itself honours `?refresh=1` on
+`/latest/...`, which is the 600 s feed cache. aethon-dl itself honours `?refresh=1` on
 `/latest/...` and `/version/...` - the drop is on the site's redirect, not in the
 worker.
 
@@ -243,15 +243,23 @@ The consequence is that right after a publish, the link we hand out can still na
 previous build for up to ten minutes, and appending `?refresh=1` to it does nothing.
 Confirm a publish by warming the worker directly, then reading the plain route:
 
-    curl -s 'https://datum-dl.aethongroup.workers.dev/latest/lucid/android?refresh=1' -o /dev/null -w '%{redirect_url}\n'
+    curl -s 'https://aethon-dl.aethongroup.workers.dev/latest/lucid/android?refresh=1' -o /dev/null -w '%{redirect_url}\n'
     curl -s 'https://lucid-aethon.pages.dev/dl/android' -o /dev/null -w '%{redirect_url}\n'
 
 Both must name the new tag. Same shape for `/version/<product>/<os>`.
 
 Measured on 1.9.26: `/dl/mac` answered `lucid-mac-v1.9.25` ten minutes after the release,
-while `datum-dl/latest/lucid/mac?refresh=1` already answered 1.9.26. The pass-through is
+while `aethon-dl/latest/lucid/mac?refresh=1` already answered 1.9.26. The pass-through is
 fixed in the site worker (`33d773b`, "site: /dl keeps the caller's query") and rides the next
 web build; until that deploys, the live link still drops it, so warm the worker directly.
+
+**Host note (2026-12-08).** The worker answered as `datum-dl.aethongroup.workers.dev` when the
+numbers above were measured. That name no longer resolves: it answers HTTP 404 with Cloudflare
+error 1042, for every product. The live name is `aethon-dl.aethongroup.workers.dev`, and the
+routes below were re-checked on it: `/version/almahdy/android` answered 200 with
+`"version": "1.0.16"`, tag `almahdy-android-v1.0.16`, and `/latest/almahdy/android?refresh=1`
+answered 302 to `Almahdy-Android-1.0.16-release.apk`.
+
 
 ## Which half of a cold start is slow
 
