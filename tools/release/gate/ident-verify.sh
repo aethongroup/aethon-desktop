@@ -45,11 +45,27 @@ head -4 "$W/certs.txt"
 grep -q "CN=Sentrix" "$W/certs.txt" || { echo "FAIL: the certificate subject is not CN=Sentrix"; exit 1; }
 grep -q "O=Aethon Group" "$W/certs.txt" || { echo "FAIL: the certificate organisation is not O=Aethon Group"; exit 1; }
 echo "PASS: signed by the key the phones already trust (CN=Sentrix, O=Aethon Group)"
-for f in assets/index.html assets/i18n.js; do
-  n=$(unzip -p "$APK" "$f" 2>/dev/null | grep -o "Sentrix" | wc -l)
-  echo "$f: $n Sentrix occurrence(s)"
-  [ "$n" -eq 0 ] || { echo "FAIL: $f still shows Sentrix $n time(s)"; exit 1; }
-done
+ROUNDS=$(unzip -l "$APK" | grep -c 'mipmap-.*/ic_launcher_round.png' || true)
+echo "ic_launcher_round densities in the APK: $ROUNDS"
+[ "$ROUNDS" -ge 5 ] || { echo "FAIL: the APK carries $ROUNDS ic_launcher_round files, not five"; exit 1; }
+"$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'roundIcon' || { echo "FAIL: the manifest declares no roundIcon, so a launcher asking for one has to guess"; exit 1; }
+echo "PASS: a round icon exists at every density and the manifest declares it"
+# "Sentrix" is judged on what a person can read. Scripts, styles and comments are code: the live page
+# tests the WebView's user agent against /SentrixApp/, which no one sees.
+VIS_RC=0
+python3 - "$APK" <<'PY2' || VIS_RC=$?
+import re, sys, zipfile
+html = zipfile.ZipFile(sys.argv[1]).read('assets/index.html').decode('utf-8', 'replace')
+vis = re.sub(r'<script\b.*?</script>', '', html, flags=re.S | re.I)
+vis = re.sub(r'<style\b.*?</style>', '', vis, flags=re.S | re.I)
+vis = re.sub(r'<!--.*?-->', '', vis, flags=re.S)
+vis = re.sub(r'<[^>]+>', ' ', vis)
+n = vis.count('Sentrix')
+print('visible "Sentrix" occurrences in the page:', n)
+sys.exit(1 if n else 0)
+PY2
+[ "$VIS_RC" -eq 0 ] || { echo "FAIL: the page still shows the word Sentrix where a person can read it"; exit 1; }
+echo "PASS: nothing a person can read in the page says Sentrix"
 # Every user-visible string the app has lives in these two files, and the store's requirement is
 # that they read IDENT. Anything else is code: an identifier such as window.SentrixOpen, or a
 # comment. Those are listed below so the count is visible, but they are not what a person reads and

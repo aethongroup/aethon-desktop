@@ -37,6 +37,11 @@ if [ "$MODE" = "--sync" ]; then
     curl -fsS --max-time 90 "$SITE$p" -o "$DIR/$name" || { echo "FAIL: the page references $p and the site did not serve it"; exit 1; }
     echo "  fetched $p -> $name ($(stat -c%s "$DIR/$name") bytes)"
   done
+  # The site's page is one self-contained file. These were the old split payload; leaving them in the
+  # APK ships dead code that also still says "Sentrix" in user-visible strings the site has since fixed.
+  for old_file in app.js i18n.js engine.js catalog.js ota.js sentrix-open.js; do
+    [ -f "$DIR/$old_file" ] && { rm -f "$DIR/$old_file"; echo "  dropped $old_file (the live build is one file)"; }
+  done
   printf 'site=%s\nbuild=%s\nsha256=%s\nbytes=%s\nfetched=%s\n' \
     "$SITE" "$LIVE" "$LIVE_SHA" "$LIVE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$DIR/build.txt"
   echo "--- payload build line written to $DIR/build.txt"

@@ -5,7 +5,7 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <!-- The channel build's self-updater installs the APK it downloads, so it needs REQUEST_INSTALL_PACKAGES. build.sh strips this line for the store build (STORE=1): AppGallery review guidelines 3.9 require AppGallery's own update components. -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-  <application android:label="IDENT" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
+  <application android:label="IDENT" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name="app.sentrix.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
