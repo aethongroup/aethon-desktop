@@ -385,9 +385,17 @@ if skipped:
     print('left out of the bundle:')
     for line in skipped:
         print('  ' + line)
-if len(tables) < len(index) - 2:
-    raise SystemExit('FAIL: only %d of %d language tables could be fetched'
-                     % (len(tables), len(index)))
+# No slack. The tolerance that used to live here (two tables might go missing and the
+# build stayed green) exists to keep a build passing, which is the opposite of what a
+# gate is for: the packed app answers a locale it does not carry in English, and the
+# picker still offers it. Every locale the index lists has to arrive, or this stops and
+# names the ones that did not.
+missing = sorted(set(index) - set(tables) - {'en'})
+if missing:
+    raise SystemExit('FAIL: %d of the %d locales lang/index.json lists could not be fetched, so '
+                     'the packed app would answer %s in English: %s'
+                     % (len(missing), len(index), 'them' if len(missing) > 1 else 'it',
+                        ', '.join(missing)))
 
 with open(DEST + '/lang-bundle.js', 'w', encoding='utf-8') as f:
     f.write('window.ORION_LANG_INDEX=')
