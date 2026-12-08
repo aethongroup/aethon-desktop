@@ -196,8 +196,21 @@ jobs:
           APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no ORION APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           BASE="$RUNNER_TEMP/baseline.apk"
-          curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/orion/android
-          test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
+          # The route sits behind Cloudflare: a rate-limited fetch answers with a short text body
+          # ("error code: 1027", 17 bytes). The old check took any non-empty body as the baseline APK
+          # and the drift check then failed opening it as a zip. Require the zip magic, retry, and
+          # print what came back instead.
+          ok=0
+          for i in 1 2 3 4 5; do
+            code=$(curl -sSL --max-time 60 -w '%{http_code}' -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/orion/android || true)
+            size=$(stat -c%s "$BASE" 2>/dev/null || echo 0)
+            if [ "$size" -gt 100000 ] && [ "$(head -c2 "$BASE" 2>/dev/null)" = "PK" ]; then
+              ok=1; echo "baseline attempt $i: http=$code, $size bytes, zip magic present"; break
+            fi
+            echo "baseline attempt $i: http=$code, $size bytes, not an APK: $(head -c 80 "$BASE" 2>/dev/null | tr -d '\n')"
+            sleep $((i*10))
+          done
+          [ "$ok" = 1 ] || { echo "FAIL: the download route did not serve an APK after 5 attempts"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
