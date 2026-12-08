@@ -113,13 +113,13 @@ html[data-theme="light"] .msg.ai.first-reply .bubble{
 html[data-theme="light"] .msg .md code{background:rgba(20,20,40,.06)}
 .msg .md a{color:color-mix(in srgb,var(--tri1) 70%, #ffffff);text-decoration:underline;text-underline-offset:2px}
 
-/* numbered points: 01, 02, 03 in the margin of the list, the way direction 3 drew them */
-.msg .md ol{list-style:none;counter-reset:doc;padding-inline-start:0;margin:16px 0}
-.msg .md ol>li{counter-increment:doc;position:relative;padding-inline-start:40px;margin:11px 0}
-.msg .md ol>li::before{
-  content:counter(doc,decimal-leading-zero);position:absolute;inset-inline-start:0;top:.18em;
-  font-size:12.5px;font-weight:800;letter-spacing:.04em;color:var(--num);font-variant-numeric:tabular-nums;
-}
+/* numbered points: 01, 02, 03 in the margin of the list, the way direction 3 drew them.
+   The list's own counter does the numbering and ::marker carries the colour: a hand-rolled
+   counter showed 01 on every item, because the list is rebuilt on each streaming frame and the
+   counter was being reset with it. */
+.msg .md ol{list-style:decimal-leading-zero outside;padding-inline-start:36px;margin:16px 0}
+.msg .md ol>li{padding-inline-start:6px;margin:11px 0}
+.msg .md ol>li::marker{color:var(--num);font-weight:800;font-size:12.5px;letter-spacing:.02em}
 .msg .md ul{padding-inline-start:20px}
 .msg .md li{margin:6px 0}
 
@@ -149,7 +149,7 @@ html[data-theme="light"] .composer{
 }
 .composer textarea{font-size:15.5px;padding:9px 8px;min-height:40px;color:var(--doc)}
 .composer textarea::placeholder{color:var(--doc-muted)}
-.composer .icon-btn{width:38px;height:38px;border-radius:50%;border-color:transparent;background:transparent}
+.composer .icon-btn{width:38px;height:38px;border-radius:50%;border-color:transparent !important;background:transparent !important;box-shadow:none !important;color:var(--doc-muted)}
 .composer .call-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--card-line) !important;background:rgba(255,255,255,.05) !important}
 html[data-theme="light"] .composer .call-btn{background:#fff !important;border-color:rgba(20,20,40,.12) !important}
 .composer .send-btn{width:40px;height:40px;border-radius:50%;background:linear-gradient(140deg,#9070FF,#6A4DF0) !important;box-shadow:0 8px 22px rgba(124,92,255,.42) !important}
