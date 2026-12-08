@@ -102,7 +102,19 @@ wait_for_paint() {
   local label="$1" i sz=0
   for i in $(seq 1 30); do
     if [ -z "$(alive)" ]; then
-      fail "the app has no process $(( i * 2 ))s after launch, so $label was never reached"
+      # The emulator's Google Play services process restarts itself, and when it dies the system kills
+      # every app that depends on its font provider - LUCID among them (run 47969510857, 8s after a clean
+      # 1.16s display at 360). That is the environment, not the app, so it is retried once and reported;
+      # anything else that kills the app is a failure.
+      local why
+      why=$(adb_t logcat -d 2>/dev/null | grep -m1 "Killing .*$PKG" | sed 's/.*Killing/Killing/' | cut -c1-180)
+      if printf '%s' "$why" | grep -q "depends on provider"; then
+        note "the system killed the app with another process: $why - relaunching"
+        adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/relaunch.txt" 2>&1
+        sleep 4
+        continue
+      fi
+      fail "the app has no process $(( i * 2 ))s after launch, so $label was never reached${why:+ ($why)}"
       return 1
     fi
     if anr_present; then
@@ -188,7 +200,8 @@ done
 echo "  now ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
 if [ "$G360" = 1 ]; then
   adb_t shell am force-stop "$PKG"
-  adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+  adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch-360.txt" 2>&1
+  tail -2 "$OUT/launch-360.txt" | sed 's/^/  /'
   sleep 2; shot 10-360-launch-2s
   sleep 3; shot 11-360-launch-5s
   if wait_for_paint "the 360px pass" && assert_ours "360px pass"; then
