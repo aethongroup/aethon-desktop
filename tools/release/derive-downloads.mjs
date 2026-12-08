@@ -272,6 +272,26 @@ for (const product of Object.keys(PRODUCTS)) {
 }
 writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, products: all }, null, 2) + '\n');
 
+// /sha256/<product>/<os>: the digest of the exact file that route serves, as text.
+//
+// This route used to answer the download page with a 200, which is the same soft pass as a missing
+// file that returns the page: anything that only checks the status reads it as a checksum. Nothing
+// in the clients reads it today (they take the hash from the JSON feed), but the checksum tooling
+// does, and it re-hashes the bytes itself precisely because the route used to lie.
+const shaDir = join(OUT, 'sha256');
+mkdirSync(shaDir, { recursive: true });
+let shaFiles = 0;
+for (const product of Object.keys(PRODUCTS)) {
+  for (const os of PLATFORMS) {
+    const r = resolved[product][os];
+    if (!r || !r.ok || !r.sha256) continue;
+    const d = join(shaDir, product);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, `${os}.txt`), r.sha256 + '\n');
+    shaFiles++;
+  }
+}
+
 // Redirects: /dl/<product>/<os> and /latest/<product>/<os> keep the shape an installed app already
 // calls, answered by a static rule that points at the release URL itself. A rule is only written
 // for a platform that resolves; a platform with no build gets no rule, so a caller gets the 404
@@ -287,6 +307,7 @@ for (const product of Object.keys(PRODUCTS)) {
     lines.push(`/dl/${product}/${os} ${r.url} 302`);
     lines.push(`/latest/${product}/${os} ${r.url} 302`);
     lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
+    if (r.sha256) lines.push(`/sha256/${product}/${os} /sha256/${product}/${os}.txt 200`);
   }
   lines.push(`/version/${product} /version/${product}.json 200`);
   lines.push(`/dl/${product} /version/${product}.json 200`);
@@ -344,7 +365,7 @@ for (const product of visible) {
   }
 }
 console.log(summary.join('\n'));
-console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${Object.keys(PRODUCTS).length} products`);
+console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 
 if (CHECK_LINKS) {
   let bad = 0;

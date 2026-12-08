@@ -193,6 +193,15 @@ jobs:
           echo "unknown path answered $CODE"
           test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one"; exit 1; }
           grep -q 'There is no download at this address' /tmp/nf.html || { echo "FAIL: the 404 body is not our 404 page"; head -c 200 /tmp/nf.html; exit 1; }
+          # A checksum route that answers the page is a soft pass, the same defect class as a missing
+          # file that returns 200. A known key must be 64 hex characters and an unknown key a real 404.
+          SHA=$(curl -sS --max-time 20 "$SITE/sha256/eon/windows")
+          echo "sha256/eon/windows: $SHA"
+          printf '%s' "$SHA" | tr -d '\n' | grep -qE '^[0-9a-f]{64}$' || { echo "FAIL: /sha256/eon/windows is not a 64-character hex digest"; exit 1; }
+          SHACODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/sha256/no-such-product/windows")
+          echo "sha256 for an unknown key answered $SHACODE"
+          test "$SHACODE" = "404" || { echo "FAIL: /sha256 for an unknown key answered $SHACODE instead of 404"; exit 1; }
+
           ROOT=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
           test "$ROOT" = "200" || { echo "FAIL: / answered $ROOT after the 404 page was added"; exit 1; }
           echo "unknown path 404s with our page, and / still answers 200"
