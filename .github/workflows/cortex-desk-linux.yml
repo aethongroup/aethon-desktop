@@ -1,0 +1,62 @@
+name: CORTEX desktop Linux (.deb)
+# CORTEX has shipped Windows only: cortex-desk-512.yml builds --win nsis and its setup host is a
+# .NET WinForms program, so no Linux package has ever existed and the program list correctly said so.
+# The app itself is Electron, so the payload can be packaged for Linux; this job does exactly that and
+# fails if no .deb comes out. It publishes nothing: a deb appears in a release only after this is
+# green and its bytes are checked.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the .deb must carry
+        required: true
+        default: '5.12.0'
+        type: string
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the payload for Linux
+        shell: bash
+        run: |
+          set -e
+          cp -r cortex/desk-src work
+          printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; if (_a && _a.disableHardwareAcceleration) _a.disableHardwareAcceleration(); }" > ci-guard.js
+          cat work/main.js >> ci-guard.js
+          mv ci-guard.js work/main.js
+          (cd work && npm install)
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VERSION;j.homepage='https://github.com/aethongroup/aethon-desktop';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # electron-builder needs a maintainer and a category to build a deb, and it refuses to guess.
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='AETHON <builds@aethongroup.example>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux deb --x64 --publish never) ) && break; echo "attempt $a failed, retrying"; sleep 10; done
+          ls -l work/dist || true
+          test -n "$(ls work/dist/*.deb 2>/dev/null)" || { echo "FAIL: the Linux build produced no .deb"; ls -l work/dist 2>/dev/null | head; exit 1; }
+          echo "--- the deb"
+          ls -l work/dist/*.deb
+          sha256sum work/dist/*.deb | tee deb.sha256
+      - name: The deb must declare the version it was built for
+        shell: bash
+        run: |
+          set -e
+          DEB=$(ls work/dist/*.deb | head -1)
+          dpkg-deb -f "$DEB" Package Version Architecture | tee deb.txt
+          V=$(dpkg-deb -f "$DEB" Version)
+          case "$V" in "$VERSION"|"$VERSION"[-.]*) echo "PASS: the deb declares version $V";; *) echo "FAIL: the deb declares $V, not $VERSION"; exit 1;; esac
+          dpkg-deb -c "$DEB" | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cortex-linux-deb
+          path: |
+            work/dist/*.deb
+            deb.sha256
+            deb.txt
+          if-no-files-found: error
