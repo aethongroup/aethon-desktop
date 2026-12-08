@@ -41,6 +41,12 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   p="$res/mipmap-$d/ic_launcher.png"
   "$MAGICK" "$src" -resize "${lapx}x${lapx}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
   dims "$p" "ic_launcher $d" "$lapx" "$lapx"
+  # The manifest declares a round icon as well as the square one. A launcher that declares it and
+  # does not carry it fails resource linking, which is what the second build died on; both are made
+  # from the same source, and the launcher applies its own mask on top.
+  p="$res/mipmap-$d/ic_launcher_round.png"
+  "$MAGICK" "$src" -resize "${lapx}x${lapx}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
+  dims "$p" "ic_launcher_round $d" "$lapx" "$lapx"
 
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"

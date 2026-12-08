@@ -39,9 +39,23 @@ fonts/amiri-quran.woff2 fonts/amiri-400.woff2 fonts/amiri-700.woff2"
 for f in $SHELL_FILES; do get "$f" || echo "  missing (not fatal): $f"; done
 
 # Story data: whichever shape the site serves today. Both are read for mp3 names below.
-for f in data.json data.js stories.js; do
-  if get "$f" 2>/dev/null; then echo "  data file: $f ($(stat -c%s "$DEST/$f") bytes)"; fi
+# The catalog. A deploy that is still in flight can answer 404 for a moment, so it is tried twice
+# before the build gives up: a bundle without its catalog is not a bundle, and the second build
+# proved that a silent miss turns into an app with no sound and no complaint.
+for attempt in 1 2 3; do
+  for f in data.json data.js stories.js; do
+    if get "$f" 2>/dev/null; then echo "  data file: $f ($(stat -c%s "$DEST/$f") bytes)"; fi
+  done
+  # Test each file on its own: `ls a b c` fails when any one of them is missing, which made the
+  # first three attempts read "no catalog" while data.json was sitting there, 167 KB of it.
+  if [ -f "$DEST/data.json" ] || [ -f "$DEST/data.js" ] || [ -f "$DEST/stories.js" ]; then break; fi
+  echo "  no catalog yet (attempt $attempt of 3); the site may be mid-deploy"
+  sleep 5
 done
+if [ ! -f "$DEST/data.json" ] && [ ! -f "$DEST/data.js" ] && [ ! -f "$DEST/stories.js" ]; then
+  echo "FAIL: the site served no story catalog at all, so this bundle would have no stories and no sound"
+  exit 1
+fi
 
 # The recitation files. The site does not publish a list of them, and its story data does not name
 # files either: it names verses, as {k: surah, a: ayah}. The file for a verse is the verse, so the
@@ -71,8 +85,9 @@ PY2
 COUNT=$(wc -l < /tmp/mishkat-audio.txt)
 echo "recitation files implied by the catalog's own verses: $COUNT"
 if [ "$COUNT" -eq 0 ]; then
-  echo "WARNING: the catalog names no verses, so this bundle will have no sound,"
-  echo "         and the audio proof will be NOT MEASURED, not passed."
+  echo "FAIL: the catalog is in the bundle but names no verses, so nothing would play."
+  echo "      A silent Mishkat is not a build to publish."
+  exit 1
 fi
 FAILED=0
 while read -r rel; do
