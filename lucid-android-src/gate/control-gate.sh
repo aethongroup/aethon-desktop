@@ -202,10 +202,19 @@ sleep 4
 HARNESS_OK=1
 HARNESS_FG=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
 echo "$HARNESS_FG" > "$OUT/harness-focus.txt"
+# The question is whether the emulator names a focused window at all - not whether it is Settings. The
+# first version of this demanded Settings and read "focused window, but not Settings" as a harness
+# failure, which was wrong: the emulator had named LUCID's own panel, so it does report focus. What
+# matters is null versus a window, and which window it is is reported either way.
 case "$HARNESS_FG" in
-  *"com.android.settings"*) note "the emulator names a focused window: $HARNESS_FG" ;;
+  *"Window{"*)
+    note "the emulator names a focused window: $HARNESS_FG"
+    case "$HARNESS_FG" in
+      *"com.android.settings"*) note "and it is the Settings screen this step opened" ;;
+      *) note "it is not the Settings screen this step opened, so the foreground was taken by something else - reported, not counted as a harness failure" ;;
+    esac ;;
   *null*|"") note "the emulator names no focused window at all: ${HARNESS_FG:-empty}"; HARNESS_OK=0 ;;
-  *) note "the emulator names a focused window, but not Settings: $HARNESS_FG"; HARNESS_OK=0 ;;
+  *) note "the window manager answered in a shape this step does not recognise: $HARNESS_FG"; HARNESS_OK=0 ;;
 esac
 adb_t shell uiautomator dump /sdcard/harness.xml >/dev/null 2>&1
 adb_t shell cat /sdcard/harness.xml > "$OUT/harness-tree.xml" 2>/dev/null
