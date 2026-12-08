@@ -165,7 +165,13 @@ jobs:
           APKLANGS=$(unzip -p "$APK" assets/www/lang-bundle.js | grep -o 'window.ORION_LANG\["' | wc -l)
           test "$APKLANGS" -ge 90 || { echo "FAIL: the APK carries $APKLANGS languages, expected the site's set"; exit 1; }
           echo "APK language bundle: $APKLANGS languages"
-          unzip -l "$APK" | grep "assets/www/" | head -8
+          # Same trap as the greps above: head closes the pipe after eight lines and
+          # -o pipefail fails the step on a listing that is only there to be read. Write
+          # the listing out, then read it, and count what is in it while we are here.
+          unzip -l "$APK" > /tmp/apk-list.txt
+          grep "assets/www/" /tmp/apk-list.txt | head -8 || true
+          echo "files under assets/www: $(grep -c 'assets/www/' /tmp/apk-list.txt)"
+          echo "icon files in the APK: $(grep -c 'assets/www/assets/' /tmp/apk-list.txt)"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           grep -i "verified using" /tmp/certs.txt || true
