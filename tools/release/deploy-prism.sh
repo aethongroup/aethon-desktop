@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Deploy PRISM's web build and publish the file the download router reads, in one command.
+#
+# Why this exists: prism/web answered 404 for a whole release cycle because publishing
+# prism-web-<build> was a step someone had to remember, and the first time it was forgotten nobody was
+# watching the route. The route is a build output, so the deploy ends by dispatching
+# prism-web-release.yml, which builds the zip from this tree, refuses to publish unless the zip's
+# index.html is byte-identical to the live page, and reads the route back cold. A deploy that cannot
+# publish the file fails here instead of shipping a dead download.
+#
+# Usage: tools/release/deploy-prism.sh v267
+# Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
+set -euo pipefail
+B="${1:?usage: deploy-prism.sh vNNN   (for example v267)}"
+APP=prism/desk-src/app
+OUT="/tmp/deploy-${B}"
+PROJECT=prism
+ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
+REPO=aethongroup/aethon-desktop
+
+echo "== 1/6 the tree is at $B"
+grep -q "const CACHE=\"prism-static-${B}\"" "$APP/sw.js" || { echo "FAIL: sw.js is not at $B"; exit 1; }
+
+echo "== 2/6 stamp and gates"
+rm -rf "$OUT"
+node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
+node tools/release/page-integrity.mjs "$OUT" --require-stamp
+node tools/release/check-cache-version.mjs --pre "$APP"
+node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
+
+echo "== 3/6 deploy"
+npx --yes wrangler@3 pages deploy "$OUT" --project-name "$PROJECT" --branch main --commit-dirty=true | tail -3
+
+echo "== 4/6 wait for the alias to serve these bytes"
+WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
+for i in $(seq 1 12); do
+  GOT=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+  if [ "$GOT" = "$WANT" ]; then echo "   alias serves $GOT"; break; fi
+  echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
+  [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
+done
+curl -fsS "https://${PROJECT}-axd.pages.dev/api/health"; echo
+
+echo "== 5/6 publish prism-web-${B} and prove the route (CI, not memory)"
+RUN=$(gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" --json 2>/dev/null || true)
+sleep 8
+ID=$(gh run list --repo "$REPO" --workflow prism-web-release.yml --limit 5 --json databaseId,displayTitle,createdAt \
+      --jq "[.[] | select(.displayTitle | test(\"${B}\"))] | .[0].databaseId")
+[ -n "$ID" ] || { echo "FAIL: the web release run was not dispatched"; exit 1; }
+echo "   run $ID"
+gh run watch "$ID" --repo "$REPO" --exit-status >/dev/null || {
+  echo "FAIL: the web release run $ID failed - prism/web may not be serving $B"; gh run view "$ID" --repo "$REPO" --log-failed | tail -30; exit 1; }
+
+echo "== 6/6 route"
+curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | head -c 300; echo
+echo "PASS: $B deployed and prism/web serves it"

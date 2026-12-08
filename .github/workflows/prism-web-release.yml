@@ -1,0 +1,72 @@
+name: PRISM web release (the file behind prism/web)
+# The download router resolves prism/web by the tag prefix prism-web-v. That tag is a build output, not a
+# thing someone remembers to publish: this workflow builds the zip from the tree the site serves, refuses
+# to publish unless the zip's index.html is byte-identical to the live page, then reads the route back cold
+# and fails unless it hands back the bytes just published. Run by tools/release/deploy-prism.sh at the end
+# of every deploy, and runnable by hand for any build.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Web build the site is serving (for example v266)
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: prism-web-release-${{ inputs.build }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the zip from the tree, at the build the site serves
+        shell: bash
+        run: |
+          set -e
+          B="${{ inputs.build }}"
+          grep -q "const CACHE=\"prism-static-$B\"" prism/desk-src/app/sw.js || {
+            echo "FAIL: the repo's sw.js is not at $B, so this tree is not the build being released"; grep -n 'prism-static-v' prism/desk-src/app/sw.js; exit 1; }
+          rm -rf /tmp/out && node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/out
+          node tools/release/page-integrity.mjs /tmp/out --require-stamp
+          test "$(grep -o 'name="build" content="[^"]*"' /tmp/out/index.html | head -1)" = "name=\"build\" content=\"$B\"" || {
+            echo "FAIL: the stamped page does not carry $B"; exit 1; }
+          ( cd /tmp/out && zip -qry "/tmp/prism-$B-web.zip" . )
+          ls -l "/tmp/prism-$B-web.zip"
+          echo "zip files: $(unzip -l "/tmp/prism-$B-web.zip" | tail -1)"
+      - name: The zip must be the page the site is serving
+        shell: bash
+        run: |
+          set -e
+          B="${{ inputs.build }}"
+          curl -fsSL --retry 4 --retry-all-errors https://prism-axd.pages.dev/ -o /tmp/live.html
+          LIVE=$(sha256sum /tmp/live.html | cut -d' ' -f1)
+          WANT=$(sha256sum /tmp/out/index.html | cut -d' ' -f1)
+          LB=$(grep -o 'name="build" content="v[0-9]*"' /tmp/live.html | head -1 | grep -o 'v[0-9]*')
+          echo "live build $LB; this zip is $B; live index sha $LIVE; zip index sha $WANT"
+          test "$LB" = "$B" || { echo "FAIL: the live site serves $LB, not $B, so this release would not be the build people get"; exit 1; }
+          test "$LIVE" = "$WANT" || { echo "FAIL: the zip's index.html is not byte-identical to the live page"; exit 1; }
+      - name: Publish prism-web-<build>, then read the route back cold
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          B="${{ inputs.build }}"; TAG="prism-web-$B"; ZIP="/tmp/prism-$B-web.zip"
+          ( cd /tmp && sha256sum "prism-$B-web.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web $B" \
+              --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
+          gh release upload "$TAG" "$ZIP" /tmp/SHA256SUMS.txt --repo ${{ github.repository }} --clobber
+          WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          # The route is what a person's download follows, so the route is what gets read: cold, with the
+          # edge cache bypassed. A tag page that exists is not a file that downloads.
+          GOT=$(curl -sL --retry 5 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1" | sha256sum | cut -d' ' -f1)
+          echo "published $TAG/$(basename "$ZIP") sha256 $WANT; the route answered $GOT"
+          test "$GOT" = "$WANT" || { echo "FAIL: prism/web does not hand back the zip just published ($GOT vs $WANT)"; exit 1; }
+          echo "PASS: prism/web serves $B as a file, $WANT"
