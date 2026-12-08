@@ -127,6 +127,21 @@ print(f"{100.0 * lit / tot:.1f}" if tot else 0)
 PYBAND
 }
 
+# The harness rule, from the parent 2026-12-08 11:05: before any measurement, assert the screen you expect is
+# on top by its own text, and print NOT MEASURED if it is not. A check that taps a search box and calls it a
+# composer must be impossible, not merely fixed once: every check below goes through this first.
+expect_screen() { # $1 = dump, $2 = label, rest = text that screen itself carries
+  local f="$1" label="$2"; shift 2
+  local miss=""
+  for n in "$@"; do grep -qi -- "$n" "$f" 2>/dev/null || miss="$miss '$n'"; done
+  if [ -n "$miss" ]; then
+    unmeasured "the $label screen is not on top (missing$miss in $(basename "$f")), so nothing was measured here"
+    return 1
+  fi
+  note "the $label screen is on top (its own text: $*)"
+  return 0
+}
+
 app_in_front() { # the app's own tree on screen, never a lock screen
   local i
   for i in 1 2 3; do
@@ -177,10 +192,15 @@ else
       adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
       sleep 1; ui_dump settings
     done
-    if out=$(tap_any ev/c-settings.xml "permissions" "الأذونات" "أذونات"); then
+    if ! expect_screen ev/c-settings.xml "app settings" "Permissions" "Favorite apps"; then
+      : # expect_screen already printed NOT MEASURED and counted it
+    elif out=$(tap_any ev/c-settings.xml "permissions" "الأذونات" "أذونات"); then
       set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump perms
       note "opened the app's Permissions section"
       for want in CAMERA ACCESS_FINE_LOCATION; do
+        if ! expect_screen ev/c-perms.xml "app Permissions section" "Permissions"; then
+          continue
+        fi
         if out=$(tap_any ev/c-perms.xml "camera" "الكاميرا" "location" "الموقع"); then
           set -- $out; note "tapping the $want row '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 3; shot "05-$want-tap"
           if system_sheet_up; then
@@ -270,7 +290,8 @@ else
   fi
   if [ -z "${xy:-}" ]; then
     if out=$(tap_any ev/c-360.xml "notes" "ملاحظات"); then
-      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/c-360-notes.xml)
+      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump 360-notes
+      if expect_screen ev/c-360-notes.xml "Notes app" "Notes"; then xy=$(edittext_center ev/c-360-notes.xml); fi
     fi
   fi
   if [ -z "${xy:-}" ]; then
