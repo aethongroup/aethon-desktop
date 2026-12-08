@@ -106,10 +106,23 @@ jobs:
           test -x "$BIN" || { echo "FAIL: the desktop entry runs $BIN, which is not an executable this package installed"; exit 1; }
           case "$(basename "$BIN")" in *cortex*) echo "PASS: the launcher runs a CORTEX-named binary ($BIN)";; *) echo "FAIL: the launcher runs $(basename "$BIN"), not a CORTEX name"; exit 1;; esac
           echo "--- launching it headless for a few seconds"
-          ( xvfb-run -a "$BIN" > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid )
-          sleep 12
-          if kill -0 "$(cat /tmp/app.pid)" 2>/dev/null; then
+          launch() {
+            ( xvfb-run -a "$BIN" "$@" > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid )
+            sleep 12
+            kill -0 "$(cat /tmp/app.pid)" 2>/dev/null
+          }
+          if launch; then
             echo "PASS: the installed app is still running after 12 s"
+          elif grep -q 'SUID sandbox helper' /tmp/app.log; then
+            # GitHub's runner ships the helper but cannot configure it, and Chromium aborts rather than
+            # run unconfigured. That is the runner, not the package: retry with the sandbox off and say
+            # so, because a launch proof with the sandbox off is a weaker claim than one without.
+            echo "NOTE: this runner cannot configure Chromium's SUID sandbox helper, so the launch proof runs with --no-sandbox; the package itself is unchanged."
+            if launch --no-sandbox; then
+              echo "PASS: the installed app is still running after 12 s (launched with --no-sandbox, sandbox helper unavailable on this runner)"
+            else
+              echo "FAIL: the installed app exited within 12 s even with --no-sandbox"; tail -25 /tmp/app.log; exit 1
+            fi
           else
             echo "FAIL: the installed app exited within 12 s"; tail -25 /tmp/app.log; exit 1
           fi
