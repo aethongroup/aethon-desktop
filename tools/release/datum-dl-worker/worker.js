@@ -695,7 +695,7 @@ export default {
       if (problems.length) payload.lookup_failures = problems;
       if (diag.length) payload.diag = diag;
       var dvOut = jsonOut(payload, problems.length ? 502 : 200);
-      dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=300");
+      dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=60");
       return dvOut;
     }
 
@@ -706,7 +706,11 @@ export default {
       if (PLATFORMS.indexOf(ho) === -1) {
         return jsonOut({ error: "unknown_os", product: hp, os: ho, platforms: PLATFORMS }, 404);
       }
-      return await hashLine(env, hp, ho, refresh);
+      var hr = await hashLine(env, hp, ho, refresh);
+      // The hash has to age with the version answer, or an updater can read the new version and verify the
+      // old hash. The binary itself keeps its five minutes; this is metadata, so a minute is enough.
+      try { if (hr && hr.headers) hr.headers.set("cache-control", refresh ? "no-store" : "public, max-age=60"); } catch (e) {}
+      return hr;
     }
 
     var lm = path.match(/^\/latest\/([a-z0-9-]+)\/?([a-z-]*)$/) || url.pathname.match(/^\/dl\/([a-z0-9-]+)\/?([a-z-]*)$/);
