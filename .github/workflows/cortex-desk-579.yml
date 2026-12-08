@@ -47,7 +47,10 @@ jobs:
           cat web-taken.txt
           test -s "$W/app.js"
           grep -q 'by DATUM' "$W/app.js"
-          test "$(grep -o 'sha256-' "$W/index.html" | wc -l)" -ge 2
+          # Every inline script must be covered by a sha256 hash in script-src, and script-src must
+          # not allow unsafe-inline. Counting hashes was a proxy that failed on 8 Dec when the live
+          # page merged its inline scripts into one while still pinning it.
+          node tools/release/check-inline-csp.mjs "$W/index.html"
           grep -q 'MutationObserver' "$W/index.html"
           if [ -n "$EXPECT" ]; then
             if [ "$H" != "$EXPECT" ]; then echo "packaged web $H does not match the declared $EXPECT"; exit 1; fi

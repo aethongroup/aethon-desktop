@@ -70,7 +70,10 @@ jobs:
           echo "live_build=$STAMP" >> "$GITHUB_OUTPUT"
           H=$(grep '^app_md5=' web-taken.txt | cut -d= -f2)
           grep -q 'by DATUM' cortex/desk-src/app/app.js
-          test "$(grep -o 'sha256-' cortex/desk-src/app/index.html | wc -l)" -ge 2
+          # Every inline script must be covered by a sha256 hash in script-src, and script-src must
+          # not allow unsafe-inline. The old assertion counted hashes (>= 2) and failed on 8 Dec when
+          # the live page merged its inline scripts into one while still pinning it.
+          node tools/release/check-inline-csp.mjs cortex/desk-src/app/index.html
           grep -q 'MutationObserver' cortex/desk-src/app/index.html
           grep -q "CACHE = 'cortex-" cortex/desk-src/app/sw.js
           if [ -n "$EXPECT" ]; then
