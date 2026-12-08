@@ -447,11 +447,6 @@ public class MainActivity extends Activity {
         Native() {
         }
 
-        /**
-         * Whether this build has a notification centre at all. The plain build
-         * answers false, and its bridge has no notification methods, so the page
-         * can say what it is instead of showing a panel that can never fill.
-         */
         /* The page's own first painted frame. The shell holds its opening until this arrives, so the
            hand-over happens on a paint. Run 48090242312 measured what the old signals did: the cover was
            taken away at onPageCommitVisible (the page has a document, not a frame) and again at
@@ -468,6 +463,11 @@ public class MainActivity extends Activity {
             });
         }
 
+        /**
+         * Whether this build has a notification centre at all. The plain build
+         * answers false, and its bridge has no notification methods, so the page
+         * can say what it is instead of showing a panel that can never fill.
+         */
         @JavascriptInterface
         public boolean hasNotificationCentre() {
             return false;
