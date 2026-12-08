@@ -40,7 +40,14 @@ ask() {
   val=$(printf '%s' "$raw" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=d.get("value"); print("" if v is None else (json.dumps(v) if isinstance(v,(dict,list,bool)) else v))' 2>/dev/null)
   printf '%s' "$val"
 }
-resumed() { adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity | tr -d '\r'; }
+resumed() {
+  # mResumedActivity reads empty on this emulator while a dialog or a first-run screen holds focus, so
+  # the focused window is asked too. An empty read is not evidence that nothing happened.
+  local r f
+  r=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r')
+  f=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
+  printf '%s %s' "$r" "$f"
+}
 bring_back() {
   adb_t shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
   sleep 4
@@ -50,11 +57,45 @@ echo "=== 0. does it open at all"; elapsed
 # Cheapest and most basic assertion first: 1.0.97 to 1.0.100 died in onCreate and nothing ever opened them.
 bash "$(dirname "$0")/android-opens.sh" || { echo "FAIL: the app does not reach a first frame, so nothing below can be trusted"; exit 1; }
 echo
-echo "=== 0b. the installed app"; elapsed
+echo "=== 0b. open a project, so the editor's own controls exist at all"; elapsed
+# The app lands on the project list, so every control below (Import, captions, the studio) is drawn
+# only after a project is open. Without this the gate looked for buttons that were never on screen.
+P1=$(ask "(function(){var b=document.getElementById('btnProjects');if(!b)return 'no-btnProjects';b.click();return 'clicked';})()" | tr -d '"')
+sleep 2
+P2=$(ask "(function(){var b=document.getElementById('btnPmNew');if(!b)return 'no-btnPmNew';b.click();return 'clicked';})()" | tr -d '"')
+sleep 3
+EDITOR=$(ask "(function(){var o={};['fileIn','stage','btnSrtOut','btnExport'].forEach(function(i){var e=document.getElementById(i);o[i]=!!e;});return JSON.stringify(o);})()")
+note "projects=$P1 new=$P2 editor=$EDITOR"
+printf '%s' "$EDITOR" | grep -q '"fileIn":true' || fail "the editor did not open, so none of the controls below can be reached"
+echo
+echo "=== 0c. the installed app"; elapsed
 V=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r')
 note "installed versionName: ${V:-unknown}"
 [ -n "$V" ] || fail "the app is not installed, so there is nothing to drive"
 
+saved_ok() {
+  # The shell writes through MediaStore, so the row is the truth: a file can be on disk and still be
+  # invisible to `ls` while it is pending, and a pending row is a file the person never finds. Ask the
+  # media database for the name, its size and whether it is still pending.
+  local name="$1" dir="$2" row size pending
+  row=$(adb_t shell content query --uri "content://media/external/file" \
+        --projection _display_name:relative_path:size:is_pending \
+        --where "_display_name='$name'" 2>/dev/null | tr -d '\r')
+  if [ -z "$row" ]; then
+    echo "  missing from MediaStore: $name"
+    # Environment.DIRECTORY_DOWNLOADS is "Download", not "Downloads": the directory listing is the
+    # fallback evidence, and it has to look where Android actually writes.
+    adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
+    adb_t shell ls "/sdcard/$dir/" 2>/dev/null | sed 's/^/    parent: /' | head -8
+    return 1
+  fi
+  echo "  MediaStore: $row"
+  size=$(printf '%s' "$row" | grep -oE 'size=[0-9]+' | head -1 | cut -d= -f2)
+  pending=$(printf '%s' "$row" | grep -oE 'is_pending=[0-9]+' | head -1 | cut -d= -f2)
+  [ "${size:-0}" -gt 0 ] || { echo "  the row exists but carries no bytes"; return 1; }
+  [ "${pending:-0}" = "0" ] || { echo "  the row is still pending ($pending), so the file is not visible to a person yet"; return 1; }
+  return 0
+}
 echo
 echo "=== 1. a file chosen through the system picker, and it landing in the timeline"; elapsed
 # A file with a name nothing else on the device will have, in the directory the picker opens first.
@@ -148,38 +189,14 @@ adb_t shell rm -f /sdcard/Downloads/PRISM/prism-gate-frame.png >/dev/null 2>&1
 SAVED=$(ask "saveBlobToDevice(new Blob(['prism gate frame'],{type:'image/png'}),'prism-gate-frame.png','image/png').then(function(r){return r&&r.uri?r.uri:'none';})")
 note "the page says it saved: ${SAVED}"
 sleep 3
-adb_t shell ls -l /sdcard/Downloads/PRISM/ > "$OUT/saved.txt" 2>&1
-if grep -q 'prism-gate-frame.png' "$OUT/saved.txt"; then
-  SIZE=$(adb_t shell stat -c%s /sdcard/Downloads/PRISM/prism-gate-frame.png 2>/dev/null | tr -d '\r')
-  note "found in Downloads/PRISM, $SIZE bytes"
-  [ "${SIZE:-0}" -gt 0 ] || fail "the saved frame is on the device but empty"
+if saved_ok "prism-gate-frame.png" Download; then
+  note "the frame is a visible file in Download/PRISM"
 else
-  fail "the page reported a save but nothing is in Downloads/PRISM"
-  sed 's/^/    /' "$OUT/saved.txt" | head -5
+  fail "the page reported a save but there is no visible prism-gate-frame.png row"
 fi
 
 echo
 echo "=== 2b. the three named saves: split parts, a caption SRT, a Photo Studio PNG"; elapsed
-saved_ok() {
-  # The shell writes through MediaStore, so the row is the truth: a file can be on disk and still be
-  # invisible to `ls` while it is pending, and a pending row is a file the person never finds. Ask the
-  # media database for the name, its size and whether it is still pending.
-  local name="$1" dir="$2" row size pending
-  row=$(adb_t shell content query --uri "content://media/external/${dir}" \
-        --projection _display_name:relative_path:size:is_pending \
-        --where "_display_name='$name'" 2>/dev/null | tr -d '\r')
-  if [ -z "$row" ]; then
-    echo "  missing from MediaStore: $name"
-    adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
-    return 1
-  fi
-  echo "  MediaStore: $row"
-  size=$(printf '%s' "$row" | grep -oE 'size=[0-9]+' | head -1 | cut -d= -f2)
-  pending=$(printf '%s' "$row" | grep -oE 'is_pending=[0-9]+' | head -1 | cut -d= -f2)
-  [ "${size:-0}" -gt 0 ] || { echo "  the row exists but carries no bytes"; return 1; }
-  [ "${pending:-0}" = "0" ] || { echo "  the row is still pending ($pending), so the file is not visible to a person yet"; return 1; }
-  return 0
-}
 
 # Splitting: the export writes one file per part through the same save path each part uses. This
 # drives that path with three parts; the encoder that produces the parts is gated by the export itself.
