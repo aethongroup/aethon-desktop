@@ -8,10 +8,10 @@
  *
  * Run: node tests/prism-update-check.mjs [main.js path]
  */
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, copyFileSync, statSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 
 const MAIN = process.argv[2] || 'prism/desk-src/main.js';
 const require = createRequire(import.meta.url);
@@ -47,6 +47,17 @@ for (const os of osKeys) {
 /* 3. The app's own handler, not a copy of its logic. main.js is loaded with a stub electron so the
  *    handler it registers is the one a renderer would call. */
 const dir = mkdtempSync(join(tmpdir(), 'prism-upd-'));
+/* main.js is not self-contained: it requires its siblings (drive-auth and friends), and a source
+ * checkout also has a real electron in its own node_modules that would win over the stub. Copy the
+ * module files into a clean dir so the stub is the electron it gets, and its siblings resolve. */
+const srcDir = dirname(resolve(MAIN));
+const appDir = join(dir, 'app');
+mkdirSync(appDir, { recursive: true });
+for (const f of readdirSync(srcDir)) {
+  const from = join(srcDir, f);
+  if (!/\.(m?js|json)$/.test(f) || !statSync(from).isFile()) continue;
+  copyFileSync(from, join(appDir, f));
+}
 mkdirSync(join(dir, 'node_modules', 'electron'), { recursive: true });
 writeFileSync(join(dir, 'node_modules', 'electron', 'package.json'), '{"name":"electron","version":"0.0.0-stub","main":"index.js"}');
 writeFileSync(join(dir, 'node_modules', 'electron', 'index.js'), `
@@ -63,7 +74,7 @@ Module._initPaths();
 
 let electron;
 try {
-  require(join(process.cwd(), MAIN));
+  require(join(appDir, 'main.js'));
   electron = require('electron');
 } catch (e) {
   fail(`main.js could not be loaded with a stub electron: ${e.message}`);
