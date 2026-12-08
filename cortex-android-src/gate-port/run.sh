@@ -181,6 +181,22 @@ trap save_strip EXIT
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/cortex-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
+# The fills this app paints, read from its own files rather than from the base it was ported from.
+# A constant here is how a CORTEX build came to be judged against Al-Mahdi's cream (#f4efe8) and failed
+# for the wrong reason, hiding the three checks that never ran.
+APP_COLORS=cortex-android-src/app/src/main/res/values/colors.xml
+APP_SPLASH=$(sed -n 's/.*name="splash_bg">\(#[0-9a-fA-F]\{6\}\).*/\1/p' "$APP_COLORS" 2>/dev/null | head -1)
+APP_PAGE=""
+for cand in cortex-android-src/app/src/main/assets/index.html cortex-src/public/index.html; do
+  [ -f "$cand" ] || continue
+  APP_PAGE=$(sed -n 's/.*name="theme-color" content="\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$cand" 2>/dev/null | head -1)
+  [ -n "$APP_PAGE" ] && { echo "page colour read from $cand"; break; }
+done
+[ -n "$APP_SPLASH" ] || fail "could not read splash_bg from $APP_COLORS"
+[ -n "$APP_PAGE" ] || { APP_PAGE=$APP_SPLASH; echo "no theme-color in the tree, so the splash colour is also the page colour"; }
+echo "the app's own fills: splash $APP_SPLASH, page $APP_PAGE"
+LAUNCH_FILL=${LAUNCH_FILL:-$APP_SPLASH}
+FRAME_FILL=${FRAME_FILL:-$APP_SPLASH,$APP_PAGE}
 if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   # This app's launch surface is the same colour as its page, so the Al-Mahdi premise - a launch frame in a
   # colour the page does not use - cannot hold, and forcing it would report a FAIL for an app doing exactly
