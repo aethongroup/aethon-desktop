@@ -125,6 +125,13 @@ LINE=$(grep -ho "\[insets\].*" /tmp/orion-landscape.txt | tail -1)
 
 # The capture has to be the app, and it has to be landscape. A leg that never left portrait measured
 # nothing, which is how the EON landscape capture passed with a portrait layout in it.
+# The whole log and the activity's own state go into the evidence before the verdict: run 48058013616
+# had the app launch COLD, paint, log its insets, and then be behind the launcher 14 s later, and the
+# gate had nothing recorded that would say whether it crashed, finished itself or was pushed back.
+adb logcat -d > "ev/logcat.txt" 2>/dev/null || true
+adb shell dumpsys activity activities 2>/dev/null | grep -E "ResumedActivity|mFocusedApp|$PKG" | head -8 | tee "ev/activity.txt" || true
+echo "--- the app's own log lines that are not console:"
+grep -E "aethon.orion|ORION|AndroidRuntime|FATAL|Force finishing|ANR" "ev/logcat.txt" 2>/dev/null | grep -v 'console ' | tail -12 || echo "(none)"
 if adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; then
   echo "PASS: the app is the focused window at the capture"
 else
