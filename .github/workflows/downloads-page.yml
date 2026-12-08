@@ -19,6 +19,13 @@ name: Download page and update feeds
 on:
   release:
     types: [published]
+  schedule:
+    # A clock, not an alarm. A release can be pulled after the page was built, and the page then
+    # serves a dead link until something rebuilds it. Nothing tells us when that happens, so the page
+    # is rebuilt daily whether or not anything changed. The route alarm stays independent and is
+    # deliberately not wired to dispatch this: an alarm that mutates the thing it watches makes a red
+    # harder to read, and if the regeneration is itself broken the result is a loop instead of a signal.
+    - cron: '37 3 * * *'
   workflow_dispatch:
     inputs:
       skip_deploy:
