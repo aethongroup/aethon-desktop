@@ -186,6 +186,11 @@
     return base;
   }
   function paint() {
+    if (OFF.indexOf(os) >= 0) {
+      document.querySelectorAll('[data-dl]').forEach(function (b) { b.hidden = true; });
+      document.querySelectorAll('[data-dl-arch]').forEach(function (row) { row.hidden = true; });
+      return;
+    }
     var href = os === 'mac' ? macHref() : '/dl/' + os;
     document.querySelectorAll('[data-dl]').forEach(function (b) {
       if (os && os !== 'ios') b.href = href;
@@ -199,6 +204,10 @@
       });
     });
   }
+  /* The Android route is off until a build passes its control gate; lucid-web/_worker.js says the same
+     thing in DL_OS. A card that leads to a 404 is its own defect, so the card is hidden and the sheet
+     does not offer Android either. Both come back in the same change that turns the route on. */
+  var OFF = ['android'];
   var ALL = [['Android', 'android'], ['Windows', 'windows'], ['macOS (Apple silicon)', 'mac'], ['macOS (Intel)', 'mac-intel'], ['Linux AppImage', 'linux'], ['Linux .deb', 'linux-deb']];
   var ALL_AR = { 'Android': 'أندرويد', 'Windows': 'ويندوز', 'macOS (Apple silicon)': 'ماك (Apple silicon)', 'macOS (Intel)': 'ماك (Intel)', 'Linux AppImage': 'لينكس AppImage', 'Linux .deb': 'لينكس deb' };
   var sheet = null;
@@ -209,7 +218,7 @@
       sheet = document.createElement('div'); sheet.className = 'dl-sheet'; sheet.hidden = true;
       var c = document.createElement('div'); c.className = 'dl-card';
       var h = document.createElement('h4'); h.textContent = tt('نزّل التطبيق'); c.appendChild(h);
-      ALL.forEach(function (a) { var l = document.createElement('a'); l.href = '/dl/' + a[1]; l.textContent = (document.documentElement.lang === 'ar') ? (ALL_AR[a[0]] || a[0]) : a[0]; c.appendChild(l); });
+      ALL.forEach(function (a) { if (OFF.indexOf(a[1]) >= 0) return; var l = document.createElement('a'); l.href = '/dl/' + a[1]; l.textContent = (document.documentElement.lang === 'ar') ? (ALL_AR[a[0]] || a[0]) : a[0]; c.appendChild(l); });
       sheet.appendChild(c); sheet.onclick = function (ev) { if (ev.target === sheet) sheet.hidden = true; };
       document.body.appendChild(sheet);
     }
@@ -218,6 +227,7 @@
   function init() {
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
     document.querySelectorAll('[data-dl]').forEach(function (b) {
+      if (OFF.indexOf(os) >= 0) { b.hidden = true; return; }
       b.hidden = false;
       if (os === 'ios' || !os) { b.href = '#'; b.addEventListener('click', openSheet); }
     });

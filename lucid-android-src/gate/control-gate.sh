@@ -190,6 +190,39 @@ case "$TXT" in
 esac
 shot panel-on-412
 
+echo "== the harness's own case, which must pass: can this emulator hand out a focused window at all"
+# Every gate run so far failed in the same place: the service was told there was no active window.
+# Before blaming the app again, this proves the emulator can give a focused window to anything at all.
+# It opens the system's own Settings with adb and asks two questions the app does not appear in: does
+# the window manager name a focused window, and does that window have a control tree with a Wi-Fi or
+# network control in it. If either answer is no, the gate is measuring the emulator, not the app, and
+# no change to the Wi-Fi code can turn it green.
+adb_t shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 4
+HARNESS_OK=1
+HARNESS_FG=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+echo "$HARNESS_FG" > "$OUT/harness-focus.txt"
+case "$HARNESS_FG" in
+  *"com.android.settings"*) note "the emulator names a focused window: $HARNESS_FG" ;;
+  *null*|"") note "the emulator names no focused window at all: ${HARNESS_FG:-empty}"; HARNESS_OK=0 ;;
+  *) note "the emulator names a focused window, but not Settings: $HARNESS_FG"; HARNESS_OK=0 ;;
+esac
+adb_t shell uiautomator dump /sdcard/harness.xml >/dev/null 2>&1
+adb_t shell cat /sdcard/harness.xml > "$OUT/harness-tree.xml" 2>/dev/null
+if grep -qiE 'Wi-Fi|Network|الشبكة|واي' "$OUT/harness-tree.xml" 2>/dev/null; then
+  note "the control tree for that window carries a Wi-Fi or network control"
+else
+  note "the control tree for that window carries no Wi-Fi or network control"; HARNESS_OK=0
+fi
+if [ "$HARNESS_OK" = "1" ]; then
+  note "HARNESS: PASS - this emulator can hand a focused window and its controls to a service"
+else
+  note "HARNESS: FAIL - the emulator gave no focused window or no usable tree, so anything that fails below is this harness, not the app"
+fi
+echo "HARNESS_OK=$HARNESS_OK" >> "${GITHUB_ENV:-/dev/null}" 2>/dev/null || true
+adb_t shell am force-stop com.android.settings >/dev/null 2>&1
+sleep 1
+
 echo "== the task: turn the Wi-Fi on"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || fail "the emulator's Wi-Fi would not go off before the task, so the task had nothing to turn on"
