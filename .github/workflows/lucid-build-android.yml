@@ -382,16 +382,16 @@ jobs:
         run: |
           set -e
           TAG="${{ inputs.tag }}"
-          gh release edit "$TAG" --repo ${{ github.repository }} --draft=false --latest
-          for i in $(seq 1 30); do
-            D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
-            [ "$D" = "false" ] && break
-            echo "waiting for $TAG to leave draft ($i/30)"; sleep 5
-          done
-          [ "$D" = "false" ] || { echo "FAIL: $TAG is still a draft after publish"; exit 1; }
-          gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
-            | grep -qx "$TAG" || { echo "FAIL: $TAG is not in the published release list the download worker reads"; exit 1; }
-          echo "$TAG is published: the draft is cleared and the tag is in the list the download worker reads"
+          # The release stays a DRAFT on purpose. A draft is invisible to the download worker's
+          # "latest", so a build cannot become the file a person downloads before its control gate has
+          # passed; lucid-control-gate.yml publishes it on green. 1.9.72 was un-drafted here and
+          # /dl/android served it for a minute before the gate had run at all, which is the fault this
+          # removes: the link is only as trustworthy as the gate behind it.
+          D=$(gh release view "$TAG" --repo ${{ github.repository }} --json isDraft --jq .isDraft 2>/dev/null || true)
+          [ "$D" = "true" ] || { echo "FAIL: $TAG is not a draft (isDraft='$D'), so the download worker could serve a build whose control gate has not run"; exit 1; }
+          gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '[.assets[].name]|join(" ")' | grep -q '\.apk' \
+            || { echo "FAIL: the draft $TAG carries no apk for the gate to install"; exit 1; }
+          echo "$TAG is a draft carrying its apk, waiting on the control gate; it becomes latest only when the gate passes"
 
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'

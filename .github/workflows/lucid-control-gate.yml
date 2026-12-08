@@ -21,7 +21,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: lucid-control-gate-${{ inputs.tag }}
@@ -69,6 +69,20 @@ jobs:
             echo
             echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate writes the secure setting directly), and any task other than turning Wi-Fi on."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The build workflow leaves its release as a draft so nothing can reach the download link before
+      # this gate has run. Passing the gate is what makes it the file a person downloads.
+      - name: Publish the release, now that the gate has passed
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false --latest
+          gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
+            | grep -qx "${{ inputs.tag }}" || { echo "FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads"; exit 1; }
+          echo "${{ inputs.tag }} is published: the gate passed, so this is what the download link serves"
 
       - name: Keep the evidence, whatever happened
         if: always()
