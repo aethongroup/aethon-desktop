@@ -27,7 +27,7 @@ on:
       redline_url:
         description: REDLINE APK URL
         required: true
-        default: 'https://github.com/aethongroup/overdrive/releases/download/v0.8.35/REDLINE-android.apk'
+        default: 'https://github.com/aethongroup/redline-downloads/releases/download/v0.8.40/REDLINE-android.apk'
         type: string
       forge_url:
         description: FORGE APK URL

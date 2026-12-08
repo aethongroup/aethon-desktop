@@ -150,6 +150,12 @@ jobs:
           case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
           python3 -c "import json;d=json.load(open('/tmp/live-cortex.json'));print('cortex feed:', d.get('version'), 'platforms:', ','.join(sorted(d.get('platforms') or {})))"
 
+          # The cache lifetime is read back from the live response, not from the file we deployed:
+          # a header that never reached the edge is a request every installed app pays for.
+          CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
+          echo "live cache-control: $CC"
+          printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
+
           # A path with no rule must not answer 200 with the page: that is how a broken asset path
           # hides. If it does, single-page-application handling is on for this project and has to be
           # turned off, because every missing feed would then read as healthy.
