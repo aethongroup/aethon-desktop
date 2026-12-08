@@ -9,6 +9,7 @@ on:
       - '.github/workflows/**'
       - 'tests/no-version-writes.mjs'
       - 'tests/version-write-exceptions.json'
+      - 'tools/ci/lint-probe-guards.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +24,17 @@ jobs:
           node-version: 22
       - name: No workflow writes a version over the package it builds
         run: node tests/no-version-writes.mjs
+
+  probe-guards:
+    # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
+    # that kills the step it is reporting on. Narrow on purpose - it flags dumpsys, getprop, a
+    # tool's own -version, git describe and an aapt dump, and nothing else - because a lint that
+    # flags every pipeline is a lint somebody switches off.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-probe-guards.py --self-test
+      - name: No probe can kill the step it reports on
+        run: python3 tools/ci/lint-probe-guards.py
