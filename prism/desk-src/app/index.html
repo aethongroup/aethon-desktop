@@ -475,6 +475,8 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
    tools live behind its own ⋯ rather than wrapping onto a second row that costs the track area. */
 @media (max-width:380px){
   #tlHeadBtns #btnWave,#tlHeadBtns #btnFit,#tlHeadBtns #btnMSel,#tlHeadBtns #addShape,#tlHeadBtns #addDesign,#tlHeadBtns #addCaptions,#tlHeadBtns #btnVO,#tlHeadBtns #btnMusic,#tlHeadBtns #btnSfx{display:none}
+  /* The row now fits, so the fade that hints at more content only ate the overflow button itself. */
+  #tlHeadBtns{-webkit-mask-image:none;mask-image:none}
   #btnTlMore{display:inline-flex;align-items:center;justify-content:center}
 }
 #photom,#csm,#bcm{position:fixed;inset:0;z-index:96;display:none;flex-direction:column;background:var(--bg)}
