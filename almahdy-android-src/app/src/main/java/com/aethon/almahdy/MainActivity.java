@@ -922,8 +922,9 @@ public class MainActivity extends Activity {
     /**
      * Keep Android 12's splash on screen until the page has drawn its first
      * content. It is the one screen before the app, and without this it hands
-     * over to the WebView's black first surface. Reflection, because the call
-     * exists only on API 31 and the app runs on 23 and up.
+     * over to the WebView's black first surface. androidx.core.splashscreen is
+     * the only public route to the platform's keep-on-screen condition, so that
+     * is what this uses, on API 31 and up only.
      /**
      * The opening screen's mark: the fill, and the mark in a square box of
      * 0.296 of the shorter side, contained. The same rule the page uses, so
@@ -935,30 +936,21 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            final Class<?> cond = Class.forName("android.window.SplashScreen$KeepOnScreenCondition");
-            Object keep = java.lang.reflect.Proxy.newProxyInstance(
-                    cond.getClassLoader(), new Class<?>[]{cond},
-                    new java.lang.reflect.InvocationHandler() {
+            // androidx.core.splashscreen, not android.window.SplashScreen: the nested
+            // KeepOnScreenCondition interface is not in the public SDK (a direct call does not
+            // compile, and reflection fails at runtime with ClassNotFoundException on an API 34
+            // image), which is why this wrapper logged "splash could not be held" on every build
+            // and never actually held it. The library is the documented route to that platform API.
+            androidx.core.splashscreen.SplashScreen splash =
+                    androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
+            splash.setKeepOnScreenCondition(
+                    new androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition() {
                         @Override
-                        public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] a) {
-                            String name = m.getName();
-                            if ("shouldKeepOnScreen".equals(name)) {
-                                return !pageCommitted
-                                        && SystemClock.uptimeMillis() - createdMs < 12000;
-                            }
-                            if ("hashCode".equals(name)) {
-                                return System.identityHashCode(proxy);
-                            }
-                            if ("equals".equals(name)) {
-                                return a != null && a.length == 1 && a[0] == proxy;
-                            }
-                            return "keep-on-screen";
+                        public boolean shouldKeepOnScreen() {
+                            return !pageCommitted
+                                    && SystemClock.uptimeMillis() - createdMs < 12000;
                         }
                     });
-            Object splash = Activity.class.getMethod("getSplashScreen").invoke(this);
-            Class.forName("android.window.SplashScreen")
-                    .getMethod("setKeepOnScreenCondition", cond)
-                    .invoke(splash, keep);
             Log.i(TAG, "splash held until the page draws");
         } catch (Throwable t) {
             Log.i(TAG, "splash could not be held: " + t);

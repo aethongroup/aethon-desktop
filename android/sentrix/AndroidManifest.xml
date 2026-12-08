@@ -2,10 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sentrix" android:versionCode="21" android:versionName="2.2.13">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <!-- The store build declares exactly these two. REQUEST_INSTALL_PACKAGES was removed for the store
-       submission: the store delivers updates itself, and AethonUpdate already answers "permission"
-       instead of trying an install it cannot make. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <!-- The channel build's self-updater installs the APK it downloads, so it needs REQUEST_INSTALL_PACKAGES. build.sh strips this line for the store build (STORE=1): AppGallery review guidelines 3.9 require AppGallery's own update components. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <application android:label="IDENT" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name="app.sentrix.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>

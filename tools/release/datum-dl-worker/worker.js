@@ -13,7 +13,13 @@ var PRODUCTS = {
   forge: { desk: ["forge-desktop-v"], mac: ["forge-mac-v"], android: ["forge-android-v", "forge-v"], web: ["forge-web-v"] },
   eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
   lucid: { desk: ["lucid-desktop-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
-  sentrix: { desk: ["sentrix-v"], mac: ["sentrix-mac-v", "sentrix-v"], android: ["sentrix-android-v"], web: ["sentrix-web-v"] },
+  // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
+  // stays in the list so an install from before the rename is never orphaned; the newest of the two
+  // families wins, so the route follows the rename without a second product.
+  // The store build lives under ident-android-store-v* and is deliberately NOT listed: its in-app
+  // updater is compiled off (AppGallery review guidelines 3.9), so offering it to an install as an
+  // update would hand out a download that can never install.
+  sentrix: { desk: ["sentrix-v"], mac: ["sentrix-mac-v", "sentrix-v"], android: ["ident-android-v", "sentrix-android-v"], web: ["sentrix-web-v"] },
   prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },

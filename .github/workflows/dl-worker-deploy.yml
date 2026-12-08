@@ -1,0 +1,96 @@
+name: Download router deploy and proof
+# Deploys tools/release/datum-dl-worker to Cloudflare and then asks the routes an app asks.
+#
+# The worker is deployed as aethon-dl (wrangler.toml name); datum-dl is not a deployed worker, and
+# asking it answers 404 "error code: 1042". The deploy is therefore followed by a readback of the
+# live script and of the routes themselves, because a deploy that lands nowhere looks exactly like
+# one that worked.
+on:
+  workflow_dispatch:
+    inputs:
+      expect_version:
+        description: the version /version/sentrix/android must offer after this deploy
+        required: true
+        default: '2.2.17'
+permissions:
+  contents: read
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: aethon-dl
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: The account and the live script, before
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "account:"
+          curl -sS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT" | tee /tmp/acc.json | head -c 400; echo
+          python3 -c "import json;d=json.load(open('/tmp/acc.json'));print('account name:', (d.get('result') or {}).get('name'));print('ok:', d.get('success'))"
+          echo "live script $WORKER:"
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-before.txt
+          grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || echo "(no sentrix line in the live bundle)"
+          if grep -q 'ident-android-v' /tmp/live-before.txt; then echo "live script already names ident-android-v"; else echo "live script does NOT name ident-android-v yet"; fi
+
+      - name: Deploy
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        working-directory: tools/release/datum-dl-worker
+        run: |
+          set -euo pipefail
+          grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
+          npx --yes wrangler@3 deploy 2>&1 | tail -25
+
+      - name: The live script, after
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-after.txt
+          grep -o 'sentrix: {[^}]*}' /tmp/live-after.txt | head -1
+          grep -q 'ident-android-v' /tmp/live-after.txt || { echo "FAIL: the live script still does not name ident-android-v"; exit 1; }
+          echo "PASS: the live script names the ident-android-v family"
+
+      - name: The routes an app asks
+        shell: bash
+        env:
+          EXPECT: ${{ inputs.expect_version }}
+        run: |
+          set -euo pipefail
+          U=https://aethon-dl.aethongroup.workers.dev
+          echo "== the route an existing install asks (the in-app updater's own URL)"
+          curl -sS "$U/version/sentrix/android?refresh=1" | tee /tmp/v-sentrix.json; echo
+          python3 - <<'PY'
+          import json, os, sys
+          d = json.load(open('/tmp/v-sentrix.json'))
+          want = os.environ['EXPECT']
+          print('version:', d.get('version'), 'file:', d.get('file'), 'tag:', d.get('tag'))
+          bad = []
+          if d.get('version') != want: bad.append('offers %r, not %s' % (d.get('version'), want))
+          if 'ident-android-v' not in str(d.get('tag','')): bad.append('tag is not in the ident-android-v family')
+          if 'store' in str(d.get('file','')).lower(): bad.append('serving the store build to installs')
+          if not d.get('sha256'): bad.append('no sha256 for the updater to verify')
+          if bad: print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          print('PASS: the updater route offers %s' % want)
+          PY
+          echo "== every other Android route still answers"
+          for p in almahdy orion cortex forge lucid prism eon; do
+            body=$(curl -sS "$U/version/$p/android")
+            echo "$p: $body" | head -c 300; echo
+            echo "$body" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('version') else 1)" \
+              || { echo "FAIL: /version/$p/android no longer answers a version"; exit 1; }
+          done
+          echo "PASS: every Android route still answers"

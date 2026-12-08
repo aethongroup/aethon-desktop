@@ -27,7 +27,10 @@ import java.security.MessageDigest;
  */
 public class AethonUpdate {
 
-    private static final String BASE = "https://datum-dl.aethongroup.workers.dev";
+    // The worker is deployed as aethon-dl. This constant said datum-dl, which is not a deployed
+    // worker at all (Cloudflare answers 404 "error code: 1042"), so every shipped Sentrix build has
+    // been asking a host that does not answer: the in-app update check has never once worked.
+    private static final String BASE = "https://aethon-dl.aethongroup.workers.dev";
     private static final String PRODUCT = "sentrix";
 
     private final Activity act;
@@ -85,6 +88,13 @@ public class AethonUpdate {
     @JavascriptInterface
     public String check() {
         JSONObject r = new JSONObject();
+        if (BuildFlags.STORE_BUILD) {
+            // Store build: no update check is made at all. AppGallery review guidelines 3.9 require
+            // apps to update through AppGallery's own components, and forbid downloading code that
+            // would update the app from anywhere else.
+            try { r.put("available", false); r.put("current", installed()); r.put("store", true); } catch (Exception x) {}
+            return r.toString();
+        }
         try {
             JSONObject j = new JSONObject(readAll(BASE + "/version/" + PRODUCT + "/android"));
             String latest = j.optString("version", "");
@@ -111,6 +121,10 @@ public class AethonUpdate {
     @JavascriptInterface
     public String apply() {
         final JSONObject r = new JSONObject();
+        if (BuildFlags.STORE_BUILD) {
+            try { r.put("ok", false); r.put("reason", "store"); } catch (Exception x) {}
+            return r.toString();
+        }
         try {
             JSONObject j = new JSONObject(readAll(BASE + "/version/" + PRODUCT + "/android"));
             final String latest = j.optString("version", "");
