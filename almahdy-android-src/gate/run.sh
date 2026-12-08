@@ -97,7 +97,7 @@ echo "--- cold start frames"
 # The app's own insets log is the authority when the wrapper writes one - cutout.sh already reads padBottom
 # from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
 # mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
-INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2)
+INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
 if [ -z "${INSET_BOTTOM:-}" ]; then
   INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
     | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
@@ -149,7 +149,7 @@ trap save_strip EXIT
 # The strip is judged against the window the app actually draws into. The app
 # logs its own insets, so the strip is read after the launch rather than before.
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
-INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2)
+INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
 if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
@@ -420,7 +420,7 @@ if ! grep -qE 'page permission granted after the dialog|page permission granted:
   fail "the page was never granted the microphone"
 fi
 if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
-  BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2)
+  BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
   echo "PASS: the page got the microphone and recorded ${BYTES:-0} bytes"
 elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
   echo "PASS: the dialog appeared and the page was granted the microphone."
@@ -490,8 +490,8 @@ grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
 if ! grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
   fail "the store's capture sheet has no camera button for the gate to tap"
 fi
-X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3)
-Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//')
+X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
+Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
 echo "tapping the page's camera button at $X,$Y"
 adb shell screencap -p /sdcard/almahdy-sheet.png || true
 adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
@@ -622,7 +622,7 @@ fi
 echo "--- safe area proof"
 # `wm size` prints the physical line and, once an override is set above, a
 # second line. Take the last size on screen, or the arithmetic below breaks.
-SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "screen: ${W}x${H}"
 # The list prints "[x] package.name". The name is the second field, and the
@@ -650,8 +650,8 @@ convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage e
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-safe.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
-CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/')
-PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/')
+CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
+PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
 echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
 if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
   echo "PASS: a ${CT}px notch is emulated and the window reserves it above the page"
@@ -675,7 +675,7 @@ adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
 convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
-IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/')
+IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
 echo "keyboard inset: ${IME:-0}px"
 if [ "${IME:-0}" -gt 0 ] 2>/dev/null; then
   echo "PASS: the keyboard takes the bottom of the screen and the page is lifted above it"

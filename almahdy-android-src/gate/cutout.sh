@@ -46,8 +46,8 @@ sleep 3
 adb exec-out screencap -p > "$EV/almahdy-cutout-full.png" 2>/dev/null || true
 adb logcat -d -s ALMAHDY:I > /tmp/cutout-log.txt 2>/dev/null || true
 grep "insets status=" /tmp/cutout-log.txt | tail -2 || true
-CT=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/')
-PB=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/')
+CT=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
+PB=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
 echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
 python3 almahdy-android-src/gate/cutout.py "$EV/almahdy-cutout-full.png" "${CT:-0}" "$EV" || exit 1
 ls -l "$EV"/*.png | head
