@@ -10,8 +10,11 @@ The defect: the console's /dl route and its /dl/versions read GitHub releases th
 only for `sentrix-android-v`. IDENT's Android builds are published as `ident-android-v`, so the page and
 its version labels both resolved to the last Sentrix Android build (2.2.15) while the router served 2.2.19.
 
+A patch that is already in the live script counts as applied, not as a missing anchor: the page was fixed by
+one deploy and every later run would otherwise fail on the anchors it had already replaced.
+
 usage: patch-site-worker.py <live script> <patched output>
-exit: 0 patched, 2 an anchor was missing (nothing is written), 3 an anchor appeared more than once
+exit: 0 patched or already applied, 2 an anchor was missing (nothing is written), 3 an anchor appeared more than once
 """
 import sys
 
@@ -43,9 +46,14 @@ PATCHES = [
 def main() -> int:
     src, dst = sys.argv[1], sys.argv[2]
     text = open(src, encoding="utf-8").read()
+    already = 0
     for what, anchor, repl in PATCHES:
         n = text.count(anchor)
         if n == 0:
+            if text.count(repl) == 1:
+                print("already applied: %s" % what)
+                already += 1
+                continue
             print("FAIL: anchor not found, nothing written: %s" % what)
             print("  looked for: %s" % anchor)
             return 2
@@ -54,6 +62,8 @@ def main() -> int:
             return 3
         text = text.replace(anchor, repl)
         print("patched: %s" % what)
+    if already == len(PATCHES):
+        print("nothing to patch: the live script already carries every patch")
     open(dst, "w", encoding="utf-8").write(text)
     print("wrote %s (%d bytes)" % (dst, len(text.encode())))
     return 0

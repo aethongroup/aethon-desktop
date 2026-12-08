@@ -24,6 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The gate's own test
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A checker nobody checks is how five of this gate's defects got through today. The classifier that
+          # decides which inline scripts a page may run is a module with a test; it runs before any deploy.
+          python3 tools/release/sentrix-site/test_console_checks.py
+
       - name: The live script, and its bindings, before
         shell: bash
         env:
@@ -57,24 +65,18 @@ jobs:
           open('work/live.mjs','wb').write(best[1])
           PY
           # What the live page ships and whether its own CSP allows it, recorded BEFORE the deploy: the page
-          # already has one inline script the CSP does not cover (51,581 chars, found 2026-12-08), and a gate
-          # that demands perfection would roll back a correct deploy for a defect that was already there.
+          # records the scripts the live page's own CSP blocks before the deploy, so the check after it can
+          # fail on a regression and only a regression. On 2026-12-08 this counted the page's JSON data block
+          # as a blocked script and reported a CSP defect that did not exist; console_checks.py fixes that.
           curl -sS -m 30 -D work/page.head -o work/page.html "$SITE/?cb=$(date +%s)" || true
           python3 - <<'PY'
-          import base64, hashlib, re
+          import sys
+          sys.path.insert(0, 'tools/release/sentrix-site')
+          from console_checks import blocked_inline
           head = open('work/page.head').read()
           page = open('work/page.html').read()
-          csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
-          blocked = []
-          # Only executable scripts are subject to script-src. <script type="application/json" id="sx-packs">
-          # is a data block of translation packs, never executed, so the browser does not block it - treating
-          # it as blocked made this gate report a CSP defect that does not exist (2026-12-08).
-          for tag, s in re.findall(r'(<script[^>]*>)(.*?)</script>', page, re.S):
-              if not s.strip() or re.search(r'\btype\s*=\s*["\'](?!text/javascript|module|application/javascript)', tag):
-                  continue
-              d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-              if not (csp and ("'sha256-%s'" % d) in csp[0]):
-                  blocked.append(d)
+          csp = [l.split(':', 1)[1].strip() for l in head.split('\n') if l.lower().startswith('content-security-policy')]
+          blocked = blocked_inline(page, csp[0] if csp else '')
           open('work/blocked-before.txt', 'w').write('\n'.join(sorted(blocked)))
           print('inline scripts blocked by the live CSP before this deploy:', len(blocked))
           for b in blocked:
@@ -226,17 +228,13 @@ jobs:
           PY
           say "== the console's inline scripts are no worse than before this deploy"
           python3 - <<'PY' || FAIL=1
-          import base64, hashlib, re
+          import sys
+          sys.path.insert(0, 'tools/release/sentrix-site')
+          from console_checks import blocked_inline
           head = open('/tmp/page.head').read()
           page = open('/tmp/page.html').read()
-          csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
-          blocked_now = []
-          for tag, s in re.findall(r'(<script[^>]*>)(.*?)</script>', page, re.S):
-              if not s.strip() or re.search(r'\btype\s*=\s*["\'](?!text/javascript|module|application/javascript)', tag):
-                  continue
-              d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-              if not (csp and ("'sha256-%s'" % d) in csp[0]):
-                  blocked_now.append(d)
+          csp = [l.split(':', 1)[1].strip() for l in head.split('\n') if l.lower().startswith('content-security-policy')]
+          blocked_now = blocked_inline(page, csp[0] if csp else '')
           before = [l for l in open('work/blocked-before.txt').read().split('\n') if l]
           new_blocked = [b for b in blocked_now if b not in before]
           print('  blocked before: %d, blocked now: %d' % (len(before), len(blocked_now)))
