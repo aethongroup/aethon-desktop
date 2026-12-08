@@ -6,9 +6,11 @@ name: CORTEX Android drift - the packaged page against the live one
 # out of the index.html inside the newest published APK, and prints both side by side. It is red while
 # they differ and green again on the first published package that carries the live build.
 #
-# The stamp is <meta name="build" content="..."> in the page head. CORTEX has no version.json: the site
-# answers every unknown path with the app itself, so a fetch of /version.json returns the page and any
-# check that reads .build out of it would compare nothing with nothing.
+# The live number is one field: build in /version.json, served from the same stamp as the page's
+# <meta name="build"> and the service worker's cache name, and gated at build and deploy time so the
+# three cannot disagree. It used to be scraped from the page head, because CORTEX is a single-page app
+# that answered /version.json with the page itself and a check reading .build out of that compared
+# nothing with nothing. The package side still reads the page inside the APK, which is what it carries.
 on:
   schedule:
     - cron: '23 */3 * * *'
@@ -26,8 +28,9 @@ jobs:
         id: live
         run: |
           set -e
-          BUILD=$(curl -fsS --retry 3 "$SITE/" | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
-          test -n "$BUILD" || { echo "FAIL: the live page carries no build stamp, so nothing can be compared"; exit 1; }
+          JSON=$(curl -fsS --retry 3 "${SITE%/}/version.json")
+          BUILD=$(printf '%s' "$JSON" | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('build',''))" 2>/dev/null || true)
+          test -n "$BUILD" || { echo "FAIL: the live site served no build field at /version.json, so nothing can be compared"; exit 1; }
           echo "live web build: $BUILD"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
