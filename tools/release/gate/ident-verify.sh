@@ -66,15 +66,13 @@ sys.exit(1 if n else 0)
 PY2
 [ "$VIS_RC" -eq 0 ] || { echo "FAIL: the page still shows the word Sentrix where a person can read it"; exit 1; }
 echo "PASS: nothing a person can read in the page says Sentrix"
-# Every user-visible string the app has lives in these two files, and the store's requirement is
-# that they read IDENT. Anything else is code: an identifier such as window.SentrixOpen, or a
-# comment. Those are listed below so the count is visible, but they are not what a person reads and
-# not what a reviewer sees, and renaming them would break the page's own opening script.
-for f in assets/i18n.js assets/index.html; do
-  n=$(unzip -p "$APK" "$f" 2>/dev/null | grep -o "Sentrix" | wc -l)
-  [ "$n" -eq 0 ] || { echo "FAIL: $f still shows Sentrix $n time(s), and every user-visible string lives in it"; exit 1; }
-done
-echo "PASS: the two files that carry every user-visible string read IDENT"
+# i18n.js is a strings file: every line of it is read by someone, so it is judged raw. index.html is
+# judged on its rendered text above, and only there: its scripts carry identifiers such as
+# /SentrixApp/, which no person reads. A raw grep over index.html contradicts that check and failed a
+# correct build on 2026-12-08 (run 48036856362: "visible occurrences: 0" then FAIL on the same file).
+n=$(unzip -p "$APK" assets/i18n.js 2>/dev/null | grep -o "Sentrix" | wc -l)
+[ "$n" -eq 0 ] || { echo "FAIL: assets/i18n.js still shows Sentrix $n time(s), and every user-visible string lives in it"; exit 1; }
+echo "PASS: the strings file that carries every user-visible string reads IDENT, and the page reads IDENT as rendered"
 unzip -l "$APK" | awk '{print $4}' | grep -E '^assets/.*\.(js|html|json)$' > "$W/assets.txt" || true
 echo "Sentrix elsewhere in the bundle (identifiers and comments, not shown to anyone):"
 while read -r a; do
