@@ -26,3 +26,32 @@ behind it, and a platform that simply stops being built while the others move on
 Each product's workflows are parameterised: `payload_tag`, `tag`, `version` (and `publish` where the
 workflow has it). No payload numbers live in a workflow file; every hash a build trusts comes from the
 payload's own manifest at run time.
+
+## Making a LUCID payload: the command that works, and the three traps
+
+The APK, desktop and macOS builds all come from a payload release, so a payload that matches the
+deployed site is the first step of any release, not a step to remember. The workflow
+`LUCID payload from the repo trees` does it, and it refuses to run unless the repo's `lucid-web`
+is the build the live site is serving.
+
+The documented command in `make-payload.mjs` does not work on this repo as it stands. Three things
+bite, all found on 2026-12-08 while making the payload for 1.9.49:
+
+- **`products.json` points lucid's desktop tree at `apps/d`, which does not exist.** The shell is
+  `lucid-desk-src`. Pass `--desktop lucid-desk-src` or the run fails with "the desktop tree has no
+  main.js", which reads like a missing file rather than a wrong directory.
+- **`lucid-desk-src/package.json` must equal `--version`.** A package at 1.9.48 makes a 1.9.49
+  payload impossible: "the desktop package.json says 1.9.48, not 1.9.49". Bump the package first,
+  in the same commit as the release, or the payload cannot be made at all.
+- **A mirror of the live site cannot make a payload.** `web.required` includes `_worker.js`, which
+  Cloudflare Pages does not serve (the site answers that path with index.html and a 200), so a
+  scrape fails with "the web build has no _worker.js". The payload comes from `lucid-web` in this
+  repo, which carries it and is byte-identical to the site for every file the site does serve.
+
+### The payload tag is a counter, and the build inside it is not the same number
+
+`lucide-payload-v784` carries web build `v785`: `make-payload` stamps a fresh build id when it
+packs, so the tag cannot be the build id. Two numbers in one release, and guessing which is which
+has cost hours before. The rule: **every payload release body names both**, the tag and the
+`web_build` from its manifest, and the APK workflow compares that `web_build` against the live
+site before it builds anything.
