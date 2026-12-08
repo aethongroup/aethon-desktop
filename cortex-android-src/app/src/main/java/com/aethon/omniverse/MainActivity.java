@@ -295,6 +295,48 @@ public class MainActivity extends Activity {
             MainActivity.this.requestPermissions(new String[]{p}, MainActivity.PERM);
         }
 
+        /* Downloads from the page. A WebView never hands a blob: URL to DownloadListener, so a[download]
+           inside the app writes nothing at all: the button looks like it worked and no file exists. The page
+           reads the bytes and passes them here as base64, and they are written into the phone's own Downloads
+           folder through MediaStore, which is what every other app on the phone does. Returns true only when
+           the bytes are actually written, because the page tells the person what happened from this answer. */
+        @JavascriptInterface
+        public boolean saveBase64(String name, String mime, String b64) {
+            try {
+                byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                String safe = (name == null || name.isEmpty()) ? "cortex-download" : name.replace('/', '_');
+                java.io.OutputStream stream;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                    cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                    cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    Uri target = MainActivity.this.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (target == null) {
+                        Log.w("CORTEX", "download: MediaStore refused a row for " + safe);
+                        return false;
+                    }
+                    stream = MainActivity.this.getContentResolver().openOutputStream(target);
+                } else {
+                    java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    if (dir != null && !dir.exists()) dir.mkdirs();
+                    stream = new java.io.FileOutputStream(new java.io.File(dir, safe));
+                }
+                if (stream == null) {
+                    Log.w("CORTEX", "download: no stream for " + safe);
+                    return false;
+                }
+                stream.write(bytes);
+                stream.flush();
+                stream.close();
+                Log.i("CORTEX", "download saved: " + safe + " (" + bytes.length + " bytes)");
+                return true;
+            } catch (Throwable t) {
+                Log.w("CORTEX", "download failed: " + t);
+                return false;
+            }
+        }
+
         @JavascriptInterface
         public void notify(String title, String body) {
             MainActivity.this.postNotification(title, body);
