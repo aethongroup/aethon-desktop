@@ -42,7 +42,10 @@ done
 [ -n "$SHOWN" ] || fail "the page never reported itself shown"
 grep -E "loaded=|page shown|pagepaint" "$LOG" | tail -4
 
-if grep -q "loaded=https://appassets.androidplatform.net/assets/www/index.html" "$LOG"; then
+# The page's own URL, from whichever line the app prints first: onPageFinished reports it as
+# "loaded=", and the commit callback reports it as "pagepaint ... url=". The first build was failed
+# by asking for only one of the two while the app had printed the other.
+if grep -qE "loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html" "$LOG"; then
   echo "PASS: the page loaded from the app's own origin, not the network"
 else
   fail "the page did not load from the app's own origin"
