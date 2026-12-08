@@ -54,6 +54,18 @@ runs:
       run: |
         SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
         EMU="$SDK/emulator/emulator"
+        # sdkmanager is not on PATH inside a composite action, so the first version of this step died
+        # with "sdkmanager: command not found" three times and read as a download fault. Find the
+        # installed one by path, and say plainly when there is none: that is a runner setup fault,
+        # not a gate verdict.
+        SDKMANAGER=$(ls -1 "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+        [ -n "$SDKMANAGER" ] || SDKMANAGER=$(command -v sdkmanager 2>/dev/null || true)
+        if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+          echo "FAIL: no sdkmanager under $SDK/cmdline-tools/*/bin and none on PATH."
+          echo "      This is a runner setup fault, not a gate verdict: nothing was measured."
+          exit 1
+        fi
+        echo "using sdkmanager $SDKMANAGER"
         want="${EMU_PKG##*;}"
         if [ -x "$EMU" ]; then
           have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1)
@@ -67,8 +79,8 @@ runs:
         # gate action cannot turn it into a dead emulator on port 5554 and a red run.
         for attempt in 1 2 3; do
           echo "emulator install attempt $attempt of 3: $EMU_PKG"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          if sdkmanager --install "$EMU_PKG" "platform-tools" >"/tmp/emulator-install-$attempt.log" 2>&1 \
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          if "$SDKMANAGER" --install "$EMU_PKG" "platform-tools" >"/tmp/emulator-install-$attempt.log" 2>&1 \
              && [ -x "$EMU" ]; then
             echo "PASS: installed $EMU_PKG on attempt $attempt"
             exit 0

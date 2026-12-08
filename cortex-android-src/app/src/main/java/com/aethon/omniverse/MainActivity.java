@@ -1332,6 +1332,10 @@ public class MainActivity extends Activity {
                            request is held until Android answers it (pendingPerm, one at a time). */
                         String[] resources = permissionRequest.getResources();
                         if (!MainActivity.HOST.equals(permissionRequest.getOrigin().getHost())) {
+                            android.util.Log.i("CORTEX", "page permission denied: ["
+                                    + android.text.TextUtils.join(", ", resources)
+                                    + "] the request came from " + permissionRequest.getOrigin().getHost()
+                                    + ", not from the app's own host");
                             permissionRequest.deny();
                             return;
                         }
@@ -1343,6 +1347,8 @@ public class MainActivity extends Activity {
                             } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
                                 video = true;
                             } else {
+                                android.util.Log.i("CORTEX", "page permission denied: [" + r
+                                        + "] this app grants audio and video only");
                                 permissionRequest.deny();
                                 return;
                             }
@@ -1355,10 +1361,20 @@ public class MainActivity extends Activity {
                             need.add("android.permission.CAMERA");
                         }
                         if (need.isEmpty()) {
+                            /* Android already holds what the page asked for, so this grant is real and
+                               is logged where it happens: this is the line the microphone phase reads.
+                               Until now the app granted the microphone and printed nothing, so the
+                               gate declared the page was never granted while another phase proved it
+                               had been. One producer, one answer. */
+                            android.util.Log.i("CORTEX", "page permission granted: ["
+                                    + android.text.TextUtils.join(", ", permissionRequest.getResources()) + "]");
                             permissionRequest.grant(permissionRequest.getResources());
                             return;
                         }
                         if (MainActivity.this.pendingPerm != null) {
+                            android.util.Log.i("CORTEX", "page permission denied: ["
+                                    + android.text.TextUtils.join(", ", resources)
+                                    + "] another capture request is still waiting for Android's answer");
                             permissionRequest.deny();
                             return;
                         }
@@ -1467,9 +1483,12 @@ public class MainActivity extends Activity {
         }
         PermissionRequest permissionRequest;
         if (i == PERM && (permissionRequest = this.pendingPerm) != null) {
+            String granted = android.text.TextUtils.join(", ", permissionRequest.getResources());
             if (iArr.length <= 0 || iArr[0] != 0) {
+                android.util.Log.i("CORTEX", "page permission denied after the dialog: [" + granted + "]");
                 permissionRequest.deny();
             } else {
+                android.util.Log.i("CORTEX", "page permission granted after the dialog: [" + granted + "]");
                 permissionRequest.grant(permissionRequest.getResources());
             }
             this.pendingPerm = null;
