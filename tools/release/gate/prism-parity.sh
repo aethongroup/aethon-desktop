@@ -119,7 +119,7 @@ note "installed versionName: ${V:-unknown}"
 srt_ok() {
   local row
   row=$(adb_t shell content query --uri "content://media/external/file" \
-        --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
+        --projection "_display_name:relative_path:_size:is_pending" 2>&1 | tr -d '\r' \
         | grep -E '_display_name=[^,]*(\\.srt)' | head -3)
   [ -n "$row" ] || return 1
   echo "  MediaStore: $row"
@@ -137,7 +137,7 @@ saved_ok() {
   # previous run reported three saved files as missing while they sat in the folder.
   local name="$1" dir="$2" row size pending
   row=$(adb_t shell content query --uri "content://media/external/file" \
-        --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
+        --projection "_display_name:relative_path:_size:is_pending" 2>&1 | tr -d '\r' \
         | grep -F "_display_name=$name" | head -1)
   if [ -z "$row" ]; then
     echo "  no MediaStore row for $name"
@@ -145,17 +145,17 @@ saved_ok() {
     # is a pending file, which is a different answer from no row at all. The raw output is printed
     # too, because a query that was refused looks exactly like a query that found nothing.
     adb_t shell content query --uri "content://media/external/file" \
-      --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
+      --projection "_display_name:relative_path:_size:is_pending" 2>&1 | tr -d '\r' \
       | head -6 | sed 's/^/    raw: /'
     adb_t shell content query --uri "content://media/external/file" \
-      --projection "_display_name:relative_path:size:is_pending" 2>&1 | tr -d '\r' \
+      --projection "_display_name:relative_path:_size:is_pending" 2>&1 | tr -d '\r' \
       | grep -F "/PRISM/" | head -6 | sed 's/^/    row: /'
     adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
     adb_t shell ls "/sdcard/$dir/" 2>/dev/null | sed 's/^/    parent: /' | head -8
     return 1
   fi
   echo "  MediaStore: $row"
-  size=$(printf '%s' "$row" | grep -oE 'size=[0-9]+' | head -1 | cut -d= -f2)
+  size=$(printf '%s' "$row" | grep -oE '_size=[0-9]+' | head -1 | cut -d= -f2)
   pending=$(printf '%s' "$row" | grep -oE 'is_pending=[0-9]+' | head -1 | cut -d= -f2)
   [ "${size:-0}" -gt 0 ] || { echo "  the row exists but carries no bytes"; return 1; }
   [ "${pending:-0}" = "0" ] || { echo "  the row is still pending ($pending), so the file is not visible to a person yet"; return 1; }
@@ -245,6 +245,21 @@ PY
 else
   fail "no file picker opened: the shell still does not answer onShowFileChooser"
 fi
+
+# The picker is a separate app and it stays in front until it is dismissed. Every step below taps the
+# page, so close it and bring PRISM back first: run 48055984127 lost the captions tab, the More menu
+# and the full-screen button to a picker that was still on top of the app.
+adb_t shell input keyevent 4 >/dev/null 2>&1
+sleep 2
+BACKRES=$(resumed)
+if ! printf '%s' "$BACKRES" | grep -q "$PKG"; then
+  # Only relaunch if Back did not get us there: a relaunch reloads the page, and the editor state the
+  # next steps need is the state this run already opened.
+  echo "  Back did not return to the app, relaunching: $BACKRES"
+  bring_back
+  BACKRES=$(resumed)
+fi
+printf '%s' "$BACKRES" | grep -q "$PKG" || echo "  the app is still not in front: $BACKRES"
 
 echo
 echo "=== 2. a frame saved where the shell says it put it"; elapsed
