@@ -252,41 +252,59 @@ const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { c
    shared with the other DATUM products, and the build path was spending refusals out of it. Workers
    AI stays as the fallback, not the road. */
 async function buildAnswer(env, ctx, bm) {
-  /* One provider call, validated. The reason a build is recorded with its length and its last words
-     when it fails: "no document" alone cannot tell a truncated file from a chatty refusal, and the
-     next person needs to know which one it was. */
+  /* Every provider is its own path with its own record. geminiCall walks the whole chain and reports
+     only the last error, which made a 503 on flash-lite and a 503 on the pool look like the same
+     failure; here each model is asked, recorded and backed off on its own. */
   const askGemini = async (msgs, tag) => {
-    /* A 503 or a 429 is the model being busy for a moment, not the model being unable to build.
-       Treating it as a failure is what turned one refusal out of four into a lost build, so a busy
-       upstream gets a short backoff and the same provider again before anything else is tried. */
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const t0 = Date.now();
-      try {
-        const g = await geminiCall(env, msgs, 8192, false, 0);
-        const j = await g.res.json();
-        const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-        const text = parts.map(x => x.text || '').join('');
-        const ok = isHtmlDoc(text);
-        usage(env, ctx, 'build', (tag + (attempt ? ' r' + attempt : '') + ' ' + g.model + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - t0);
-        return ok ? { text, model: g.model } : null;
-      } catch (e) {
-        const msg = String((e && e.message) || e);
-        usage(env, ctx, 'build', (tag + ' gemini ' + msg).slice(0, 80), 0, Date.now() - t0);
-        if (!/-(429|500|502|503|504)|overload|unavailable|busy|timeout/i.test(msg) || attempt === 2) return null;
-        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+    const key = geminiKey(env);
+    if (!key) return null;
+    for (const step of GEMINI_CHAIN) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const t0 = Date.now();
+        try {
+          const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent?key=' + encodeURIComponent(key);
+          const r = await timeout(fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(geminiBody(msgs, 8192, step.thinking, 0)) }), 45000);
+          if (!r.ok) {
+            usage(env, ctx, 'build', (tag + ' ' + step.model + ' http' + r.status).slice(0, 80), 0, Date.now() - t0);
+            if (![429, 500, 502, 503, 504].includes(r.status) || attempt === 2) break;
+            await new Promise(z => setTimeout(z, 400 * (attempt + 1)));
+            continue;
+          }
+          const j = await r.json();
+          const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+          const text = parts.map(x => x.text || '').join('');
+          const ok = isHtmlDoc(text);
+          usage(env, ctx, 'build', (tag + ' ' + step.model + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - t0);
+          if (ok) return { text, model: step.model };
+          break; /* a document-less answer from this model: the next model, not the same one again */
+        } catch (e) {
+          const msg = String((e && e.message) || e);
+          usage(env, ctx, 'build', (tag + ' ' + step.model + ' ' + msg).slice(0, 80), 0, Date.now() - t0);
+          if (attempt === 2) break;
+          await new Promise(z => setTimeout(z, 400 * (attempt + 1)));
+        }
       }
     }
     return null;
   };
-  /* Gemini first: its quota is its own, while Workers AI is a 10,000-neuron daily pool shared with
-     the other DATUM products, and the build path was spending refusals out of it. */
   if (geminiKey(env)) {
     const first = await askGemini(bm, 'gemini');
     if (first) return { text: first.text, model: 'gemini ' + first.model };
-    /* A truncated answer is the likeliest miss: the model runs out of room before </html>. One more
-       ask with the requirement stated plainly is cheaper than a refusal, and it is still validated. */
     const second = await askGemini([...bm, { role: 'user', content: 'Your previous answer was not a complete HTML document. Return ONE complete file now. It must start with <!DOCTYPE html> and end with </html>, and stay under 9 KB.' }], 'gemini retry');
     if (second) return { text: second.text, model: 'gemini ' + second.model };
+  }
+  /* Third path, outside both clouds: Pollinations serves text the way it serves images. If it returns
+     something that is not a document the contract refuses it, so the cost of trying is one attempt. */
+  {
+    const tp = Date.now();
+    try {
+      const text = String(await pollinations(bm, 'openai-fast') || '');
+      const ok = isHtmlDoc(text);
+      usage(env, ctx, 'build', ('pollinations' + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - tp);
+      if (ok) return { text, model: 'pollinations openai-fast' };
+    } catch (e) {
+      usage(env, ctx, 'build', ('pollinations ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - tp);
+    }
   }
   if (env.AI) {
     for (const m of [M.code, M.big, M.mistral]) {
