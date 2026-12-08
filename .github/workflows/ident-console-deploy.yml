@@ -68,6 +68,26 @@ jobs:
           PY
           cp ident-console/dist/worker.mjs work/worker.mjs
           sha256sum work/worker.mjs | tee work/build.sha256
+          # The script that is live now, kept so a failed render check can put it back. The API returns it
+          # as multipart form data and the part that carries the script is not always named the same thing.
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o work/live-before.bin
+          python3 - <<'PY2'
+          import re
+          d = open('work/live-before.bin', 'rb').read()
+          best = None
+          for part in d.split(b'\r\n--'):
+              if b'\r\n\r\n' not in part:
+                  continue
+              head, body = part.split(b'\r\n\r\n', 1)
+              if body.endswith(b'\r\n'):
+                  body = body[:-2]
+              if best is None or len(body) > len(best):
+                  best = body
+          assert best and len(best) > 10000, 'no part of the multipart body looks like the script'
+          open('work/live-before.mjs', 'wb').write(best)
+          print('live script before: %d bytes' % len(best))
+          PY2
 
       - name: Deploy the build, keeping the same bindings
         shell: bash
@@ -99,10 +119,11 @@ jobs:
           RC=0
           bash ident-console/tools/render-check.sh "$SITE" || RC=$?
           if [ "$RC" != "0" ]; then
-            echo "ROLLING BACK: the deployed page does not start"
-            curl -sS -H "Authorization: Bearer $CF" \
-              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o work/live-backup.bin || true
-            echo "the previous script is kept as work/live-backup.bin and the deploy run's artifact"
+            echo "ROLLING BACK: the deployed page does not start, putting the previous script back"
+            cd work
+            cp live-before.mjs worker.mjs
+            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
+            curl -sS -m 30 -o /dev/null -w 'after rollback: page http %{http_code}\n' "$SITE/"
             exit 1
           fi
           curl -sS -m 30 -o /dev/null -w 'the install page: http %{http_code}\n' "$SITE/get"
