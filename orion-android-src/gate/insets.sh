@@ -66,9 +66,11 @@ print(w,h)
 PYEOF
 }
 
-# The wrapper's manifest locks the activity to landscape, so there is one orientation to measure and
-# calling three captures three orientations was wrong: every leg was landscape because every leg had
-# to be. The reading is taken once, in landscape, and the gate says portrait cannot exist here.
+# The activity's orientation is declared, not chosen: AndroidManifest.xml sets
+# android:screenOrientation="portrait", so this app is a phone app in portrait and a landscape capture
+# cannot be expected of it. The gate demanded landscape and failed a correct app on run 48058692819
+# ("the capture is 1080x2400, not landscape - this leg did not rotate"). The expectation is now the
+# manifest's own, passed in, and printed with the capture so the two can be compared.
 grab() {
   local label=$1
   adb logcat -d -s ORION:I > "/tmp/orion-$label.txt" 2>/dev/null || true
@@ -142,7 +144,15 @@ fi
 set -- $(png_size ev/landscape.png)
 W=$1; H=$2
 echo "--- capture is ${W}x${H}"
-if [ "$W" -gt "$H" ]; then echo "PASS: the capture is landscape (${W} wide, ${H} tall)"; else echo "FAIL: the capture is ${W}x${H}, not landscape - this leg did not rotate"; exit 1; fi
+case "${ORIENTATION:-portrait}" in
+  landscape) WANT=wide;;
+  *) WANT=tall;;
+esac
+echo "--- the manifest's orientation: ${ORIENTATION:-portrait} (expecting a ${WANT} capture)"
+if { [ "$WANT" = wide ] && [ "$W" -gt "$H" ]; } || { [ "$WANT" = tall ] && [ "$H" -gt "$W" ]; }; then
+  echo "PASS: the capture is ${W}x${H}, which is the ${ORIENTATION:-portrait} the manifest declares"
+else
+  echo "FAIL: the capture is ${W}x${H}, not the ${ORIENTATION:-portrait} the manifest declares - this leg did not rotate"; exit 1; fi
 
 # The host value, asserted rather than counted. Counting the literal string `host=` passed while the
 # value was `none`, which is how a missing bridge read as a pass.
@@ -201,7 +211,7 @@ print(d.get("top", "") if isinstance(d, dict) else "")
 echo "--- host insets: top=${HT:-?} bottom=${HB:-?}"
 if [ -n "$HB" ] && [ "$HB" -gt 0 ]; then echo "PASS: the wrapper reports a real bottom inset of $HB px"; else echo "FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1; fi
 if [ -n "$HT" ] && [ "$HT" -gt 0 ]; then echo "PASS: the wrapper reports a real top inset of $HT px under the cutout"; else echo "NOTE: the host top is ${HT:-missing}; no cutout reached the window"; fi
-echo "--- portrait: locked by the manifest (screenOrientation), so this wrapper cannot show one; the landscape reading above is the only orientation there is"
+echo "--- orientation: the manifest declares ${ORIENTATION:-portrait}, so that reading above is the only orientation this app has"
 # The numbers go into the evidence as text, so nobody has to read them off a picture.
 {
   echo "apk: $APK"
