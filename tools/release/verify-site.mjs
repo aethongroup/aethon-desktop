@@ -3,7 +3,7 @@
 //
 // The deploy saying "Success!" proves a deployment exists, not that the worker is in it. This asks
 // the site itself the questions a broken deploy answers wrongly: does /api/health return JSON, does
-// /api/chat reach the worker, do the /dl/<os> links redirect to datum-dl, is /viewer.html the real
+// /api/chat reach the worker, do the /dl/<os> links redirect to aethon-dl, is /viewer.html the real
 // viewer and not the app shell, and which build id does sw.js carry.
 //
 // Usage:
@@ -53,14 +53,14 @@ try {
   record(ok, '/api/chat reaches the worker', `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')}${r.status === 405 ? ' (405 = static file server: no _worker.js in this deployment)' : ''}`);
 } catch (e) { record(false, '/api/chat reaches the worker', `request failed: ${e.message}`); }
 
-// 3. The download links must redirect through datum-dl, not serve the app shell.
+// 3. The download links must redirect through aethon-dl, not serve the app shell.
 for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   try {
     const r = await get(`/dl/${os}`);
     const loc = r.headers.get('location') || '';
-    const ok = r.status === 302 && /datum-dl\.aethongroup\.workers\.dev\/latest\/lucid\//.test(loc);
-    record(ok, `/dl/${os} redirects to datum-dl`, `status ${r.status}, location ${loc || '(none)'}`);
-  } catch (e) { record(false, `/dl/${os} redirects to datum-dl`, `request failed: ${e.message}`); }
+    const ok = r.status === 302 && /aethon-dl\.aethongroup\.workers\.dev\/latest\/lucid\//.test(loc);
+    record(ok, `/dl/${os} redirects to aethon-dl`, `status ${r.status}, location ${loc || '(none)'}`);
+  } catch (e) { record(false, `/dl/${os} redirects to aethon-dl`, `request failed: ${e.message}`); }
 }
 
 // 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.

@@ -8,7 +8,7 @@
  * Usage
  *   node verify-published.mjs --product lucid --tag lucid-desktop-v1.9.6 \
  *        --expect index.html=35929760...,app.js=0a51efd4...,styles.css=6e1e9c4b...,lucid-device.js=88d6ae1d... \
- *        [--route https://datum-dl.aethongroup.workers.dev/latest/lucid/linux] \
+ *        [--route https://aethon-dl.aethongroup.workers.dev/latest/lucid/linux] \
  *        [--grep lucid-device.js=ab-dot] [--version 1.9.6] [--version-endpoint .../version/lucid/linux]
  *
  * Every asset with a sibling .sha256 is hashed and compared; every asset that can be unpacked is
@@ -207,10 +207,10 @@ for (const f of files) {
 }
 
 /* 3. the route a user actually hits must serve one of these bytes, at the version it claims */
-/* datum-dl caches its release list for 600s, so a route read right after a publish can honestly
+/* aethon-dl caches its release list for 600s, so a route read right after a publish can honestly
    still be the previous version. ?refresh=1 repopulates that cache; warming it first and then
    reading the plain route is the difference between checking the site and checking a cache. */
-const warm = (u) => { if (u.includes('datum-dl')) { try { run('curl', ['-sf', '--max-time', '60', u + (u.includes('?') ? '&' : '?') + 'refresh=1']); } catch (e) {} } };
+const warm = (u) => { if (u.includes('aethon-dl')) { try { run('curl', ['-sf', '--max-time', '60', u + (u.includes('?') ? '&' : '?') + 'refresh=1']); } catch (e) {} } };
 if (VEP) {
   warm(VEP);
   const j = JSON.parse(run('curl', ['-sf', VEP]).toString());
