@@ -1744,10 +1744,31 @@ async function startVoice() {
     const thr = Math.max(0.03, noise * 3.2);
     const now = Date.now();
     if (rms > thr) { loudRun++; lastLoud = now; if (loudRun >= 3) heard = true; } else loudRun = 0;
-    if (heard && now - lastLoud > 1100) finishUtterance();
+    if (heard && now - lastLoud > endTurnMs()) finishUtterance();
     else if (!heard && now - recStart > 12000) beginListen();
   }, 50);
   beginListen();
+}
+/* How long a pause has to be before it counts as the end of what he said. A flat 1100 ms was the
+   dead air at the start of every reply, and it is the wrong shape: in a quiet room a short pause is
+   already the end of the sentence, and only in a noisy one is a short pause indistinguishable from a
+   lull in the background. So the rule follows the calibrated noise floor. */
+function endTurnMs() { return noise < 0.02 ? 450 : noise < 0.05 ? 800 : 1200; }
+/* Where to cut the reply for the voice. A sentence end always wins. Before anything has been spoken
+   the first cut may also be a clause, so the first audio starts sooner than a whole sentence. */
+function nextCut(clean, from, first) {
+  const endCh = (ch) => ch === '.' || ch === '!' || ch === '?' || ch === '\u061F' || ch === '\n';
+  const clauseCh = (ch) => ch === ',' || ch === '\u060C' || ch === ';' || ch === ':';
+  /* The first cut is the earliest one that is still worth a voice request: a bare "Sure." would spend
+     one of the three free requests a minute on two words, so a short opener joins the next sentence. */
+  if (first) {
+    for (let i = from + 25; i < clean.length; i++) if (endCh(clean[i])) return i + 1;
+    for (let i = from + 40; i < clean.length; i++) if (clauseCh(clean[i])) return i + 1;
+    return 0;
+  }
+  let cut = 0;
+  for (let i = from; i < clean.length; i++) if (endCh(clean[i])) cut = i + 1;
+  return cut;
 }
 function beginListen() {
   if (!voiceOn) return;
@@ -1810,10 +1831,10 @@ function voiceQReset() { vqItems = []; vqBusy = false; vqSent = 0; vqRun = ++tts
 function voiceFeed(acc) {
   if (!voiceOn || voiceMuted) return;
   const clean = voiceClean(acc);
-  let cut = 0;
-  /* Only sentence ends, never the Arabic comma: Arabic prose is full of it, and cutting there
-     made the speech choppy and spent one voice request per clause. */
-  for (let i = 0; i < clean.length; i++) { const ch = clean[i]; if (ch === '.' || ch === '!' || ch === '?' || ch === '\u061F' || ch === '\n') cut = i + 1; }
+  /* Sentence ends only, except for the very first cut: that one may be a clause, because the first
+     audio is what a person is waiting for. Later clauses are never cut, since Arabic prose is full of
+     commas and cutting there made the speech choppy and spent a voice request per clause. */
+  const cut = nextCut(clean, vqSent, vqSent === 0);
   if (cut <= vqSent) return;
   const seg = clean.slice(vqSent, cut).trim();
   vqSent = cut;
@@ -1835,6 +1856,9 @@ async function voiceQPump() {
       const seg = vqItems.shift();
       setCall('speak', t('speaking'));
       const lang = speechLang(seg);
+      /* Fetch the next sentence while this one is playing. Synthesis is 2.6 s for a short Arabic
+         sentence, so starting it after the previous one finishes is most of the gap between them. */
+      if (vqItems.length) { const nx = vqItems[0]; ttsFetch(nx, speechLang(nx).slice(0, 2)); }
       try { await playChunk(seg, lang.slice(0, 2), vqRun); }
       catch (e) {
         if (vqRun !== ttsRun || !voiceOn) break;
@@ -1938,10 +1962,20 @@ function splitSpeech(t) {
   if (cur.trim()) out.push(cur.trim());
   return out.flatMap(x => x.length > 190 ? x.match(/.{1,180}(\s|$)/g) : [x]).filter(x => x && x.trim());
 }
+const ttsCache = new Map();
+function ttsFetch(txt, lang) {
+  const k = lang + '\u0000' + txt;
+  if (!ttsCache.has(k)) {
+    const p = fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt)))
+      .then((r) => { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); });
+    p.catch(() => ttsCache.delete(k));
+    ttsCache.set(k, p);
+    if (ttsCache.size > 6) ttsCache.delete(ttsCache.keys().next().value);
+  }
+  return ttsCache.get(k);
+}
 async function playChunk(txt, lang, run) {
-  const r = await fetch(apiUrl('/api/tts?lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt)));
-  if (!r.ok) throw new Error('tts ' + r.status);
-  const blob = await r.blob();
+  const blob = await ttsFetch(txt, lang);
   if (!/audio/.test(blob.type) || blob.size < 500) throw new Error('not audio');
   if (run !== ttsRun) return;
   const url = URL.createObjectURL(blob);
