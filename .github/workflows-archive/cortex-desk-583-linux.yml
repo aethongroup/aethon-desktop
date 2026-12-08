@@ -189,7 +189,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          H=https://datum-dl.aethongroup.workers.dev
+          H=https://aethon-dl.aethongroup.workers.dev
           # datum-dl caches its release list for 600s, so a fresh release is not on the route the
           # second it is published. Poll rather than call the first 404 a failure - and rather than
           # declare success on the version alone, HEAD the URL each route hands out.
