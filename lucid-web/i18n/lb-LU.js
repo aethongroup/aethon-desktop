@@ -33,7 +33,7 @@ window.LUCIDTR['lb-LU'] = {
   "Data": "Daten",
   "About Lucid": "Iwwer Lucid",
   "Interface language": "Sprooch vun der Interface",
-  "Lucid reply language (98 languages)": "Sprooch vun den Äntwerten (98 Sproochen)",
+  "Lucid reply language (98 languages)": "Sprooch vun den Äntwerten vum Lucid (98 Sproochen)",
   "Auto": "Automatesch",
   "Changes Lucid's replies only. The interface stays in the language above.": "Ännert nëmmen d'Äntwerte vu Lucid. D'Interface bleift an der Sprooch uewen.",
   "Your name": "Däin Numm",
@@ -307,5 +307,5 @@ window.LUCIDTR['lb-LU'] = {
   "Remove everything LUCID remembers here?": "Alles läschen, wat LUCID hei behält?",
   "Auto (same as your message)": "Automatesch (wéi deng Noriicht)",
   "Written by hand": "Vun Hand geschriwwen",
-  "Machine translation": "Maschinneniwwersetzung",
+  "Machine translation": "Maschinneniwwersetzung"
 };

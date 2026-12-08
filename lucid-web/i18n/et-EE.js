@@ -33,9 +33,9 @@ window.LUCIDTR['et-EE'] = {
   "Data": "Andmed",
   "About Lucid": "Lucidist",
   "Interface language": "Kasutajaliidese keel",
-  "Lucid reply language (98 languages)": "Luidi vastuste keel (98 keelt)",
+  "Lucid reply language (98 languages)": "Lucidi vastuste keel (98 keelt)",
   "Auto": "Automaatne",
-  "Changes Lucid's replies only. The interface stays in the language above.": "Muudab ainult Luidi vastuseid. Kasutajaliides jääb ülal valitud keelde.",
+  "Changes Lucid's replies only. The interface stays in the language above.": "Muudab ainult Lucidi vastuseid. Kasutajaliides jääb ülal valitud keelde.",
   "Your name": "Sinu nimi",
   "Account": "Konto",
   "Sign in": "Logi sisse",
@@ -80,7 +80,7 @@ window.LUCIDTR['et-EE'] = {
   "Export": "Ekspordi",
   "Theme": "Teema",
   "Attach": "Manusta",
-  "Message Lucid…": "Sõnum Luidile…",
+  "Message Lucid…": "Sõnum Lucidile…",
   "Voice call": "Häälkõne",
   "Send": "Saada",
   "Your name (optional)": "Nimi (valikuline)",
@@ -307,5 +307,5 @@ window.LUCIDTR['et-EE'] = {
   "Remove everything LUCID remembers here?": "Eemaldada kõik, mida LUCID siin mäletab?",
   "Auto (same as your message)": "Automaatne (sama mis sinu sõnum)",
   "Written by hand": "Käsitsi kirjutatud",
-  "Machine translation": "Masintõlge",
+  "Machine translation": "Masintõlge"
 };
