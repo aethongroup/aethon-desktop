@@ -44,8 +44,7 @@ bad = []
 notes = []
 
 if not d.get('gridFound'):
-    bad.append('neither #hgridphone nor #homegrid is on the screen, so no launcher grid was '
-                   'measured')
+    bad.append('no #homegrid on the screen, so no launcher grid was measured')
 else:
     if not d.get('gridId'):
         bad.append('the probe found a grid but did not record which element it measured')

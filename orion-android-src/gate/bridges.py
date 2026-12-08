@@ -265,20 +265,51 @@ def pid():
     return ''
 
 
-def page(pid_):
+def pages(pid_):
+    """Every page target the app exposes, the bundle's own page first.
+
+    A WebView can hold more than one page target, and the app does: on run 47958697507 it
+    logged two layouts, 412x732 and 0x0, and this used to return whichever came first, so a
+    blank instance could answer for the launcher. Order by url so the bundle's own page is
+    tried first, and never assume the first target is the right one.
+    """
     for attempt in range(6):
         try:
             subprocess.run(['adb', 'forward', 'tcp:9222',
                             'localabstract:webview_devtools_remote_' + pid_],
                            check=True, capture_output=True)
             tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=10))
-            pages = [t for t in tabs if t.get('type') == 'page']
-            if pages:
-                return pages[0]
+            found = [t for t in tabs if t.get('type') == 'page']
+            if found:
+                found.sort(key=lambda t: 0 if '/www/index.html' in (t.get('url') or '') else 1)
+                return found
         except Exception as exc:
             print('retry %d %s' % (attempt, str(exc)[:60]))
         time.sleep(4)
-    return None
+    return []
+
+
+def page(pid_):
+    found = pages(pid_)
+    return found[0] if found else None
+
+
+def evaluate(target, expr):
+    """Run one expression on one page target and return its value as a string."""
+    ws = websocket.create_connection(target['webSocketDebuggerUrl'],
+                                     suppress_origin=True, timeout=90)
+    ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
+                        'params': {'expression': expr, 'awaitPromise': True,
+                                   'returnByValue': True, 'userGesture': True}}))
+    while True:
+        reply = json.loads(ws.recv())
+        if reply.get('id') == 1:
+            break
+    result = reply.get('result', {}).get('result', {})
+    value = result.get('value')
+    if value is None and 'description' in result:
+        raise RuntimeError('the page raised %s' % result['description'])
+    return str(value)
 
 
 def main():
@@ -316,6 +347,30 @@ def main():
         with open(sys.argv[2], 'wb') as f:
             f.write(base64.b64decode(data))
         print('wrote %s' % sys.argv[2])
+        return 0
+    if sys.argv[1] == 'fit':
+        # Ask every target and judge the first that actually holds the launcher. A target
+        # that reports no #homegrid is not evidence about the page until the others have
+        # been asked, so the ones that answered without one are named on stderr and the
+        # last reading is still printed if none of them had it.
+        last = None
+        for target in pages(pid_):
+            try:
+                value = evaluate(target, JS['fit'])
+            except Exception as exc:
+                print('  target %s raised %s' % ((target.get('url') or '?')[-60:], exc),
+                      file=sys.stderr)
+                continue
+            last = value
+            if '"gridFound":true' in value:
+                print(value)
+                return 0
+            print('  target %s has no launcher grid' % ((target.get('url') or '?')[-60:]),
+                  file=sys.stderr)
+        if last is None:
+            print('FAIL: no page target answered the fit probe, so nothing was measured')
+            return 1
+        print(last)
         return 0
     ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate',
                         'params': {'expression': JS[sys.argv[1]], 'awaitPromise': True,
