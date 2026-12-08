@@ -33,7 +33,9 @@ else:
     j = j.replace(anchor, anchor +
         "        /* QA VARIANT ONLY, and only in a debug build: the gate reads the page over the DevTools\n"
         "           socket. The release build does not do this, and must not. */\n"
-        "        if (BuildConfig.DEBUG) { android.webkit.WebView.setWebContentsDebuggingEnabled(true); }\n", 1)
+        "        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {\n"
+        "            android.webkit.WebView.setWebContentsDebuggingEnabled(true);\n"
+        "        }\n", 1)
     open(java, "w", encoding="utf-8").write(j)
     print("patched MainActivity: WebView debugging under BuildConfig.DEBUG")
 

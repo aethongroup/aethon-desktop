@@ -41,11 +41,19 @@ echo "  payload $PAYLOAD carries web build $WEB_BUILD ($WEB_NAME)"
 echo "=== 3. build the QA variant"
 cd "$OUT/src/android" || fail "no android project in the copy"
 chmod +x gradlew
-./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1
-RC=$?
-if [ $RC -ne 0 ]; then tail -30 "$OUT/gradle.log" | sed 's/^/  /'; fail "the QA variant did not build"; fi
+if ! ./gradlew --no-daemon -q assembleDebug > "$OUT/gradle.log" 2>&1; then
+  echo "  gradle said:"; grep -E "error:|FAILURE|What went wrong" -A2 "$OUT/gradle.log" | head -20 | sed 's/^/  /'
+  fail "the QA variant did not build"
+  echo "RESULT: the QA variant could not be built, so nothing was measured"
+  exit 1
+fi
 APK=$(ls "$OUT/src/android/app/build/outputs/apk/debug/"*.apk 2>/dev/null | head -1)
-[ -n "$APK" ] || fail "no debug APK was produced"
+if [ -z "$APK" ]; then
+  echo "  gradle succeeded but no APK is in app/build/outputs/apk/debug/:"
+  find "$OUT/src/android/app/build/outputs" -name "*.apk" 2>/dev/null | head -5 | sed 's/^/  /'
+  fail "no debug APK was produced"
+  echo "RESULT: nothing was measured"; exit 1
+fi
 echo "  built $(basename "$APK") ($(stat -c%s "$APK") bytes)"
 cd "$PWD" || true
 AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
