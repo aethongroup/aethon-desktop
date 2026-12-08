@@ -37,18 +37,24 @@ jobs:
           import re
           raw = open('work/live.multipart','rb').read()
           print('multipart bytes:', len(raw))
-          # The API's multipart headers are not the same shape on every endpoint (with or without a
-          # filename), so this finds the part by name and takes the bytes after its blank line.
-          i = raw.find(b'name="worker.js"')
-          assert i > 0, 'no worker.js part in the multipart body'
-          start = raw.find(b'\r\n\r\n', i) + 4
-          assert start > 4, 'the worker.js part has no body'
-          end = raw.find(b'\r\n--', start)
-          assert end > start, 'the worker.js part is not terminated'
-          body = raw[start:end]
-          print('part header was:', raw[max(0, i - 60):i + 40])
-          open('work/live.mjs','wb').write(body)
-          print('live script bytes:', len(body))
+          # The part that carries the script is not always named the same thing (wrangler uploads an ES
+          # module under the name it deployed), so take every part, print them, and use the largest one.
+          boundary = raw.split(b'\r\n', 1)[0]
+          best = None
+          for part in raw.split(boundary):
+              if b'\r\n\r\n' not in part:
+                  continue
+              head, body = part.split(b'\r\n\r\n', 1)
+              m = re.search(rb'name="([^"]+)"', head)
+              name = (m.group(1) if m else b'?').decode('utf-8', 'replace')
+              if body.endswith(b'\r\n'):
+                  body = body[:-2]
+              print('  part %-24s %d bytes' % (name, len(body)))
+              if best is None or len(body) > len(best[1]):
+                  best = (name, body)
+          assert best and len(best[1]) > 10000, 'no part of the multipart body looks like the script'
+          print('using part %r (%d bytes)' % (best[0], len(best[1])))
+          open('work/live.mjs','wb').write(best[1])
           PY
           sha256sum work/live.mjs | tee work/live.sha256
           git show HEAD:sentrix-engine/deployed/worker.mjs > work/baseline.mjs 2>/dev/null || true
