@@ -367,8 +367,18 @@ jobs:
           # The packaged stamp beside the live one. A binary that packages a build the site no longer
           # serves is the defect this line exists to make visible: it names what the file contains.
           test -n "$STAMP" || { echo "FAIL: the build job did not report the live build it packaged"; exit 1; }
+          # A body that only names the cut build cannot tell a reader it is already behind. Read the
+          # site's stamp again now, at publish time, and say which of the two this binary is.
+          NOW=$(curl -fsS https://omniverse-6av.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9]*\)".*/\1/p' | head -1)
+          if [ -z "$NOW" ]; then
+            STATE="**Current or stale: not checked.** The site's build stamp could not be read at publish time."
+          elif [ "$NOW" = "$STAMP" ]; then
+            STATE="**Current.** The site reported this same build ($NOW) at publish time."
+          else
+            STATE="**Already one deploy old.** This file packages \`$STAMP\`; the site reported \`$NOW\` at publish time."
+          fi
           gh release view "$TAG" --repo ${{ github.repository }} --json body --jq .body > body.md
-          grep -v '^\*\*Packaged build\.\*\*' body.md > body2.md || true
-          printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://omniverse-6av.pages.dev at build time. If the site reports a newer build than that, download the newest file on this release.\n' "$ASSET" "$STAMP" >> body2.md
+          grep -v '^\*\*Packaged build\.\*\*' body.md | grep -v '^\*\*Current' | grep -v '^\*\*Already one deploy old' > body2.md; true
+          printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://omniverse-6av.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
-          echo "release body records: $ASSET packages live build $STAMP"
+          echo "release body records: $ASSET packages live build $STAMP - $STATE"
