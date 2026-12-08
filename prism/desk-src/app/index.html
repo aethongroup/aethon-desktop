@@ -524,6 +524,11 @@ input[type=text],textarea,select{background:#0e0a10;border:1px solid #3a2e3d}
 #modeBar button.on{background:rgba(214,23,122,.14);color:var(--acc1)}
 #modeBar button.on::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--acc1),var(--acc2))}
 @media (min-width:900px){#modeBar{border-top:0;border-inline-end:2px solid var(--acc1)}#modeBar button{border-inline-end:0;border-bottom:1px solid #241b27}#modeBar button.on::before{right:auto;bottom:0;top:0;left:0;width:3px;height:auto}}
+/* A rail sized for Latin words breaks Cyrillic ones mid-word: "Редактировать" is fourteen letters where
+   "Editar" is six, and at the rail's .14em tracking the word wraps onto a second line. Zero the tracking
+   for the Cyrillic languages only, which puts the word on one line at the size every other label keeps.
+   Measured on the 88px rail: label 82px wide over two lines at .14em, 77px on one line at 0. */
+html:lang(ru) #modeBar button,html:lang(uk) #modeBar button,html:lang(bg) #modeBar button,html:lang(sr) #modeBar button,html:lang(mk) #modeBar button,html:lang(be) #modeBar button,html:lang(kk) #modeBar button,html:lang(ky) #modeBar button,html:lang(tg) #modeBar button,html:lang(mn) #modeBar button{letter-spacing:0}
 #toast{border-radius:var(--r);border:1px solid var(--acc1);background:#120d14;text-transform:uppercase;letter-spacing:.05em;font-size:12px}
 #xbar{height:6px;border-radius:0}#xbarFill{border-radius:0}#xbarFill{transition:none}
 #xmodal,#pmod,#musicOv,#sfxOv,#about,.mx{background:rgba(5,3,7,.92);backdrop-filter:none}
