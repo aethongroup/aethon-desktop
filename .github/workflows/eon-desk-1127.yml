@@ -112,7 +112,14 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          npx electron-builder --mac 2>&1 | tail -20
+          # One arch at a time. electron-builder builds the arches of a single --mac call in parallel,
+          # and both dmgs mount the same volume name ("EON 1.12.7"), so the second one holds the volume
+          # the first is trying to detach: "unable to execute hdiutil detach -quiet /Volumes/EON 1.12.7".
+          hdiutil detach -force "/Volumes/EON 1.12.7" >/dev/null 2>&1 || true
+          npx electron-builder --mac --x64 2>&1 | tail -20
+          hdiutil detach -force "/Volumes/EON 1.12.7" >/dev/null 2>&1 || true
+          npx electron-builder --mac --arm64 2>&1 | tail -20
+          hdiutil detach -force "/Volumes/EON 1.12.7" >/dev/null 2>&1 || true
           ls -l dist
       - name: Prove the packaged app asks the live feed
         shell: bash
