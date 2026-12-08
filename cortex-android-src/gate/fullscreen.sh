@@ -101,6 +101,26 @@ for node in re.findall(r'<node[^>]*>', xml):
 sys.exit(1)
 PY
 }
+# Same two facts as the permission gate: the emulator starts on its lock screen, and Android's own
+# "Viewing full screen" hint lands over the page the first time the bars go away. Run 48011081650 measured
+# the swipe against the lock screen. Wake, drop the keyguard, and clear the hint first.
+wake_and_clear() {
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  adb shell input keyevent 82 >/dev/null 2>&1 || true
+  sleep 1
+}
+clear_system_hint() {
+  local i out
+  for i in 1 2 3; do
+    ui_dump hint
+    if ! out=$(tap_by_text ev/ui-hint.xml "got it" "فهمت"); then return 0; fi
+    set -- $out
+    adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+    note "cleared Android's own overlay ('$3')"
+    sleep 1
+  done
+}
 launch_and_wait() {
   adb logcat -c
   adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
@@ -115,10 +135,12 @@ launch_and_wait() {
 echo "=== the file"; ls -l "$APK" || { echo "FAIL: no CORTEX APK in the workspace"; exit 1; }; sha256sum "$APK"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" | tail -1
+wake_and_clear
 DISP=$(display_size); echo "  display: $DISP"
 
 echo "=== the app's window owns the display"
 if ! launch_and_wait; then fail "the page never ran its own JS, so nothing here was measured against a live app"; fi
+clear_system_hint
 sleep 2; shot 01-fullscreen
 FRAME=$(app_frame); echo "  app window frame: ${FRAME:-not found}"
 if [ -z "$FRAME" ]; then
@@ -180,6 +202,7 @@ adb shell wm size 360x800; adb shell wm density 160; sleep 3
 DISP=$(display_size); echo "  display now $DISP at 160dpi"
 adb shell am force-stop "$PKG"
 if launch_and_wait; then
+  clear_system_hint
   ui_dump 360
   if field=$(tap_by_text ev/ui-360.xml "message" "رسالة" "textfield" "edittext"); then
     set -- $field; note "tapping the composer '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 2

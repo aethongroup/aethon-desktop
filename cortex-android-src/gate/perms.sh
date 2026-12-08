@@ -57,6 +57,27 @@ for node in re.findall(r'<node[^>]*>', xml):
 sys.exit(1)
 PY
 }
+# The emulator comes up on its lock screen, and Android raises its own "Viewing full screen" hint the
+# first time an app hides the bars. Run 48011081650 photographed that hint over a black screen and dumped
+# its nodes instead of the app's, so no permission row was ever found and the tap-by-name step had nothing
+# to tap. Wake the device, drop the keyguard, and clear the hint before anything is measured.
+wake_and_clear() {
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  adb shell input keyevent 82 >/dev/null 2>&1 || true
+  sleep 1
+}
+clear_system_hint() {
+  local i out
+  for i in 1 2 3; do
+    ui_dump hint
+    if ! out=$(tap_by_text ev/ui-hint.xml "got it" "فهمت"); then return 0; fi
+    set -- $out
+    adb shell input tap "$1" "$2" >/dev/null 2>&1 || true
+    note "cleared Android's own overlay ('$3')"
+    sleep 1
+  done
+}
 perm_granted() { # $1 = permission
   adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -A3 "android.permission.$1" | grep -q "granted=true"
 }
@@ -82,11 +103,29 @@ echo "=== a fresh install, so no grant can be inherited"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" | tail -2
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+wake_and_clear
+# Declared is a fact about the APK's manifest, so it is read from the APK, not from a dumpsys grep that
+# said CAMERA was missing on an APK whose manifest carries it. The device's own view is printed beside it
+# for the record.
+echo "=== declared in the manifest"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+DECLARED=""
+if [ -n "${AAPT:-}" ]; then
+  "$AAPT" dump permissions "$APK" 2>/dev/null | grep -o "android\.permission\.[A-Z_]*" | sort -u > ev/declared.txt || true
+  DECLARED=$(tr '\n' ' ' < ev/declared.txt)
+  echo "  the APK's manifest declares: $DECLARED"
+else
+  unmeasured "aapt2 was not on this runner, so the APK's own manifest was not read"
+fi
+adb shell dumpsys package "$PKG" > ev/dumpsys-package.txt 2>&1 || true
+echo "  the device reports for this package:"
+sed -n '/requested permissions/,/^$/p' ev/dumpsys-package.txt | head -20 | sed 's/^/    /'
 for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION RECORD_AUDIO; do
-  if adb shell dumpsys package "$PKG" | tr -d '\r' | grep -q "android.permission.$p"; then
-    note "$p is declared"
-  else
-    fail "$p is not declared in the installed package, so a request for it is refused with no dialog at all"
+  if grep -qx "android.permission.$p" ev/declared.txt 2>/dev/null; then
+    note "$p is declared in the APK's manifest"
+  elif [ -n "$DECLARED" ]; then
+    fail "$p is not declared in the APK's manifest, so a request for it is refused with no dialog at all"
   fi
 done
 
@@ -94,7 +133,13 @@ echo "=== cold start"; adb logcat -c
 adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1
 sleep 3; shot 01-open
 if wait_page; then :; else fail "the page never ran its own JS within a minute, so nothing about permissions was tested"; fi
-shot 02-page
+clear_system_hint
+sleep 1; shot 02-page
+FOCUS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 "mCurrentFocus" || true)
+case "$FOCUS" in
+  *"$PKG"*) note "the app is the focused window: $FOCUS" ;;
+  *) fail "the app is not the focused window after the start, so what follows is not the app: $FOCUS" ;;
+esac
 if system_sheet_up; then
   fail "a system permission dialog was up before anything was tapped: the app is asking for permissions at open instead of when a feature needs them"
 else
