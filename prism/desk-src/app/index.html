@@ -529,6 +529,10 @@ input[type=text],textarea,select{background:#0e0a10;border:1px solid #3a2e3d}
    for the Cyrillic languages only, which puts the word on one line at the size every other label keeps.
    Measured on the 88px rail: label 82px wide over two lines at .14em, 77px on one line at 0. */
 html:lang(ru) #modeBar button,html:lang(uk) #modeBar button,html:lang(bg) #modeBar button,html:lang(sr) #modeBar button,html:lang(mk) #modeBar button,html:lang(be) #modeBar button,html:lang(kk) #modeBar button,html:lang(ky) #modeBar button,html:lang(tg) #modeBar button,html:lang(mn) #modeBar button{letter-spacing:0}
+/* On the phone the same word has 67px of content box in a 72px button: one line at the rail's 9.5px it
+   measures 77px and would clip at the screen edge, so the Cyrillic labels drop a step there and fit
+   (77px * 8/9.5 = 65px). Measured at 360 and 390, both directions, one line each, no page overflow. */
+@media (max-width:480px){html:lang(ru) #modeBar button,html:lang(uk) #modeBar button,html:lang(bg) #modeBar button,html:lang(sr) #modeBar button,html:lang(mk) #modeBar button,html:lang(be) #modeBar button,html:lang(kk) #modeBar button,html:lang(ky) #modeBar button,html:lang(tg) #modeBar button,html:lang(mn) #modeBar button{font-size:8px}}
 #toast{border-radius:var(--r);border:1px solid var(--acc1);background:#120d14;text-transform:uppercase;letter-spacing:.05em;font-size:12px}
 #xbar{height:6px;border-radius:0}#xbarFill{border-radius:0}#xbarFill{transition:none}
 #xmodal,#pmod,#musicOv,#sfxOv,#about,.mx{background:rgba(5,3,7,.92);backdrop-filter:none}
@@ -1862,7 +1866,21 @@ function deviceLang(){
   }
   return "en";
 }
-let LANG=localStorage.getItem("prism-lang")||deviceLang();
+/* A link can name the language: ?lang=zh-CN. The region matters (zh-CN and zh-TW are different packs),
+   so the exact tag is matched first and the base tag only as a fallback. A link's language applies to that
+   load and is not stored: following a link must not rewrite the choice the person made themselves. */
+function urlLang(){
+  let raw="";
+  try{raw=new URLSearchParams(location.search).get("lang")||"";}catch(e){}
+  const s=String(raw).trim();
+  if(!s)return null;
+  const exact=WL.find(c=>c.toLowerCase()===s.toLowerCase());
+  if(exact)return exact;
+  const base=s.split("-")[0].toLowerCase();
+  return WL.find(c=>c.toLowerCase()===base)||null;
+}
+const URL_LANG=urlLang();
+let LANG=URL_LANG||localStorage.getItem("prism-lang")||deviceLang();
 let XT=null;
 /* Every string T() hands to the UI is isolated here, at the one choke point, so a translated
    pack, an inline dictionary entry and an English fallback all get the same treatment. An
@@ -4823,7 +4841,7 @@ $("btnUndo").onclick=undo;
 $("btnRedo").onclick=redo;
 window.addEventListener("load",async()=>{
   await restore();
-  await setLang(LANG,!!localStorage.getItem("prism-lang"));
+  await setLang(LANG,URL_LANG?false:!!localStorage.getItem("prism-lang"));
   if(window.__pendingRestore){window.__pendingRestore=false;try{toast(T("t_restore"));}catch(e){}}
   Hist.stack=[];Hist.i=-1;histPush(snapshot());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
