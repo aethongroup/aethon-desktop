@@ -94,6 +94,66 @@ else
   echo "NOT MEASURED: the app printed no inset line, so the bars were not measured"
 fi
 
+echo "--- full screen and the insets it reserves"
+# The user's rule: nothing drawn under the status bar, nothing clipped by the navigation bar, the
+# gesture strip or a notch. safearea.py owns the judgement - it reads the app's own insets line and
+# falls back to the window frame - and returns 0 pass, 1 fail, 3 not measured. This phase runs it
+# three times: on the emulator's own screen, on a tall 1080x2340 screen like his phone, and with a
+# cutout overlay enabled. A not-measured reading is reported as such and never counted as a pass.
+safe_area_check() { # <label>
+  local label=$1 rc
+  adb shell dumpsys window > "ev/dumpsys-$label.txt" 2>/dev/null || true
+  adb logcat -d -s ${TAG}:I > "ev/logcat-$label.txt" 2>/dev/null || true
+  local size dens
+  size=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -E 'size:' | tail -1)
+  dens=$(adb shell wm density 2>/dev/null | tr -d '\r' | grep -oE 'density: [0-9]+' | tail -1 | grep -oE '[0-9]+')
+  echo "  $label: ${size:-size unknown}, ${dens:-density unknown} dpi"
+  python3 nur-android-src/gate/safearea.py --dumpsys "ev/dumpsys-$label.txt" --size "$size" \
+    --density "${dens:-0}" --insets "ev/logcat-$label.txt" --pkg "$PKG"
+  rc=$?
+  case $rc in
+    0) echo "  $label: PASS" ;;
+    3) echo "  $label: NOT MEASURED" ;;
+    *) echo "  $label: FAIL" ;;
+  esac
+  return $rc
+}
+
+SAFE_FAIL=0
+SAFE_UNMEASURED=""
+safe_area_check native || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED native"; }
+
+ORIG=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1)
+if adb shell wm size 1080x2340 >/dev/null 2>&1; then
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  sleep 8
+  safe_area_check tall || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED tall"; }
+  [ -n "$ORIG" ] && adb shell wm size "$ORIG" >/dev/null 2>&1 || adb shell wm size reset >/dev/null 2>&1 || true
+else
+  SAFE_UNMEASURED="$SAFE_UNMEASURED tall"
+  echo "  NOT MEASURED: the display size could not be changed to a tall screen"
+fi
+
+if adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 \
+   && adb shell cmd overlay list 2>/dev/null | grep -q '\[x\].*cutout.emulation.tall'; then
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  sleep 8
+  safe_area_check notch || { [ $? = 1 ] && SAFE_FAIL=1 || SAFE_UNMEASURED="$SAFE_UNMEASURED notch"; }
+  adb shell cmd overlay disable com.android.internal.display.cutout.emulation.tall >/dev/null 2>&1 || true
+else
+  SAFE_UNMEASURED="$SAFE_UNMEASURED notch"
+  echo "  NOT MEASURED: the cutout overlay would not enable on this emulator, so a notched screen was not tested"
+fi
+
+[ "$SAFE_FAIL" = 0 ] || fail "the page is not kept clear of the system bars or the cutout"
+if [ -z "$SAFE_UNMEASURED" ]; then
+  echo "PASS: full screen with the insets reserved, on the emulator's screen, on a tall screen and with a cutout"
+else
+  echo "PASS so far: the screens that were measured keep the page clear of the bars; NOT MEASURED for:$SAFE_UNMEASURED"
+fi
+
 adb shell screencap -p /sdcard/nur-final.png >/dev/null 2>&1 || true
 adb pull /sdcard/nur-final.png ev/nur-final.png >/dev/null 2>&1 || true
 echo "DONE"
