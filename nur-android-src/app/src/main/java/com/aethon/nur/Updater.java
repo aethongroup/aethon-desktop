@@ -38,11 +38,9 @@ import java.net.URL;
 final class Updater {
 
     private static final String TAG = "MISHKAT";
-    private static final String API =
-            "https://api.github.com/repos/aethongroup/aethon-desktop/releases";
-    private static final String PREFIX = "nur-android-v";
-    private static final int PER_PAGE = 100;
-    private static final int PAGES = 8;
+    private static final String VERSIONS = "https://datum-dl.pages.dev/versions.json";
+    private static final String PRODUCT = "nur";
+    private static final String PLATFORM = "android";
 
     private static boolean askedThisRun = false;
     private static boolean checking = false;
@@ -85,42 +83,14 @@ final class Updater {
     }
 
     private static Release newestRelease() throws Exception {
-        for (int page = 1; page <= PAGES; page++) {
-            JSONArray arr = releasesPage(page);
-            if (arr == null || arr.length() == 0) return null;
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue;
-                String tag = o.optString("tag_name", "");
-                if (!tag.startsWith(PREFIX)) continue;
-                JSONArray assets = o.optJSONArray("assets");
-                if (assets == null) continue;
-                for (int j = 0; j < assets.length(); j++) {
-                    JSONObject a = assets.getJSONObject(j);
-                    String name = a.optString("name", "");
-                    if (!name.toLowerCase().endsWith(".apk")) continue;
-                    Release rel = new Release();
-                    rel.version = tag.substring(PREFIX.length());
-                    rel.apkUrl = a.optString("browser_download_url", "");
-                    if (rel.apkUrl.isEmpty()) continue;
-                    return rel;
-                }
-            }
-            if (arr.length() < PER_PAGE) return null;
-        }
-        return null;
-    }
-
-    /**
-     * One page of the release list, newest first. The repo carries hundreds of
-     * releases for every product, so a single page stopped being enough to see
-     * this product at all; the walk stops at the first page that has it.
-     */
-    private static JSONArray releasesPage(int page) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(
-                API + "?per_page=" + PER_PAGE + "&page=" + page).openConnection();
-        c.setRequestProperty("Accept", "application/vnd.github+json");
-        c.setRequestProperty("User-Agent", "Nur/" + BuildConfig.VERSION_NAME);
+        // The static feed the family publishes: one entry per product and platform, on Pages, no
+        // Worker and no credentials. This used to walk the GitHub releases API eight pages deep,
+        // which is the call ORION's own app got a 404 from on the phone - a client that has to page
+        // through hundreds of other products' releases to find its own is the wrong client.
+        Log.i(TAG, "release list: " + VERSIONS);
+        HttpURLConnection c = (HttpURLConnection) new URL(VERSIONS).openConnection();
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("User-Agent", "Nur-Android/" + BuildConfig.VERSION_NAME);
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
         StringBuilder sb = new StringBuilder();
@@ -131,8 +101,28 @@ final class Updater {
         } finally {
             c.disconnect();
         }
-        return new JSONArray(sb.toString());
+        JSONObject root = new JSONObject(sb.toString());
+        JSONObject products = root.optJSONObject("products");
+        if (products == null) throw new Exception("the version list carries no products");
+        JSONObject product = products.optJSONObject(PRODUCT);
+        if (product == null) throw new Exception("the version list carries no " + PRODUCT);
+        JSONObject entry = product.optJSONObject(PLATFORM);
+        if (entry == null) {
+            Log.i(TAG, "release list: no " + PRODUCT + " " + PLATFORM + " build is listed");
+            return null;
+        }
+        String version = entry.optString("version", "");
+        String url = entry.optString("url", "");
+        if (version.isEmpty() || url.isEmpty()) {
+            throw new Exception("the " + PRODUCT + " " + PLATFORM + " entry carries no version or no url");
+        }
+        Release rel = new Release();
+        rel.version = version;
+        rel.apkUrl = url;
+        Log.i(TAG, "release list: " + PRODUCT + " " + PLATFORM + " " + version + " at " + url);
+        return rel;
     }
+
 
     private static boolean isNewer(String candidate, String installed) {
         int[] a = parts(candidate);
