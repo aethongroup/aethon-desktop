@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+/* The build version has exactly one source: the CACHE constant in sw.js, which stamp-build.mjs reads.
+ * A deploy whose CACHE constant was not bumped ships new bytes under the old version: the page looks
+ * like the previous build, and every installed copy keeps serving the old cache because the name never
+ * moved. That happened once (a sed pattern that matched nothing), so the deploy now fails instead.
+ *
+ *   --pre  <dir>  before deploying: the build's cache version must be ahead of the live one.
+ *   --post <dir>  after deploying: what a phone fetches must be this build - the live page bytes and the
+ *                 live sw.js cache name both compared against the built directory, not against a stamp
+ *                 we wrote ourselves.
+ * Usage: node tools/release/check-cache-version.mjs --pre|--post <built-dir> [live-base-url] */
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+
+const mode = process.argv[2];
+const dir = process.argv[3];
+const base = (process.argv[4] || 'https://prism-axd.pages.dev').replace(/\/$/, '');
+if (!['--pre', '--post'].includes(mode) || !dir) {
+  console.error('usage: check-cache-version.mjs --pre|--post <built-dir> [live-base-url]');
+  process.exit(2);
+}
+
+const pick = (text) => (text.match(/const CACHE="([^"]+)"/) || [])[1];
+const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const builtSw = fs.readFileSync(`${dir}/sw.js`, 'utf8');
+const mine = pick(builtSw);
+if (!mine) { console.error('FAIL: no CACHE constant in the built sw.js'); process.exit(1); }
+const num = (v) => Number((String(v).match(/(\d+)$/) || [])[1] || NaN);
+
+const get = async (path) => {
+  const r = await fetch(`${base}${path}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`${path} answered ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+};
+
+if (mode === '--pre') {
+  let live = null;
+  try { live = pick((await get('/sw.js')).toString('utf8')); }
+  catch (e) { console.log(`note: live sw.js unreadable (${e.message}); only checking that a version is set`); }
+  if (live === mine) { console.error(`FAIL: the build ships ${mine}, which is already live - the CACHE constant was not bumped`); process.exit(1); }
+  if (live && !(num(mine) > num(live))) { console.error(`FAIL: the build ships ${mine} but live is ${live}; a deploy must move forward`); process.exit(1); }
+  console.log(`ok pre: ${mine} replaces live ${live ?? '(unknown)'}`);
+} else {
+  let ok = true;
+  const liveSw = (await get('/sw.js')).toString('utf8');
+  const liveCache = pick(liveSw);
+  if (liveCache !== mine) { console.error(`FAIL post: live sw.js serves cache ${liveCache}, the build is ${mine}`); ok = false; }
+  const want = sha(fs.readFileSync(`${dir}/index.html`));
+  const got = sha(await get('/'));
+  if (want !== got) { console.error(`FAIL post: the served page is ${got.slice(0, 16)}, the build is ${want.slice(0, 16)}`); ok = false; }
+  console.log(ok
+    ? `ok post: a phone fetches this build (page ${got.slice(0, 16)}, cache ${liveCache})`
+    : 'the served page is not this build yet (alias lag is 12-16 s)');
+  process.exit(ok ? 0 : 1);
+}
