@@ -368,6 +368,15 @@ if [ -n "$MARK_PNG" ] && command -v magick >/dev/null 2>&1; then
     echo "the mark's own colours: $MARK_COLOURS (from $MARK_PNG over $APP_SPLASH; source: $MARK_SOURCE)"
   fi
 fi
+# The lock screen is not the app, and a strip full of it proves nothing about the launch. Run
+# 48113449878 had 38 lock-screen frames out of 40, all of them bucketed as "page" because the
+# keyguard's dark green gradient is the page's own colour. Judged by what the lock screen draws,
+# not by its fill, and named as the harness failure it is.
+KG_RC=0
+python3 "$(dirname "$0")/keyguard-check.py" /tmp/frames || KG_RC=$?
+if [ "$KG_RC" -eq 1 ]; then
+  fail "the device lock screen is in the strip, so the launch was not photographed: no verdict about the app can be read from these frames"
+fi
 LAUNCH_FILL=${LAUNCH_FILL:-$APP_SPLASH}
 FRAME_FILL=${FRAME_FILL:-$APP_SPLASH,$APP_PAGE}
 if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
