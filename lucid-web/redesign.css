@@ -81,6 +81,13 @@ html[data-theme="light"] .orb{
   .topbar{padding-top:calc(10px + var(--sat))}
 }
 
+/* The welcome section is a scroll container, and in RTL its scrollbar paints on the LEFT edge: a 6px
+   grey track down the main screen with nothing behind it, which reads as a stray strip because that is
+   what it is. Measured from the pixels: rgb(139,139,139) at x0-5 of a 2x frame, all the way down the
+   page. This is a touch scroller on a phone; the track goes, the scrolling stays. */
+#welcome,.messages{scrollbar-width:none;-ms-overflow-style:none}
+#welcome::-webkit-scrollbar,.messages::-webkit-scrollbar{width:0;height:0}
+
 /* ---------- the answer as a document ---------- */
 .messages{max-width:760px;padding:10px 18px 20px;gap:24px}
 .msg{display:block;animation:rise .28s ease both}

@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/* Publish the web build as a release the download router can resolve, and prove it resolved.
+ *
+ * Why this exists, and why it is one script for every product:
+ *   The router (tools/release/datum-dl-worker/worker.js) resolves /latest/<product>/web from releases
+ *   tagged <product>-web-v<build>. Every product's web deploy published the site and nothing else, so
+ *   no such release existed for any of them: the route answered no_asset / 404 while a perfectly good
+ *   zip sat inside a payload release one tag over. LUCID and PRISM both hit it inside the same hour.
+ *   Fixing it per product guarantees the next product ships the same bug, so the fix lives here and
+ *   each deploy calls it with its own product name, build number and zip.
+ *
+ * What it does:
+ *   1. Creates <product>-web-v<build> (or reuses it) and attaches <product>-v<build>-web.zip plus a
+ *      SHA256SUMS.txt sidecar, unless the asset is already there with the same sha256.
+ *   2. Verifies through the worker's own routes, not through the GitHub API: /version/<product>/web
+ *      must name this tag and this file with this size, /latest/<product>/web must redirect into this
+ *      tag, and the file must come down with the sha256 the local zip has. A publish that the router
+ *      cannot see is not a publish.
+ *
+ * Usage:
+ *   node tools/release/publish-web-release.mjs --product lucid --build 814 \
+ *        --payload-tag lucide-payload-v814            # zip taken from that payload release
+ *   node tools/release/publish-web-release.mjs --product lucid --build 814 --zip ./lucid-v814-web.zip
+ *   node tools/release/publish-web-release.mjs --selftest
+ *
+ * Token: GITHUB_TOKEN, or --token-file <path>. Worker base: --worker, default the shared router.
+ */
+
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+
+const DEFAULT_WORKER = 'https://aethon-dl.aethongroup.workers.dev';
+const DEFAULT_REPO = 'aethongroup/aethon-desktop';
+
+function arg(name, dflt = null) {
+  const i = process.argv.indexOf('--' + name);
+  if (i < 0) return dflt;
+  const v = process.argv[i + 1];
+  return v && !v.startsWith('--') ? v : true;
+}
+
+/* The tag the router reads for a product's web platform. The prefix is <product>-web-v, the same
+   shape datum-dl-worker's PRODUCTS table lists, and it is the only thing a product has to get right. */
+export function webTag(product, build) {
+  if (!/^[a-z][a-z0-9-]*$/.test(String(product || ''))) throw new Error('bad product name: ' + product);
+  if (!/^\d+$/.test(String(build || ''))) throw new Error('bad build number: ' + build);
+  return `${product}-web-v${build}`;
+}
+
+export function sha256(buf) { return createHash('sha256').update(buf).digest('hex'); }
+
+/* The verification, as a pure function so the selftest can drive it with fixture responses and prove
+   it can fail. `resolved` is the parsed /version/<product>/web body, `located` is the Location header
+   of /latest/<product>/web, and `file` is {size, sha256} of what actually came down. */
+export function judge({ product, build, tag, resolved, located, file, wantSize, wantSha }) {
+  const bad = (why) => ({ ok: false, why });
+  if (!resolved || typeof resolved !== 'object') return bad('the worker gave no version body for ' + product + '/web');
+  if (resolved.error) return bad(`the worker answers "${resolved.error}" for ${product}/web (tag it named: ${resolved.tag || 'none'})`);
+  if (resolved.tag !== tag) return bad(`/version/${product}/web names ${resolved.tag || 'nothing'}, not ${tag}`);
+  if (!resolved.file) return bad(`/version/${product}/web names no file for ${tag}`);
+  if (!located) return bad(`/latest/${product}/web did not redirect, so the route a person taps is dead`);
+  if (!String(located).includes('/' + tag + '/')) return bad(`/latest/${product}/web redirects into another tag: ${located}`);
+  if (!file) return bad('the file did not come down from the route');
+  if (Number(file.size) !== Number(wantSize)) return bad(`the file came down as ${file.size} bytes, not ${wantSize}`);
+  if (file.sha256 !== wantSha) return bad(`the file came down with sha256 ${file.sha256}, not ${wantSha}`);
+  return { ok: true, why: `${tag} resolves through /version and /latest, and the file comes down with the right size and sha256` };
+}
+
+async function gh(path, { token, method = 'GET', body, accept = 'application/vnd.github+json', raw = false } = {}) {
+  const res = await fetch('https://api.github.com' + path, {
+    method,
+    headers: { authorization: 'token ' + token, accept, 'user-agent': 'datum-web-release' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (raw) return res;
+  const text = await res.text();
+  if (!res.ok) throw new Error(`GitHub ${method} ${path} -> ${res.status}: ${text.slice(0, 300)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+async function uploadAsset(uploadUrl, token, name, bytes) {
+  const res = await fetch(uploadUrl.replace('{?name,label}', '') + '?name=' + encodeURIComponent(name), {
+    method: 'POST',
+    headers: { authorization: 'token ' + token, 'content-type': 'application/octet-stream', 'user-agent': 'datum-web-release' },
+    body: bytes,
+  });
+  if (!res.ok) throw new Error(`upload ${name} -> ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+async function ensureRelease({ repo, tag, product, build, token }) {
+  const existing = await gh(`/repos/${repo}/releases/tags/${tag}`, { token }).catch(() => null);
+  if (existing) return { release: existing, created: false };
+  const body = `${product} web build v${build}. Published by the product's web deploy so the download ` +
+    `router resolves /latest/${product}/web to a file instead of answering 404.`;
+  const release = await gh(`/repos/${repo}/releases`, {
+    token, method: 'POST', body: { tag_name: tag, name: `${product.toUpperCase()} web v${build}`, body, draft: false, prerelease: false },
+  });
+  return { release, created: true };
+}
+
+async function main() {
+  if (arg('selftest')) return selftest();
+
+  const product = String(arg('product') || '');
+  const build = String(arg('build') || '');
+  const repo = String(arg('repo') || DEFAULT_REPO);
+  const worker = String(arg('worker') || DEFAULT_WORKER).replace(/\/$/, '');
+  const payloadTag = arg('payload-tag');
+  const zipPath = arg('zip');
+  const tokenFile = arg('token-file');
+  const token = process.env.GITHUB_TOKEN || (tokenFile ? readFileSync(String(tokenFile), 'utf8').trim() : '');
+  if (!token) throw new Error('no GitHub token: set GITHUB_TOKEN or pass --token-file');
+  if (!product || !build) throw new Error('--product and --build are required');
+
+  const tag = webTag(product, build);
+  const assetName = `${product}-v${build}-web.zip`;
+
+  let bytes;
+  if (zipPath && zipPath !== true) {
+    bytes = readFileSync(String(zipPath));
+  } else if (payloadTag && payloadTag !== true) {
+    const rel = await gh(`/repos/${repo}/releases/tags/${payloadTag}`, { token });
+    const asset = (rel.assets || []).find(a => a.name === assetName);
+    if (!asset) throw new Error(`${payloadTag} carries no ${assetName}`);
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/assets/${asset.id}`, {
+      headers: { authorization: 'token ' + token, accept: 'application/octet-stream', 'user-agent': 'datum-web-release' },
+    });
+    if (!res.ok) throw new Error(`download ${assetName} -> ${res.status}`);
+    bytes = Buffer.from(await res.arrayBuffer());
+  } else {
+    throw new Error('give --zip <path> or --payload-tag <tag> so the bytes come from somewhere known');
+  }
+
+  const wantSha = sha256(bytes);
+  const wantSize = bytes.length;
+  console.log(`[web-release] ${tag}: ${assetName} ${wantSize} bytes sha256 ${wantSha}`);
+
+  const { release, created } = await ensureRelease({ repo, tag, product, build, token });
+  console.log(`[web-release] release ${created ? 'created' : 'reused'}: ${release.id}`);
+
+  const have = new Map((release.assets || []).map(a => [a.name, a]));
+  const upload = [];
+  if (!have.has(assetName)) upload.push([assetName, bytes]);
+  const sums = Buffer.from(`${wantSha}  ${assetName}\n`, 'utf8');
+  if (!have.has('SHA256SUMS.txt')) upload.push(['SHA256SUMS.txt', sums]);
+  for (const [name, buf] of upload) {
+    await uploadAsset(release.upload_url, token, name, buf);
+    console.log(`[web-release] uploaded ${name}`);
+  }
+  if (!upload.length) console.log('[web-release] the release already carries both assets');
+
+  /* Verify through the worker. refresh=1 bypasses its 600s release-list cache, which is the only way a
+     check run seconds after a publish can see the release it just made. */
+  const version = await (await fetch(`${worker}/version/${product}/web?refresh=1`, { headers: { 'cache-control': 'no-cache' } })).json();
+  const latest = await fetch(`${worker}/latest/${product}/web?refresh=1`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
+  const located = latest.headers.get('location');
+  let file = null;
+  if (located) {
+    const res = await fetch(located, { redirect: 'follow' });
+    if (res.ok) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      file = { size: buf.length, sha256: sha256(buf) };
+    }
+  }
+  const verdict = judge({ product, build, tag, resolved: version, located, file, wantSize, wantSha });
+  console.log('[web-release] ' + (verdict.ok ? 'PASS' : 'FAIL') + ': ' + verdict.why);
+  if (!verdict.ok) process.exit(1);
+}
+
+/* The selftest drives judge() with fixtures. A guard that has never been seen to fail is not a guard,
+   so each case below is one the check must reject, plus the one it must accept. */
+function selftest() {
+  const base = { product: 'lucid', build: '814', tag: 'lucid-web-v814', wantSize: 100, wantSha: 'aa' };
+  const good = {
+    resolved: { tag: 'lucid-web-v814', file: 'lucid-v814-web.zip', version: '814' },
+    located: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucid-web-v814/lucid-v814-web.zip',
+    file: { size: 100, sha256: 'aa' },
+  };
+  const cases = [
+    ['a publish the router resolves', good, true],
+    ['the router still names the old tag', { ...good, resolved: { tag: 'lucid-web-v61', file: 'lucid-web-v61.tar.gz' } }, false],
+    ['the router has no asset for the platform', { ...good, resolved: { error: 'no_asset', tag: 'lucid-web-v61' } }, false],
+    ['latest redirects into another tag', { ...good, located: 'https://x/gh/o/r/lucid-web-v61/lucid-v61-web.zip' }, false],
+    ['latest does not redirect at all', { ...good, located: null }, false],
+    ['the file never came down', { ...good, file: null }, false],
+    ['the file is the right name but the wrong bytes', { ...good, file: { size: 100, sha256: 'bb' } }, false],
+    ['the file is the wrong size', { ...good, file: { size: 99, sha256: 'aa' } }, false],
+  ];
+  let failed = 0;
+  for (const [name, fixture, expectOk] of cases) {
+    const got = judge({ ...base, ...fixture });
+    const ok = got.ok === expectOk;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${got.ok ? 'pass' : 'fail'} (${got.why})`);
+  }
+  console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
+  process.exit(failed ? 1 : 0);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(e => { console.error('[web-release] ERROR: ' + e.message); process.exit(1); });
+}
