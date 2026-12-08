@@ -310,5 +310,7 @@ window.LUCIDTR["fr-FR"] = {
  "Listen": "Écouter",
  "Quote": "Citer",
  "Shortcuts": "Raccourcis",
- "The preview did not open.": "L’aperçu ne s’est pas ouvert."
+ "The preview did not open.": "L’aperçu ne s’est pas ouvert.",
+  "Mini games": "Mini-jeux",
+  "Small offline games that run inside the app.": "De petits jeux hors ligne qui tournent dans l\\u2019application."
 };
