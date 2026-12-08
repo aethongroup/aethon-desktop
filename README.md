@@ -39,3 +39,6 @@ the opening overlay's own fill satisfies first-contentful-paint, so an fcp numbe
 painting itself. Numbers quoted here as "first paint" before 1.9.29 were that - the splash, half a
 second before the app existed - and they should not be read as launch times.
 
+---
+
+**DATUM site:** https://datumhq.pages.dev/ — products, release downloads and install links: https://datumhq.pages.dev/install/
