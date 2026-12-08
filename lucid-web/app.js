@@ -2112,6 +2112,25 @@ function wire() {
   });
   $('#jumpDown').onclick = () => scrollBottom(true);
 
+  /* A rotation, or the keyboard opening, changes the transcript's height and used to leave the last
+     lines behind the composer. If the reader was already at the bottom, the list stays on the last
+     line; within 24px counts as at the bottom, so anyone who scrolled up keeps their place. */
+  (function () {
+    const box = $('#chatScroll');
+    let atBottom = true;
+    const near = () => box.scrollHeight - box.scrollTop - box.clientHeight <= 24;
+    box.addEventListener('scroll', () => { atBottom = near(); }, { passive: true });
+    if (typeof ResizeObserver === 'function') {
+      let lastH = box.clientHeight;
+      new ResizeObserver(() => {
+        const h = box.clientHeight;
+        if (h === lastH) return;
+        lastH = h;
+        if (atBottom) box.scrollTop = box.scrollHeight;
+      }).observe(box);
+    }
+  })();
+
   window.addEventListener('online', () => { $('#netBanner').hidden = true; renderMain(); });
   window.addEventListener('offline', () => { $('#netBanner').hidden = false; });
 
