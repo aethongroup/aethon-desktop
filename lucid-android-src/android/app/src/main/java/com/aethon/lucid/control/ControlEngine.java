@@ -367,13 +367,37 @@ public final class ControlEngine {
         String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
         boolean isSwitch = cls.endsWith("Switch") || cls.endsWith("SwitchCompat") || cls.endsWith("ToggleButton");
         boolean platformSwitch = id.endsWith("switch_widget");
-        if ((isSwitch || platformSwitch) && n.isCheckable()) return true;
+        /* The platform id is the strongest signal and is taken as it is. Some builds, the API 34
+           emulator among them, expose the toggle without reporting it checkable at all: the walk
+           there found 25 nodes and 0 checkables and the task gave up on a screen that had the
+           switch on it. So a switch-shaped node is accepted when it is checkable, or when the row
+           around it says Wi-Fi. */
+        if (platformSwitch) return true;
+        if (isSwitch && n.isCheckable()) return true;
+        if (isSwitch && rowMentionsWifi(n)) return true;
         if (n.isCheckable()) {
             CharSequence t = n.getText();
             if (t != null) {
                 String s = t.toString().toLowerCase();
                 if (s.contains("wi-fi") || s.contains("wifi")) return true;
             }
+        }
+        return false;
+    }
+
+    /** Walks up to three rows looking for the word Wi-Fi, because the label and the toggle are often
+     *  siblings rather than one node. */
+    private boolean rowMentionsWifi(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo cur = n;
+        for (int up = 0; up < 3 && cur != null; up++) {
+            CharSequence t = cur.getText();
+            CharSequence d = cur.getContentDescription();
+            String s = (t == null ? "" : t.toString()) + " " + (d == null ? "" : d.toString());
+            s = s.toLowerCase();
+            if (s.contains("wi-fi") || s.contains("wifi")) return true;
+            AccessibilityNodeInfo p = cur.getParent();
+            if (p == cur) break;
+            cur = p;
         }
         return false;
     }

@@ -25,6 +25,23 @@ public class LucidControlService extends AccessibilityService {
 
     public static boolean isOn() { return instance != null; }
 
+    /* isOn() is only true while the connection is live, and that connection drops while the panel is
+       in front on some builds: the panel then told people "phone control is off" while it was on and
+       the off button was showing. The system's own enabled-services list is the durable truth, and it
+       is what Settings and the gate read, so the panel asks it too. */
+    public static boolean enabledInSystem(android.content.Context ctx) {
+        if (ctx == null) return false;
+        try {
+            String flat = android.provider.Settings.Secure.getString(
+                    ctx.getContentResolver(),
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (flat == null) return false;
+            String me = ctx.getPackageName() + "/" + LucidControlService.class.getName();
+            for (String s : flat.split(":")) if (s.equalsIgnoreCase(me)) return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
     public static LucidControlService get() { return instance; }
 
     /* One tap off, from inside the app. The system toggle is the only other way off, and it is four

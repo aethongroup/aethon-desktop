@@ -308,7 +308,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     }
 
     private void refreshPermissionUi() {
-        boolean on = LucidControlService.isOn();
+        boolean on = LucidControlService.isOn() || LucidControlService.enabledInSystem(this);
         status.setText(on
                 ? "Phone control is on."
                 : "Phone control is off. Turn it on below and come back.");
