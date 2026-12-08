@@ -65,7 +65,12 @@ jobs:
           # The base reports on its own first, unchanged; the three CORTEX checks then run on the same device in
           # the same emulator session, because the emulator only lives for the length of this step. A failure in
           # either one fails the run, and each prints its own PASS/FAIL/NOT MEASURED lines.
-          script: bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT: $r1"; bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT: $r2"; [ $r1 -eq 0 ] && [ $r2 -eq 0 ]
+          # Block scalar on purpose: a plain scalar with "RESULT: " in it is parsed as a mapping and the whole
+          # workflow is rejected (run #2 failed at 08:51:42 for exactly that).
+          script: >-
+            bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1";
+            bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2";
+            [ $r1 -eq 0 ] && [ $r2 -eq 0 ]
 
       - name: The frames and the logs, whatever happened
         if: always()
