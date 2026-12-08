@@ -80,9 +80,13 @@ html[data-theme="light"] .orb{
 .msg.user .bubble{
   background:none !important;border:0 !important;box-shadow:none !important;backdrop-filter:none !important;
   padding:0 !important;margin-inline-start:auto;max-width:88%;text-align:end;
-  color:var(--note);font-size:13.5px;line-height:1.62;
+  color:var(--note) !important;font-size:13.5px;line-height:1.62;
 }
-.msg.user .bubble .msg-meta{justify-content:flex-end;margin-top:5px;font-size:10.5px;color:color-mix(in srgb,var(--note) 62%, transparent)}
+/* The light theme paints this bubble white-on-violet in styles.css, and its selector outranks the note
+   rule above, so the question rendered white on a transparent note and all but vanished in light mode.
+   The ink stays the note's in both themes. */
+.msg.user .bubble .msg-meta{justify-content:flex-end;margin-top:5px;font-size:10.5px;color:color-mix(in srgb,var(--note) 62%, transparent) !important}
+.msg.user .bubble .tool-btn{color:color-mix(in srgb,var(--note) 62%, transparent) !important}
 .msg.user .bubble .thumb{max-width:150px;border-radius:12px}
 
 /* the reply: plain text, with the glass panel on the first one only */
