@@ -133,7 +133,7 @@ run_phase() {
     set +u
     [ -s "$PHASE_STATE" ] && . "$PHASE_STATE"
     set -u
-    trap 'printf "INSET_BOTTOM=%s\nDIALOG_SHOTS=%s\nCUT=%s\n" "${INSET_BOTTOM:-}" "${DIALOG_SHOTS:-}" "${CUT:-}" >> "$PHASE_STATE" 2>/dev/null || true' EXIT
+    trap 'printf "INSET_BOTTOM=%s\nDIALOG_SHOTS=%s\nCUT=%s\nPID=%s\n" "${INSET_BOTTOM:-}" "${DIALOG_SHOTS:-}" "${CUT:-}" "${PID:-}" >> "$PHASE_STATE" 2>/dev/null || true' EXIT
     "$@"
   ) || rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -512,7 +512,7 @@ adb pull /sdcard/cortex-1.png ev/cortex-1-launch.png || true
 }
 
 
-phase_9_is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof() {
+phase_9_1_app_responsive_at_launch() {
 echo "--- is the app responsive at launch"
 adb logcat -d -b events > /tmp/cortex-events.txt 2>/dev/null || true
 grep -i "am_anr" /tmp/cortex-events.txt | tail -5 || true
@@ -540,25 +540,10 @@ echo "PASS: the app loaded the store site"
 # the emulator can fail for its own reasons; when the thing being tested is what
 # the page does with a photo, a run that dies at the back button costs seven
 # minutes and answers nothing.
-if [ "${CORTEX_FAST:-0}" != "1" ]; then
-# The app no longer puts a card of its own over the page, but Android's dialog
-# can still be up if a permission was left unanswered. BACK pressed with that
-# dialog up answers it "deny" and never reaches the WebView, which then reads as
-# "the back button did not walk the page history" when nothing is wrong with the
-# page. Wait for the screen to be clear of it, and answer it if it is still up.
-for i in $(seq 1 8); do
-  adb shell rm -f /sdcard/cortex-firstrun.xml >/dev/null 2>&1 || true
-  adb shell uiautomator dump /sdcard/cortex-firstrun.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/cortex-firstrun.xml > /tmp/cortex-firstrun.xml 2>/dev/null || true
-  grep -qE 'While using the app|أثناء استخدام التطبيق|Allow|السماح' /tmp/cortex-firstrun.xml 2>/dev/null || break
-  echo "a system permission dialog is still up (wait $i); answering it"
-  python3 cortex-android-src/gate-port/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
-  sleep 3
-done
+}
 
-# The back button: the page already holds one more history entry than the
-# store's first page, so pressing the system back button must walk it back and
-# leave the app in front, not close it.
+phase_9_2_back_button_proof() {
+  if [ "${CORTEX_FAST:-0}" != "1" ]; then
 echo "--- back button proof"
 # Clear the log and re-arm the history entry in the instance that is actually
 # running. The first push happens at launch, and a restart in between (the
@@ -622,6 +607,11 @@ echo "PASS: the app is still in front after back"
 
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
 # reveals them for a moment and they hide themselves again.
+  fi
+}
+
+phase_9_3_full_screen_proof() {
+  if [ "${CORTEX_FAST:-0}" != "1" ]; then
 echo "--- full screen proof"
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-insets.txt 2>/dev/null || true
 grep "insets status=" /tmp/cortex-insets.txt | tail -6 || true
@@ -648,6 +638,11 @@ esac
 
 # The microphone: the page asks for it, Android raises its own dialog, the gate
 # answers that dialog and reads back what the page actually got.
+  fi
+}
+
+phase_9_4_microphone_permission_proof() {
+  if [ "${CORTEX_FAST:-0}" != "1" ]; then
 echo "--- microphone permission proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
@@ -663,6 +658,11 @@ sleep 12
 adb shell screencap -p /sdcard/cortex-mic-after.png || true
 adb pull /sdcard/cortex-mic-after.png ev/cortex-5-mic-after.png || true
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-mic-log.txt 2>/dev/null || true
+  fi
+}
+
+phase_9_5_microphone_log() {
+  if [ "${CORTEX_FAST:-0}" != "1" ]; then
 echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/cortex-mic-log.txt | tail -20 || true
 if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/cortex-mic-log.txt; then
@@ -682,6 +682,11 @@ fi
 
 # The keyboard: it is the one inset that must still move the page, so the page
 # is lifted above it instead of being covered.
+  fi
+}
+
+phase_9_6_keyboard_proof() {
+  if [ "${CORTEX_FAST:-0}" != "1" ]; then
 echo "--- keyboard proof"
 sleep 4
 adb shell screencap -p /sdcard/cortex-keyboard.png || true
@@ -705,8 +710,7 @@ adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | 
 # the file picker. The gate taps the page's own button and watches what comes up.
 else
   echo "fast mode: skipping the back, full-screen, microphone and keyboard proofs"
-fi
-
+  fi
 }
 
 
@@ -1067,7 +1071,12 @@ run_phase "what_is_on_screen_at_the_first_launch_pr" phase_7_what_is_on_screen_a
 
 run_phase "first_launch_dialogs_photographed_before" phase_8_first_launch_dialogs_photographed_before
 
-run_phase "is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof" phase_9_is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof
+run_phase "app_responsive_at_launch" phase_9_1_app_responsive_at_launch
+run_phase "back_button_proof" phase_9_2_back_button_proof
+run_phase "full_screen_proof" phase_9_3_full_screen_proof
+run_phase "microphone_permission_proof" phase_9_4_microphone_permission_proof
+run_phase "microphone_log" phase_9_5_microphone_log
+run_phase "keyboard_proof" phase_9_6_keyboard_proof
 
 run_phase "which_deployment_of_the_store_this_run_i" phase_10_which_deployment_of_the_store_this_run_i
 
