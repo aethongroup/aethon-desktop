@@ -283,7 +283,7 @@
  },
  "ms": {
   "register": "informal",
-  "decided_by": "Delete = Padam",
+  "decided_by": "Try again = Cuba lagi",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "mt": {
@@ -328,7 +328,7 @@
  },
  "ps": {
   "register": "informal",
-  "decided_by": "Delete = ړنګول",
+  "decided_by": "Try again = بیا هڅه وکړئ",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "pt": {
@@ -428,7 +428,7 @@
  },
  "tl": {
   "register": "informal",
-  "decided_by": "Delete = Tanggalin",
+  "decided_by": "Try again = Subukan muli",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "tr": {
