@@ -256,14 +256,16 @@ public final class ControlEngine {
         LucidControlService s = LucidControlService.get();
         if (s == null) { lastSearch = "the service is not bound, so there is no screen to read"; return null; }
         StringBuilder diag = new StringBuilder();
-        List<AccessibilityNodeInfo> roots = new ArrayList<AccessibilityNodeInfo>();
+        List<AccessibilityNodeInfo> mine = new ArrayList<AccessibilityNodeInfo>();
+        List<AccessibilityNodeInfo> other = new ArrayList<AccessibilityNodeInfo>();
         try {
             List<AccessibilityWindowInfo> wins = s.getWindows();
             diag.append("windows=").append(wins == null ? "null" : String.valueOf(wins.size()));
             if (wins != null) {
                 for (AccessibilityWindowInfo w : wins) {
                     AccessibilityNodeInfo r = w.getRoot();
-                    if (r != null) roots.add(r);
+                    if (r == null) continue;
+                    if (isOurs(r)) mine.add(r); else other.add(r);
                 }
             }
         } catch (Throwable t) {
@@ -273,16 +275,36 @@ public final class ControlEngine {
             AccessibilityNodeInfo active = s.getRootInActiveWindow();
             diag.append(" active=")
                 .append(active == null ? "null" : String.valueOf(active.getPackageName()));
-            if (active != null) roots.add(active);
+            if (active != null) {
+                if (isOurs(active)) mine.add(active); else other.add(active);
+            }
         } catch (Throwable t) {
             diag.append(" active threw ").append(t.getClass().getSimpleName());
         }
-        for (AccessibilityNodeInfo r : roots) {
+        diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
+        /* The screen the task needs belongs to another app. LUCID's own windows are walked last,
+           because a control inside our own panel is never the thing the task is looking for - and the
+           1.9.64 gate showed the service being handed its own panel and nothing else. */
+        for (AccessibilityNodeInfo r : other) {
+            AccessibilityNodeInfo hit = breadthFirst(r, diag);
+            if (hit != null) return hit;
+        }
+        for (AccessibilityNodeInfo r : mine) {
             AccessibilityNodeInfo hit = breadthFirst(r, diag);
             if (hit != null) return hit;
         }
         lastSearch = diag.toString();
         return null;
+    }
+
+    /** True for a window that belongs to LUCID itself rather than to the app the task is working on. */
+    private boolean isOurs(AccessibilityNodeInfo n) {
+        try {
+            CharSequence p = n.getPackageName();
+            return p != null && p.toString().equals(app.getPackageName());
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private AccessibilityNodeInfo breadthFirst(AccessibilityNodeInfo root, StringBuilder diag) {
