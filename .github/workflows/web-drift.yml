@@ -1,0 +1,130 @@
+name: Packaged page against live site - every product
+# Each Android package carries a frozen copy of its product's site, so a package is only as new as the
+# last build. ORION measured 28 builds behind, FORGE 17, CORTEX about 22 hours; nothing watched any of
+# them. This one job watches all of them: it reads the live site's build number, reads the build number
+# inside the newest published APK, prints the two beside each other, and when they differ it dispatches
+# that product's Android build. One job rather than a copy per product.
+#
+# The live side is only read as a build number when the body actually parses as JSON and carries a
+# build field. A host with no version.json answers 200 with its index page - aegis: FORGE answered 200
+# with 495 KB of HTML - and a job that trusted the status code would read a hit where there is nothing.
+on:
+  schedule:
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Dispatch a product's Android build when its packaged page is behind the live one
+        required: false
+        default: 'true'
+        type: string
+permissions:
+  contents: read
+  actions: write
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: orion
+            site: https://orion-2t5.pages.dev
+            tag_prefix: orion-android-v
+            workflow: orion-android.yml
+          - product: forge
+            site: https://aethonforge.pages.dev
+            tag_prefix: forge-android-v
+            workflow: forge-android.yml
+          - product: cortex
+            site: https://omniverse-6av.pages.dev
+            tag_prefix: cortex-android-v
+            workflow: cortex-android.yml
+          - product: lucid
+            site: https://lucid-aethon.pages.dev
+            tag_prefix: lucid-android-v
+            workflow: lucid-android.yml
+          - product: eon
+            site: https://aethon-eon.pages.dev
+            tag_prefix: eon-android-v
+            workflow: eon-android.yml
+    steps:
+      - name: The live build the site declares
+        id: live
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          set -e
+          curl -fsS "$SITE/version.json" -o /tmp/version.json || { echo "NO VERSION FILE: $SITE/version.json did not answer"; exit 0; }
+          BUILD=$(python3 - <<'PY'
+import json
+try:
+    d = json.load(open('/tmp/version.json'))
+except Exception:
+    print('')
+    raise SystemExit
+print((d or {}).get('build', '') if isinstance(d, dict) else '')
+PY
+)
+          if [ -z "$BUILD" ]; then
+            echo "NO BUILD FIELD: $SITE/version.json is not JSON with a build field ($(stat -c%s /tmp/version.json) bytes)"
+            exit 0
+          fi
+          echo "live build: $BUILD"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: The build inside the newest published APK
+        id: pkg
+        if: steps.live.outputs.build != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ${{ matrix.tag_prefix }}
+        run: |
+          set -e
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt,isDraft \
+            --jq "[.[] | select(.isDraft==false) | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | last | .tagName")
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "NO PUBLISHED PACKAGE for prefix $PREFIX"; exit 0; fi
+          echo "newest published package: $TAG"
+          mkdir -p apk
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+          APK=$(ls apk/*.apk | head -1)
+          echo "apk: $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+          PKG=""
+          for p in assets/www/version.json assets/public/version.json www/version.json; do
+            if unzip -p "$APK" "$p" > /tmp/pkgv.json 2>/dev/null; then
+              PKG=$(python3 -c "import json;print((json.load(open('/tmp/pkgv.json')) or {}).get('build',''))" 2>/dev/null || true)
+              [ -n "$PKG" ] && break
+            fi
+          done
+          if [ -z "$PKG" ]; then echo "NO PACKAGED BUILD NUMBER in $(basename "$APK") - this product's package does not carry its page's build, so drift cannot be measured for it"; exit 0; fi
+          echo "packaged build: $PKG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "build=$PKG" >> "$GITHUB_OUTPUT"
+
+      - name: Compare, and rebuild when the package is behind
+        if: steps.live.outputs.build != '' && steps.pkg.outputs.build != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIVE: ${{ steps.live.outputs.build }}
+          PKG: ${{ steps.pkg.outputs.build }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+          WF: ${{ matrix.workflow }}
+          SITE: ${{ matrix.site }}
+          REBUILD: ${{ inputs.rebuild || 'true' }}
+        run: |
+          set -e
+          echo "packaged $PKG | live $LIVE"
+          if [ "$PKG" = "$LIVE" ]; then echo "PASS: the published APK packages the live build ($LIVE)"; exit 0; fi
+          echo "DRIFT: the published APK packages $PKG while the live site is $LIVE"
+          INFLIGHT=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 10 --json status \
+            --jq '[.[] | select(.status=="in_progress" or .status=="queued")] | length')
+          if [ "$INFLIGHT" != "0" ]; then echo "a build of $WF is already in flight; nothing dispatched"; exit 0; fi
+          if [ "$REBUILD" != "true" ]; then echo "rebuild is off for this run; the drift is reported and nothing is dispatched"; exit 1; fi
+          V=$(echo "$TAG" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
+          test -n "$V" || { echo "FAIL: could not read a version out of $TAG"; exit 1; }
+          MAJOR=$(echo "$V" | cut -d. -f1); MINOR=$(echo "$V" | cut -d. -f2); PATCH=$(echo "$V" | cut -d. -f3)
+          NEXT="$MAJOR.$MINOR.$((PATCH + 1))"; VCODE=$((MAJOR * 10000 + MINOR * 100 + PATCH + 1))
+          echo "dispatching $WF at $NEXT (versionCode $VCODE) against the live site"
+          gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$NEXT" -f version_code="$VCODE" -f site="$SITE" -f publish=true -f prove_update_from="$TAG"
