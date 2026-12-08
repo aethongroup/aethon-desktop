@@ -12,7 +12,7 @@ on:
       payload:
         description: The payload tag the release was built from
         required: true
-        default: lucid-payload-v788
+        default: lucide-payload-v784
         type: string
 
 permissions:

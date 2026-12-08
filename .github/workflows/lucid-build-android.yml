@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       payload_tag:
-        description: Payload release tag to build (for example lucid-payload-v788)
+        description: Payload release tag to build (for example lucide-payload-v784)
         required: true
         type: string
       tag:
@@ -64,7 +64,7 @@ jobs:
           # payload defect with a green tick on it. A newer payload existing means this run is stale.
           WANT="${{ inputs.payload_tag }}"
           NEWEST=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | test("^lucid-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+            --jq '[.[] | select(.tagName | test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
           echo "newest LUCID payload: ${NEWEST:-none}; this run was given $WANT"
           test -n "$NEWEST" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
           test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest LUCID payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
