@@ -109,12 +109,18 @@ open_panel() {
         sleep 2 ;;
     esac
   fi
-  local fg
-  fg=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
-  case "$fg" in
-    *"$PKG"*) note "panel is in front: $fg" ;;
-    *) fail "the panel is not in front after launching it (focused: ${fg:-none}), so nothing below would drive it" ;;
-  esac
+  local fg i
+  # One sample taken during the launch transition reads mCurrentFocus=null while the panel is in front
+  # a second earlier and a second later. The 1.9.70 run failed on exactly that sample, which cost a run
+  # and taught nothing. Read until it settles, and only call it missing after six reads over six seconds.
+  for i in 1 2 3 4 5 6; do
+    fg=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+    case "$fg" in
+      *"$PKG"*) note "panel is in front: $fg"; return 0 ;;
+    esac
+    sleep 1
+  done
+  fail "the panel is not in front after six reads over six seconds (focused: ${fg:-none}), so nothing below would drive it"
 }
 
 echo "== install"

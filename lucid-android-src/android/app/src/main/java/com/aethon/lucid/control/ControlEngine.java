@@ -256,11 +256,35 @@ public final class ControlEngine {
         return n != null && checked(n);
     }
 
+    /* Whether the last look was taken before the service had settled: no active window and nothing
+       from another app. A service in the second after it (re)connects looks exactly like that, and it
+       is not the same thing as a screen with no switch on it. */
+    private boolean lastLookUnsettled;
+
     /** The Wi-Fi toggle, searched across every window the service can see. */
     private AccessibilityNodeInfo findSwitch() {
+        StringBuilder diag = new StringBuilder();
+        AccessibilityNodeInfo hit = findSwitchOnce(diag);
+        /* The 1.9.70 gate is the evidence for this loop: the log shows the service connecting and
+           unbinding every few seconds, and the task looked in the gap, where it saw windows=2
+           active=null mine=0. One look at that state reads as "no switch on this screen", which is
+           wrong - the screen is fine and the service was not ready. Re-read until it settles, bounded,
+           and only then call the switch missing. */
+        for (int i = 0; hit == null && lastLookUnsettled && i < 6; i++) {
+            try { Thread.sleep(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            diag.setLength(0);
+            hit = findSwitchOnce(diag);
+        }
+        if (hit == null) lastSearch = diag.toString();
+        return hit;
+    }
+
+    /** One look across the service's windows. Sets lastLookUnsettled when the look was too early. */
+    private AccessibilityNodeInfo findSwitchOnce(StringBuilder diag) {
+        lastLookUnsettled = false;
         LucidControlService s = LucidControlService.get();
         if (s == null) { lastSearch = "the service is not bound, so there is no screen to read"; return null; }
-        StringBuilder diag = new StringBuilder();
+        boolean activeWasNull = true;
         List<AccessibilityNodeInfo> mine = new ArrayList<AccessibilityNodeInfo>();
         List<AccessibilityNodeInfo> other = new ArrayList<AccessibilityNodeInfo>();
         try {
@@ -280,6 +304,7 @@ public final class ControlEngine {
             AccessibilityNodeInfo active = s.getRootInActiveWindow();
             diag.append(" active=")
                 .append(active == null ? "null" : String.valueOf(active.getPackageName()));
+            activeWasNull = active == null;
             if (active != null) {
                 if (isOurs(active)) mine.add(active); else other.add(active);
             }
@@ -287,6 +312,9 @@ public final class ControlEngine {
             diag.append(" active threw ").append(t.getClass().getSimpleName());
         }
         diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
+        /* Settled means the system has told the service which window is active, or has handed it a
+           window from another app. Anything else is the gap after a (re)connect. */
+        lastLookUnsettled = activeWasNull && other.isEmpty();
         /* The root the other app last reported an event from. It is the one window known to be current,
            and it is tried before LUCID's own windows. */
         try {

@@ -67,6 +67,9 @@ public class LucidControlService extends AccessibilityService {
        the engine's search runs on its own thread and a node freed under it would throw there. */
     public static void clearLastOtherSource() { lastOtherSource = null; }
 
+    private static int connects;
+    private static long lastBoundAt;
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
@@ -77,7 +80,14 @@ public class LucidControlService extends AccessibilityService {
            again, which sets it again. The emulator log shows the loop exactly: connect, unbind, connect,
            unbind, once a second. Everything downstream of it failed because isOn() was false about half
            the time, including the Start tap that decided the task could not run. */
-        Log.i(TAG, "service connected");
+        /* The count and the gap are here because the connect/unbind loop is the thing being chased:
+           eight connects in ninety seconds, each starting from an empty window list. A line that shows
+           how many and how far apart says whether the system is rebinding once or churning. */
+        connects++;
+        long now = System.currentTimeMillis();
+        long gap = lastBoundAt == 0 ? -1 : now - lastBoundAt;
+        lastBoundAt = now;
+        Log.i(TAG, "service connected #" + connects + (gap < 0 ? " (first)" : " after " + gap + "ms bound"));
         ControlEngine.get(this).onServiceState(true);
     }
 
@@ -117,7 +127,12 @@ public class LucidControlService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         instance = null;
         clearLastOtherSource();
-        Log.i(TAG, "service unbound");
+        /* What the system says when it takes the service away, so the cause can be named instead of
+           guessed: the action it carries and the keys of whatever it attached. */
+        String what = intent == null ? "null intent"
+            : "action=" + String.valueOf(intent.getAction())
+              + " extras=" + (intent.getExtras() == null ? "none" : intent.getExtras().keySet().toString());
+        Log.i(TAG, "service unbound (" + what + ") after " + (System.currentTimeMillis() - lastBoundAt) + "ms bound");
         ControlEngine.get(this).onServiceState(false);
         return super.onUnbind(intent);
     }
