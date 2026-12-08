@@ -568,7 +568,7 @@ function rowFor(origin, repo, prod, pl, c) {
 // memo: one release-feed read shared by every platform in the same request. /version/<product> asks
 // about all seven platforms at once, and without a shared memo each one read the feed itself, ten
 // pages deep, which put the request over Cloudflare's subrequest ceiling and left holes in a 200.
-function describe(product, os, env, origin, refresh, memo) {
+function describe(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   var p = PRODUCTS[key];
   if (!p) return Promise.resolve(jsonOut({ error: "unknown_product", product: product, products: productNames() }, 404));
@@ -581,7 +581,10 @@ function describe(product, os, env, origin, refresh, memo) {
     return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404));
   }
   var repo = repoFor(key);
-  return candidateList(env, repo, prefixes, refresh, memo || null, [os]).then(function (c) {
+  // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
+  // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
+  // it past the subrequest ceiling; /version/<product>/<os> still does the thorough walk for one answer.
+  return candidateList(env, repo, prefixes, refresh, memo || null, light ? null : [os]).then(function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
@@ -639,7 +642,7 @@ export default {
         // with a hole in it, which reads to one caller as "no build" and to another as "not asked".
         var memo = {};
         var jobs = PLATFORMS.map(function (pl) {
-          return describe(product, pl, env, origin, refresh, memo).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
+          return describe(product, pl, env, origin, refresh, memo, true).then(function (r) { return r.json().then(function (j) { out[pl] = j; }); });
         });
         await Promise.all(jobs);
         // A platform whose lookup failed is not an answer about the release, so it may not be folded
