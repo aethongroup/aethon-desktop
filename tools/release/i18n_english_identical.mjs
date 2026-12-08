@@ -59,6 +59,8 @@ for (const f of fs.readdirSync(dir)) {
   catch (e) { console.error(`FAIL: ${f} does not parse`); process.exit(1); }
 }
 const allow = fs.existsSync(ALLOW) ? JSON.parse(fs.readFileSync(ALLOW, 'utf8')) : {};
+const EFFECTS = JSON.parse(fs.readFileSync('tools/release/i18n-effect-names.json', 'utf8'));
+const KEEP = new Set(Object.keys(EFFECTS.keep));
 
 const letters = (s) => [...s].some((c) => /\p{L}/u.test(c));
 /* Single tokens are exempt only when they are brands or format names, the same list the untranslated
@@ -82,14 +84,11 @@ for (const [code, pack] of Object.entries(fleet)) {
     if (v.trim().toLowerCase() !== k.trim().toLowerCase()) continue;
     if (exempt(k)) continue;
     if (allow[`${code}::${k}`]) continue;
-    /* Agreement is on the word, not the casing: a pack that keeps "ding" where another keeps "Ding"
-     * is keeping the same English word, and the two must not read as disagreement. */
-    let agreed = false;
-    for (const [other, op] of Object.entries(fleet)) {
-      if (other === code || typeof op[k] !== 'string') continue;
-      if (op[k].trim().toLowerCase() === v.trim().toLowerCase()) { agreed = true; break; }
-    }
-    if (agreed) continue;
+    if (KEEP.has(k)) continue;
+    /* No agreement exemption. It used to pass a key when another pack kept the same word, which meant
+     * a word left in English by ninety packs read as consensus and became invisible - the same shape as
+     * a guard that writes its own expected value. Now only an explicit entry in the exception file
+     * passes a key, and the entry has to carry a reason. */
     (SCOPE.includes(code) ? holes : backlog)[code] ||= [];
     (SCOPE.includes(code) ? holes : backlog)[code].push(k);
   }
