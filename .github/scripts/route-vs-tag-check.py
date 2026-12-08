@@ -16,7 +16,7 @@ import json, os, re, sys, urllib.request
 REPO = "aethongroup/aethon-desktop"
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 SENTRIX = os.environ.get("SENTRIX_BASE", "https://sentrix.aethongroup.workers.dev").rstrip("/")
-DATUM = os.environ.get("DATUM_DL_BASE", "https://datum-dl.aethongroup.workers.dev").rstrip("/")
+DATUM = os.environ.get("DATUM_DL_BASE", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
 
 def get(url):
     h = {"user-agent": "route-vs-tag-check", "accept": "application/json"}

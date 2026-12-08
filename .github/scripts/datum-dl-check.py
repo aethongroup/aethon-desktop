@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = os.environ.get("DATUM_DL_BASE", "https://datum-dl.aethongroup.workers.dev").rstrip("/")
+BASE = os.environ.get("DATUM_DL_BASE", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
 REPO = os.environ.get("DATUM_DL_REPO", "aethongroup/aethon-desktop")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix"]
