@@ -1,0 +1,72 @@
+name: EON desktop 1.12.7 (Windows and macOS from the repo)
+# Builds EON's desktop app for the two platforms a Linux box cannot cut, from source held in this repo
+# (eon-desk-src), and adds the artifacts to the release the feed already serves for 1.12.7. No Google
+# Drive, no cross-repo token: the same tree that produced the published Linux build.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+            plat: windows
+          - os: macos-latest
+            target: mac
+            plat: mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        shell: bash
+        working-directory: eon-desk-src
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx electron-builder --${{ matrix.target }} 2>&1 | tail -20
+          ls -l dist
+      - name: Prove the packaged app asks the live feed
+        shell: bash
+        working-directory: eon-desk-src
+        run: |
+          set -euo pipefail
+          asar=$(ls dist/*unpacked/resources/app.asar dist/mac*/*.app/Contents/Resources/app.asar 2>/dev/null | head -1)
+          test -n "$asar" || { echo "no packaged app.asar found"; exit 1; }
+          echo "asar: $asar"
+          npx --yes @electron/asar extract-file "$asar" main.js
+          grep -q "aethon-dl.aethongroup.workers.dev/version/eon/" main.js
+          if grep -q "datum-dl.aethongroup.workers.dev" main.js; then echo "dead update host in the packaged app"; exit 1; fi
+          echo "packaged main.js asks aethon-dl"
+          feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/${{ matrix.plat }}?refresh=1")
+          echo "$feed"
+          echo "$feed" | grep -q '"version": "1.12.7"' || { echo "feed does not answer 1.12.7 for ${{ matrix.plat }}"; exit 1; }
+      - name: Sidecar
+        shell: bash
+        working-directory: eon-desk-src
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *; do
+            case "$f" in
+              *.exe|*.dmg) echo "$(sha256sum "$f" | cut -d' ' -f1)  $f" ;;
+            esac
+          done > "../EON-1.12.7-${{ matrix.plat }}.sha256"
+          cat "../EON-1.12.7-${{ matrix.plat }}.sha256"
+      - name: Add the artifacts to the 1.12.7 release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload eon-desktop-v1.12.7 eon-desk-src/dist/*.exe eon-desk-src/dist/*.dmg eon-desk-src/EON-1.12.7-*.sha256 --clobber
