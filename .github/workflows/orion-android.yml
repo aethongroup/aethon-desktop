@@ -166,6 +166,14 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/ORION-Android-$VERSION-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
 
+      - name: Prove the splash gate itself before it judges a build
+        run: |
+          set -e
+          # A gate that fails a good build is worse than no gate. This one proves itself first: it
+          # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
+          # builds a plated control and requires its own verdict to FAIL it.
+          bash tools/splash/splash-check.sh --selftest /tmp/orion-icon-512.png 108 288
+
       - name: The opening mark in the APK is the site's petals, nothing behind them
         run: |
           set -e

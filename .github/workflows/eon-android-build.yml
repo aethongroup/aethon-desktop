@@ -239,6 +239,14 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/EON-Android-$VERSION-release.apk"
           ls -l "$GITHUB_WORKSPACE"/EON-Android-*.apk
 
+      - name: Prove the splash gate itself before it judges a build
+        run: |
+          set -e
+          # A gate that fails a good build is worse than no gate. This one proves itself first: it
+          # cuts a strip from the site's own icon and requires its own verdict to PASS that, then
+          # builds a plated control and requires its own verdict to FAIL it.
+          bash tools/splash/splash-check.sh --selftest /tmp/eon-icon-512.png 106.5 288
+
       - name: The opening mark in the APK is the site's own, nothing behind it
         shell: bash
         run: |

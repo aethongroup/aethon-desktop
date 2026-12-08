@@ -23,6 +23,50 @@
 # belongs at the same size as the thing being compared.
 set -euo pipefail
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+
+# A gate that fails a good build is worse than no gate: it costs the build, it teaches everyone to
+# distrust the gate, and on 2026-12-09 a run of gate bugs nearly got a signing key regenerated that
+# would have stranded every install of one product. So this gate can prove itself first.
+#
+#   splash-check.sh --selftest <site icon-512.png> [ink-dp] [canvas-dp]
+#
+# It cuts a strip from the site's own icon and requires the gate to PASS it, then builds a plated
+# control - the same icon flattened onto an opaque plate - and requires the gate to FAIL that. If
+# either comes out wrong, the gate is broken and says so, and a build must not be failed for it.
+if [ "${1:-}" = "--selftest" ]; then
+  site=${2:?site icon}; sdp=${3:-108}; scanvas=${4:-288}
+  stmp=$(mktemp -d)
+  bash "$(dirname "$0")/splash-mark.sh" "$site" "$stmp/good" "$sdp" "$scanvas" > /dev/null
+  for kind in good bad; do
+    mkdir -p "$stmp/$kind.apkdir/res"
+    for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+      mkdir -p "$stmp/$kind.apkdir/res/drawable-$d"
+      if [ "$kind" = good ]; then
+        cp "$stmp/good/drawable-$d/"*.png "$stmp/$kind.apkdir/res/drawable-$d/"
+      else
+        # The plate: the site's own icon flattened onto an opaque ground, which is what the defect
+        # looked like - the mark is right, and there is something behind it.
+        for f in splash_mark splash_icon; do
+          "$MAGICK" "$stmp/good/drawable-$d/$f.png" -background '#1A5CC0' -alpha remove -alpha off \
+            "PNG24:$stmp/$kind.apkdir/res/drawable-$d/$f.png"
+        done
+      fi
+    done
+    ( cd "$stmp/$kind.apkdir" && zip -qr "$stmp/$kind.apk" . )
+  done
+  if ! SPLASH_RES="$stmp/good" "$0" "$stmp/good.apk" "$site" "$sdp" "$scanvas" > "$stmp/good.log" 2>&1; then
+    echo "SELFTEST FAIL: the gate rejects a strip cut from the site's own icon. The gate is broken;"
+    echo "               do not fail a build for it. Its own verdict on that strip:"
+    tail -4 "$stmp/good.log"; exit 1
+  fi
+  if SPLASH_RES="$stmp/bad" "$0" "$stmp/bad.apk" "$site" "$sdp" "$scanvas" > "$stmp/bad.log" 2>&1; then
+    echo "SELFTEST FAIL: the gate accepts a plated mark, so it is not judging the shape. The gate is"
+    echo "               broken; do not fail a build for it."
+    exit 1
+  fi
+  echo "SELFTEST PASS: this gate passes a strip cut from the site's own icon and fails a plated one."
+  exit 0
+fi
 apk=${1:?apk}; site=${2:?site icon}; dp=${3:-108}; canvas_dp=${4:-288}
 RES=${SPLASH_RES:-}
 tmp=$(mktemp -d)
