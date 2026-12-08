@@ -86,6 +86,19 @@ jobs:
           echo "language bundle: $LANGS languages, $(stat -c%s "$WWW/lang-bundle.js") bytes"
           sha256sum "$WWW/index.html" | tee /tmp/web.sha256
           du -sh "$WWW"
+          # The APK carries a frozen copy of the site, so the only honest moment to check the two agree
+          # is here. 0.5.1 shipped orion-web-v280 while the live site was on v308: the gap was measured
+          # at 23 builds and then at 28, and nothing in the pipeline could see it. The build now names
+          # both numbers and refuses to package a page the site has already moved past.
+          LIVE_BUILD=$(curl -fsS "${SITE%/}/version.json" | python3 -c "import json,sys;print((json.load(sys.stdin) or {}).get('build',''))" 2>/dev/null || true)
+          PKG_BUILD=$(python3 -c "import json;print((json.load(open('$WWW/version.json')) or {}).get('build',''))" 2>/dev/null || true)
+          echo "--- packaged web build: ${PKG_BUILD:-none} | live web build: ${LIVE_BUILD:-unknown}"
+          test -n "$PKG_BUILD" || { echo "FAIL: the bundled page carries no build number, so drift cannot be measured at all"; exit 1; }
+          test -n "$LIVE_BUILD" || { echo "FAIL: the live site reported no build number, so the packaged one cannot be compared to it"; exit 1; }
+          test "$PKG_BUILD" = "$LIVE_BUILD" || {
+            echo "FAIL: this APK would package $PKG_BUILD while the live web is $LIVE_BUILD - the site moved during the build, so the package is behind before it ships"
+            exit 1; }
+          echo "PASS: the APK packages the live web build ($PKG_BUILD)"
 
       - name: Stamp the version the APK must carry
         shell: bash
