@@ -106,6 +106,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The page's one call for the adhan. The page owns the prayer times and the sound; this owns
+     * waking the device, which a page cannot do. See PrayerAdhan for the shape of the JSON.
+     */
+    public class Prayer {
+        @JavascriptInterface
+        public int setSchedule(String json) {
+            int armed = PrayerAdhan.setSchedule(MainActivity.this, json);
+            Log.i(TAG, "prayer bridge: " + armed + " times armed from the page");
+            return armed;
+        }
+
+        @JavascriptInterface
+        public void arm() {
+            PrayerAdhan.arm(MainActivity.this);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -218,6 +236,7 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
         web.addJavascriptInterface(new Probe(), "NurProbe");
+        web.addJavascriptInterface(new Prayer(), "NurPrayer");
         web.setWebChromeClient(new Chrome());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -775,6 +794,16 @@ public class MainActivity extends Activity {
                             null);
                 }
             }, 5000);
+        }
+        if (intent.getBooleanExtra("nur_adhan_probe", false)) {
+            // The gate's own schedule: one time, 90 s out, playing a file the APK carries. It proves
+            // the alarm, the service and the audio path without needing the page to have prayer
+            // times yet - the page's own times go through the same setSchedule.
+            final long at = System.currentTimeMillis() + 90000L;
+            String sched = "{\"times\":[{\"name\":\"probe\",\"at\":" + at
+                    + ",\"sound\":\"assets/www/audio/012004.mp3\"}]}";
+            int armed = PrayerAdhan.setSchedule(this, sched);
+            Log.i(TAG, "probe=adhan scheduled times=" + armed + " at=" + at);
         }
         final boolean live = intent.getBooleanExtra("nur_live_probe", false);
         if (live) {

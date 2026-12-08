@@ -1,0 +1,131 @@
+package com.aethon.nur;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.os.Build;
+import android.os.IBinder;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * The adhan, when the app is not open.
+ *
+ * The web page owns the prayer times and the adhan sound; this owns the part a page cannot do on
+ * Android - waking the device at the right minute and playing a sound from a service that survives
+ * the app being swiped away.
+ *
+ * The contract with the page is one call:
+ *
+ *   NurPrayer.setSchedule('{"times":[{"name":"fajr","at":1765000000000,"sound":"https://.../adhan.mp3"}, ...]}')
+ *
+ * where "at" is a wall-clock instant in milliseconds. Every time in the future is armed with
+ * setExactAndAllowWhileIdle, and the schedule is written to shared preferences so a reboot can re-arm
+ * it. One alarm at a time is armed - the next prayer - and each firing arms the one after it, which
+ * keeps a single alarm in the system instead of five that can drift apart.
+ *
+ * Two permissions are needed and neither is asked for here: POST_NOTIFICATIONS (the service has to
+ * show a notification) and SCHEDULE_EXACT_ALARM (an exact alarm is the only kind that survives Doze).
+ * The page asks for both at the moment the user turns the adhan on, which is the rule for this app -
+ * a permission prompt on first launch is a prompt about something the user did not ask for.
+ */
+public final class PrayerAdhan {
+    static final String TAG = "NUR";
+    static final String PREFS = "nur_prayer";
+    static final String KEY_TIMES = "times";
+    static final String KEY_NEXT_AT = "next_at";
+    static final String KEY_NEXT_NAME = "next_name";
+    static final String KEY_NEXT_SOUND = "next_sound";
+    static final String CHANNEL = "nur_adhan";
+    static final int NOTIF_ID = 4201;
+
+    private PrayerAdhan() {}
+
+    /** Store the page's schedule and arm the next prayer in it. Returns the number of future times. */
+    static int setSchedule(Context ctx, String json) {
+        int future = 0;
+        long nextAt = Long.MAX_VALUE;
+        String nextName = "", nextSound = "";
+        try {
+            JSONArray times = new JSONObject(json).optJSONArray("times");
+            if (times != null) {
+                long now = System.currentTimeMillis();
+                for (int i = 0; i < times.length(); i++) {
+                    JSONObject t = times.getJSONObject(i);
+                    long at = t.optLong("at", 0L);
+                    if (at <= now) continue;
+                    future++;
+                    if (at < nextAt) {
+                        nextAt = at;
+                        nextName = t.optString("name", "");
+                        nextSound = t.optString("sound", "");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.i(TAG, "prayer schedule rejected: " + e);
+            return 0;
+        }
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        p.edit().putString(KEY_TIMES, json).apply();
+        if (future == 0) {
+            p.edit().remove(KEY_NEXT_AT).apply();
+            Log.i(TAG, "prayer schedule: no time in the future, nothing armed");
+            return 0;
+        }
+        p.edit().putLong(KEY_NEXT_AT, nextAt).putString(KEY_NEXT_NAME, nextName)
+                .putString(KEY_NEXT_SOUND, nextSound).apply();
+        arm(ctx);
+        Log.i(TAG, "prayer schedule armed: " + future + " times ahead, next " + nextName + " at " + nextAt);
+        return future;
+    }
+
+    /** Arm the stored next prayer. Safe to call after a reboot: it re-reads what was stored. */
+    static void arm(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long at = p.getLong(KEY_NEXT_AT, 0L);
+        if (at <= System.currentTimeMillis()) {
+            Log.i(TAG, "adhan not armed: the stored time " + at + " is not in the future");
+            return;
+        }
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            Log.i(TAG, "adhan not armed: no AlarmManager");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+            // Not a crash: the page asks for the permission when the user turns the adhan on, and
+            // until it is granted an inexact alarm is the honest fallback - it can arrive minutes
+            // late, and the log says so rather than pretending the exact alarm was set.
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, p.getString(KEY_NEXT_SOUND, "")));
+            Log.i(TAG, "adhan armed INEXACTLY at " + at + ": the exact-alarm permission is not granted");
+            return;
+        }
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, p.getString(KEY_NEXT_SOUND, "")));
+        Log.i(TAG, "adhan armed exactly at " + at);
+    }
+
+    private static PendingIntent pending(Context ctx, String sound) {
+        Intent i = new Intent(ctx, PrayerAlarmReceiver.class);
+        i.putExtra(KEY_NEXT_SOUND, sound);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(ctx, 100, i, flags);
+    }
+}
+
+
+

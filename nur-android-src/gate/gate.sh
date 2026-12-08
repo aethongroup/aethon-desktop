@@ -94,6 +94,44 @@ else
   echo "NOT MEASURED: the app printed no inset line, so the bars were not measured"
 fi
 
+echo "--- the adhan fires with the app closed"
+# The one part of the adhan a page cannot do: waking a sleeping device and playing from a service.
+# The probe schedules a single time 90 s out with a file the APK carries, so the alarm, the service
+# and the audio path are proved without the page having prayer times yet. The app is then closed the
+# way the user closes it - home, then the process killed. force-stop is the wrong tool here: it puts
+# the package in the stopped state, where Android delivers no alarms at all, so it would prove
+# nothing about a phone that has simply been left alone.
+adb shell am start -n "$ACT" --ez nur_adhan_probe true >/dev/null 2>&1 || true
+sleep 8
+adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
+grep -E "probe=adhan scheduled|adhan armed" /tmp/nur-adhan.txt | tail -3 || true
+if grep -q "probe=adhan scheduled times=1" /tmp/nur-adhan.txt; then
+  echo "PASS: one prayer was armed 90 s out"
+  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am kill "$PKG" >/dev/null 2>&1 || true
+  echo "  waiting for the alarm, up to 150 s"
+  FIRED=""
+  i=0
+  while [ $i -lt 30 ]; do
+    sleep 5
+    i=$((i+1))
+    adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
+    if grep -q "adhan alarm fired" /tmp/nur-adhan2.txt; then FIRED=1; break; fi
+  done
+  grep -E "adhan alarm fired|adhan playing|adhan could not|adhan failed|adhan finished" /tmp/nur-adhan2.txt | tail -5 || true
+  if [ -n "$FIRED" ] && grep -q "adhan playing from" /tmp/nur-adhan2.txt; then
+    echo "PASS: the adhan fired with the app killed, and played the file it was given"
+  else
+    fail "the adhan did not fire with the app closed"
+  fi
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  sleep 8
+else
+  echo "NOT MEASURED: the app never armed the probe prayer, so nothing here proves the adhan"
+fi
+
 echo "--- full screen and the insets it reserves"
 # The user's rule: nothing drawn under the status bar, nothing clipped by the navigation bar, the
 # gesture strip or a notch. safearea.py owns the judgement - it reads the app's own insets line and
