@@ -64,7 +64,7 @@
       "icon": "icon.icns",
       "identity": null,
       "category": "public.app-category.utilities",
-      "artifactName": "OMNIVERSE-macOS-${arch}.${ext}"
+      "artifactName": "CORTEX-macOS-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -74,8 +74,8 @@
       "icon": "icon.png",
       "category": "Utility;",
       "maintainer": "DATUM <aethontechgroup@gmail.com>",
-      "synopsis": "OMNIVERSE digital environment",
-      "artifactName": "OMNIVERSE-Linux-${arch}.${ext}"
+      "synopsis": "CORTEX - the next digital civilization. A product of DATUM.",
+      "artifactName": "CORTEX-Linux-${arch}.${ext}"
     }
   },
   "devDependencies": {},

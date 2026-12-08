@@ -87,13 +87,15 @@ jobs:
           PKG=$(dpkg-deb -f "$DEB" Package)
           test "$PKG" = "cortex-desktop" || { echo "FAIL: the installed package is $PKG, not cortex-desktop"; exit 1; }
           echo "--- the desktop entry the system will show"
-          ENTRY=$(dpkg -L "$PKG" | grep '\.desktop$' | head -1)
+          # sed -n 1p, not head -1: under pipefail a grep whose reader closes early dies of SIGPIPE and
+          # takes the step with it, which is how this gate failed on a line that had already passed.
+          ENTRY=$(dpkg -L "$PKG" | grep '\.desktop$' | sed -n 1p)
           test -n "$ENTRY" || { echo "FAIL: the deb installs no desktop entry"; exit 1; }
           cat "$ENTRY"
           grep -qi '^Name=.*CORTEX' "$ENTRY" || { echo "FAIL: the desktop entry does not name CORTEX"; exit 1; }
           grep -qi 'omniverse' "$ENTRY" && { echo "FAIL: the desktop entry still carries the old name"; exit 1; }
           echo "--- the binary it installs"
-          BIN=$(dpkg -L "$PKG" | grep -E '/usr/bin/' | head -1)
+          BIN=$(dpkg -L "$PKG" | grep -E '/usr/bin/' | sed -n 1p)
           echo "$BIN"
           case "$BIN" in *cortex*) echo "PASS: the installed binary is named for CORTEX ($BIN)";; *) echo "FAIL: the installed binary is $BIN, not a CORTEX name"; exit 1;; esac
           echo "--- launching it headless for a few seconds"
