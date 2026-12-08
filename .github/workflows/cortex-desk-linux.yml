@@ -51,7 +51,10 @@ jobs:
           dpkg-deb -f "$DEB" Package Version Architecture | tee deb.txt
           V=$(dpkg-deb -f "$DEB" Version)
           case "$V" in "$VERSION"|"$VERSION"[-.]*) echo "PASS: the deb declares version $V";; *) echo "FAIL: the deb declares $V, not $VERSION"; exit 1;; esac
-          dpkg-deb -c "$DEB" | head -5
+          # Listing the contents into a file rather than piping to head: head closes the pipe and
+          # dpkg-deb dies of SIGPIPE, which under set -e failed this step after it had already passed.
+          dpkg-deb -c "$DEB" > deb-contents.txt
+          head -5 deb-contents.txt
       - uses: actions/upload-artifact@v4
         with:
           name: cortex-linux-deb
