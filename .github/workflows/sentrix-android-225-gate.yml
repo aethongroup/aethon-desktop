@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: The programs this workflow calls are installed
+        run: bash tools/ci/require-binaries.sh ffmpeg
         with:
           ref: gate-sentrix-android-224
       - name: Enable KVM

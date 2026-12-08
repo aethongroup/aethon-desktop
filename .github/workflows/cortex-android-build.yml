@@ -54,6 +54,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The programs this workflow calls are installed
+        run: bash tools/ci/require-binaries.sh imagemagick
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -121,9 +123,6 @@ jobs:
         run: |
           set -euo pipefail
           RES=cortex-android-src/app/src/main/res
-          # The runner image has shipped without ImageMagick; Al-Mahdi's build installs it the
-          # same way. mark.sh needs it to cut every density.
-          command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           # Two sources, not one. The home-screen icon may carry its own plate;
           # the opening mark may not, because a plated mark is the blue square he
           # complained about. mark.sh applies each rule to its own file and checks

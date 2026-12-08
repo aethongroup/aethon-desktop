@@ -40,6 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The programs this workflow calls are installed
+        run: bash tools/ci/require-binaries.sh imagemagick
       - name: The APK that was built
         uses: actions/download-artifact@v4
         with:
