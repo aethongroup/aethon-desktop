@@ -158,7 +158,10 @@ async function main() {
   const located = latest.headers.get('location');
   let file = null;
   if (located) {
-    const res = await fetch(located, { redirect: 'follow' });
+    /* The worker answers with a root-relative Location, so it has to be resolved against the worker
+       before it can be fetched; taken literally it is a path on this machine and fetch refuses it. */
+    const target = new URL(located, worker).toString();
+    const res = await fetch(target, { redirect: 'follow' });
     if (res.ok) {
       const buf = Buffer.from(await res.arrayBuffer());
       file = { size: buf.length, sha256: sha256(buf) };
