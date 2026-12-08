@@ -2195,11 +2195,19 @@ function wire() {
     if (!r.ok) throw new Error(j.error || ('http ' + r.status));
     return j;
   }
+  /* One list request per load, shared by both callers - the panel at start-up and the data tab when it
+     renders - because with the account on a hard daily request budget a duplicate is a real cost. The
+     cached promise is dropped whenever the list changes, so a forget or a clear still re-reads it. */
+  let memListP = null;
+  function memList() {
+    if (!memListP) memListP = memCall({ op: 'list' });
+    return memListP;
+  }
   async function renderMemory() {
     const list = $('#memList'), empty = $('#memEmpty');
     if (!list) return;
     let items = [];
-    try { items = (await memCall({ op: 'list' })).items || []; }
+    try { items = (await memList()).items || []; }
     catch (e) { list.innerHTML = ''; if (empty) empty.hidden = true; return; }
     list.innerHTML = '';
     for (const it of items) {
@@ -2208,7 +2216,7 @@ function wire() {
       const btn = document.createElement('button'); btn.className = 'ghost-btn mem-del'; btn.textContent = t('Delete');
       btn.onclick = async () => {
         btn.disabled = true;
-        try { await memCall({ op: 'forget', id: it.id }); await renderMemory(); }
+        try { await memCall({ op: 'forget', id: it.id }); memListP = null; await renderMemory(); }
         catch (e) { btn.disabled = false; toast(t('Try again')); }
       };
       li.appendChild(span); li.appendChild(btn); list.appendChild(li);
@@ -2218,7 +2226,7 @@ function wire() {
   const memClearBtn = $('#memClear');
   if (memClearBtn) memClearBtn.onclick = async () => {
     if (!askConfirm(t('Remove everything LUCID remembers here?'))) return;
-    try { await memCall({ op: 'clear' }); await renderMemory(); toast(t('Erased')); }
+    try { await memCall({ op: 'clear' }); memListP = null; await renderMemory(); toast(t('Erased')); }
     catch (e) { toast(t('Try again')); }
   };
   window.renderMemory = renderMemory;
