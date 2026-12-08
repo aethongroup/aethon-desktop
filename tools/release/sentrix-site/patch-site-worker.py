@@ -40,6 +40,41 @@ PATCHES = [
         'windows: /^Sentrix-Setup.*\\.exe$/i, linux: /Sentrix-Linux.*\\.AppImage$/i',
         'windows: /^(?:IDENT|Sentrix)-Setup.*\\.exe$/i, linux: /(?:IDENT|Sentrix)-Linux.*\\.AppImage$/i',
     ),
+    (
+        "the tab row scrolls on its own and the workflow buttons wrap instead of pushing the card border off",
+        ".tabs{padding:8px 10px 0;overflow-x:auto;flex-wrap:nowrap}.tabs button{flex:none}",
+        ".tabs{padding:8px 10px 0;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin}.tabs button{flex:none;white-space:nowrap}#wfb{flex-wrap:wrap!important;gap:6px}#wfb button{padding:8px 10px;font-size:12px}",
+    ),
+    (
+        "the app can hide the Get-the-app link by marking itself as the app",
+        "html,body{max-width:100%;overflow-x:hidden}pre{max-width:100%}",
+        "html,body{max-width:100%;overflow-x:hidden}pre{max-width:100%}html[data-inapp] #getapp{display:none}",
+    ),
+    (
+        "the Get-the-app link and its separator are one element, so hiding it leaves no orphan dot",
+        '<footer style="text-align:center;padding:18px;font-size:12px"><a href="/get" style="color:#94a0bd">Get the app (Android, Windows, Mac, Linux)</a> &middot; ',
+        '<footer style="text-align:center;padding:18px;font-size:12px"><span id="getapp"><a href="/get" style="color:#94a0bd">Get the app (Android, Windows, Mac, Linux)</a> &middot; </span>',
+    ),
+    (
+        "one sentence instead of a stacked prompt: the detail card waits until a workflow is picked",
+        "$('#list').textContent=T(st.usersEnabled?'Log in first.':'Connect or create the admin.')",
+        "var _d=$('#detail');if(_d)_d.style.display=st.usersEnabled?'none':'';$('#list').textContent=T(st.usersEnabled?'Log in first, then pick a workflow.':'Connect or create the admin.')",
+    ),
+    (
+        "the new sentence has its Arabic",
+        "'Log in first.':'سجّل دخول الأول.'",
+        "'Log in first.':'سجّل دخول الأول.','Log in first, then pick a workflow.':'سجّل دخول الأول، وبعدين اختار أتمتة.'",
+    ),
+    (
+        "the version list asks the router for the Android build instead of trusting the release feed",
+        "async function latestReleases(env) {",
+        "async function routerVersion() {\n  try {\n    const r = await fetch(\"https://aethon-dl.aethongroup.workers.dev/version/sentrix/android\", { signal: AbortSignal.timeout(5e3) });\n    if (!r.ok) return null;\n    const j = await r.json();\n    const s = String(j && j.version || \"\");\n    return /^\\d+\\.\\d+\\.\\d+$/.test(s) ? s : null;\n  } catch (e) {\n    return null;\n  }\n}\n__name(routerVersion, \"routerVersion\");\n__name2(routerVersion, \"routerVersion\");\nasync function latestReleases(env) {",
+    ),
+    (
+        "/dl/versions reports the Android version the router is actually serving",
+        'return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
+        'const _rv = await routerVersion();\n      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
+    ),
 ]
 
 
