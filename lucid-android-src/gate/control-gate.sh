@@ -131,7 +131,9 @@ adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not insta
 # waits forever. Confirming it up front is what the user's own tap on that bubble does.
     # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
-    bash "../../tools/release/gate/device-setup.sh" adb_t || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    ADB=adb_t
+    export ADB
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
     source "../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 # The stop control lives in the notification. Granting the permission here is what the user's tap on

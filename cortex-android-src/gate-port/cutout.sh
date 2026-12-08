@@ -30,7 +30,9 @@ echo "cutout overlays checked: $(adb shell cmd overlay list 2>/dev/null | tr -d 
 # the app would have asked for.
     # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
-    bash "../../tools/release/gate/device-setup.sh" adb || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    ADB=adb
+    export ADB
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
     source "../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 adb uninstall "$PKG" >/dev/null 2>&1 || true
