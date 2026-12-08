@@ -3,14 +3,14 @@
    site disagree. The site publishes its own file list (manifest-files.json, written by its build),
    so parity is checked against what the site actually serves rather than a list kept by hand.
 
-   usage: node tools/release/mirror-live.mjs --base https://omniverse-6av.pages.dev --into cortex/desk-src/app
+   usage: node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app
    exits 1 and names the files when anything is missing, stale, or extra. */
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > -1 ? process.argv[i + 1] : def; };
-const BASE = arg('base', 'https://omniverse-6av.pages.dev').replace(/\/$/, '');
+const BASE = arg('base', 'https://cortex-datum.pages.dev').replace(/\/$/, '');
 const INTO = arg('into', 'cortex/desk-src/app');
 /* Files the package carries that the site does not serve. A decision, written down, so an extra file
    is never an accident and never a silent deletion. */

@@ -19,7 +19,7 @@ on:
       site:
         description: URL of the live site to package
         required: true
-        default: 'https://omniverse-6av.pages.dev'
+        default: 'https://cortex-datum.pages.dev'
         type: string
       edition:
         description: 'plain (no notification listener, installs from a browser) or full (notification centre, own package id)'

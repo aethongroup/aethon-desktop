@@ -60,7 +60,7 @@ jobs:
           # name, because the desktop shell loads it and the web does not). The service-worker stamp
           # rides along with sw.js, so it can never be a hardcoded date again.
           set -o pipefail
-          node tools/release/mirror-live.mjs --base https://omniverse-6av.pages.dev --into cortex/desk-src/app 2>&1 | tee mirror.log
+          node tools/release/mirror-live.mjs --base https://cortex-datum.pages.dev --into cortex/desk-src/app 2>&1 | tee mirror.log
           cat web-taken.txt
           # The stamp the package actually took. Published with the release so the packaged build and
           # the live build can be compared by anyone, without reading a log that expires.
@@ -386,7 +386,7 @@ jobs:
           test -n "$STAMP" || { echo "FAIL: the build job did not report the live build it packaged"; exit 1; }
           # A body that only names the cut build cannot tell a reader it is already behind. Read the
           # site's stamp again now, at publish time, and say which of the two this binary is.
-          NOW=$(curl -fsS https://omniverse-6av.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9]*\)".*/\1/p' | head -1)
+          NOW=$(curl -fsS https://cortex-datum.pages.dev/manifest-files.json | sed -n 's/.*"build":"\([0-9]*\)".*/\1/p' | head -1)
           if [ -z "$NOW" ]; then
             STATE="**Current or stale: not checked.** The site's build stamp could not be read at publish time."
           elif [ "$NOW" = "$STAMP" ]; then
@@ -396,6 +396,6 @@ jobs:
           fi
           gh release view "$TAG" --repo ${{ github.repository }} --json body --jq .body > body.md
           grep -v '^\*\*Packaged build\.\*\*' body.md | grep -v '^\*\*Current' | grep -v '^\*\*Already one deploy old' > body2.md; true
-          printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://omniverse-6av.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
+          printf '\n\n**Packaged build.** `%s` packages live web build `%s`, taken from https://cortex-datum.pages.dev at build time.\n%s\n' "$ASSET" "$STAMP" "$STATE" >> body2.md
           gh release edit "$TAG" --repo ${{ github.repository }} --notes-file body2.md
           echo "release body records: $ASSET packages live build $STAMP - $STATE"

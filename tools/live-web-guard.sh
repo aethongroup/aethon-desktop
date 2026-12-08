@@ -7,7 +7,7 @@ product="${1:?product}"; want="${2:?minimum version}"
 case "$product" in
   eon)    base="https://aethon-eon.pages.dev";  live=$(curl -fsS --retry 3 "$base/eon.js" | grep -o "VER='[0-9.]*'" | head -1 | tr -d "VER='") ;;
   lucid)  base="https://lucid-aethon.pages.dev"; live=$(curl -fsS --retry 3 "$base/sw.js" | grep -oE 'v[0-9]{1,3}' | head -1 | tr -d 'v') ;;
-  cortex) base="https://omniverse-6av.pages.dev"; live=$(curl -fsS --retry 3 "$base/" | grep -oE 'app\.js\?v=[0-9]+' | head -1 | sed 's/.*v=//') ;;
+  cortex) base="https://cortex-datum.pages.dev"; live=$(curl -fsS --retry 3 "$base/" | grep -oE 'app\.js\?v=[0-9]+' | head -1 | sed 's/.*v=//') ;;
   *) echo "unknown product: $product"; exit 2 ;;
 esac
 [ -n "${live:-}" ] || { echo "FAIL: could not read the live web version for $product"; exit 1; }

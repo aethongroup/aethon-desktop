@@ -395,7 +395,7 @@ echo "PASS: no ANR on cold start, no ANR dialog on screen"
 
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/cortex-launch-log.txt || true
-grep -q "loaded=https://omniverse-6av.pages.dev" /tmp/cortex-launch-log.txt \
+grep -q "loaded=https://cortex-datum.pages.dev" /tmp/cortex-launch-log.txt \
   || fail "the app never reported loading the store site"
 echo "PASS: the app loaded the store site"
 
@@ -478,7 +478,7 @@ if ! grep -qE " +${PID} +${PID} I ${LOG_TAG} : back=walking history" /tmp/cortex
 fi
 grep -qE " +${PID} +${PID} I ${LOG_TAG} : back=walking history" /tmp/cortex-back-log2.txt \
   || fail "the back button did not walk the page history"
-grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=https://omniverse-6av.pages.dev/ canBack=false" /tmp/cortex-back-log2.txt \
+grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=https://cortex-datum.pages.dev/ canBack=false" /tmp/cortex-back-log2.txt \
   || fail "back did not land on the store's first page"
 echo "PASS: the back button walked the page history"
 in_front || fail "back left the app"
@@ -575,7 +575,7 @@ echo "--- which deployment of the store this run is testing"
 # The store stamps its own build into the page (const BUILD='T131'), and
 # /version.json carries it too, so the run says which deployment it loaded
 # instead of the report having to guess from deploy times.
-SITE_URL="${SITE:-https://omniverse-6av.pages.dev}"
+SITE_URL="${SITE:-https://cortex-datum.pages.dev}"
 echo "site: $SITE_URL"
 curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
 echo
