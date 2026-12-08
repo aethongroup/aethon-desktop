@@ -61,15 +61,18 @@ if [ -z "$APK" ]; then
 fi
 echo "  built $(basename "$APK") ($(stat -c%s "$APK") bytes)"
 cd "$PWD" || true
-AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
-[ -n "$AAPT" ] || fail "no aapt2 on the runner"
-"$AAPT" dump badging "$APK" | head -1 | sed 's/^/  /'
-"$AAPT" dump badging "$APK" | head -1 | grep -q "package: name='com.aethon.lucid.qa'" || fail "the QA variant is not com.aethon.lucid.qa"
-"$AAPT" dump badging "$APK" | grep -q "application-debuggable" || fail "the QA variant is not debuggable, so the socket will not exist"
+# The two things aapt2 was asked here are asked of the device instead, after install: whether the
+# package that is actually installed is the QA one, and whether it is debuggable (run-as only works on a
+# debuggable package). aapt2 is not reliably on PATH inside this step, and a missing tool must not read
+# as a wrong build - that is what turned two good runs red.
+echo "  built $(basename "$APK") ($(stat -c%s "$APK") bytes)"
+cd "$PWD" || true
 
 echo "=== 4. install it beside the release build and open it"; elapsed
 adb_t install -r "$APK" > "$OUT/install.txt" 2>&1 || true
 grep -q Success "$OUT/install.txt" || { cat "$OUT/install.txt" | sed 's/^/  /'; fail "the QA variant did not install"; }
+adb_t shell pm list packages 2>/dev/null | grep -q "^package:com.aethon.lucid.qa$" || fail "the installed package is not com.aethon.lucid.qa"
+adb_t shell run-as com.aethon.lucid.qa id > /dev/null 2>&1 || fail "the QA package is not debuggable, so the WebView socket will not exist"
 adb_t logcat -c 2>/dev/null
 adb_t shell monkey -p "$QA_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 8
