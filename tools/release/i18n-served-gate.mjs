@@ -11,7 +11,10 @@
  * Usage:
  *   node tools/release/i18n-served-gate.mjs
  *   node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev
- *   node tools/release/i18n-served-gate.mjs --all            # report every served pack, not only LUCID_HAVE
+ *   node tools/release/i18n-served-gate.mjs --all            # report every served pack, not only the ones the picker offers
+ *
+ * "Every locale the app offers" is LUCID_HAVE plus LUCID_MACHINE: the picker lists both, so a machine pack that is
+ * short is just as broken as a hand-written one, and it is the one nobody is reading.
  *   node tools/release/i18n-served-gate.mjs --selftest       # planted fault: one key removed, expect red
  */
 import { writeFileSync, unlinkSync } from 'node:fs';
@@ -104,9 +107,10 @@ function parseI18nJs(src) {
   };
   const SRC = grab('LUCID_SRC');
   const HAVE = grab('LUCID_HAVE');
+  const MACHINE = grab('LUCID_MACHINE') || [];
   const LANGS = grab('LUCID_LANGS');
   if (!SRC || !HAVE) throw new Error('i18n.js did not yield LUCID_SRC and LUCID_HAVE');
-  return { SRC, HAVE, LANGS };
+  return { SRC, HAVE, MACHINE, LANGS };
 }
 
 function parseDictEn(src) {
@@ -139,7 +143,7 @@ async function servedAsked() {
     getText(BASE + '/i18n.js'), getText(BASE + '/app.js'),
     getText(BASE + '/').catch(() => ''), getText(BASE + '/i18n-src.json').catch(() => '')
   ]);
-  const { SRC, HAVE, LANGS } = parseI18nJs(i18nSrc);
+  const { SRC, HAVE, MACHINE, LANGS } = parseI18nJs(i18nSrc);
   const dict = parseDictEn(appSrc);
   let declared = [];
   try { declared = (JSON.parse(srcJson).keys || []); } catch (e) { declared = []; }
@@ -164,7 +168,7 @@ async function servedAsked() {
     asked.add(en);
     if (!declaredSet.has(en)) notInSrc.push({ id: '', en, from: 'data-i18n' });
   }
-  return { SRC, HAVE, LANGS, dict, asked, notInSrc, declared };
+  return { SRC, HAVE, MACHINE, LANGS, dict, asked, notInSrc, declared };
 }
 
 async function checkPack(code, asked) {
@@ -181,7 +185,7 @@ async function checkPack(code, asked) {
 
 async function main() {
   const t0 = Date.now();
-  const { SRC, HAVE, LANGS, asked, notInSrc, declared } = await servedAsked();
+  const { SRC, HAVE, MACHINE, LANGS, asked, notInSrc, declared } = await servedAsked();
   console.log('served asked-key list: ' + asked.size + ' strings (declared ' + declared.length
     + ', LUCID_SRC ' + SRC.length + ', ' + notInSrc.length + ' asked outside the declared space)');
   const failures = [];
@@ -191,9 +195,12 @@ async function main() {
       + (notInSrc.length > 8 ? ' … (+' + (notInSrc.length - 8) + ')' : ''));
   }
 
+  /* The picker offers both lists, so both are measured. A pack the picker does not offer is only
+     reported by --all. */
+  const offered = [...new Set(HAVE.concat(MACHINE))];
   const codes = flag('all')
     ? (LANGS || []).map(l => l[0]).filter(c => c !== 'en' && c !== 'en-US')
-    : HAVE.filter(c => c !== 'en');
+    : offered.filter(c => c !== 'en');
 
   const results = [];
   let empty = 0;
@@ -207,7 +214,7 @@ async function main() {
         + r.missing.length + ' missing, ' + r.empty.length + ' empty, '
         + r.wrong.length + ' wrong-script'
         + (r.wrong.length ? ' (' + [...new Set(r.wrong.map(w => w.script))].join(',') + ')' : ''));
-      if (r.wrong.length && HAVE.includes(code)) {
+      if (r.wrong.length && offered.includes(code)) {
         failures.push(code + ' carries ' + r.wrong.length + ' value(s) in a script it does not use ('
           + [...new Set(r.wrong.map(w => w.script))].join(', ') + '): '
           + r.wrong.slice(0, 4).map(w => JSON.stringify(w.key.slice(0, 40)) + ' -> ' + JSON.stringify(w.val.slice(0, 30))).join(', '));
