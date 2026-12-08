@@ -1,6 +1,8 @@
 #!/bin/sh
 # Verifies one IDENT Android APK against the set it is supposed to be.
-#   ident-verify.sh <apk> <versionCode> <versionName> <store|full>
+#   ident-verify.sh <apk> <versionCode> <versionName> <store|full> [site-url]
+#
+# With a site URL, the payload build line inside the APK must be the build that site serves right now.
 #
 # store: the submission for AppGallery. Exactly INTERNET + ACCESS_NETWORK_STATE, no services or
 #        receivers, and no "Sentrix" anywhere the user can read.
@@ -8,7 +10,7 @@
 #        REQUEST_INSTALL_PACKAGES so its own updater can finish an install.
 # Every check prints PASS or FAIL and a FAIL exits non-zero, so a bad APK never reaches a release.
 set -e
-APK=$1; VC=$2; VN=$3; KIND=$4
+APK=$1; VC=$2; VN=$3; KIND=$4; SITE=${5:-}
 [ -f "$APK" ] || { echo "FAIL: no APK at $APK"; exit 1; }
 BT=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
 [ -x "$BT/aapt2" ] || { echo "FAIL: no aapt2 in ${BT:-the SDK}"; exit 1; }
@@ -72,4 +74,18 @@ grep -o "<h1[^>]*>[^<]*</h1>" "$W/idx.html" | head -1
 grep -q "<title>IDENT</title>" "$W/idx.html" || { echo "FAIL: the window title is not IDENT"; exit 1; }
 grep -q "<h1>IDENT</h1>" "$W/idx.html" || { echo "FAIL: the in-app header is not IDENT"; exit 1; }
 echo "PASS: window title and header both read IDENT"
+# The payload must be the build the site serves, and the APK must say which build that is. This is the
+# check that would have caught a v290 page inside an app while the site served v293.
+unzip -p "$APK" assets/build.txt > "$W/build.txt" 2>/dev/null || { echo "FAIL: the APK carries no assets/build.txt, so it has no build line and no parity check"; exit 1; }
+cat "$W/build.txt"
+APK_BUILD=$(sed -n 's/^build=//p' "$W/build.txt")
+[ -n "$APK_BUILD" ] || { echo "FAIL: assets/build.txt carries no build= line"; exit 1; }
+echo "PASS: the APK carries a build line: $APK_BUILD"
+if [ -n "$SITE" ]; then
+  curl -fsS --max-time 90 "$SITE/" -o "$W/site.html" || { echo "FAIL: the site did not answer: $SITE"; exit 1; }
+  SITE_BUILD=$(tr -d '\n' < "$W/site.html" | grep -oE '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//')
+  echo "site build now: ${SITE_BUILD:-none}"
+  [ "$APK_BUILD" = "$SITE_BUILD" ] || { echo "FAIL: the APK carries build '$APK_BUILD' and the site serves '$SITE_BUILD'"; exit 1; }
+  echo "PASS: the payload in the APK is the build the site serves ($SITE_BUILD)"
+fi
 echo "PASS: $APK is the $KIND build, versionCode $VC, versionName $VN"

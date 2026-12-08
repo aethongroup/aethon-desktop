@@ -78,13 +78,20 @@ public class MainActivity extends Activity {
  static final String HOME="https://appassets.androidplatform.net/index.html";
  @Override public void onCreate(Bundle b){super.onCreate(b);if(getIntent()!=null&&getIntent().getBooleanExtra("webdebug",false)){try{android.webkit.WebView.setWebContentsDebuggingEnabled(true);}catch(Throwable t){}}web=new WebView(this);web.setBackgroundColor(0xFF090D17);web.setWebChromeClient(new android.webkit.WebChromeClient(){
   @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m){ Log.i("SENTRIX", "console " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")"); return true; }
-});setContentView(web);ownLaunchMark();WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.setWebViewClient(new WebViewClient(){
+});setContentView(web);ownLaunchMark();Log.i("SENTRIX","payload " + new Build().stamp().replace('\n',' '));WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);web.addJavascriptInterface(new Store(),"SentrixStore");web.addJavascriptInterface(new AethonUpdate(this),"AethonUpdate");web.addJavascriptInterface(new Build(),"AethonBuild");web.setWebViewClient(new WebViewClient(){
  public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(!"appassets.androidplatform.net".equals(u.getHost()))return null;String p=u.getPath();if(p==null||p.equals("/"))p="/index.html";if(p.contains(".."))return null;String mime=p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";try{return new WebResourceResponse(mime,"utf-8",getAssets().open(p.substring(1)));}catch(Exception e){return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));}}
  public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if("appassets.androidplatform.net".equals(r.getUrl().getHost()))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}return true;}
  public void onPageFinished(WebView w,String u){Log.i("SentrixLocal","Bundled local UI ready");}
  });web.loadUrl(HOME);
   if(getIntent()!=null&&getIntent().getBooleanExtra("aethon_console_probe",false)){final WebView pv=web;pv.postDelayed(new Runnable(){public void run(){pv.evaluateJavascript("console.log('console-gate probe: this line came from the page')",null);}},3000);}
   fitSystemBars();}
+ // The web build this APK carries, written into the payload by tools/release/gate/web-parity.sh at
+ // build time. The app can show it and the log always carries it, so "which build is on this phone"
+ // is answered by the phone rather than by a guess. A payload without it is a build that skipped the
+ // parity check.
+ class Build {
+ @JavascriptInterface public String stamp(){try{InputStream in=getAssets().open("build.txt");ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)b.write(buf,0,n);in.close();return b.toString("UTF-8").trim();}catch(Exception e){return "no build line";}}
+ }
  class Store {
  @JavascriptInterface public synchronized String load(){try{File f=new File(getFilesDir(),"sentrix-local.json");byte[] b=new byte[(int)f.length()];try(FileInputStream in=new FileInputStream(f)){int n=0,x;while(n<b.length&&(x=in.read(b,n,b.length-n))>0)n+=x;}return new String(b,"UTF-8");}catch(Exception e){return "null";}}
  @JavascriptInterface public synchronized void save(String data){try{if(data.length()>20000000)return;new JSONObject(data);File f=new File(getFilesDir(),"sentrix-local.json"),t=new File(getFilesDir(),"sentrix-local.tmp");try(FileOutputStream out=new FileOutputStream(t)){out.write(data.getBytes("UTF-8"));out.getFD().sync();}if(!t.renameTo(f))throw new IOException();}catch(Exception e){Log.e("SentrixLocal","Local save failed");}}

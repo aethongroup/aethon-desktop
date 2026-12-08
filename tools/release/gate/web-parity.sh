@@ -1,0 +1,50 @@
+#!/bin/sh
+# Keeps an app's bundled web payload identical to the build its site serves, so "the app is not like
+# the web" is a failed build instead of a surprise on the phone.
+#
+#   web-parity.sh <site-url> <payload-dir>            check only: fail if the bundle is not the site's build
+#   web-parity.sh <site-url> <payload-dir> --sync     fetch the site's page into the payload dir first
+#
+# The stamp is the page's own <meta name="build">, which every product site carries. A site that serves
+# no stamp cannot be pinned, and that is a failure too: an unpinnable site is how a bundle drifts.
+set -e
+SITE=$1; DIR=$2; MODE=${3:-check}
+[ -n "$SITE" ] && [ -n "$DIR" ] || { echo "usage: web-parity.sh <site-url> <payload-dir> [--sync]"; exit 1; }
+[ -d "$DIR" ] || { echo "FAIL: no payload directory at $DIR"; exit 1; }
+TMP=$(mktemp -d)
+curl -fsS --max-time 90 "$SITE/" -o "$TMP/index.html" || { echo "FAIL: the site did not answer: $SITE"; exit 1; }
+stamp() { tr -d '\n' < "$1" 2>/dev/null | grep -oE '<meta name="build" content="[^"]*"' | head -1 | sed 's/.*content="//;s/"$//'; }
+LIVE=$(stamp "$TMP/index.html")
+[ -n "$LIVE" ] || { echo "FAIL: $SITE serves no <meta name=\"build\"> stamp, so a bundled copy cannot be pinned to it"; exit 1; }
+LIVE_SHA=$(sha256sum "$TMP/index.html" | cut -d' ' -f1)
+LIVE_BYTES=$(stat -c%s "$TMP/index.html")
+BUNDLED=$(stamp "$DIR/index.html")
+echo "site:           $SITE"
+echo "site build:     $LIVE"
+echo "site sha256:    $LIVE_SHA ($LIVE_BYTES bytes)"
+echo "bundled build:  ${BUNDLED:-none}"
+if [ "$MODE" = "--sync" ]; then
+  cp "$TMP/index.html" "$DIR/index.html"
+  # The wrapper serves the payload from one host, so the page's own absolute paths (/icon-192.png,
+  # /manifest.webmanifest) resolve inside the app as long as those files are in the payload too.
+  refs=$(grep -oE '(src|href)="/[^"]+"' "$DIR/index.html" | sed 's/.*="//;s/"$//' | sort -u || true)
+  for p in $refs; do
+    name=$(basename "$p")
+    case "$p" in
+      *.png|*.webmanifest|*.js|*.css|*.json|*.svg|*.ico|*.webp|*.jpg) : ;;
+      *) echo "  skip $p (not a payload file the app can open)"; continue ;;
+    esac
+    curl -fsS --max-time 90 "$SITE$p" -o "$DIR/$name" || { echo "FAIL: the page references $p and the site did not serve it"; exit 1; }
+    echo "  fetched $p -> $name ($(stat -c%s "$DIR/$name") bytes)"
+  done
+  printf 'site=%s\nbuild=%s\nsha256=%s\nbytes=%s\nfetched=%s\n' \
+    "$SITE" "$LIVE" "$LIVE_SHA" "$LIVE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$DIR/build.txt"
+  echo "--- payload build line written to $DIR/build.txt"
+  cat "$DIR/build.txt"
+  BUNDLED=$LIVE
+fi
+[ "$BUNDLED" = "$LIVE" ] || {
+  echo "FAIL: the bundled payload is build '${BUNDLED:-none}' and the site serves '$LIVE'"
+  echo "      the app would open a page the site no longer serves; re-run with --sync to bundle the live build"
+  exit 1; }
+echo "PASS: the bundled payload is the build the site serves ($LIVE)"

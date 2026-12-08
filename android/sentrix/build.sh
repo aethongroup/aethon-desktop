@@ -22,6 +22,13 @@ KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.sx-ks-pass}
 [ -f "$AJ" ] || { echo "FAIL: no android-34 platform at $AJ"; exit 1; }
 [ -f "$KS" ] || { echo "FAIL: no release keystore at $KS, refusing to sign with anything else"; exit 1; }
 [ -f "$KS_PASS_FILE" ] || { echo "FAIL: no keystore password file at $KS_PASS_FILE"; exit 1; }
+# The bundled page must be the build the site serves right now. This is the drift that put a v290
+# payload inside an app while the site served v293: it looked fine until someone held the two side
+# by side. SITE unset skips the check for a local experiment, and every published build sets it.
+SITE=${SITE:-}
+if [ -n "$SITE" ]; then
+  sh ../../tools/release/gate/web-parity.sh "$SITE" assets || exit 1
+fi
 VC=${VC:-$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)}
 VN=${VN:-$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)}
 OUT=${OUT:-Sentrix-Android-$VN.apk}

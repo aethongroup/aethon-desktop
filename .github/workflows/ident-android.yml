@@ -17,27 +17,31 @@ on:
       vc_store:
         description: versionCode for the store build (must be above 20)
         required: true
-        default: '24'
+        default: '26'
       vn_store:
         description: versionName for the store build
         required: true
-        default: '2.2.16'
+        default: '2.2.18'
       tag_store:
         description: release tag for the store build
         required: true
-        default: 'ident-android-store-v2.2.16'
+        default: 'ident-android-store-v2.2.18'
       vc_full:
         description: versionCode for the updater build (above the store build)
         required: true
-        default: '25'
+        default: '27'
       vn_full:
         description: versionName for the updater build
         required: true
-        default: '2.2.17'
+        default: '2.2.19'
       tag_full:
         description: release tag for the updater build
         required: true
-        default: 'ident-android-v2.2.17'
+        default: 'ident-android-v2.2.19'
+      site:
+        description: the site whose build must be inside the APK
+        required: true
+        default: 'https://sentrix.aethongroup.workers.dev'
 permissions:
   contents: write
 concurrency:
@@ -64,8 +68,16 @@ jobs:
           chmod 600 "$HOME/.sx-ks-pass"
           echo "keystore in place"
 
+      - name: Bundle the page the site serves
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tools/release/gate/web-parity.sh "${{ inputs.site }}" android/sentrix/assets --sync
+
       - name: Build the store APK, then the channel APK
         shell: bash
+        env:
+          SITE: ${{ inputs.site }}
         run: |
           set -euo pipefail
           mkdir -p apk
@@ -80,13 +92,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" "${{ inputs.vc_store }}" "${{ inputs.vn_store }}" store 2>&1 | tee apk/verify-store.txt
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_store }}-store.apk" "${{ inputs.vc_store }}" "${{ inputs.vn_store }}" store "${{ inputs.site }}" 2>&1 | tee apk/verify-store.txt
 
       - name: Verify the channel APK
         shell: bash
         run: |
           set -euo pipefail
-          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full 2>&1 | tee apk/verify-full.txt
+          sh tools/release/gate/ident-verify.sh "apk/IDENT-Android-${{ inputs.vn_full }}.apk" "${{ inputs.vc_full }}" "${{ inputs.vn_full }}" full "${{ inputs.site }}" 2>&1 | tee apk/verify-full.txt
 
       - name: Hash both
         shell: bash
@@ -109,6 +121,7 @@ jobs:
             printf 'Package id app.sentrix is unchanged, so this installs over the build already on phones, and it is signed with the same release key (CN=Sentrix, O=Aethon Group).\n\n'
             printf 'Store build: launcher label IDENT, window title and header IDENT, no user-visible "Sentrix" in the bundled page. Permissions are exactly INTERNET and ACCESS_NETWORK_STATE. minSdk 23, targetSdk 34, one activity, no services or receivers.\n\n'
             printf 'The in-app updater is off in this build. AppGallery review guidelines 3.9 require apps to update through AppGallery own update components, so this build makes no update check, downloads nothing and installs nothing. The store delivers updates.\n\n'
+            printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-store.md
           if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
@@ -129,6 +142,7 @@ jobs:
             printf 'IDENT for Android %s (versionCode %s) - the build that updates itself.\n\n' "$VN" "$VC"
             printf 'Same package id app.sentrix and the same release key as the store build, one versionCode above it, so the two never collide and either installs over the other.\n\n'
             printf 'This build keeps REQUEST_INSTALL_PACKAGES and a live in-app updater: it asks the download router for the newest Android build and installs it after checking its sha256. It is the build for phones that installed from GitHub, not the store submission.\n\n'
+            printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
           if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
