@@ -151,8 +151,19 @@ trap save_strip EXIT
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
-if ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png; then
-  fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
+FRAME_RC=0
+FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
+# frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
+# outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
+# "a cold-start frame is a distinct coloured screen" said the launch screen was wrong when the strip
+# had only the platform splash and no app frame to compare it with (run 48034114783).
+if [ "$FRAME_RC" = "3" ]; then
+  echo "NOT MEASURED: the cold-start strip could not settle the launch surface (frames.py exit 3)"
+  exit 3
+elif [ "$FRAME_RC" != "0" ]; then
+  fail "the cold-start strip failed the launch rules above"
 fi
 sleep 8
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true

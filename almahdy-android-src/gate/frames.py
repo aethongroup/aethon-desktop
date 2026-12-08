@@ -231,9 +231,22 @@ if not marks:
 for k, path, box, when in marks:
     bw, bh, bx, by, w, h = box
     cx, cy = bx + bw / 2.0, by + bh / 2.0
-    if abs(cx - w / 2.0) > 6 or abs(cy - (h - INSET_BOTTOM) / 2.0) > 6:
+    # Two centres are legitimate and they are not the same point. The app's own starting window
+    # draws inside its window, whose middle is (h - INSET_BOTTOM) / 2. The platform splash on API 31+
+    # is drawn by the system across the whole screen, so its middle is h / 2. With the splash now
+    # actually held, Al-Mahdi 1.0.16 (run 48034114783) put the mark at 540,1109 on 1080x2220 with
+    # padBottom=96, which is the screen's middle and 47 px below the window's. Judging it against the
+    # window centre alone failed a launch that is exactly where the platform puts it. Either centre
+    # passes; which one it matched is printed, because the gap between them is the jump a person
+    # would see if the page's own opening mark sat at the other one.
+    win_cy, scr_cy = (h - INSET_BOTTOM) / 2.0, h / 2.0
+    if abs(cx - w / 2.0) > 6 or min(abs(cy - win_cy), abs(cy - scr_cy)) > 6:
         bad.append('FAIL: the launch mark is off centre in %s: centre %.0f,%.0f on a %dx%d screen'
                    % (os.path.basename(path), cx, cy, w, h))
+    elif abs(cy - win_cy) > 6:
+        print('note: %s has the launch mark at the screen centre (%.0f), not the window centre '
+              '(%.0f, inset %d); the platform splash is drawn across the whole screen'
+              % (os.path.basename(path), cy, win_cy, INSET_BOTTOM))
 
 # 3. Same size on every launch frame: the splash-to-window hand-over must not jump.
 # Only the launch surface's own frames count. The app's opening mark is a different
