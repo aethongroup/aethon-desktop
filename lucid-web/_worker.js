@@ -1054,6 +1054,20 @@ export default {
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
       try { return url.pathname === '/api/image' ? await handleImage(env, body, ctx) : await handleVision(env, body, ctx); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
     }
-    return env.ASSETS.fetch(req);
+    const asset = await env.ASSETS.fetch(req);
+    /* A missing pack must not answer 200. The site falls back to the app for unknown paths, so
+       /i18n/typo.js used to return the HTML page with a success status: a loader that checks "did the
+       fetch work" got yes, every key then fell back to English, and the language looked loaded while
+       showing English. That is the worst failure a language feature can have, because nothing looks
+       wrong. So a pack path that comes back as HTML is a 404 with JSON, and the content type is not
+       HTML, so no loader can mistake it for a pack. */
+    if (/^\/i18n\/[^/]+\.js$/.test(url.pathname) && /text\/html/i.test(asset.headers.get('content-type') || '')) {
+      const code = url.pathname.slice('/i18n/'.length, -'.js'.length);
+      return new Response(JSON.stringify({ error: 'no such pack', code }), {
+        status: 404,
+        headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-lucid-missing-pack': url.pathname }
+      });
+    }
+    return asset;
   }
 };
