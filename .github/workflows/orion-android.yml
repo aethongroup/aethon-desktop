@@ -117,7 +117,7 @@ jobs:
           # ORION was the one product whose opening no gate looked at. Cutting it here, from the same
           # icon the page shows, is what makes the two the same picture by construction.
           curl -fsS --max-time 60 -o /tmp/orion-icon-512.png "$SITE/icon-512.png"
-          bash orion-android-src/gate/splash-mark.sh /tmp/orion-icon-512.png \
+          bash tools/splash/splash-mark.sh /tmp/orion-icon-512.png \
             orion-android-src/app/src/main/res 108 288
 
       - name: Build the APK
@@ -170,7 +170,7 @@ jobs:
           APK=$(ls "$GITHUB_WORKSPACE"/ORION-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: no ORION APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           test -f /tmp/orion-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
-          bash orion-android-src/gate/splash-check.sh "$APK" /tmp/orion-icon-512.png
+          bash tools/splash/splash-check.sh "$APK" /tmp/orion-icon-512.png
 
       - name: Read the APK back with aapt2 and check the signature
         shell: bash

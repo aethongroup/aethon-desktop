@@ -156,6 +156,17 @@ jobs:
           done
           echo "packaged copy: the stamped tree, byte for byte"
 
+      - name: Cut the opening mark from the site's own icon
+        shell: bash
+        run: |
+          set -e
+          # EON's opening mark is a committed PNG, and a committed copy drifts from the icon the page
+          # serves. Cutting it here, from that same file, is what makes the two the same picture by
+          # construction rather than by anybody remembering to update both.
+          curl -fsS --max-time 60 -o /tmp/eon-icon-512.png https://aethon-eon.pages.dev/icon-512.png
+          bash tools/splash/splash-mark.sh /tmp/eon-icon-512.png \
+            eon-android-src/android/app/src/main/res 106.5 288
+
       - name: Build and sign the APK
         id: build
         shell: bash
@@ -197,6 +208,15 @@ jobs:
           fi
           cp "$APK" "$GITHUB_WORKSPACE/EON-Android-$VERSION-release.apk"
           ls -l "$GITHUB_WORKSPACE"/EON-Android-*.apk
+
+      - name: The opening mark in the APK is the site's own, nothing behind it
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/EON-Android-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no EON APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          test -f /tmp/eon-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
+          bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png
 
       - name: Read the APK back, and prove what is inside it
         shell: bash

@@ -238,6 +238,17 @@ jobs:
           grep -E "versionCode ${{ inputs.version_code }}|versionName \"${{ inputs.version }}\"" "$G" || { echo "FAIL: the version did not land in build.gradle"; exit 1; }
           echo "stamped versionName ${{ inputs.version }} versionCode ${{ inputs.version_code }}"
 
+      - name: Cut the opening mark from the site's own icon
+        shell: bash
+        run: |
+          set -e
+          # LUCID's opening mark is a committed PNG, and a committed copy drifts from the icon the page
+          # serves. Cutting it here, from that same file, is what makes the two the same picture by
+          # construction rather than by anybody remembering to update both.
+          curl -fsS --max-time 60 -o /tmp/lucid-icon-512.png https://lucid-aethon.pages.dev/icon-512.png
+          bash tools/splash/splash-mark.sh /tmp/lucid-icon-512.png \
+            lucid-android-src/android/app/src/main/res 106.5 288
+
       - name: Build the APK
         shell: bash
         id: build
@@ -281,6 +292,15 @@ jobs:
           SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
           cp "$APK" "$GITHUB_WORKSPACE/LUCID-${{ inputs.version }}-$SUFFIX.apk"
           ls -l "$GITHUB_WORKSPACE"/*.apk
+
+      - name: The opening mark in the APK is the site's own, nothing behind it
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no LUCID APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          test -f /tmp/lucid-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
+          bash tools/splash/splash-check.sh "$APK" /tmp/lucid-icon-512.png
 
       - name: Read the APK back with aapt2
         shell: bash
