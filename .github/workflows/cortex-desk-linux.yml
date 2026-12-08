@@ -36,7 +36,14 @@ jobs:
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VERSION;j.homepage='https://github.com/aethongroup/aethon-desktop';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           # electron-builder needs a maintainer and a category to build a deb, and it refuses to guess.
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='AETHON <builds@aethongroup.example>';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # CORTEX is OMNIVERSE renamed, and the payload still carried the old name in the places a
+          # Linux package exposes to the system: the package name, the installed binary and the
+          # desktop entry. Renaming is free on Linux today because this target was created today and
+          # nothing has been installed from it; the appId is deliberately NOT touched, because that is
+          # what Windows identifies the product by and changing it would break upgrades for the people
+          # who already have CORTEX there.
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.name='cortex-desktop';j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='AETHON <builds@aethongroup.example>';j.build.linux.executableName='cortex';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const j=require('./work/package.json');console.log('packaging name:',j.name,'productName:',j.productName,'appId:',j.build.appId,'linux executable:',j.build.linux.executableName)"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux deb --x64 --publish never) ) && break; echo "attempt $a failed, retrying"; sleep 10; done
           ls -l work/dist || true
           test -n "$(ls work/dist/*.deb 2>/dev/null)" || { echo "FAIL: the Linux build produced no .deb"; ls -l work/dist 2>/dev/null | head; exit 1; }
@@ -55,6 +62,39 @@ jobs:
           # dpkg-deb dies of SIGPIPE, which under set -e failed this step after it had already passed.
           dpkg-deb -c "$DEB" > deb-contents.txt
           head -5 deb-contents.txt
+      - name: Install it and prove it comes up as CORTEX
+        shell: bash
+        run: |
+          set -e
+          DEB=$(ls work/dist/*.deb | head -1)
+          sudo dpkg -i "$DEB" || { sudo apt-get -f install -y; sudo dpkg -i "$DEB"; }
+          echo "--- what the system now has installed"
+          dpkg -l | grep -iE 'cortex|omniverse' || true
+          PKG=$(dpkg-deb -f "$DEB" Package)
+          test "$PKG" = "cortex-desktop" || { echo "FAIL: the installed package is $PKG, not cortex-desktop"; exit 1; }
+          echo "--- the desktop entry the system will show"
+          ENTRY=$(dpkg -L "$PKG" | grep '\.desktop$' | head -1)
+          test -n "$ENTRY" || { echo "FAIL: the deb installs no desktop entry"; exit 1; }
+          cat "$ENTRY"
+          grep -qi '^Name=.*CORTEX' "$ENTRY" || { echo "FAIL: the desktop entry does not name CORTEX"; exit 1; }
+          grep -qi 'omniverse' "$ENTRY" && { echo "FAIL: the desktop entry still carries the old name"; exit 1; }
+          echo "--- the binary it installs"
+          BIN=$(dpkg -L "$PKG" | grep -E '/usr/bin/' | head -1)
+          echo "$BIN"
+          case "$BIN" in *cortex*) echo "PASS: the installed binary is named for CORTEX ($BIN)";; *) echo "FAIL: the installed binary is $BIN, not a CORTEX name"; exit 1;; esac
+          echo "--- launching it headless for a few seconds"
+          sudo apt-get install -y xvfb >/dev/null 2>&1 || true
+          ( xvfb-run -a "$BIN" > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid )
+          sleep 12
+          if kill -0 "$(cat /tmp/app.pid)" 2>/dev/null; then
+            echo "PASS: the installed app is still running after 12 s"
+          else
+            echo "FAIL: the installed app exited within 12 s"; tail -25 /tmp/app.log; exit 1
+          fi
+          pkill -f "$(basename "$BIN")" >/dev/null 2>&1 || true
+          echo "--- the app's own log, first lines"
+          head -12 /tmp/app.log
+
       - uses: actions/upload-artifact@v4
         with:
           name: cortex-linux-deb
