@@ -59,6 +59,20 @@ function productNames() {
 
 var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"];
 
+// Why a platform has no build, where "no build" would otherwise read like a gap in our work. A route
+// that says "cortex has no web build" invites someone to go and build one; the truth is that the
+// live site IS the web version of CORTEX, and a second package would pretend to be something it is
+// not. Same for ORION on Windows: the Simulator is a different product with its own route.
+var NO_BUILD_REASON = {
+  "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose.",
+  "orion:windows": "ORION ships an Android system and an ISO. The Windows program that runs its installer is the ORION Simulator, which has its own product route."
+};
+
+function noBuildMessage(product, os) {
+  var why = NO_BUILD_REASON[product + ":" + os];
+  return product + " has no " + os + " build." + (why ? " " + why : "");
+}
+
 // Platforms a product has stopped building. Checked before resolution, so a new
 // release can never silently bring a retired route back to life.
 // A retirement is a claim about what a product builds today, and it rots the moment the
@@ -471,7 +485,7 @@ async function hashLine(env, product, os, refresh) {
   var retired = retiredFor(key, os);
   if (retired) return jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404);
   var prefixes = prefixesFor(p, os);
-  if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404);
+  if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404);
   var repo = repoFor(product);
   // The os hint matters: without it fillChain() returns immediately and the walk back through older
   // releases never happens, so a platform whose newest tag has no build for it (linux sits at 5.83.0
@@ -561,7 +575,7 @@ function describe(product, os, env, origin, refresh) {
   }
   var prefixes = prefixesFor(p, os);
   if (!prefixes) {
-    return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404));
+    return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404));
   }
   var repo = repoFor(key);
   return candidateList(env, repo, prefixes, refresh, null, [os]).then(function (c) {

@@ -25,6 +25,7 @@ const RELEASES = [
   rel('lucid-android-v1.9.70', ['LUCID-1.9.70-release.apk'], '2026-12-08T10:15:00Z'),
   rel('lucid-android-v1.9.78', ['LUCID-1.9.78-release.apk'], '2026-12-08T12:00:00Z'),
   rel('forge-desktop-v1.0.17', ['FORGE-Setup.exe'], '2026-12-08T09:00:00Z'),
+  rel('cortex-desktop-v5.85.0', ['CORTEX-Linux-amd64.deb', 'CORTEX-5.85.0-arm64.dmg', 'CORTEX-5.85.0-x64.dmg'], '2026-12-08T13:40:00Z'),
   // A draft and a prerelease must be invisible to every route.
   { ...rel('lucid-android-v9.9.9', ['LUCID-9.9.9-release.apk'], '2026-12-08T13:00:00Z'), draft: true },
   { ...rel('orion-android-v9.9.9', ['ORION-Android-9.9.9-release.apk'], '2026-12-08T13:30:00Z'), prerelease: true },
@@ -80,7 +81,15 @@ ok(familyMatch('sentrix-android-v2.2.15', 'sentrix-v') === false, 'sentrix-v doe
 // The route an ORION client asks for its update check.
 const orionWin = await ask('/version/orion/windows');
 ok(orionWin.status === 404, '/version/orion/windows answers 404, not a build of another product', orionWin.status + ' ' + orionWin.body.slice(0, 120));
-ok(!/orion-sim|Simulator/i.test(orionWin.body), '/version/orion/windows names neither the Simulator nor its tag', orionWin.body.slice(0, 160));
+// The answer may explain where the Simulator lives, but it must not offer it as ORION's build: no tag,
+// no file name, and not_available as the error.
+ok(!/orion-sim|ORION-Simulator/i.test(orionWin.body), '/version/orion/windows offers no Simulator tag or file', orionWin.body.slice(0, 160));
+ok(orionWin.json && orionWin.json.error === 'not_available', '/version/orion/windows says not_available', orionWin.json && orionWin.json.error);
+// A missing platform says why it is missing, so nobody goes off to build what should not exist.
+const cortexMac = await ask('/version/cortex/mac');
+ok(cortexMac.status === 200 && cortexMac.json && cortexMac.json.version === '5.85.0' && /\.dmg$/.test((cortexMac.json && cortexMac.json.file) || ''), '/version/cortex/mac answers the 5.85.0 dmg once it exists', cortexMac.status + ' ' + JSON.stringify(cortexMac.json && cortexMac.json.file));
+const cortexWeb = await ask('/version/cortex/web');
+ok(cortexWeb.status === 404 && /live site/i.test(cortexWeb.body), '/version/cortex/web says the live site is the web version', cortexWeb.body.slice(0, 200));
 const orionLatest = await ask('/latest/orion/windows');
 ok(orionLatest.status === 404, '/latest/orion/windows is an honest 404', orionLatest.status + ' ' + orionLatest.location);
 ok(!/orion-sim/i.test(orionLatest.location), '/latest/orion/windows never redirects into orion-sim', orionLatest.location);
