@@ -38,9 +38,8 @@ on:
         default: 'false'
         type: string
       expect_stamp:
-        description: Optional. The live build stamp this build must ship (for example 0.83-e940ab1a). Empty takes whatever the site is serving.
-        required: false
-        default: ''
+        description: The live build stamp this build must ship (for example 0.83-e940ab1a). Required - a build that cannot name it does not ship.
+        required: true
         type: string
 
 jobs:
@@ -99,6 +98,23 @@ jobs:
           cd eon-android-src
           npm ci --no-audit --no-fund
           ls node_modules/@capacitor | tr '\n' ' '; echo
+
+      - name: The live build this APK must match, named by the caller
+        shell: bash
+        env:
+          EON_EXPECT_STAMP: ${{ inputs.expect_stamp }}
+        run: |
+          set -euo pipefail
+          # An unset stamp used to mean "whatever the site is serving", so the check passed by default and
+          # EON shipped web 0.78 while the site was on 0.83. A build has to name the live build it matches.
+          if [ -z "${EON_EXPECT_STAMP:-}" ]; then
+            echo "FAIL: expect_stamp is empty. A build has to name the live build it must match;"
+            echo "      with no stamp this check passes whatever the site serves."
+            printf '      the site serves: '
+            curl -sS -m 30 https://aethon-eon.pages.dev/ | grep -o '<meta name="build" content="[^"]*"' | head -1 || echo 'no build stamp on the page'
+            exit 1
+          fi
+          echo "this APK must ship build $EON_EXPECT_STAMP"
 
       - name: Take the live EON web, and record which payload this build ships
         shell: bash
