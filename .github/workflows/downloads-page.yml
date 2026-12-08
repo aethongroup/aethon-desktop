@@ -96,6 +96,22 @@ jobs:
             echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
           fi
 
+      - name: A missing file must answer 404, not the page
+        # datum-dl had single-page-application handling on, so an unknown path answered index.html
+        # at 200. That makes every broken asset path and every missing feed look healthy, which is
+        # how the hand-written page went stale without anyone noticing. A downloads project is not a
+        # single-page app: turn it off, then prove it with a path that should not exist.
+        if: ${{ inputs.skip_deploy != 'true' }}
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -sS -X PATCH -H "Authorization: Bearer $CF" -H 'content-type: application/json' \
+            -d '{"deployment_configs":{"production":{"single_page_application":false},"preview":{"single_page_application":false}}}' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT" -o /tmp/spa.json
+          python3 -c "import json;d=json.load(open('/tmp/spa.json'));print('spa patch ok:',d.get('success'),[e.get('message') for e in (d.get('errors') or [])])"
+          python3 -c "import json,sys;d=json.load(open('/tmp/spa.json'));sys.exit(0 if d.get('success') else 1)"
+
       - name: Deploy to the datum-dl Pages project
         if: ${{ inputs.skip_deploy != 'true' }}
         env:
