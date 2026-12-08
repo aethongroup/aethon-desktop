@@ -353,3 +353,30 @@ jobs:
           print('release digests match SHA256SUMS.txt for ' + str(seen) + ' assets')
           PY2
           echo "published and read back: $(ls /tmp/back | tr '\n' ' ')"
+
+      - name: Publish the web build the download router reads
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          # The router resolves prism/web by the tag prefix prism-web-v, and no such tag existed, so the web
+          # route answered 404 with "no tag with these prefixes exists" while the zip sat inside the payload
+          # release. A platform's download must not depend on someone remembering a second release.
+          BUILD="${{ needs.prepare.outputs.build }}"
+          TAG="prism-web-${BUILD}"
+          rm -rf /tmp/webzip && mkdir -p /tmp/webzip
+          gh release download "${{ inputs.payload_tag }}" --repo ${{ github.repository }} --pattern '*-web.zip' --dir /tmp/webzip
+          ZIP=$(ls /tmp/webzip/*-web.zip 2>/dev/null | head -1)
+          test -n "$ZIP" || { echo "FAIL: the payload release carries no web zip, so the web route would have no file"; exit 1; }
+          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web ${BUILD}" \
+              --notes "PRISM web build ${BUILD}, the build the live site serves. This is the release the download router reads for prism/web."
+          gh release upload "$TAG" "$ZIP" --repo ${{ github.repository }} --clobber
+          WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          # The route is what a person's download follows, so the route is what gets read back, cold, with
+          # the edge cache bypassed: a tag page that exists is not a file that downloads.
+          GOT=$(curl -sL --retry 4 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1" | sha256sum | cut -d' ' -f1)
+          echo "published $TAG/$ZIP sha256 $WANT; route answered $GOT"
+          test "$GOT" = "$WANT" || { echo "FAIL: prism/web does not hand back the zip just published ($GOT vs $WANT)"; exit 1; }
+          echo "web route ok: prism/web serves ${BUILD} as a file"
