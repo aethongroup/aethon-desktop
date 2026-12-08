@@ -79,7 +79,10 @@ def main():
         fail("the app rendered nothing", text=sh["text"])
 
     if MODE == "width":
-        out(ok=True, probe="width-360", css_width=ev("document.documentElement.clientWidth"),
+        _w = ev("document.documentElement.clientWidth")
+        if str(_w) != "360":
+            fail("the page is %s CSS px wide, not 360, so the display override did not take and this is not a 360 pass" % _w, probe="width-360", css_width=_w)
+        out(ok=True, probe="width-360", css_width=_w,
             overflow_x=ev("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
             wide=ev("""(function(){var w=document.documentElement.clientWidth,bad=[];
               document.querySelectorAll('body *').forEach(function(e){var r=e.getBoundingClientRect();

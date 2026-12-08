@@ -109,6 +109,13 @@ def main():
         inner=ev("window.innerWidth + 'x' + window.innerHeight"))
 
     if mode == "width":
+        # The width is asserted, not just reported: a `wm size` override that silently does not take
+        # leaves the app at its physical width, and a pass that photographs 412 CSS px is not a 360 pass.
+        w = ev("document.documentElement.clientWidth")
+        if str(w) != "360":
+            out(ok=False, probe="width-360", why="the page is %s CSS px wide, not 360, so the display override did not take and this is not a 360 pass" % w, css_width=w)
+            ws.close()
+            return
         width_probe(ev)
         ws.close()
         out(ok=True, probe="done", mode=mode)
