@@ -89,7 +89,18 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
 
 
 check_fit() {  # check_fit <label> <reading file>: the grid has to fit this phone
-  FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+  # The launcher is built by the page's own JS after its splash clears, so a probe fired the
+  # instant a layout line appears can land while the desktop is still covered: on run
+  # 47958036380 the probe ran between two "open hide" lines and found no #homegrid at all.
+  # Absence on the first try is not a result, so ask again for up to 20s and judge only a
+  # reading that found the grid. A page that never builds one still fails, on the last read.
+  local i
+  FIT=""
+  for i in $(seq 1 10); do
+    FIT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+    case "$FIT" in *'"gridFound":true'*) break ;; esac
+    sleep 2
+  done
   echo "  fit at $1: ${FIT:-no answer}"
   printf '%s' "$FIT" > "$2"
   printf '%s' "$FIT" | python3 "$(dirname "$0")/fit.py" | sed 's/^/  /'
