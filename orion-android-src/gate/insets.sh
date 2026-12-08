@@ -143,7 +143,7 @@ else
 fi
 set -- $(png_size ev/landscape.png)
 W=$1; H=$2
-echo "--- capture is ${W}x${H}"
+echo "--- capture is ${W}x${H} device px; the page will report its own CSS width below, and the two must agree with the orientation the manifest declares"
 # What the APK itself declares, read out of the built manifest with the SDK's own aapt2. A gate that
 # cannot read the declaration does not pass: "we could not look" is how a portrait app ships.
 AAPT2=$(ls -1 "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/aapt2 2>/dev/null | tail -1)
