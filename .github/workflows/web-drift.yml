@@ -78,9 +78,15 @@ jobs:
           PREFIX: ${{ matrix.tag_prefix }}
         run: |
           set -e
-          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt,isDraft \
+          # 1000, not 100: this repository publishes a payload tag for every web build of every product, so
+          # the newest 100 were all payload tags and CORTEX's newest package - 5.16.6, published the day
+          # before - was not in the page at all. The leg then reported "no published package" and went
+          # green, which is a check reading nothing and looking like a pass.
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,publishedAt,isDraft \
             --jq "[.[] | select(.isDraft==false) | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | last | .tagName")
-          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "NO PUBLISHED PACKAGE for prefix $PREFIX"; exit 0; fi
+          # Red, not green: a product this job cannot measure is a defect in the job, not a pass. Every
+          # product here has shipped packages, so finding none means the search was too narrow.
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "FAIL: no published package found for prefix $PREFIX in the newest 1000 releases, so drift cannot be measured"; exit 1; fi
           echo "newest published package: $TAG"
           mkdir -p apk
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
