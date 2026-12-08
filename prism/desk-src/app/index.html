@@ -6149,7 +6149,54 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
     if(he>=3&&he>=lat*0.2)return{code:"he",font:null};
     return{code:"",font:null};
   }
-  function addTrack(segs,mediaId){
+  /* Captions live inside a safe area, not edge to edge. One whisper segment can be a whole sentence,
+     and a sentence at 46 px runs off both edges of the frame: the screenshot of the first working track
+     showed exactly that. So every line is measured with the font the compositor will draw with, at the
+     frame's real width, and laid out to a safe area: two lines at most, the size stepping down before a
+     third line is ever added, and a segment that still cannot fit at the smallest size split into two
+     clips at a word boundary with the timing kept. */
+  const CAP_SIZES=[46,42,38,34,30];
+  const SAFE_W=0.80;      /* of the frame width */
+  function greedy(text,cx,maxW){
+    const words=String(text||"").split(/\s+/).filter(Boolean);
+    const lines=[];let cur="";
+    for(const w of words){
+      const t=cur?cur+" "+w:w;
+      if(cur&&cx.measureText(t).width>maxW){lines.push(cur);cur=w;}
+      else cur=t;
+    }
+    if(cur)lines.push(cur);
+    const out=[];
+    for(const ln of lines){
+      if(cx.measureText(ln).width<=maxW){out.push(ln);continue;}
+      let piece="";
+      for(const ch of ln){
+        if(piece&&cx.measureText(piece+ch).width>maxW){out.push(piece);piece=ch;}
+        else piece+=ch;
+      }
+      if(piece)out.push(piece);
+    }
+    return out;
+  }
+  function layOut(text,fam,weight,maxW){
+    const cv=document.createElement("canvas"),cx=cv.getContext("2d");
+    for(const sz of CAP_SIZES){
+      cx.font=weight+" "+sz+"px "+fam;
+      const lines=greedy(text,cx,maxW);
+      if(lines.length<=2)return{size:sz,str:lines.join("\n")};
+    }
+    return null;
+  }
+  function splitWords(text,fam,weight,maxW){
+    const cv=document.createElement("canvas"),cx=cv.getContext("2d");
+    cx.font=weight+" "+CAP_SIZES[CAP_SIZES.length-1]+"px "+fam;
+    const words=String(text||"").split(/\s+/).filter(Boolean);
+    let total=0;const w=words.map(x=>{const v=cx.measureText(x+" ").width;total+=v;return v;});
+    let acc=0,cut=1;
+    for(let i=0;i<w.length;i++){acc+=w[i];if(acc>=total/2){cut=Math.min(words.length-1,Math.max(1,i+1));break;}}
+    return [words.slice(0,cut).join(" "),words.slice(cut).join(" "),acc/Math.max(1,total)];
+  }
+  async function addTrack(segs,mediaId){
     const tr=newTrack("text");
     const sc=scriptOf(segs.map(s=>s.text).join(" "));
     tr.label="CC"+(sc.code?" \u00b7 "+sc.code:"");
@@ -6162,15 +6209,35 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
         }
       }
     }
-    for(const q of segs){
+    const fam=sc.font||"Inter, system-ui, sans-serif";
+    const weight=700, maxW=Math.max(200,(S.W||1280)*SAFE_W);
+    /* The wrap is measured, so the font has to be the font: wait for the real one instead of measuring a
+       fallback and shipping a line that then overflows. */
+    try{
+      if(document.fonts&&document.fonts.load){
+        await document.fonts.load(weight+" 46px Tajawal");
+        await document.fonts.load(weight+" 46px Inter");
+      }
+    }catch(e){}
+    const add=(str,size,start,dur)=>{
       const c=baseClip("text");
-      c.name=q.text.slice(0,18);
-      c.start=base.start+q.start/base.speed;
-      c.dur=Math.max(0.6,(q.end-q.start)/base.speed);
+      c.name=str.replace(/\n/g," ").slice(0,18);
+      c.start=start;c.dur=Math.max(0.6,dur);
       c.props.y=0.86;
-      c.text.str=q.text;c.text.size=46;c.text.bg="rgba(0,0,0,0.55)";c.text.align="center";
+      c.text.size=size;c.text.bg="rgba(0,0,0,0.55)";c.text.align="center";
       if(sc.font)c.text.font=sc.font;
+      c.text.str=str;
       tr.clips.push(c);
+    };
+    for(const q of segs){
+      const a=base.start+q.start/base.speed, d=(q.end-q.start)/base.speed;
+      const laid=layOut(q.text,fam,weight,maxW);
+      if(laid){add(laid.str,laid.size,a,d);continue;}
+      const [one,two,frac]=splitWords(q.text,fam,weight,maxW);
+      const l1=layOut(one,fam,weight,maxW), l2=layOut(two,fam,weight,maxW);
+      const sz=CAP_SIZES[CAP_SIZES.length-1];
+      add(l1?l1.str:one,l1?l1.size:sz,a,Math.max(0.6,d*frac));
+      add(l2?l2.str:two,l2?l2.size:sz,a+Math.max(0.6,d*frac),Math.max(0.6,d*(1-frac)));
     }
     sortTrack(tr);
     S.sel={clipId:tr.clips[0].id};
@@ -6268,7 +6335,7 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
         }
         if(aborted){fail("autoCapCancelled");return;}
         if(!segs.length){fail("autoCapNoSpeech");return;}
-        const got=addTrack(segs,m.id);
+        const got=await addTrack(segs,m.id);
         stage(subst(T("autoCapDone"),"n",String(got.n)),null);
       }catch(e){
         if(aborted)fail("autoCapCancelled");else fail("autoCapOffline");
