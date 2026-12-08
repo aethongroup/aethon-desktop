@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the service may do once the user turns it on.
-     flagRetrieveInteractiveWindows is deliberately absent: with it the system re-binds this service
-     whenever the set of interactive windows changes, and the emulator log shows exactly that - bound,
-     unbound, bound, about once a second while anything is moving on screen, with a 52-second gap in the
-     same log while the gate sat waiting. The task does not need the window list: it works on the active
-     window, which is the Settings screen it just opened. -->
+
+     flagRetrieveInteractiveWindows is REQUIRED, and 1.9.61 was wrong to drop it. Without it the
+     service cannot see other apps' windows at all: the 1.9.62 gate logged "windows=0 active=null"
+     for nine seconds while the Settings Wi-Fi screen was plainly in front, and the task failed with
+     "Could not find the Wi-Fi switch on this screen". Reading another app's screen is the whole job.
+
+     The re-bind churn that made the flag look guilty is real but is a separate thing: the log shows
+     the connect/unbind pairs clustering in the seconds after LUCID's own panel is opened, and the
+     service stayed bound for the 52 seconds the task ran. ControlEngine waits up to ten seconds for
+     a bound service before starting and retries the window read, so a re-bind mid-task is survivable;
+     a service that can see nothing is not. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:notificationTimeout="50"

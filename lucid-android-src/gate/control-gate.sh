@@ -221,7 +221,7 @@ case "$(panel_text "$OUT/ui-after-task.xml")" in
 esac
 # Why the service unbinds is the system's answer, not ours: our service logs every connect and unbind,
 # but only AccessibilityManagerService says what made it do that.
-adb_t logcat -d 2>/dev/null | grep -iE "AccessibilityManagerService|AccessibilityServiceConnection" | tail -60 > "$OUT/a11y-after-task.txt"
+adb_t logcat -d 2>/dev/null | grep -iE "AccessibilityManagerService|AccessibilityServiceConnection" | grep -vE "SystemServerTiming|ActivityManagerTiming|OnBootPhase" | tail -60 > "$OUT/a11y-after-task.txt"
 note "the system's own accessibility log, after the task:"; cut -c1-200 "$OUT/a11y-after-task.txt" | sed -n 1,25p
 adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "settings" \
   && note "Settings is in front, which is where the task left the phone" \
