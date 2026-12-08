@@ -19,7 +19,14 @@ adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 FAILS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
-shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "  $(elapsed) shot $1.png"; }
+# A frame that came back empty is not a photograph of the app: absence of the gate's own input is a FAIL.
+shot() {
+  local sz
+  adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  sz=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0)
+  echo "  $(elapsed) shot $1.png ($sz bytes)"
+  if [ "$sz" -lt 1000 ]; then fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of the app at that step"; fi
+}
 
 echo "=== 1. a copy of the wrapper, patched outside LUCID's tree"; elapsed
 rm -rf "$OUT/src"
