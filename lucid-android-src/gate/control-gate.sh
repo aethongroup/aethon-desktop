@@ -137,16 +137,34 @@ esac
 shot panel-off-412
 
 echo "== enabling the service (what Settings does when the user turns it on)"
+# Android 13 and newer refuse an accessibility service from an app that was installed from a file
+# until the user allows restricted settings for it in App info. The user's tap sets this app-op; the
+# gate sets the same one, because writing the secure setting alone leaves the service unbound.
+adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
+note "restricted settings: $(adb_t shell appops get "$PKG" ACCESS_RESTRICTED_SETTINGS 2>/dev/null | tr -d '\r')"
 adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
 adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
 sleep 3
 adb_t shell settings get secure enabled_accessibility_services | tr -d '\r' | grep -q "LucidControlService" \
   || fail "the accessibility service is not in the enabled list after writing it, so nothing below would run through it"
-open_panel
-dump_ui "$OUT/ui-on.xml"
-TXT=$(panel_text "$OUT/ui-on.xml")
+note "dumpsys accessibility: $(adb_t shell dumpsys accessibility 2>/dev/null | grep -iE 'lucid|bound|enabled=' | head -6 | tr '\n' ' ')"
+
+# Binding is not instant: the system starts the service, the service reports itself, and only then
+# does the panel's own status line change. Give it room, and re-open the panel each round so the
+# status is read fresh rather than from a screen drawn before the bind.
+TXT=""
+for i in 1 2 3 4; do
+  open_panel
+  dump_ui "$OUT/ui-on.xml"
+  TXT=$(panel_text "$OUT/ui-on.xml")
+  case "$TXT" in
+    *"Phone control is on"*) note "the panel sees the service and reports phone control on (round $i)" ; break ;;
+  esac
+  note "the panel still reads phone control off (round $i of 4); waiting for the service to bind"
+  sleep 4
+done
 case "$TXT" in
-  *"Phone control is on"*) note "the panel sees the service and reports phone control on" ;;
+  *"Phone control is on"*) ;;
   *) fail "the panel still reports phone control off after the service was enabled (read: ${TXT:-nothing})" ;;
 esac
 shot panel-on-412
