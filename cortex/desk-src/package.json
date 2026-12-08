@@ -16,7 +16,7 @@
     "pack:mac": "electron-builder --mac zip --x64 --arm64"
   },
   "build": {
-    "appId": "com.aethon.cortex",
+    "appId": "com.aethon.omniverse",
     "productName": "CORTEX",
     "electronVersion": "37.10.3",
     "asar": false,

@@ -56,6 +56,12 @@ jobs:
         run: |
           set -euo pipefail
           cd work
+          # The bundle id must be the appId the payload ships under, not a literal. CORTEX is OMNIVERSE
+          # renamed, and the identity has to stay the one the Windows install base already wears: 32
+          # downloads of OMNIVERSE-Setup.exe against a mac id that is hours old. Asserting the rule
+          # rather than the number means the next rename is a change to package.json and this follows it.
+          APPID=$(node -p "require('./package.json').build.appId" 2>/dev/null || true)
+          test -n "$APPID" || { echo "FAIL: the payload declares no build.appId, so the bundle id has nothing to match"; exit 1; }
           found=0
           for d in dist/*.dmg; do
             mnt=$(hdiutil attach -nobrowse -readonly -mountpoint "/tmp/mnt-$$" "$d" | tail -1)
@@ -68,13 +74,13 @@ jobs:
             echo "$d: $NAME $SHORT $BID"
             hdiutil detach "/tmp/mnt-$$" >/dev/null 2>&1 || true
             test "$SHORT" = "$VERSION" || { echo "FAIL: $d says version $SHORT, not the payload's $VERSION"; exit 1; }
-            test "$BID" = "com.aethon.cortex" || { echo "FAIL: $d identifies as $BID, not com.aethon.cortex"; exit 1; }
+            test "$BID" = "$APPID" || { echo "FAIL: $d identifies as $BID, not the payload appId $APPID"; exit 1; }
             case "$NAME" in *CORTEX*|*Cortex*) : ;; *) echo "FAIL: $d names itself '$NAME', not CORTEX"; exit 1;; esac
             case "$d" in *arm64*) : ;; esac
             found=$((found+1))
           done
           test "$found" -ge 2 || { echo "FAIL: expected an arm64 and an x64 dmg, found $found"; exit 1; }
-          echo "PASS: $found dmgs, each carrying $VERSION and com.aethon.cortex"
+          echo "PASS: $found dmgs, each carrying $VERSION and $APPID"
 
       - name: Hash what was built
         shell: bash
