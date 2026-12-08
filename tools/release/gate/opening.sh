@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# The opening proof, for any of our APKs: does the app's opening read as one screen, or does the mark move
+# or redraw between the platform splash and the app's own opening?
+#
+# The complaint this answers, in his words: «شاشة الفتح بيتكرر اول ما افتح التطبيق» - the opening screen
+# repeats when the app opens. The two surfaces are Android's splash (drawn by the system before any of our
+# code runs, from values-v31/styles.xml) and the app's own opening (the window background / cover). If they
+# are the same screen the mark never moves; if the mark changes size or comes back after vanishing, a person
+# sees the opening twice.
+#
+# env: PKG (required), ACT (required), FILL (#rrggbb of the app's fill), FRAMES (default 30),
+#      CAPTURE_SIZE (default 540x960), CAPTURE_DENSITY (default 240), APK (default: the only *.apk here)
+set -uo pipefail
+: "${PKG:?opening.sh needs PKG}"
+: "${ACT:?opening.sh needs ACT}"
+FILL=${FILL:-}
+FRAMES=${FRAMES:-30}
+CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}
+CAPTURE_DENSITY=${CAPTURE_DENSITY:-240}
+HERE=$(cd "$(dirname "$0")" && pwd)
+FAILS=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; FAILS=$((FAILS+1)); }
+note() { echo "  $*"; }
+mkdir -p ev
+
+APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
+[ -n "${APK:-}" ] || { echo "FAIL: no APK in the workspace"; exit 1; }
+echo "=== the file"
+ls -l "$APK"; sha256sum "$APK"
+
+if [ -z "$FILL" ]; then
+  unmeasured "no FILL was given, so 'the fill is the same on both surfaces' cannot be measured"
+fi
+
+ORIG_SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/Physical size: //p' | tail -1 || true)
+ORIG_DENS=$(adb shell wm density 2>/dev/null | tr -d '\r' | sed -n 's/Physical density: //p' | tail -1 || true)
+restore() {
+  [ -n "${ORIG_SIZE:-}" ] && adb shell wm size "$ORIG_SIZE" >/dev/null 2>&1 || true
+  [ -n "${ORIG_DENS:-}" ] && adb shell wm density "$ORIG_DENS" >/dev/null 2>&1 || true
+}
+trap restore EXIT
+
+# Awake, unlocked, out of Android's own overlays, and awake for the whole run. A lock screen photographs as
+# a lock screen and every verdict after it is a verdict about a phone.
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+for i in 1 2 3 4 5; do
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  adb shell input keyevent 82 >/dev/null 2>&1 || true
+  adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+  sleep 2
+  adb shell uiautomator dump /sdcard/ready.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ready.xml > ev/ui-ready.xml 2>/dev/null || true
+  if ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-ready.xml 2>/dev/null; then
+    note "device out of its lock screen after $i attempt(s)"
+    break
+  fi
+  if [ "$i" = 5 ]; then fail "the lock screen was still up after five unlocks, so this run photographs a locked phone"; fi
+done
+
+echo "=== a fresh install, so the launch below is a real cold start"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$APK" | tail -1
+adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+
+# A smaller screen makes the on-device screencap faster, which is the only lever on the cadence: this
+# emulator writes about one frame a second at 1080x2220, and the launch surface is up for a few hundred ms.
+adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
+adb shell wm density "$CAPTURE_DENSITY" >/dev/null 2>&1 || true
+echo "$CAPTURE_DENSITY" > ev/capture-density.txt
+echo "=== the launch, frame by frame, at $CAPTURE_SIZE / ${CAPTURE_DENSITY} dpi"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell rm -rf /sdcard/open >/dev/null 2>&1 || true
+adb shell mkdir -p /sdcard/open >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+# The loop is running before `am start`: a capture started next to the launch lands after it.
+adb shell "i=0; while [ \$i -lt $FRAMES ]; do screencap -p /sdcard/open/f\$i.png; i=\$((i+1)); done" >/dev/null 2>&1 &
+LOOP=$!
+sleep 0.4
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | grep -E "Status|TotalTime|WaitTime" | tr '\n' ' ' | sed 's/^/  am start: /'
+echo
+wait $LOOP 2>/dev/null || true
+rm -rf /tmp/open
+adb pull /sdcard/open /tmp/open >/dev/null 2>&1 || true
+GOT=$(ls /tmp/open/f*.png 2>/dev/null | wc -l | tr -d ' ')
+echo "  frames: $GOT of $FRAMES asked for"
+if [ "${GOT:-0}" -lt 4 ]; then
+  unmeasured "only $GOT frames came back, so the opening was not photographed"
+fi
+cp /tmp/open/f*.png ev/ 2>/dev/null || true
+
+echo "=== what the app itself reported"
+adb logcat -d -s "${LOG_TAG:-ALMAHDY}:I" > ev/logcat-tag.txt 2>/dev/null || true
+adb logcat -d > ev/logcat.txt 2>/dev/null || true
+grep -E "firstframe|pagepaint|page shown|splash|opening" ev/logcat.txt 2>/dev/null | head -10 | sed 's/^/  /' || true
+
+echo "=== every frame, measured against the app's own fill"
+if [ -n "$FILL" ] && [ "${GOT:-0}" -ge 4 ]; then
+  ( cd . && python3 "$HERE/opening-frames.py" "$FILL" ev/f*.png ) | tee ev/opening-frames.txt | sed 's/^/  /'
+else
+  echo "  (not measured: no fill given, or too few frames)"
+fi
+
+echo "=== does the mark ever move or redraw"
+if [ -s ev/opening-frames.txt ]; then
+  MARKS=$(grep -E "  mark  " ev/opening-frames.txt | wc -l | tr -d ' ')
+  echo "  frames that carry a mark on the app's fill: $MARKS"
+  if [ "${MARKS:-0}" -lt 2 ]; then
+    unmeasured "fewer than two frames carried the mark, so there was nothing to compare: the opening was photographed but the mark was not in it"
+  else
+    INKS=$(grep -E "  mark  " ev/opening-frames.txt | grep -o "ink=[0-9]*dp" | sort -u | tr '\n' ' ')
+    CENTRES=$(grep -E "  mark  " ev/opening-frames.txt | grep -o "centre=[0-9]*,[0-9]*" | sort -u | tr '\n' ' ')
+    FILLS=$(grep -E "  mark  " ev/opening-frames.txt | grep -o "fill=#[0-9a-f]*" | sort -u | tr '\n' ' ')
+    echo "  ink sizes seen: ${INKS:-none}"
+    echo "  centres seen:   ${CENTRES:-none}"
+    echo "  fills seen:     ${FILLS:-none}"
+    INK_N=$(echo "$INKS" | wc -w | tr -d ' ')
+    CENTRE_N=$(echo "$CENTRES" | wc -w | tr -d ' ')
+    FILL_N=$(echo "$FILLS" | wc -w | tr -d ' ')
+    if [ "${INK_N:-0}" -gt 1 ]; then
+      fail "the mark changes size during the opening ($INKS): a person sees the opening screen twice, which is what he reported"
+    fi
+    if [ "${CENTRE_N:-0}" -gt 1 ]; then
+      fail "the mark moves during the opening ($CENTRES): the second surface is not where the first one was"
+    fi
+    if [ "${FILL_N:-0}" -gt 1 ]; then
+      fail "the fill changes during the opening ($FILLS): the hand-over is visible as a colour change"
+    fi
+    # A mark that vanishes and comes back reads as the opening repeating, even at the same size.
+    GAP=$(awk '/  mark  /{print "M"} /  no mark|page/{print "G"}' ev/opening-frames.txt | tr -d '\n')
+    case "$GAP" in
+      M*G*M*) fail "the mark disappears and comes back during the opening (frame order $GAP), which reads as the opening repeating" ;;
+    esac
+    if [ "$FAILS" -eq 0 ]; then
+      echo "PASS: one uninterrupted opening: the mark is ${INKS% } at ${CENTRES% } on ${FILLS% } in every frame that carries it, and it never vanishes and returns"
+    fi
+  fi
+else
+  unmeasured "no measured frames, so nothing is claimed about the opening"
+fi
+
+echo "=== summary"
+echo "  failures: $FAILS, frames: $(ls ev/f*.png 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed or could not be measured"; exit 1; fi
+echo "RESULT: the opening is one screen"

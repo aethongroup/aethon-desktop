@@ -1,0 +1,111 @@
+name: Opening gate
+# One question, for any of our APKs: does the app's opening read as one screen?
+#
+# Android puts a splash up before any of our code runs (values-v31/styles.xml), and the app then draws its
+# own opening (the window background / the cover). If those two are not the same screen the mark moves,
+# changes size, or comes back after vanishing - which is what he described as the opening screen repeating.
+#
+# Takes the APK from a build run's artifact, so the binary measured is the binary built. Every verdict is
+# PASS, FAIL or NOT MEASURED, and NOT MEASURED fails the run: a gate that could not get its evidence has not
+# answered the question.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+      apk_glob:
+        description: Shell glob for the APK inside that artifact (for example 'Almahdy-Android-*.apk')
+        required: true
+        type: string
+      pkg:
+        description: Package name (for example com.aethon.almahdy)
+        required: true
+        type: string
+      act:
+        description: Launch activity, package/.Activity
+        required: true
+        type: string
+      fill:
+        description: The app's own fill colour as #rrggbb, which is what both surfaces must show
+        required: true
+        type: string
+      api_level:
+        description: API level of the emulator (31 or higher, because below that there is no platform splash to compare)
+        required: true
+        default: '34'
+        type: string
+      log_tag:
+        description: Logcat tag the app logs its own markers under (optional)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: opening-gate
+  cancel-in-progress: false
+
+jobs:
+  opening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the gate looks for it
+        run: |
+          set -e
+          ls -lR apk | head -40
+          found=$(find apk -name "${{ inputs.apk_glob }}" | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no APK matching ${{ inputs.apk_glob }}"; exit 1; }
+          cp "$found" .
+          sha256sum ./*.apk
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Without this the emulator action finds /dev/kvm root-only and starts the emulator with -accel off,
+      # which the emulator refuses. Four CORTEX dispatches died there before this rule was added.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open it and photograph the opening
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          # One line: this action runs the script through /usr/bin/sh.
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' FILL='${{ inputs.fill }}' LOG_TAG='${{ inputs.log_tag }}' bash tools/release/gate/opening.sh"
+
+      - name: The frames and the logs, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opening-gate-${{ inputs.pkg }}-evidence
+          path: |
+            ev/
+            ev/*.png
+          if-no-files-found: warn
