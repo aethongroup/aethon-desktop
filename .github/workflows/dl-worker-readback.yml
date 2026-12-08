@@ -1,0 +1,50 @@
+name: Download router readback
+# Reads the deployed aethon-dl script and compares it with tools/release/datum-dl-worker/worker.js.
+# It deploys nothing. A deploy that lands nowhere looks exactly like one that worked, and a
+# quick-edit change in the dashboard looks exactly like the repo until the bytes are compared.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: aethon-dl
+jobs:
+  readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Fetch the deployed script and compare its bytes with the repo copy
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${CF:-}" || { echo "FAIL: no Cloudflare token secret on this repo, so the deployed script cannot be read"; exit 1; }
+          curl -sS -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live.js
+          echo "live script: $(wc -c < /tmp/live.js) bytes sha256 $(sha256sum /tmp/live.js | cut -d' ' -f1)"
+          R=tools/release/datum-dl-worker/worker.js
+          echo "repo copy:   $(wc -c < $R) bytes sha256 $(sha256sum $R | cut -d' ' -f1)"
+          python3 - <<'PY'
+          import hashlib, sys
+          live = open('/tmp/live.js','rb').read()
+          repo = open('tools/release/datum-dl-worker/worker.js','rb').read()
+          if live == repo:
+              print('SAME: the deployed script and the repo copy are the same bytes')
+              sys.exit(0)
+          print('DIFFER: deployed %d bytes, repo %d bytes' % (len(live), len(repo)))
+          # Say where they part, in line numbers, so the difference is a fact and not a shrug.
+          l = live.decode('utf-8','replace').splitlines()
+          r = repo.decode('utf-8','replace').splitlines()
+          import difflib
+          d = [x for x in difflib.unified_diff(r, l, 'repo', 'deployed', n=0, lineterm='')]
+          print('first 40 diff lines:')
+          print('\n'.join(x[:200] for x in d[:40]))
+          print('diff lines: %d' % len(d))
+          sys.exit(1)
+          PY
