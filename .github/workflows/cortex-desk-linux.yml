@@ -67,7 +67,14 @@ jobs:
         run: |
           set -e
           DEB=$(ls work/dist/*.deb | head -1)
-          sudo dpkg -i "$DEB" || { sudo apt-get -f install -y; sudo dpkg -i "$DEB"; }
+          # The deb declares the Electron runtime libraries, and a bare runner does not have them, so
+          # dpkg -i alone stops at "dependency problems prevent configuration" and the app can never be
+          # launched. Install the runtime first, then the package, then prove it is configured.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 xvfb \
+            || sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 xvfb
+          sudo dpkg -i "$DEB" || { sudo apt-get install -y -f; sudo dpkg -i "$DEB"; }
+          dpkg -s cortex-desktop >/dev/null 2>&1 || { echo "FAIL: cortex-desktop is not installed after dpkg -i"; exit 1; }
           echo "--- what the system now has installed"
           dpkg -l | grep -iE 'cortex|omniverse' || true
           PKG=$(dpkg-deb -f "$DEB" Package)
@@ -83,7 +90,6 @@ jobs:
           echo "$BIN"
           case "$BIN" in *cortex*) echo "PASS: the installed binary is named for CORTEX ($BIN)";; *) echo "FAIL: the installed binary is $BIN, not a CORTEX name"; exit 1;; esac
           echo "--- launching it headless for a few seconds"
-          sudo apt-get install -y xvfb >/dev/null 2>&1 || true
           ( xvfb-run -a "$BIN" > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid )
           sleep 12
           if kill -0 "$(cat /tmp/app.pid)" 2>/dev/null; then
