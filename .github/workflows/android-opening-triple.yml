@@ -70,6 +70,13 @@ jobs:
           mkdir -p ev
           { echo "label: $LABEL"; echo "tag: ${{ inputs.tag }}"; echo "asset: ${{ inputs.apk }}"; cat sha256.txt; cat rel.sha256 2>/dev/null || true; } > ev/manifest.txt
 
+      - name: ffmpeg, for cutting the recording
+        run: |
+          command -v ffmpeg >/dev/null && { ffmpeg -version | head -1; exit 0; }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+
       # Without this the emulator action finds /dev/kvm root-only and starts the emulator with -accel off.
       - name: Enable KVM
         run: |
@@ -100,5 +107,6 @@ jobs:
             ev/manifest.txt
             ev/logcat.txt
             ev/strip/
+            ev/open.mp4
             ev/ui-ready.xml
           if-no-files-found: warn

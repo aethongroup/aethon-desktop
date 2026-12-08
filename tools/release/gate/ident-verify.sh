@@ -61,11 +61,12 @@ vis = re.sub(r'<style\b.*?</style>', '', vis, flags=re.S | re.I)
 vis = re.sub(r'<!--.*?-->', '', vis, flags=re.S)
 vis = re.sub(r'<[^>]+>', ' ', vis)
 n = vis.count('Sentrix')
-print('visible "Sentrix" occurrences in the page:', n)
-sys.exit(1 if n else 0)
+i = vis.count('IDENT')
+print('visible "Sentrix" occurrences in the page:', n, '- visible "IDENT" occurrences:', i)
+sys.exit(1 if n or not i else 0)
 PY2
-[ "$VIS_RC" -eq 0 ] || { echo "FAIL: the page still shows the word Sentrix where a person can read it"; exit 1; }
-echo "PASS: nothing a person can read in the page says Sentrix"
+[ "$VIS_RC" -eq 0 ] || { echo "FAIL: the page either shows Sentrix where a person can read it, or never says IDENT at all"; exit 1; }
+echo "PASS: nothing a person can read in the page says Sentrix, and the page reads IDENT"
 # i18n.js is a strings file: every line of it is read by someone, so it is judged raw. index.html is
 # judged on its rendered text above, and only there: its scripts carry identifiers such as
 # /SentrixApp/, which no person reads. A raw grep over index.html contradicts that check and failed a
@@ -83,11 +84,20 @@ while read -r a; do
   fi
 done < "$W/assets.txt"
 unzip -p "$APK" assets/index.html > "$W/idx.html"
-grep -o "<title>[^<]*</title>" "$W/idx.html" | head -1
-grep -o "<h1[^>]*>[^<]*</h1>" "$W/idx.html" | head -1
-grep -q "<title>IDENT</title>" "$W/idx.html" || { echo "FAIL: the window title is not IDENT"; exit 1; }
-grep -q "<h1>IDENT</h1>" "$W/idx.html" || { echo "FAIL: the in-app header is not IDENT"; exit 1; }
-echo "PASS: window title and header both read IDENT"
+# The title is judged on what it says, not on matching one exact string: the console's page is titled
+# "IDENT console", and demanding "<title>IDENT</title>" failed a correct build on 2026-12-08
+# (run 48039990749). There is no <h1> on that page at all, so the brand is judged by the rendered text
+# above, which now requires IDENT to be present as well as Sentrix to be absent.
+TITLE=$(grep -o "<title>[^<]*</title>" "$W/idx.html" | head -1)
+echo "  window title: ${TITLE:-none}"
+case "$TITLE" in
+  *IDENT*) : ;;
+  *) echo "FAIL: the window title does not read IDENT (${TITLE:-no title})"; exit 1 ;;
+esac
+case "$TITLE" in
+  *entrix*) echo "FAIL: the window title still says Sentrix"; exit 1 ;;
+esac
+echo "PASS: the window title reads IDENT: $TITLE"
 # The payload must be the build the site serves, and the APK must say which build that is. This is the
 # check that would have caught a v290 page inside an app while the site served v293.
 unzip -p "$APK" assets/build.txt > "$W/build.txt" 2>/dev/null || { echo "FAIL: the APK carries no assets/build.txt, so it has no build line and no parity check"; exit 1; }

@@ -64,6 +64,8 @@ adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | grep -E "S
 echo
 wait $REC 2>/dev/null || true
 adb pull /sdcard/open.mp4 /tmp/open.mp4 >/dev/null 2>&1 || true
+cp /tmp/open.mp4 "$OUT/open.mp4" 2>/dev/null || true
+command -v ffmpeg >/dev/null || { echo "FAIL: ffmpeg is not on this machine, so the recording cannot be cut"; exit 3; }
 ls -l /tmp/open.mp4 || { echo "FAIL: no recording came back, so the opening was not photographed"; exit 1; }
 ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames,duration \
   -of default=nw=1 /tmp/open.mp4 | sed 's/^/  /'
