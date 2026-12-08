@@ -174,8 +174,9 @@ a{color:inherit}
 .welcome.tight .orb-hero{width:74px;height:74px;margin-block-start:0}
 .welcome.tight h1{margin-top:2px;font-size:clamp(20px,4.6vw,28px)}
 .welcome.tight p{font-size:13.5px;line-height:1.5}
-.welcome.tight .suggest{margin-top:6px;gap:8px}
-.welcome.tight .sug{padding:9px 18px}
+.welcome.tight .suggest{margin-top:6px;gap:5px}
+.welcome.tight .sug{padding:8px 14px}
+.welcome.tight .hero-state{margin-top:8px}
 .welcome h1{font-size:clamp(24px,5vw,34px);margin:10px 0 0;font-weight:700;letter-spacing:-.01em}
 .welcome p{color:var(--muted);margin:0;max-width:520px;line-height:1.75;font-size:14.5px}
 .suggest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;width:100%;max-width:560px}

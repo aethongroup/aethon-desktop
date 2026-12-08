@@ -51,22 +51,40 @@ if (args.includes('--selftest')) {
   process.exit(caught && ok.fails.length === 0 ? 0 : 1);
 }
 
+/* /version.json has to answer JSON carrying the same build. A path that falls through to the
+   single-page fallback answers 200 with the app's HTML, and a drift check reads a hit and no number. */
+function checkVersion(json, ctype, label, want) {
+  const fails = [];
+  if (!/json/i.test(ctype || '')) fails.push(`${label}: /version.json is served as "${ctype || 'no content-type'}", not JSON`);
+  let obj = null;
+  try { obj = JSON.parse(json); } catch (e) { fails.push(`${label}: /version.json is not JSON (${String(json).slice(0, 60).replace(/\s+/g, ' ')}...)`); }
+  if (obj && obj.build !== want) fails.push(`${label}: /version.json says ${obj.build} but the page reports ${want}`);
+  return fails;
+}
+
 let page, sw, label;
 if (BASE) {
   const pageRes = await fetch(`${BASE}/?r=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
   page = await pageRes.text();
   const swRes = await fetch(`${BASE}/sw.js?r=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
   sw = await swRes.text();
+  const vRes = await fetch(`${BASE}/version.json?r=${Date.now()}`, { headers: { 'cache-control': 'no-cache' } });
+  const vText = await vRes.text();
+  var vFails = checkVersion(vText, vRes.headers.get('content-type'), BASE, grab(page, 'build'));
   label = BASE;
 } else if (DIR) {
   page = readFileSync(join(DIR, 'index.html'), 'utf8');
   sw = readFileSync(join(DIR, 'sw.js'), 'utf8');
+  var vRaw = '';
+  try { vRaw = readFileSync(join(DIR, 'version.json'), 'utf8'); } catch (e) { vRaw = ''; }
+  var vFails = checkVersion(vRaw, 'application/json', DIR, grab(page, 'build'));
   label = DIR;
 } else {
   console.error('give --base <url> or --dir <tree>'); process.exit(2);
 }
 
 const r = compare(label, page, sw);
-for (const f of r.fails) console.log(`FAIL ${f}`);
-if (r.fails.length) process.exit(1);
-console.log(`PASS: ${label} reports ${r.reported}, its app build is ${r.appBuild}, and its service worker cache is ${r.cache} - one build, three agreeing numbers`);
+const fails = [...r.fails, ...(typeof vFails !== 'undefined' ? vFails : [])];
+for (const f of fails) console.log(`FAIL ${f}`);
+if (fails.length) process.exit(1);
+console.log(`PASS: ${label} reports ${r.reported}, its app build is ${r.appBuild}, its service worker cache is ${r.cache}, and /version.json says the same - one build, four agreeing numbers`);

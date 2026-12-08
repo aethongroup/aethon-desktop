@@ -252,10 +252,26 @@
     if (!w) return;
     var pane = w.clientHeight;
     if (!pane) return;
-    w.classList.toggle('compact', pane < 560);
-    w.classList.remove('tight');
-    if (w.scrollHeight > pane + 1) w.classList.add('tight');
-    w.classList.toggle('scrolls', w.scrollHeight > pane + 1);
+    /* Measure the thing the check measures: the gap between the last card and the composer's top edge,
+       not the pane's own overflow. The composer floats over the bottom of this list, so a pane that
+       "fits" can still park the last card underneath it - the Linux UI check caught the last card
+       12px under the composer at the default window size while every height test said it fitted.
+       Tighten the cards first, drop the hero art only if that is still not enough, and re-measure
+       after each step because both steps change the height they are measuring. */
+    function gap() {
+      var comp = document.querySelector('.composer');
+      var sug = w.querySelectorAll('.sug');
+      var last = sug.length ? sug[sug.length - 1] : null;
+      if (!comp || !last) return null;
+      return Math.round(comp.getBoundingClientRect().top - last.getBoundingClientRect().bottom);
+    }
+    w.classList.remove('compact', 'tight');
+    var g = gap();
+    if (g !== null && g < 8) w.classList.add('tight');
+    g = gap();
+    if (g !== null && g < 8) w.classList.add('compact');
+    g = gap();
+    w.classList.toggle('scrolls', w.scrollHeight > pane + 1 || (g !== null && g < 0));
   }
   function schedule() { clearTimeout(window.__fitT); window.__fitT = setTimeout(fitWelcome, 50); }
   if (document.readyState !== 'loading') schedule(); else document.addEventListener('DOMContentLoaded', schedule);
