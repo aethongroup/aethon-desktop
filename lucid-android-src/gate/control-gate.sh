@@ -88,9 +88,15 @@ print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text")
 PY
 }
 
+# open_panel [hard]
+# A soft open brings the panel to the front. A hard open force-stops first, which is the only way to
+# read the app's cold-start state - and the only thing that also kills the bound accessibility service,
+# so it is used once, before the service is enabled, and never inside a retry loop.
 open_panel() {
-  adb_t shell am force-stop "$PKG" >/dev/null 2>&1
-  sleep 1
+  if [ "${1:-soft}" = hard ]; then
+    adb_t shell am force-stop "$PKG" >/dev/null 2>&1
+    sleep 1
+  fi
   adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   sleep 3
   # A system dialog in front of the panel is not a panel: if one is there, answer it and read again.
@@ -123,7 +129,7 @@ adb_t shell settings put secure enabled_accessibility_services "" >/dev/null 2>&
 adb_t shell svc wifi disable >/dev/null 2>&1
 
 echo "== the panel says phone control is off"
-open_panel
+open_panel hard
 dump_ui "$OUT/ui-off.xml" && note "panel text: $(panel_text "$OUT/ui-off.xml" | cut -c1-200)"
 TXT=$(panel_text "$OUT/ui-off.xml")
 case "$TXT" in
@@ -154,7 +160,7 @@ note "dumpsys accessibility: $(adb_t shell dumpsys accessibility 2>/dev/null | g
 # status is read fresh rather than from a screen drawn before the bind.
 TXT=""
 for i in 1 2 3 4; do
-  open_panel
+  open_panel soft
   dump_ui "$OUT/ui-on.xml"
   TXT=$(panel_text "$OUT/ui-on.xml")
   case "$TXT" in
@@ -196,7 +202,7 @@ adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "setti
 echo "== stop, from the panel, while the task is running"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || note "wifi did not read as off before the stop test"
-open_panel
+open_panel soft
 tap_label "Start the task" || true
 sleep 1
 tap_label "Stop" || true
