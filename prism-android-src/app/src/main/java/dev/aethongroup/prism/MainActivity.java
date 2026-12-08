@@ -13,6 +13,7 @@ import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import androidx.webkit.WebViewAssetLoader;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -54,6 +55,18 @@ public class MainActivity extends Activity {
     private static final int REQ_CAPTURE = 91;
     private PermissionRequest pendingCapture;
     private final java.util.Set<String> deniedOnce = new java.util.HashSet<>();
+
+    /* The page is served from this https origin instead of file:///android_asset. A WebView refuses
+       getUserMedia on a file:// page before Android is ever asked, so no manifest entry and no
+       onPermissionRequest override could ever produce a permission sheet there. The host is the one
+       androidx.webkit reserves for exactly this. */
+    static final String ASSET_ORIGIN = "https://appassets.androidplatform.net/assets/index.html";
+    private WebViewAssetLoader assetLoader;
+    /* The page's localStorage lives per origin, so moving the page to https leaves everything saved
+       under file:// behind. On the first launch after this change the old origin is read once and copied
+       into the new one before the shell is shown there. */
+    private boolean migrating;
+    private String pendingStorage;
 
     private boolean granted(String perm) {
         return checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -145,9 +158,60 @@ public class MainActivity extends Activity {
                 if (pendingCapture == request) pendingCapture = null;
             }
         });
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                /* The service worker is served from the same origin as the page. A worker would keep
+                   answering from its own cache after an APK update put new bytes in assets/, which is a
+                   stale shell nobody can clear. In the app the assets ARE the cache, so registration is
+                   refused here rather than left to chance. */
+                .addPathHandler("/assets/sw.js", new WebViewAssetLoader.PathHandler() {
+                    @Override
+                    public android.webkit.WebResourceResponse handle(String path) {
+                        return new android.webkit.WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                                new java.util.HashMap<String, String>(), null);
+                    }
+                })
+                .build();
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+                return assetLoader.shouldInterceptRequest(req.getUrl());
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (migrating) {
+                    /* Old origin: read what the page saved there and carry it across. */
+                    if (url != null && url.startsWith("file:")) {
+                        view.evaluateJavascript(
+                                "(function(){try{return JSON.stringify(Object.assign({},localStorage));}catch(e){return '{}';}})()",
+                                new ValueCallback<String>() {
+                                    @Override
+                                    public void onReceiveValue(String v) {
+                                        pendingStorage = v;
+                                        web.loadUrl(ASSET_ORIGIN);
+                                    }
+                                });
+                        return;
+                    }
+                    /* New origin: write those keys in before anything else runs, then stop migrating. */
+                    if (url != null && url.startsWith("https://appassets.androidplatform.net")) {
+                        String dump = (pendingStorage == null || "null".equals(pendingStorage)) ? "{}" : pendingStorage;
+                        view.evaluateJavascript(
+                                "(function(){try{var o=" + dump + ";var n=0;for(var k in o){try{localStorage.setItem(k,o[k]);n++;}catch(e){}}return n;}catch(e){return -1;}})()",
+                                new ValueCallback<String>() {
+                                    @Override
+                                    public void onReceiveValue(String n) {
+                                        Log.i(TAG, "storage migrated keys=" + n);
+                                        getSharedPreferences("prism", MODE_PRIVATE).edit()
+                                                .putBoolean("httpsMigrated", true).apply();
+                                        migrating = false;
+                                        pendingStorage = null;
+                                        pushSafeAreas();
+                                    }
+                                });
+                    }
+                }
                 // The account page hands the code back to the app's scheme, not to a file://
                 // URL: the backend refuses those. Set before anyone can tap sign-in.
                 view.evaluateJavascript("window.AethonReturn=" + "'" + RETURN_URL + "'", null);
@@ -188,7 +252,13 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(rootView);
         applySafeAreas(rootView);
-        web.loadUrl("file:///android_asset/index.html");
+        if (getSharedPreferences("prism", MODE_PRIVATE).getBoolean("httpsMigrated", false)) {
+            web.loadUrl(ASSET_ORIGIN);
+        } else {
+            /* One launch on the old origin to carry its storage over, then the shell lives on https. */
+            migrating = true;
+            web.loadUrl("file:///android_asset/index.html");
+        }
 
         handleReturn(getIntent());
         goFullScreen();
@@ -275,8 +345,13 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(js, null);
     }
 
+    /* Fullscreen is the window laying out across the whole screen, not content drawn under bars that are
+       still there. Decor-fits-system-windows is off on R+, and the bars are hidden and come back only as a
+       transient swipe. The existing onResume and onWindowFocusChanged re-apply it, because a dialog, the
+       keyboard or a permission sheet brings the bars back and they would otherwise stay. */
     private void goFullScreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
                 c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
@@ -523,6 +598,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        goFullScreen();
         bringPageBack("resume");
         readAndPush();
         Updater.resumePendingInstall(this);
