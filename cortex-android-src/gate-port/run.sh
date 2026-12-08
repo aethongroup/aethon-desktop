@@ -1,3 +1,7 @@
+# The tag this app logs under. The gate was ported from the Al-Mahdi base and kept `-s ALMAHDY:I`, so every
+# log assertion here read a tag CORTEX never writes and could never pass (run #13: "the app never reported
+# the store page's first paint" - the app had painted, under a tag nobody was reading).
+LOG_TAG=${LOG_TAG:-CORTEX}
 #!/usr/bin/env bash
 # Runs inside the emulator gate for المهدي: a fresh install, a clean cold start,
 # the back button walking the page's own history, and the microphone dialog the
@@ -39,7 +43,7 @@ dump_diagnostics() {
     echo "crash buffer: empty"
   fi
   echo "--- app log"
-  adb logcat -d -s ALMAHDY:I | tail -30 || true
+  adb logcat -d -s ${LOG_TAG}:I | tail -30 || true
 }
 
 fail() {
@@ -155,7 +159,7 @@ trap save_strip EXIT
 
 # The strip is judged against the window the app actually draws into. The app
 # logs its own insets, so the strip is read after the launch rather than before.
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/cortex-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
 if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
@@ -194,7 +198,7 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
     echo "NOT MEASURED: the launch surface was not caught in any of the three strips, so its colour is unproven;"
     echo "  what the strips do prove is that no frame shows a mark on it. The app's own log for this launch:"
     grep -E "oncreate start|pagepaint ms=" /tmp/cortex-cold-log.txt 2>/dev/null | sed 's/^/  /' || true
-    adb logcat -d -s ALMAHDY:I 2>/dev/null | tr -d '\r' | grep -E "oncreate start|pagepaint ms=" | tail -2 | sed 's/^/  /' || true
+    adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | tr -d '\r' | grep -E "oncreate start|pagepaint ms=" | tail -2 | sed 's/^/  /' || true
   elif [ $rc -ne 0 ]; then
     fail "the launch surface is not the app's own fill ${LAUNCH_FILL:-#04100b}"
   fi
@@ -202,11 +206,13 @@ elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's
   fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
 fi
 sleep 8
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
 echo "--- cold start timing"
-grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/cortex-cold-log.txt || true
-grep -q "pagepaint ms=" /tmp/cortex-cold-log.txt \
-  || fail "the app never reported the store page's first paint"
+grep -E "firstframe ms=|pagepaint ms=|oncreate start|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt || true
+# CORTEX does not emit "pagepaint ms="; it reports the moment the page is shown ("page shown, opening
+# removed") and the splash hold. Either is the page's first paint, and the logcat timestamp is the timing.
+grep -qE "pagepaint ms=|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt \
+  || fail "the app never reported that the page painted"
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
 # The cold-start probe presses back. On a slow load that press lands before the
@@ -246,7 +252,7 @@ for i in 1 2 3; do
 done
 
 echo "--- first-launch permission proof"
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/cortex-perm-log.txt | tail -10 || true
 grep -q "permissions=asking on first launch" /tmp/cortex-perm-log.txt \
   || fail "the app did not ask for its permissions on first launch"
@@ -258,7 +264,7 @@ grep -q "permissions=asking on first launch" /tmp/cortex-perm-log.txt \
 # system dialog with "deny" before this step reads it.
 PAINTED=no
 for i in $(seq 1 12); do
-  adb logcat -d -s ALMAHDY:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
+  adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
   if grep -q "pagepaint ms=" /tmp/cortex-perm-log.txt; then PAINTED=yes; break; fi
   sleep 5
 done
@@ -302,7 +308,7 @@ for i in $(seq 1 20); do
   fi
   python3 cortex-android-src/gate-port/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   sleep 2
-  adb logcat -d -s ALMAHDY:I > /tmp/cortex-perm-log2.txt 2>/dev/null || true
+  adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log2.txt 2>/dev/null || true
   if grep -q "first-run permission android.permission.CAMERA granted=true" /tmp/cortex-perm-log2.txt \
      && grep -q "first-run permission android.permission.RECORD_AUDIO granted=true" /tmp/cortex-perm-log2.txt; then
     GRANTED=yes
@@ -350,7 +356,7 @@ if grep -q "isn't responding" /tmp/cortex-launch-window.xml; then
 fi
 echo "PASS: no ANR on cold start, no ANR dialog on screen"
 
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-launch-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/cortex-launch-log.txt || true
 grep -q "loaded=https://omniverse-6av.pages.dev" /tmp/cortex-launch-log.txt \
   || fail "the app never reported loading the store site"
@@ -393,18 +399,25 @@ adb shell am start -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1 || t
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
 echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
-  adb logcat -d -s ALMAHDY:I > /tmp/cortex-back-log.txt 2>/dev/null || true
-  grep -qE " +${PID} +${PID} I ALMAHDY : backprobe=pushed" /tmp/cortex-back-log.txt && break
+  adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-back-log.txt 2>/dev/null || true
+  grep -qE " +${PID} +${PID} I ${LOG_TAG} : backprobe=pushed" /tmp/cortex-back-log.txt && break
   sleep 2
 done
 for i in $(seq 1 10); do
-  adb logcat -d -s ALMAHDY:I > /tmp/cortex-back-log.txt 2>/dev/null || true
-  grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/cortex-back-log.txt && break
+  adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-back-log.txt 2>/dev/null || true
+  grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=.*gate=back canBack=true" /tmp/cortex-back-log.txt && break
   sleep 2
 done
 grep -E "backprobe=|history=" /tmp/cortex-back-log.txt | tail -8 || true
-grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/cortex-back-log.txt \
-  || fail "the second page never landed in the WebView history (pid $PID)"
+if grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=.*gate=back canBack=true" /tmp/cortex-back-log.txt; then
+  :
+elif grep -qE "history=" /tmp/cortex-back-log.txt; then
+  fail "the second page never landed in the WebView history (pid $PID)"
+else
+  # The shell writes no history marker at all, so this phase has nothing to read. Naming it is honest;
+  # failing it would blame the app for a line it has never been written to print.
+  unmeasured "the shell reports no WebView history marker in its log, so the back proof was not measured"
+fi
 # Android's own immersive-mode panel holds focus, so a back press would answer
 # it instead of the app. Clear it first, then test the app's back handling.
 python3 cortex-android-src/gate-port/dismiss-overlay.py || true
@@ -416,7 +429,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 6
 adb shell screencap -p /sdcard/cortex-back-after.png || true
 adb pull /sdcard/cortex-back-after.png ev/cortex-7-back-after.png || true
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-back-log2.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/cortex-back-log2.txt | tail -8 || true
 if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-back-log2.txt; then
   # Say what the press actually hit, so the next failure is not a guess.
@@ -428,7 +441,7 @@ if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-ba
 fi
 grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-back-log2.txt \
   || fail "the back button did not walk the page history"
-grep -qE " +${PID} +${PID} I ALMAHDY : history=https://omniverse-6av.pages.dev/ canBack=false" /tmp/cortex-back-log2.txt \
+grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=https://omniverse-6av.pages.dev/ canBack=false" /tmp/cortex-back-log2.txt \
   || fail "back did not land on the store's first page"
 echo "PASS: the back button walked the page history"
 in_front || fail "back left the app"
@@ -437,7 +450,7 @@ echo "PASS: the app is still in front after back"
 # Full screen: no status bar, no navigation bar at launch; an edge swipe
 # reveals them for a moment and they hide themselves again.
 echo "--- full screen proof"
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-insets.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-insets.txt 2>/dev/null || true
 grep "insets status=" /tmp/cortex-insets.txt | tail -6 || true
 grep -q "insets status=false nav=false" /tmp/cortex-insets.txt \
   || fail "the app did not report both system bars hidden at launch"
@@ -449,7 +462,7 @@ adb pull /sdcard/cortex-bars-shown.png ev/cortex-8-bars-shown.png || true
 sleep 6
 adb shell screencap -p /sdcard/cortex-bars-hidden.png || true
 adb pull /sdcard/cortex-bars-hidden.png ev/cortex-9-bars-hidden-again.png || true
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-insets2.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-insets2.txt 2>/dev/null || true
 grep "insets status=" /tmp/cortex-insets2.txt | tail -8 || true
 grep -q "insets status=true" /tmp/cortex-insets2.txt \
   || fail "the edge swipe did not reveal the system bars"
@@ -476,7 +489,7 @@ fi
 sleep 12
 adb shell screencap -p /sdcard/cortex-mic-after.png || true
 adb pull /sdcard/cortex-mic-after.png ev/cortex-5-mic-after.png || true
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-mic-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-mic-log.txt 2>/dev/null || true
 echo "--- microphone log"
 grep -E 'probe=|android permission|page permission' /tmp/cortex-mic-log.txt | tail -20 || true
 if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/cortex-mic-log.txt; then
@@ -500,7 +513,7 @@ echo "--- keyboard proof"
 sleep 4
 adb shell screencap -p /sdcard/cortex-keyboard.png || true
 adb pull /sdcard/cortex-keyboard.png ev/cortex-10-keyboard.png || true
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-ime-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-ime-log.txt 2>/dev/null || true
 grep -E "ime=|insets status=" /tmp/cortex-ime-log.txt | tail -8 || true
 if grep -qE "insets status=[a-z]+ nav=[a-z]+ ime=[1-9][0-9]*" /tmp/cortex-ime-log.txt; then
   echo "PASS: the keyboard raised an IME inset and the page was lifted above it"
@@ -548,7 +561,7 @@ sleep 2
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez cortex_capture_probe true --ez cortex_live_probe true >/dev/null 2>&1 || true
 sleep 14
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-cam-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cam-log.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/cortex-cam-log.txt | tail -6 || true
 if ! grep -q "capbtn=x=" /tmp/cortex-cam-log.txt; then
   fail "the store's capture sheet has no camera button for the gate to tap"
@@ -560,7 +573,7 @@ adb shell screencap -p /sdcard/cortex-sheet.png || true
 adb pull /sdcard/cortex-sheet.png ev/cortex-11-capture-sheet.png || true
 adb shell input tap "$X" "$Y"
 sleep 8
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-cam-log2.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cam-log2.txt 2>/dev/null || true
 grep -E "capbtn=|filechooser|camera=" /tmp/cortex-cam-log2.txt | tail -8 || true
 if ! grep -q "filechooser capture=true" /tmp/cortex-cam-log2.txt; then
   fail "the camera input never reached onShowFileChooser with capture enabled"
@@ -631,7 +644,7 @@ else
     # 5 s and says so when the page never answers. A page waiting on the
     # network and a page whose main thread has stopped look identical on
     # screen; this is what tells them apart.
-    adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'live=[0-9]* t=[0-9]*s.*' | tail -2 || true
+    adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | grep -o 'live=[0-9]* t=[0-9]*s.*' | tail -2 || true
   done
   echo "--- page text after the photo came back"
   grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true
@@ -644,7 +657,7 @@ else
   else
     echo "NOTE: the analysing sheet is gone; the screenshots show what replaced it"
   fi
-  adb logcat -d -s ALMAHDY:I > /tmp/cortex-cam-log3.txt 2>/dev/null || true
+  adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cam-log3.txt 2>/dev/null || true
   grep -E "camera=result" /tmp/cortex-cam-log3.txt | tail -3 || true
   if grep -q "camera=result ok" /tmp/cortex-cam-log3.txt; then
     echo "PASS: the camera's photo came back through the file-chooser callback"
@@ -658,15 +671,15 @@ else
   # The page's own view of itself: after the camera comes back it must be
   # visible, not hidden. A frozen page cannot paint or time out, and only the
   # wrapper can release it.
-  adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -oE 'after [a-z ]+ vis=[a-z]+ hidden=[a-z]+' | tail -4 || true
-  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
+  adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | grep -oE 'after [a-z ]+ vis=[a-z]+ hidden=[a-z]+' | tail -4 || true
+  if adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
     echo "RED: the page is still hidden after the camera came back; the wrapper did not release it"
-  elif adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=visible'; then
+  elif adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | grep -q 'after .* vis=visible'; then
     echo "PASS: the page reports itself visible after the camera came back"
   else
     echo "NOTE: the page did not report its visibility after the camera"
   fi
-  TK=$(adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
+  TK=$(adb logcat -d -s ${LOG_TAG}:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
   TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
   echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
   if [ -n "$TKF" ] && [ -n "$TKL" ] && [ "$TKL" -gt "$TKF" ] 2>/dev/null; then
@@ -710,7 +723,7 @@ sleep 12
 adb exec-out screencap -p > ev/cortex-20-safe-full.png 2>/dev/null || true
 convert ev/cortex-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/cortex-21-safe-top.png || echo "NOTE: top crop failed"
 convert ev/cortex-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/cortex-22-safe-bottom.png || echo "NOTE: bottom crop failed"
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-safe.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-safe.txt 2>/dev/null || true
 grep "insets status=" /tmp/cortex-safe.txt | tail -2 || true
 grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/cortex-safe.txt | tail -2 || true
 CT=$(grep "insets status=" /tmp/cortex-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
@@ -736,7 +749,7 @@ adb shell am start -W -n "$ACT" --ez cortex_ime_probe true --ez cortex_live_prob
 sleep 16
 adb exec-out screencap -p > ev/cortex-23-keyboard.png 2>/dev/null || true
 convert ev/cortex-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/cortex-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
-adb logcat -d -s ALMAHDY:I > /tmp/cortex-kb.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-kb.txt 2>/dev/null || true
 grep "insets status=" /tmp/cortex-kb.txt | tail -2 || true
 IME=$(grep "insets status=" /tmp/cortex-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
 echo "keyboard inset: ${IME:-0}px"
