@@ -83,7 +83,7 @@ window.LUCIDTR['nb-NO'] = {
   "Message Lucid…": "Melding til Lucid…",
   "Voice call": "Talesamtale",
   "Send": "Send",
-  "Your name (optional)": "Navnet ditt (valgfritt)",
+  "Your name (optional)": "Navn (valgfritt)",
   "Language": "Språk",
   "Playful orb": "Leken kule",
   "Bouncing dots": "Sprettende prikker",

@@ -83,7 +83,7 @@ window.LUCIDTR['hu-HU'] = {
   "Message Lucid…": "Üzenet a Lucidnak…",
   "Voice call": "Hanghívás",
   "Send": "Küldés",
-  "Your name (optional)": "A neved (nem kötelező)",
+  "Your name (optional)": "Név (opcionális)",
   "Language": "Nyelv",
   "Playful orb": "Játékos gömb",
   "Bouncing dots": "Pattogó pontok",

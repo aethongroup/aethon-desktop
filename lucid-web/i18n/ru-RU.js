@@ -82,7 +82,7 @@ window.LUCIDTR['ru-RU'] = {
  "Message Lucid…": "Написать Lucid…",
  "Voice call": "Голосовой вызов",
  "Send": "Отправить",
- "Your name (optional)": "Ваше имя (необязательно)",
+ "Your name (optional)": "Имя (необяз.)",
  "Language": "Язык",
  "Playful orb": "Игривый шар",
  "Bouncing dots": "Прыгающие точки",

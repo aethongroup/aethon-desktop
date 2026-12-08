@@ -83,7 +83,7 @@ window.LUCIDTR['el-GR'] = {
   "Message Lucid…": "Μήνυμα στο Lucid…",
   "Voice call": "Φωνητική κλήση",
   "Send": "Αποστολή",
-  "Your name (optional)": "Το όνομά σου (προαιρετικό)",
+  "Your name (optional)": "Όνομα (προαιρ.)",
   "Language": "Γλώσσα",
   "Playful orb": "Παιχνιδιάρικη σφαίρα",
   "Bouncing dots": "Αναπηδούσες κουκκίδες",

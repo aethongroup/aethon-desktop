@@ -85,7 +85,7 @@ window.LUCIDTR['vi-VN'] = {
   "Message Lucid…": "Nhắn cho Lucid…",
   "Voice call": "Gọi thoại",
   "Send": "Gửi",
-  "Your name (optional)": "Tên của bạn (tùy chọn)",
+  "Your name (optional)": "Tên (tùy chọn)",
   "Language": "Ngôn ngữ",
   "Playful orb": "Quả cầu vui nhộn",
   "Bouncing dots": "Chấm nảy",

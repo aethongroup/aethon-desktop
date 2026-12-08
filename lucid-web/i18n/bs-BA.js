@@ -82,7 +82,7 @@ window.LUCIDTR['bs-BA'] = {
  "Message Lucid…": "Pošalji poruku za LUCID…",
  "Voice call": "Glasovni poziv",
  "Send": "Pošalji",
- "Your name (optional)": "Vaše ime (opcionalno)",
+ "Your name (optional)": "Ime (opcionalno)",
  "Language": "Jezik",
  "Playful orb": "Razigrana kugla",
  "Bouncing dots": "Tačke koje odskakuju",

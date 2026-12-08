@@ -83,7 +83,7 @@ window.LUCIDTR['ro-RO'] = {
   "Message Lucid…": "Mesaj către Lucid…",
   "Voice call": "Apel vocal",
   "Send": "Trimite",
-  "Your name (optional)": "Numele tău (opțional)",
+  "Your name (optional)": "Nume (opțional)",
   "Language": "Limbă",
   "Playful orb": "Glob jucăuș",
   "Bouncing dots": "Puncte săltărețe",

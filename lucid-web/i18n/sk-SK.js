@@ -83,7 +83,7 @@ window.LUCIDTR['sk-SK'] = {
   "Message Lucid…": "Správa pre Lucid…",
   "Voice call": "Hlasový hovor",
   "Send": "Odoslať",
-  "Your name (optional)": "Vaše meno (voliteľné)",
+  "Your name (optional)": "Meno (voliteľné)",
   "Language": "Jazyk",
   "Playful orb": "Hravá guľa",
   "Bouncing dots": "Skáčuce bodky",

@@ -82,7 +82,7 @@ window.LUCIDTR['th-TH'] = {
  "Message Lucid…": "ส่งข้อความหา LUCID…",
  "Voice call": "โทรด้วยเสียง",
  "Send": "ส่ง",
- "Your name (optional)": "ชื่อของคุณ (ไม่บังคับ)",
+ "Your name (optional)": "ชื่อ (ไม่บังคับ)",
  "Language": "ภาษา",
  "Playful orb": "ทรงกลมขี้เล่น",
  "Bouncing dots": "จุดเด้งดึ๋ง",

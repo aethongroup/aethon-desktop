@@ -37,3 +37,22 @@ After the counter and the document contract: four builds out of four returned co
 `/api/health` named two features that were down (image and vision) with the exact model and error.
 
 The lesson in one line: a swallowed error is not a handled error.
+
+## Narrow fields: a translated string can be correct and still not fit
+
+The settings screen puts some strings in a 118px box at 360px wide, and a placeholder longer than that
+is clipped mid-word. Greek shipped as "Το όνομά σου (προα…" - every key present, every gate green, and
+still visibly broken on the one screen a person looks at.
+
+The fix is to shorten the string, not to let the box clip it. The measured budget at 360px is 118px of
+content box, which is roughly 17-18 Latin characters; the rule for every batch is that the name
+placeholder fits in that box in every language it ships in. Measure, do not count characters:
+
+  - open the app at 360x800, open Settings, and measure the placeholder with the field's own computed
+    font (canvas measureText) against the field's clientWidth minus padding. In 2026-12 twelve packs
+    failed that measurement, including de-DE and es-ES, which had shipped a version earlier.
+  - "Nome (opcional)", "Nom (optionnel)", "Όνομα (προαιρ.)" are the shapes that fit; "O seu nome
+    (opcional)" and "Il tuo nome (facoltativo)" are the shapes that do not.
+
+A future batch from the language audit needs this pass before it ships. Counting characters in the
+source string is not enough, because the same length is wider in Greek or Vietnamese than in English.

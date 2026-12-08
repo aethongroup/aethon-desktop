@@ -85,7 +85,7 @@ window.LUCIDTR['pl-PL'] = {
   "Message Lucid…": "Napisz do Lucid…",
   "Voice call": "Połączenie głosowe",
   "Send": "Wyślij",
-  "Your name (optional)": "Twoje imię (opcjonalnie)",
+  "Your name (optional)": "Imię (opcjonal.)",
   "Language": "Język",
   "Playful orb": "Wesoła kula",
   "Bouncing dots": "Podskakujące kropki",

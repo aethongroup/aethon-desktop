@@ -83,7 +83,7 @@ window.LUCIDTR['fi-FI'] = {
   "Message Lucid…": "Viesti Lucidille…",
   "Voice call": "Äänipuhelu",
   "Send": "Lähetä",
-  "Your name (optional)": "Nimesi (valinnainen)",
+  "Your name (optional)": "Nimi (valinn.)",
   "Language": "Kieli",
   "Playful orb": "Leikkisä pallo",
   "Bouncing dots": "Pomppivat pisteet",

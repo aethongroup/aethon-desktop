@@ -82,7 +82,7 @@ window.LUCIDTR['af-ZA'] = {
  "Message Lucid…": "Stuur boodskap aan Lucid…",
  "Voice call": "Stemoproep",
  "Send": "Stuur",
- "Your name (optional)": "Jou naam (opsioneel)",
+ "Your name (optional)": "Naam (opsioneel)",
  "Language": "Taal",
  "Playful orb": "Speelse bol",
  "Bouncing dots": "Wippende kolletjies",

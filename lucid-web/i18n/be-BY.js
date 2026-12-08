@@ -82,7 +82,7 @@ window.LUCIDTR['be-BY'] = {
  "Message Lucid…": "Напісаць Lucid…",
  "Voice call": "Галасавы выклік",
  "Send": "Адправіць",
- "Your name (optional)": "Ваша імя (неабавязкова)",
+ "Your name (optional)": "Імя (неабавязк.)",
  "Language": "Мова",
  "Playful orb": "Гуллівы шар",
  "Bouncing dots": "Скачучыя кропкі",

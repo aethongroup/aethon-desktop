@@ -85,7 +85,7 @@ window.LUCIDTR['uk-UA'] = {
   "Message Lucid…": "Написати Lucid…",
   "Voice call": "Голосовий виклик",
   "Send": "Надіслати",
-  "Your name (optional)": "Ваше ім'я (необов'язково)",
+  "Your name (optional)": "Ім'я (необов.)",
   "Language": "Мова",
   "Playful orb": "Грайлива куля",
   "Bouncing dots": "Стрибучі крапки",

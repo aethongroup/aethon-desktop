@@ -82,7 +82,7 @@ window.LUCIDTR['az-AZ'] = {
  "Message Lucid…": "Lucid-ə mesaj yaz…",
  "Voice call": "Səsli zəng",
  "Send": "Göndər",
- "Your name (optional)": "Adınız (istəyə bağlı)",
+ "Your name (optional)": "Ad (istəyə bağlı)",
  "Language": "Dil",
  "Playful orb": "Oynaq sfera",
  "Bouncing dots": "Tullanan nöqtələr",
