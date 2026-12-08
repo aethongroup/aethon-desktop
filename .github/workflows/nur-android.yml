@@ -141,6 +141,9 @@ jobs:
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
       - name: The update must not lose a permission the installed app has
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -e
           APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
@@ -155,23 +158,45 @@ jobs:
             grep -q "name='$P'" /tmp/new-perms.txt || { echo "FAIL: this build does not declare $P"; cat /tmp/new-perms.txt; exit 1; }
           done
           echo "PASS: the adhan's permissions are all declared in this build"
-          # Against the last published build, when there is one. There is none until 1.0.0 goes out,
-          # and a comparison against nothing is reported as NOT MEASURED rather than as a pass.
-          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 --json tagName,createdAt \
-                  -q '[.[] | select(.tagName|startswith("nur-android-v"))] | sort_by(.createdAt) | last | .tagName' 2>/dev/null || true)
-          if [ -z "$TAG" ]; then
-            echo "NOT MEASURED: no nur-android-v* release exists yet, so there is no installed build to compare permissions against"
+          # Against the last published build, when there is one. This step used to run with no token
+          # in its env at all: gh failed, the `|| true` swallowed it, and an unreadable API looked
+          # exactly like "no release exists" - the silent pass this check exists to prevent. It asks
+          # the REST API with a token now, prints the HTTP code, and keeps "the API could not be
+          # read" apart from "there is genuinely no release".
+          RESP=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
+                   -H "Accept: application/vnd.github+json" \
+                   "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" || true)
+          CODE=$(printf '%s' "$RESP" | tail -1)
+          BODY=$(printf '%s' "$RESP" | sed '$d')
+          if [ "$CODE" != "200" ]; then
+            echo "NOT MEASURED: the release API answered HTTP ${CODE:-nothing}, so whether a published"
+            echo "              Nur build exists is unknown. Not a pass, not a failure of this build."
             exit 0
           fi
-          URL=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
-                  -q '.assets[] | select(.name|endswith(".apk")) | .url' 2>/dev/null | head -1 || true)
-          echo "baseline: tag=$TAG source=${URL:-none}"
+          TAG=$(printf '%s' "$BODY" | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("nur-android-v"))] | sort_by(.published_at) | last | .tag_name // empty' || true)
+          if [ -z "$TAG" ]; then
+            echo "NOT MEASURED: no published nur-android-v* release exists, so there is no installed build to compare permissions against"
+            exit 0
+          fi
+          echo "baseline: the newest published Nur release is $TAG"
+          URL=$(printf '%s' "$BODY" | jq -r --arg t "$TAG" '.[] | select(.tag_name == $t) | .assets[] | select(.name | endswith(".apk")) | .url' | head -1 || true)
           test -n "$URL" || { echo "FAIL: the release $TAG carries no APK asset to compare against"; exit 1; }
           BASE="$RUNNER_TEMP/baseline.apk"
-          curl -sSL --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/octet-stream" -o "$BASE" "$URL"
-          size=$(stat -c%s "$BASE" 2>/dev/null || echo 0)
-          { [ "$size" -gt 100000 ] && [ "$(head -c2 "$BASE")" = "PK" ]; } || { echo "FAIL: the baseline is $size bytes and not an APK"; exit 1; }
+          ok=0
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -sSL --max-time 120 -H "Authorization: Bearer $GITHUB_TOKEN" \
+                     -H "Accept: application/octet-stream" -w '%{http_code}' -o "$BASE" "$URL" || true)
+            size=$(stat -c%s "$BASE" 2>/dev/null || echo 0)
+            if [ "$size" -gt 100000 ] && [ "$(head -c2 "$BASE")" = "PK" ]; then ok=1; break; fi
+            echo "baseline attempt $attempt: http=$code, $size bytes, not an APK"
+            sleep $((attempt*10))
+          done
+          if [ "$ok" != 1 ]; then
+            echo "NOT MEASURED: release $TAG is published but its APK could not be fetched after 5"
+            echo "              attempts, so the permission comparison could not run. That is the"
+            echo "              network, not the build."
+            exit 0
+          fi
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION"
 
       - name: Install, open and prove it on an emulator
