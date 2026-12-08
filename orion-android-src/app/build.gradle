@@ -35,6 +35,8 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.12.0'
+    // The only public route to the platform splash's keep-on-screen condition.
+    implementation 'androidx.core:core-splashscreen:1.0.1'
     // WebViewAssetLoader: the shell is served from an https origin instead of file://, because a WebView
     // refuses getUserMedia on a file:// page before Android is ever asked for the permission.
     implementation 'androidx.webkit:webkit:1.10.0'

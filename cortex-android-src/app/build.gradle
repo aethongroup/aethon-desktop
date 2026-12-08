@@ -67,3 +67,8 @@ android {
         jniLibs { useLegacyPackaging true }
     }
 }
+
+dependencies {
+    // The only public route to the platform splash's keep-on-screen condition.
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+}

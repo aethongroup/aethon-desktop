@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            SplashHold31.hold(this);
+            holdSplash();
             android.util.Log.i(TAG, "splash held until the page draws");
         } catch (Throwable t) {
             android.util.Log.i(TAG, "splash could not be held: " + t.getClass().getName()
@@ -103,20 +103,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* A direct call, not reflection: the reflection form has failed on every build so far with
-       ClassNotFoundException for android.window.SplashScreen$KeepOnScreenCondition, which the
-       platform class cannot actually be missing on an API 34 image. A direct call either works or
-       fails with a real error the log can name, and the class is only loaded on API 31+. */
-    private static final class SplashHold31 {
-        static void hold(final MainActivity a) {
-            a.getSplashScreen().setKeepOnScreenCondition(
-                    new android.window.SplashScreen.KeepOnScreenCondition() {
-                        @Override
-                        public boolean shouldKeepOnScreen() {
-                            return !a.pageShown;
-                        }
-                    });
-        }
+    /* androidx.core.splashscreen, not android.window.SplashScreen: the nested KeepOnScreenCondition
+       interface is not in the public SDK (the direct call does not compile, and reflection fails at
+       runtime with ClassNotFoundException on an API 34 image), which is why every wrapper so far
+       logged "splash could not be held" and no opening was ever actually held. The library is the
+       documented way to reach that platform API and it is only used on API 31+, where a platform
+       splash exists at all. */
+    private void holdSplash() {
+        androidx.core.splashscreen.SplashScreen splash =
+                androidx.core.splashscreen.SplashScreen.installSplashScreen(this);
+        splash.setKeepOnScreenCondition(
+                new androidx.core.splashscreen.SplashScreen.KeepOnScreenCondition() {
+                    @Override
+                    public boolean shouldKeepOnScreen() {
+                        return !pageShown;
+                    }
+                });
     }
 
     /**
