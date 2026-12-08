@@ -41,7 +41,7 @@
  },
  "ceb": {
   "register": "informal",
-  "decided_by": "Delete = Pagtangtang",
+  "decided_by": "Try again = Sulayi pag-usab",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "cs": {
@@ -223,7 +223,7 @@
  },
  "ku": {
   "register": "informal",
-  "decided_by": "Delete = Jêbirin",
+  "decided_by": "Try again = Dîsa biceribîne",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ky": {
@@ -298,7 +298,7 @@
  },
  "ne": {
   "register": "informal",
-  "decided_by": "Delete = मेट्नुहोस्",
+  "decided_by": "Try again = फेरि प्रयास गर्नुहोस्",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "nl": {
