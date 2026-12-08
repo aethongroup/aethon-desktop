@@ -56,8 +56,12 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 : > /tmp/keyguard.txt
 (
   while :; do
+    # Wakefulness is recorded with the keyguard because the keyguard alone lies: while the screen is off
+    # isKeyguardShowing reads false, and the lock is only visible once it wakes (run #15: 86 samples, all
+    # false, and a lock screen in the frames). A sample where the screen is not awake counts as a lock risk.
     k=$(adb shell dumpsys window 2>/dev/null | grep -m1 -o 'isKeyguardShowing=[a-z]*' | cut -d= -f2)
-    printf '%s %s\n' "$(date +%s)" "${k:-unknown}" >> /tmp/keyguard.txt
+    w=$(adb shell dumpsys power 2>/dev/null | grep -m1 -o 'mWakefulness=[A-Za-z]*' | cut -d= -f2)
+    printf '%s %s %s\n' "$(date +%s)" "${k:-unknown}" "${w:-unknown}" >> /tmp/keyguard.txt
     sleep 0.5
   done
 ) &
@@ -190,9 +194,9 @@ fi
 kill $KG 2>/dev/null || true
 mkdir -p ev 2>/dev/null || true
 cp /tmp/keyguard.txt ev/keyguard.txt 2>/dev/null || true
-LOCKED=$(awk '$2=="true"' /tmp/keyguard.txt 2>/dev/null | wc -l)
+LOCKED=$(awk '$2=="true" || ($3!="Awake" && $3!="unknown")' /tmp/keyguard.txt 2>/dev/null | wc -l)
 if [ "${LOCKED:-0}" -gt 0 ]; then
-  echo "capture: the keyguard was showing in $LOCKED sample(s) during the strip - the device locked itself, and any frame from that stretch is a lock screen, not the app"
+  echo "capture: the device was locked or asleep in $LOCKED sample(s) during the strip - the device locked itself, and any frame from that stretch is a lock screen, not the app"
 fi
 N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
 if [ "$N" -eq 0 ]; then

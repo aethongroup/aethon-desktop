@@ -228,6 +228,24 @@ open_cortex_settings() { # $1 = the dump to search
   return 1
 }
 
+
+# The app's home, or nothing. The permission phase searched a dump it assumed was the home and was actually
+# CORTEX's notification shade (run #15: Internet, Bluetooth, Flashlight, Do Not Disturb), found a Settings
+# tile inside the panel, pressed it and reported the app's settings missing. Every phase that looks for a
+# tile starts here instead.
+ensure_app_home() {
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  python3 cortex-android-src/gate-port/dismiss-overlay.py >/dev/null 2>&1 || true
+  ui_dump front
+  grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && return 0
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+  sleep 5; ui_dump front
+  grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && return 0
+  unmeasured "the app's home is not on screen (ev/c-front.xml), so no tile could be searched"
+  return 1
+}
+
 echo "=== CORTEX check 1: the app's own permission row raises Android's sheet"
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -241,7 +259,7 @@ else
   else
     note "no permission sheet at open, as intended"
   fi
-  if open_cortex_settings ev/c-front.xml; then
+  if ensure_app_home && open_cortex_settings ev/c-front.xml; then
     sleep 1; ui_dump settings; shot 03-after-settings-press
     note "the app's own settings tile opened CORTEX Settings"
     # The settings app is a web view inside the shell: the dashboard's own text is still on screen for a

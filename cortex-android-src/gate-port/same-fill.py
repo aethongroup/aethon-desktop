@@ -102,7 +102,7 @@ def keyguard_samples(path):
         if len(parts) < 2:
             continue
         total += 1
-        if parts[1] == 'true':
+        if parts[1] == 'true' or (len(parts) > 2 and parts[2] not in ('Awake', 'unknown')):
             showing += 1
     return (showing, total) if total else None
 
@@ -141,8 +141,8 @@ def main():
         # keyguard record the capture keeps decides which of the two it is.
         locked = keyguard_samples(sys.argv[4] if len(sys.argv) > 4 else None)
         if locked and locked[0] > 0:
-            print('NOT MEASURED: the device was locked during the strip (the keyguard was showing in %d of %d '
-                  'samples), so %s is a lock screen and not an undrawn window; the launch surface was not in '
+            print('NOT MEASURED: the device was locked or asleep during the strip (%d of %d samples '
+                  'said so), so %s is a lock screen and not an undrawn window; the launch surface was not in '
                   'front of the camera' % (locked[0], locked[1], ', '.join(blanks[:4])))
             return 3
         print('FAIL: %s is a near-black window, so a frame was never drawn' % ', '.join(blanks[:4]))
