@@ -243,8 +243,18 @@ JS = {
             "return JSON.stringify(out);})()"),
     # A cheap count, for watching the launcher appear without scrolling anything: the fit
     # probe scrolls the grid to its bottom and back, which is not what a timing sample wants.
+    # The count alone cannot tell a late paint from a reflow, so the reading carries the grid's
+    # own box and the row structure: a tile that lands inside a grid already laid out for it
+    # leaves scrollHeight and the row count alone, a reflow moves them.
     'gridtiles': ("(function(){var g=document.getElementById('homegrid');"
-                   "return JSON.stringify({found:!!g,t:g?g.querySelectorAll('button,.lapp').length:0,id:g?g.id:''});})()"),
+                   "if(!g)return JSON.stringify({found:false,t:0,id:''});"
+                   "var ts=[].slice.call(g.querySelectorAll('button,.lapp'));"
+                   "var tops={},rows=0,lastTop=null;"
+                   "for(var i=0;i<ts.length;i++){var y=Math.round(ts[i].getBoundingClientRect().top);"
+                   "if(!(y in tops)){tops[y]=1;rows++;}lastTop=y;}"
+                   "return JSON.stringify({found:true,id:g.id,t:ts.length,rows:rows,"
+                   "sh:g.scrollHeight,ch:g.clientHeight,cw:g.clientWidth,lastTop:lastTop,"
+                   "lastRow:ts.length?ts.filter(function(e){return Math.round(e.getBoundingClientRect().top)===lastTop}).length:0});})()"),
     'hide-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
                       "if(!s){s=document.createElement('style');s.id='gate-hide-chevron';"
                       "s.textContent='#gmore{opacity:0 !important;visibility:hidden !important}';"
