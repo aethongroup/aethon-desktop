@@ -19,6 +19,15 @@ inputs:
     description: Extra emulator flags, appended to the launch line (e.g. -camera-back virtualscene -virtualscene-poster table=/path/paper.jpg)
     required: false
     default: ''
+  emulator-package:
+    description: >
+      sdkmanager package spec for the emulator, pinned rather than "latest". A version fetched
+      fresh on every run is a version that can truncate on every run: run 48104551083 died with
+      "An error occurred while preparing SDK package Android Emulator: Premature EOF" and the
+      action then reported a dead emulator on port 5554, which reads like a gate verdict.
+      Channel-0 (stable) in Google's repository2-3.xml on 2026-12-08 is emulator;37.3.10.
+    required: false
+    default: 'emulator;37.3.10'
 runs:
   using: composite
   steps:
@@ -38,6 +47,40 @@ runs:
         echo "using $ADB"
         "$ADB" start-server || true
         "$ADB" devices || true
+    - name: The emulator package, pinned and installed with retries
+      shell: bash
+      env:
+        EMU_PKG: ${{ inputs.emulator-package }}
+      run: |
+        SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+        EMU="$SDK/emulator/emulator"
+        want="${EMU_PKG##*;}"
+        if [ -x "$EMU" ]; then
+          have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1)
+          echo "emulator present: ${have:-unknown}, pinned $want"
+          if [ -n "$have" ] && [ "$have" = "$want" ]; then
+            echo "PASS: the pinned emulator $want is already installed"
+            exit 0
+          fi
+        fi
+        # A truncated SDK download is a coin flip, not a signal. Retry it here, named, so the
+        # gate action cannot turn it into a dead emulator on port 5554 and a red run.
+        for attempt in 1 2 3; do
+          echo "emulator install attempt $attempt of 3: $EMU_PKG"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          if sdkmanager --install "$EMU_PKG" "platform-tools" >"/tmp/emulator-install-$attempt.log" 2>&1 \
+             && [ -x "$EMU" ]; then
+            echo "PASS: installed $EMU_PKG on attempt $attempt"
+            exit 0
+          fi
+          echo "attempt $attempt did not produce $EMU:"
+          tail -6 "/tmp/emulator-install-$attempt.log" || true
+          sleep $((attempt * 10))
+        done
+        echo "FAIL: the emulator package $EMU_PKG could not be installed in 3 attempts."
+        echo "      This is a download fault, not a gate verdict: nothing was measured."
+        exit 1
+
     - name: Install, launch and drive the app on an emulator
       uses: reactivecircus/android-emulator-runner@v2
       with:
