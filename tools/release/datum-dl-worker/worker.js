@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v32";
+var CACHE_VERSION = "v33";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -151,7 +151,7 @@ function releases(env, repo, refresh) {
           };
         })
         .sort(function (a, b) { return b.at - a.at; });
-      var body = new Response(JSON.stringify(list), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
+      var body = new Response(JSON.stringify(list), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
       if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return list; });
       return list;
     });
@@ -196,7 +196,7 @@ function cachedJson(key, refresh, produce) {
   return Promise.resolve(refresh || !cache ? null : cache.match(key)).then(function (hit) {
     if (hit) return hit.json();
     return produce().then(function (out) {
-      var body = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
+      var body = new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
       if (cache) return cache.put(key, body.clone()).catch(function () {}).then(function () { return out; });
       return out;
     });
