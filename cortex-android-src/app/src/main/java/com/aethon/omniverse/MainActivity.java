@@ -1135,6 +1135,24 @@ public class MainActivity extends Activity {
         this.cover.setBackgroundResource(R.drawable.launch_background);
         frameLayout.addView(this.cover, new FrameLayout.LayoutParams(-1, -1));
         setContentView(frameLayout);
+        /* The gate's full-screen proof reads the bars' real state, so the window reports the insets it
+           actually has on every change instead of what applyImmersive() asked for. Below API 30 there is
+           no way to ask whether a bar is visible - the flags only say what was requested - so it says so
+           rather than printing a number it cannot measure. The insets are returned untouched, so the
+           page's own safe-area padding still gets them. */
+        frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.util.Log.i("CORTEX", "insets status=" + insets.isVisible(WindowInsets.Type.statusBars())
+                            + " nav=" + insets.isVisible(WindowInsets.Type.navigationBars())
+                            + " measured=isVisible");
+                } else {
+                    android.util.Log.i("CORTEX", "insets status=unknown nav=unknown measured=none (below API 30)");
+                }
+                return insets;
+            }
+        });
         holdSplashUntilPageDraws();
         this.web.postDelayed(new Runnable() {
             @Override
@@ -1239,6 +1257,11 @@ public class MainActivity extends Activity {
 
             @Override // android.webkit.WebViewClient
             public void onPageFinished(WebView webView, String str) {
+                /* The URL the WebView actually committed, read from the WebView and not from the shell's
+                   own intent, plus whether there is a page behind this one: the gate's "did it load the
+                   store" and "does the back button have history" proofs read these lines. */
+                android.util.Log.i("CORTEX", "loaded=" + webView.getUrl()
+                        + " history=" + webView.getUrl() + " gate=back canBack=" + webView.canGoBack());
                 /* Also not a paint, and it fires before the page's own first frame: the opening waits
                    for pageReady() from the page itself. */
                 webView.evaluateJavascript(MainActivity.HOOK, null);
@@ -1377,6 +1400,24 @@ public class MainActivity extends Activity {
                call console.log inside the page's own JS context. A page that prints nothing on its own
                cannot tell a wrapper that forwards console from one that swallows it - both leave an
                empty log. Inert unless the extra is set. */
+            if (getIntent() != null && getIntent().getBooleanExtra("aethon_back_probe", false)) {
+                /* A second history entry made by the page, so the back proof walks the page's own history
+                   rather than a URL the shell loaded itself. Inert unless the extra is set. */
+                web.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        web.evaluateJavascript(
+                                "history.pushState({gate:'back'}, '', location.pathname + '?gate=back')",
+                                new ValueCallback<String>() {
+                                    @Override
+                                    public void onReceiveValue(String value) {
+                                        android.util.Log.i("CORTEX", "backprobe=pushed history="
+                                                + web.getUrl() + " gate=back canBack=" + web.canGoBack());
+                                    }
+                                });
+                    }
+                }, 5000);
+            }
             if (getIntent() != null && getIntent().getBooleanExtra("aethon_console_probe", false)) {
                 web.postDelayed(new Runnable() {
                     @Override
@@ -1459,8 +1500,21 @@ public class MainActivity extends Activity {
 
     @Override // android.app.Activity
     public void onBackPressed() {
-        if (this.web.canGoBack()) {
+        /* What back actually did, not what it was supposed to do: the URL the WebView is on, whether
+           there was history behind it, and where it landed when it walked. The gate reads all three. */
+        boolean canGoBack = this.web.canGoBack();
+        android.util.Log.i("CORTEX", "back pressed: history=" + this.web.getUrl()
+                + " gate=back canBack=" + canGoBack);
+        if (canGoBack) {
             this.web.goBack();
+            android.util.Log.i("CORTEX", "back=walking history");
+            this.web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    android.util.Log.i("CORTEX", "history=" + MainActivity.this.web.getUrl()
+                            + " canBack=" + MainActivity.this.web.canGoBack() + " (after back)");
+                }
+            }, 1200);
         } else {
             if (((Native) this.nativeRef).isLauncher()) {
                 return;

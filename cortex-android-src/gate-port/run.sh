@@ -628,7 +628,9 @@ echo "--- back button proof"
 # The log is not cleared here: the full-screen proof later reads the launch-time
 # inset lines out of it, and clearing it made that check fail on a correct app.
 # Staleness is handled by pinning both waits to the pid that is running now.
-adb shell am start -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1 || true
+# aethon_back_probe makes the page push a second history entry of its own, so the proof below walks the
+# page's history and not a URL the shell loaded. The app ignores the extra unless it is set.
+adb shell am start -n "$ACT" --ez aethon_console_probe true --ez aethon_back_probe true >/dev/null 2>&1 || true
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
 echo "the app's pid for the back proof: ${PID:-unknown}"
 for i in $(seq 1 15); do
