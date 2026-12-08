@@ -68,6 +68,15 @@ jobs:
         with:
           python-version: '3.11'
 
+      # Without this the emulator action probes /dev/kvm, finds it root-only, and starts the emulator with
+      # -accel off - which the emulator refuses outright ("Software CPU emulation (-accel off) is not
+      # supported"). Four dispatches died there and the gate script never ran once. The Al-Mahdi gate has
+      # carried this rule since it was written and has booted every time; this gate did not.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Install, open and measure it
         uses: reactivecircus/android-emulator-runner@v2
         with:
