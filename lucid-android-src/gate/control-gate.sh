@@ -120,6 +120,10 @@ open_panel() {
 echo "== install"
 adb_t install -r -t "$APK" 2>&1 | tail -2
 adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not install"
+# Fullscreen hides the bars, and Android shows its own one-time "you are in full screen" bubble the
+# first time an app does that. The bubble takes focus, so a gate that waits for the app to be in front
+# waits forever. Confirming it up front is what the user's own tap on that bubble does.
+adb_t shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 # The stop control lives in the notification. Granting the permission here is what the user's tap on
 # the panel's own button does; without it the dialog would cover every step below.
 adb_t shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1

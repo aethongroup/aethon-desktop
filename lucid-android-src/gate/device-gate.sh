@@ -260,6 +260,10 @@ sha256sum "$APK"
 
 echo "=== 2. install"; elapsed
 adb_t install -r "$APK" > "$OUT/install.txt" 2>&1
+# Fullscreen hides the bars, and Android shows its own one-time "you are in full screen" bubble the
+# first time an app does that. The bubble takes focus, so a gate that waits for the app to be in front
+# waits forever. Confirming it up front is what the user's own tap on that bubble does.
+adb_t shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 cat "$OUT/install.txt"
 grep -q "Success" "$OUT/install.txt" || fail "adb install did not report Success"
 adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode|lastUpdateTime" | head -4 | tee "$OUT/package.txt" | sed 's/^/  /'
