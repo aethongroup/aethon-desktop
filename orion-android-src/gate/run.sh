@@ -121,6 +121,12 @@ bash "$(dirname "$0")/version-check-test.sh"
 APK=$(ls ORION-Android-*.apk | head -1)
 echo "installing $APK"
 adb install -r "$APK"
+# The launcher is built by the page, and a profile that has run the app before is not a
+# new user: the shell found that buildHomeGrid can run before desktop() wipes #desktop
+# with innerHTML, which on a stored-state profile happens to be safe and on a clean one
+# throws the grid away. So the gate measures a first run, and says so.
+echo "--- clearing the app's data so this is a first run"
+adb shell pm clear com.aethon.orion 2>&1 | sed 's/^/  pm clear: /' || true
 # The app asks for POST_NOTIFICATIONS on launch and the system dialog lands over
 # the shell: on run 47889096318 it was still the window in front 45 s later, so the
 # accessibility dump never saw the version line and the gate failed a build whose
@@ -129,6 +135,16 @@ adb shell pm grant com.aethon.orion android.permission.POST_NOTIFICATIONS >/dev/
 adb shell appops set com.aethon.orion REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 
 adb shell am start -W -n com.aethon.orion/.MainActivity | tail -5
+# How long the launcher takes to appear on a clean install, sampled without touching the
+# grid: one reading at each of 1, 2, 4 and 8 seconds after the start.
+echo "--- the launcher appearing on a clean install"
+T=0
+for STEP in 1 1 2 4; do
+  sleep "$STEP"
+  T=$((T + STEP))
+  R=$(python3 "$(dirname "$0")/bridges.py" gridtiles 2>/dev/null || true)
+  echo "  at ${T}s: ${R:-no answer}"
+done
 sleep 25
 
 adb shell wm size

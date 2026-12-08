@@ -241,6 +241,10 @@ JS = {
             "chipNote=hits.length?('overlaps '+hits.slice(0,4).join(', ')):'clear';}"
             "out.chip=chipNote;"
             "return JSON.stringify(out);})()"),
+    # A cheap count, for watching the launcher appear without scrolling anything: the fit
+    # probe scrolls the grid to its bottom and back, which is not what a timing sample wants.
+    'gridtiles': ("(function(){var g=document.getElementById('homegrid');"
+                   "return JSON.stringify({found:!!g,t:g?g.querySelectorAll('button,.lapp').length:0,id:g?g.id:''});})()"),
     'hide-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
                       "if(!s){s=document.createElement('style');s.id='gate-hide-chevron';"
                       "s.textContent='#gmore{opacity:0 !important;visibility:hidden !important}';"
