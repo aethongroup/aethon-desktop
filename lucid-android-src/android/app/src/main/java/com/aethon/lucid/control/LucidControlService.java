@@ -1,7 +1,6 @@
 package com.aethon.lucid.control;
 
 import android.accessibilityservice.AccessibilityService;
-import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Intent;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
@@ -30,15 +29,12 @@ public class LucidControlService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info == null) info = new AccessibilityServiceInfo();
-        info.eventTypes = AccessibilityEvent.TYPES_ALL_MASK;
-        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
-        info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-                | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
-        info.notificationTimeout = 50;
-        setServiceInfo(info);
+        /* Deliberately no setServiceInfo() here. The service's configuration comes from
+           res/xml/lucid_control_service.xml, and calling setServiceInfo() from onServiceConnected makes
+           the system re-bind the service with the new configuration - which calls onServiceConnected
+           again, which sets it again. The emulator log shows the loop exactly: connect, unbind, connect,
+           unbind, once a second. Everything downstream of it failed because isOn() was false about half
+           the time, including the Start tap that decided the task could not run. */
         Log.i(TAG, "service connected");
         ControlEngine.get(this).onServiceState(true);
     }
