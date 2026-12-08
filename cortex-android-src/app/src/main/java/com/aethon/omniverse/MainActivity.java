@@ -1,6 +1,10 @@
 package com.aethon.omniverse;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -152,6 +156,94 @@ public class MainActivity extends Activity {
         android.util.Log.i("CORTEX", "page shown, opening removed");
     }
 
+    /* ---- downloads ------------------------------------------------------------------------------- */
+    /* One place that turns a download into a file in Downloads. A failure is not silent: it falls back to
+       the system browser so the user still gets the file rather than a dead tap. */
+    void enqueueDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+        try {
+            String name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType);
+            android.app.DownloadManager.Request req = new android.app.DownloadManager.Request(Uri.parse(url));
+            if (mimeType != null) {
+                req.setMimeType(mimeType);
+            }
+            if (userAgent != null) {
+                req.addRequestHeader("User-Agent", userAgent);
+            }
+            req.setTitle(name);
+            req.setDescription(getString(R.string.app_name));
+            req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) {
+                openInBrowser(url);
+                return;
+            }
+            long id = dm.enqueue(req);
+            android.util.Log.i("CORTEX", "download queued id=" + id + " name=" + name);
+        } catch (Exception e) {
+            android.util.Log.w("CORTEX", "download failed, handing it to the browser: " + e);
+            openInBrowser(url);
+        }
+    }
+
+    void openInBrowser(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            android.util.Log.w("CORTEX", "no app could open " + url + ": " + e);
+        }
+    }
+
+    /* ---- notifications --------------------------------------------------------------------------- */
+    static final String CHANNEL = "cortex";
+
+    void ensureNotifyChannel() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "CORTEX", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+        }
+    }
+
+    /* Posts one notification, asking for POST_NOTIFICATIONS first on API 33+ where Android requires it. */
+    boolean postNotification(String title, String body) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PERM);
+            return false;
+        }
+        try {
+            ensureNotifyChannel();
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(this, CHANNEL)
+                    : new android.app.Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(title).setContentText(body).setAutoCancel(true);
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                return false;
+            }
+            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+            return true;
+        } catch (Exception e) {
+            android.util.Log.w("CORTEX", "notification failed: " + e);
+            return false;
+        }
+    }
+
+    /* The page's own Notification API, mapped onto the shell. A WebView has no Notification object at all,
+       so without this shim every notification the app asks for is an undefined function. */
+    static final String NOTIFY_HOOK = "(function(){if(window.__omniNotify)return;window.__omniNotify=1;"
+            + "function has(){try{return OmniNative.permState('notifications')!=='denied'}catch(e){return true}}"
+            + "function N(t,o){this.title=t||'';this.body=(o&&o.body)||'';this.tag=(o&&o.tag)||'';"
+            + "try{OmniNative.notify(String(this.title),String(this.body))}catch(e){}this.onclick=null}"
+            + "N.permission=has()?'granted':'default';"
+            + "N.requestPermission=function(){try{OmniNative.requestPerm('notifications')}catch(e){}"
+            + "return Promise.resolve(has()?'granted':'denied')};"
+            + "N.prototype.close=function(){};"
+            + "try{Object.defineProperty(window,'Notification',{value:N,configurable:true,writable:true})}catch(e){window.Notification=N}"
+            + "})();";
+
     class Bridge {
         File file;
         String mime;
@@ -159,7 +251,7 @@ public class MainActivity extends Activity {
         OutputStream out;
         Uri uri;
 
-        Bridge() {
+    Bridge() {
         }
 
         /* The web layer calls these three when the shell has them, and otherwise falls back to asking
@@ -175,6 +267,9 @@ public class MainActivity extends Activity {
             }
             if ("location".equals(id)) {
                 return "android.permission.ACCESS_FINE_LOCATION";
+            }
+            if ("notifications".equals(id)) {
+                return Build.VERSION.SDK_INT >= 33 ? "android.permission.POST_NOTIFICATIONS" : null;
             }
             return null;
         }
@@ -198,6 +293,11 @@ public class MainActivity extends Activity {
                 return;
             }
             MainActivity.this.requestPermissions(new String[]{p}, MainActivity.PERM);
+        }
+
+        @JavascriptInterface
+        public void notify(String title, String body) {
+            MainActivity.this.postNotification(title, body);
         }
 
         @JavascriptInterface
@@ -914,10 +1014,28 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(0);
         settings.setUserAgentString(settings.getUserAgentString() + " OmniApp/1.0");
+        /* window.open and target=_blank are dropped by a WebView that has not declared multiple windows: the
+           page asks for a window and nothing happens, with no error in the console or in logcat. Declared
+           here, and the window is never shown - onCreateWindow below reads its first URL and hands it to
+           the system, so a link that wants a new tab opens in the browser the user already has. */
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
         this.web.addJavascriptInterface(new Bridge(), "OmniApp");
         Native r0 = "full".equals(BuildConfig.FLAVOR) ? new NativeFull() : new Native();
         this.nativeRef = r0;
         this.web.addJavascriptInterface(r0, "OmniNative");
+        /* A download the page offers is a file the user asked for. Before this, the shell had no download
+           listener at all, so an http(s) download was a silent no-op; the blob/data path below already
+           saves through OmniApp. This one hands the URL to Android's DownloadManager, which writes into
+           the public Downloads folder and shows its own completion notification - a file that is really
+           on the device, visible in Files, not a tab in another app. */
+        this.web.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override // android.webkit.DownloadListener
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
+                MainActivity.this.enqueueDownload(url, userAgent, contentDisposition, mimeType);
+            }
+        });
+        ensureNotifyChannel();
         this.web.setWebViewClient(new WebViewClient() { // from class: com.aethon.omniverse.MainActivity.3
             @Override // android.webkit.WebViewClient
             public void onPageCommitVisible(WebView webView, String url) {
@@ -958,12 +1076,14 @@ public class MainActivity extends Activity {
             @Override // android.webkit.WebViewClient
             public void onPageStarted(WebView webView, String str, Bitmap bitmap) {
                 webView.evaluateJavascript(MainActivity.HOOK, null);
+                webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
             }
 
             @Override // android.webkit.WebViewClient
             public void onPageFinished(WebView webView, String str) {
                 MainActivity.this.revealPage();
                 webView.evaluateJavascript(MainActivity.HOOK, null);
+                webView.evaluateJavascript(MainActivity.NOTIFY_HOOK, null);
                 MainActivity mainActivity = MainActivity.this;
                 String shareJs = mainActivity.shareJs(mainActivity.getIntent());
                 if (shareJs == null || MainActivity.this.pendingShare != null) {
@@ -974,6 +1094,25 @@ public class MainActivity extends Activity {
             }
         });
         this.web.setWebChromeClient(new WebChromeClient() { // from class: com.aethon.omniverse.MainActivity.4
+            /* A window the page asked for. It is never added to the screen: the first URL it loads leaves
+               for the system browser through the same ACTION_VIEW path the in-page links use. */
+            @Override // android.webkit.WebChromeClient
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                final WebView probe = new WebView(MainActivity.this);
+                probe.getSettings().setJavaScriptEnabled(true);
+                probe.setWebViewClient(new WebViewClient() {
+                    @Override // android.webkit.WebViewClient
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        MainActivity.this.openInBrowser(req.getUrl().toString());
+                        probe.destroy();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(probe);
+                resultMsg.sendToTarget();
+                return true;
+            }
             @Override // android.webkit.WebChromeClient
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
                 // Every line the page prints, in the log. A wrapper that hides its
