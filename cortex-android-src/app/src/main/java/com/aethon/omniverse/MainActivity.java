@@ -919,11 +919,6 @@ public class MainActivity extends Activity {
             }
 
             @Override // android.webkit.WebViewClient
-            public void onPageFinished(WebView webView, String url) {
-                MainActivity.this.revealPage();
-            }
-
-            @Override // android.webkit.WebViewClient
             public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest webResourceRequest) {
                 Uri url = webResourceRequest.getUrl();
                 if (!MainActivity.HOST.equals(url.getHost())) {
@@ -961,6 +956,7 @@ public class MainActivity extends Activity {
 
             @Override // android.webkit.WebViewClient
             public void onPageFinished(WebView webView, String str) {
+                MainActivity.this.revealPage();
                 webView.evaluateJavascript(MainActivity.HOOK, null);
                 MainActivity mainActivity = MainActivity.this;
                 String shareJs = mainActivity.shareJs(mainActivity.getIntent());

@@ -67,6 +67,49 @@ public class MainActivity extends Activity {
 
     private WebView web;
 
+    /* True once the page has painted its first frame: the splash may go. */
+    boolean pageShown;
+
+    /**
+     * Keep Android 12's splash on screen until the page has drawn, so the only
+     * opening is that one splash. Reflection, because the class does not exist on
+     * an older platform and a direct call would crash there.
+     */
+    private void holdSplashUntilPageDraws() {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        try {
+            final Class<?> cond = Class.forName("android.window.SplashScreen$KeepOnScreenCondition");
+            Object keep = java.lang.reflect.Proxy.newProxyInstance(cond.getClassLoader(), new Class[]{cond},
+                    new java.lang.reflect.InvocationHandler() {
+                        @Override
+                        public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                            if ("shouldKeepOnScreen".equals(method.getName())) {
+                                return Boolean.valueOf(!MainActivity.this.pageShown);
+                            }
+                            return null;
+                        }
+                    });
+            Object splash = Activity.class.getMethod("getSplashScreen").invoke(this);
+            Class.forName("android.window.SplashScreen")
+                    .getMethod("setKeepOnScreenCondition", cond)
+                    .invoke(splash, keep);
+            Log.i(TAG, "splash held until the page draws");
+        } catch (Throwable t) {
+            Log.i(TAG, "splash could not be held: " + t);
+        }
+    }
+
+    /** The page has painted: let the splash go, once. The wrapper draws nothing here. */
+    private void revealPage() {
+        if (this.pageShown) {
+            return;
+        }
+        this.pageShown = true;
+        Log.i(TAG, "page shown, opening released");
+    }
+
     /* What the page can ask the phone for. The four answers below turn the buttons that did nothing
        - camera, microphone, a link that opens a window, a download - into the thing they name. */
     private static final int REQ_AV = 7301;
@@ -89,32 +132,33 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // The launch surface, sized from the screen it is on. The drawable is
-        // the mark at a fixed dp, and the opening screen draws the mark at a
-        // fraction of the short side, so on a phone whose short side is not
-        // 360dp the two do not match and the hand-over steps. This paints the
-        // window with the same fraction the page uses. Read once, held for the
-        // life of the window: the activity is not re-created for rotation or a
-        // fold, so the mark cannot resize mid-launch.
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int shortSide = Math.min(dm.widthPixels, dm.heightPixels);
-        // The mark is square now: ORION's own four orbs, not the ribbon the wrapper
-        // used to wear. The page's opening frame draws the mark at 29.6% of the
-        // short side, so both edges take that fraction - a mark that changes size
-        // at the hand-over is a failure, not a cosmetic note.
-        int markW = Math.round(shortSide * 0.296f);
-        int markH = markW;
-        BitmapDrawable src = (BitmapDrawable) getResources().getDrawable(R.drawable.splash_mark, getTheme());
-        Drawable mark = new BitmapDrawable(getResources(),
-                Bitmap.createScaledBitmap(src.getBitmap(), markW, markH, true));
-        LayerDrawable bg = new LayerDrawable(new Drawable[]{
-                new ColorDrawable(Color.parseColor("#07090f")), mark});
-        bg.setLayerGravity(1, Gravity.CENTER);
-        getWindow().setBackgroundDrawable(bg);
-        Log.i(TAG, "launch mark " + markW + "x" + markH + " on a short side of " + shortSide);
+        // The opening, per the owner's decision: the platform splash is the only
+        // opening on Android. The wrapper holds that splash until the page has
+        // painted its first frame and draws nothing of its own in between, so the
+        // window behind the splash is a flat fill with no mark. Below Android 12
+        // there is no splash to hold, and the theme's launch_background is the
+        // whole opening.
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor("#07090f")));
+        }
+        holdSplashUntilPageDraws();
+        Log.i(TAG, "opening: platform splash only, held to the page's first paint; wrapper mark removed");
+
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#07090f"));
+
+        // If the page never reports a first paint, let the splash go after 2.5 s:
+        // a held splash must not become a stuck one.
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!MainActivity.this.pageShown) {
+                    Log.i(TAG, "no page paint in 2.5 s, releasing the splash");
+                    MainActivity.this.revealPage();
+                }
+            }
+        }, 2500);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -321,7 +365,13 @@ public class MainActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                MainActivity.this.revealPage();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                MainActivity.this.revealPage();
                 logLayout("page finished");
             }
         });
