@@ -141,6 +141,13 @@ jobs:
           # transparent corner on the opening mark, and one solid tone with no
           # second tone anywhere.
           bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288 /tmp/icon.png
+          # The opening mark and the cover come from the app's own icon, not from the store's one-tone
+          # mark: mark-512 is still brown while the page, the manifest, the favicons and the launcher
+          # are blue, so a cover cut from it showed blue, then brown, then blue within a few hundred
+          # milliseconds and read as two different apps. Passing mark-512 as the fifth argument here
+          # makes this step fail on purpose.
+          bash almahdy-android-src/gate/cover-from-icon.sh \
+            /tmp/icon.png almahdy-android-src/app/src/main/res 83 288 /tmp/mark.png
 
       - name: Check the opening screen is the package's own
         shell: bash
