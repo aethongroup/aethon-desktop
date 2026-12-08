@@ -21,12 +21,13 @@ echo "apk build:  ${APK_BUILD:-none}"
 echo "site build: ${SITE_BUILD:-none}"
 [ -n "$APK_BUILD" ] && [ "$APK_BUILD" = "$SITE_BUILD" ] && echo "PASS: the app carries the build the site serves" || echo "FAIL: the app and the site are different builds"
 
-echo "--- install"
-adb install -r "$APK" 2>&1 | tail -2
-adb shell am force-stop "$PKG"
-adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 12
+echo "--- install and open"
+# A build that cannot reach a frame must never pass a gate. PRISM shipped four releases that crashed before
+# their first frame - WebViewAssetLoader rejects a handler path that does not end in "/" - and every gate
+# stayed green because none of them asserted that the app opens. This one does, for every wrapper that uses it.
+bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$PKG/$ACT" 60 || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+sleep 12
 adb exec-out screencap -p > ev/app.png
 adb shell uiautomator dump /sdcard/app.xml >/dev/null 2>&1 && adb pull /sdcard/app.xml /tmp/app.xml >/dev/null 2>&1 && grep -o 'text="[^"]*"' /tmp/app.xml | sed 's/text="//;s/"$//' | grep -v '^$' | sort -u > ev/app.txt || true
 echo "app visible strings: $(wc -l < ev/app.txt 2>/dev/null || echo 0)"
