@@ -95,7 +95,11 @@ jobs:
           echo "$feed"; echo "route still does not offer 1.12.7 for windows"; exit 1
   macos:
     if: ${{ inputs.platform == 'both' || inputs.platform == 'mac' }}
-    runs-on: macos-latest
+    # macos-latest is arm64 now, and GitHub's hosted arm64 pool could not give us a runner:
+    # three queued jobs came back 'The job was not acquired by Runner of type hosted even after
+    # multiple attempts', which GitHub reports as cancelled with zero steps. The Intel label is the
+    # one the rest of this org's workflows use, and it cross-builds both arches (mac.arch below).
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -125,17 +129,22 @@ jobs:
               if (fs.existsSync(mac)) cands.push(mac);
             }
             if (!cands.length) { console.log("no packaged app.asar under dist"); process.exit(3); }
-            const file = cands[0];
-            const src = asar.extractFile(file, "main.js").toString("utf8");
-            console.log("packaged asar:", file, "main.js bytes:", src.length);
-            const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
-            const dead = src.includes("datum-dl.aethongroup.workers.dev");
-            console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
-            if (!live || dead) process.exit(4);
-            const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
-            console.log("packaged version:", pkg.version);
-            if (pkg.version !== "1.12.7") process.exit(5);
+            for (const file of cands) {
+              const src = asar.extractFile(file, "main.js").toString("utf8");
+              console.log("packaged asar:", file, "main.js bytes:", src.length);
+              const live = src.includes("aethon-dl.aethongroup.workers.dev/version/eon/");
+              const dead = src.includes("datum-dl.aethongroup.workers.dev");
+              console.log("packaged main.js asks aethon-dl:", live, " asks the dead host:", dead);
+              if (!live || dead) process.exit(4);
+              const pkg = JSON.parse(asar.extractFile(file, "package.json").toString("utf8"));
+              console.log("packaged version:", pkg.version);
+              if (pkg.version !== "1.12.7") process.exit(5);
+            }
+            console.log("packaged archives checked:", cands.length);
           '
+          ls -l dist/*.dmg
+          test -f "dist/EON-1.12.7-arm64.dmg"
+          test -f "dist/EON-1.12.7-x64.dmg"
           code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/mac")
           echo "feed HTTP $code"; cat /tmp/feed.json; echo
           test "$code" = "200"
@@ -161,13 +170,19 @@ jobs:
           files=(eon-desk-src/dist/*.exe eon-desk-src/dist/*.dmg eon-desk-src/EON-1.12.7-*.sha256)
           printf 'uploading: %s\n' "${files[@]}"
           gh release upload eon-desktop-v1.12.7 "${files[@]}" --clobber
-      - name: The route now offers 1.12.7 for this platform
+      - name: The routes now offer 1.12.7 for both mac platforms
         shell: bash
         run: |
           set -euo pipefail
           for i in 1 2 3 4 5 6; do
-            feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/mac?refresh=1")
-            echo "$feed" | grep -q '"version": "1.12.7"' && { echo "$feed"; echo "route offers 1.12.7 for mac"; exit 0; }
+            ok=1
+            for os in mac mac-intel; do
+              feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/$os?refresh=1")
+              echo "--- $os"
+              echo "$feed"
+              echo "$feed" | grep -q '"version": "1.12.7"' || ok=0
+            done
+            [ "$ok" = "1" ] && { echo "both mac routes offer 1.12.7"; exit 0; }
             echo "attempt $i: not yet"; sleep 10
           done
-          echo "$feed"; echo "route still does not offer 1.12.7 for mac"; exit 1
+          echo "a mac route still does not offer 1.12.7"; exit 1
