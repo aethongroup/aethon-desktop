@@ -118,11 +118,7 @@ public class MainActivity extends BridgeActivity {
            panel stays private to this app, and the only thing that can open it from outside is the
            launcher entry the user already has. Used by the gate and by the notification. */
         if (getIntent() != null && getIntent().getBooleanExtra("aethon_control_panel", false)) {
-            try {
-                startActivity(new android.content.Intent(this, com.aethon.lucid.control.ControlPanelActivity.class));
-            } catch (Throwable t) {
-                Log.w(TAG, "control panel did not open: " + t);
-            }
+            openControlPanel();
         }
 
         density = getResources().getDisplayMetrics().density;
@@ -206,6 +202,26 @@ public class MainActivity extends BridgeActivity {
            lives in that notification - without the permission the stop control does not exist, and a
            task with no visible stop is not a task this app is allowed to run. */
         decor.postDelayed(this::controlOnboarding, 2500L);
+    }
+
+    /* The extra has to be read on a re-launch too, not only on a cold start: this activity is
+       singleTask, so asking for the panel while the app is already running lands in onNewIntent and
+       onCreate never runs. Without this the panel simply did not open, which is what the gate caught. */
+    @Override
+    public void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null) {
+            setIntent(intent);
+            if (intent.getBooleanExtra("aethon_control_panel", false)) openControlPanel();
+        }
+    }
+
+    private void openControlPanel() {
+        try {
+            startActivity(new android.content.Intent(this, com.aethon.lucid.control.ControlPanelActivity.class));
+        } catch (Throwable t) {
+            Log.w(TAG, "control panel did not open: " + t);
+        }
     }
 
     private void hideBars() {
