@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       apk_run:
-        description: Run id whose artifact holds the APK
-        required: true
+        description: Run id whose artifact holds the APK (ignored when tag is set)
+        required: false
         type: string
       apk_artifact:
         description: Artifact name (ignored when tag is set)
