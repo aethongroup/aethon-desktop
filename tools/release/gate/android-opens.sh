@@ -22,6 +22,13 @@ die_with_log() {
   adb_t logcat -d > "$OUT/logcat-fail.txt" 2>/dev/null
   echo "  --- the app's own crash, from logcat:"
   grep -a -A14 'FATAL EXCEPTION' "$OUT/logcat-fail.txt" | head -24 | sed 's/^/    /'
+  # Name the cause, not just the symptom: "no process" costs the next person an hour, while the
+  # exception's own words say what to fix. 1.0.97-1.0.100 read "Path should end with a slash '/'".
+  EXC=$(grep -a -m1 -E 'FATAL EXCEPTION|AndroidRuntime: java\.|AndroidRuntime: [A-Za-z.]*Exception' "$OUT/logcat-fail.txt" | sed 's/.*AndroidRuntime: //')
+  CAUSE=$(grep -a -m1 'Caused by:' "$OUT/logcat-fail.txt" | sed 's/.*Caused by: //')
+  [ -n "${EXC:-}" ] && echo "  CAUSE: $EXC"
+  [ -n "${CAUSE:-}" ] && [ "${CAUSE:-}" != "${EXC:-}" ] && echo "  CAUSE (root): $CAUSE"
+  if [ -z "${EXC:-}${CAUSE:-}" ]; then echo "  CAUSE: the log carries no exception line, so this was not an app-level throw"; fi
   if ! grep -aq 'FATAL EXCEPTION' "$OUT/logcat-fail.txt"; then
     echo "    (no FATAL EXCEPTION in the log; last lines:)"
     tail -12 "$OUT/logcat-fail.txt" | sed 's/^/    /'
