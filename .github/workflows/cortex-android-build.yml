@@ -137,9 +137,15 @@ jobs:
           if find "$RES" -maxdepth 1 -name 'mipmap-anydpi*' | grep -q .; then
             echo "FAIL: an adaptive icon is in the tree and would replace the launcher icon"; exit 1
           fi
+          # Launcher source: none. CORTEX's approved launcher is the mark on transparency
+          # (mean alpha 0.294) and design/icon-512.png is an opaque tile (0.986), so generating
+          # the launcher from that file replaces the artwork instead of restyling it - run
+          # 48104961057 measured AE=17871 of 36864 pixels against the old app's icon. The
+          # committed mipmap ic_launcher.png files are the launcher; the opening mark is still
+          # generated from mark-512.png with its one-tone and transparent-corner rules.
+          echo "launcher icon: NOT generated (launcher source: none) - the committed mipmap ic_launcher.png files are the launcher"
           bash cortex-android-src/gate-port/mark.sh \
-            cortex-android-src/design/mark-512.png "$RES" 83 288 \
-            cortex-android-src/design/icon-512.png
+            cortex-android-src/design/mark-512.png "$RES" 83 288 none
 
       - name: Stamp the version
         run: |

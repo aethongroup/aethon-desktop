@@ -70,8 +70,24 @@ dims() { # <file> <label> <w> <h>
 }
 
 echo "mark source: $src $("$MAGICK" identify -format '%wx%h' "$src") md5 $(md5sum "$src" | cut -d' ' -f1)"
+# A launcher source of `none` means the committed mipmap ic_launcher.png files are the
+# launcher icon and this script must not touch them. CORTEX needs that: its approved
+# launcher is the mark on transparency (mean alpha 0.294) and the store's design file is
+# an opaque tile (0.986), so generating the launcher from the design file does not
+# restyle the icon, it replaces it - run 48104961057 measured AE=17871 of 36864 pixels.
+if [ "$icon" = "none" ]; then
+  echo "launcher source: none - the committed mipmap ic_launcher.png files are left as they are"
+  for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
+    d=${pair%%:*}; s=${pair##*:}
+    lapx=$(awk -v s="$s" 'BEGIN{printf "%d", 48*s}')
+    [ -s "$res/mipmap-$d/ic_launcher.png" ] \
+      || { echo "FAIL: launcher source none, but $res/mipmap-$d/ic_launcher.png is missing"; exit 1; }
+    dims "$res/mipmap-$d/ic_launcher.png" "ic_launcher $d (committed)" "$lapx" "$lapx"
+  done
+else
 echo "launcher source: $icon $("$MAGICK" identify -format '%wx%h' "$icon") md5 $(md5sum "$icon" | cut -d' ' -f1)"
 [ "$("$MAGICK" "$icon" -format '%[fx:mean]' info:)" != "0" ] || { echo "FAIL: the launcher source is blank"; exit 1; }
+fi
 one_colour "$src" "the source mark"
 corner "$src" "the source mark"
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
@@ -86,8 +102,10 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   mkdir -p "$res/mipmap-$d" "$res/drawable-$d"
 
   p="$res/mipmap-$d/ic_launcher.png"
-  "$MAGICK" "$icon" -resize "${lapx}x${lapx}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
-  dims "$p" "ic_launcher $d" "$lapx" "$lapx"
+  if [ "$icon" != "none" ]; then
+    "$MAGICK" "$icon" -resize "${lapx}x${lapx}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
+    dims "$p" "ic_launcher $d" "$lapx" "$lapx"
+  fi
 
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
@@ -99,4 +117,8 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
 
-echo "PASS: launcher icon from the launcher source and the opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
+if [ "$icon" = "none" ]; then
+  echo "PASS: launcher icon left exactly as committed (launcher source: none), opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
+else
+  echo "PASS: launcher icon from the launcher source and the opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
+fi
