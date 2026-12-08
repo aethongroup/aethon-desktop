@@ -85,7 +85,8 @@ public class MainActivity extends Activity {
        the mark never disappears and comes back. Run 48018233237 measured the old code: twelve frames of flat
        fill with no mark at all, because onCreate replaced the themed window background with a ColorDrawable. */
     View cover;
-    boolean pageShown;
+    boolean pageShown;          // the platform splash has been released: our own opening is on screen
+    boolean coverGone;          // and the WebView has a frame, so our opening has come away
     /* Which signal lifted the opening. The 700 ms backstop exists so a cover can never stick, but a
        backstop that fires is not a pass: it is the same defect with a longer timer. So the reveal line
        names its path, and a run that lifted the cover on a clock says so instead of reading green. */
@@ -148,51 +149,62 @@ public class MainActivity extends Activity {
                 });
     }
 
-    /* The page saying it painted is not the same as the WebView having drawn. Run 48096217491 measured
-       the difference: three identical launch frames with the mark at 247x247 on 540,1108, then one pure
-       #000000 frame, then the page. The page's own rAF had fired and the cover was already gone, but the
-       WebView's surface had not presented a frame, so the composite had nothing in it.
-       postVisualStateCallback is the platform's own "this content is ready to draw" signal, so the cover
-       comes away on that instead. The delayed reveal is a backstop only: a cover that never lifts is worse
-       than one that lifts a frame early, and 700 ms is far longer than a frame. */
+    /* Two signals, two different jobs, and mixing them is what made the opening invisible.
+       Releasing the platform splash is what puts the app's own opening on screen: the cover draws the same
+       mark on the same fill, so that hand-over changes nothing a person can see. Taking the cover away is a
+       second event, and it waits for the WebView's own "this content is ready to draw" callback - the
+       page's requestAnimationFrame means its renderer painted, not that the compositor has a frame (run
+       48096217491 caught one pure #000000 frame in between). Run 48102595592 showed the other half: the
+       cover was hidden in the same call that released the splash, so no frame of the app's own opening was
+       ever on screen and the strip found 11 to 15 blank frames between the platform splash and the page. */
+    private void revealPage() {
+        if (this.pageShown) {
+            return;
+        }
+        this.pageShown = true;
+        android.util.Log.i("CORTEX", "splash released, the app's own opening is up");
+        revealWhenDrawn();
+    }
+
     private void revealWhenDrawn() {
-        if (this.web == null || Build.VERSION.SDK_INT < 23) {
-            this.revealPath = "no-visual-state-api";
-            revealPage();
+        if (this.cover == null || Build.VERSION.SDK_INT < 23) {
+            if (this.cover != null) {
+                this.revealPath = "no-visual-state-api";
+            }
+            removeCover();
             return;
         }
         try {
             this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
                 @Override
                 public void onComplete(long requestId) {
-                    android.util.Log.i("CORTEX", "webview drew its first frame, opening removed");
                     MainActivity.this.revealPath = "drawn";
-                    MainActivity.this.revealPage();
+                    removeCover();
                 }
             });
             this.web.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (!MainActivity.this.pageShown) {
+                    if (!MainActivity.this.coverGone) {
                         android.util.Log.i("CORTEX", "webview did not report a drawn frame, opening removed anyway");
                         MainActivity.this.revealPath = "backstop-700ms";
-                        MainActivity.this.revealPage();
+                        removeCover();
                     }
                 }
             }, 700);
         } catch (Throwable t) {
             android.util.Log.i("CORTEX", "no visual-state callback: " + t.getClass().getName());
             this.revealPath = "callback-refused";
-            revealPage();
+            removeCover();
         }
     }
 
-    /** The page has painted: take the opening away, once, and let the splash go with it. */
-    private void revealPage() {
-        if (this.pageShown) {
+    /** The WebView has a frame to show: take our own opening away, once. */
+    private void removeCover() {
+        if (this.coverGone) {
             return;
         }
-        this.pageShown = true;
+        this.coverGone = true;
         if (this.cover != null) {
             this.cover.setVisibility(View.GONE);
             this.cover = null;
@@ -1130,6 +1142,7 @@ public class MainActivity extends Activity {
                     android.util.Log.i("CORTEX", "page never signalled a paint, opening removed after 8 s");
                     MainActivity.this.revealPath = "timer-8s";
                     MainActivity.this.revealPage();
+                    MainActivity.this.removeCover();
                 }
             }
         }, 8000);
