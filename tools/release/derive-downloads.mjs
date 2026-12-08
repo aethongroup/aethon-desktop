@@ -106,6 +106,15 @@ function versionOf(tag, prefix) {
   return String(tag).slice(prefix.length).replace(/^[-v]+/, '');
 }
 
+// What the release says about itself, short enough to sit in a feed an app parses on every check.
+// The body is markdown and can be long; this keeps the first sentence or so, on one line, because an
+// update card shows a line and not a changelog.
+function notesOf(body) {
+  const t = String(body || '').replace(/\r/g, '').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  return t.length > 240 ? t.slice(0, 237).replace(/[ ,.;:-]+$/, '') + '...' : t;
+}
+
 // Newest release for one product and one platform, by the router's own rules.
 function resolveOne(product, os) {
   const p = PRODUCTS[product];
@@ -129,7 +138,8 @@ function resolveOne(product, os) {
       file: best, url,
       size: asset.size || 0,
       published: rel.published_at || rel.created_at,
-      sha256: digest
+      sha256: digest,
+      notes: notesOf(rel.body)
     };
   }
   return { ok: false, why: 'no_asset', message: `${LABEL[product] || product} has no ${OS_LABEL[os] || os} build published yet.` };
@@ -260,12 +270,16 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
     const r = resolved[product][os] || resolveOne(product, os);
     resolved[product][os] = r;
-    if (r.ok) platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256 };
+    if (r.ok) platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
   }
   const newest = Object.values(platforms).sort((a, b) => Date.parse(b.published) - Date.parse(a.published))[0] || null;
   const body = {
     product, label: LABEL[product] || product,
     version: newest ? newest.version : null,
+    // The newest release's own words, and which version they are about: a card that shows notes
+    // next to a version has to be able to say they belong together.
+    notes: newest ? newest.notes : null,
+    notes_version: newest ? newest.version : null,
     generated,
     platforms
   };

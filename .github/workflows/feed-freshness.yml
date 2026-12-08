@@ -1,0 +1,91 @@
+name: Update feeds stay fresh
+# The update feeds and the /dl redirects on datum-dl.pages.dev are static files: they name the build
+# that existed when the directory was generated, and nothing else. The download page workflow tries
+# to regenerate them on `release: published`, and that trigger never fires here - every release in
+# this repo is cut by a workflow using GITHUB_TOKEN, and GitHub does not start workflow runs for
+# events caused by GITHUB_TOKEN. Measured on 2026-12-08: thirteen runs of that workflow, every one
+# workflow_dispatch, none from a release. So a release published at 10:15Z sat behind a feed
+# generated at 17:02Z by hand, and the next automatic refresh would have been the 03:37Z cron.
+#
+# A stale feed is worse than a missing one: /dl/almahdy/android answers a real APK, just the wrong
+# version, and an app reading the feed is told it is up to date.
+#
+# This runs on a clock and deploys ONLY when the live feed is actually behind the release feed.
+# Deploying every quarter hour regardless would spend the project's deployment allowance on nothing;
+# a deploy here means a release was published, a release was pulled, or the generator changed.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-dl
+  SITE: https://datum-dl.pages.dev
+
+jobs:
+  fresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate the feeds from the release feed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA"
+
+      - name: Is the live feed behind the release feed?
+        id: behind
+        run: |
+          set -euo pipefail
+          # `generated` is a timestamp, not content. Comparing it would say "different" on every run
+          # and turn this into an unconditional deploy every quarter hour.
+          strip() { jq -S 'walk(if type == "object" then del(.generated) else . end)'; }
+          want=$(strip < downloads/versions.json)
+          got=$(curl -sS --max-time 20 "$SITE/versions.json" | strip 2>/dev/null || echo '{}')
+          if [ "$want" = "$got" ]; then
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+            echo "the live feed already names every published build"
+          else
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            echo "the live feed does not match the release feed"
+          fi
+
+      - name: Deploy the feeds
+        if: steps.behind.outputs.behind == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+
+      - name: The routes still answer, and the feed still parses
+        if: steps.behind.outputs.behind == 'true'
+        run: |
+          set -euo pipefail
+          # A deploy that lands without _redirects answers 200 with the download page. A status code
+          # alone calls that healthy, so the check is the redirect itself: 302 to a github.com release.
+          sleep 10
+          bad=0
+          for pair in forge:windows eon:linux lucid:android ident:android prism:mac cortex:windows redline:android almahdy:android orion:android; do
+            p=${pair%%:*}; o=${pair##*:}
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/$p/$o" || echo "000 ")
+            case "$out" in
+              "302 https://github.com/"*) echo "ok /dl/$p/$o -> ${out#302 }" ;;
+              *) echo "FAIL /dl/$p/$o answered $out"; bad=1 ;;
+            esac
+          done
+          curl -sS --max-time 20 "$SITE/versions.json" | jq -e '.products | length > 0' > /dev/null || { echo "FAIL: the feed does not parse"; bad=1; }
+          exit $bad
