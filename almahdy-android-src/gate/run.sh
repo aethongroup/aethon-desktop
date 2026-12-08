@@ -183,70 +183,45 @@ for i in 1 2 3; do
   sleep 3
 done
 
-echo "--- first-launch permission proof"
+echo "--- first-launch permission proof: the system's own dialogs, one after another"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
-grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
-grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt \
-  || fail "the app did not ask for its permissions on first launch"
-# No overlay dismissal here: it sends a back press, which would close the app's
-# own explanation dialog (and on a bad run the app itself) before it is tapped.
-# The explanation dialog is the page's own, so it only exists once the page has
-# painted. Wait for that paint instead of racing it, and log how long it took,
-# so a slow run shows up here rather than later as a missing button.
-PAINTED=no
-for i in $(seq 1 12); do
-  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
-  if grep -q "pagepaint ms=" /tmp/almahdy-perm-log.txt; then PAINTED=yes; break; fi
-  sleep 5
-done
-if [ "$PAINTED" = yes ]; then
-  echo "page painted: $(grep -m1 -o 'pagepaint ms=[0-9]*' /tmp/almahdy-perm-log.txt)"
-else
-  echo "NOTE: the page had not painted after 60 s; the dialog may not be up yet"
-fi
-sleep 1
-adb shell screencap -p /sdcard/almahdy-perm-explain.png || true
-adb pull /sdcard/almahdy-perm-explain.png ev/almahdy-2-permissions-explain.png || true
-# Android's own "Viewing full screen" panel sits over the app's dialog and takes
-# the focus; its Got it button is what clears it (a back press would close the
-# app's dialog instead).
+grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -12 || true
+grep -q "permissions=system dialog for" /tmp/almahdy-perm-log.txt \
+  || fail "the app did not put up a system permission dialog on first launch"
+# Android's own "Viewing full screen" panel can sit over the dialog and take the
+# focus; its Got it button clears it (a back press would close the dialog).
 for i in 1 2 3 4 5; do
   python3 almahdy-android-src/gate/tap.py 'Got it' && break
   sleep 2
 done
 sleep 2
-TAPPED=no
-for i in $(seq 1 20); do
-  if python3 almahdy-android-src/gate/tap.py 'متابعة'; then TAPPED=yes; break; fi
-  sleep 3
-done
-if [ "$TAPPED" != yes ]; then
-  adb shell screencap -p /sdcard/almahdy-perm-missing.png || true
-  adb pull /sdcard/almahdy-perm-missing.png ev/almahdy-2-permissions-missing.png || true
-  # Say what was on the screen instead, so a red run is diagnosable without a
-  # second run just to look.
-  adb shell uiautomator dump /sdcard/perm.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/perm.xml > /tmp/perm.xml 2>/dev/null || true
-  echo "--- what was on screen instead of the explanation"
-  grep -o 'text="[^"]*"' /tmp/perm.xml 2>/dev/null | sort -u | head -40 || true
-  fail "the permission explanation had no متابعة button on screen, 60 s after the page painted"
+# The old build showed a card listing the permissions with a Continue button, so
+# the person said yes to a message and Android recorded nothing. If that card is
+# back, this run fails: the proof is the system's dialog, not a claim about it.
+adb shell uiautomator dump /sdcard/almahdy-perm-card.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/almahdy-perm-card.xml > /tmp/almahdy-perm-card.xml 2>/dev/null || true
+if grep -qE 'text="متابعة"|text="لاحقاً"' /tmp/almahdy-perm-card.xml 2>/dev/null; then
+  adb shell screencap -p /sdcard/almahdy-perm-card.png || true
+  adb pull /sdcard/almahdy-perm-card.png ev/almahdy-2-permissions-card.png || true
+  fail "the app put its own permission card in front of the system dialog"
 fi
-sleep 3
-adb shell screencap -p /sdcard/almahdy-perm-system.png || true
-adb pull /sdcard/almahdy-perm-system.png ev/almahdy-3-permission-system.png || true
-for i in 1 2 3 4 5; do
-  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
+# One dialog per permission, in a row. Tap Allow on each as it appears and
+# photograph every one, so the evidence is the prompts themselves.
+for n in 1 2 3 4 5; do
+  adb shell screencap -p /sdcard/almahdy-perm-$n.png || true
+  adb pull /sdcard/almahdy-perm-$n.png ev/almahdy-3-permission-$n.png || true
+  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق|Allow all|السماح للكل' || true
   sleep 3
 done
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log2.txt 2>/dev/null || true
-grep -E "first-run permission" /tmp/almahdy-perm-log2.txt | tail -6 || true
+grep -E "first-run permission" /tmp/almahdy-perm-log2.txt | tail -8 || true
 if ! grep -q "first-run permission android.permission.CAMERA granted=true" /tmp/almahdy-perm-log2.txt; then
-  fail "the camera permission was not granted at the first-launch prompt"
+  fail "the camera permission was not granted through the system dialog"
 fi
 if ! grep -q "first-run permission android.permission.RECORD_AUDIO granted=true" /tmp/almahdy-perm-log2.txt; then
-  fail "the microphone permission was not granted at the first-launch prompt"
+  fail "the microphone permission was not granted through the system dialog"
 fi
-echo "PASS: first launch asked once and the app holds the camera and the microphone"
+echo "PASS: first launch put up the system's own dialogs and the app holds the camera and the microphone"
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
@@ -293,9 +268,9 @@ for i in $(seq 1 8); do
   adb shell rm -f /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/almahdy-firstrun.xml > /tmp/almahdy-firstrun.xml 2>/dev/null || true
-  grep -q 'أذونات التطبيق' /tmp/almahdy-firstrun.xml 2>/dev/null || break
-  echo "the app's own permission dialog is still up (wait $i); dismissing it"
-  python3 almahdy-android-src/gate/tap.py 'لاحقاً' || true
+  grep -qE 'permission_allow|com.android.permissioncontroller' /tmp/almahdy-firstrun.xml 2>/dev/null || break
+  echo "a system permission dialog is still up (wait $i); answering it"
+  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   sleep 3
 done
 
