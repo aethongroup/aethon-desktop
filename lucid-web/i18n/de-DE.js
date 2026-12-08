@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['de-DE'] = {
+window.LUCIDTR["de-DE"] = {
  "New chat": "Neuer Chat",
  "All": "Alle",
  "No chats yet. Start one.": "Noch keine Chats. Starte einen.",
@@ -300,15 +300,14 @@ window.LUCIDTR['de-DE'] = {
  "Saved to Downloads": "In Downloads gespeichert",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "Die Antwort wurde nicht mehr übertragen. Oben sehen Sie das bisher empfangene Ergebnis – senden Sie es erneut, um fortzufahren.",
  "The answer stopped arriving before any text came through. Check your connection and send again.": "Die Antwort wurde abgebrochen, bevor Text empfangen wurde. Überprüfen Sie Ihre Verbindung und senden Sie sie erneut.",
-  "Clear all": "Alles löschen",
-  "Nothing saved yet.": "Noch nichts gespeichert.",
-  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Nur in diesem Browser gespeichert. Wer die Websitedaten löscht, verliert es; ein anderes Gerät startet leer.",
-  "Remove everything LUCID remembers here?": "Alles löschen, was LUCID hier gespeichert hat?"
-,
- "Auto (same as your message)": "Automatisch (wie deine Nachricht)"
-,
+ "Clear all": "Alles löschen",
+ "Nothing saved yet.": "Noch nichts gespeichert.",
+ "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Nur in diesem Browser gespeichert. Wer die Websitedaten löscht, verliert es; ein anderes Gerät startet leer.",
+ "Remove everything LUCID remembers here?": "Alles löschen, was LUCID hier gespeichert hat?",
+ "Auto (same as your message)": "Automatisch (wie deine Nachricht)",
  "Written by hand": "Von Hand geschrieben",
  "Machine translation": "Maschinenübersetzung",
- "Quote": "Zitat",
- "Shortcuts": "Tastenkombinationen"
+ "Listen": "Anhören",
+ "Quote": "Zitieren",
+ "Shortcuts": "Tastenkürzel"
 };

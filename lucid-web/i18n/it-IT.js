@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['it-IT'] = {
+window.LUCIDTR["it-IT"] = {
  "New chat": "Nuova chat",
  "All": "Tutti",
  "No chats yet. Start one.": "Ancora nessuna chat. Iniane una.",
@@ -300,13 +300,11 @@ window.LUCIDTR['it-IT'] = {
  "Saved to Downloads": "Salvato in Download",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "La risposta ha smesso di arrivare. Quanto sopra è ciò che è stato ricevuto; invia di nuovo per continuare.",
  "The answer stopped arriving before any text came through. Check your connection and send again.": "La risposta ha smesso di arrivare prima che arrivasse del testo. Controlla la connessione e invia di nuovo.",
-  "Clear all": "Cancella tutto",
-  "Nothing saved yet.": "Non c'è ancora niente di salvato.",
-  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Salvato solo in questo browser. Cancellando i dati del sito si perde, e un altro dispositivo parte vuoto.",
-  "Remove everything LUCID remembers here?": "Cancellare tutto ciò che LUCID ricorda qui?"
-,
- "Auto (same as your message)": "Automatico (come il tuo messaggio)"
-,
+ "Clear all": "Cancella tutto",
+ "Nothing saved yet.": "Non c'è ancora niente di salvato.",
+ "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Salvato solo in questo browser. Cancellando i dati del sito si perde, e un altro dispositivo parte vuoto.",
+ "Remove everything LUCID remembers here?": "Cancellare tutto ciò che LUCID ricorda qui?",
+ "Auto (same as your message)": "Automatico (come il tuo messaggio)",
  "Written by hand": "Scritto a mano",
  "Machine translation": "Traduzione automatica",
  "Listen": "Ascolta",

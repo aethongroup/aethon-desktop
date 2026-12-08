@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['bs-BA'] = {
+window.LUCIDTR["bs-BA"] = {
  "New chat": "Novi razgovor",
  "All": "Sve",
  "No chats yet. Start one.": "Još nema razgovora. Započni jedan.",
@@ -300,16 +300,11 @@ window.LUCIDTR['bs-BA'] = {
  "Saved to Downloads": "Sačuvano u Preuzimanja",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "Odgovor je prestao pristizati. Gore je ono što je stiglo - pošaljite ponovo da nastavite.",
  "The answer stopped arriving before any text came through. Check your connection and send again.": "Odgovor je prestao pristizati prije nego što je išta teksta stiglo. Provjerite svoju vezu i pošaljite ponovo.",
-  "Clear all": "Obriši sve",
-  "Nothing saved yet.": "Još ništa nije sačuvano.",
-  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Sačuvano samo u ovom pregledniku. Brisanjem podataka sajta to nestaje, a drugi uređaj počinje prazan.",
-  "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?"
-,
- "Auto (same as your message)": "Automatski (isto kao vaša poruka)"
-,
+ "Clear all": "Obriši sve",
+ "Nothing saved yet.": "Još ništa nije sačuvano.",
+ "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Sačuvano samo u ovom pregledniku. Brisanjem podataka sajta to nestaje, a drugi uređaj počinje prazan.",
+ "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?",
+ "Auto (same as your message)": "Automatski (isto kao vaša poruka)",
  "Written by hand": "Napisano ručno",
- "Machine translation": "Mašinsko prevođenje",
- "Listen": "Slušaj",
- "Quote": "Citiraj",
- "Shortcuts": "Prečaci"
+ "Machine translation": "Mašinsko prevođenje"
 };

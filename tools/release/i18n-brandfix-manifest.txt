@@ -1,0 +1,63 @@
+PRODUCT: LUCID (lucid-aethon.pages.dev).
+SURFACE: i18n/<code>.js (5 files: ps-AF sd-PK tg-TJ ur-PK uz-UZ).
+CORRECTED MANIFEST - regenerated from the actual byte diff, not from the original description.
+
+The first manifest said DATUM only. It was wrong twice: three files also moved Google and Chrome
+out of native script back to Latin, and tg-TJ kept the brand in mixed case ('DAtum') in two values.
+This lists every difference between the packs as they were and the packs as they are served now.
+
+ps-AF: 1 value change(s)
+  key: Voice is not supported in this browser. Try Chrome.
+    was: غږ په دې براوزر کې نه ملاتړ کیږي. د کروم هڅه وکړئ.
+    now: غږ په دې براوزر کې نه ملاتړ کیږي. د Chrome هڅه وکړئ.
+  header comment changed (states the pack is unreviewed machine translation)
+
+sd-PK: 2 value change(s)
+  key: Continue with Google
+    was: گوگل سان جاري رکو
+    now: Google سان جاري رکو
+  key: Voice is not supported in this browser. Try Chrome.
+    was: هن برائوزر ۾ آواز سپورٽ نه آهي. ڪوشش ڪريو ڪروم.
+    now: هن برائوزر ۾ آواز سپورٽ نه آهي. ڪوشش ڪريو Chrome.
+  header comment changed (states the pack is unreviewed machine translation)
+
+tg-TJ: 4 value change(s)
+  key: by DATUM. Web 1.0, built from scratch.
+    was: аз ҷониби DAtum. Web 1.0, ки аз сифр сохта шудааст.
+    now: аз ҷониби DATUM. Web 1.0, ки аз сифр сохта шудааст.
+  key: One account for every DATUM app. Optional.
+    was: Як ҳисоб барои ҳар як барномаи DAUM. Ихтиёрӣ.
+    now: Як ҳисоб барои ҳар як барномаи DATUM. Ихтиёрӣ.
+  key: You enter your password on the secure DATUM page, never inside this app.
+    was: Шумо гузарвожаи худро дар саҳифаи бехатари DAUM ворид мекунед, на дар дохили ин барнома.
+    now: Шумо гузарвожаи худро дар саҳифаи бехатари DATUM ворид мекунед, на дар дохили ин барнома.
+  key: by DATUM
+    was: аз ҷониби DAtum
+    now: аз ҷониби DATUM
+  header comment changed (states the pack is unreviewed machine translation)
+
+ur-PK: 2 value change(s)
+  key: Continue with Google
+    was: گوگل کے ساتھ جاری رکھیں
+    now: Google کے ساتھ جاری رکھیں
+  key: Voice is not supported in this browser. Try Chrome.
+    was: اس براؤزر میں آواز تعاون یافتہ نہیں ہے۔ کروم کو آزمائیں۔
+    now: اس براؤزر میں آواز تعاون یافتہ نہیں ہے۔ Chrome کو آزمائیں۔
+  header comment changed (states the pack is unreviewed machine translation)
+
+uz-UZ: 4 value change(s)
+  key: by DATUM. Web 1.0, built from scratch.
+    was: DATU tomonidan. Web 1.0, noldan qurilgan.
+    now: DATUM tomonidan. Web 1.0, noldan qurilgan.
+  key: One account for every DATUM app. Optional.
+    was: Har bir DAUM ilovasi uchun bitta hisob. Ixtiyoriy.
+    now: Har bir DATUM ilovasi uchun bitta hisob. Ixtiyoriy.
+  key: You enter your password on the secure DATUM page, never inside this app.
+    was: Siz parolingizni xavfsiz DAUM sahifasiga kiritasiz, bu ilova ichida hech qachon.
+    now: Siz parolingizni xavfsiz DATUM sahifasiga kiritasiz, bu ilova ichida hech qachon.
+  key: by DATUM
+    was: DATU tomonidan
+    now: DATUM tomonidan
+  header comment changed (states the pack is unreviewed machine translation)
+
+TOTAL: 13 value changes across 5 files. Key sets unchanged: 303 keys each, same keys, same order.

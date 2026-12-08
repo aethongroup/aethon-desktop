@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['fr-FR'] = {
+window.LUCIDTR["fr-FR"] = {
  "New chat": "Nouvelle discussion",
  "All": "Tout",
  "No chats yet. Start one.": "Aucune discussion pour l'instant. Commencez-en une.",
@@ -300,13 +300,11 @@ window.LUCIDTR['fr-FR'] = {
  "Saved to Downloads": "Enregistré dans les Téléchargements",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "La réponse a cessé d'arriver. Ce qui précède est tout ce qui a été reçu - envoyez à nouveau pour continuer.",
  "The answer stopped arriving before any text came through. Check your connection and send again.": "La réponse a cessé d'arriver avant qu'aucun texte ne soit transmis. Vérifiez votre connexion et réessayez.",
-  "Clear all": "Tout effacer",
-  "Nothing saved yet.": "Rien n'est encore enregistré.",
-  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Enregistré dans ce navigateur uniquement. Effacer les données du site le supprime, et un autre appareil commence vide.",
-  "Remove everything LUCID remembers here?": "Supprimer tout ce que LUCID garde ici ?"
-,
- "Auto (same as your message)": "Automatique (comme votre message)"
-,
+ "Clear all": "Tout effacer",
+ "Nothing saved yet.": "Rien n'est encore enregistré.",
+ "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Enregistré dans ce navigateur uniquement. Effacer les données du site le supprime, et un autre appareil commence vide.",
+ "Remove everything LUCID remembers here?": "Supprimer tout ce que LUCID garde ici ?",
+ "Auto (same as your message)": "Automatique (comme votre message)",
  "Written by hand": "Écrit à la main",
  "Machine translation": "Traduction automatique",
  "Listen": "Écouter",

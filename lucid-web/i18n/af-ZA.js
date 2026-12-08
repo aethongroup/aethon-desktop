@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['af-ZA'] = {
+window.LUCIDTR["af-ZA"] = {
  "New chat": "Nuwe klets",
  "All": "Alles",
  "No chats yet. Start one.": "Nog geen klets nie. Begin een.",
@@ -303,12 +303,8 @@ window.LUCIDTR['af-ZA'] = {
  "Clear all": "Maak alles skoon",
  "Nothing saved yet.": "Niks nog gestoor nie.",
  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Slegs in hierdie blaaier gestoor. Om werfdata skoon te maak, verloor dit, en 'n ander toestel begin leeg.",
- "Remove everything LUCID remembers here?": "Verwyder alles wat LUCID hier onthou?"
-,
- "Auto (same as your message)": "Outomaties (soos jou boodskap)"
-,
+ "Remove everything LUCID remembers here?": "Verwyder alles wat LUCID hier onthou?",
+ "Auto (same as your message)": "Outomaties (soos jou boodskap)",
  "Written by hand": "Met die hand geskryf",
- "Machine translation": "Masjienvertaling",
- "Listen": "Luister",
- "Quote": "Aanhaling",
+ "Machine translation": "Masjienvertaling"
 };

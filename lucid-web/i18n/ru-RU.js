@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['ru-RU'] = {
+window.LUCIDTR["ru-RU"] = {
  "New chat": "Новый чат",
  "All": "Все",
  "No chats yet. Start one.": "Пока нет чатов. Начните один.",
@@ -303,13 +303,11 @@ window.LUCIDTR['ru-RU'] = {
  "Clear all": "Очистить всё",
  "Nothing saved yet.": "Пока ничего не сохранено.",
  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "Сохранено только в этом браузере. Очистка данных сайта удалит их, а на другом устройстве будет пусто.",
- "Remove everything LUCID remembers here?": "Удалить всё, что LUCID запомнил здесь?"
-,
- "Auto (same as your message)": "Автоматически (как ваше сообщение)"
-,
+ "Remove everything LUCID remembers here?": "Удалить всё, что LUCID запомнил здесь?",
+ "Auto (same as your message)": "Автоматически (как ваше сообщение)",
  "Written by hand": "Написано вручную",
  "Machine translation": "Машинный перевод",
  "Listen": "Слушать",
- "Quote": "Цитата",
- "Shortcuts": "Клавишные сокращения"
+ "Quote": "Цитировать",
+ "Shortcuts": "Горячие клавиши"
 };

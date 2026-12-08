@@ -3,7 +3,7 @@
    mechanical gate in tools/i18n-pack-gate.mjs. It is not hand-checked and must not be presented
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
-window.LUCIDTR['th-TH'] = {
+window.LUCIDTR["th-TH"] = {
  "New chat": "แชทใหม่",
  "All": "ทั้งหมด",
  "No chats yet. Start one.": "ยังไม่มีแชท เริ่มต้นแชทกันเลย",
@@ -300,15 +300,11 @@ window.LUCIDTR['th-TH'] = {
  "Saved to Downloads": "บันทึกไปยังดาวน์โหลดแล้ว",
  "The answer stopped arriving. What is above is what came through - send again to continue.": "คำตอบหยุดแสดง ข้อความด้านบนคือส่วนที่แสดงออกมา - ส่งใหม่อีกครั้งเพื่อดำเนินการต่อ",
  "The answer stopped arriving before any text came through. Check your connection and send again.": "คำตอบหยุดแสดงก่อนที่ข้อความใดๆ จะปรากฏ ตรวจสอบการเชื่อมต่อของคุณแล้วส่งใหม่อีกครั้ง",
-  "Clear all": "ล้างทั้งหมด",
-  "Nothing saved yet.": "ยังไม่มีอะไรถูกบันทึก",
-  "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น หากล้างข้อมูลเว็บไซต์จะหายไป และอุปกรณ์อื่นจะเริ่มจากว่าง",
-  "Remove everything LUCID remembers here?": "ล้างทุกอย่างที่ LUCID จำไว้ที่นี่หรือไม่"
-,
- "Auto (same as your message)": "อัตโนมัติ (เหมือนข้อความของคุณ)"
-,
+ "Clear all": "ล้างทั้งหมด",
+ "Nothing saved yet.": "ยังไม่มีอะไรถูกบันทึก",
+ "Saved in this browser only. Clearing site data loses it, and another device starts empty.": "บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น หากล้างข้อมูลเว็บไซต์จะหายไป และอุปกรณ์อื่นจะเริ่มจากว่าง",
+ "Remove everything LUCID remembers here?": "ล้างทุกอย่างที่ LUCID จำไว้ที่นี่หรือไม่",
+ "Auto (same as your message)": "อัตโนมัติ (เหมือนข้อความของคุณ)",
  "Written by hand": "เขียนด้วยมือ",
- "Machine translation": "การแปลด้วยเครื่อง",
- "Listen": "ฟัง",
- "Shortcuts": "คีย์ลัด"
+ "Machine translation": "การแปลด้วยเครื่อง"
 };

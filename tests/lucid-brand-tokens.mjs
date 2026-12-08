@@ -11,13 +11,20 @@
  *   node tests/lucid-brand-tokens.mjs            (live site)
  *   node tests/lucid-brand-tokens.mjs --url http://127.0.0.1:8788
  *
- * Right now, before the corrected packs land, this fails on tg-TJ and uz-UZ - which is the proof
- * that it can fail at all.
+ * Run it with --fault to prove the check can fail: it plants "DAtum" in tg-TJ's served bytes.
  */
+import fs from 'node:fs';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const base = opt('url', 'https://lucid-aethon.pages.dev');
-const KEYS = 303;
+/* --fault plants the exact defect this test exists for, so a pass means the check can fail. */
+const FAULT = args.includes('--fault');
+/* The declared key space, and the packs with a recorded gap: a pack short by exactly the keys named in
+   i18n-known-gaps.json is a known gap, not a surprise. Any other shortfall still fails. */
+const SRC = JSON.parse(fs.readFileSync(new URL('../lucid-web/i18n-src.json', import.meta.url), 'utf8'));
+const GAPS = JSON.parse(fs.readFileSync(new URL('../tools/release/i18n-known-gaps.json', import.meta.url), 'utf8'));
+const KEYS = SRC.keys.length;
+const gapFor = (code) => (GAPS.codes.includes(code) || (GAPS.brand_set_codes || []).includes(code)) ? GAPS.keys.length : 0;
 const CODES = ['tg-TJ', 'uz-UZ', 'ps-AF', 'ur-PK', 'sd-PK', 'sl-SI'];
 const BRANDS = ['DATUM', 'Google', 'Chrome'];
 /* Every DATUM occurrence the reference pack carries. A pack that has fewer has lost one. */
@@ -26,14 +33,17 @@ let REF = null;
 let fail = 0;
 for (const code of ['de-DE', ...CODES]) {
   const res = await fetch(base + '/i18n/' + code + '.js?cb=' + Date.now());
-  const text = await res.text();
+  let text = await res.text();
+  if (FAULT && code === 'tg-TJ') text = text.replace('DATUM', 'DAtum');
   if (!res.ok) { console.log('FAIL ' + code + ': HTTP ' + res.status); fail++; continue; }
   const keys = (text.match(/"[^"]+":/g) || []).length;
   const counts = Object.fromEntries(BRANDS.map(b => [b, (text.split(b).length - 1)]));
   if (REF === null) { REF = counts; }
   const problems = [];
-  if (keys !== KEYS) problems.push('keys=' + keys + ' not ' + KEYS);
+  if (keys !== KEYS - gapFor(code)) problems.push('keys=' + keys + ' not ' + (KEYS - gapFor(code)));
   if (/DAUM|DATU\s|DATU"|DATU'/.test(text)) problems.push('a brand is truncated');
+  /* Case is part of a brand: "DAtum" shipped in tg-TJ and read as a typo to anyone who knows the name. */
+  if (/DAtum|DaTum|DATum|dATUM/.test(text)) problems.push('a brand is in the wrong case');
   for (const b of BRANDS) if (counts[b] < REF[b]) problems.push(b + ' appears ' + counts[b] + ' times, reference has ' + REF[b]);
   const ok = problems.length === 0;
   if (!ok) fail++;

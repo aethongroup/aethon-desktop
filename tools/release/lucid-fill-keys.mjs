@@ -19,7 +19,14 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const DIR = opt('dir', 'lucid-web/i18n');
 const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
 const LIMIT = Number(opt('limit', '0')) || 0;
+/* The instruct route refuses some short labels outright (it returns nothing for them). The m2m route
+   has no such gate, so it is a second attempt for exactly those keys, not a replacement: the script
+   and identical-answer checks below still decide what gets written. */
+const ROUTE = opt('route', 'instruct');
 const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+/* The instruct route refuses some short labels outright (it returns nothing for them). The m2m route
+   has no such gate, so it is the second attempt for exactly those keys, not a replacement: the same
+   script and identical-answer checks below still decide what gets written. */
 
 const SCRIPTS = {
   ar: /[\u0600-\u06FF]/, fa: /[\u0600-\u06FF]/, ur: /[\u0600-\u06FF]/, ps: /[\u0600-\u06FF]/, sd: /[\u0600-\u06FF]/,
@@ -52,11 +59,13 @@ for (const f of files) {
   const p = parsePack(path.join(DIR, f));
   const missing = KEYS.filter(k => !p.map.has(k));
   if (!missing.length) continue;
-  const body = { source: 'en', target: code.split('-')[0], strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
+  const body = ROUTE === 'm2m'
+    ? { source: 'en', target: code.split('-')[0], strings: missing }
+    : { source: 'en', target: code.split('-')[0], strings: missing, model: 'llama', max_tokens: 512, label_prompt: true, repair: true };
   calls++;
   let j;
   try {
-    const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
+    const r = await fetch('https://datum-tr.aethongroup.workers.dev/' + (ROUTE === 'm2m' ? 'translate' : 'translate-instruct'), {
       method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA }, body: JSON.stringify(body)
     });
     if (!r.ok) { console.log('skip ' + code + ': http ' + r.status); continue; }
@@ -72,10 +81,12 @@ for (const f of files) {
     got.set(res.in, out);
   }
   if (!got.size) { console.log('none ' + code + ' (worker returned ' + (j.translated || 0) + ' of ' + missing.length + ')'); continue; }
+  const at = p.src.slice(0, p.end).replace(/\s*$/, '');
+  /* These packs end their last entry with a trailing comma, so a fixed ',\n' produced '",,"' and the
+     whole file stopped parsing. Append only the comma that is missing. */
   let insert = at.endsWith(',') ? '\n' : ',\n';
   let first = true;
   for (const [k, v] of got) { if (!first) insert += ',\n'; first = false; insert += ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v); }
-  const at = p.src.slice(0, p.end).replace(/\s*$/, '');
   const out = at + insert + '\n' + p.src.slice(p.end);
   fs.writeFileSync(p.file, out);
   done += got.size;

@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+/* Every i18n pack must parse as JSON before anything is uploaded.
+ *
+ * A pack that does not parse does not fall back to English: the language file throws and that
+ * interface renders empty. v842 shipped 57 of them because a script appended a doubled comma, and
+ * the only thing that noticed was a browser parse failing on the live site. This runs in the deploy
+ * path so a syntax break cannot reach a deploy at all.
+ *
+ *   node tools/release/pack-parse-gate.mjs [--dir lucid-web/i18n]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const i = args.indexOf('--dir');
+const DIR = i >= 0 ? args[i + 1] : 'lucid-web/i18n';
+
+let bad = 0, n = 0;
+for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort()) {
+  const file = path.join(DIR, f);
+  const src = fs.readFileSync(file, 'utf8');
+  const m = src.match(/window\.LUCIDTR\[[^\]]*\]\s*=\s*\{([\s\S]*)\}\s*;\s*$/);
+  if (!m) { console.log('FAIL ' + f + ': no window.LUCIDTR object found'); bad++; continue; }
+  n++;
+  try {
+    const obj = JSON.parse('{' + m[1] + '}');
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v !== 'string') { throw new Error('value for ' + JSON.stringify(k) + ' is not a string'); }
+    }
+  } catch (e) {
+    console.log('FAIL ' + f + ': ' + e.message);
+    bad++;
+  }
+}
+console.log((bad ? 'RED' : 'ok') + ': ' + n + ' pack(s) parsed, ' + bad + ' failed');
+process.exit(bad ? 1 : 0);
