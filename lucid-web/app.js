@@ -368,6 +368,34 @@ function isolateHtml(html) {
    reading order, trailing full stop included. Strings that mix Arabic and Latin still go through
    the per-run pass, which is what keeps a URL inside an Arabic sentence from flipping. */
 function isolateWhole(s) { const t = String(s); return t.trim() ? '\u2066' + t + '\u2069' : t; }
+/* A hint that wraps to a second line is cut off by the one-line composer: the Swahili pack put a
+   two-line placeholder in a box one line tall and the second line showed through under the field.
+   A character count cannot decide this - "Tumia ujumbe kwa Lucid…" is short in characters and still
+   too wide at 360 - so the hint is measured in the field's own font against the field's own width
+   and shortened at a word boundary until it fits. */
+function phFit(n, s){
+  s = String(s == null ? '' : s).replace(/[\u2066-\u2069]/g, '').trim();
+  if (!s) return s;
+  var avail = 0;
+  try {
+    if (n && n.getClientRects && n.getClientRects().length) {
+      var cs = getComputedStyle(n);
+      avail = (n.clientWidth || 0) - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
+    }
+  } catch (e) {}
+  try {
+    var cv = phFit.cv || (phFit.cv = document.createElement('canvas'));
+    var cx = cv.getContext('2d');
+    var cs2 = n ? getComputedStyle(n) : null;
+    cx.font = cs2 ? ((cs2.fontStyle || 'normal') + ' ' + (cs2.fontWeight || '400') + ' ' + (cs2.fontSize || '16px') + ' ' + (cs2.fontFamily || 'sans-serif')) : '16px sans-serif';
+    if (avail > 24 && cx.measureText(s).width <= avail) return s;
+    var limit = avail > 24 ? s.length : 20, lo = 0, hi = Math.min(limit, s.length);
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (cx.measureText(s.slice(0, mid) + '\u2026').width <= avail || avail <= 24) lo = mid; else hi = mid - 1; }
+    var cut = s.slice(0, lo), sp = cut.lastIndexOf(' ');
+    if (sp > 6) cut = cut.slice(0, sp);
+    return cut.replace(/[\s,.;:\-]+$/, '') + '\u2026';
+  } catch (e) { return s; }
+}
 function trText(s) {
   /* The isolation marks must not be translated into the string they already surround. Without
      this, a second pass over the same node adds another pair, the mutation observer sees a
@@ -1465,7 +1493,7 @@ function applyLang(code, done) {
   packEntries.delete(S.lang);
   /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
      composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
-  const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = trText(t(n.dataset.i18nPh)); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
+  const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
   if (S.lang === 'en' || (window.LUCIDTR && window.LUCIDTR[S.lang])) { finish(); return; }
   const v = (document.querySelector('meta[name=lucid-build]') || {}).content || 'v73';
   const el = document.createElement('script');
@@ -1942,7 +1970,7 @@ function applyTheme() {
   document.documentElement.dir = (window.LUCID_RTL || ['ar']).indexOf(S.lang) >= 0 ? 'rtl' : 'ltr';
   document.querySelector('meta[name=theme-color]').setAttribute('content', th === 'light' ? '#F6F7F9' : '#07070c');
   $$('[data-i18n]').forEach(n => { const k = n.dataset.i18n; n.textContent = trText(t(k)); });
-  $$('[data-i18n-ph]').forEach(n => { n.placeholder = trText(t(n.dataset.i18nPh)); });
+  $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); });
   /* Every attribute that carries text a person can read goes through the same pass, so adding a
      string to the markup is one attribute, not a new mechanism. A missed one now shows English in
      the Arabic interface, which the first-screen gate catches rather than a user. */
