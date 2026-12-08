@@ -19,7 +19,7 @@ jobs:
       - name: APKs and helpers
         run: |
           ls -l prism137/PRISM-Android-1.0.37.apk
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.35/PRISM-Android-1.0.35.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-v1.0.35/PRISM-Android-1.0.35.apk' -o old.apk
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET

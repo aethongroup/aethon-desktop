@@ -12,12 +12,12 @@ on:
       cortex_url:
         description: CORTEX plain APK URL
         required: true
-        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/cortex-android-v5.16.5/CORTEX-Android-5.16.5-release.apk'
+        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/cortex-android-v5.16.5/CORTEX-Android-5.16.5-release.apk'
         type: string
       orion_url:
         description: ORION APK URL (build A)
         required: true
-        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/orion-android-v0.4.11/ORION-Android-0.4.11-release.apk'
+        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/orion-android-v0.4.11/ORION-Android-0.4.11-release.apk'
         type: string
       orion_b_url:
         description: Optional second ORION APK URL (build B), for the cold-start delta
@@ -27,12 +27,12 @@ on:
       redline_url:
         description: REDLINE APK URL
         required: true
-        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/overdrive/v0.8.35/REDLINE-android.apk'
+        default: 'https://github.com/aethongroup/overdrive/releases/download/v0.8.35/REDLINE-android.apk'
         type: string
       forge_url:
         description: FORGE APK URL
         required: true
-        default: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/forge-android-v1.0.9/FORGE-Android-1.0.9-release.apk'
+        default: 'https://github.com/aethongroup/aethon-desktop/releases/download/forge-android-v1.0.9/FORGE-Android-1.0.9-release.apk'
         type: string
       profile:
         description: Emulator device profile

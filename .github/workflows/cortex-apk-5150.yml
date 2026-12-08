@@ -19,7 +19,7 @@ jobs:
       - name: APKs and helpers
         run: |
           ls -l cortex5150/CORTEX-Android-5.15.0.apk
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/omniverse-v4.6.1/OMNIVERSE-Android-4.6.1.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/omniverse-v4.6.1/OMNIVERSE-Android-4.6.1.apk' -o old.apk
           pip install websocket-client
           cat > ui.py <<'PYEOF'
           import subprocess,sys,time,re,xml.etree.ElementTree as ET

@@ -1,0 +1,152 @@
+name: Download page and update feeds
+# Regenerates the download page and the update feeds from the release feed, then deploys them to
+# the datum-dl Pages project and reads them back.
+#
+# Why this exists: the page used to be written by hand, and it drifted. It was still offering
+# CORTEX Windows r15 while r21 was published, a Linux AppImage from 5.83.0 while 5.85.0 had shipped,
+# and IDENT desktop 2.2.13 next to an Android 2.2.23. He sends those links to people, so a stale page
+# is worse than a missing one: it looks like it works.
+#
+# Nothing here is hand-kept. tools/release/derive-downloads.mjs reads the GitHub releases API and
+# imports the product table and the asset scoring out of the download router's own worker.js, so the
+# page, the /dl and /latest redirects and the /version feeds cannot disagree with the live route.
+# A product with no release says so instead of showing the last one we remember.
+#
+# The deploy is followed by a readback of the live page and feeds, because a deploy that lands
+# nowhere looks exactly like one that worked. The readback parses the JSON and checks the
+# content-type: datum-dl had single-page-application handling on, which answers an unknown path with
+# index.html at 200, and a status code alone would call that healthy.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      skip_deploy:
+        description: 'generate and gate only, do not deploy'
+        required: false
+        default: 'false'
+        type: string
+permissions:
+  contents: read
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  PROJECT: datum-dl
+  SITE: https://datum-dl.pages.dev
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate the page and the feeds from the release feed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node tools/release/derive-downloads.mjs --out downloads --check-links | tee /tmp/gen.txt
+          grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
+          # A page with no links is not a page. Count what was emitted and refuse an empty result.
+          LINKS=$(grep -o 'https://github.com/[^"]*releases/download/[^"]*' downloads/index.html | sort -u | wc -l)
+          echo "distinct release links on the page: $LINKS"
+          test "$LINKS" -ge 20 || { echo "FAIL: only $LINKS links on the page, which is fewer than the fleet has platforms"; exit 1; }
+
+      - name: The page does not route through the worker
+        run: |
+          set -euo pipefail
+          if grep -q 'workers\.dev' downloads/index.html downloads/_redirects; then
+            echo "FAIL: the page or its redirects still name workers.dev; a download link must not need the worker"
+            grep -n 'workers\.dev' downloads/index.html downloads/_redirects | head
+            exit 1
+          fi
+          echo "no worker host in the page or the redirects"
+
+      - name: The feeds are JSON and name a real asset
+        run: |
+          set -euo pipefail
+          N=0
+          for f in downloads/version/*.json; do
+            python3 - "$f" <<'PY'
+          import json,sys
+          d=json.load(open(sys.argv[1]))
+          assert 'product' in d and 'generated' in d, 'missing keys in ' + sys.argv[1]
+          for os,v in (d.get('platforms') or {}).items():
+              assert v.get('url','').startswith('https://github.com/'), 'bad url for ' + os
+              assert v.get('file'), 'no file for ' + os
+          PY
+            N=$((N+1))
+          done
+          echo "$N product feeds parsed"
+          test "$N" -ge 10 || { echo "FAIL: only $N product feeds"; exit 1; }
+
+      - name: Every /dl rule points at a release asset
+        run: |
+          set -euo pipefail
+          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/' downloads/_redirects)
+          echo "redirect rules: $RULES"
+          test "$RULES" -ge 40 || { echo "FAIL: only $RULES redirect rules"; exit 1; }
+          # A rule for a platform with no build would hand out an older file, so there must be none.
+          if grep -qE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ /' downloads/_redirects; then
+            echo "FAIL: a redirect points at a page instead of a release asset"; exit 1
+          fi
+
+      - name: Deploy to the datum-dl Pages project
+        if: ${{ inputs.skip_deploy != 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
+
+      - name: Read the live page and feeds back
+        if: ${{ inputs.skip_deploy != 'true' }}
+        run: |
+          set -euo pipefail
+          STAMP=$(grep -o 'generated ([^)]*)' downloads/index.html | head -1 | sed 's/generated (//;s/)//')
+          echo "generated stamp: $STAMP"
+          for i in $(seq 1 20); do
+            BODY=$(curl -sS --max-time 20 "$SITE/" || true)
+            if printf '%s' "$BODY" | grep -q "generated ($STAMP)"; then echo "live page carries the stamp"; break; fi
+            echo "waiting for the live page to carry the stamp ($i)"; sleep 6
+          done
+          printf '%s' "$BODY" | grep -q "generated ($STAMP)" || { echo "FAIL: the live page does not carry the stamp just deployed"; exit 1; }
+
+          # The feed has to come back as JSON, not as the page with a 200.
+          CT=$(curl -sS -o /tmp/live-cortex.json -w '%{content_type}' --max-time 20 "$SITE/version/cortex")
+          echo "content-type: $CT"
+          case "$CT" in application/json*) ;; *) echo "FAIL: /version/cortex answered $CT, not JSON"; head -c 200 /tmp/live-cortex.json; exit 1;; esac
+          python3 -c "import json;d=json.load(open('/tmp/live-cortex.json'));print('cortex feed:', d.get('version'), 'platforms:', ','.join(sorted(d.get('platforms') or {})))"
+
+          # A path with no rule must not answer 200 with the page: that is how a broken asset path
+          # hides. If it does, single-page-application handling is on for this project and has to be
+          # turned off, because every missing feed would then read as healthy.
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/no-such-product/windows")
+          echo "unknown path answered $CODE"
+          test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one (turn SPA handling off for the $PROJECT project)"; exit 1; }
+
+          # And the redirect shape an installed app calls still lands on a release asset.
+          LOC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex/android")
+          echo "/dl/cortex/android -> $LOC"
+          case "$LOC" in 302\ https://github.com/*) ;; *) echo "FAIL: /dl/cortex/android did not redirect to a release asset"; exit 1;; esac
+
+      - name: What is now published
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          d=json.load(open('downloads/versions.json'))
+          for p,b in d['products'].items():
+              plats=b.get('platforms') or {}
+              if not plats:
+                  print(f"{p}: no release published")
+                  continue
+              print(f"{p}: {b['version']} on {', '.join(sorted(plats))}")
+          PY

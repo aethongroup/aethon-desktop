@@ -14,7 +14,7 @@ jobs:
       - name: APKs and helpers
         run: |
           ls -l prism140/PRISM-Android-1.0.40.apk
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.38/PRISM-Android-1.0.38.apk' -o old.apk
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-v1.0.38/PRISM-Android-1.0.38.apk' -o old.apk
           pip install websocket-client
           (cd gate-common && npm install ws@8 --no-audit --no-fund 2>&1 | tail -1)
           cat > ui.py <<'PYEOF'

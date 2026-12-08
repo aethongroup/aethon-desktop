@@ -141,7 +141,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\OMNIVERSE-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/omniverse-desktop-v5.6.0/OMNIVERSE-Setup.exe" -OutFile $old
+          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/omniverse-desktop-v5.6.0/OMNIVERSE-Setup.exe" -OutFile $old
           $dir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $dir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""
           $env:AETHON_SETUP_AUTO = "en"

@@ -120,7 +120,7 @@ jobs:
           $left = Get-ChildItem $ukPre -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -match "^PRISM" }
           if ($left) { throw "could not clear wizard installs from the wizard-x3 step" }
           $old = "$PWD\PRISM-old-Setup.exe"
-          Invoke-WebRequest -Uri "https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.38/PRISM-Setup-1.0.38.exe" -OutFile $old
+          Invoke-WebRequest -Uri "https://github.com/aethongroup/aethon-desktop/releases/download/prism-v1.0.38/PRISM-Setup-1.0.38.exe" -OutFile $old
           $oldDir = "$env:RUNNER_TEMP\upd"
           $env:AETHON_SETUP_DIR = $oldDir; $env:AETHON_SETUP_NOLAUNCH = "1"; $env:AETHON_SETUP_AUTOCLOSE = "1"; $env:AETHON_SETUP_SHOTS = ""; $env:AETHON_SETUP_AUTO = "en"
           $p = Start-Process -FilePath $old -PassThru; if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "old setup timed out" }
@@ -277,7 +277,7 @@ jobs:
           set -e
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool x11-apps x11-utils imagemagick wmctrl openbox
-          curl -fL 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/prism-v1.0.38/PRISM-Linux-amd64.deb' -o old.deb
+          curl -fL 'https://github.com/aethongroup/aethon-desktop/releases/download/prism-v1.0.38/PRISM-Linux-amd64.deb' -o old.deb
           sudo apt-get install -y -qq ./old.deb || (sudo dpkg -i old.deb; sudo apt-get -f -y install)
           ls /opt; ls /usr/bin | grep -i prism || true
           Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &

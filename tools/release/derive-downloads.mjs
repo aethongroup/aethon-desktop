@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+// Build the download page and the update feeds from the GitHub releases API.
+//
+// Nothing here is hand-kept. Every version, file name, size, date and URL on the page comes from
+// the release feed at the moment this runs, so the page cannot drift from what was published.
+// A product with no release says so; it never shows the last one we remember.
+//
+// The product table, the tag families and the asset scoring are not copied: this file imports
+// them out of the download router's own source (tools/release/datum-dl-worker/worker.js), so the
+// page and the live route resolve a platform with the same code. A copy of a fact drifts from the
+// fact; this has no copy.
+//
+// Output (a directory that is deployed as the datum-dl Pages project):
+//   index.html                      the page
+//   _redirects                      /dl/<product>/<os> and /latest/<product>/<os> -> the release URL
+//   version/<product>.json          the same body the worker's /version/<product> returns
+//   version/<product>/<os>.json     the same body /version/<product>/<os> returns
+//   versions.json                   every product at once
+//
+// Usage: node tools/release/derive-downloads.mjs --out downloads [--token PATH] [--check-links]
+
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+
+const HERE = dirname(new URL(import.meta.url).pathname);
+const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
+
+function arg(name, dflt) {
+  const i = process.argv.indexOf('--' + name);
+  if (i === -1) return dflt;
+  const v = process.argv[i + 1];
+  return v && !v.startsWith('--') ? v : true;
+}
+
+const OUT = resolve(String(arg('out', 'downloads')));
+const TOKEN_FILE = arg('token', process.env.GITHUB_TOKEN_FILE || '');
+const CHECK_LINKS = !!arg('check-links', false);
+
+// Import the router's own data and functions. worker.js is an ES module that ends in an export
+// default; append the names we need and import it from a temporary file next to it, so its
+// relative imports (there are none today) would still resolve.
+const src = readFileSync(ROUTER, 'utf8');
+// worker.js already exports familyMatch; adding it again is a duplicate-export error. Export only
+// the names it does not already export, so the shim keeps working if that line ever changes.
+const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
+  .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
+  .filter(Boolean));
+const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
+  'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor'];
+const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
+const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
+writeFileSync(shimPath, shim);
+const R = await import(pathToFileURL(shimPath).href);
+rmSync(shimPath, { force: true });
+
+const REPO_DEFAULT = 'aethongroup/aethon-desktop';
+const PRODUCTS = R.PRODUCTS;
+const PLATFORMS = R.PLATFORMS;
+
+// Labels are what a person reads. The tag families still say sentrix; the product is IDENT.
+const LABEL = {
+  cortex: 'CORTEX', forge: 'FORGE', eon: 'EON', lucid: 'LUCID', ident: 'IDENT',
+  prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION',
+  'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)'
+};
+const OS_LABEL = {
+  windows: 'Windows', linux: 'Linux (AppImage)', 'linux-deb': 'Linux (deb)',
+  mac: 'macOS (Apple silicon)', 'mac-intel': 'macOS (Intel)', android: 'Android', web: 'Web'
+};
+const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
+
+let token = process.env.GITHUB_TOKEN || '';
+if (!token && TOKEN_FILE) {
+  try { token = readFileSync(String(TOKEN_FILE), 'utf8').trim(); } catch { token = ''; }
+}
+
+const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
+if (token) headers.authorization = 'Bearer ' + token;
+
+async function feed(repo) {
+  const all = [];
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, { headers });
+    if (!res.ok) throw new Error(`release feed for ${repo} answered ${res.status}`);
+    const batch = await res.json();
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
+    const ta = Date.parse(a.published_at || a.created_at || 0);
+    const tb = Date.parse(b.published_at || b.created_at || 0);
+    return tb - ta;
+  });
+}
+
+const repos = new Set([REPO_DEFAULT]);
+for (const p of Object.values(PRODUCTS)) if (p.repo) repos.add(p.repo);
+const feeds = {};
+for (const repo of repos) feeds[repo] = await feed(repo);
+
+function versionOf(tag, prefix) {
+  return String(tag).slice(prefix.length).replace(/^[-v]+/, '');
+}
+
+// Newest release for one product and one platform, by the router's own rules.
+function resolveOne(product, os) {
+  const p = PRODUCTS[product];
+  if (!p) return { ok: false, why: 'unknown_product' };
+  const prefixes = R.prefixesFor(p, os);
+  if (!prefixes) return { ok: false, why: 'no_build', message: `${LABEL[product] || product} does not build for ${OS_LABEL[os] || os}.` };
+  const rels = feeds[p.repo || REPO_DEFAULT];
+  for (const rel of rels) {
+    const prefix = prefixes.find((pre) => R.familyMatch(rel.tag_name, pre));
+    if (!prefix) continue;
+    const names = (rel.assets || []).map((a) => a.name);
+    const best = R.bestAsset(names, os);
+    if (!best) continue;
+    const asset = rel.assets.find((a) => a.name === best);
+    const url = `https://github.com/${p.repo || REPO_DEFAULT}/releases/download/${encodeURIComponent(rel.tag_name)}/${encodeURIComponent(best)}`;
+    const digest = asset.digest && /^sha256:/i.test(asset.digest) ? String(asset.digest).slice(7).toLowerCase() : null;
+    return {
+      ok: true,
+      product, os, tag: rel.tag_name, prefix,
+      version: versionOf(rel.tag_name, prefix),
+      file: best, url,
+      size: asset.size || 0,
+      published: rel.published_at || rel.created_at,
+      sha256: digest
+    };
+  }
+  return { ok: false, why: 'no_asset', message: `${LABEL[product] || product} has no ${OS_LABEL[os] || os} build published yet.` };
+}
+
+// Has this product ever published a release in this platform's tag family? Used only to decide
+// whether an empty platform is a gap worth showing.
+function everShipped(product, os) {
+  const p = PRODUCTS[product];
+  const prefixes = R.prefixesFor(p, os);
+  if (!prefixes || !prefixes.length) return false;
+  return (feeds[p.repo || REPO_DEFAULT] || []).some((rel) => prefixes.some((pre) => R.familyMatch(rel.tag_name, pre)));
+}
+
+const resolved = {};
+for (const product of Object.keys(PRODUCTS)) {
+  resolved[product] = {};
+  for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
+}
+
+// ---- outputs ------------------------------------------------------------------------------
+
+mkdirSync(OUT, { recursive: true });
+
+function bytes(n) {
+  if (!n) return '';
+  const mb = n / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(n / 1024).toFixed(0)} KB`;
+}
+function day(iso) {
+  if (!iso) return '';
+  return new Date(iso).toISOString().slice(0, 10);
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const generated = new Date().toISOString();
+const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
+
+function productSection(product) {
+  const label = LABEL[product] || product;
+  const rows = PAGE_PLATFORMS.map((os) => [os, resolved[product][os]]).filter(([os, r]) => {
+    // Show a platform when it resolves, or when this product has shipped that platform before and
+    // the newest release does not carry it: that is a real gap and worth saying out loud. A family
+    // that has never had a release is not a gap, and printing "no build published" for it would
+    // invite someone to go and build a thing nobody asked for.
+    if (r && r.ok) return true;
+    return everShipped(product, os);
+  });
+  if (!rows.length) return '';
+  const any = rows.some(([, r]) => r.ok);
+  if (!any && PRODUCTS[product].hidden) return '';
+  const items = rows.map(([os, r]) => {
+    if (!r.ok) {
+      return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">no build published</span></li>`;
+    }
+    const meta = [bytes(r.size), day(r.published)].filter(Boolean).join(' · ');
+    // A web build is tagged by build number (lucid-web-v816), so the parsed version is just "816".
+    // Show the tag there and the version everywhere else: a bare number reads like a typo.
+    const shown = /^\d+$/.test(r.version) ? r.tag : r.version;
+    return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a></li>`;
+  }).join('\n');
+  return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
+}
+
+const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden);
+const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden);
+
+const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DATUM downloads</title>
+<meta name="generated" content="${generated}">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#08090c;color:#e8eaf0;font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 64px}
+h1{font-size:15px;letter-spacing:.28em;text-transform:uppercase;font-weight:600;color:#8f95a6;margin:0 0 8px}
+p.lead{color:#8f95a6;margin:0 0 36px;font-size:14px}
+section{margin:0 0 34px}
+h2{font-size:20px;font-weight:600;margin:0 0 10px;letter-spacing:.01em}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+li{display:block}
+a{display:block;padding:9px 13px;border:1px solid #232734;border-radius:10px;color:#e8eaf0;text-decoration:none;min-width:210px}
+a:hover{border-color:#3d4457;background:#10131a}
+.os{display:block;font-size:13px;color:#8f95a6;letter-spacing:.02em}
+.ver{display:block;font-weight:600}
+.meta,.file{display:block;font-size:12px;color:#6f7688;font-variant-numeric:tabular-nums}
+li.none{padding:9px 13px;border:1px dashed #232734;border-radius:10px;min-width:210px;color:#6f7688}
+li.none .os{color:#6f7688}
+.why{display:block;font-size:12px}
+footer{margin-top:44px;color:#5b6172;font-size:12px}
+footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>DATUM downloads</h1>
+<p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
+${visible.map(productSection).join('\n')}
+${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((p) => {
+  const r = resolved[p];
+  const os = PAGE_PLATFORMS.find((o) => r[o].ok);
+  if (!os) return '';
+  return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a></li>`;
+}).join('')}</ul></section>` : ''}
+<footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one.</footer>
+</main>
+</body>
+</html>
+`;
+writeFileSync(join(OUT, 'index.html'), html);
+
+// The update feeds: the same body the worker returns, so an app that reads either gets one answer.
+const versionDir = join(OUT, 'version');
+mkdirSync(versionDir, { recursive: true });
+const all = {};
+for (const product of Object.keys(PRODUCTS)) {
+  const platforms = {};
+  for (const os of PLATFORMS) {
+    const r = resolved[product][os] || resolveOne(product, os);
+    resolved[product][os] = r;
+    if (r.ok) platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256 };
+  }
+  const newest = Object.values(platforms).sort((a, b) => Date.parse(b.published) - Date.parse(a.published))[0] || null;
+  const body = {
+    product, label: LABEL[product] || product,
+    version: newest ? newest.version : null,
+    generated,
+    platforms
+  };
+  all[product] = body;
+  writeFileSync(join(versionDir, `${product}.json`), JSON.stringify(body, null, 2) + '\n');
+  for (const [os, v] of Object.entries(platforms)) {
+    const d = join(versionDir, product);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, `${os}.json`), JSON.stringify({ product, os, ...v, generated }, null, 2) + '\n');
+  }
+}
+writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, products: all }, null, 2) + '\n');
+
+// Redirects: /dl/<product>/<os> and /latest/<product>/<os> keep the shape an installed app already
+// calls, answered by a static rule that points at the release URL itself. A rule is only written
+// for a platform that resolves; a platform with no build gets no rule, so a caller gets the 404
+// rather than a redirect to something older.
+const lines = [
+  '# Generated by tools/release/derive-downloads.mjs. Do not edit: the publish step writes this.',
+  '# /dl and /latest keep the URL shape apps call; each one points at the release asset itself.'
+];
+for (const product of Object.keys(PRODUCTS)) {
+  for (const os of PLATFORMS) {
+    const r = resolved[product][os];
+    if (!r || !r.ok) continue;
+    lines.push(`/dl/${product}/${os} ${r.url} 302`);
+    lines.push(`/latest/${product}/${os} ${r.url} 302`);
+    lines.push(`/version/${product}/${os} /version/${product}/${os}.json 200`);
+  }
+  lines.push(`/version/${product} /version/${product}.json 200`);
+  lines.push(`/dl/${product} /version/${product}.json 200`);
+}
+lines.push('/versions /versions.json 200');
+writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
+
+// ---- report and gates ----------------------------------------------------------------------
+
+const summary = [];
+let resolvedCount = 0, missing = 0;
+for (const product of visible) {
+  for (const os of PAGE_PLATFORMS) {
+    const r = resolved[product][os];
+    if (!r) continue;
+    if (r.ok) { resolvedCount++; summary.push(`${product}/${os}: ${r.version} ${r.file} (${r.tag})`); }
+    else if (r.why === 'no_asset') { missing++; summary.push(`${product}/${os}: NO BUILD PUBLISHED`); }
+  }
+}
+console.log(summary.join('\n'));
+console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${Object.keys(PRODUCTS).length} products`);
+
+if (CHECK_LINKS) {
+  let bad = 0;
+  for (const product of Object.keys(PRODUCTS)) {
+    for (const os of PAGE_PLATFORMS) {
+      const r = resolved[product][os];
+      if (!r || !r.ok) continue;
+      const res = await fetch(r.url, { method: 'HEAD', redirect: 'follow' });
+      if (res.status !== 200) { console.log(`LINK FAIL ${res.status} ${r.url}`); bad++; }
+    }
+  }
+  if (bad) { console.error(`FAIL: ${bad} generated link(s) do not resolve`); process.exit(1); }
+  console.log('every generated link resolves 200');
+}
