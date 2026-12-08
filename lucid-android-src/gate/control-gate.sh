@@ -108,11 +108,25 @@ open_panel() {
         # defect - the app wedging - into a dozen unrelated-looking failures further down. So the
         # trace is captured and the run stops here, named for what it is.
         note "the app is not responding: a system ANR dialog is in front of the panel; capturing the system's own trace"
-        adb_t shell dumpsys dropbox --print data_app_anr 2>/dev/null | tail -120 > "$OUT/anr-trace.txt"
-        adb_t shell dumpsys activity anr 2>/dev/null | head -60 >> "$OUT/anr-trace.txt"
-        adb_t logcat -d 2>/dev/null | grep -iE "ANR in|Reason:|Input dispatching|LUCID-Control" | tail -60 >> "$OUT/anr-trace.txt"
-        cut -c1-200 "$OUT/anr-trace.txt" | sed -n 1,50p
-        fail "the app is not responding: an ANR dialog covers the panel, so nothing below could be read (trace written to $OUT/anr-trace.txt)"
+        # The trace has to be the app's, not the system's: the first capture printed system_server's
+        # thread dump, which says nothing about why LUCID stopped answering. So the newest trace file
+        # is read and only the part that names this package is kept, with the process list that says
+        # which process actually ANRed.
+        adb_t shell dumpsys activity processes 2>/dev/null | grep -iE "anr|not responding" | head -20 > "$OUT/anr-trace.txt"
+        adb_t shell "ls -t /data/anr/ 2>/dev/null | head -3" 2>/dev/null >> "$OUT/anr-trace.txt"
+        for f in $(adb_t shell "ls -t /data/anr/ 2>/dev/null | head -2" 2>/dev/null | tr -d '\r'); do
+          adb_t shell "cat /data/anr/$f 2>/dev/null" 2>/dev/null | grep -nE "^Cmd line:|^----- pid|com.aethon.lucid|^\"main\"" | head -30 >> "$OUT/anr-trace.txt"
+          adb_t shell "cat /data/anr/$f 2>/dev/null" 2>/dev/null | awk '/^----- pid/{p=0} /Cmd line: com.aethon.lucid/{p=1} p' | head -60 >> "$OUT/anr-trace.txt"
+        done
+        adb_t shell dumpsys dropbox --print data_app_anr 2>/dev/null | grep -nE "Cmd line:|com.aethon.lucid|^\"main\"" | head -30 >> "$OUT/anr-trace.txt"
+        adb_t logcat -d 2>/dev/null | grep -iE "ANR in|Reason:|Input dispatching|am_anr" | tail -20 >> "$OUT/anr-trace.txt"
+        cut -c1-200 "$OUT/anr-trace.txt" | sed -n 1,40p
+        # A dialog that stays on screen makes every later step unreadable, which is how one ANR became
+        # a dozen failures. Wait keeps the process alive, so the run can still measure what it came to
+        # measure; the ANR itself is recorded here as its own failure and never as a panel state.
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>/dev/null)
+        if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; note "tapped Wait on the ANR dialog so the rest of the run could still be measured"; sleep 3; fi
+        fail "the app is not responding (a system ANR dialog was in front of the panel); the dialog was dismissed with Wait so the run continued (trace: $OUT/anr-trace.txt)"
         ;;
       *"Allow LUCID to send you notifications"*)
         note "a notification-permission dialog is on screen; answering it"
