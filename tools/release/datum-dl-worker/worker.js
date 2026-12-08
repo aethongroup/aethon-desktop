@@ -31,6 +31,10 @@ var PRODUCTS = {
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
+  // Nur is Android-only, like Al-Mahdi. It gets a route before its first release exists, so the
+  // moment nur-android-v1.0.0 publishes, /dl/nur/android answers a download instead of a 404 and
+  // the feed the apps read names it in the same deploy.
+  nur: { desk: null, mac: null, android: ["nur-android-v"], web: null },
   // ORION builds an Android system and an ISO. It does not build a Windows app: the Simulator is
   // a separate program that runs ORION's installer on Windows, and it used to be listed here as
   // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named
