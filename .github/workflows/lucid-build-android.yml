@@ -78,6 +78,17 @@ jobs:
           WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
           echo "android payload: $AND_NAME expected sha256 $AND_SHA"
+
+      - name: The payload must carry the build the site is serving
+        shell: bash
+        run: |
+          set -e
+          MANIFEST="${{ inputs.payload_tag }}"
+          HAVE=$(jq -r .web_build /tmp/manifest.json)
+          LIVE=$(curl -fsSL https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"')
+          echo "payload $MANIFEST carries web build $HAVE; the site is serving $LIVE"
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id, so parity was not measured"; exit 1; }
+          test "$HAVE" = "$LIVE" || { echo "FAIL: the payload carries $HAVE and the site is serving $LIVE, so this APK would ship a shell the site no longer is. Pack a payload from the current tree first (LUCID payload from the repo trees)."; exit 1; }
           test "$(sha256sum /tmp/android.tar.gz | cut -d' ' -f1)" = "$AND_SHA" || { echo "FAIL: the android payload is not the one the manifest names"; exit 1; }
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/web.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME"
           test "$(sha256sum /tmp/web.tar.gz | cut -d' ' -f1)" = "$WEB_SHA" || { echo "FAIL: the web payload is not the one the manifest names"; exit 1; }

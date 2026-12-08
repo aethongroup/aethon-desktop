@@ -1,0 +1,62 @@
+name: LUCID payload from the repo trees
+# The APK is built from a payload, so a payload that matches the site is the first thing a
+# release needs, not a step somebody remembers. This packs it from the repo's own web tree
+# (lucid-web, which is the source of the deployed site) and publishes it, so the APK job has
+# a tag to build from and a manifest that names the build it carries.
+#
+# make-payload refuses a tree that is missing a file the product needs, or whose version
+# disagrees with the desktop package, so a wrong tree fails here rather than at the APK.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Payload release tag (for example lucide-payload-v784). A counter, not the build id.
+        required: true
+        type: string
+      version:
+        description: The product version the payload carries (for example 1.9.49)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  payload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The web tree must be the deployed site
+        shell: bash
+        run: |
+          set -e
+          LIVE=$(curl -fsSL https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"')
+          REPO=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | grep -o '"[^"]*"' | tr -d '"')
+          echo "live site build: $LIVE; repo lucid-web build: $REPO"
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id"; exit 1; }
+          test "$LIVE" = "$REPO" || { echo "FAIL: the repo's lucid-web is $REPO and the deployed site is $LIVE, so a payload from this tree would not be the site it claims"; exit 1; }
+
+      - name: Make the payload
+        shell: bash
+        run: |
+          set -e
+          node tools/release/make-payload.mjs --product lucid --web lucid-web --desktop lucid-desk-src \
+            --version "${{ inputs.version }}" --tag "${{ inputs.tag }}" --out dist/payload
+          jq '{payload_tag, version, web_build, assets: (.assets|map_values(.name))}' dist/payload/lucid-payload-manifest.json
+
+      - name: Publish it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd dist/payload
+          gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --title "LUCID payload ${{ inputs.tag }}" \
+            --notes "Payload for LUCID ${{ inputs.version }}, packed from lucid-web in this repo." \
+            *.tar.gz *.zip lucid-payload-manifest.json
