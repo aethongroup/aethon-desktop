@@ -486,12 +486,10 @@ grep -E "permissions=|first-run permission" /tmp/cortex-perm-log.txt | tail -10 
 # opposite. "permissions=asking on first launch" is the Al-Mahdi base's line for a shell that sweeps
 # its permissions on entry; CORTEX never writes it, so the assertion could not pass and the failure it
 # printed named a defect that did not exist. What is asserted now is the rule he actually gave: when
-# the page asks for a capability, the wrapper asks Android at that moment, and says so. Nothing in
-# this gate is asserted about launch.
-grep -qE "perm ask: (capture|notifications|location|storage) \(" /tmp/cortex-perm-log.txt \
-  || fail "the app never logged a first-use permission ask: either it did not ask Android, or it asked without saying so"
-echo "first-use asks seen:"
-grep -oE "perm ask: [a-z]+ \([^)]*\)" /tmp/cortex-perm-log.txt | sort -u | sed 's/^/  /' || true
+# the page asks for a capability, the wrapper asks Android at that moment, and says so.
+# Run 48102595592 failed this phase while the gate had never asked the app for anything: the only
+# permission lines the app has are written when the page asks, and nothing here asked. So the gate
+# performs the first use itself - it opens the app's own camera tile - and only then judges.
 # He asked for Android's own dialogs when he opens the app, not a card of ours
 # listing what it wants. So this proof has two halves: the app asked, and what
 # is on the screen is the system's dialog. The old card is named and failed on,
@@ -509,6 +507,35 @@ if [ "$PAINTED" = yes ]; then
 else
   echo "NOTE: the page had not painted after 60 s; the dialog may not be up yet"
 fi
+# The first use. The app asks Android when the page asks for a capability, so the gate opens the
+# app's own camera tile and waits for the ask it is about to judge. A tile that is not on screen is
+# named, not skipped: a proof that judged an ask nothing triggered measured nothing.
+FIRST_USE=none
+for i in 1 2 3; do
+  adb shell uiautomator dump /sdcard/firstuse.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/firstuse.xml > /tmp/firstuse.xml 2>/dev/null || true
+  if grep -qE 'text="(Camera|الكاميرا)"' /tmp/firstuse.xml 2>/dev/null; then
+    echo "first use: tapping the app's own camera tile"
+    python3 cortex-android-src/gate-port/tap.py '^(Camera|الكاميرا)$' && FIRST_USE=camera && break
+  fi
+  echo "  no camera tile on screen yet (attempt $i); the home grid may still be drawing"
+  sleep 4
+done
+if [ "$FIRST_USE" = camera ]; then
+  for i in $(seq 1 10); do
+    adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
+    grep -qE "perm ask: (capture|notifications|location|storage) \(" /tmp/cortex-perm-log.txt && break
+    sleep 2
+  done
+  echo "first use: $(grep -m1 -oE 'perm ask: [a-z]+ \([^)]*\)' /tmp/cortex-perm-log.txt || echo 'no ask line appeared')"
+else
+  echo "first use: no camera tile was found on the app's screen, so no capability was asked for"
+  not_measured "the gate could not open a capability on the app's screen, so no first-use ask was made to judge"
+fi
+grep -qE "perm ask: (capture|notifications|location|storage) \(" /tmp/cortex-perm-log.txt \
+  || fail "the app never logged a first-use permission ask after the gate opened the camera tile"
+echo "first-use asks seen:"
+grep -oE "perm ask: [a-z]+ \([^)]*\)" /tmp/cortex-perm-log.txt | sort -u | sed 's/^/  /' || true
 sleep 1
 adb shell screencap -p /sdcard/cortex-perm-first.png || true
 adb pull /sdcard/cortex-perm-first.png ev/cortex-2-permissions-first.png || true
