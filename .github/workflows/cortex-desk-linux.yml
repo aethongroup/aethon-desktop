@@ -34,7 +34,15 @@ jobs:
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VERSION;j.homepage='https://github.com/aethongroup/aethon-desktop';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The package version is the payload's own version, asserted rather than stamped. This
+          # workflow used to write VERSION over it, which is how a deb came out labelled 5.12.0 while
+          # the payload said 5.78.0 and the desktop line said 5.84.0: three numbers for one product,
+          # and the label was the only one that was ever wrong. A build that disagrees with its payload
+          # fails here instead.
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.homepage='https://github.com/aethongroup/aethon-desktop';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          PAYLOAD_VERSION=$(node -p "require('./work/package.json').version")
+          echo "payload version: $PAYLOAD_VERSION | this build was ordered as: $VERSION"
+          test "$PAYLOAD_VERSION" = "$VERSION" || { echo "FAIL: the payload is $PAYLOAD_VERSION and this build was ordered as $VERSION; a deb may not be labelled with a version the code inside it does not carry"; exit 1; }
           # electron-builder needs a maintainer and a category to build a deb, and it refuses to guess.
           # CORTEX is OMNIVERSE renamed, and the payload still carried the old name in the places a
           # Linux package exposes to the system: the package name, the installed binary and the
@@ -42,7 +50,7 @@ jobs:
           # nothing has been installed from it; the appId is deliberately NOT touched, because that is
           # what Windows identifies the product by and changing it would break upgrades for the people
           # who already have CORTEX there.
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.name='cortex-desktop';j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='AETHON <builds@aethongroup.example>';j.build.linux.executableName='cortex';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.name='cortex-desktop';j.build=j.build||{};j.build.linux=j.build.linux||{};j.build.linux.target=['deb'];j.build.linux.category='Utility';j.build.linux.maintainer='DATUM <builds@aethongroup.example>';j.build.linux.executableName='cortex';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const j=require('./work/package.json');console.log('packaging name:',j.name,'productName:',j.productName,'appId:',j.build.appId,'linux executable:',j.build.linux.executableName)"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --linux deb --x64 --publish never) ) && break; echo "attempt $a failed, retrying"; sleep 10; done
           ls -l work/dist || true
