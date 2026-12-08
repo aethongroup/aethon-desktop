@@ -1,9 +1,16 @@
 // AETHON / DATUM download router.
-// /gh/<owner>/<repo>/<tag>/<file>  stream a GitHub release asset
+// /gh/<owner>/<repo>/<tag>/<file> 302 to the GitHub release asset (it used to stream it)
 // /latest/<product>/<os>           302 to the newest release that really has an asset for that OS
 // /version/<product>/<os>          JSON: resolved version, file, url, sha256 sidecar
 // /version/<product>               JSON: every platform at once
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
+//
+// Every route here redirects; none of them carries bytes. Until 2026-12-08 /gh streamed the asset
+// through the worker, so one download was one request per byte range and a paused-and-resumed
+// download was several, and on 8 Dec that plus the metadata polling spent the free plan's 100,000
+// requests by 15:05Z and left every download and every in-app update dead until the reset.
+// A 302 costs one request per download however many ranges the client asks GitHub for, and GitHub
+// is not subject to the Worker allowance at all.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
 var CACHE_VERSION = "v34";
@@ -165,6 +172,14 @@ function bestAsset(assets, os) {
 function repoFor(product) {
   var p = PRODUCTS[canonical(product)];
   return (p && p.repo) || REPO_DEFAULT;
+}
+
+// The one URL a client is sent to for an asset: GitHub's own release download path. It is stable -
+// unlike the signed objects.githubusercontent.com URL it redirects to, which expires in about an
+// hour - and GitHub answers ranges on it, so a paused download resumes without asking us again.
+function githubAssetUrl(repo, tag, asset) {
+  var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
+  return "https://github.com/" + repo + "/releases/download/" + encodeURIComponent(tag) + "/" + enc(asset);
 }
 
 function releases(env, repo, refresh) {
@@ -561,7 +576,7 @@ function rowFor(origin, repo, prod, pl, c) {
     version: r.rel.tag.slice(r.prefix.length),
     tag: r.rel.tag,
     file: r.asset,
-    url: origin + "/gh/" + repo + "/" + encodeURIComponent(r.rel.tag) + "/" + encv(r.asset)
+    url: githubAssetUrl(repo, r.rel.tag, r.asset)
   };
 }
 
@@ -618,8 +633,6 @@ function describe(product, os, env, origin, refresh, memo, light) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
-    var enc = function (x) { return String(x).split("/").map(encodeURIComponent).join("/"); };
-    var filePath = "/gh/" + repo + "/" + encodeURIComponent(r.rel.tag) + "/" + enc(r.asset);
     var hs = hashSource(r.rel.assets, r.asset, os, r.rel.digests);
     return jsonOut({
       product: product,
@@ -628,7 +641,7 @@ function describe(product, os, env, origin, refresh, memo, light) {
       tag: r.rel.tag,
       repo: repo,
       file: r.asset,
-      url: origin + filePath,
+      url: githubAssetUrl(repo, r.rel.tag, r.asset),
       sha256: hs ? origin + "/sha256/" + product + "/" + os : null,
       sha256_source: hs ? hs.kind : "none",
       sha256_asset: hs ? hs.name : null,
@@ -888,6 +901,12 @@ async function handle(request, env) {
       return new Response(null, { status: 302, headers: headers });
     }
 
+    // The host on its own: a person who opens it gets the download page rather than a JSON 404,
+    // and it costs one redirect instead of a lookup.
+    if (path === "/" || path === "") {
+      return new Response(null, { status: 302, headers: { location: "https://datum-dl.pages.dev/", "cache-control": "public, max-age=3600" } });
+    }
+
     var m = path.match(/^\/gh\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([^/]+)\/(.+)$/);
     if (!m) {
       return jsonOut({
@@ -898,32 +917,16 @@ async function handle(request, env) {
       }, 404);
     }
     var owner = m[1], repo2 = m[2], tag = m[3], asset = m[4];
-    var upstream = "https://github.com/" + owner + "/" + repo2 + "/releases/download/" + encodeURIComponent(tag) + "/" + asset.split("/").map(encodeURIComponent).join("/");
-    var reqHeaders = new Headers();
-    ["range", "if-range", "if-modified-since", "if-none-match", "user-agent", "accept"].forEach(function (h) {
-      var v = request.headers.get(h);
-      if (v) reqHeaders.set(h, v);
+    // Redirect, do not stream. This route carried the bytes: every request was a request on the
+    // free plan's allowance, a client that asked for ranges asked once per range, and a client that
+    // paused and resumed asked again each time. GitHub serves the same bytes with range support and
+    // costs this account nothing. The link a client already holds keeps its shape and its answer -
+    // a 302 to the file - so nothing that was published has to change.
+    var target = githubAssetUrl(owner + "/" + repo2, tag, asset);
+    return new Response(null, {
+      status: 302,
+      headers: { location: target, "cache-control": "public, max-age=300", "x-dl-redirect": "1" }
     });
-    var method = request.method === "HEAD" ? "HEAD" : "GET";
-    var resp;
-    try {
-      resp = await fetch(upstream, { method: method, headers: reqHeaders, redirect: "follow" });
-    } catch (e) {
-      return jsonOut({ error: "upstream_fetch_failed", tag: tag, file: asset }, 502);
-    }
-    if (resp.status === 404) {
-      return jsonOut({ error: "asset_not_found", owner: owner, repo: repo2, tag: tag, file: asset }, 404);
-    }
-    var out = new Headers();
-    ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"].forEach(function (h) {
-      var v = resp.headers.get(h);
-      if (v) out.set(h, v);
-    });
-    if (!out.get("accept-ranges")) out.set("accept-ranges", "bytes");
-    out.set("cache-control", "no-store");
-    var fname = asset.split("/").pop();
-    out.set("content-disposition", resp.headers.get("content-disposition") || 'attachment; filename="' + fname + '"');
-    return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: out });
 }
 
 // One line per request: route, product, user agent, country, status, duration. This exists because
