@@ -168,7 +168,7 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   # ends the shell, so the phase exited 1 with no verdict at all and looked identical to a pass. Every run
   # so far died here, before same-fill.py printed a word. `|| rc=$?` keeps set -e and records the status.
   rc=0
-  SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1) || rc=$?
+  SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 3 "${KEYGUARD_REC:-ev/keyguard.txt}" 2>&1) || rc=$?
   echo "$SAME"
   # A strip that caught none of the launch surface is a fact about the camera, not the payload (run #10
   # caught zero frames of it while run #9 caught eight, same APK). The launch surface is short and the loop
@@ -185,7 +185,7 @@ if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
         bash "$(dirname "$0")/capture.sh" >/tmp/launch-retry-$attempt.txt 2>&1 || true
       grep -E "capture: (recording|[0-9]+ frames)" /tmp/launch-retry-$attempt.txt 2>/dev/null | sed 's/^/  /' || true
       rc=0
-      SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 2>&1) || rc=$?
+      SAME=$(python3 cortex-android-src/gate-port/same-fill.py /tmp/frames "${LAUNCH_FILL:-#04100b}" 3 "${KEYGUARD_REC:-ev/keyguard.txt}" 2>&1) || rc=$?
       echo "$SAME"
       [ $rc -ne 3 ] && break
     done

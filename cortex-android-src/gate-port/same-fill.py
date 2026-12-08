@@ -92,6 +92,21 @@ def dominant(path):
     return max(counts.items(), key=lambda kv: kv[1])[0]
 
 
+def keyguard_samples(path):
+    """(showing, total) from the capture's keyguard record, or None when there is no record."""
+    if not path or not os.path.exists(path):
+        return None
+    showing = total = 0
+    for line in open(path, errors='replace'):
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        total += 1
+        if parts[1] == 'true':
+            showing += 1
+    return (showing, total) if total else None
+
+
 def main():
     frames_dir = sys.argv[1]
     want = sys.argv[2].lstrip('#').lower()
@@ -120,6 +135,16 @@ def main():
     print('the app\'s fill #%s is the dominant colour of %d of %d frames (first: %s)'
           % (want, fills, len(frames), first_fill or 'none'))
     if blanks:
+        # A near-black frame is not automatically an undrawn window. On run #12 the app drew its fill on
+        # f02-f16 and the device then locked itself, so f17 onwards was the Android lock screen: dark, not
+        # the fill, and reported here as "a frame was never drawn" when the app had in fact launched. The
+        # keyguard record the capture keeps decides which of the two it is.
+        locked = keyguard_samples(sys.argv[4] if len(sys.argv) > 4 else None)
+        if locked and locked[0] > 0:
+            print('NOT MEASURED: the device was locked during the strip (the keyguard was showing in %d of %d '
+                  'samples), so %s is a lock screen and not an undrawn window; the launch surface was not in '
+                  'front of the camera' % (locked[0], locked[1], ', '.join(blanks[:4])))
+            return 3
         print('FAIL: %s is a near-black window, so a frame was never drawn' % ', '.join(blanks[:4]))
         return 1
     if fills == 0:

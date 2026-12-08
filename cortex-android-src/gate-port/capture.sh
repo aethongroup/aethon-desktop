@@ -46,6 +46,22 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 sleep 1
 adb shell svc power stayon true >/dev/null 2>&1 || true
+# The keyguard came BACK mid-strip on run #12: the app drew its fill on f02-f16 and the lock screen took the
+# rest of the frames, so the launch phase failed a payload that had launched. Stay-on alone does not stop it
+# on this image. Disable the lock screen outright for the length of the run and watch the keyguard while the
+# strip runs, so a lock screen in the frames can be named as one instead of read as an undrawn window.
+adb shell locksettings set-disabled true >/dev/null 2>&1 || true
+adb shell settings put secure lock_screen_lock_after_timeout 0 >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+: > /tmp/keyguard.txt
+(
+  while :; do
+    k=$(adb shell dumpsys window 2>/dev/null | grep -m1 -o 'isKeyguardShowing=[a-z]*' | cut -d= -f2)
+    printf '%s %s\n' "$(date +%s)" "${k:-unknown}" >> /tmp/keyguard.txt
+    sleep 0.5
+  done
+) &
+KG=$!
 
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
@@ -170,6 +186,13 @@ if [ "$MODE" = "loop" ] || { [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png
   adb pull /sdcard/frames /tmp/frames-pull >/dev/null 2>&1 || true
   if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
   echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the on-device loop"
+fi
+kill $KG 2>/dev/null || true
+mkdir -p ev 2>/dev/null || true
+cp /tmp/keyguard.txt ev/keyguard.txt 2>/dev/null || true
+LOCKED=$(awk '$2=="true"' /tmp/keyguard.txt 2>/dev/null | wc -l)
+if [ "${LOCKED:-0}" -gt 0 ]; then
+  echo "capture: the keyguard was showing in $LOCKED sample(s) during the strip - the device locked itself, and any frame from that stretch is a lock screen, not the app"
 fi
 N=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
 if [ "$N" -eq 0 ]; then
