@@ -285,6 +285,14 @@ pages = [k for k, path, kind, colours, dom, box in rows if kind == 'page']
 # the same mistake in the other direction, and a FAIL there reads as "the app
 # has no launch screen" when what is missing is the photograph. Exit 3 so the
 # gate can tell the two apart and say which one it is.
+# Written before any early exit: a phase that reads this file came back NOT MEASURED because the
+# script exited above it, which is a fact about the harness and not about the app.
+try:
+    with open('classes.txt', 'w') as _c:
+        for k, path, kind, colours, dom, box in rows:
+            _c.write('%d %s %s\n' % (k, os.path.basename(path), kind))
+except Exception:
+    pass
 if not frames:
     print('NOT MEASURED: no frames were captured, so nothing about the launch was seen')
     sys.exit(3)

@@ -154,6 +154,36 @@ not_measured() {
   echo "$*" > "/tmp/gate-nm-$PHASE_NAME"
 }
 
+# CORTEX draws its own lock screen on launch: src/lock.js in the app builds a clock, the date, a
+# battery readout, "Swipe up to unlock" and an Unlock pill, on the app's own emerald and gold. It is
+# the app, not the device. Every page phase was reading it as the page - the camera tile was never
+# where it looked, no permission was ever asked, and the strip's last 26 frames were called a lock
+# screen when they were the app. The device state was right all along: mWakefulness=Awake,
+# isKeyguardShowing=false, mCurrentFocus=MainActivity.
+#
+# So the gate dismisses the app's own lock screen the way a person does, and then reads the page.
+app_unlock() {
+  local i
+  for i in 1 2 3; do
+    adb shell rm -f /sdcard/unlock.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/unlock.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/unlock.xml > /tmp/unlock.xml 2>/dev/null || true
+    if grep -qE 'text="(Unlock|فتح)"' /tmp/unlock.xml 2>/dev/null; then
+      echo "the app's own lock screen is up: tapping Unlock"
+      python3 "$(dirname "$0")/tap.py" '^(Unlock|فتح)$' >/dev/null 2>&1 || true
+      sleep 2
+      continue
+    fi
+    if grep -qE 'Swipe up to unlock|اسحب' /tmp/unlock.xml 2>/dev/null; then
+      echo "the app's own lock screen is up: swiping up"
+      adb shell input swipe 540 1700 540 500 200 >/dev/null 2>&1 || true
+      sleep 2
+      continue
+    fi
+    break
+  done
+}
+
 run_phase() {
   local name="$1"; shift
   local rc=0
@@ -366,6 +396,26 @@ if [ -n "$MARK_PNG" ] && command -v magick >/dev/null 2>&1; then
   if [ -n "$MARK_COLOURS" ]; then
     export FRAME_MARK_COLOURS=$MARK_COLOURS
     echo "the mark's own colours: $MARK_COLOURS (from $MARK_PNG over $APP_SPLASH; source: $MARK_SOURCE)"
+  fi
+fi
+# The app draws its own lock screen (src/lock.js) on its own wallpaper, so the strip's later frames
+# are the app and not the device: the device state said so all along (Awake, isKeyguardShowing=false,
+# MainActivity focused). The wallpaper colour is measured from the page itself once the app's own
+# lock screen is dismissed, and added to the fills, so those frames are classified as the app.
+app_unlock
+adb exec-out screencap -p > /tmp/page-ref.png 2>/dev/null || true
+if [ -s /tmp/page-ref.png ]; then
+  PAGE_MEASURED=$(python3 - <<'PYEOF' 2>/dev/null || true
+from PIL import Image
+from collections import Counter
+im = Image.open('/tmp/page-ref.png').convert('RGB')
+c = Counter(im.getdata()).most_common(1)[0][0]
+print('#%02x%02x%02x' % c)
+PYEOF
+)
+  if [ -n "$PAGE_MEASURED" ]; then
+    APP_PAGE="$PAGE_MEASURED"
+    echo "the page's own colour, measured from the page after dismissing the app's lock screen: $APP_PAGE"
   fi
 fi
 LAUNCH_FILL=${LAUNCH_FILL:-$APP_SPLASH}
@@ -805,6 +855,8 @@ echo "--- back button proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -n "$ACT" --ez aethon_console_probe true --ez aethon_back_probe true >/dev/null 2>&1 || true
+sleep 6
+app_unlock
 # The pid is read straight after `am start` and was empty in run 48123242814, which made every
 # pattern below ` I CORTEX : ...` with an empty pid match nothing and failed a correct app. Wait for
 # the process, and if it never appears say so instead of judging.
@@ -888,6 +940,8 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+app_unlock
 for i in $(seq 1 15); do
   adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-insets.txt 2>/dev/null || true
   grep -q "insets status=" /tmp/cortex-insets.txt && break
@@ -930,6 +984,8 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -W -n "$ACT" --ez cortex_mic_probe true --ez cortex_ime_probe true > /tmp/cortex-mic-start.txt 2>&1 || true
+sleep 6
+app_unlock
 tail -4 /tmp/cortex-mic-start.txt
 sleep 8
 if ! python3 cortex-android-src/gate-port/mic-proof.py ev/cortex-4-mic-dialog.png; then
@@ -1043,6 +1099,7 @@ adb logcat -c >/dev/null 2>&1 || true
 # answer, and the wrapper forwards console only when this extra is set.
 adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1 || true
 sleep 12
+app_unlock
 TILE=no
 for i in 1 2 3 4; do
   adb shell rm -f /sdcard/camtile.xml >/dev/null 2>&1 || true
