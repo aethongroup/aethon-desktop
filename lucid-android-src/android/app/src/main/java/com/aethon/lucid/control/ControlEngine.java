@@ -280,8 +280,58 @@ public final class ControlEngine {
             diag.setLength(0);
             hit = findSwitchOnce(diag);
         }
-        if (hit == null) lastSearch = diag.toString();
+        if (hit == null) {
+            lastSearch = diag.toString();
+            /* The summary line says how many windows and nodes were walked; it does not say which
+               window they were. The 1.9.73 gate is the reason this exists: with Settings named as the
+               focused window by the window manager, the service walked one window of 25 nodes and
+               found nothing checkable, and there was no way to tell from the log whether it had the
+               Settings homepage, a toast, or something left over. This dumps what it actually had, so
+               the next change is made against the tree instead of a guess. */
+            logWindows("no switch found");
+        }
         return hit;
+    }
+
+    /** What the service's own window list holds right now, written to the log for the gate to read. */
+    private void logWindows(String why) {
+        LucidControlService s = LucidControlService.get();
+        if (s == null) { Log.i(TAG, "windows(" + why + "): the service is not bound"); return; }
+        List<AccessibilityWindowInfo> wins = null;
+        try { wins = s.getWindows(); } catch (Throwable t) { Log.i(TAG, "windows(" + why + "): getWindows threw " + t); return; }
+        if (wins == null) { Log.i(TAG, "windows(" + why + "): the service reports no window list"); return; }
+        Log.i(TAG, "windows(" + why + "): " + wins.size() + " window(s)");
+        for (int i = 0; i < wins.size(); i++) {
+            AccessibilityWindowInfo w = wins.get(i);
+            AccessibilityNodeInfo r = null;
+            String type = "?", pkg = "null";
+            boolean focused = false, active = false;
+            int layer = -1;
+            try { type = String.valueOf(w.getType()); focused = w.isFocused(); active = w.isActive(); layer = w.getLayer(); } catch (Throwable t) { }
+            try { r = w.getRoot(); } catch (Throwable t) { }
+            try { if (r != null) pkg = String.valueOf(r.getPackageName()); } catch (Throwable t) { }
+            Log.i(TAG, "  window " + i + " type=" + type + " layer=" + layer + " focused=" + focused + " active=" + active + " root=" + (r == null ? "null" : pkg) + " ours=" + (r != null && isOurs(r)));
+            if (r == null) continue;
+            /* The nodes themselves, depth first, bounded: class, view id, whether it can be checked
+               or clicked, and the first of its text. Fifteen is enough to recognise a screen. */
+            Deque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
+            q.add(r);
+            int shown = 0;
+            while (!q.isEmpty() && shown < 15) {
+                AccessibilityNodeInfo n = q.poll();
+                if (n == null) continue;
+                try {
+                    CharSequence t = n.getText();
+                    Log.i(TAG, "    node " + shown + " " + n.getClassName() + "#" + n.getViewIdResourceName()
+                            + " checkable=" + n.isCheckable() + " checked=" + n.isChecked() + " clickable=" + n.isClickable()
+                            + " text=" + (t == null ? "" : t.toString().replace('\n', ' ')).substring(0, Math.min(40, t == null ? 0 : t.length())));
+                } catch (Throwable e) { Log.i(TAG, "    node " + shown + " would not describe itself: " + e.getClass().getSimpleName()); }
+                shown++;
+                int c = 0;
+                try { c = n.getChildCount(); } catch (Throwable e) { }
+                for (int k = 0; k < c && k < 20; k++) { try { AccessibilityNodeInfo ch = n.getChild(k); if (ch != null) q.add(ch); } catch (Throwable e) { } }
+            }
+        }
     }
 
     /** One look across the service's windows. Sets lastLookUnsettled when the look was too early. */
