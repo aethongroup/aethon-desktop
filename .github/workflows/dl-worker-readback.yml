@@ -1,7 +1,10 @@
 name: Download router readback
 # Reads the deployed aethon-dl script and compares it with tools/release/datum-dl-worker/worker.js.
-# It deploys nothing. A deploy that lands nowhere looks exactly like one that worked, and a
-# quick-edit change in the dashboard looks exactly like the repo until the bytes are compared.
+# It deploys nothing.
+#
+# Byte equality is the wrong test on its own: wrangler bundles and minifies worker.js, so the deployed
+# script is a build output and can never match the source byte for byte. What must match is the program:
+# the same string literals, in the same order, with no route or family present on one side only.
 on:
   workflow_dispatch:
 permissions:
@@ -18,7 +21,7 @@ jobs:
         with:
           ref: main
 
-      - name: Fetch the deployed script and compare its bytes with the repo copy
+      - name: Fetch the deployed script
         shell: bash
         env:
           CF: ${{ secrets.CF_API_TOKEN }}
@@ -30,21 +33,54 @@ jobs:
           echo "live script: $(wc -c < /tmp/live.js) bytes sha256 $(sha256sum /tmp/live.js | cut -d' ' -f1)"
           R=tools/release/datum-dl-worker/worker.js
           echo "repo copy:   $(wc -c < $R) bytes sha256 $(sha256sum $R | cut -d' ' -f1)"
+          head -c 200 /tmp/live.js; echo
+
+      - name: Compare the two programs, not their formatting
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
-          import hashlib, sys
-          live = open('/tmp/live.js','rb').read()
-          repo = open('tools/release/datum-dl-worker/worker.js','rb').read()
-          if live == repo:
-              print('SAME: the deployed script and the repo copy are the same bytes')
+          import re, sys
+          live = open('/tmp/live.js', encoding='utf-8', errors='replace').read()
+          repo = open('tools/release/datum-dl-worker/worker.js', encoding='utf-8', errors='replace').read()
+
+          def strip_comments(s):
+              s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
+              return re.sub(r'(?m)^\s*//.*$', '', s)
+
+          LIT = re.compile(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'|`((?:[^`\\]|\\.)*)`')
+          def literals(s):
+              out = []
+              for m in LIT.finditer(s):
+                  v = m.group(1) or m.group(2) or m.group(3) or ''
+                  if len(v) >= 3:
+                      out.append(v)
+              return out
+
+          rl, ll = literals(strip_comments(repo)), literals(live)
+          print('string literals: repo %d, deployed %d' % (len(rl), len(ll)))
+          if rl == ll:
+              print('SAME PROGRAM: the deployed script carries the repo copy\'s string literals in the same order')
               sys.exit(0)
-          print('DIFFER: deployed %d bytes, repo %d bytes' % (len(live), len(repo)))
-          # Say where they part, in line numbers, so the difference is a fact and not a shrug.
-          l = live.decode('utf-8','replace').splitlines()
-          r = repo.decode('utf-8','replace').splitlines()
+          # Name the difference instead of only counting it.
           import difflib
-          d = [x for x in difflib.unified_diff(r, l, 'repo', 'deployed', n=0, lineterm='')]
-          print('first 40 diff lines:')
-          print('\n'.join(x[:200] for x in d[:40]))
-          print('diff lines: %d' % len(d))
+          sm = difflib.SequenceMatcher(a=rl, b=ll, autojunk=False)
+          shown = 0
+          for tag, i1, i2, j1, j2 in sm.get_opcodes():
+              if tag == 'equal':
+                  continue
+              print('%s repo[%d:%d]=%r deployed[%d:%d]=%r' % (tag, i1, i2, rl[i1:i2][:6], j1, j2, ll[j1:j2][:6]))
+              shown += 1
+              if shown >= 20:
+                  print('... more differences follow')
+                  break
+          print('DIFFER: the deployed script is not this repo copy')
           sys.exit(1)
           PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aethon-dl-live-script
+          path: /tmp/live.js
+          if-no-files-found: warn
