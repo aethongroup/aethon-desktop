@@ -116,6 +116,15 @@
   function deliverCode(code) {
     var tries = 0;
     (function attempt() {
+      /* The PKCE client owns the exchange now: same verifier this page made before it left for the
+         provider, and the session lands in the keys the whole app reads. */
+      var O = window.DatumOAuth;
+      if (O && typeof O.finishCode === 'function') {
+        O.finishCode(code).then(function (r) {
+          try { window.dispatchEvent(new CustomEvent('datum-auth', { detail: r && r.ok ? { email: r.email } : null })); } catch (e) {}
+        }).catch(function () {});
+        return;
+      }
       var A = window.AethonAuth;
       if (A && typeof A.finish === 'function') {
         A.finish(code).then(function (ok) {

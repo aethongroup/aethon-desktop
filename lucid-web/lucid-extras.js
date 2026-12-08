@@ -106,14 +106,17 @@
     var row = nm.closest('label') || nm.parentElement; if (!row || !row.parentElement) return;
     var d = document.createElement('div'); d.className = 'row'; d.id = 'xAccount';
     var s = document.createElement('span'); var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost-btn';
-    /* LucidAuth is this page's own auth module. window.AethonAuth can be the shared sign-in modal's
-       object instead (it claims the same global), and reading it there reported every signed-in user as
-       signed out. */
-    function paint() { var A = window.LucidAuth || window.AethonAuth; s.textContent = tt('Account'); b.textContent = A && A.signedIn ? (tt('Sign out') + ' (' + (A.email || '') + ')') : tt('Sign in'); }
-    b.onclick = function () { var A = window.LucidAuth || window.AethonAuth; if (!A) return; if (A.signedIn && A.signOut) { A.signOut(); paint(); } else if (A.open) A.open(); else if (A.signIn) A.signIn(); };
+    /* One auth object now: the shared control. It exposes user(), open() and signOut(), and it owns the
+       dialog. Reading signedIn/email off it was reading LUCID's own module's shape, which no longer
+       exists here, so the button said "Account" while the dialog knew the session - the same split, on
+       the other side. The state comes from user(), which is the source the dialog renders from. */
+    function me() { var A = window.AethonAuth; try { return (A && A.user) ? A.user() : null; } catch (e) { return null; } }
+    function paint() { var u = me(); s.textContent = tt('Account'); b.textContent = u ? (tt('Sign out') + (u.email ? ' (' + u.email + ')' : '')) : tt('Sign in'); }
+    b.onclick = function () { var A = window.AethonAuth; if (!A) return; if (me() && A.signOut) A.signOut(); else if (A.open) A.open(); paint(); };
     d.appendChild(s); d.appendChild(b); row.parentElement.insertBefore(d, row.nextSibling); paint();
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir'] }); } catch (e) {}
     window.addEventListener('aethon-auth', paint);
+    window.addEventListener('datum-auth', paint);
   }
 
   /* desktop: modern in-app exit dialog (Exit / Minimize to tray / Cancel) */

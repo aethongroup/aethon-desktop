@@ -31,6 +31,9 @@ function sandbox(src, search = '', store = {}) {
     setTimeout, Promise, Uint8Array, Error, String, JSON, Object
   };
   ctx.window = ctx;
+  /* The file runs its own callback at parse time when the URL carries a code; the test drives finish()
+     itself, so it says so explicitly instead of racing it. */
+  ctx.__datumOAuthNoAuto = true;
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
   return { api: ctx.DatumOAuth, calls, store };

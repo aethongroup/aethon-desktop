@@ -92,5 +92,51 @@
       .catch(function (e) { return { ok: false, error: String(e.message || e) }; });
   }
 
-  window.DatumOAuth = { begin: begin, finish: finish, _internals: { randomString: randomString, challenge: challenge, b64url: b64url, clearUrl: clearUrl, K: { verifier: K_VERIFIER, state: K_STATE }, ids: { CLIENT_ID: CLIENT_ID, REDIRECT: REDIRECT, AUTHORIZE: AUTHORIZE, TOKEN: TOKEN, USERINFO: USERINFO } } };
+  /* The desktop shell returns to lucid://auth?code=... through the app's own bridge, which hands the code
+     over directly instead of loading the page. Same exchange, same stored verifier; the state is not in
+     the native return URL, so it is not compared there - the bridge is inside the app, not a redirect a
+     stranger can forge. */
+  function finishCode(code) {
+    if (!code) return Promise.resolve({ ok: false, error: 'no code' });
+    var verifier = '';
+    try { verifier = sessionStorage.getItem(K_VERIFIER) || ''; } catch (e) {}
+    if (!verifier) return Promise.resolve({ ok: false, error: 'no verifier' });
+    try { sessionStorage.removeItem(K_VERIFIER); sessionStorage.removeItem(K_STATE); } catch (e) {}
+    if (!TOKEN) return Promise.resolve({ ok: false, error: 'token url not configured' });
+    var body = new URLSearchParams();
+    body.set('grant_type', 'authorization_code');
+    body.set('code', code);
+    body.set('redirect_uri', REDIRECT);
+    body.set('client_id', CLIENT_ID);
+    body.set('code_verifier', verifier);
+    return fetch(TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+      .then(function (r) { return r.ok ? r.json() : r.text().then(function (t) { throw new Error('token ' + r.status + ' ' + String(t).slice(0, 120)); }); })
+      .then(function (j) {
+        var tok = j.access_token || j.token || '';
+        if (!tok) throw new Error('no access_token');
+        try {
+          localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: j.email || '' }));
+          localStorage.setItem('aethon_token', tok);
+        } catch (e) {}
+        return { ok: true, email: j.email || '' };
+      })
+      .catch(function (e) { return { ok: false, error: String(e.message || e) }; });
+  }
+
+  /* Run the callback as soon as this file is parsed, which is before any other script on /auth gets a
+     chance to read or spend the code. The result is announced as datum-auth so the shared control and
+     the account button repaint from the session this just stored. */
+  try {
+    if (!window.__datumOAuthNoAuto && /[?&](code|error)=/.test(location.search)) {
+      finish().then(function (r) {
+        try { window.dispatchEvent(new CustomEvent('datum-auth', { detail: r && r.ok ? { email: r.email } : null })); } catch (e) {}
+        if (!r || !r.ok) {
+          try { console.warn('datum sign-in failed:', r && r.error); } catch (e) {}
+          var m = document.getElementById('otacard'); if (m) m.hidden = false;
+        }
+      });
+    }
+  } catch (e) {}
+
+  window.DatumOAuth = { begin: begin, finish: finish, finishCode: finishCode, _internals: { randomString: randomString, challenge: challenge, b64url: b64url, clearUrl: clearUrl, K: { verifier: K_VERIFIER, state: K_STATE }, ids: { CLIENT_ID: CLIENT_ID, REDIRECT: REDIRECT, AUTHORIZE: AUTHORIZE, TOKEN: TOKEN, USERINFO: USERINFO } } };
 })();
