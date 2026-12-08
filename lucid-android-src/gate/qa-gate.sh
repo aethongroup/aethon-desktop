@@ -80,6 +80,8 @@ shot qa-01-launch
 python3 "$SRC/gate/qa-probe.py" | tee "$OUT/probe-full.jsonl"
 grep -q '"ok": false' "$OUT/probe-full.jsonl" && fail "a probe in the full pass reported ok:false"
 shot qa-02-after-probe
+# and again with nothing focused, so the composer's ring can be told from a stuck one
+"$ADB" exec-out screencap -p > "$OUT/qa-02b-composer-blurred.png" 2>/dev/null; echo "  shot qa-02b-composer-blurred.png"
 
 echo "=== 5. the same app at 360px, measured"; elapsed
 adb_t shell wm size 360x800; adb_t shell wm density 160; sleep 2
