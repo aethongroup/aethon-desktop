@@ -163,25 +163,35 @@ not_measured() {
 #
 # So the gate dismisses the app's own lock screen the way a person does, and then reads the page.
 app_unlock() {
-  local i
-  for i in 1 2 3; do
-    adb shell rm -f /sdcard/unlock.xml >/dev/null 2>&1 || true
-    adb shell uiautomator dump /sdcard/unlock.xml >/dev/null 2>&1 || true
-    adb shell cat /sdcard/unlock.xml > /tmp/unlock.xml 2>/dev/null || true
-    if grep -qE 'text="(Unlock|فتح)"' /tmp/unlock.xml 2>/dev/null; then
-      echo "the app's own lock screen is up: tapping Unlock"
-      python3 "$(dirname "$0")/tap.py" '^(Unlock|فتح)$' >/dev/null 2>&1 || true
-      sleep 2
-      continue
-    fi
-    if grep -qE 'Swipe up to unlock|اسحب' /tmp/unlock.xml 2>/dev/null; then
-      echo "the app's own lock screen is up: swiping up"
-      adb shell input swipe 540 1700 540 500 200 >/dev/null 2>&1 || true
-      sleep 2
-      continue
-    fi
-    break
-  done
+  # The app's lock screen is DOM inside the WebView and a uiautomator dump does not contain it (the
+  # dump came back without "Unlock" in run 48131914252, so the tap never happened). A swipe up from
+  # the middle of the screen is what the screen itself asks for: "Swipe up to unlock".
+  local before after
+  before=$(adb exec-out screencap -p 2>/dev/null | python3 -c "
+import sys
+from PIL import Image
+from collections import Counter
+try:
+    im = Image.open(sys.stdin.buffer).convert('RGB')
+    print('#%02x%02x%02x' % Counter(im.getdata()).most_common(1)[0][0])
+except Exception:
+    print('unknown')
+" 2>/dev/null || echo unknown)
+  adb shell input swipe 540 1700 540 400 220 >/dev/null 2>&1 || true
+  sleep 2
+  adb shell input swipe 540 1700 540 400 220 >/dev/null 2>&1 || true
+  sleep 2
+  after=$(adb exec-out screencap -p 2>/dev/null | python3 -c "
+import sys
+from PIL import Image
+from collections import Counter
+try:
+    im = Image.open(sys.stdin.buffer).convert('RGB')
+    print('#%02x%02x%02x' % Counter(im.getdata()).most_common(1)[0][0])
+except Exception:
+    print('unknown')
+" 2>/dev/null || echo unknown)
+  echo "swiped up past the app's own lock screen: the screen was $before, now $after"
 }
 
 run_phase() {
@@ -414,12 +424,15 @@ print('#%02x%02x%02x' % c)
 PYEOF
 )
   if [ -n "$PAGE_MEASURED" ]; then
-    APP_PAGE="$PAGE_MEASURED"
-    echo "the page's own colour, measured from the page after dismissing the app's lock screen: $APP_PAGE"
+    # Kept out of APP_PAGE: whether the splash and the page are the same colour decides which branch
+    # of the strip judgement runs, and overwriting APP_PAGE broke that (run 48131914252 read a strip
+    # of the app's own lock screen as "a distinct coloured screen").
+    APP_PAGE_MEASURED="$PAGE_MEASURED"
+    echo "the page's own colour, measured from the page after dismissing the app's lock screen: $APP_PAGE_MEASURED"
   fi
 fi
 LAUNCH_FILL=${LAUNCH_FILL:-$APP_SPLASH}
-FRAME_FILL=${FRAME_FILL:-$APP_SPLASH,$APP_PAGE}
+FRAME_FILL=${FRAME_FILL:-$APP_SPLASH,$APP_PAGE${APP_PAGE_MEASURED:+,$APP_PAGE_MEASURED}}
 if [ "${LAUNCH_SAME_AS_PAGE:-0}" = 1 ]; then
   # This app's launch surface is the same colour as its page, so the Al-Mahdi premise - a launch frame in a
   # colour the page does not use - cannot hold, and forcing it would report a FAIL for an app doing exactly
