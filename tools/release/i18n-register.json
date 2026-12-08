@@ -1,0 +1,489 @@
+{
+ "af": {
+  "register": "informal",
+  "decided_by": "Delete = Vee uit",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "am": {
+  "register": "informal",
+  "decided_by": "Delete = ሰርዝ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "az": {
+  "register": "informal",
+  "decided_by": "Try again = Yenidən cəhd et",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "be": {
+  "register": "informal",
+  "decided_by": "Try again = Паспрабаваць зноў",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "bg": {
+  "register": "informal",
+  "decided_by": "Try again = Опитай отново",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "bn": {
+  "register": "informal",
+  "decided_by": "Delete = মুছুন",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "bs": {
+  "register": "informal",
+  "decided_by": "Delete = Izbriši",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ca": {
+  "register": "informal",
+  "decided_by": "Delete = Suprimeix",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ceb": {
+  "register": "informal",
+  "decided_by": "Delete = Pagtangtang",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "cs": {
+  "register": "informal",
+  "decided_by": "Try again = Zkus to znovu",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "cy": {
+  "register": "informal",
+  "decided_by": "Delete = Dileu",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "da": {
+  "register": "informal",
+  "decided_by": "Try again = Prøv igen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "de": {
+  "register": "formal",
+  "decided_by": "Try again = Versuchen Sie es erneut",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "el": {
+  "register": "informal",
+  "decided_by": "Try again = Δοκίμασε ξανά",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "en": {
+  "register": "informal",
+  "decided_by": "Try again = Try again",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "eo": {
+  "register": "informal",
+  "decided_by": "Delete = Forigi",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "es": {
+  "register": "informal",
+  "decided_by": "Try again = Intentar otra vez",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "et": {
+  "register": "informal",
+  "decided_by": "Try again = Proovi uuesti",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "eu": {
+  "register": "informal",
+  "decided_by": "Delete = Ezabatu",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "fa": {
+  "register": "formal",
+  "decided_by": "Try again = تلاش دوباره",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "fi": {
+  "register": "informal",
+  "decided_by": "Try again = Yritä uudelleen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "fr": {
+  "register": "informal",
+  "decided_by": "Try again = Essayer à nouveau",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "fy": {
+  "register": "informal",
+  "decided_by": "Delete = Wiskje",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ga": {
+  "register": "informal",
+  "decided_by": "Delete = Scrios",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "gl": {
+  "register": "informal",
+  "decided_by": "Delete = Eliminar",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "gu": {
+  "register": "informal",
+  "decided_by": "Delete = કાઢી નાખો",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ha": {
+  "register": "informal",
+  "decided_by": "Delete = Share",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "haw": {
+  "register": "informal",
+  "decided_by": "Delete = Holoi",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "he": {
+  "register": "informal",
+  "decided_by": "Try again = נסה שוב",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "hi": {
+  "register": "formal",
+  "decided_by": "Try again = पुनः प्रयास करें",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "hr": {
+  "register": "informal",
+  "decided_by": "Try again = Pokušaj ponovno",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ht": {
+  "register": "informal",
+  "decided_by": "Delete = Efase",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "hu": {
+  "register": "informal",
+  "decided_by": "Try again = Újrapróbálás",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "hy": {
+  "register": "informal",
+  "decided_by": "Delete = Ջնջել",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "id": {
+  "register": "informal",
+  "decided_by": "Try again = Coba lagi",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ig": {
+  "register": "informal",
+  "decided_by": "Delete = Hichapụ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "is": {
+  "register": "informal",
+  "decided_by": "Delete = Eyða",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "it": {
+  "register": "informal",
+  "decided_by": "Try again = Riprova",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ja": {
+  "register": "formal",
+  "decided_by": "Try again = もう一度やり直してください",
+  "rule": "the register of the most-visible short string wins, applied to all keys",
+  "note": "politeness level is the market norm for consumer software, not formality"
+ },
+ "ka": {
+  "register": "informal",
+  "decided_by": "Delete = წაშლა",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "kk": {
+  "register": "informal",
+  "decided_by": "Delete = Жою",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "km": {
+  "register": "informal",
+  "decided_by": "Delete = លុប",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "kn": {
+  "register": "informal",
+  "decided_by": "Delete = ಅಳಿಸಿ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ko": {
+  "register": "formal",
+  "decided_by": "Try again = 다시 시도해 보세요",
+  "rule": "the register of the most-visible short string wins, applied to all keys",
+  "note": "politeness level is the market norm for consumer software, not formality"
+ },
+ "ku": {
+  "register": "informal",
+  "decided_by": "Delete = Jêbirin",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ky": {
+  "register": "informal",
+  "decided_by": "Delete = Жок кылуу",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "la": {
+  "register": "informal",
+  "decided_by": "Delete = Delere",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "lb": {
+  "register": "informal",
+  "decided_by": "Delete = Läschen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "lo": {
+  "register": "informal",
+  "decided_by": "Delete = ລຶບ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "lt": {
+  "register": "informal",
+  "decided_by": "Try again = Bandyti dar kartą",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "lv": {
+  "register": "informal",
+  "decided_by": "Try again = Mēģināt vēlreiz",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "mg": {
+  "register": "informal",
+  "decided_by": "Delete = Fafao",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "mk": {
+  "register": "informal",
+  "decided_by": "Delete = Избриши",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ml": {
+  "register": "informal",
+  "decided_by": "Delete = ഇല്ലാതാക്കുക",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "mn": {
+  "register": "informal",
+  "decided_by": "Delete = Устгах",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "mr": {
+  "register": "informal",
+  "decided_by": "Delete = हटवा",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ms": {
+  "register": "informal",
+  "decided_by": "Delete = Padam",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "mt": {
+  "register": "informal",
+  "decided_by": "Delete = Ħassar",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "my": {
+  "register": "informal",
+  "decided_by": "Delete = ဖျက်ပါ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ne": {
+  "register": "informal",
+  "decided_by": "Delete = मेट्नुहोस्",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "nl": {
+  "register": "informal",
+  "decided_by": "Try again = Opnieuw proberen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "no": {
+  "register": "informal",
+  "decided_by": "Try again = Prøv igjen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ny": {
+  "register": "informal",
+  "decided_by": "Delete = Chotsani",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "pa": {
+  "register": "informal",
+  "decided_by": "Delete = ਮਿਟਾਓ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "pl": {
+  "register": "informal",
+  "decided_by": "Try again = Spróbuj ponownie",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ps": {
+  "register": "informal",
+  "decided_by": "Delete = ړنګول",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "pt": {
+  "register": "informal",
+  "decided_by": "Try again = Tente novamente",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ro": {
+  "register": "informal",
+  "decided_by": "Try again = Încearcă din nou",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ru": {
+  "register": "formal",
+  "decided_by": "Try again = Попробуйте еще раз",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "rw": {
+  "register": "informal",
+  "decided_by": "Delete = Siba",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sd": {
+  "register": "informal",
+  "decided_by": "Delete = حذف ڪريو",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "si": {
+  "register": "informal",
+  "decided_by": "Delete = මකන්න",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sk": {
+  "register": "informal",
+  "decided_by": "Try again = Skús to znova",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sl": {
+  "register": "informal",
+  "decided_by": "Try again = Poskusi znova",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sm": {
+  "register": "informal",
+  "decided_by": "Delete = Aveese",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sn": {
+  "register": "informal",
+  "decided_by": "Delete = Dzima",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "so": {
+  "register": "informal",
+  "decided_by": "Delete = Tirtir",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sq": {
+  "register": "informal",
+  "decided_by": "Delete = Fshije",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sr": {
+  "register": "informal",
+  "decided_by": "Try again = Покушај поново",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sv": {
+  "register": "informal",
+  "decided_by": "Try again = Försök igen",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "sw": {
+  "register": "informal",
+  "decided_by": "Delete = Futa",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ta": {
+  "register": "informal",
+  "decided_by": "Delete = நீக்கு",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "te": {
+  "register": "informal",
+  "decided_by": "Delete = తొలగించు",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "tg": {
+  "register": "informal",
+  "decided_by": "Delete = Нобуд кунед",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "th": {
+  "register": "informal",
+  "decided_by": "Try again = ลองอีกครั้ง",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "tl": {
+  "register": "informal",
+  "decided_by": "Delete = Tanggalin",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "tr": {
+  "register": "formal",
+  "decided_by": "Try again = Tekrar deneyin",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "uk": {
+  "register": "informal",
+  "decided_by": "Try again = Спробувати ще раз",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "ur": {
+  "register": "informal",
+  "decided_by": "Delete = حذف کریں",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "uz": {
+  "register": "informal",
+  "decided_by": "Delete = Oʻchirish",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "vi": {
+  "register": "informal",
+  "decided_by": "Try again = Thử lại",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "xh": {
+  "register": "informal",
+  "decided_by": "Delete = Cima",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "yi": {
+  "register": "informal",
+  "decided_by": "Delete = ויסמעקן",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "yo": {
+  "register": "informal",
+  "decided_by": "Delete = Paarẹ",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "zh-CN": {
+  "register": "informal",
+  "decided_by": "Try again = 再试一次",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "zh-TW": {
+  "register": "informal",
+  "decided_by": "Delete = 刪除",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ },
+ "zu": {
+  "register": "informal",
+  "decided_by": "Delete = Susa",
+  "rule": "the register of the most-visible short string wins, applied to all keys"
+ }
+}
