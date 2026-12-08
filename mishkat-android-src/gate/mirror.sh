@@ -12,9 +12,25 @@ BASE=${1:?site url}; DEST=${2:?destination}
 BASE=${BASE%/}
 rm -rf "$DEST"; mkdir -p "$DEST"
 
-get() { # <relative path>
-  local rel=$1
-  curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$rel" "$BASE/$rel"
+# Write into a directory that exists. The first build failed on exactly this: every file under a
+# subdirectory - icons/, fonts/, audio/ - was written to a path whose directory had never been made,
+# curl failed, and the icon step then had no icon to build from.
+#
+# The second thing this has to survive is the host's fallback: a missing path answers 200 with
+# index.html, not 404. A .js, .json or .mp3 that comes back as html is a missing file, and saying so
+# is the difference between a bundle with holes and a bundle that looks complete.
+get() { # <relative path> [expected-mime-prefix]
+  local rel=$1 want=${2:-}
+  mkdir -p "$DEST/$(dirname "$rel")"
+  curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$rel" "$BASE/$rel" || return 1
+  case "$rel" in
+    *.html) return 0 ;;
+  esac
+  if head -c 200 "$DEST/$rel" | grep -qiE '<!doctype html|<html'; then
+    rm -f "$DEST/$rel"
+    return 1
+  fi
+  return 0
 }
 
 SHELL_FILES="index.html app.css app.js manifest.webmanifest sw.js
