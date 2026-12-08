@@ -144,6 +144,41 @@ public class MainActivity extends Activity {
                 });
     }
 
+    /* The page saying it painted is not the same as the WebView having drawn. Run 48096217491 measured
+       the difference: three identical launch frames with the mark at 247x247 on 540,1108, then one pure
+       #000000 frame, then the page. The page's own rAF had fired and the cover was already gone, but the
+       WebView's surface had not presented a frame, so the composite had nothing in it.
+       postVisualStateCallback is the platform's own "this content is ready to draw" signal, so the cover
+       comes away on that instead. The delayed reveal is a backstop only: a cover that never lifts is worse
+       than one that lifts a frame early, and 700 ms is far longer than a frame. */
+    private void revealWhenDrawn() {
+        if (this.web == null || Build.VERSION.SDK_INT < 23) {
+            revealPage();
+            return;
+        }
+        try {
+            this.web.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    android.util.Log.i("CORTEX", "webview drew its first frame, opening removed");
+                    MainActivity.this.revealPage();
+                }
+            });
+            this.web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!MainActivity.this.pageShown) {
+                        android.util.Log.i("CORTEX", "webview did not report a drawn frame, opening removed anyway");
+                        MainActivity.this.revealPage();
+                    }
+                }
+            }, 700);
+        } catch (Throwable t) {
+            android.util.Log.i("CORTEX", "no visual-state callback: " + t.getClass().getName());
+            revealPage();
+        }
+    }
+
     /** The page has painted: take the opening away, once, and let the splash go with it. */
     private void revealPage() {
         if (this.pageShown) {
@@ -484,7 +519,7 @@ public class MainActivity extends Activity {
                             + " fp=" + ms + " fcp=" + ms + " navwall=" + nav
                             + " now=" + ms + " base=" + base);
                     android.util.Log.i("CORTEX", "page signalled its first painted frame");
-                    MainActivity.this.revealPage();
+                    MainActivity.this.revealWhenDrawn();
                 }
             });
         }
