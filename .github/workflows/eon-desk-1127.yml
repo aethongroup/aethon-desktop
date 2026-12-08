@@ -106,15 +106,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Clear any EON volume an earlier attempt left mounted
+        shell: bash
+        run: |
+          set -uo pipefail
+          hdiutil info | awk '/^\/dev\/disk/ {dev=$1} /EON 1\.12\.7/ {print dev}' | sort -u | while read -r d; do
+            [ -n "$d" ] && { echo "detaching $d"; hdiutil detach -force "$d" || true; }
+          done
       - name: Build
         shell: bash
         working-directory: eon-desk-src
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          # One arch at a time. electron-builder builds the arches of a single --mac call in parallel,
-          # and both dmgs mount the same volume name ("EON 1.12.7"), so the second one holds the volume
-          # the first is trying to detach: "unable to execute hdiutil detach -quiet /Volumes/EON 1.12.7".
+          # One arch at a time, one process at a time. The mac target no longer lists both arches, so
+          # each call builds a single dmg; when it listed them, one call built both in parallel, both
+          # mounted "EON 1.12.7", and the detach failed: "Command failed: hdiutil detach -quiet /dev/disk2".
           hdiutil detach -force "/Volumes/EON 1.12.7" >/dev/null 2>&1 || true
           npx electron-builder --mac --x64 2>&1 | tail -20
           hdiutil detach -force "/Volumes/EON 1.12.7" >/dev/null 2>&1 || true
