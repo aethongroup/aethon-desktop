@@ -131,7 +131,9 @@ app_in_front() { # the app's own tree on screen, never a lock screen
   local i
   for i in 1 2 3; do
     ui_dump front
-    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/c-front.xml 2>/dev/null; then
+    # CORTEX's own dashboard carries a control labelled "Swipe up to unlock" (its lock screen), so the phrase
+    # alone is not a locked phone: a phone is locked when the phrase is there and the app's own content is not.
+    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/c-front.xml 2>/dev/null && ! grep -qi 'CORTEX' ev/c-front.xml 2>/dev/null; then
       note "the lock screen is up (attempt $i): waking and unlocking"
       adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
       adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
