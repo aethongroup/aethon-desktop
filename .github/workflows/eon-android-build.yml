@@ -38,7 +38,7 @@ on:
         default: 'false'
         type: string
       expect_stamp:
-        description: The live build stamp this build must ship (for example 0.83-e940ab1a). Required - a build that cannot name it does not ship.
+        description: The live build id this build must ship (for example 0.83). The page's content fingerprint is read and held to /version.json by the gate. Required - a build that cannot name it does not ship.
         required: true
         type: string
 

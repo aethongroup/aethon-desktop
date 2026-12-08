@@ -10,6 +10,7 @@ ship.
 Usage: fetch-live.py <site> <dest dir>
 """
 import hashlib
+import json
 import os
 import re
 import sys
@@ -30,7 +31,7 @@ DEST = sys.argv[2]
 PIN = {n: os.environ.get('EON_PIN_' + n.upper().replace('.', '_'))
        for n in ('index.html', 'eon.js', 'eon.css')}
 PIN = {k: v for k, v in PIN.items() if v}
-STAMP_RE = re.compile(r'^[0-9]+\.[0-9]+-[0-9a-f]{8}$')
+FP_RE = re.compile(r'^[0-9a-f]{8}$')
 
 # The two files that exist only in the Android copy: the page loads
 # native-shim.js, and splash.css is the launch surface. Neither is on the site.
@@ -95,21 +96,50 @@ def main():
     if 'index.html' in PIN and have != PIN['index.html']:
         raise SystemExit('FAIL: the live index.html is not the pinned payload: '
                          'served sha256 %s, pinned %s' % (have, PIN['index.html']))
-    stamp = re.search(r'<meta name="build" content="([^"]+)">', page.decode('utf-8', 'replace'))
-    if not stamp:
-        raise SystemExit('FAIL: the live page carries no build stamp, so the APK could not '
-                         'prove which payload it was built from')
-    if not STAMP_RE.match(stamp.group(1)):
-        raise SystemExit('FAIL: the live page carries build stamp %r, which is not a stamp'
-                         % stamp.group(1))
-    print('live build stamp: %s' % stamp.group(1))
+    html = page.decode('utf-8', 'replace')
+    build_m = re.search(r'<meta name="build" content="([^"]*)">', html)
+    fp_m = re.search(r'<meta name="fingerprint" content="([^"]*)">', html)
+    # The site keeps two things apart on purpose, and its own tests assert the split: the BUILD ID
+    # ("0.83") is the release counter from VERSION.json, and the CONTENT FINGERPRINT ("6433b89c") is
+    # eight hex digits of a hash over the bytes the shell loads. Gluing them into one meta made a
+    # fingerprint look like a build identity - tools/sync-builds.mjs says exactly that in its own
+    # comment - so this gate reads both and holds each to its own source: the id to the build the
+    # site's own /version.json publishes, the fingerprint to the fingerprint that same document
+    # publishes. Two served documents agreeing is stricter than one string matching a shape, and it
+    # needs no change to the site and no deploy.
+    if not build_m:
+        raise SystemExit('FAIL: the live page carries no build id (<meta name="build">), so the APK '
+                         'could not prove which payload it was built from')
+    if not fp_m:
+        raise SystemExit('FAIL: the live page carries no content fingerprint '
+                         '(<meta name="fingerprint">), so nothing ties the page to the bytes it loads')
+    build_id = build_m.group(1).strip()
+    fingerprint = fp_m.group(1).strip()
+    if not build_id:
+        raise SystemExit('FAIL: the live page carries an empty build id')
+    if not FP_RE.match(fingerprint):
+        raise SystemExit('FAIL: the live page carries content fingerprint %r, which is not eight hex '
+                         'digits' % fingerprint)
+    try:
+        live_version = json.loads(fetch('version.json').decode('utf-8', 'replace'))
+    except Exception as exc:
+        raise SystemExit('FAIL: the site served no readable /version.json (%s), so the page\'s stamp '
+                         'cannot be held to anything' % exc)
+    if live_version.get('build') != build_id:
+        raise SystemExit('FAIL: the page says build %r and /version.json says %r; the two must agree'
+                         % (build_id, live_version.get('build')))
+    if live_version.get('fingerprint') != fingerprint:
+        raise SystemExit('FAIL: the page says fingerprint %r and /version.json says %r; the two must '
+                         'agree' % (fingerprint, live_version.get('fingerprint')))
+    print('live build id %s and content fingerprint %s, both agreeing with /version.json'
+          % (build_id, fingerprint))
     # The stamp the build was told to ship, when one was named. The site deploys
     # several times an evening, so a build that silently ships a newer payload than
     # the one that was reviewed is a build nobody asked for: name both and stop.
     expect = os.environ.get('EON_EXPECT_STAMP', '').strip()
-    if expect and stamp.group(1) != expect:
+    if expect and build_id != expect:
         raise SystemExit('FAIL: the site is serving build %s, this build was asked to ship %s; '
-                         'nothing was written' % (stamp.group(1), expect))
+                         'nothing was written' % (build_id, expect))
 
     pending = [n for n in names_in(page.decode('utf-8', 'replace')) if n not in got]
     seen = set(pending) | set(got)
@@ -167,7 +197,8 @@ def main():
     with open(os.path.join(DEST, '..', 'live-pins.json'), 'w', encoding='utf-8') as f:
         f.write('{\n')
         f.write('  "site": %r,\n' % SITE)
-        f.write('  "stamp": %r,\n' % stamp.group(1))
+        f.write('  "stamp": %r,\n' % build_id)
+        f.write('  "fingerprint": %r,\n' % fingerprint)
         for n in ('index.html', 'eon.js', 'eon.css'):
             f.write('  %r: %r%s\n' % (n, hashlib.sha256(got[n]).hexdigest(),
                                       ',' if n != 'eon.css' else ''))
