@@ -197,8 +197,8 @@ clear_system_hint
 # frame four seconds after the probe, while the same app rendered its dashboard a minute later. Nothing is
 # measured here until a frame is lit and the tree has nodes.
 PAINTED=no
-LIT=0; NODES=0
-for i in $(seq 1 20); do
+LIT=0; NODES=0; PREV=-1; STABLE=0
+for i in $(seq 1 30); do
   adb exec-out screencap > ev/_paint.raw 2>/dev/null || true
   LIT=$(frame_lit ev/_paint.raw)
   ui_dump open
@@ -206,15 +206,19 @@ for i in $(seq 1 20); do
   # Contract 6: the tree decides, brightness is a note. CORTEX's dashboard is dark and samples 2.3% lit
   # while it is fully drawn with 85 real nodes - run 48014507127 failed the page on a 5% brightness floor
   # and then measured nothing, which is the gate inventing a defect. A lock screen still counts as nothing.
-  if [ "${NODES:-0}" -ge 3 ] \
+  # A tree with a handful of nodes is the shell mid-boot, not the page: run #9 accepted 5 nodes at 2 s, and
+  # the next step then found no Settings tile because the dashboard had not been drawn yet. So the tree has
+  # to be substantial AND stable across two dumps before anything is measured against it.
+  if [ "${NODES:-0}" -ge 15 ] && [ "${PREV:-0}" -ge 15 ] && [ $(( NODES - PREV )) -le 2 ] && [ $(( PREV - NODES )) -le 2 ] \
      && ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-open.xml 2>/dev/null; then
     note "the page is painted: ${NODES} nodes in the tree, ${LIT}% of the frame lit (brightness is a note, not a verdict), $(( i * 2 ))s after the probe"
     PAINTED=yes; break
   fi
+  PREV=${NODES:-0}
   sleep 2
 done
 if [ "$PAINTED" != yes ]; then
-  fail "the page never painted a lit frame with a readable tree in 40 s (last: ${LIT:-0}% lit, ${NODES:-0} nodes; a lock screen counts as neither), so nothing about the permission UI was measured"
+  fail "the page never painted a stable, readable tree in 60 s (last: ${LIT:-0}% lit, ${NODES:-0} nodes; a lock screen counts as neither), so nothing about the permission UI was measured"
 fi
 sleep 1; shot 02-page
 FOCUS=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 "mCurrentFocus" || true)
