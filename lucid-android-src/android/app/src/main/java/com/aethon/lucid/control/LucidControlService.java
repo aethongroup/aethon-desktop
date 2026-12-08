@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 /**
  * The one door an ordinary Android app has into another app.
@@ -107,6 +108,41 @@ public class LucidControlService extends AccessibilityService {
         try {
             Log.i(TAG, "event type=" + event.getEventType() + " pkg=" + event.getPackageName()
                     + " cls=" + event.getClassName() + " hasSource=" + (event.getSource() != null));
+        } catch (Throwable ignored) { }
+        /* The event-time read. Everything measured so far asked for the active root on a timer, and a
+           timer cannot tell "the root is never there" from "the root was there when the event arrived
+           and was gone by the time we looked". So this reads, inside the event itself: the source
+           window id the system reports, getRootInActiveWindow() at that instant, and every window
+           with its own root. One line per event from another app, and it is what decides whether the
+           next change belongs in this service or in the way the engine reads the screen. */
+        try {
+            CharSequence other = event.getPackageName();
+            if (other != null && !other.toString().equals(getPackageName())) {
+                AccessibilityNodeInfo esrc = null;
+                AccessibilityNodeInfo aroot = null;
+                int wins = -1;
+                StringBuilder sb = new StringBuilder();
+                try {
+                    esrc = event.getSource();
+                    aroot = getRootInActiveWindow();
+                    java.util.List<AccessibilityWindowInfo> ws = getWindows();
+                    wins = ws == null ? -1 : ws.size();
+                    if (ws != null) {
+                        for (AccessibilityWindowInfo w : ws) {
+                            AccessibilityNodeInfo wr = w.getRoot();
+                            sb.append(" [w").append(w.getId()).append(" t").append(w.getType())
+                              .append(" root=").append(wr == null ? "null" : (wr.getClassName() + "/" + wr.getChildCount()))
+                              .append("]");
+                        }
+                    }
+                } catch (Throwable t) {
+                    sb.append(" windows-error=").append(t.getClass().getSimpleName());
+                }
+                Log.i(TAG, "diag pkg=" + other + " cls=" + event.getClassName()
+                        + " srcWin=" + (esrc == null ? "none" : String.valueOf(esrc.getWindowId()))
+                        + " activeRoot=" + (aroot == null ? "null" : (aroot.getClassName() + "/" + aroot.getChildCount() + " win=" + aroot.getWindowId()))
+                        + " windows=" + wins + sb);
+            }
         } catch (Throwable ignored) { }
         try {
             CharSequence p = event.getPackageName();
