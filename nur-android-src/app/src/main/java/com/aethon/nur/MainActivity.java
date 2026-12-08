@@ -748,16 +748,29 @@ public class MainActivity extends Activity {
                     // it - the app's own, not the network.
                     web.evaluateJavascript(
                             "(function(){try{"
+                          // The page's player carries no source until a verse is tapped, so this
+                          // probe used to measure an element with nothing to play: src empty,
+                          // clock at zero, paused=false, err=none - which proves nothing about
+                          // whether the APK can play its own audio. Ask for a real recitation from
+                          // the app's own origin instead, and leave the page's player untouched.
                           + "var a=document.querySelector('audio');"
-                          + "if(!a){NurProbe.report('audio=none');return 'none';}"
-                          + "NurProbe.report('audio src='+a.currentSrc+' paused='+a.paused);"
-                          + "var p=a.play();"
-                          + "var t0=0;setTimeout(function(){t0=a.currentTime;"
+                          + "if(!a||!(a.currentSrc||a.src)){"
+                          + "var n=document.createElement('audio');"
+                          + "n.src=new URL('audio/012004.mp3',location.href).href;n.preload='auto';a=n;}"
+                          + "NurProbe.report('audio src='+(a.currentSrc||a.src)+' paused='+a.paused"
+                          + "+' ready='+a.readyState);"
+                          + "var started=false;"
+                          + "function go(){if(started){return;}started=true;var p=a.play();var t0=0;"
+                          + "setTimeout(function(){t0=a.currentTime;"
                           + "NurProbe.report('audio t0='+t0.toFixed(2));},1200);"
                           + "setTimeout(function(){NurProbe.report('audio t1='+a.currentTime.toFixed(2)"
                           + "+' moved='+((a.currentTime-t0)>0.3)+' paused='+a.paused"
-                          + "+' ready='+a.readyState+' err='+(a.error?a.error.code:'none'));},4200);"
-                          + "if(p&&p.catch){p.catch(function(e){NurProbe.report('audio refused '+e);});}"
+                          + "+' ready='+a.readyState+' err='+(a.error?a.error.code:'none'));},5200);"
+                          + "if(p&&p.catch){p.catch(function(e){NurProbe.report('audio refused '+e);});}}"
+                          + "if(a.readyState>=2){go();}else{a.addEventListener('canplay',go);"
+                          + "setTimeout(function(){if(!started){"
+                          + "NurProbe.report('audio never playable ready='+a.readyState"
+                          + "+' err='+(a.error?a.error.code:'none'));go();}},6000);}"
                           + "return 'ok';}catch(e){NurProbe.report('audio err '+e);return 'err';}})()",
                             null);
                 }
