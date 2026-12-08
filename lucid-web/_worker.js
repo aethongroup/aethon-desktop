@@ -256,19 +256,27 @@ async function buildAnswer(env, ctx, bm) {
      when it fails: "no document" alone cannot tell a truncated file from a chatty refusal, and the
      next person needs to know which one it was. */
   const askGemini = async (msgs, tag) => {
-    const t0 = Date.now();
-    try {
-      const g = await geminiCall(env, msgs, 8192, false, 0);
-      const j = await g.res.json();
-      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-      const text = parts.map(x => x.text || '').join('');
-      const ok = isHtmlDoc(text);
-      usage(env, ctx, 'build', (tag + ' ' + g.model + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - t0);
-      return ok ? { text, model: g.model } : null;
-    } catch (e) {
-      usage(env, ctx, 'build', (tag + ' gemini ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0);
-      return null;
+    /* A 503 or a 429 is the model being busy for a moment, not the model being unable to build.
+       Treating it as a failure is what turned one refusal out of four into a lost build, so a busy
+       upstream gets a short backoff and the same provider again before anything else is tried. */
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const t0 = Date.now();
+      try {
+        const g = await geminiCall(env, msgs, 8192, false, 0);
+        const j = await g.res.json();
+        const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+        const text = parts.map(x => x.text || '').join('');
+        const ok = isHtmlDoc(text);
+        usage(env, ctx, 'build', (tag + (attempt ? ' r' + attempt : '') + ' ' + g.model + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - t0);
+        return ok ? { text, model: g.model } : null;
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        usage(env, ctx, 'build', (tag + ' gemini ' + msg).slice(0, 80), 0, Date.now() - t0);
+        if (!/-(429|500|502|503|504)|overload|unavailable|busy|timeout/i.test(msg) || attempt === 2) return null;
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+      }
     }
+    return null;
   };
   /* Gemini first: its quota is its own, while Workers AI is a 10,000-neuron daily pool shared with
      the other DATUM products, and the build path was spending refusals out of it. */
