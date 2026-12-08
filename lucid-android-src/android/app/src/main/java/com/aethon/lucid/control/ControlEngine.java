@@ -310,8 +310,32 @@ public final class ControlEngine {
             try { type = String.valueOf(w.getType()); focused = w.isFocused(); active = w.isActive(); layer = w.getLayer(); } catch (Throwable t) { }
             try { r = w.getRoot(); } catch (Throwable t) { }
             try { if (r != null) pkg = String.valueOf(r.getPackageName()); } catch (Throwable t) { }
-            Log.i(TAG, "  window " + i + " type=" + type + " layer=" + layer + " focused=" + focused + " active=" + active + " root=" + (r == null ? "null" : pkg) + " ours=" + (r != null && isOurs(r)));
-            if (r == null) continue;
+            int wid = -1, disp = -1;
+            String bounds = "?";
+            try { wid = w.getId(); disp = w.getDisplayId(); android.graphics.Rect rr = new android.graphics.Rect(); w.getBoundsInScreen(rr); bounds = rr.flattenToString(); } catch (Throwable t) { }
+            Log.i(TAG, "  window " + i + " id=" + wid + " display=" + disp + " type=" + type + " layer=" + layer + " bounds=" + bounds
+                    + " focused=" + focused + " active=" + active + " root=" + (r == null ? "null" : pkg) + " ours=" + (r != null && isOurs(r)));
+            if (r == null) {
+                /* A focused window with a null root is the whole question: is the root late, or is this
+                   not the app at all? Re-read the same window twice with a gap, and ask for the active
+                   root at the same moments, so the log says which. */
+                for (int wait : new int[]{300, 1000}) {
+                    try { Thread.sleep(wait); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    AccessibilityNodeInfo again = null;
+                    String againPkg = "null";
+                    try { again = w.getRoot(); if (again != null) againPkg = String.valueOf(again.getPackageName()); } catch (Throwable t) { }
+                    AccessibilityNodeInfo act = null;
+                    String actPkg = "null";
+                    try { act = s.getRootInActiveWindow(); if (act != null) actPkg = String.valueOf(act.getPackageName()); } catch (Throwable t) { }
+                    AccessibilityNodeInfo ev = LucidControlService.lastOtherSource();
+                    String evPkg = "null";
+                    try { if (ev != null) evPkg = String.valueOf(ev.getPackageName()); } catch (Throwable t) { }
+                    Log.i(TAG, "    reread +" + wait + "ms window " + i + " root=" + (again == null ? "null" : againPkg)
+                            + " activeRoot=" + (act == null ? "null" : actPkg) + " lastEvent=" + evPkg
+                            + " ours=" + (again != null && isOurs(again)));
+                }
+                continue;
+            }
             /* The nodes themselves, depth first, bounded: class, view id, whether it can be checked
                or clicked, and the first of its text. Fifteen is enough to recognise a screen. */
             Deque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
