@@ -2,7 +2,9 @@
    MACHINE TRANSLATION, UNREVIEWED: produced for the 303-key interface fill on
    2026-12-08. It is not hand-checked and must not be presented as if it were. It has
    not been through tools/i18n-pack-gate.mjs. Keys are the English source strings
-   from i18n-src.json. Every key the app asks for is here. */
+   from i18n-src.json. Every key the app asks for is here. Checked mechanically on install:
+   303/303 asked strings, script of the language, and the English-word gate. Not read by a
+   native speaker, so a native may well prefer other wording. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR['fa-IR'] = {
   "New chat": "گفتگوی جدید",
