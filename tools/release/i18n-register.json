@@ -258,7 +258,7 @@
  },
  "mg": {
   "register": "informal",
-  "decided_by": "Delete = Fafao",
+  "decided_by": "Try again = Andramo indray",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "mk": {
@@ -378,7 +378,7 @@
  },
  "sn": {
   "register": "informal",
-  "decided_by": "Delete = Dzima",
+  "decided_by": "Try again = Edza zvakare",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "so": {
@@ -478,7 +478,7 @@
  },
  "zh-TW": {
   "register": "informal",
-  "decided_by": "Delete = 刪除",
+  "decided_by": "Try again = 再試一次",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "zu": {
