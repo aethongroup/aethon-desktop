@@ -252,6 +252,54 @@ jobs:
           fi
           echo "PASS: the install page serves the current build and nothing else changed"
 
+      - name: The page starts in a browser, not just on the wire
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Every check of this page so far read bytes: the script parses, the CSP allows it, the button
+          # href is there. None of that says the page starts. On 2026-12-08 a patch carried a bundler
+          # helper call into the page's own script, where it does not exist, and the console loaded with
+          # no tab row and no login form while every byte check passed. This loads the live page in a
+          # browser, fails if its script threw or the tab row never appeared, and puts the live script
+          # back the same way the other checks do.
+          command -v google-chrome >/dev/null || { echo "FAIL: no browser on this runner to render the page with"; exit 1; }
+          curl -fsS -m 30 -o /tmp/page-render.html "$SITE/?cb=$(date +%s)"
+          python3 - <<'PY'
+          s = open('/tmp/page-render.html', encoding='utf-8').read()
+          hook = ('<script>window.__err=[];window.onerror=function(m,src,l,c){window.__err.push("ERR "+m+" @"+l+":"+c);'
+                  'document.title=window.__err.join(" | ")};'
+                  'window.addEventListener("unhandledrejection",function(e){var r=e.reason;'
+                  'window.__err.push("REJ "+((r&&r.message)||r));document.title=window.__err.join(" | ")})</script>')
+          i = s.find('<head>')
+          assert i > 0, 'the page has no head to hook'
+          open('/tmp/page-render-hooked.html', 'w', encoding='utf-8').write(s[:i + 6] + hook + s[i + 6:])
+          PY
+          timeout 120 google-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=6000 \
+            --dump-dom file:///tmp/page-render-hooked.html > /tmp/page-render-dom.html 2>/dev/null || true
+          RC=0
+          python3 - <<'PY' || RC=$?
+          import re, sys
+          d = open('/tmp/page-render-dom.html', encoding='utf-8', errors='replace').read()
+          t = re.search(r'<title>(.*?)</title>', d, re.S)
+          title = t.group(1) if t else ''
+          if 'ERR ' in title or 'REJ ' in title:
+              print('FAIL: the page threw before it started: %s' % title[:300])
+              sys.exit(1)
+          if '<nav class="tabs"' not in d:
+              print('FAIL: the rendered page has no tab row, so the console script did not run')
+              sys.exit(1)
+          print('PASS: the live page rendered its tab row and its own script threw nothing')
+          PY
+          if [ "$RC" != "0" ]; then
+            echo "ROLLING BACK: the page does not start, putting the live script back"
+            cd work
+            cp live.mjs patched.mjs
+            CLOUDFLARE_API_TOKEN="$CF" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT" npx --yes wrangler@3 deploy 2>&1 | tail -10
+            exit 1
+          fi
+
       - name: The live script as it was, and as it is now
         if: always()
         uses: actions/upload-artifact@v4
