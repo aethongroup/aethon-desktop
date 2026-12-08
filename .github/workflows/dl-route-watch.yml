@@ -127,10 +127,18 @@ jobs:
         run: |
           set -uo pipefail
           TITLE="Download routes are not serving release assets"
+          # When it last worked, without anybody having to go and date it by hand: the previous green
+          # run of this same watch, and what the live directory says about itself.
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-route-watch.yml \
+            --status success --limit 10 --json createdAt,url > /tmp/runs.json 2>/dev/null || true
+          LAST_OK=$(jq -r --arg now "$RUN_URL" '[.[] | select(.url != $now)] | if length > 0 then "\(.[0].createdAt) (\(.[0].url))" else "no green run of this watch recorded" end' /tmp/runs.json 2>/dev/null || echo unknown)
+          LIVE=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null | jq -r '"generated \(.generated) from commit \(.commit)"' 2>/dev/null || echo "no build.json")
           {
             echo "The scheduled read of $SITE found routes that do not answer with a release asset."
             echo
             echo "Run: $RUN_URL"
+            echo "Last time this check saw the routes correct: ${LAST_OK:-unknown}"
+            echo "The live directory says: ${LIVE:-no build.json}"
             echo
             if [ -s /tmp/route-failures.txt ]; then
               echo "Routes:"
