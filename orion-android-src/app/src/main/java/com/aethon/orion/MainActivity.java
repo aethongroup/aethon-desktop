@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
        under file:// behind. On the first launch after this change the old origin is read once and
        copied into the new one before the shell is shown there. */
     boolean migrating;
+    boolean migrationRead;
     String pendingStorage;
 
     /* True once the page has painted its first frame: the splash may go. */
@@ -130,6 +131,10 @@ public class MainActivity extends Activity {
             return false;
         }
         if (url != null && url.startsWith("file:")) {
+            if (this.migrationRead) {
+                return true;
+            }
+            this.migrationRead = true;
             final String write = getIntent() == null ? null
                     : getIntent().getStringExtra("aethon_storage_write");
             if (write != null) {
@@ -297,17 +302,26 @@ public class MainActivity extends Activity {
                 if (MainActivity.this.pageShown) {
                     return;
                 }
-                if (MainActivity.this.migrating) {
-                    Log.i(TAG, "migration did not finish in 2.5 s, going straight to the new origin");
-                    MainActivity.this.migrating = false;
-                    MainActivity.this.pendingStorage = null;
-                    web.loadUrl(ASSET_ORIGIN);
-                    return;
-                }
-                Log.i(TAG, "no page paint in 2.5 s, releasing the splash");
+                /* The splash must not stick, but the migration is not on the splash's clock: a
+                   held splash that hides the old page for a second is harmless, a migration
+                   abandoned at 2.5 s empties the settings it was meant to carry. */
+                Log.i(TAG, "no page paint in 2.5 s, releasing the splash"
+                        + (MainActivity.this.migrating ? " (migration still running)" : ""));
                 MainActivity.this.revealPage();
             }
         }, 2500);
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!MainActivity.this.migrating) {
+                    return;
+                }
+                Log.i(TAG, "migration abandoned after 20 s, loading the shell on the new origin");
+                MainActivity.this.migrating = false;
+                MainActivity.this.pendingStorage = null;
+                web.loadUrl(ASSET_ORIGIN);
+            }
+        }, 20000);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -521,9 +535,14 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                if (!MainActivity.this.migrating) {
-                    MainActivity.this.revealPage();
+                if (MainActivity.this.migrating) {
+                    /* The old shell page is heavy: waiting for onPageFinished would hold the
+                       migration on the page's whole load. The document exists here, so its
+                       localStorage can be read now. */
+                    MainActivity.this.migrateOnPageFinished(view, url);
+                    return;
                 }
+                MainActivity.this.revealPage();
             }
 
             @Override

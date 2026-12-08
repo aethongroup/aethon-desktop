@@ -57,7 +57,12 @@ wait_line() {
   return 1
 }
 
-launch() { adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1 || true; }
+# The device shell re-parses what adb shell sends, so a ';' in a value would end the command and
+# silently drop every key after the first. The whole am command goes over as one quoted string.
+KEYS_LIST=$(printf '%s' "$KEYS" | sed 's/=[^;]*//g')
+launch() { adb shell "am start -W -n $ACT $*" >/dev/null 2>&1 || true; }
+launch_write() { launch "--es aethon_storage_write '$KEYS' --ez aethon_migtest true"; }
+launch_read() { launch "--es aethon_storage_read '$KEYS_LIST'"; }
 
 # ---------------------------------------------------------------- A. the migration code path
 echo
@@ -80,7 +85,7 @@ fi
 
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-launch --es aethon_storage_write "$KEYS" --ez aethon_migtest true
+launch_write
 if wait_line "storage wrote keys=[0-9]" mig-write; then
   WROTE=$(grep -oE "storage wrote keys=[0-9]+" ev/mig-write.txt | tail -1 | grep -oE "[0-9]+")
   ON_OLD=$(grep -E "storage wrote keys=[0-9]" ev/mig-write.txt | grep -c "on file:///android_asset")
@@ -126,7 +131,7 @@ echo
 echo "=== A2. the second launch does not migrate again"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
-launch --es aethon_storage_read "aethon.mig;aethon.mig2"
+launch_read
 if wait_line "storage readback .*appassets" mig-second; then
   if grep -qE "storage migrated keys=" ev/mig-second.txt; then
     fail "the migration ran again on the second launch; it must run once"
@@ -168,7 +173,7 @@ else
     if adb install -r "$APK" > ev/install-update.txt 2>&1; then
       pass "the new APK installed over the published one"
       adb logcat -c >/dev/null 2>&1 || true
-      launch --es aethon_storage_read "aethon.mig;aethon.mig2"
+      launch_read
       if wait_line "storage migrated keys=" mig-update; then
         UPMIG=$(grep -oE "storage migrated keys=[0-9-]+" ev/mig-update.txt | tail -1 | grep -oE "[0-9-]+")
         pass "the update ran the migration (storage migrated keys=${UPMIG:-nothing}); a fresh install has nothing to carry, so the count is reported, not required"
