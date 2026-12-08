@@ -234,6 +234,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
                     requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
                 }
                 ControlEngine.get(ControlPanelActivity.this).start();
+                /* The panel leaves the screen the moment the task starts. It has to: a step list that
+                   covers the app it is working on is the thing the user ruled out at 360, and an
+                   accessibility service cannot read its own app's windows at all, so a panel left in
+                   front makes the service blind to the screen it is supposed to drive (run 48040119403:
+                   every look read windows=2 active=null mine=0 while this activity was focused). The
+                   running task keeps its step line and its Stop in the notification, which is where
+                   the user said Stop has to live when the panel would cover the target. */
+                moveTaskToBack(true);
             }
         });
         LinearLayout.LayoutParams sl = full();

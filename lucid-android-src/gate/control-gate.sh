@@ -239,6 +239,22 @@ note "wifi_on before the task: $(wifi_state)"
 tap_label "Start the task" || true
 sleep 4
 shot task-running-412
+# The app must get out of the way, and this is the check that says so plainly instead of blaming the
+# switch. An accessibility service cannot read its own package's windows, so while the panel is the
+# focused window every look from inside the service is honest and empty - windows=N active=null mine=0 -
+# and fifteen runs read that as "no switch on this screen". The target app has to be the focused window
+# before anything below means anything. Read until it settles rather than sampling the transition.
+FG=""
+for i in 1 2 3 4 5 6; do
+  FG=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$FG" in *settings*) break ;; esac
+  sleep 1
+done
+case "$FG" in
+  *settings*) note "the target app is the focused window, so the service has a screen to read" ;;
+  *"$PKG"*) fail "the panel is still the focused window after Start, so the service cannot see the target app at all (LUCID can never read its own windows): ${FG:-none}" ;;
+  *) note "focused window after Start: ${FG:-none}" ;;
+esac
 adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
   && note "the running task posted its progress in the lucid_control channel" \
   || fail "no notification was posted while the task ran, so the step line and the stop control never existed"

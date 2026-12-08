@@ -3,3 +3,4 @@ prism/desk-src/node_modules/
 prism/desk-src/dist/
 dist/
 *.log
+__pycache__/
