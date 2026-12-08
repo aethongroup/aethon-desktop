@@ -1,0 +1,23 @@
+name: Download route family tests
+# Runs the resolver's own tests: the ORION/Simulator pair that shipped wrong, and the routes that
+# must keep answering. No network and no deploy, so it can run on every change to the worker.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/release/datum-dl-worker/**'
+      - 'tests/dl-route-families.mjs'
+      - '.github/workflows/dl-route-tests.yml'
+permissions:
+  contents: read
+jobs:
+  families:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Ask the worker about the products it must not confuse
+        run: node tests/dl-route-families.mjs

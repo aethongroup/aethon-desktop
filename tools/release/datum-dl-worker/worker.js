@@ -6,7 +6,7 @@
 // A download route never falls back to an HTML page: a missing asset is a JSON 404.
 
 var REPO_DEFAULT = "aethongroup/aethon-desktop";
-var CACHE_VERSION = "v33";
+var CACHE_VERSION = "v34";
 
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
@@ -24,7 +24,14 @@ var PRODUCTS = {
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
   redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
-  orion: { desk: ["orion-sim-v"], mac: null, android: ["orion-android-v"], web: null },
+  // ORION builds an Android system and an ISO. It does not build a Windows app: the Simulator is
+  // a separate program that runs ORION's installer on Windows, and it used to be listed here as
+  // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named
+  // ORION-Simulator and a client asking "is there a newer ORION" could install a different product.
+  orion: { desk: null, mac: null, android: ["orion-android-v"], web: null },
+  // Reachable and unadvertised, like cortex-full: the Simulator keeps a route of its own under its
+  // own name, so it is never offered as ORION.
+  "orion-sim": { desk: ["orion-sim-v"], mac: null, android: null, web: null, hidden: true },
   // CORTEX full is a published Android build that is not the default. It gets a route so the
   // file is reachable and its tag validates, and it is hidden so it never becomes a second
   // button on the download page: reachable and unadvertised.
@@ -56,6 +63,19 @@ function normOs(os) {
   if (v === "exe" || v === "win" || v === "win64") return "windows";
   if (v === "macos" || v === "osx" || v === "darwin") return "mac";
   return v;
+}
+
+// A tag belongs to a family only when the family's name is followed by a version, not by another
+// word. "orion-sim-v0.3.4" is not a version of "orion": it is a different product whose name
+// happens to start the same way, and a string prefix match cannot tell the two apart.
+function familyMatch(tag, prefix) {
+  var t = String(tag || ""), p = String(prefix || "");
+  if (!p || t.indexOf(p) !== 0) return false;
+  var next = t.charAt(p.length);
+  if (!next) return true;
+  if (/[0-9]/.test(next)) return true;
+  if ((next === "-" || next === ".") && /[0-9]/.test(t.charAt(p.length + 1))) return true;
+  return false;
 }
 
 function prefixesFor(p, os) {
@@ -130,7 +150,11 @@ function releases(env, repo, refresh) {
         })
         .then(function (batch) {
           for (var i = 0; i < batch.length; i++) all.push(batch[i]);
-          if (batch.length === 100 && n < 3) return page(n + 1);
+          // Ten pages, not three. A family that has fallen out of the feed costs a matching-refs
+          // lookup and a release lookup of its own, and /dl/versions asks about every product at
+          // once: three pages meant roughly forty-eight upstream calls for one request, against
+          // Cloudflare's fifty-subrequest ceiling, which is why that route answered 500.
+          if (batch.length === 100 && n < 10) return page(n + 1);
           return null;
         });
     }
@@ -213,7 +237,7 @@ function fillChain(env, repo, prefixes, want, list, known, budget, refresh) {
   var have = function (pre) {
     return want.every(function (os) {
       for (var i = 0; i < list.length; i++) {
-        if (list[i].tag.indexOf(pre) === 0 && bestAsset(list[i].assets, os)) return true;
+        if (familyMatch(list[i].tag, pre) && bestAsset(list[i].assets, os)) return true;
       }
       return false;
     });
@@ -255,7 +279,7 @@ function tagsFor(env, repo, prefix, refresh) {
       .then(function (refs) {
         var tags = (refs || [])
           .map(function (r) { return String((r && r.ref) || "").replace("refs/tags/", ""); })
-          .filter(function (t) { return t.indexOf(prefix) === 0; });
+          .filter(function (t) { return familyMatch(t, prefix); });
         tags.sort(function (a, b) { return cmpTagsDesc(a, b, prefix); });
         return { ok: true, tags: tags };
       })
@@ -307,7 +331,7 @@ function candidateList(env, repo, prefixes, refresh, memo, want) {
     list.forEach(function (r) { known[r.tag] = true; });
     uniq.forEach(function (pre) {
       for (var i = 0; i < list.length; i++) {
-        if (list[i].tag.indexOf(pre) === 0) { present[pre] = true; counts[pre] = 1; break; }
+        if (familyMatch(list[i].tag, pre)) { present[pre] = true; counts[pre] = 1; break; }
       }
     });
     var needRefs = uniq.filter(function (pre) { return !present[pre]; });
@@ -345,7 +369,7 @@ function resolve(list, prefixes, os) {
     var rel = list[i];
     var prefix = null;
     for (var j = 0; j < prefixes.length; j++) {
-      if (rel.tag.indexOf(prefixes[j]) === 0) { prefix = prefixes[j]; break; }
+      if (familyMatch(rel.tag, prefixes[j])) { prefix = prefixes[j]; break; }
     }
     if (!prefix) continue;
     if (!firstPrefixed) firstPrefixed = { rel: rel, prefix: prefix };
@@ -597,7 +621,11 @@ export default {
           (cfg[k] || []).forEach(function (x) { if (allPre.indexOf(x) === -1) allPre.push(x); });
         });
         if (!allPre.length) { table[prod] = null; continue; }
-        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo, PLATFORMS);
+        // No fillChain here on purpose: the table is a snapshot built from the feed, and asking every
+        // product to chase a missing platform through tag lookups is what pushed this route past the
+        // fifty-subrequest ceiling. A platform with no build in the feed is reported as such; the
+        // per-platform routes (/version/<product>/<os>) still do the thorough walk for that one answer.
+        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo, null);
         lists[prod] = c.list;
         if (c.failures.length) problems.push({ product: prod, failures: c.failures });
         if (url.searchParams.get("debug")) {
@@ -624,7 +652,7 @@ export default {
           Object.keys(PRODUCTS).forEach(function (p3) {
             ["desk", "mac", "android", "web"].forEach(function (k3) {
               (PRODUCTS[p3][k3] || []).forEach(function (pre3) {
-                if (String(tag).indexOf(pre3) === 0 && pre3.length > bestLen) { bestLen = pre3.length; best = p3; }
+                if (familyMatch(tag, pre3) && pre3.length > bestLen) { bestLen = pre3.length; best = p3; }
               });
             });
           });
@@ -644,7 +672,7 @@ export default {
           var rels = lists[sp] || [];
           for (var ri = 0; ri < rels.length; ri++) {
             var rel = rels[ri];
-            if (String(rel.tag).indexOf(sp) !== 0) continue;
+            if (!familyMatch(rel.tag, sp)) continue;
             var routed = false;
             for (var pi2 = 0; pi2 < pre2.length; pi2++) {
               if (String(rel.tag).indexOf(pre2[pi2]) === 0) { routed = true; break; }
@@ -774,3 +802,7 @@ export default {
     return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: out });
   }
 };
+
+// Named for the tests: the family boundary is the rule that keeps one product's tags out of
+// another's route, and a rule with no test is a rule that comes back.
+export { familyMatch };
