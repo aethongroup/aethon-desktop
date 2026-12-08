@@ -77,7 +77,10 @@ jobs:
                  libnotify4 libsecret-1-0 xvfb
           # apt installs a local .deb and resolves what it declares, which dpkg alone does not: chasing the
           # dependency list by hand got as far as libsecret-1-0 before the second dpkg stopped again.
-          sudo apt-get install -y "$DEB" || { echo "FAIL: the deb could not be installed with its dependencies"; exit 1; }
+          # apt reads a bare relative path as a package name ("Unable to locate package work/dist"), so hand
+          # it an absolute path; dpkg stays as the fallback now that the declared libraries are present.
+          sudo apt-get install -y "$(realpath "$DEB")" || sudo dpkg -i "$DEB" \
+            || { echo "FAIL: the deb could not be installed with its dependencies"; exit 1; }
           dpkg -s cortex-desktop >/dev/null 2>&1 || { echo "FAIL: cortex-desktop is not installed after dpkg -i"; exit 1; }
           echo "--- what the system now has installed"
           dpkg -l | grep -iE 'cortex|omniverse' || true
