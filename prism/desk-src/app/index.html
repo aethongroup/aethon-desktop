@@ -467,6 +467,14 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
 #morePop{position:fixed;top:calc(var(--sat) + 52px);inset-inline-end:8px;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;z-index:60;min-width:190px}
 #morePop.open{display:flex}
 #morePop button,#morePop select{width:100%;text-align:start}
+/* v263: the policy links are reachable from the menu a person actually opens, not only from the About
+   dialog. Same slot the About surface uses, so the shared account script fills it with the links and the
+   page's own language; it stays hidden until it carries a link, because an empty row is a promise with
+   nothing behind it. */
+#morePop .mlegal{padding:7px 2px 0;border-top:1px solid var(--line);font-size:12px;text-align:center}
+#morePop .mlegal a{color:var(--acc1);text-decoration:none;padding:2px 5px;display:inline-block}
+#morePop .mlegal a:hover,#morePop .mlegal a:focus-visible{text-decoration:underline}
+#morePop .mlegal[hidden]{display:none}
 #btnMore{min-width:36px}
 #tlOverPop{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;z-index:70;min-width:190px}
 #tlOverPop.open{display:flex}
@@ -4950,7 +4958,11 @@ const net=()=>{$("abNet").textContent=T(navigator.onLine?"abOnline":"abOfflineYo
 const abBuild=()=>{const b=$("abBuild");if(!b)return;const n=window.PRISM_NATIVE;
   if(!n){b.textContent="";b.style.display="none";return;}
   b.style.display="";
-  b.textContent=(n.platform==="android"?"PRISM for Android ":"PRISM ")+n.version;
+  /* v266: the web build the shell is carrying, next to the shell's own version. The payload parity gate
+     compares the payload's web build against the site's, and a person looking at the app should be able
+     to read the same number without opening a browser. No new dictionary key: a build id is not prose. */
+  const wb=(document.querySelector('meta[name="build"]')||{}).content||"";
+  b.textContent=(n.platform==="android"?"PRISM for Android ":"PRISM ")+n.version+(wb?" \u00b7 "+wb:"");
   if(window.PrismNative&&PrismNative.checkUpdate){
     const a=document.createElement("a");a.href="#";a.textContent=" · "+T("abCheckForUpdates");
     a.style.color="var(--acc2)";a.style.textDecoration="underline";
@@ -5191,6 +5203,16 @@ pop.appendChild($("lsel"));document.body.appendChild(pop);
 for(const id of ["btnUndo","btnRedo","btnProjects"]){const src=$(id);if(!src)continue;const fwd=document.createElement("button");
   fwd.dataset.fwd=id;
   fwd.addEventListener("click",()=>{set(false);src.click();});pop.appendChild(fwd);}
+/* v263: privacy and terms were reachable only inside the About dialog, and a store listing needs a policy
+   link on the surface a person opens. The row is the same [data-datum-legal] slot About uses, so the
+   shared account script fills it with the links and the page's own language. Hidden until it has a link. */
+const legalRow=document.createElement("div");legalRow.className="mlegal";legalRow.id="moreLegal";
+const legalSlot=document.createElement("span");legalSlot.setAttribute("data-datum-legal","prism");
+legalRow.appendChild(legalSlot);pop.appendChild(legalRow);
+const legalSeen=()=>{legalRow.hidden=!legalSlot.querySelector("a");};
+legalSeen();
+try{new MutationObserver(legalSeen).observe(legalSlot,{childList:true,subtree:true,characterData:true});}catch(e){}
+setTimeout(legalSeen,1800);setTimeout(legalSeen,4500);
 /* These three are copies of controls that live in the bar on a wide screen, so they used to copy the label
    once, at load, in whatever language the page started in. An Arabic session then carried "Projects",
    "Undo" and "Redo" in the menu for the rest of its life. They are painted from the dictionary now and
@@ -5200,7 +5222,10 @@ const paintFwd=()=>{pop.querySelectorAll("button[data-fwd]").forEach(b=>{const f
   b.textContent=T(f[0])+(f[1]?"  "+f[1]:"");b.title=T(f[0]);});};
 paintFwd();
 new MutationObserver(paintFwd).observe(document.documentElement,{attributes:true,attributeFilter:["lang","dir"]});
-const set=o=>{pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
+const set=o=>{/* v263: the legal row goes last, and later code appends its own buttons after this one runs, so the
+   row is re-appended on every open rather than trusting the order it was created in. */
+  if(o&&legalRow)pop.appendChild(legalRow);
+  pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
 mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
 document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
 pop.addEventListener("click",e=>{if(e.target.tagName==="BUTTON")set(false);});
@@ -6540,7 +6565,9 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
    same fault at a smaller scale: repaintSurfaces() calls it after every language change, records a throw
    in window.__I18NFAIL instead of swallowing it, and __I18NHOOKS() reports that it registered. */
 (function () {
-  var node = document.querySelector('[data-datum-legal]');
+  /* v263: the menu now carries a second [data-datum-legal] slot, and this fallback's product line is the
+     About surface's, so it addresses that node directly instead of the first slot on the page. */
+  var node = document.querySelector('#abLegal [data-datum-legal]');
   if (!node) return;
   var wrote = '';
   function fill() {

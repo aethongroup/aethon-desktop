@@ -133,6 +133,33 @@ jobs:
           test "$(grep -o 'dev.aethongroup.prism' prism-android-src/app/build.gradle | head -1)" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package"; exit 1; }
           grep -q 'android:scheme="aethonprism"' prism-android-src/app/src/main/AndroidManifest.xml || { echo "FAIL: the wrapper does not register aethonprism://"; exit 1; }
 
+      - name: The payload's web build must not be older than the site's
+        shell: bash
+        run: |
+          set -e
+          # The chain is web tree -> payload -> APK. "Newest payload" is not the same question as "the
+          # build the site serves now": a payload can be the newest one and still carry a web build older
+          # than the site, and then the APK ships yesterday's app with a green tick on it. So the two
+          # numbers are compared here, at build time, and an older payload fails instead of publishing.
+          SITE=$(jq -r '.prism.site' tools/release/products.json)
+          test -n "$SITE" -a "$SITE" != "null" || { echo "FAIL: products.json names no site for prism, so there is nothing to compare against"; exit 1; }
+          PAY_MANIFEST=$(jq -r .web_build /tmp/manifest.json)
+          BUNDLED=$(grep -oE 'CACHE="prism-static-[^"]+"' prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2 | sed 's/prism-static-//')
+          test -n "$BUNDLED" || { echo "FAIL: the bundled sw.js carries no build id"; exit 1; }
+          test "$PAY_MANIFEST" = "$BUNDLED" || { echo "FAIL: the manifest says web build $PAY_MANIFEST but the payload's own sw.js says $BUNDLED, so the manifest and the bytes disagree"; exit 1; }
+          # The build stamp has to be visible inside the app, not only in the manifest: the About surface
+          # reads this meta tag, so a payload without it ships an app that cannot say what it is.
+          grep -q "name=\"build\" content=\"$BUNDLED\"" prism-android-src/app/src/main/assets/index.html || { echo "FAIL: the bundled index.html does not carry <meta name=\"build\" content=\"$BUNDLED\">, so the app cannot show which web build it is"; exit 1; }
+          LIVE_HTML=$(curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 "$SITE/") || { echo "FAIL: could not read $SITE to compare builds"; exit 1; }
+          LIVE=$(printf '%s' "$LIVE_HTML" | grep -oE 'name="build" content="v[0-9]+"' | head -1 | grep -oE 'v[0-9]+')
+          test -n "$LIVE" || { echo "FAIL: $SITE carries no build stamp, so this build cannot be shown to match it"; exit 1; }
+          echo "payload web build: $BUNDLED; site build: $LIVE"
+          if [ "${BUNDLED#v}" -lt "${LIVE#v}" ]; then
+            echo "FAIL: this APK would carry web build $BUNDLED while $SITE serves $LIVE, so the app would be older than the site. Cut a payload from the current web tree."
+            exit 1
+          fi
+          echo "parity ok: the app carries the web build the site serves, and says so in its own About surface"
+
       - name: The versionCode must be higher than anything already published
         shell: bash
         env:
