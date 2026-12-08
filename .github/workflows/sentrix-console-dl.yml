@@ -37,15 +37,26 @@ jobs:
           import re
           raw = open('work/live.multipart','rb').read()
           print('multipart bytes:', len(raw))
-          m = re.search(rb'name="worker\.js"; filename="[^"]*"\r\n(?:[^\r\n]*\r\n)*\r\n', raw)
-          assert m, 'no worker.js part in the multipart body'
-          start = m.end()
+          # The API's multipart headers are not the same shape on every endpoint (with or without a
+          # filename), so this finds the part by name and takes the bytes after its blank line.
+          i = raw.find(b'name="worker.js"')
+          assert i > 0, 'no worker.js part in the multipart body'
+          start = raw.find(b'\r\n\r\n', i) + 4
+          assert start > 4, 'the worker.js part has no body'
           end = raw.find(b'\r\n--', start)
+          assert end > start, 'the worker.js part is not terminated'
           body = raw[start:end]
+          print('part header was:', raw[max(0, i - 60):i + 40])
           open('work/live.mjs','wb').write(body)
           print('live script bytes:', len(body))
           PY
           sha256sum work/live.mjs | tee work/live.sha256
+          git show HEAD:sentrix-engine/deployed/worker.mjs > work/baseline.mjs 2>/dev/null || true
+          if [ -s work/baseline.mjs ]; then
+            echo "== live against the committed baseline"
+            sha256sum work/baseline.mjs
+            if cmp -s work/live.mjs work/baseline.mjs; then echo "  baseline matches the live script"; else echo "  NOTE: the committed baseline does not match the live script ($(stat -c%s work/live.mjs) vs $(stat -c%s work/baseline.mjs) bytes)"; fi
+          fi
           curl -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings" -o work/settings-before.json
           python3 - <<'PY'
