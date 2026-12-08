@@ -6,7 +6,6 @@
     "with",
     "your",
     "onto",
-    "into",
     "that",
     "from",
     "this",
@@ -24,5 +23,7 @@
     "about",
     "only"
   ],
-  "counts": {}
+  "counts": {
+    "my": 1
+  }
 }
