@@ -36,7 +36,13 @@ for SIZE in 412x732 412x700 360x800; do
   H=""
   for i in $(seq 1 15); do
     H=$(python3 "$(dirname "$0")/bridges.py" heights 2>&1)
-    case "$H" in *'"gridClientH":null'*) sleep 2;; *) break;; esac
+    # null means the grid is not in the page yet; 0 means it is in the page and the
+    # desktop has not been laid out (the boot screen). Both are "not yet", and at 412x732
+    # a 0 was taken as an answer and reported as a page with no grid.
+    case "$H" in
+      *'"gridClientH":null'*|*'"gridClientH":0'*) sleep 2;;
+      *) break;;
+    esac
   done
   echo "   heights: ${H:-the page did not answer}"
   adb shell screencap -p "/sdcard/h-$SIZE.png" >/dev/null 2>&1 || true
