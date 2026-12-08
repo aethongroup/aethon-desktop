@@ -1,1 +1,0 @@
-# Almahdy ships no obfuscation.
