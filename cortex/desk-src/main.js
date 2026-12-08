@@ -86,6 +86,14 @@ win = new BaseWindow(winOpts);
   win.contentView.addChildView(content);
   win.contentView.addChildView(bar);
   bar.webContents.loadFile(path.join(__dirname, 'titlebar.html'), {query: {os: process.platform}});
+  /* The page's own root scrollbar was drawn by Chromium down the far right, outside the app's
+     layout, over the column the page leaves empty. Hiding the root bar is the wrapper's part: the
+     content still scrolls with the wheel and the keyboard, and inner scroll areas keep their own
+     bars. The reason the page is taller than the window at all is the home grid, which belongs to
+     the web source and is fixed there. */
+  content.webContents.on('did-finish-load', () => {
+    content.webContents.insertCSS('html{scrollbar-width:none}html::-webkit-scrollbar{width:0;height:0}').catch(() => {});
+  });
   content.webContents.setWindowOpenHandler(({url}) => { shell.openExternal(url); return {action: 'deny'}; });
   content.webContents.loadURL('app://omniverse/index.html');
   // First launch after install: use the language picked in the installer wizard.
