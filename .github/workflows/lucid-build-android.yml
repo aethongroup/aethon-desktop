@@ -63,8 +63,18 @@ jobs:
           # the middle: an APK built from a payload the product has already moved past is the pinned
           # payload defect with a green tick on it. A newer payload existing means this run is stale.
           WANT="${{ inputs.payload_tag }}"
+          # `^luci(de)?-payload-v` reads like it accepts both spellings and accepts neither: `(de)?` is
+          # "nothing" or "de", so it matches luci-payload-v and lucide-payload-v, and a published
+          # lucid-payload-v788 is invisible to it. That is the same defect as a guard with no spelling
+          # room at all, so the pattern is asserted on the spellings that exist before it is trusted.
+          GUARD='^lucid(e)?-payload-v[0-9]+$'
+          for t in lucid-payload-v788 lucide-payload-v792; do
+            printf '%s' "$t" | grep -Eq "$GUARD" || { echo "FAIL: the payload guard '$GUARD' does not accept '$t', so it would hide a published payload"; exit 1; }
+          done
+          printf '%s' 'prism-payload-v132' | grep -Eq "$GUARD" && { echo "FAIL: the LUCID payload guard accepts a PRISM tag"; exit 1; }
+          printf '%s' 'lucid-payload-788' | grep -Eq "$GUARD" && { echo "FAIL: the payload guard accepts a tag with no -v"; exit 1; }
           NEWEST=$(gh release list --repo ${{ github.repository }} --limit 500 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | test("^luci(de)?-payload-v[0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+            | jq -r --arg re "$GUARD" '[.[] | select(.tagName | test($re))] | sort_by(.createdAt) | last | .tagName // ""')
           echo "newest LUCID payload: ${NEWEST:-none}; this run was given $WANT"
           test -n "$NEWEST" || { echo "FAIL: no LUCID payload release exists, so there is nothing to build from. Cut one with the release chain workflow."; exit 1; }
           test "$NEWEST" = "$WANT" || { echo "FAIL: $WANT is not the newest LUCID payload ($NEWEST is), so this APK would ship a payload the product has already moved past. Build $NEWEST, or cut a fresh payload for the web build you want."; exit 1; }
@@ -94,6 +104,14 @@ jobs:
           WEB_SHA=$(jq -r '.assets.web.sha256' /tmp/manifest.json)
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/android.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME"
           echo "android payload: $AND_NAME expected sha256 $AND_SHA"
+          # These four values cross a step boundary, and a variable set in one step is gone in the next:
+          # the hash comparison then ran with an empty expected hash, which turns every real payload into a
+          # mismatch. So they go through GITHUB_ENV, and an absent or unusable hash stops the run here,
+          # where the manifest is in hand, instead of downstream where it reads as a wrong payload.
+          test -n "$AND_SHA" -a -n "$WEB_SHA" || { echo "FAIL: the manifest names no sha256 for android ('$AND_SHA') or web ('$WEB_SHA'), so there is nothing to prove the payload bytes against"; cat /tmp/manifest.json; exit 1; }
+          printf '%s' "$AND_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "FAIL: the android sha256 in the manifest is not a sha256: '$AND_SHA'"; exit 1; }
+          printf '%s' "$WEB_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "FAIL: the web sha256 in the manifest is not a sha256: '$WEB_SHA'"; exit 1; }
+          { echo "AND_NAME=$AND_NAME"; echo "AND_SHA=$AND_SHA"; echo "WEB_NAME=$WEB_NAME"; echo "WEB_SHA=$WEB_SHA"; } >> "$GITHUB_ENV"
 
       - name: The payload must not be older than the site it was packed against
         shell: bash
@@ -128,20 +146,45 @@ jobs:
           # on the first read is not yet a wrong payload: LUCID's v789 build failed here on a mismatch that
           # hashed correctly a minute later. Re-read before calling it wrong - and if it is still wrong
           # after a minute, fail with both hashes, because then it really is not the file the manifest names.
+          # An absent value is an unknown, not a difference. A manifest that has not settled yet, and a
+          # download that returned nothing, are both waited on rather than reported as a wrong payload, and
+          # the failure at the end says which of the three things went wrong.
           fetch_matching() {
-            local url="$1" out="$2" want="$3" what="$4" i got
+            local url="$1" out="$2" want="$3" what="$4" field="$5" i got
             for i in 1 2 3 4 5 6; do
+              if [ -z "$want" ]; then
+                curl -fsSL --retry 2 --retry-all-errors -o /tmp/manifest.json "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/lucid-payload-manifest.json" 2>/dev/null || true
+                want=$(jq -r "$field // empty" /tmp/manifest.json 2>/dev/null || true)
+                case "$want" in null) want="";; esac
+                if [ -z "$want" ]; then
+                  echo "  the manifest names no hash for the $what yet - not settled, re-reading in 10s (attempt $i of 6)"
+                  sleep 10
+                  continue
+                fi
+              fi
+              rm -f "$out"
               curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 -o "$out" "$url" || true
               got=$(sha256sum "$out" 2>/dev/null | cut -d' ' -f1)
+              if [ -z "$got" ]; then
+                echo "  nothing read back for the $what yet - not settled, re-reading in 10s (attempt $i of 6)"
+                sleep 10
+                continue
+              fi
               if [ "$got" = "$want" ]; then echo "  $what reads back as $want"; return 0; fi
               echo "  $what read $got, manifest says $want - re-reading in 10s (attempt $i of 6)"
               sleep 10
             done
-            echo "FAIL: the $what is not the one the manifest names (read $got, manifest says $want after a minute of re-reads)"
+            if [ -z "$want" ]; then
+              echo "FAIL: the manifest never named a hash for the $what, so its bytes were never compared with anything. That is an unknown, not a difference."
+            elif [ -z "$got" ]; then
+              echo "FAIL: no bytes were ever read back for the $what, so its hash is unknown. That is an unknown, not a difference."
+            else
+              echo "FAIL: the $what is not the one the manifest names (read $got, manifest says $want after a minute of re-reads)"
+            fi
             return 1
           }
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" || exit 1
-          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" || exit 1
+          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" '.assets.android.sha256' || exit 1
+          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" '.assets.web.sha256' || exit 1
 
       - name: Put the payload's web tree into the app and check it is the payload
         shell: bash

@@ -87,13 +87,21 @@ jobs:
           test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no payload tarball"; cat /tmp/manifest.json; exit 1; }
           echo "payload: $NAME expected sha256 $SHA"
           # A release is readable a moment before its assets settle; re-read before calling a mismatch wrong.
+          # An empty read is an unknown, not a difference: wait for the asset to settle rather than
+          # calling the payload wrong because nothing came back.
           for i in 1 2 3 4 5 6; do
+            rm -f /tmp/payload.tar.gz
             curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 -o /tmp/payload.tar.gz "$BASE/$NAME" || true
             GOT=$(sha256sum /tmp/payload.tar.gz 2>/dev/null | cut -d' ' -f1)
+            if [ -z "$GOT" ]; then
+              echo "  nothing read back for the payload yet - not settled, re-reading in 10s (attempt $i of 6)"
+              sleep 10
+              continue
+            fi
             [ "$GOT" = "$SHA" ] && { echo "  payload reads back as $SHA"; break; }
             echo "  payload read $GOT, manifest says $SHA - re-reading in 10s (attempt $i of 6)"
             sleep 10
-            [ "$i" = "6" ] && { echo "FAIL: the payload is not the one the manifest names"; exit 1; }
+            [ "$i" = "6" ] && { echo "FAIL: the payload is not the one the manifest names (read $GOT, manifest says $SHA after a minute of re-reads)"; exit 1; }
           done
 
       - name: Put the payload's app/ into the wrapper and check what landed

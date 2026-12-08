@@ -108,10 +108,16 @@ change its triggers to tag-only, stop running the full OS matrix on every push, 
 ### A payload tag is `lucide-payload-*`, and both spellings resolve
 
 The convention in `make-payload.mjs` and in every historical tag is `lucide-payload-vNNN` - with the e.
-The APK workflow's "newest payload" guard accepts both spellings, `^luci(de)?-payload-v[0-9]+$`, on
+The APK workflow's "newest payload" guard accepts both spellings, `^lucid(e)?-payload-v[0-9]+$`, on
 purpose: LUCID also cut `lucid-payload-v788` and `-v789` to satisfy an earlier guard that tested the
 no-e spelling, and narrowing the pattern would make those two unreachable. Do not narrow it. Use
-`lucide-` for new tags. A copy-pasteable wrong example is worse than no example: a typo in four
+`lucide-` for new tags.
+
+Write that pattern as `lucid(e)?-`, not `luci(de)?-`. The second one reads like it accepts both
+spellings and accepts neither: `(de)?` means "nothing" or "de", so it matches `luci-payload-v` and
+`lucide-payload-v`, and `lucid-payload-v788` stays invisible. It shipped that way for part of a day,
+and the workflow now asserts the pattern against both real spellings, and against a PRISM tag and a
+tag with no `-v`, before it trusts it. A regex that guards a name has to be run against the names. A copy-pasteable wrong example is worse than no example: a typo in four
 workflow descriptions cost a wasted release on 2026-12-08.
 
 ### A release is published when its assets read back
