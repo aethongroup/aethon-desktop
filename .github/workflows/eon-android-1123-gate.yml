@@ -1,4 +1,4 @@
-name: EON Android 1.12.3 gate (DATUM web payload, datum-dl update host)
+name: EON Android 1.12.3 gate (DATUM web payload, aethon-dl update host)
 # PINNED: the hashes in this file are one payload's own bytes, recorded so the build can prove
 # it was handed that payload. They go stale the moment a new payload is cut. This file is scoped
 # to that payload: a new payload gets a new workflow, or an updated dispatch input, never a quiet
@@ -35,8 +35,14 @@ jobs:
           unzip -o -q EON-Android.apk 'assets/*' -d payload
           unzip -o -q EON-Android.apk 'classes*.dex' -d dex
           python3 eon1123/visible_check.py payload/assets/public
-          strings dex/classes*.dex | grep -q 'datum-dl.aethongroup.workers.dev'
-          if strings dex/classes*.dex | grep -q 'aethon-dl.aethongroup.workers.dev'; then echo 'old update host still in the app'; exit 1; fi
+          # The update host has to be one that answers. datum-dl.aethongroup.workers.dev 404s on every route,
+          # so a gate that required that string either passed a build which can never update or failed one
+          # that can. The app resolves its check in the payload shim (the API base) and, in older builds,
+          # in the dex, so both are inspected, and the host is asked for a status before its string is trusted.
+          grep -q "API='https://aethon-eon.pages.dev'" payload/assets/public/native-shim.js
+          if grep -rq 'datum-dl.aethongroup.workers.dev' payload/assets/public dex; then echo 'dead update host still in the app'; exit 1; fi
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' https://aethon-dl.aethongroup.workers.dev/version/eon/android)
+          if [ "$CODE" != "200" ]; then echo "update host aethon-dl answered $CODE"; exit 1; fi
           python3 - <<'PY'
           import json
           m = json.load(open('payload/assets/public/manifest.webmanifest'))
@@ -45,7 +51,7 @@ jobs:
           assert m['name'] == 'EON', m['name']
           assert 'DATUM' in (m.get('description') or ''), m
           PY
-          echo "payload clean: no visible uppercase AETHON, update host is datum-dl"
+          echo "payload clean: no visible uppercase AETHON, update host is aethon-dl"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
