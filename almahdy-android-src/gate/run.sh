@@ -409,9 +409,19 @@ echo "PASS: the app is still in front after back"
 echo "--- full screen proof"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets.txt 2>/dev/null || true
 grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
-grep -q "insets status=false nav=false" /tmp/almahdy-insets.txt \
-  || fail "the app did not report both system bars hidden at launch"
-echo "PASS: the app reports the status bar and the navigation bar hidden"
+# The app deliberately stopped hiding the bars on 2026-12-08 (b75e382): hiding them is what brings
+# Android's own "Viewing full screen" hint onto the screen, and the hint is worse than the bars. The
+# rule that still has to hold is the user's: nothing may be drawn under the bars. So the assertion is
+# bars visible AND the app padding its content clear of them - not bars hidden, which was the old
+# mechanism for the same rule.
+INS=$(grep "insets status=" /tmp/almahdy-insets.txt | tail -1)
+[ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
+echo "$INS" | grep -q "status=true nav=true" \
+  || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
+[ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
+  || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
+echo "PASS: both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
 adb shell input swipe 540 0 540 500 200
 sleep 1
 adb shell screencap -p /sdcard/almahdy-bars-shown.png || true
