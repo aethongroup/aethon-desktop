@@ -86,6 +86,10 @@ public class MainActivity extends Activity {
        fill with no mark at all, because onCreate replaced the themed window background with a ColorDrawable. */
     View cover;
     boolean pageShown;
+    /* Which signal lifted the opening. The 700 ms backstop exists so a cover can never stick, but a
+       backstop that fires is not a pass: it is the same defect with a longer timer. So the reveal line
+       names its path, and a run that lifted the cover on a clock says so instead of reading green. */
+    String revealPath = "none";
     BroadcastReceiver pkgRx = new BroadcastReceiver() { // from class: com.aethon.omniverse.MainActivity.1
         @Override // android.content.BroadcastReceiver
         public void onReceive(Context context, Intent intent) {
@@ -153,6 +157,7 @@ public class MainActivity extends Activity {
        than one that lifts a frame early, and 700 ms is far longer than a frame. */
     private void revealWhenDrawn() {
         if (this.web == null || Build.VERSION.SDK_INT < 23) {
+            this.revealPath = "no-visual-state-api";
             revealPage();
             return;
         }
@@ -161,6 +166,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onComplete(long requestId) {
                     android.util.Log.i("CORTEX", "webview drew its first frame, opening removed");
+                    MainActivity.this.revealPath = "drawn";
                     MainActivity.this.revealPage();
                 }
             });
@@ -169,12 +175,14 @@ public class MainActivity extends Activity {
                 public void run() {
                     if (!MainActivity.this.pageShown) {
                         android.util.Log.i("CORTEX", "webview did not report a drawn frame, opening removed anyway");
+                        MainActivity.this.revealPath = "backstop-700ms";
                         MainActivity.this.revealPage();
                     }
                 }
             }, 700);
         } catch (Throwable t) {
             android.util.Log.i("CORTEX", "no visual-state callback: " + t.getClass().getName());
+            this.revealPath = "callback-refused";
             revealPage();
         }
     }
@@ -189,7 +197,7 @@ public class MainActivity extends Activity {
             this.cover.setVisibility(View.GONE);
             this.cover = null;
         }
-        android.util.Log.i("CORTEX", "page shown, opening removed");
+        android.util.Log.i("CORTEX", "page shown, opening removed path=" + this.revealPath);
     }
 
     /* ---- downloads ------------------------------------------------------------------------------- */
@@ -1120,6 +1128,7 @@ public class MainActivity extends Activity {
                        that cannot (an old build, a script error) and it is long enough that it cannot
                        fire while the app is still painting. */
                     android.util.Log.i("CORTEX", "page never signalled a paint, opening removed after 8 s");
+                    MainActivity.this.revealPath = "timer-8s";
                     MainActivity.this.revealPage();
                 }
             }
