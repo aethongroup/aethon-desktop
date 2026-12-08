@@ -204,7 +204,82 @@ Rules:
 - Finish the whole file, never cut it short.`;
 
 const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Rules for a call: one or two short sentences, the way a person answers a phone. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
-async function brain(env, body) {
+
+/* ---------------- provider accounting ----------------
+   One row per provider attempt. The reason it exists: when the question was "how many AI calls does
+   this make in a day and what is the success rate", nobody could answer it - not this agent, not the
+   other product's - and a night went into probing instead. A row here is a query next time. It can
+   never affect a reply: every failure is swallowed, and the insert rides on waitUntil. */
+let usageReady = false;
+async function usageEnsure(env) {
+  if (usageReady || !env || !env.LUCID_DB) return;
+  await env.LUCID_DB.prepare('CREATE TABLE IF NOT EXISTS usage (ts INTEGER NOT NULL, route TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL)').run();
+  usageReady = true;
+}
+function usage(env, ctx, route, model, ok, ms) {
+  if (!env || !env.LUCID_DB) return;
+  const p = (async () => {
+    try {
+      await usageEnsure(env);
+      await env.LUCID_DB.prepare('INSERT INTO usage (ts, route, model, ok, ms) VALUES (?1,?2,?3,?4,?5)')
+        .bind(Date.now(), String(route).slice(0, 24), String(model).slice(0, 80), ok ? 1 : 0, Math.max(0, Math.round(ms))).run();
+    } catch (e) { /* accounting never breaks a reply */ }
+  })();
+  if (ctx && ctx.waitUntil) { try { ctx.waitUntil(p); } catch (e) {} }
+  return p;
+}
+
+/* A build answer is a document or it is nothing. A text model handed a build prompt answers with an
+   outline - "**Hero Section** * **Headline:" - which looks like a reply and is not a site. Shipping
+   that is worse than saying the build is busy, so the answer is validated before anyone sees it. */
+const isHtmlDoc = (t) => {
+  const s = String(t || '');
+  if (s.length < 400) return false;
+  const opens = /<!doctype html|<html[\s>]/i.test(s);
+  const closes = /<\/html>/i.test(s);
+  const bodyish = /<(body|main|section|div|header)[\s>]/i.test(s);
+  return opens && closes && bodyish;
+};
+const sseTextOf = (text, src) => new Response(
+  'data: ' + JSON.stringify({ choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n',
+  { headers: { ...CORS, 'content-type': 'text/event-stream', 'x-lucid-source': src } });
+const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { content: ar
+  ? 'البناء مشغول دلوقتي. استنى دقيقة وابعت تاني.'
+  : 'The build is busy right now. Give it a minute and ask again.' } }] }),
+  { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'build-unavailable', 'x-lucid-build': 'unavailable', 'cache-control': 'no-store' } });
+
+/* Gemini first for builds: its quota is its own, while Workers AI is a 10,000-neuron daily pool
+   shared with the other DATUM products, and the build path was spending refusals out of it. Workers
+   AI stays as the fallback, not the road. */
+async function buildAnswer(env, ctx, bm) {
+  if (geminiKey(env)) {
+    const t0 = Date.now();
+    try {
+      const g = await geminiCall(env, bm, 4096, false, 0);
+      const j = await g.res.json();
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const text = parts.map(x => x.text || '').join('');
+      const ok = isHtmlDoc(text);
+      usage(env, ctx, 'build', 'gemini ' + g.model, ok, Date.now() - t0);
+      if (ok) return { text, model: 'gemini ' + g.model };
+    } catch (e) { usage(env, ctx, 'build', 'gemini', 0, Date.now() - t0); }
+  }
+  if (env.AI) {
+    for (const m of [M.code, M.big, M.mistral]) {
+      const t0 = Date.now();
+      try {
+        const r = await timeout(env.AI.run(m, { messages: bm, max_tokens: 4500 }), 45000);
+        const text = textOf(r).trim();
+        const ok = isHtmlDoc(text);
+        usage(env, ctx, 'build', m, ok, Date.now() - t0);
+        if (ok) return { text, model: m };
+      } catch (e) { usage(env, ctx, 'build', m, 0, Date.now() - t0); }
+    }
+  }
+  return null;
+}
+
+async function brain(env, body, ctx) {
   const voice = !!body.voice;
   let messages = withIdentity((body.messages || []).slice(-30));
   if (voice && messages[0]) messages[0] = { role: 'system', content: messages[0].content + VOICE_SYS };
@@ -212,19 +287,26 @@ async function brain(env, body) {
   const forced = (body.messages || []).some(m => m.role === 'system' && /Always reply in/.test(m.content));
   const langRule = forced ? 'Follow the required reply language from the system message.' : /[\u0600-\u06FF]/.test(lastU ? lastU.content : '') ? 'Reply in Egyptian-dialect Arabic only.' : 'Reply in English only (the question is in English), no Arabic.';
   if (lastU) messages = messages.map(m => m === lastU ? { ...m, content: m.content + '\n\n(' + langRule + ')' } : m);
-  if (!voice && env.AI && lastU && BUILD_RE.test(lastU.content) && lastU.content.length < 1500) {
+  if (!voice && lastU && BUILD_RE.test(lastU.content) && lastU.content.length < 1500) {
     const conv = messages.filter(m => m.role !== 'system');
     const bm = [{ role: 'system', content: BUILD_SYS }, ...conv];
-    for (const m of [M.code, M.big, M.mistral]) {
-      try { return sseOf(await env.AI.run(m, { messages: bm, stream: true, max_tokens: 4500 }), 'build ' + m); } catch (e) {}
-    }
+    const built = await buildAnswer(env, ctx, bm);
+    /* No document from any provider means the build did not happen. Say so plainly instead of
+       letting an outline stand in for a site. */
+    if (!built) return buildBusy(/[\u0600-\u06FF]/.test(String(lastU.content || '')));
+    return sseTextOf(built.text, 'build ' + built.model);
   }
   const hard = isHard(messages, body.mode);
   if (geminiKey(env)) {
     /* A hard written question gets room to reason. A phone call does not: a person waits through
        silence and hangs up. */
     const budget = (!voice && hard) ? 1024 : 0;
-    try { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget); return sseOf(geminiSse(g.res), 'gemini ' + g.model + (budget ? '+think' : '')); } catch (e) {}
+    const tg = Date.now();
+    try {
+      const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget);
+      usage(env, ctx, 'chat', 'gemini ' + g.model, 1, Date.now() - tg);
+      return sseOf(geminiSse(g.res), 'gemini ' + g.model + (budget ? '+think' : ''));
+    } catch (e) { usage(env, ctx, 'chat', 'gemini', 0, Date.now() - tg); }
   }
   if (env.AI) {
     if (hard) {
@@ -244,8 +326,14 @@ async function brain(env, body) {
       } else if (drafts.length === 1) return jsonReply(drafts[0], 'single-draft');
     }
     for (const m of [body.mode === 'code' ? M.code : M.big, M.mistral, M.small]) {
-      try { return sseOf(await env.AI.run(m, { messages, stream: true, max_tokens: 2048 }), m); }
+      const ta = Date.now();
+      try {
+        const r = await env.AI.run(m, { messages, stream: true, max_tokens: 2048 });
+        usage(env, ctx, 'chat', m, 1, Date.now() - ta);
+        return sseOf(r, m);
+      }
       catch (e) {
+        usage(env, ctx, 'chat', m, 0, Date.now() - ta);
         /* 4006 is the daily neuron allowance. Every remaining Workers AI model fails the same way,
            so walking the rest of the chain spends his seconds to learn what we already know. */
         if (/4006|neurons|allocation|quota/i.test(String((e && e.message) || e))) break;
@@ -426,6 +514,19 @@ async function handleHealth(url, env) {
     if (m) build = m[1];
   } catch (e) {}
   const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, probe: null };
+  /* GET /api/health reads back the last 24 hours of provider outcomes, so "how many calls, what
+     succeeded" is one request instead of a night of probing. */
+  if (env && env.LUCID_DB) {
+    try {
+      await usageEnsure(env);
+      const r = await env.LUCID_DB.prepare('SELECT route, model, ok, COUNT(*) AS n, AVG(ms) AS ms FROM usage WHERE ts >= ?1 GROUP BY route, model, ok ORDER BY n DESC LIMIT 40')
+        .bind(Date.now() - 86400000).all();
+      const rows = r.results || [];
+      const tot = rows.reduce((a, x) => a + Number(x.n), 0);
+      const bad = rows.filter(x => !x.ok).reduce((a, x) => a + Number(x.n), 0);
+      out.usage24h = { calls: tot, errors: bad, rows: rows.map(x => ({ route: x.route, model: x.model, ok: !!x.ok, n: Number(x.n), avgMs: Math.round(Number(x.ms) || 0) })) };
+    } catch (e) { out.usage24h = { error: String((e && e.message) || e).slice(0, 120) }; }
+  }
   if (url.searchParams.get('tts') === '1') {
     out.probe = {};
     const words = { en: 'hello', es: 'hola', ar: 'مرحبا' };
@@ -801,7 +902,7 @@ export default {
       if (req.method !== 'POST') return new Response('POST only', { status: 405 });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
       const lm = await checkLimit(req, env); if (lm) return limitReply(lm, body);
-      try { return await brain(env, body); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
+      try { return await brain(env, body, ctx); } catch (e) { return jsonReply('Something went wrong. Please try again.', 'error'); }
     }
     if (url.pathname === '/api/search') return handleSearch(url);
     if (url.pathname === '/api/tts') return handleTts(url, env);
