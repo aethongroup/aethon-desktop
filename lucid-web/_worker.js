@@ -772,11 +772,12 @@ async function relList() {
    when a build passes, and the gated publish makes that automatic. */
 const DL_OS = new Set(['linux', 'linux-deb', 'windows', 'mac', 'mac-intel']);
 /* The web build as a zip, for anyone who wants to run LUCID from their own folder. The shared download
-   worker serves it by exact release path, because its "latest" resolution does not match a payload
-   release by name: /latest/lucid/web answers 404 while the file itself is there and answers 200. So the
-   route is pinned to the payload that carries the build this site is serving, and the pin moves with
-   the payload, not with a guess. */
-const DL_WEB = 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/lucide-payload-v808/lucid-v806-web.zip';
+   worker resolves /latest/lucid/web from releases tagged lucid-web-v<build>, and no LUCID web release
+   had ever been published, so the route answered 404 while a good zip sat inside a payload release.
+   Pinning the route to a payload path hid that and would rot on the next payload. The web deploy now
+   publishes lucid-web-v<build> (release 473584183, asset lucid-v806-web.zip), so the route resolves the
+   build itself and the pin is gone. */
+const DL_WEB = 'https://aethon-dl.aethongroup.workers.dev/latest/lucid/web';
 
 async function handleDl(id, search) {
   if (id === 'web') return new Response(null, { status: 302, headers: { location: DL_WEB, 'cache-control': 'no-store' } });
