@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Mirror the site into the APK's assets/www.
+#
+# The file list comes from the site's own sources, never from a hand-kept list: the shell files are
+# the ones the page and its service worker name, and the recitation files are the ones the story data
+# names. A hand-kept list drifts the moment a story is added, and the drift is silent - the app opens
+# and one story has no sound.
+#
+# usage: mirror.sh <site-url> <dest-dir>
+set -euo pipefail
+BASE=${1:?site url}; DEST=${2:?destination}
+BASE=${BASE%/}
+rm -rf "$DEST"; mkdir -p "$DEST"
+
+# Write into a directory that exists. The first build failed on exactly this: every file under a
+# subdirectory - icons/, fonts/, audio/ - was written to a path whose directory had never been made,
+# curl failed, and the icon step then had no icon to build from.
+#
+# The second thing this has to survive is the host's fallback: a missing path answers 200 with
+# index.html, not 404. A .js, .json or .mp3 that comes back as html is a missing file, and saying so
+# is the difference between a bundle with holes and a bundle that looks complete.
+get() { # <relative path> [expected-mime-prefix]
+  local rel=$1 want=${2:-}
+  mkdir -p "$DEST/$(dirname "$rel")"
+  curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$rel" "$BASE/$rel" || return 1
+  case "$rel" in
+    *.html) return 0 ;;
+  esac
+  if head -c 200 "$DEST/$rel" | grep -qiE '<!doctype html|<html'; then
+    rm -f "$DEST/$rel"
+    return 1
+  fi
+  return 0
+}
+
+SHELL_FILES="index.html app.css app.js manifest.webmanifest sw.js
+icons/icon-192.png icons/icon-512.png icons/icon-maskable-512.png icons/favicon.svg
+fonts/amiri-quran.woff2 fonts/amiri-400.woff2 fonts/amiri-700.woff2"
+for f in $SHELL_FILES; do get "$f" || echo "  missing (not fatal): $f"; done
+
+# Story data: whichever shape the site serves today. Both are read for mp3 names below.
+# The catalog. A deploy that is still in flight can answer 404 for a moment, so it is tried twice
+# before the build gives up: a bundle without its catalog is not a bundle, and the second build
+# proved that a silent miss turns into an app with no sound and no complaint.
+for attempt in 1 2 3; do
+  for f in data.json data.js stories.js; do
+    if get "$f" 2>/dev/null; then echo "  data file: $f ($(stat -c%s "$DEST/$f") bytes)"; fi
+  done
+  # Test each file on its own: `ls a b c` fails when any one of them is missing, which made the
+  # first three attempts read "no catalog" while data.json was sitting there, 167 KB of it.
+  if [ -f "$DEST/data.json" ] || [ -f "$DEST/data.js" ] || [ -f "$DEST/stories.js" ]; then break; fi
+  echo "  no catalog yet (attempt $attempt of 3); the site may be mid-deploy"
+  sleep 5
+done
+if [ ! -f "$DEST/data.json" ] && [ ! -f "$DEST/data.js" ] && [ ! -f "$DEST/stories.js" ]; then
+  echo "FAIL: the site served no story catalog at all, so this bundle would have no stories and no sound"
+  exit 1
+fi
+
+# The recitation files. The site does not publish a list of them, and its story data does not name
+# files either: it names verses, as {k: surah, a: ayah}. The file for a verse is the verse, so the
+# list is derived from the catalog rather than guessed - audio/012004.mp3 is Yusuf 12:4 - and every
+# file the catalog implies has to answer as audio, not as the host's html fallback.
+python3 - "$DEST" <<'PY2' > /tmp/nur-audio.txt
+import json,os,sys
+d=sys.argv[1]
+path=os.path.join(d,'data.json')
+names=set()
+if os.path.exists(path):
+    try:
+        data=json.load(open(path,encoding='utf-8'))
+    except Exception:
+        data=None
+    def walk(o):
+        if isinstance(o,dict):
+            if 'k' in o and 'a' in o:
+                try: names.add('audio/%03d%03d.mp3' % (int(o['k']), int(o['a'])))
+                except (TypeError,ValueError): pass
+            for v in o.values(): walk(v)
+        elif isinstance(o,list):
+            for v in o: walk(v)
+    if data is not None: walk(data)
+for n in sorted(names): print(n)
+PY2
+COUNT=$(wc -l < /tmp/nur-audio.txt)
+echo "recitation files implied by the catalog's own verses: $COUNT"
+if [ "$COUNT" -eq 0 ]; then
+  echo "FAIL: the catalog is in the bundle but names no verses, so nothing would play."
+  echo "      A silent Nur is not a build to publish."
+  exit 1
+fi
+FAILED=0
+while read -r rel; do
+  [ -n "$rel" ] || continue
+  mkdir -p "$DEST/$(dirname "$rel")"
+  if ! get "$rel"; then
+    echo "  MISSING: the catalog names $rel and the site did not serve audio"
+    FAILED=$((FAILED+1))
+    continue
+  fi
+  # An mp3 starts with an ID3 tag or an MPEG frame sync (0xFF). Read the bytes, not the file name:
+  # the host answers a missing path with html and a 200, and only the bytes tell the two apart.
+  H=$(od -An -tx1 -N3 "$DEST/$rel" | tr -d ' \n')
+  case "$H" in
+    fff*|494433*) : ;;
+    *) echo "  NOT AUDIO: $rel starts with $H, which is not an mp3 frame"; FAILED=$((FAILED+1)); rm -f "$DEST/$rel"; continue ;;
+  esac
+  if false; then
+    echo "  NOT AUDIO: $rel came back as $(file -b "$DEST/$rel" | cut -c1-40)"
+    FAILED=$((FAILED+1))
+    rm -f "$DEST/$rel"
+  fi
+done < /tmp/nur-audio.txt
+if [ "$FAILED" -gt 0 ]; then
+  echo "FAIL: $FAILED of $COUNT recitation files the catalog implies did not come back as audio"
+  exit 1
+fi
+echo "bundle: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1), audio $(du -sh "$DEST/audio" 2>/dev/null | cut -f1 || echo none)"
+test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }

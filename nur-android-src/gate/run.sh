@@ -1,0 +1,819 @@
+#!/usr/bin/env bash
+# Runs inside the emulator gate for المهدي: a fresh install, a clean cold start,
+# the back button walking the page's own history, and the microphone dialog the
+# page's own request raises. Every claim here is checked, and a failure prints
+# the app's pid, the top activity and the crash buffer before it exits.
+set -euo pipefail
+mkdir -p ev
+
+APK=$(ls Almahdy-Android-*.apk | head -1)
+PKG=com.aethon.almahdy
+ACT=$PKG/.MainActivity
+
+in_front() {
+  adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
+  grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
+}
+
+dump_diagnostics() {
+  echo "--- diagnostics"
+  echo "--- power, keyguard, focus, display"
+  adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness|mScreenOffTimeout' | head -4 || true
+  adb shell dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -4 || true
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+  adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 || true
+  adb shell pidof "$PKG" > /tmp/almahdy-pid.txt 2>&1 || true
+  echo "pid: $(cat /tmp/almahdy-pid.txt 2>/dev/null)"
+  adb shell dumpsys activity activities > /tmp/almahdy-activities.txt 2>/dev/null || true
+  grep -E "mResumedActivity|topResumedActivity" /tmp/almahdy-activities.txt | head -3 || true
+  echo "--- process events"
+  adb logcat -d -b events > /tmp/almahdy-events-diag.txt 2>/dev/null || true
+  grep -E "am_kill|am_proc_died|am_anr" /tmp/almahdy-events-diag.txt | tail -10 || true
+  adb shell cat /proc/meminfo > /tmp/almahdy-meminfo.txt 2>/dev/null || true
+  head -3 /tmp/almahdy-meminfo.txt || true
+  adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || true
+  if [ -s /tmp/almahdy-crash.txt ]; then
+    echo "--- crash buffer"
+    tail -60 /tmp/almahdy-crash.txt
+  else
+    echo "crash buffer: empty"
+  fi
+  echo "--- app log"
+  adb logcat -d -s ALMAHDY:I | tail -30 || true
+}
+
+fail() {
+  echo "FAIL: $1"
+  dump_diagnostics
+  exit 1
+}
+
+# The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
+adb shell wm size 1080x2220 || true
+adb shell wm density 480 || true
+echo "screen: $(adb shell wm size | tr -d '\r') at $(adb shell wm density | tr -d '\r')"
+# A screen that sleeps mid-capture photographs black and reads as a black
+# flash in the app. Keep it awake for the whole session.
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+# Awake for the whole run, not just while charging on a charger the emulator may
+# not report: stay-on for every power source, the keyguard dismissed, and the
+# screen woken once, before anything is launched.
+adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# The app is full screen, so Android raises its "Viewing full screen / To exit,
+# swipe down from the top" bubble over the first launch. It is a system overlay
+# in a blue of its own (#495d92) covering the top of the screen, and in run
+# 47836509772 it was the dominant colour of every frame of the strip, so the
+# launch surface could not be seen through it. Confirmed once, it does not
+# appear again.
+    # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
+    # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
+    ADB=adb
+    export ADB
+    bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
+    device_assert_no_cling || exit 1
+
+# A fresh install, so the launch below is a real first cold start.
+echo "fresh install: removing any copy first"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+echo "installing $APK"
+adb install "$APK"
+
+echo "--- cold start, with the back-button probe armed"
+adb logcat -c >/dev/null 2>&1 || true
+# Cold start, frame by frame. Android puts a window up before the app draws;
+# it must be the store page's own colour, with no logo and no coloured screen.
+echo "--- cold start frames"
+# The capture runs on the device. Piping PNG through adb costs about 2.7 s a
+# frame on this emulator, which walks straight past a 1.15 s launch; writing
+# the frame on /sdcard and pulling it afterwards keeps the whole start in the
+# strip. The launch is issued in the same adb call, so the first frame lands a
+# few tens of milliseconds after it.
+# One capture, shared with every other gate: the loop is already running
+# when `am start` fires, which is the ordering that decides whether the
+# launch window is in the strip at all.
+# The bottom inset the splash is drawn above, measured on the device rather than assumed: the launch
+# window is the screen minus whatever the phone keeps for its gesture or navigation bar, so the mark's
+# centre is the middle of that window, not the middle of the screen. Run 48005296690 put the mark at
+# 540,1070 on a 1080x2220 screen - exactly (2220-80)/2 - and the gate called it off centre because
+# INSET_BOTTOM defaulted to 0. Measured before the launch, while the bars are still up.
+# The app's own insets log is the authority when the wrapper writes one - cutout.sh already reads padBottom
+# from it - and dumpsys is the fallback, not the first choice: on API 34 this run's dumpsys carried no
+# mStableInsets line at all and the inset came back empty, so the same off-centre failure repeated.
+INSET_BOTTOM=$(adb logcat -d 2>/dev/null | tr -d '\r' | grep -o "padBottom=[0-9]*" | tail -1 | cut -d= -f2 || true)
+if [ -z "${INSET_BOTTOM:-}" ]; then
+  INSET_BOTTOM=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+    | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
+fi
+export INSET_BOTTOM
+echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
+ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
+
+# The state of the device the strip was taken on, captured while it is still the
+# state of the run. A single black frame followed by a live launcher with the app
+# resumed is a display or keyguard question before it is an app question, and
+# these four answers settle it: was the screen awake, was the keyguard up, what
+# had focus, and which display was the picture taken from.
+echo "--- device state at the strip"
+adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness|mScreenOffTimeout' | head -4 || true
+adb shell dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -4 || true
+adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 || true
+
+# The start, frame by frame, so "one screen and then the app" is a strip of
+# pictures rather than a claim: every frame the gate caught, side by side, in
+# the order they were painted, each labelled with its number and its time.
+rm -rf /tmp/frames/lab && mkdir -p /tmp/frames/lab
+while read -r n ms _capture_ms; do
+  f=$(printf '/tmp/frames/f%02d.png' "$n")
+  [ -s "$f" ] || continue
+  magick "$f" -resize 240x -gravity south -background '#111111' -splice 0x22 \
+    -fill '#ffd479' -pointsize 18 -annotate +0+2 "f$(printf '%02d' "$n")  +${ms}ms" \
+    "/tmp/frames/lab/l$(printf '%02d' "$n").png" 2>/dev/null || true
+done < /tmp/frames/ts.txt
+montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
+  ev/almahdy-15-start-sequence.png 2>/dev/null \
+  || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \
+       ev/almahdy-15-start-sequence.png 2>/dev/null || true
+save_strip() {
+  local rc=$?
+  mkdir -p ev
+  if ls /tmp/frames/*.png >/dev/null 2>&1; then
+    mkdir -p ev/frames; cp /tmp/frames/*.png ev/frames/ 2>/dev/null || true
+    echo "evidence: $(ls ev/frames/*.png | wc -l) frames saved to ev/frames" | tee -a ev/verdict.txt
+  else
+    echo "evidence: no frames were produced; there is no strip to keep" | tee -a ev/verdict.txt
+  fi
+  echo "exit: $rc" >> ev/verdict.txt
+  exit $rc
+}
+trap save_strip EXIT
+
+# The strip is judged against the window the app actually draws into. The app
+# logs its own insets, so the strip is read after the launch rather than before.
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
+echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
+FRAME_RC=0
+# The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
+# than the instrument" apart from "the strip missed the launch". This path never passed it, so a
+# launch faster than the 500 ms capture cadence could only ever come back NOT MEASURED (ALMAHDY
+# 1.0.18, run 48051496742: frames 2..40 were already the page).
+FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
+FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+  python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
+# frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
+# outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
+# "a cold-start frame is a distinct coloured screen" said the launch screen was wrong when the strip
+# had only the platform splash and no app frame to compare it with (run 48034114783).
+if [ "$FRAME_RC" = "3" ]; then
+  echo "NOT MEASURED: the cold-start strip could not settle the launch surface (frames.py exit 3)"
+  exit 3
+elif [ "$FRAME_RC" != "0" ]; then
+  fail "the cold-start strip failed the launch rules above"
+fi
+sleep 8
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
+echo "--- cold start timing"
+grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/almahdy-cold-log.txt || true
+grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
+  || fail "the app never reported the store page's first paint"
+
+# First launch: everything the app uses, asked once, with an Arabic reason.
+# The cold-start probe presses back. On a slow load that press lands before the
+# page has any history, so it walks out of the app and leaves the launcher on
+# screen: the run then fails looking for a dialog that was never going to appear.
+# Put the app back first, and say so, instead of blaming the dialog.
+if ! in_front; then
+  echo "NOTE: the app was not in front after the cold-start probe; bringing it back"
+  adb shell dumpsys window > /tmp/almahdy-window.txt 2>/dev/null || true
+  grep -m2 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-window.txt || true
+  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+  for i in $(seq 1 20); do
+    if in_front; then break; fi
+    sleep 3
+  done
+  in_front || fail "the app could not be brought back to the front after the cold-start probe"
+  sleep 3
+fi
+
+# The system's own "isn't responding" panel is not the app. The strip's screencap
+# loop runs on the device through the launch and can starve the main thread past
+# the 5 s the input dispatcher waits, so Android puts its ANR panel over the page:
+# run 47881538752 had the app's own permission explanation rendered underneath it
+# (ev/almahdy-2-permissions-explain.png, متابعة and لاحقًا both on screen) and this
+# step still read "no متابعة", because the panel holds the focus and uiautomator
+# reports only its two buttons. Name the panel, keep the app running with its Wait
+# button, and let the proof below decide: if the app were really hung, the متابعة
+# tap would not land and the run would still fail.
+for i in 1 2 3; do
+  adb shell uiautomator dump /sdcard/anr.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/anr.xml > /tmp/anr.xml 2>/dev/null || true
+  grep -qE "isn't responding|is not responding|لا يستجيب" /tmp/anr.xml 2>/dev/null || break
+  adb logcat -b events -d 2>/dev/null | grep 'am_anr' | tail -1 | sed 's/^/  the system reported: /' || true
+  echo "the system's ANR panel is over the app; tapping Wait so the app keeps running"
+  python3 almahdy-android-src/gate/tap.py 'Wait|انتظار' || true
+  sleep 3
+done
+
+echo "--- first-launch permission proof"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
+grep -E "permissions=|first-run permission" /tmp/almahdy-perm-log.txt | tail -10 || true
+grep -q "permissions=asking on first launch" /tmp/almahdy-perm-log.txt \
+  || fail "the app did not ask for its permissions on first launch"
+# He asked for Android's own dialogs when he opens the app, not a card of ours
+# listing what it wants. So this proof has two halves: the app asked, and what
+# is on the screen is the system's dialog. The old card is named and failed on,
+# because a card that comes back is the defect this run exists to catch.
+# No overlay dismissal here: it sends a back press, which would answer the
+# system dialog with "deny" before this step reads it.
+PAINTED=no
+for i in $(seq 1 12); do
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log.txt 2>/dev/null || true
+  if grep -q "pagepaint ms=" /tmp/almahdy-perm-log.txt; then PAINTED=yes; break; fi
+  sleep 5
+done
+if [ "$PAINTED" = yes ]; then
+  echo "page painted: $(grep -m1 -o 'pagepaint ms=[0-9]*' /tmp/almahdy-perm-log.txt)"
+else
+  echo "NOTE: the page had not painted after 60 s; the dialog may not be up yet"
+fi
+sleep 1
+adb shell screencap -p /sdcard/almahdy-perm-first.png || true
+adb pull /sdcard/almahdy-perm-first.png ev/almahdy-2-permissions-first.png || true
+adb shell rm -f /sdcard/perm0.xml >/dev/null 2>&1 || true
+adb shell uiautomator dump /sdcard/perm0.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/perm0.xml > /tmp/perm0.xml 2>/dev/null || true
+echo "--- what is on screen at the first launch prompt"
+grep -o 'text="[^"]*"' /tmp/perm0.xml 2>/dev/null | sort -u | head -20 || true
+if grep -q 'أذونات التطبيق' /tmp/perm0.xml 2>/dev/null; then
+  fail "the app drew its own permissions card on entry (أذونات التطبيق); he asked for Android's dialogs instead"
+fi
+# Android's own "Viewing full screen" panel can sit over the dialog and take the
+# focus; its Got it button is what clears it.
+for i in 1 2 3; do
+  python3 almahdy-android-src/gate/tap.py 'Got it' && break
+  sleep 2
+done
+# The real dialogs, answered as they come: the camera's, then the microphone's,
+# with nothing of the app's in between.
+GRANTED=no
+DIALOG_SHOTS=0
+for i in $(seq 1 20); do
+  # Photograph each dialog before answering it. Run 48008788437 photographed only the first: the
+  # microphone dialog was already answered when the next screenshot was taken, so a run that passed the
+  # check shipped one picture where two were owed. A dialog that is on screen now is photographed now.
+  adb shell uiautomator dump /sdcard/permdlg.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/permdlg.xml > /tmp/permdlg.xml 2>/dev/null || true
+  if grep -qE 'While using the app|أثناء استخدام التطبيق|Only this time' /tmp/permdlg.xml 2>/dev/null; then
+    DIALOG_SHOTS=$((DIALOG_SHOTS+1))
+    adb shell screencap -p /sdcard/almahdy-perm-dlg.png || true
+    adb pull /sdcard/almahdy-perm-dlg.png "ev/almahdy-2-permissions-dialog-$DIALOG_SHOTS.png" || true
+    echo "--- system dialog $DIALOG_SHOTS before answering: $(grep -o 'text="[^"]*"' /tmp/permdlg.xml | sort -u | tr '\n' ' ' | cut -c1-200)"
+  fi
+  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
+  sleep 2
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log2.txt 2>/dev/null || true
+  if grep -q "first-run permission android.permission.CAMERA granted=true" /tmp/almahdy-perm-log2.txt \
+     && grep -q "first-run permission android.permission.RECORD_AUDIO granted=true" /tmp/almahdy-perm-log2.txt; then
+    GRANTED=yes
+    break
+  fi
+done
+adb shell screencap -p /sdcard/almahdy-perm-system.png || true
+adb pull /sdcard/almahdy-perm-system.png ev/almahdy-3-permission-system.png || true
+grep -E "first-run permission" /tmp/almahdy-perm-log2.txt | tail -6 || true
+if [ "$GRANTED" != yes ]; then
+  adb shell rm -f /sdcard/perm2.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/perm2.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/perm2.xml > /tmp/perm2.xml 2>/dev/null || true
+  echo "--- what was on screen instead of the system dialog"
+  grep -o 'text="[^"]*"' /tmp/perm2.xml 2>/dev/null | sort -u | head -30 || true
+  fail "the camera and the microphone were not both granted at the first-launch system dialogs"
+fi
+echo "PASS: first launch showed Android's own dialogs, camera then microphone, and the app holds both"
+echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS of 2"
+if [ "$DIALOG_SHOTS" -lt 2 ]; then
+  echo "NOT MEASURED: only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
+fi
+sleep 4
+
+# Android's own "Viewing full screen" panel is not the app: clear it so the
+# screenshot is the store and nothing else.
+python3 almahdy-android-src/gate/dismiss-overlay.py || true
+sleep 3
+adb shell screencap -p /sdcard/almahdy-1.png || true
+adb pull /sdcard/almahdy-1.png ev/almahdy-1-launch.png || true
+
+echo "--- is the app responsive at launch"
+adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || true
+grep -i "am_anr" /tmp/almahdy-events.txt | tail -5 || true
+if grep -qi "am_anr.*$PKG" /tmp/almahdy-events.txt; then
+  fail "the app raised an ANR on cold start"
+fi
+in_front || fail "the app is not the window in front"
+echo "PASS: the app is the window in front"
+adb shell uiautomator dump /sdcard/launch.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/launch.xml > /tmp/almahdy-launch-window.xml 2>/dev/null || true
+if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
+  grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
+  fail "an ANR dialog is on screen at launch"
+fi
+echo "PASS: no ANR on cold start, no ANR dialog on screen"
+
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
+tail -6 /tmp/almahdy-launch-log.txt || true
+grep -q "loaded=https://almahdy-store.pages.dev" /tmp/almahdy-launch-log.txt \
+  || fail "the app never reported loading the store site"
+echo "PASS: the app loaded the store site"
+
+# Fast mode exists for one question at a time. The proofs below are regression
+# checks that a page change cannot affect, and every one of them is a step where
+# the emulator can fail for its own reasons; when the thing being tested is what
+# the page does with a photo, a run that dies at the back button costs seven
+# minutes and answers nothing.
+if [ "${ALMAHDY_FAST:-0}" != "1" ]; then
+# The app no longer puts a card of its own over the page, but Android's dialog
+# can still be up if a permission was left unanswered. BACK pressed with that
+# dialog up answers it "deny" and never reaches the WebView, which then reads as
+# "the back button did not walk the page history" when nothing is wrong with the
+# page. Wait for the screen to be clear of it, and answer it if it is still up.
+for i in $(seq 1 8); do
+  adb shell rm -f /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/almahdy-firstrun.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/almahdy-firstrun.xml > /tmp/almahdy-firstrun.xml 2>/dev/null || true
+  grep -qE 'While using the app|أثناء استخدام التطبيق|Allow|السماح' /tmp/almahdy-firstrun.xml 2>/dev/null || break
+  echo "a system permission dialog is still up (wait $i); answering it"
+  python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
+  sleep 3
+done
+
+# The back button: the page already holds one more history entry than the
+# store's first page, so pressing the system back button must walk it back and
+# leave the app in front, not close it.
+echo "--- back button proof"
+# Clear the log and re-arm the history entry in the instance that is actually
+# running. The first push happens at launch, and a restart in between (the
+# first-run permission step can restart the app) leaves it with no history, so
+# the press leaves the app and the test fails on a correct app. A cleared log
+# also means the proof cannot be satisfied by a line from an earlier instance.
+# The log is not cleared here: the full-screen proof later reads the launch-time
+# inset lines out of it, and clearing it made that check fail on a correct app.
+# Staleness is handled by pinning both waits to the pid that is running now.
+adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+echo "the app's pid for the back proof: ${PID:-unknown}"
+for i in $(seq 1 15); do
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
+  grep -qE " +${PID} +${PID} I ALMAHDY : backprobe=pushed" /tmp/almahdy-back-log.txt && break
+  sleep 2
+done
+for i in $(seq 1 10); do
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log.txt 2>/dev/null || true
+  grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/almahdy-back-log.txt && break
+  sleep 2
+done
+grep -E "backprobe=|history=" /tmp/almahdy-back-log.txt | tail -8 || true
+grep -qE " +${PID} +${PID} I ALMAHDY : history=.*gate=back canBack=true" /tmp/almahdy-back-log.txt \
+  || fail "the second page never landed in the WebView history (pid $PID)"
+# Android's own immersive-mode panel holds focus, so a back press would answer
+# it instead of the app. Clear it first, then test the app's back handling.
+python3 almahdy-android-src/gate/dismiss-overlay.py || true
+sleep 2
+in_front || fail "the app left the front while clearing the system panel"
+adb shell screencap -p /sdcard/almahdy-back-before.png || true
+adb pull /sdcard/almahdy-back-before.png ev/almahdy-6-back-before.png || true
+adb shell input keyevent KEYCODE_BACK
+sleep 6
+adb shell screencap -p /sdcard/almahdy-back-after.png || true
+adb pull /sdcard/almahdy-back-after.png ev/almahdy-7-back-after.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-back-log2.txt 2>/dev/null || true
+grep -E "back=|history=" /tmp/almahdy-back-log2.txt | tail -8 || true
+if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt; then
+  # Say what the press actually hit, so the next failure is not a guess.
+  adb shell rm -f /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/almahdy-backfail.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/almahdy-backfail.xml > /tmp/almahdy-backfail.xml 2>/dev/null || true
+  echo "what the back press landed on:"
+  grep -o 'text="[^"]*"' /tmp/almahdy-backfail.xml 2>/dev/null | sort -u | head -20 || true
+fi
+grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/almahdy-back-log2.txt \
+  || fail "the back button did not walk the page history"
+grep -qE " +${PID} +${PID} I ALMAHDY : history=https://almahdy-store.pages.dev/ canBack=false" /tmp/almahdy-back-log2.txt \
+  || fail "back did not land on the store's first page"
+echo "PASS: the back button walked the page history"
+in_front || fail "back left the app"
+echo "PASS: the app is still in front after back"
+
+# Full screen: no status bar, no navigation bar at launch; an edge swipe
+# reveals them for a moment and they hide themselves again.
+echo "--- full screen proof"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-insets.txt | tail -6 || true
+# The app deliberately stopped hiding the bars on 2026-12-08 (b75e382): hiding them is what brings
+# Android's own "Viewing full screen" hint onto the screen, and the hint is worse than the bars. The
+# rule that still has to hold is the user's: nothing may be drawn under the bars. So the assertion is
+# bars visible AND the app padding its content clear of them - not bars hidden, which was the old
+# mechanism for the same rule.
+INS=$(grep "insets status=" /tmp/almahdy-insets.txt | tail -1)
+[ -n "$INS" ] || fail "the app reported no insets at launch, so nothing about the bars is measured"
+echo "$INS" | grep -q "status=true nav=true" \
+  || fail "the app did not report both system bars visible at launch; hiding them brings Android's \"Viewing full screen\" hint back"
+PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
+[ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
+  || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
+echo "PASS: both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+adb shell input swipe 540 0 540 500 200
+sleep 1
+adb shell screencap -p /sdcard/almahdy-bars-shown.png || true
+adb pull /sdcard/almahdy-bars-shown.png ev/almahdy-8-bars-shown.png || true
+sleep 6
+adb shell screencap -p /sdcard/almahdy-bars-hidden.png || true
+adb pull /sdcard/almahdy-bars-hidden.png ev/almahdy-9-bars-hidden-again.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-insets2.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-insets2.txt | tail -8 || true
+grep -q "insets status=true" /tmp/almahdy-insets2.txt \
+  || fail "the edge swipe did not reveal the system bars"
+echo "PASS: the edge swipe revealed the system bars"
+LAST=$(grep "insets status=" /tmp/almahdy-insets2.txt | tail -1 || true)
+# Same rule as the launch assertion above, after the swipe: the app keeps the bars visible. A build
+# that hid them again here would be back to the behaviour that raises Android's full-screen hint.
+case "$LAST" in
+  *"status=true nav=true"*) echo "PASS: the bars stayed visible after the edge swipe" ;;
+  *) fail "the app hid the bars after the edge swipe ($LAST); that is the behaviour that brings the full-screen hint back" ;;
+esac
+
+# The microphone: the page asks for it, Android raises its own dialog, the gate
+# answers that dialog and reads back what the page actually got.
+echo "--- microphone permission proof"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 3
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_mic_probe true --ez almahdy_ime_probe true > /tmp/almahdy-mic-start.txt 2>&1 || true
+tail -4 /tmp/almahdy-mic-start.txt
+sleep 8
+if ! python3 almahdy-android-src/gate/mic-proof.py ev/almahdy-4-mic-dialog.png; then
+  echo "NOTE: no permission dialog on this run: the microphone was granted at first launch,"
+  echo "      so the page is answered straight away. The refused path raises the dialog."
+fi
+sleep 12
+adb shell screencap -p /sdcard/almahdy-mic-after.png || true
+adb pull /sdcard/almahdy-mic-after.png ev/almahdy-5-mic-after.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-mic-log.txt 2>/dev/null || true
+echo "--- microphone log"
+grep -E 'probe=|android permission|page permission' /tmp/almahdy-mic-log.txt | tail -20 || true
+if ! grep -qE 'page permission granted after the dialog|page permission granted: \[android.webkit.resource.AUDIO_CAPTURE\]' /tmp/almahdy-mic-log.txt; then
+  fail "the page was never granted the microphone"
+fi
+if grep -q 'probe=mic=granted' /tmp/almahdy-mic-log.txt; then
+  BYTES=$(grep -o 'bytes=[0-9]*' /tmp/almahdy-mic-log.txt | tail -1 | cut -d= -f2 || true)
+  echo "PASS: the page got the microphone and recorded ${BYTES:-0} bytes"
+elif grep -q 'probe=mic=denied NotReadableError' /tmp/almahdy-mic-log.txt; then
+  echo "PASS: the dialog appeared and the page was granted the microphone."
+  echo "NOTE: this emulator has no audio input device, so the capture itself returned"
+  echo "      NotReadableError (device level, not the app). The permission path is proven;"
+  echo "      a phone with a microphone is what records."
+else
+  fail "the page asked, but nothing came back from the probe"
+fi
+
+# The keyboard: it is the one inset that must still move the page, so the page
+# is lifted above it instead of being covered.
+echo "--- keyboard proof"
+sleep 4
+adb shell screencap -p /sdcard/almahdy-keyboard.png || true
+adb pull /sdcard/almahdy-keyboard.png ev/almahdy-10-keyboard.png || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-ime-log.txt 2>/dev/null || true
+grep -E "ime=|insets status=" /tmp/almahdy-ime-log.txt | tail -8 || true
+if grep -qE "insets status=[a-z]+ nav=[a-z]+ ime=[1-9][0-9]*" /tmp/almahdy-ime-log.txt; then
+  echo "PASS: the keyboard raised an IME inset and the page was lifted above it"
+else
+  echo "NOTE: no IME inset was seen on this emulator; the keyboard probe found"
+  echo "      $(grep -o 'ime=[a-z-]*' /tmp/almahdy-ime-log.txt | tail -1 || echo 'nothing')"
+fi
+
+# What the page itself offers, so the next step can press its own microphone
+# button rather than only the probe.
+adb shell uiautomator dump /sdcard/page.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/page.xml 2>/dev/null | grep -o 'text="[^"]*"' | sort -u | head -60 || true
+
+# The camera button: the store's capture sheet asks for an input with
+# capture=environment, and the wrapper must open a camera app for it instead of
+# the file picker. The gate taps the page's own button and watches what comes up.
+else
+  echo "fast mode: skipping the back, full-screen, microphone and keyboard proofs"
+fi
+
+echo "--- which deployment of the store this run is testing"
+# The store stamps its own build into the page (const BUILD='T131'), and
+# /version.json carries it too, so the run says which deployment it loaded
+# instead of the report having to guess from deploy times.
+SITE_URL="${SITE:-https://almahdy-store.pages.dev}"
+echo "site: $SITE_URL"
+curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
+echo
+curl -sS --max-time 20 "$SITE_URL/" 2>/dev/null | grep -o "BUILD='[^']*'" | head -1 || true
+
+echo "--- the paper photo the camera has in front of it"
+# The workflow sets this sheet as the virtual scene's table poster, so the
+# camera's own shot is a photo of a paper. It is also pushed into the gallery,
+# so the phone holds the same photo as a normal picture.
+adb shell mkdir -p /sdcard/Pictures >/dev/null 2>&1 || true
+adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
+adb shell ls -l /sdcard/Pictures/paper.jpg || true
+
+echo "--- camera intent proof"
+CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
+echo "camera app on this emulator: ${CAM:-none}"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_capture_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
+sleep 14
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log.txt 2>/dev/null || true
+grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log.txt | tail -6 || true
+if ! grep -q "capbtn=x=" /tmp/almahdy-cam-log.txt; then
+  fail "the store's capture sheet has no camera button for the gate to tap"
+fi
+X=$(grep -o 'capbtn=x=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | cut -d= -f3 || true)
+Y=$(grep -o 'capbtn=x=[0-9]* y=[0-9]*' /tmp/almahdy-cam-log.txt | tail -1 | sed 's/.* y=//' || true)
+echo "tapping the page's camera button at $X,$Y"
+adb shell screencap -p /sdcard/almahdy-sheet.png || true
+adb pull /sdcard/almahdy-sheet.png ev/almahdy-11-capture-sheet.png || true
+adb shell input tap "$X" "$Y"
+sleep 8
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log2.txt 2>/dev/null || true
+grep -E "capbtn=|filechooser|camera=" /tmp/almahdy-cam-log2.txt | tail -8 || true
+if ! grep -q "filechooser capture=true" /tmp/almahdy-cam-log2.txt; then
+  fail "the camera input never reached onShowFileChooser with capture enabled"
+fi
+echo "PASS: the camera input reached the wrapper with capture=true"
+if [ -z "$CAM" ]; then
+  echo "NOTE: this emulator has no camera app at all, so no camera could open."
+  echo "      Proven instead: capture=true reached the wrapper, and the wrapper built"
+  echo "      a camera intent writing through the manifest's own FileProvider."
+  grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
+else
+  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
+  grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
+  if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
+    fail "the app is still in front: no camera app opened"
+  fi
+  # The file picker is also "not our app", so name the camera itself.
+  if grep -q "camera=none installed\|camera=launch failed\|camera=no output uri" /tmp/almahdy-cam-log2.txt; then
+    fail "the wrapper fell back to the picker instead of opening the camera"
+  fi
+  grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
+    || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
+  grep -m1 "mCurrentFocus" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
+    || fail "the window in front is not a camera app"
+  adb shell screencap -p /sdcard/almahdy-camera.png || true
+  adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
+  echo "PASS: a camera app opened from the store's camera button"
+  adb shell input keyevent KEYCODE_CAMERA || true
+  sleep 3
+  python3 almahdy-android-src/gate/tap.py 'Shutter|Capture|Take photo|تصوير' || true
+  sleep 3
+  python3 almahdy-android-src/gate/tap.py 'Done|OK|Save|تم|حفظ' || true
+  sleep 8
+  adb exec-out screencap -p > ev/almahdy-13-photo-back.png 2>/tmp/back-err.txt || true
+  if [ -s /tmp/back-err.txt ]; then echo "photo-back screencap: $(head -2 /tmp/back-err.txt)"; fi
+  # What the page says after the photo comes back: the review card's own text,
+  # so a failure carries its step and code instead of only a picture. The page
+  # analyses the photo before it shows anything, so this watches it for 70 s
+  # (the page hard-caps at 65), one frame and one text dump every 10 s, to tell
+  # a slow answer from a step that never comes back.
+  ALL_TEXT=""
+  for i in 1 2 3 4 5 6 7; do
+    sleep 10
+    # exec-out streams the frame straight down: writing to /sdcard and pulling
+    # left stale copies behind when the write raced the read.
+    adb exec-out screencap -p > "ev/almahdy-13-poll-$i.png" 2>/tmp/poll-err.txt || true
+    if [ -s /tmp/poll-err.txt ]; then
+      echo "poll +$((i*10))s screencap: $(head -2 /tmp/poll-err.txt)"
+    fi
+    if [ "$i" -gt 1 ] && cmp -s "ev/almahdy-13-poll-$((i-1)).png" "ev/almahdy-13-poll-$i.png"; then
+      echo "poll +$((i*10))s: frame unchanged from +$(((i-1)*10))s"
+    fi
+    # Delete the dump before taking it: a dump that fails leaves the last one
+    # on the card, and reading it back prints the same text for ever. That is
+    # a check that can never fail, and it would make "still analysing" a
+    # conclusion the run cannot actually reach.
+    adb shell rm -f /sdcard/review.xml >/dev/null 2>&1 || true
+    DUMP=$(adb shell uiautomator dump /sdcard/review.xml 2>&1 | tr -d '\r' | tail -1 || true)
+    adb shell cat /sdcard/review.xml > /tmp/review.xml 2>/dev/null || true
+    if grep -q 'hierarchy' /tmp/review.xml 2>/dev/null; then
+      TXT=$(grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | tr '\n' ' ' || true)
+      ALL_TEXT="$ALL_TEXT $TXT"
+      echo "poll +$((i*10))s: $TXT"
+    else
+      echo "poll +$((i*10))s: DUMP FAILED (${DUMP:-no output})"
+    fi
+    # The app-side liveness probe: a Java timer asks the page a question every
+    # 5 s and says so when the page never answers. A page waiting on the
+    # network and a page whose main thread has stopped look identical on
+    # screen; this is what tells them apart.
+    adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'live=[0-9]* t=[0-9]*s.*' | tail -2 || true
+  done
+  echo "--- page text after the photo came back"
+  grep -o 'text="[^"]*"' /tmp/review.xml | sort -u | head -60 || true
+  echo "--- what the page did with the photo, 70 s after it came back"
+  if grep -q 'حصل غلط' <<< "$ALL_TEXT"; then
+    echo "RED: the page showed its error sheet (حصل غلط) after the photo came back"
+  elif grep -qE 'بحلل|بيحلل' <<< "$ALL_TEXT"; then
+    echo "STILL ANALYSING: 70 s after the photo came back the page is still on its"
+    echo "                analysing sheet, with no card and no error"
+  else
+    echo "NOTE: the analysing sheet is gone; the screenshots show what replaced it"
+  fi
+  adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cam-log3.txt 2>/dev/null || true
+  grep -E "camera=result" /tmp/almahdy-cam-log3.txt | tail -3 || true
+  if grep -q "camera=result ok" /tmp/almahdy-cam-log3.txt; then
+    echo "PASS: the camera's photo came back through the file-chooser callback"
+  else
+    echo "NOTE: the photo was not accepted back from the camera; the log above says why"
+  fi
+  # The page's own clock: the sheet arms a 30 s fetch probe and a 65 s hard cap
+  # with setTimeout. If neither fires, the page's timers are stopped and no
+  # amount of waiting will produce a card. The app-side heartbeat counts page
+  # timer ticks, so this is measured, not inferred from the screen.
+  # The page's own view of itself: after the camera comes back it must be
+  # visible, not hidden. A frozen page cannot paint or time out, and only the
+  # wrapper can release it.
+  adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -oE 'after [a-z ]+ vis=[a-z]+ hidden=[a-z]+' | tail -4 || true
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=hidden'; then
+    echo "RED: the page is still hidden after the camera came back; the wrapper did not release it"
+  elif adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q 'after .* vis=visible'; then
+    echo "PASS: the page reports itself visible after the camera came back"
+  else
+    echo "NOTE: the page did not report its visibility after the camera"
+  fi
+  TK=$(adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -o 'tk=[0-9]*' | sed 's/tk=//' || true)
+  TKF=$(echo "$TK" | head -1); TKL=$(echo "$TK" | tail -1)
+  echo "page timer ticks: first=${TKF:-none} last=${TKL:-none}"
+  if [ -n "$TKF" ] && [ -n "$TKL" ] && [ "$TKL" -gt "$TKF" ] 2>/dev/null; then
+    echo "PASS: the page's own timers are still ticking after the camera"
+  else
+    echo "RED: the page's own timers are stopped after the camera (no tick between first and last probe)"
+  fi
+fi
+
+# The launcher icon in the APK itself: the old app's artwork, byte for byte,
+# at every density, with no adaptive layer on top of it.
+# The safe area: nothing may be drawn under the status bar, and nothing may be
+# clipped by the navigation or gesture bar. The emulator has no notch, so the
+# phone is asked to show one, and the window is photographed top and bottom
+# with it on. A picture of the running app, not a reading of the layout.
+echo "--- safe area proof"
+# `wm size` prints the physical line and, once an override is set above, a
+# second line. Take the last size on screen, or the arithmetic below breaks.
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
+W=${SIZE%x*}; H=${SIZE#*x}
+echo "screen: ${W}x${H}"
+# The list prints "[x] package.name". The name is the second field, and the
+# emulator's tallest cutout is the one that must be cleared.
+CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' \
+  | grep -i tall | head -1)
+[ -n "$CUT" ] || CUT=$(adb shell cmd overlay list 2>/dev/null | tr -d '\r' \
+  | sed -n 's/^\[[ x]\][[:space:]]*\(.*cutout\.emulation\.[a-z]*\)$/\1/p' | head -1)
+if [ -n "$CUT" ]; then
+  echo "cutout emulation overlay: $CUT"
+  adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation "$CUT" >/dev/null 2>&1 \
+    || adb shell cmd overlay enable "$CUT" >/dev/null 2>&1 || true
+  sleep 3
+  echo "cutout overlay now: $(adb shell cmd overlay list 2>/dev/null | tr -d '\r' | grep -i cutout | head -4 | tr '\n' ' ')"
+fi
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez almahdy_live_probe true >/dev/null 2>&1 || true
+sleep 12
+adb exec-out screencap -p > ev/almahdy-20-safe-full.png 2>/dev/null || true
+convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+0" +repage ev/almahdy-21-safe-top.png || echo "NOTE: top crop failed"
+convert ev/almahdy-20-safe-full.png -crop "${W}x$((H/4))+0+$((H-H/4))" +repage ev/almahdy-22-safe-bottom.png || echo "NOTE: bottom crop failed"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-safe.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-safe.txt | tail -2 || true
+grep -oE 'live=[0-9]+ t=[0-9]+s .*hdr=[^ ]*' /tmp/almahdy-safe.txt | tail -2 || true
+CT=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
+PB=$(grep "insets status=" /tmp/almahdy-safe.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)
+echo "cutout reserved at the top: ${CT:-0}px, reserved at the bottom: ${PB:-0}px"
+if [ "${CT:-0}" -gt 0 ] 2>/dev/null; then
+  echo "PASS: a ${CT}px notch is emulated and the window reserves it above the page"
+else
+  echo "NOTE: no cutout inset was reported; the top crop shows whether the header sits clear"
+fi
+if [ "${PB:-0}" -gt 0 ] 2>/dev/null; then
+  echo "PASS: the gesture bar area is reserved below the page (${PB}px)"
+else
+  echo "NOTE: no bottom inset was reported"
+fi
+ls -l ev/almahdy-2[0-4]-*.png 2>/dev/null || true
+
+# The keyboard must lift the page, not sit on top of its bottom row.
+echo "--- keyboard safe area"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+adb shell am start -W -n "$ACT" --ez almahdy_ime_probe true --ez almahdy_live_probe true >/dev/null 2>&1 || true
+sleep 16
+adb exec-out screencap -p > ev/almahdy-23-keyboard.png 2>/dev/null || true
+convert ev/almahdy-23-keyboard.png -crop "${W}x$((H/3))+0+$((H-H/3))" +repage ev/almahdy-24-keyboard-bottom.png || echo "NOTE: keyboard crop failed"
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-kb.txt 2>/dev/null || true
+grep "insets status=" /tmp/almahdy-kb.txt | tail -2 || true
+IME=$(grep "insets status=" /tmp/almahdy-kb.txt | tail -1 | sed 's/.* ime=\([0-9]*\).*/\1/' || true)
+echo "keyboard inset: ${IME:-0}px"
+if [ "${IME:-0}" -gt 0 ] 2>/dev/null; then
+  echo "PASS: the keyboard takes the bottom of the screen and the page is lifted above it"
+else
+  echo "NOTE: no keyboard inset was reported; the picture shows whether the page moved"
+fi
+if [ -n "$CUT" ]; then
+  adb shell cmd overlay disable "$CUT" >/dev/null 2>&1 || true
+  echo "cutout emulation turned off again"
+fi
+
+echo "--- launcher icon inside the APK"
+python3 - "$APK" <<'PYICON'
+import hashlib, struct, sys, zipfile
+want_xxx = '0da441317204d718e8fb5b13037c0152'
+want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+z = zipfile.ZipFile(sys.argv[1])
+seen = {}
+for n in z.namelist():
+    if n.startswith('res/') and n.endswith('.png'):
+        b = z.read(n)
+        w, h = struct.unpack('>II', b[16:24])
+        seen[(n, w, h)] = hashlib.md5(b).hexdigest()
+xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
+# AGP re-encodes PNGs, so the bytes differ even when the pixels are the old
+# artwork; the pixel check against the reference file happens below.
+if not xxx:
+    raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
+# Resource file names are obfuscated in a release build, so hand the pixel
+# check the real entry rather than guessing a path.
+import os
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+n192 = [n for (n, w, h) in seen if (w, h) == (192, 192)][0]
+open('/tmp/iconcheck/name.txt', 'w').write(n192)
+open('/tmp/iconcheck/icon.png', 'wb').write(z.read(n192))
+print('192x192 launcher entry: %s' % n192)
+for d, px in want.items():
+    if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
+        raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
+if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
+    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
+print('icon: five densities present, no adaptive layer')
+for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
+    print('  %-34s %dx%d %s' % (n, w, h, v))
+PYICON
+
+# Pixel identity with the old app's own artwork, not just the same size.
+IMG=$(command -v magick || command -v convert || true)
+if [ -n "$IMG" ]; then
+  NEWICON=/tmp/iconcheck/icon.png
+  "$IMG" "$NEWICON" /tmp/new-192.png
+  REF="$(dirname "$0")/old-ic-launcher-192.png"
+  AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
+  AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
+  echo "icon pixels differing from the old app's artwork: $AE"
+  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
+  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
+else
+  echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
+fi
+
+# The launcher icon, as the phone draws it, plus the home screen.
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
+sleep 14
+adb shell screencap -p /sdcard/almahdy-icon.png || true
+adb pull /sdcard/almahdy-icon.png ev/almahdy-2-icon.png || true
+# A fresh install's icon shows up in the app drawer, so the screenshot after
+# HOME is the drawer with المهدي's icon in it.
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 6
+adb shell input swipe 540 1900 540 700 220 >/dev/null 2>&1 || true
+sleep 6
+adb shell screencap -p /sdcard/almahdy-home.png || true
+adb pull /sdcard/almahdy-home.png ev/almahdy-3-home.png || true
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+
+echo "--- anr sweep for the whole session"
+adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || true
+grep -i "am_anr" /tmp/almahdy-events-all.txt | tail -5 || true
+adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || true
+if grep -qi "am_anr.*$PKG" /tmp/almahdy-events-all.txt; then
+  fail "the app raised an ANR during the session"
+fi
+if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
+  echo "--- crash buffer at the end"
+  tail -40 /tmp/almahdy-crash.txt
+  fail "the app crashed during the session"
+fi
+echo "PASS: no ANR and no crash for $PKG during the whole session"

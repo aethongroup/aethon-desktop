@@ -1,0 +1,195 @@
+name: Nur Android build, gate and publish
+# نور as an Android app: the site packaged inside the APK and served from the app's own https
+# origin, so its service worker registers and its recitation plays from the app, not the network.
+#
+# Signing: nur-release.jks, alias nur, in the repository secrets MISHKAT_KEYSTORE_BASE64,
+# MISHKAT_KEYSTORE_PASSWORD and MISHKAT_KEY_ALIAS. This identity is for life: Android can only
+# install an update over itself with the same package id and the same key.
+concurrency:
+  group: release-nur-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: versionName the APK must carry
+        required: true
+        default: '1.0.0'
+        type: string
+      version_code:
+        description: versionCode the APK must carry (whole number, higher than the last published)
+        required: true
+        default: '10000'
+        type: string
+      site:
+        description: URL of the site to package
+        required: true
+        default: 'https://nur-bpc.pages.dev'
+        type: string
+      publish:
+        description: Publish the signed APK to its release
+        required: true
+        default: 'true'
+        type: string
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+      VCODE: ${{ inputs.version_code || '10000' }}
+      SITE: ${{ inputs.site || 'https://nur-bpc.pages.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install ImageMagick
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+      - name: Package the site into the APK
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/mirror.sh "$SITE" nur-android-src/app/src/main/assets/www
+          echo "audio files in the bundle: $(find nur-android-src/app/src/main/assets/www/audio -name '*.mp3' 2>/dev/null | wc -l)"
+      - name: Build the icon and the opening mark from the site's own icon
+        shell: bash
+        run: |
+          set -e
+          bash nur-android-src/gate/icon.sh \
+            nur-android-src/app/src/main/assets/www/icons/icon-512.png \
+            nur-android-src/app/src/main/res 83 288
+      - name: Stamp the version the APK must carry
+        shell: bash
+        run: |
+          set -e
+          G=nur-android-src/app/build.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode $VCODE/" "$G"
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" "$G"
+          grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
+      - name: Build the APK
+        id: build
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.MISHKAT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MISHKAT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MISHKAT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MISHKAT_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          cd nur-android-src
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/nur-release.keystore
+            cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file('/tmp/nur-release.keystore')
+                      storePassword System.getenv('KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.release }
+              }
+          }
+          GRADLE
+            ./gradlew --no-daemon assembleRelease
+            APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            echo "signed=release" >> "$GITHUB_OUTPUT"
+          else
+            ./gradlew --no-daemon assembleDebug
+            APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            echo "signed=debug" >> "$GITHUB_OUTPUT"
+          fi
+          SUFFIX=$([ -n "$KEYSTORE_B64" ] && echo release || echo debug)
+          cp "$APK" "$GITHUB_WORKSPACE/Nour-Android-$VERSION-$SUFFIX.apk"
+          ls -l "$GITHUB_WORKSPACE"/*.apk
+      - name: "Read the APK back: version, signature, bundle size"
+        shell: bash
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
+          test -f "$APK" || { echo "FAIL: the build produced no Nur APK"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          echo "apk: $(stat -c%s "$APK") bytes"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+          test -n "$AAPT" || { echo "FAIL: no aapt2 under $ANDROID_HOME/build-tools"; exit 1; }
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt || true
+          grep -q "versionName='$VERSION'" /tmp/badging.txt || { echo "FAIL: wrong versionName"; grep -m2 versionName /tmp/badging.txt; exit 1; }
+          grep -q "versionCode='$VCODE'" /tmp/badging.txt || { echo "FAIL: wrong versionCode"; grep -m2 versionCode /tmp/badging.txt; exit 1; }
+          grep -q "package: name='com.aethon.nur'" /tmp/badging.txt || { echo "FAIL: wrong package id"; head -1 /tmp/badging.txt; exit 1; }
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest'
+          # The bundle has to be in there: the page, and the recitation the site's data names.
+          unzip -l "$APK" | grep -q 'assets/www/index.html' || { echo "FAIL: the page is not in the APK"; exit 1; }
+          N=$(unzip -l "$APK" | grep -c 'assets/www/audio/.*\.mp3' || true)
+          echo "recitation files in the APK: ${N:-0}"
+          test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: Install, open and prove it on an emulator
+        timeout-minutes: 40
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash nur-android-src/gate/gate.sh
+          audio: 'true'
+      - name: Save the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-evidence
+          path: ev/
+          if-no-files-found: warn
+      - name: Hand the APK to the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-android-${{ env.VERSION }}-release
+          path: '*.apk'
+          if-no-files-found: error
+  publish:
+    needs: [android]
+    runs-on: ubuntu-latest
+    if: inputs.publish == 'true'
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nur-android-${{ inputs.version || '1.0.0' }}-release
+          path: apk
+      - name: Name it Nour.apk
+        shell: bash
+        run: |
+          set -e
+          N=$(find apk -name '*.apk' | wc -l || true)
+          [ "$N" -eq 1 ] || { echo "FAIL: the artifact holds $N APKs, and this step ships one"; exit 1; }
+          cp "$(find apk -name '*.apk' | head -1)" "$GITHUB_WORKSPACE/Nour.apk"
+          ls -l "$GITHUB_WORKSPACE/Nour.apk"
+          sha256sum "$GITHUB_WORKSPACE/Nour.apk" | tee "$GITHUB_WORKSPACE/Nour.apk.txt"
+      - name: Publish the APK to its release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="nur-android-v$VERSION"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          test -n "$APKSIGNER" || { echo "FAIL: no apksigner under $ANDROID_HOME/build-tools"; exit 1; }
+          CERT=$("$APKSIGNER" verify --print-certs Nour.apk | grep -m1 'certificate SHA-256 digest' || true)
+          echo "$CERT"
+          test -n "$CERT" || { echo "FAIL: the APK to publish has no signing certificate"; exit 1; }
+          NOTES=$(mktemp)
+          {
+            echo "نور $VERSION for Android."
+            echo ""
+            echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
+            echo "signing: $CERT"
+          } > "$NOTES"
+          gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
+          gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
