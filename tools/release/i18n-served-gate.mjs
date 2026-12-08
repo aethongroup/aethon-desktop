@@ -53,7 +53,11 @@ function wrongScriptIn(code, pack) {
   const primary = primaryOf(code);
   const out = [];
   for (const [key, val] of Object.entries(pack)) {
-    const v = String(val);
+    /* The danda and double danda (U+0964, U+0965) are shared Indic punctuation that happen to sit
+       inside the Devanagari block: Gurmukhi, Bengali, Gujarati, Tamil and others end a sentence with
+       them. Testing them as Devanagari flagged 64 correct Gurmukhi values in pa-IN. Strip the shared
+       punctuation and judge the letters. */
+    const v = String(val).replace(/[\u0964\u0965]/g, '');
     for (const [name, re] of SCRIPTS) {
       if (name === primary) continue;
       if (primary === 'kana' && (name === 'han' || name === 'kana')) continue;
@@ -231,6 +235,19 @@ async function main() {
   }
 
   if (flag('selftest')) {
+    /* Planted faults for the script check itself, needing no network: a Gurmukhi sentence that ends
+       in the shared danda must NOT read as Devanagari, and a real Devanagari word inside the same
+       Gurmukhi pack must still read as one. Without the first, correct packs go red; without the
+       second, the check would pass anything. */
+    const dandaClean = wrongScriptIn('pa-IN', { a: 'ਅਜੇ ਤੱਕ ਕੋਈ ਗੱਲਬਾਤ ਨਹੀਂ ਹੈ। ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ.' });
+    const dandaBites = wrongScriptIn('pa-IN', { a: 'ਇੱਕ ਸ਼ੁਰੂ ਕਰੋ नमस्ते' });
+    const scriptOk = dandaClean.length === 0 && dandaBites.length === 1 && dandaBites[0].script === 'devanagari';
+    console.log('SELFTEST ' + (scriptOk ? 'PASS' : 'FAIL')
+      + ': a Gurmukhi value ending in the shared danda must not read as Devanagari (flagged '
+      + dandaClean.length + '), a real Devanagari word inside it must (flagged ' + dandaBites.length
+      + (dandaBites.length ? ' as ' + dandaBites[0].script : '') + ')');
+    if (!scriptOk) { console.log('FAIL: the script check is not discriminating'); process.exit(1); }
+
     /* Prove the gate bites: take a served pack, delete one asked key, and require red naming that
        locale and that key. Restore is unnecessary because nothing is written to the site. */
     const victim = results.find(r => r && r.pack && !r.missing.length) || results[0];
