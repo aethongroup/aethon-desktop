@@ -1,0 +1,275 @@
+package com.aethon.lucid.control;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * The screen that turns phone control on and runs the first task.
+ *
+ * It is a plain Android screen rather than a page in the app because the thing it explains is an
+ * Android permission: the user has to leave the app to grant it, and he has to be able to come back to
+ * a screen that still says where he was. Every instruction is a tap he can follow alone, including the
+ * one Android 13 added - a sideloaded app cannot be given accessibility until "Allow restricted
+ * settings" is switched on in its own App info screen.
+ *
+ * Layout is built in code on purpose: no resource ids to keep in step with a web build, and it wraps
+ * at 360 wide because every block is a single column of full-width items.
+ */
+public class ControlPanelActivity extends Activity implements ControlEngine.Listener {
+
+    private static final int VIOLET = 0xFF7C4DFF;
+    private static final int INK = 0xFFEDEBFF;
+    private static final int MUTED = 0xFF9A97B8;
+    private static final int CARD = 0xFF141227;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private TextView status, stepText;
+    private Button startBtn, stopBtn, settingsBtn, restrictedBtn;
+    private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(build());
+        ControlEngine.get(this).setListener(this);
+        render(ControlEngine.get(this).state());
+        refreshPermissionUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshPermissionUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ControlEngine.get(this).setListener(null);
+        super.onDestroy();
+    }
+
+    /* --------------------------------------------------------------- layout */
+
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    private View build() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xFF06060D);
+        scroll.setFillViewport(true);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(24), dp(16), dp(28));
+        scroll.addView(col, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        TextView title = new TextView(this);
+        title.setText("Phone control");
+        title.setTextColor(INK);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        col.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("LUCID opens another app's screen, reads it, and presses what the task needs. One task at a time, every step shown before it runs, and a stop that works from anywhere.");
+        sub.setTextColor(MUTED);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        sub.setPadding(0, dp(6), 0, dp(14));
+        col.addView(sub);
+
+        status = new TextView(this);
+        status.setTextColor(INK);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        status.setPadding(dp(12), dp(10), dp(12), dp(10));
+        status.setBackgroundColor(CARD);
+        col.addView(status, full());
+
+        /* --- the permission block, shown while it is off --- */
+        LinearLayout setup = new LinearLayout(this);
+        setup.setOrientation(LinearLayout.VERTICAL);
+        setup.setBackgroundColor(CARD);
+        setup.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout.LayoutParams lp = full();
+        lp.topMargin = dp(12);
+        col.addView(setup, lp);
+
+        TextView setupTitle = new TextView(this);
+        setupTitle.setText("Turn it on - two screens");
+        setupTitle.setTextColor(INK);
+        setupTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        setupTitle.setTypeface(setupTitle.getTypeface(), android.graphics.Typeface.BOLD);
+        setup.addView(setupTitle);
+
+        TextView s1 = new TextView(this);
+        s1.setText("1. Settings > Apps > LUCID > the three dots (top right) > Allow restricted settings.\n"
+                + "   الإعدادات > التطبيقات > LUCID > النقط الثلاثة > السماح بالإعدادات المقيّدة.\n"
+                + "   Android 13 and newer hides the next step until this is on, because the app was installed from a file rather than from Play.");
+        s1.setTextColor(MUTED);
+        s1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        s1.setPadding(0, dp(8), 0, dp(8));
+        setup.addView(s1);
+
+        TextView s2 = new TextView(this);
+        s2.setText("2. Settings > Accessibility > Downloaded apps > LUCID > On, then Allow.\n"
+                + "   الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح.");
+        s2.setTextColor(MUTED);
+        s2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        s2.setPadding(0, 0, 0, dp(8));
+        setup.addView(s2);
+
+        restrictedBtn = button("Open LUCID's App info", false);
+        restrictedBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (ActivityNotFoundException e) {
+                    openAccessibility();
+                }
+            }
+        });
+        setup.addView(restrictedBtn, full());
+
+        settingsBtn = button("Open Accessibility settings", false);
+        settingsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openAccessibility(); }
+        });
+        LinearLayout.LayoutParams lp2 = full();
+        lp2.topMargin = dp(8);
+        setup.addView(settingsBtn, lp2);
+
+        /* --- the steps of the task --- */
+        TextView stepsTitle = new TextView(this);
+        stepsTitle.setText("The task: turn the Wi-Fi on");
+        stepsTitle.setTextColor(INK);
+        stepsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        stepsTitle.setTypeface(stepsTitle.getTypeface(), android.graphics.Typeface.BOLD);
+        stepsTitle.setPadding(0, dp(18), 0, dp(8));
+        col.addView(stepsTitle);
+
+        String[] steps = {"Open Settings", "Look for the Wi-Fi switch", "Turn Wi-Fi on", "Check it stayed on"};
+        for (int i = 0; i < stepRows.length; i++) {
+            TextView row = new TextView(this);
+            row.setText((i + 1) + ".  " + steps[i]);
+            row.setTextColor(MUTED);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams rl = full();
+            rl.topMargin = dp(6);
+            col.addView(row, rl);
+            stepRows[i] = row;
+        }
+
+        stepText = new TextView(this);
+        stepText.setTextColor(INK);
+        stepText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        stepText.setPadding(0, dp(12), 0, dp(4));
+        col.addView(stepText);
+
+        startBtn = button("Start the task", true);
+        startBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { ControlEngine.get(ControlPanelActivity.this).start(); }
+        });
+        LinearLayout.LayoutParams sl = full();
+        sl.topMargin = dp(14);
+        col.addView(startBtn, sl);
+
+        stopBtn = button("Stop", false);
+        stopBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ControlEngine.get(ControlPanelActivity.this).stop("the user pressed Stop");
+            }
+        });
+        LinearLayout.LayoutParams stl = full();
+        stl.topMargin = dp(8);
+        col.addView(stopBtn, stl);
+
+        TextView foot = new TextView(this);
+        foot.setText("Nothing else on the phone is read, kept or sent. The task touches Settings and the Wi-Fi switch and nothing else, and Stop ends it wherever you are - the notification carries the same button.");
+        foot.setTextColor(MUTED);
+        foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        foot.setPadding(0, dp(18), 0, 0);
+        col.addView(foot);
+
+        return scroll;
+    }
+
+    private LinearLayout.LayoutParams full() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private Button button(String label, boolean primary) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setTextColor(primary ? Color.WHITE : INK);
+        b.setGravity(Gravity.CENTER);
+        b.setBackgroundColor(primary ? VIOLET : CARD);
+        b.setMinHeight(dp(48));
+        b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        return b;
+    }
+
+    /* -------------------------------------------------------------- state */
+
+    private void openAccessibility() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (ActivityNotFoundException ignored) { }
+    }
+
+    private void refreshPermissionUi() {
+        boolean on = LucidControlService.isOn();
+        status.setText(on
+                ? "Phone control is on."
+                : "Phone control is off. Turn it on below and come back.");
+        settingsBtn.setEnabled(true);
+        restrictedBtn.setEnabled(Build.VERSION.SDK_INT >= 33);
+        restrictedBtn.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
+        startBtn.setEnabled(on && !ControlEngine.get(this).isRunning());
+    }
+
+    @Override
+    public void onState(final ControlEngine.State s) {
+        ui.post(new Runnable() {
+            @Override public void run() {
+                render(s);
+                refreshPermissionUi();
+            }
+        });
+    }
+
+    private void render(ControlEngine.State s) {
+        if (s == null) return;
+        for (int i = 0; i < stepRows.length; i++) {
+            boolean current = s.running && s.step == i + 1;
+            boolean past = s.step > i + 1 || (s.finished() && "done".equals(s.outcome));
+            stepRows[i].setTextColor(current ? Color.WHITE : past ? VIOLET : MUTED);
+            stepRows[i].setBackgroundColor(current ? 0xFF241F45 : 0x00000000);
+        }
+        stepText.setText(TextUtils.isEmpty(s.text) ? "" : s.text);
+        stopBtn.setEnabled(s.running);
+    }
+}

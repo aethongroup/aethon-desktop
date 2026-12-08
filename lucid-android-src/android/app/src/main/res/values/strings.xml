@@ -4,4 +4,8 @@
     <string name="title_activity_main">LUCID</string>
     <string name="package_name">com.aethon.lucid</string>
     <string name="custom_url_scheme">com.aethon.lucid</string>
+    <string name="control_service_label">LUCID phone control</string>
+    <string name="control_panel_label">Phone control</string>
+    <string name="control_service_summary">Lets LUCID do a task in another app, one step at a time</string>
+    <string name="control_service_description">LUCID can read what is on the screen and press controls while it runs a task you started. It shows every step before it runs, it has a stop button that works from anywhere, and it asks before anything that spends, deletes or sends a message to a person.</string>
 </resources>

@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# Phone control, on an emulator: the permission, the first task, the stop, and the same screen at 360.
+#
+# What this proves, and nothing else:
+#   - the app installs and the panel opens with phone control reported off;
+#   - with the accessibility service enabled the panel reports it on;
+#   - "turn the Wi-Fi on" actually turns the Wi-Fi on, from Settings, through the service;
+#   - the notification that reports the steps carries a Stop action;
+#   - Stop pressed from the panel ends a task that is still running, and the state says so;
+#   - the panel and a full task work at 360dp wide as well as 412dp.
+#
+# What it does NOT prove: any phone but this emulator, any OEM's Settings layout, the "Allow
+# restricted settings" screen (adb writes the secure setting directly and never meets it), or
+# anything about a task other than this one. Those are reported as untested, not as passed.
+set -u
+PKG=com.aethon.lucid
+SVC="$PKG/com.aethon.lucid.control.LucidControlService"
+PANEL="$PKG/.control.ControlPanelActivity"
+APK="${APK:?set APK to the published apk path}"
+OUT="${OUT:-/tmp/lucid-control}"
+ADB="${ADB:-adb}"
+T0=$(date +%s)
+FAILS=0
+mkdir -p "$OUT"
+elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
+adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+note() { echo "  $*"; }
+
+shot() {
+  local sz
+  adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  sz=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0)
+  echo "  $(elapsed) shot $1.png ($sz bytes)"
+  [ "$sz" -lt 1000 ] && fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that step"
+  return 0
+}
+
+wifi_state() { adb_t shell settings get global wifi_on 2>/dev/null | tr -d '\r'; }
+
+wait_wifi() { # want timeout_s
+  local want="$1" end=$(( $(date +%s) + $2 )) got
+  while [ "$(date +%s)" -lt "$end" ]; do
+    got=$(wifi_state)
+    [ "$got" = "$want" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+
+dump_ui() { # outfile
+  adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null
+  [ -s "$1" ]
+}
+
+# A control is tapped from its own rect. If it is not in the dump, the panel is scrolled once and
+# re-read: at 360 the Start button sits below the fold, and a tap at a percentage would hit the
+# step list instead.
+tap_label() { # label
+  local label="$1" i xy
+  for i in 1 2 3 4; do
+    if dump_ui "$OUT/ui-$i.xml"; then
+      xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>/dev/null)
+      if [ -n "${xy:-}" ]; then
+        note "tapping '$label' at $xy"
+        adb_t shell input tap $xy
+        return 0
+      fi
+    fi
+    note "'$label' is not on screen yet; scrolling and reading again (attempt $i of 4)"
+    adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
+    sleep 1
+  done
+  fail "the control '$label' was never on screen, so the step that needs it did not run"
+  return 1
+}
+
+panel_text() { # dump file
+  python3 - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    t = ET.parse(sys.argv[1])
+except Exception:
+    print("")
+    raise SystemExit(0)
+print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text") or "").strip()))
+PY
+}
+
+open_panel() {
+  adb_t shell am force-stop "$PKG" >/dev/null 2>&1
+  sleep 1
+  adb_t shell am start -n "$PANEL" >/dev/null 2>&1
+  sleep 3
+  local fg
+  fg=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$fg" in
+    *"$PKG"*) note "panel is in front: $fg" ;;
+    *) fail "the panel is not in front after launching it (focused: ${fg:-none}), so nothing below would drive it" ;;
+  esac
+}
+
+echo "== install"
+adb_t install -r -t "$APK" 2>&1 | tail -2
+adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not install"
+adb_t shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
+adb_t shell settings put secure enabled_accessibility_services "" >/dev/null 2>&1
+adb_t shell svc wifi disable >/dev/null 2>&1
+
+echo "== the panel says phone control is off"
+open_panel
+dump_ui "$OUT/ui-off.xml" && note "panel text: $(panel_text "$OUT/ui-off.xml" | cut -c1-200)"
+TXT=$(panel_text "$OUT/ui-off.xml")
+case "$TXT" in
+  *"Phone control is off"*) note "the panel reports phone control off, as it should with the service disabled" ;;
+  *) fail "the panel does not report phone control off while the service is disabled (read: ${TXT:-nothing})" ;;
+esac
+case "$TXT" in
+  *"Allow restricted settings"*) note "the setup screen names the Android 13 restricted-settings step" ;;
+  *) fail "the setup screen does not tell the user about 'Allow restricted settings', which is the screen a sideloaded app cannot pass without" ;;
+esac
+shot panel-off-412
+
+echo "== enabling the service (what Settings does when the user turns it on)"
+adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+sleep 3
+adb_t shell settings get secure enabled_accessibility_services | tr -d '\r' | grep -q "LucidControlService" \
+  || fail "the accessibility service is not in the enabled list after writing it, so nothing below would run through it"
+open_panel
+dump_ui "$OUT/ui-on.xml"
+TXT=$(panel_text "$OUT/ui-on.xml")
+case "$TXT" in
+  *"Phone control is on"*) note "the panel sees the service and reports phone control on" ;;
+  *) fail "the panel still reports phone control off after the service was enabled (read: ${TXT:-nothing})" ;;
+esac
+shot panel-on-412
+
+echo "== the task: turn the Wi-Fi on"
+adb_t shell svc wifi disable >/dev/null 2>&1
+wait_wifi 0 20 || fail "the emulator's Wi-Fi would not go off before the task, so the task had nothing to turn on"
+note "wifi_on before the task: $(wifi_state)"
+tap_label "Start the task" || true
+sleep 4
+shot task-running-412
+adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
+  && note "the running task posted its progress in the lucid_control channel" \
+  || fail "no notification was posted while the task ran, so the step line and the stop control never existed"
+adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
+  && note "the notification carries a Stop action" \
+  || fail "the notification has no Stop action, so stop is not reachable from another app"
+if wait_wifi 1 40; then
+  note "wifi_on after the task: $(wifi_state) - the task turned it on"
+else
+  fail "Wi-Fi never came on: the task did not do the thing it says it does (wifi_on=$(wifi_state))"
+fi
+sleep 2
+shot task-done-412
+adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "settings" \
+  && note "Settings is in front, which is where the task left the phone" \
+  || note "Settings is not in front at the end; the task may have finished from another screen"
+
+echo "== stop, from the panel, while the task is running"
+adb_t shell svc wifi disable >/dev/null 2>&1
+wait_wifi 0 20 || note "wifi did not read as off before the stop test"
+open_panel
+tap_label "Start the task" || true
+sleep 1
+tap_label "Stop" || true
+sleep 3
+open_panel
+dump_ui "$OUT/ui-stopped.xml"
+TXT=$(panel_text "$OUT/ui-stopped.xml")
+case "$TXT" in
+  *"Stopped"*) note "the task ended on Stop and the panel says so" ;;
+  *) fail "after Stop the panel does not report the task as stopped (read: ${TXT:-nothing})" ;;
+esac
+shot stopped-412
+W=$(wifi_state)
+note "wifi_on after the stop: $W (either value is acceptable: stop may land before or after the press)"
+
+echo "== the same screen at 360dp"
+adb_t shell wm density 480 >/dev/null 2>&1
+sleep 2
+adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+open_panel
+dump_ui "$OUT/ui-360.xml"
+TXT=$(panel_text "$OUT/ui-360.xml")
+case "$TXT" in
+  *"Phone control"*) note "the panel rendered at 360" ;;
+  *) fail "the panel did not render at 360dp (read: ${TXT:-nothing})" ;;
+esac
+shot panel-360
+adb_t shell svc wifi disable >/dev/null 2>&1
+wait_wifi 0 20 || note "wifi did not read as off before the 360 run"
+tap_label "Start the task" || true
+if wait_wifi 1 40; then
+  note "at 360 the task turned the Wi-Fi on as well"
+else
+  fail "at 360 the task did not turn the Wi-Fi on (wifi_on=$(wifi_state))"
+fi
+shot task-done-360
+
+echo "== the app is still alive"
+PID=$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+[ -n "$PID" ] && note "pid $PID" || fail "the app is not running at the end of the gate, so something killed it"
+adb_t shell dumpsys window 2>/dev/null | grep -qi "Application Not Responding" && fail "an ANR dialog is on screen" || note "no ANR"
+adb_t logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime.*$PKG" | head -5 > "$OUT/crash.txt"
+[ -s "$OUT/crash.txt" ] && { fail "the log carries a fatal exception:"; sed -n 1,5p "$OUT/crash.txt"; } || note "no fatal exception in the log"
+
+adb_t shell wm density reset >/dev/null 2>&1
+echo
+if [ "$FAILS" -eq 0 ]; then
+  echo "GATE: PASS - $(elapsed)"
+  exit 0
+fi
+echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
+exit 1

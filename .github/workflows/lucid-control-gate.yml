@@ -1,0 +1,82 @@
+name: LUCID phone control gate
+# The published APK, with the accessibility service on, doing the first task on an emulator.
+#
+# This is the same shape as lucid-device-gate.yml and it exists because the build checks cannot see
+# the thing this release adds: whether the app can open Settings, find the Wi-Fi switch, press it,
+# and stop when told. The screenshots are the evidence and they upload whatever the outcome.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have, so this gate cannot test a different file
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-control-gate-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published asset, and refuse anything that is not it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 }}" || {
+            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test, so it would be testing a different file"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+
+      - name: Install it and drive the task
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/control-evidence
+        with:
+          script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit $rc"
+
+      - name: What this run is evidence of
+        if: always()
+        shell: bash
+        run: |
+          {
+            case "${GATE_EXIT:-missing}" in
+              0) echo "GATE: PASS - the permission, the task, the stop and the 360 layout all held on an API 34 emulator." ;;
+              *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
+            esac
+            echo
+            echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate writes the secure setting directly), and any task other than turning Wi-Fi on."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-control-evidence-${{ inputs.tag }}
+          path: |
+            control-evidence
+            control-evidence/**/*.png
+          if-no-files-found: warn
+          retention-days: 14

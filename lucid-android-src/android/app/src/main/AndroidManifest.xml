@@ -33,6 +33,32 @@
 
         </activity>
 
+
+        <!-- Phone control: the only way an ordinary app can read and act on another app's screen.
+             Bound by the system, never started by us, and off until the user turns it on in Settings. -->
+        <service
+            android:name=".control.LucidControlService"
+            android:label="@string/control_service_label"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lucid_control_service" />
+        </service>
+
+        <activity
+            android:name=".control.ControlPanelActivity"
+            android:label="@string/control_panel_label"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+
+        <receiver
+            android:name=".control.ControlNotify$StopReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -50,4 +76,7 @@
     <!-- The page records the user's voice with getUserMedia. Without this the request is
          refused before the app can ask, and the voice button does nothing. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The task reports and carries its own Stop button while the user is in another app. Without
+         this permission on Android 13+ the notification never appears, and the stop control with it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

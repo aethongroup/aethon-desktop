@@ -1,0 +1,319 @@
+package com.aethon.lucid.control;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.wifi.WifiManager;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * One task, run step by step, out loud.
+ *
+ * The first task is "open Settings and turn the Wi-Fi on". It is deliberately the smallest thing that
+ * proves the whole chain: the app opens another app's screen, reads what is on it, presses a control
+ * that does not belong to LUCID, and then checks that the press did what it said it would.
+ *
+ * Rules this class exists to keep:
+ *   - every step is announced before it runs, so the user can see what is about to happen;
+ *   - stop is checked before every action and during every wait, so stop is never "after this bit";
+ *   - nothing outside the named task is touched: no reading of other windows' contents is kept
+ *     anywhere, and no text on the screen is stored or sent;
+ *   - a step that cannot be done fails with a plain sentence instead of pretending.
+ */
+public final class ControlEngine {
+
+    private static final String TAG = "LUCID-Control";
+
+    public static final int TOTAL_STEPS = 4;
+
+    /** What the panel and the notification are told, every time something changes. */
+    public static final class State {
+        public final boolean running;
+        public final int step;
+        public final int total;
+        public final String text;
+        /** null while running, then "done", "stopped" or "failed". */
+        public final String outcome;
+
+        State(boolean running, int step, int total, String text, String outcome) {
+            this.running = running;
+            this.step = step;
+            this.total = total;
+            this.text = text;
+            this.outcome = outcome;
+        }
+
+        public boolean finished() { return outcome != null; }
+    }
+
+    public interface Listener { void onState(State s); }
+
+    private static volatile ControlEngine instance;
+
+    public static ControlEngine get(Context ctx) {
+        ControlEngine e = instance;
+        if (e == null) {
+            synchronized (ControlEngine.class) {
+                e = instance;
+                if (e == null) {
+                    e = new ControlEngine(ctx.getApplicationContext());
+                    instance = e;
+                }
+            }
+        }
+        return e;
+    }
+
+    private final Context app;
+    private volatile Listener listener;
+    private volatile State state = new State(false, 0, TOTAL_STEPS, "Ready", null);
+    private volatile boolean stopRequested;
+    private volatile Thread worker;
+
+    private ControlEngine(Context app) { this.app = app; }
+
+    public void setListener(Listener l) { this.listener = l; }
+
+    public State state() { return state; }
+
+    public boolean isRunning() { return worker != null && worker.isAlive(); }
+
+    /* ---------------------------------------------------------------- run */
+
+    public synchronized void start() {
+        if (isRunning()) return;
+        if (!LucidControlService.isOn()) {
+            publish(new State(false, 0, TOTAL_STEPS,
+                    "Phone control is off. Turn it on in Settings first.", "failed"));
+            return;
+        }
+        stopRequested = false;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() { runWifiTask(); }
+        }, "lucid-control-task");
+        worker = t;
+        publish(new State(true, 0, TOTAL_STEPS, "Starting", null));
+        t.start();
+    }
+
+    public synchronized void stop(String why) {
+        if (!isRunning()) return;
+        stopRequested = true;
+        Log.i(TAG, "stop requested: " + why);
+    }
+
+    public void onServiceState(boolean on) {
+        if (on) {
+            if (!isRunning()) publish(new State(false, 0, TOTAL_STEPS, "Phone control is on", null));
+        } else {
+            stop("the user turned phone control off");
+            publish(new State(false, 0, TOTAL_STEPS,
+                    "Phone control is off. Turn it on in Settings first.", null));
+        }
+    }
+
+    /* --------------------------------------------------------------- task */
+
+    private void runWifiTask() {
+        step(1, "Opening Settings");
+        if (halted()) return;
+        try {
+            Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+        } catch (Throwable t) {
+            finish("failed", "Could not open Settings: " + t.getClass().getSimpleName());
+            return;
+        }
+        if (!pause(2500)) return;
+
+        step(2, "Looking for the Wi-Fi switch");
+        AccessibilityNodeInfo sw = awaitSwitch(9000);
+        if (halted()) return;
+        if (sw == null) {
+            finish("failed", "Could not find the Wi-Fi switch on this screen.");
+            return;
+        }
+
+        step(3, "Turning Wi-Fi on");
+        if (halted()) return;
+        boolean wasOn = checked(sw);
+        if (!wasOn) {
+            AccessibilityNodeInfo target = pressable(sw);
+            boolean pressed = false;
+            if (target != null) {
+                try { pressed = target.performAction(AccessibilityNodeInfo.ACTION_CLICK); }
+                catch (Throwable t) { pressed = false; }
+            }
+            if (!pressed) {
+                finish("failed", "The Wi-Fi switch would not take a press.");
+                return;
+            }
+        }
+        if (!pause(2500)) return;
+
+        step(4, "Checking it stayed on");
+        boolean on = wifiOn() || switchReadsOn();
+        if (halted()) return;
+        if (!on) {
+            finish("failed", "Wi-Fi is still off after the press.");
+            return;
+        }
+        finish("done", "Wi-Fi is on.");
+    }
+
+    /* ------------------------------------------------------------- helpers */
+
+    private void step(int n, String text) {
+        publish(new State(true, n, TOTAL_STEPS, text, null));
+    }
+
+    private void finish(String outcome, String text) {
+        publish(new State(false, TOTAL_STEPS, TOTAL_STEPS, text, outcome));
+        Thread t = worker;
+        worker = null;
+        if (t != null && t != Thread.currentThread()) { /* the thread ends by itself */ }
+    }
+
+    /** Sleeps in small pieces so stop is honoured within a fraction of a second. */
+    private boolean pause(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (halted()) return false;
+            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return !halted();
+    }
+
+    private boolean halted() {
+        if (!stopRequested) return false;
+        publish(new State(false, 0, TOTAL_STEPS, "Stopped.", "stopped"));
+        return true;
+    }
+
+    private AccessibilityNodeInfo awaitSwitch(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (stopRequested) return null;
+            AccessibilityNodeInfo n = findSwitch();
+            if (n != null) return n;
+            try { Thread.sleep(250); } catch (InterruptedException e) { return null; }
+        }
+        return null;
+    }
+
+    private boolean switchReadsOn() {
+        AccessibilityNodeInfo n = findSwitch();
+        return n != null && checked(n);
+    }
+
+    /** The Wi-Fi toggle, searched across every window the service can see. */
+    private AccessibilityNodeInfo findSwitch() {
+        LucidControlService s = LucidControlService.get();
+        if (s == null) return null;
+        List<AccessibilityNodeInfo> roots = new ArrayList<AccessibilityNodeInfo>();
+        try {
+            List<AccessibilityWindowInfo> wins = s.getWindows();
+            if (wins != null) {
+                for (AccessibilityWindowInfo w : wins) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r != null) roots.add(r);
+                }
+            }
+        } catch (Throwable ignored) { }
+        try {
+            AccessibilityNodeInfo active = s.getRootInActiveWindow();
+            if (active != null) roots.add(active);
+        } catch (Throwable ignored) { }
+        for (AccessibilityNodeInfo r : roots) {
+            AccessibilityNodeInfo hit = breadthFirst(r);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo breadthFirst(AccessibilityNodeInfo root) {
+        Deque<AccessibilityNodeInfo> q = new ArrayDeque<AccessibilityNodeInfo>();
+        q.add(root);
+        int guard = 0;
+        while (!q.isEmpty() && guard++ < 4000) {
+            AccessibilityNodeInfo n = q.poll();
+            if (n == null) continue;
+            if (looksLikeWifiSwitch(n)) return n;
+            int kids = n.getChildCount();
+            for (int i = 0; i < kids; i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) q.add(c);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A Wi-Fi toggle, by three signals that hold across Android versions: it is a Switch, its id is
+     * the platform's switch_widget, and it is checkable. A row whose text says Wi-Fi and that reports
+     * itself checkable is accepted too, because some builds put the state on the row.
+     */
+    private boolean looksLikeWifiSwitch(AccessibilityNodeInfo n) {
+        String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+        String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+        boolean isSwitch = cls.endsWith("Switch") || cls.endsWith("SwitchCompat") || cls.endsWith("ToggleButton");
+        boolean platformSwitch = id.endsWith("switch_widget");
+        if ((isSwitch || platformSwitch) && n.isCheckable()) return true;
+        if (n.isCheckable()) {
+            CharSequence t = n.getText();
+            if (t != null) {
+                String s = t.toString().toLowerCase();
+                if (s.contains("wi-fi") || s.contains("wifi")) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean checked(AccessibilityNodeInfo n) {
+        try { return n.isChecked(); } catch (Throwable t) { return false; }
+    }
+
+    /** The switch itself is often not clickable; its row is. */
+    private AccessibilityNodeInfo pressable(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo cur = n;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            try { if (cur.isClickable()) return cur; } catch (Throwable ignored) { }
+            try { cur = cur.getParent(); } catch (Throwable t) { return null; }
+        }
+        return n;
+    }
+
+    private boolean wifiOn() {
+        try {
+            WifiManager wm = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) return wm.isWifiEnabled();
+        } catch (Throwable ignored) { }
+        try {
+            return Settings.Global.getInt(app.getContentResolver(), Settings.Global.WIFI_ON) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void publish(State s) {
+        state = s;
+        Listener l = listener;
+        if (l != null) {
+            try { l.onState(s); } catch (Throwable t) { Log.w(TAG, "listener threw: " + t); }
+        }
+        try {
+            if (s.running) ControlNotify.progress(app, s);
+            else if (s.finished()) ControlNotify.finished(app, s);
+        } catch (Throwable t) {
+            Log.w(TAG, "notification failed: " + t);
+        }
+    }
+}

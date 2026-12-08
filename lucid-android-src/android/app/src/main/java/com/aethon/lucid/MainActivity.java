@@ -169,6 +169,13 @@ public class MainActivity extends BridgeActivity {
         for (long delay : new long[] {400L, 1200L, 3000L}) {
             decor.postDelayed(this::push, delay);
         }
+
+        /* Phone control is off until the user turns it on, and the way to turn it on is not something
+           he should have to discover: one notification, once per install, after the page has painted.
+           It is also the notification permission's one and only ask, because the task's Stop button
+           lives in that notification - without the permission the stop control does not exist, and a
+           task with no visible stop is not a task this app is allowed to run. */
+        decor.postDelayed(this::controlOnboarding, 2500L);
     }
 
     /* the WebView's first drawn frame, and then the page's own first paint */
@@ -346,4 +353,43 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) { Log.w(TAG, "share failed " + e); }
         }
     }
+
+    /* ------------------------------------------------------- phone control */
+
+    private static final int REQ_NOTIFY = 7401;
+
+    private void controlOnboarding() {
+        try {
+            if (com.aethon.lucid.control.LucidControlService.isOn()) return;
+            android.content.SharedPreferences sp = getSharedPreferences("lucid_control", MODE_PRIVATE);
+            if (sp.getBoolean("asked", false)) return;
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                return;
+            }
+            sp.edit().putBoolean("asked", true).apply();
+            com.aethon.lucid.control.ControlNotify.setup(this);
+        } catch (Throwable t) {
+            Log.w(TAG, "control onboarding failed: " + t);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_NOTIFY) return;
+        boolean granted = grantResults != null && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        try {
+            getSharedPreferences("lucid_control", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
+            if (granted && !com.aethon.lucid.control.LucidControlService.isOn()) {
+                com.aethon.lucid.control.ControlNotify.setup(this);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "control onboarding after permission failed: " + t);
+        }
+    }
+
 }
