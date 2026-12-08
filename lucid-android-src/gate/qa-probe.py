@@ -85,10 +85,15 @@ def connect():
 def width_probe(ev):
     """The 360px layout, measured rather than eyeballed: the CSS viewport, anything sticking out
     past it, and where the composer sits against the visible height."""
-    # Blurred first: a focused field pushes the bar up with the keyboard, and the gate needs the resting
-    # rect of both the composer and the send button.
-    ev("(function(){var a=document.activeElement; if(a&&a.blur) a.blur(); return 1;})()")
-    time.sleep(0.3)
+    # Both rects are needed at their resting place, with the keyboard down and something in the field: the
+    # send button has no box at all while the composer is empty (it measured 0x0 at both widths on run
+    # 47989604256), and a focused field lifts the bar with the keyboard. So: blur, then give the field a
+    # value the way the app's own typing does, without focusing it.
+    ev("""(function(){var a=document.activeElement; if(a&&a.blur) a.blur();
+      var i=document.getElementById('input');
+      if(i){ i.value='x'; i.dispatchEvent(new Event('input',{bubbles:true})); }
+      return 1;})()""")
+    time.sleep(0.4)
     out(ok=True, probe="width-360", css_width=ev("document.documentElement.clientWidth"),
         dpr=ev("window.devicePixelRatio"),
         overflow_x=ev("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
@@ -103,8 +108,11 @@ def width_probe(ev):
         # The send button by its own id, in the same reading as the composer, so the device gate taps the
         # element rather than a percentage of the screen.
         send=ev("""(function(){var b=document.getElementById('sendBtn'); if(!b) return 'none';
-          var r=b.getBoundingClientRect(); return {top:Math.round(r.top), bottom:Math.round(r.bottom),
-          left:Math.round(r.left), right:Math.round(r.right), w:Math.round(r.width), vh:window.innerHeight};})()"""))
+          var r=b.getBoundingClientRect(); var cs=getComputedStyle(b);
+          return {top:Math.round(r.top), bottom:Math.round(r.bottom),
+          left:Math.round(r.left), right:Math.round(r.right), w:Math.round(r.width),
+          display:cs.display, visibility:cs.visibility, opacity:cs.opacity, vh:window.innerHeight};})()"""))
+    ev("(function(){var i=document.getElementById('input'); if(i){ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); } return 1;})()")
 
 
 
