@@ -127,16 +127,20 @@ public class MainActivity extends Activity {
             return false;
         }
         if (url != null && url.startsWith("file:")) {
-            view.evaluateJavascript(
-                    "(function(){try{return JSON.stringify(Object.assign({},localStorage));}catch(e){return '{}';}})()",
-                    new ValueCallback<String>() {
-                        @Override
-                        public void onReceiveValue(String v) {
-                            pendingStorage = v;
-                            Log.i(TAG, "old origin read, moving the shell to " + ASSET_ORIGIN);
-                            web.loadUrl(ASSET_ORIGIN);
-                        }
-                    });
+            final String write = getIntent() == null ? null
+                    : getIntent().getStringExtra("aethon_storage_write");
+            if (write != null) {
+                /* Gate only: put known keys on the old origin, so the migration has something to carry. */
+                view.evaluateJavascript(writeJs(write), new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String n) {
+                        Log.i(TAG, "storage wrote keys=" + n + " on " + url);
+                        readOldOrigin(view);
+                    }
+                });
+            } else {
+                readOldOrigin(view);
+            }
             return true;
         }
         if (url != null && url.startsWith("https://appassets.androidplatform.net")) {
@@ -152,12 +156,83 @@ public class MainActivity extends Activity {
                             migrating = false;
                             pendingStorage = null;
                             revealPage();
+                            storageProbe(view, url);
                         }
                     });
             return true;
         }
         /* Any other url while migrating: hold the shell back rather than show the old origin. */
         return true;
+    }
+
+    /** Read what the old origin holds, then move the shell to the https one. */
+    private void readOldOrigin(WebView view) {
+        view.evaluateJavascript(
+                "(function(){try{return JSON.stringify(Object.assign({},localStorage));}catch(e){return '{}';}})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String v) {
+                        pendingStorage = v;
+                        Log.i(TAG, "old origin read, moving the shell to " + ASSET_ORIGIN);
+                        web.loadUrl(ASSET_ORIGIN);
+                    }
+                });
+    }
+
+    /**
+     * Gate only, inert unless the launch intent carries the extra. Writes or reads the page's own
+     * localStorage and logs which origin answered, so the origin migration can be proven from the
+     * outside: a proof that needs someone to type into the shell is not a proof a gate can run.
+     */
+    private void storageProbe(WebView view, String url) {
+        Intent it = getIntent();
+        if (it == null) {
+            return;
+        }
+        String write = it.getStringExtra("aethon_storage_write");
+        String read = it.getStringExtra("aethon_storage_read");
+        if (write != null) {
+            view.evaluateJavascript(writeJs(write), new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String n) {
+                    Log.i(TAG, "storage wrote keys=" + n + " on " + url);
+                }
+            });
+        }
+        if (read != null) {
+            String js = "(function(){var ks=" + jsonQuote(read) + ".split(';');var o={};"
+                    + "for(var i=0;i<ks.length;i++){try{o[ks[i]]=localStorage.getItem(ks[i]);}catch(e){}}"
+                    + "return JSON.stringify(o);})()";
+            view.evaluateJavascript(js, new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String v) {
+                    Log.i(TAG, "storage readback " + v + " on " + url);
+                }
+            });
+        }
+    }
+
+    /** "k=v;k2=v2" written into the current origin's localStorage; returns how many keys were set. */
+    private static String writeJs(String pairs) {
+        return "(function(){var p=" + jsonQuote(pairs) + ".split(';');var n=0;"
+                + "for(var i=0;i<p.length;i++){var x=p[i];var j=x.indexOf('=');"
+                + "if(j>0){try{localStorage.setItem(x.slice(0,j),x.slice(j+1));n++;}catch(e){}}}"
+                + "return n;})()";
+    }
+
+    private static String jsonQuote(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\\') {
+                b.append('\\').append(c);
+            } else if (c < 0x20) {
+                b.append(String.format("\\u%04x", (int) c));
+            } else {
+                b.append(c);
+            }
+        }
+        return b.append('"').toString();
     }
 
     /** The page has painted: let the splash go, once. The wrapper draws nothing here. */
@@ -455,6 +530,7 @@ public class MainActivity extends Activity {
                 }
                 MainActivity.this.revealPage();
                 logLayout("page finished");
+                MainActivity.this.storageProbe(view, url);
             }
         });
 
@@ -531,6 +607,10 @@ public class MainActivity extends Activity {
 
         setContentView(rootView);
         rootView.requestApplyInsets();
+        if (getIntent() != null && getIntent().getBooleanExtra("aethon_migtest", false)) {
+            /* Gate only: forget that the migration ran, so this launch walks the old origin first. */
+            getSharedPreferences("orion", MODE_PRIVATE).edit().remove("httpsMigrated").apply();
+        }
         if (getSharedPreferences("orion", MODE_PRIVATE).getBoolean("httpsMigrated", false)) {
             web.loadUrl(ASSET_ORIGIN);
         } else {
