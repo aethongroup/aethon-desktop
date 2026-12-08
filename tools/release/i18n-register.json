@@ -6,7 +6,7 @@
  },
  "am": {
   "register": "informal",
-  "decided_by": "Delete = ሰርዝ",
+  "decided_by": "Try again = እንደገና ሞክር",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "az": {
@@ -176,7 +176,7 @@
  },
  "ig": {
   "register": "informal",
-  "decided_by": "Delete = Hichapụ",
+  "decided_by": "Try again = Nwaa ọzọ",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "is": {
@@ -383,7 +383,7 @@
  },
  "so": {
   "register": "informal",
-  "decided_by": "Delete = Tirtir",
+  "decided_by": "Try again = Mar kale isku day",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "sq": {
