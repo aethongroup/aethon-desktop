@@ -50,16 +50,20 @@ globalThis.fetch = async (input) => {
 
 // The edge cache is stubbed rather than absent, because the failure this test reproduces came from
 // the cache path: a tag lookup whose cache read rejects never becomes an answer.
+// A working edge cache, so the last-known-good path can be tested as it runs in production.
+const store = new Map();
 globalThis.caches = {
   default: {
     match: async (key) => {
       const k = typeof key === 'string' ? key : key.url || String(key);
       // Only the android tag list is refused, so exactly one platform cannot be read and the rest
       // still resolve. A cache that failed for every lookup would prove nothing about the route.
+      // The refusal comes before the cache lookup: a cached tag list would otherwise hide it.
       if (mode === 'partial' && k.includes('/tags/') && k.includes('cortex-android-v')) throw new Error('cache read failed for ' + k);
+      if (store.has(k)) return new Response(store.get(k), { headers: { 'content-type': 'application/json' } });
       return undefined;
     },
-    put: async () => undefined,
+    put: async (key, res) => { const k = typeof key === 'string' ? key : key.url || String(key); store.set(k, await res.text()); },
   },
 };
 
@@ -85,10 +89,20 @@ ok(r.body && r.body.platforms && Object.keys(r.body.platforms).length === 7, 'th
 ok(r.feedCalls <= FEED_BUDGET, 'one /version/cortex?refresh=1 request reads the release feed ' + FEED_BUDGET + ' time(s) for all seven platforms (read ' + r.feedCalls + ' times, ' + r.calls + ' upstream calls in total)');
 ok(r.body && r.body.platforms.windows && r.body.platforms.windows.version === '5.85.0', 'windows resolves to 5.85.0');
 
-// 2. A platform that cannot be read may not be folded into a 200.
+// 2. A platform that cannot be read must not take the route down: the last complete answer is served.
 mode = 'partial';
+// Drop the cached release feed so it is read again (this time without the android tag), and keep the
+// last-known-good entry scenario 1 wrote: the failure under test is the tag lookup, not a stale feed.
+for (const k of [...store.keys()]) if (k.includes('/releases')) store.delete(k);
 r = await call('https://dl.example.invalid/version/cortex');
-ok(r.status === 503, 'a platform that could not be read answers 503, not 200 (got ' + r.status + ')');
+ok(r.status === 200, 'with a last complete answer cached, a failed lookup still answers 200 (got ' + r.status + ')');
+ok(r.body && r.body.stale === true, 'that answer is marked stale (got ' + (r.body && r.body.stale) + ')');
+ok(r.body && r.body.platforms && r.body.platforms.android && r.body.platforms.android.version === '5.85.0', 'the stale answer still carries the platform that could not be read just now');
+
+// 3. With nothing cached there is nothing true to serve, so it must say so.
+store.clear();
+r = await call('https://dl.example.invalid/version/cortex');
+ok(r.status === 503, 'with no cached answer a failed lookup answers 503, not 200 (got ' + r.status + ')');
 ok(r.body && r.body.error === 'incomplete', 'the body says incomplete (got ' + (r.body && r.body.error) + ')');
 ok(r.body && Array.isArray(r.body.failed) && r.body.failed.indexOf('android') !== -1, 'the body names the platform that failed (' + JSON.stringify(r.body && r.body.failed) + ')');
 ok(r.body && r.body.platforms && r.body.platforms.windows && r.body.platforms.windows.version === '5.85.0', 'the platforms that did resolve are still reported, so a caller can see what failed');

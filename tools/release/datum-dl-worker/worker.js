@@ -568,6 +568,36 @@ function rowFor(origin, repo, prod, pl, c) {
 // memo: one release-feed read shared by every platform in the same request. /version/<product> asks
 // about all seven platforms at once, and without a shared memo each one read the feed itself, ten
 // pages deep, which put the request over Cloudflare's subrequest ceiling and left holes in a 200.
+// Last known good -------------------------------------------------------------------
+// An upstream allowance running out is not a reason for every download on every product to stop.
+// On 8 Dec it did: the worker's GitHub calls were anonymous, the hourly allowance went to zero, tag
+// lookups answered 403, and /latest/<product>/<os> answered 502 for every product at once. So each
+// route keeps its last complete answer in the edge cache for a week. When the feed or a tag lookup
+// fails, that answer is served with a 30-second TTL and a stale flag naming what could not be read.
+// A 5xx is kept for the one case where nothing was ever cached, where "unknown" is the truth.
+function lgKey(scope, id) {
+  return "https://dl.edge-cache/" + CACHE_VERSION + "/lastgood/" + scope + "/" + encodeURIComponent(id);
+}
+function writeLastGood(scope, id, body) {
+  var c = edgeCache();
+  if (!c) return Promise.resolve();
+  var copy = Object.assign({}, body, { saved_at: new Date().toISOString() });
+  return c.put(lgKey(scope, id), new Response(JSON.stringify(copy), { headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" } }))
+    .catch(function () {});
+}
+function readLastGood(scope, id) {
+  var c = edgeCache();
+  if (!c) return Promise.resolve(null);
+  return c.match(lgKey(scope, id)).then(function (hit) { return hit ? hit.json() : null; }).catch(function () { return null; });
+}
+function staleJson(body, why) {
+  var out = Object.assign({}, body, { stale: true, stale_reason: why });
+  var r = jsonOut(out, 200);
+  r.headers.set("cache-control", "public, max-age=30");
+  r.headers.set("x-dl-stale", "1");
+  return r;
+}
+
 function describe(product, os, env, origin, refresh, memo, light) {
   var key = canonical(product);
   var p = PRODUCTS[key];
@@ -653,18 +683,30 @@ export default {
           if (out[pl] && out[pl].error === "lookup_failed") unread.push(pl);
         });
         if (unread.length) {
+          var aggLast = await readLastGood("product", product);
+          if (aggLast) return staleJson(aggLast, "the release feed could not be read for " + unread.join(", ") + ", so this is the last complete answer for " + product);
           return jsonOut({
             error: "incomplete",
             product: product,
             repo: repoFor(product),
             failed: unread,
             platforms: out,
-            message: "the release feed could not be read for " + unread.join(", ") + ". This is not an answer about what " + product + " has on those platforms."
+            message: "the release feed could not be read for " + unread.join(", ") + ", and no earlier complete answer is cached. This is not an answer about what " + product + " has on those platforms."
           }, 503);
         }
+        await writeLastGood("product", product, { product: product, repo: repoFor(product), platforms: out });
         return jsonOut({ product: product, repo: repoFor(product), platforms: out }, 200);
       }
-      return describe(product, os, env, origin, refresh);
+      var one = await describe(product, os, env, origin, refresh);
+      var oneJson = null;
+      try { oneJson = await one.clone().json(); } catch (e) { oneJson = null; }
+      if (oneJson && oneJson.error === "lookup_failed") {
+        var oneLast = await readLastGood("os", product + "/" + os);
+        if (oneLast) return staleJson(oneLast, "the release feed could not be read just now, so this is the last complete answer for " + product + " " + os);
+        return one;
+      }
+      if (one.ok && oneJson && oneJson.version) await writeLastGood("os", product + "/" + os, oneJson);
+      return one;
     }
 
     var dvm = path.match(/^\/dl\/versions(?:\.json)?\/?$/);
@@ -790,6 +832,16 @@ export default {
       }
       if (problems.length) payload.lookup_failures = problems;
       if (diag.length) payload.diag = diag;
+      if (problems.length) {
+        var tableLast = await readLastGood("table", "all");
+        if (tableLast) {
+          var staleTable = staleJson(tableLast, "the release feed could not be read for " + problems.map(function (p4) { return p4.product; }).join(", ") + ", so this is the last complete versions table");
+          staleTable.headers.set("cache-control", refresh ? "no-store" : "public, max-age=30");
+          return staleTable;
+        }
+      } else {
+        await writeLastGood("table", "all", payload);
+      }
       var dvOut = jsonOut(payload, problems.length ? 502 : 200);
       dvOut.headers.set("cache-control", refresh ? "no-store" : "public, max-age=60");
       return dvOut;
@@ -823,8 +875,16 @@ export default {
         return jsonOut({ error: "unknown_os", product: product2, os: os2, platforms: PLATFORMS }, 404);
       }
       var resolved = await describe(product2, os2, env, origin, refresh);
-      if (resolved.status !== 200) return resolved;
+      if (resolved.status !== 200) {
+        // A failed lookup must not break an install: redirect to the last answer that was complete.
+        var latestLast = await readLastGood("os", product2 + "/" + os2);
+        if (latestLast && latestLast.url) {
+          return new Response(null, { status: 302, headers: { location: latestLast.url.replace(origin, "") + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
+        }
+        return resolved;
+      }
       var body = await resolved.json();
+      if (body && body.version) await writeLastGood("os", product2 + "/" + os2, body);
       var headers = { location: body.url.replace(origin, "") + (url.search || ""), "cache-control": refresh ? "no-store" : "public, max-age=300" };
       return new Response(null, { status: 302, headers: headers });
     }
