@@ -27,6 +27,29 @@ public class LucidControlService extends AccessibilityService {
 
     public static LucidControlService get() { return instance; }
 
+    /* One tap off, from inside the app. The system toggle is the only other way off, and it is four
+       screens away - a bad answer for a permission that can read every screen on the phone. This is
+       the platform's own call for exactly this: disableSelf() disables the service the same way the
+       Settings toggle does, and the user turns it back on in Settings if they want it again. */
+    public static boolean disableSelfNow() {
+        LucidControlService s = instance;
+        if (s == null) return false;
+        if (android.os.Build.VERSION.SDK_INT < 24) return false;
+        try {
+            s.disableSelf();
+            Log.i(TAG, "service disabled itself on request");
+            return true;
+        } catch (Throwable t) {
+            Log.i(TAG, "disableSelf threw " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /* The stored window is another app's node. It is dropped the moment a task stops: holding a node
+       from an app nobody is working on is the thing this permission should not do. Not recycled -
+       the engine's search runs on its own thread and a node freed under it would throw there. */
+    public static void clearLastOtherSource() { lastOtherSource = null; }
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
@@ -52,8 +75,15 @@ public class LucidControlService extends AccessibilityService {
         try {
             CharSequence p = event.getPackageName();
             if (p == null || p.toString().equals(getPackageName())) return;
+            /* Nothing is kept while no task is running. After Stop the service holds nothing from
+               another app and starts holding nothing new; before this, a stopped task left the last
+               window it had seen sitting in a static field. */
+            if (!ControlEngine.get(this).isRunning()) return;
             AccessibilityNodeInfo src = event.getSource();
-            if (src != null) lastOtherSource = src;
+            if (src != null) {
+                lastOtherSource = src;
+                Log.i(TAG, "kept source " + p);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -69,6 +99,7 @@ public class LucidControlService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         instance = null;
+        clearLastOtherSource();
         Log.i(TAG, "service unbound");
         ControlEngine.get(this).onServiceState(false);
         return super.onUnbind(intent);

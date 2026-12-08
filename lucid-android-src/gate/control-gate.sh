@@ -246,6 +246,47 @@ shot stopped-412
 W=$(wifi_state)
 note "wifi_on after the stop: $W (either value is acceptable: stop may land before or after the press)"
 
+echo "== after Stop, nothing from another app is kept"
+# A stop that leaves the service holding the last window it saw is not a stop. The service logs every
+# window it keeps, so the proof is the absence of those lines once the log is cleared and another app
+# is brought to the front. Nothing is kept while no task is running, so none may appear.
+adb_t logcat -c >/dev/null 2>&1
+adb_t shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 5
+KEPT=$(adb_t logcat -d 2>/dev/null | grep -c "kept source")
+if [ "${KEPT:-0}" -eq 0 ]; then
+  note "after Stop the service kept no window from any other app"
+else
+  fail "after Stop the service still kept $KEPT window(s) from other apps"
+fi
+
+echo "== the off switch: one tap, and the service is disabled"
+open_panel
+tap_label "Turn phone control off" || true
+sleep 4
+SVC_ON=$(adb_t shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+case "$SVC_ON" in
+  *LucidControlService*) fail "the service is still listed in enabled_accessibility_services after the off tap (read: ${SVC_ON:-empty})" ;;
+  *) note "the system no longer has the service enabled (enabled_accessibility_services=${SVC_ON:-empty})" ;;
+esac
+dump_ui "$OUT/ui-off.xml"
+TXT=$(panel_text "$OUT/ui-off.xml")
+case "$TXT" in
+  *"Phone control is off"*) note "the panel says phone control is off" ;;
+  *) fail "after the off tap the panel does not say phone control is off (read: ${TXT:-nothing})" ;;
+esac
+shot off-412
+# Off means the system delivers nothing: a disabled accessibility service is not bound, so no screen
+# can be read. If it reconnects by itself after being turned off, this says so.
+adb_t logcat -c >/dev/null 2>&1
+adb_t shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 5
+if adb_t logcat -d 2>/dev/null | grep -q "service connected"; then
+  fail "the service connected again after it was turned off, so it is not off"
+else
+  note "the service did not connect again after it was turned off: nothing on screen is being read"
+fi
+
 echo "== the same screen at 360dp"
 adb_t shell wm density 480 >/dev/null 2>&1
 sleep 2

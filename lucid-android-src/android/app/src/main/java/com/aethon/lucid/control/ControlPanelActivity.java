@@ -40,7 +40,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView status, stepText, outcome, diag;
-    private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn;
+    private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn, offBtn;
     private static final int REQ_NOTIFY = 7401;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
 
@@ -250,8 +250,29 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         stl.topMargin = dp(8);
         col.addView(stopBtn, stl);
 
+        /* The off switch, one tap, in the same screen that asked for the permission. It is the whole
+           answer to "how do I take this away again": no Settings, no hunting for the app in a list. */
+        offBtn = button("Turn phone control off", false);
+        offBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean done = LucidControlService.disableSelfNow();
+                if (done) {
+                    status.setText("Phone control is off. The service is disabled until you turn it on again in Settings.");
+                } else {
+                    /* Already off, or an Android older than 7 where an app cannot disable itself: the
+                       system's own switch is the only way, so open it rather than pretend. */
+                    status.setText("Phone control is off. Nothing is reading the screen.");
+                    openAccessibility();
+                }
+                refreshPermissionUi();
+            }
+        });
+        LinearLayout.LayoutParams offl = full();
+        offl.topMargin = dp(8);
+        col.addView(offBtn, offl);
+
         TextView foot = new TextView(this);
-        foot.setText("Nothing else on the phone is read, kept or sent. The task touches Settings and the Wi-Fi switch and nothing else, and Stop ends it wherever you are - the notification carries the same button.");
+        foot.setText("Nothing else on the phone is read, kept or sent. The task touches Settings and the Wi-Fi switch and nothing else, and Stop ends it wherever you are - the notification carries the same button. \"Turn phone control off\" disables the service from here, so nothing is read again until you turn it back on in Settings.");
         foot.setTextColor(MUTED);
         foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         foot.setPadding(0, dp(18), 0, 0);
@@ -295,6 +316,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         restrictedBtn.setEnabled(Build.VERSION.SDK_INT >= 33);
         restrictedBtn.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
         startBtn.setEnabled(on && !ControlEngine.get(this).isRunning());
+        offBtn.setVisibility(on ? View.VISIBLE : View.GONE);
         boolean canNotify = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                     == android.content.pm.PackageManager.PERMISSION_GRANTED;

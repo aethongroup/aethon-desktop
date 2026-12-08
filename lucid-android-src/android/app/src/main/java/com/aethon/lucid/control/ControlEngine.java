@@ -131,6 +131,8 @@ public final class ControlEngine {
     public synchronized void stop(String why) {
         if (!isRunning()) return;
         stopRequested = true;
+        /* A stop that leaves the last window of another app in a static field is not a stop. */
+        LucidControlService.clearLastOtherSource();
         Log.i(TAG, "stop requested: " + why);
     }
 
