@@ -203,8 +203,9 @@ shot task-done-412
 # own log. Without these a failed task is just "wifi is still off" with no reason attached.
 open_panel soft
 dump_ui "$OUT/ui-after-task.xml"
-note "the panel says after the task: $(panel_text "$OUT/ui-after-task.xml" | tr '|' '\n' | tail -4 | tr '\n' ' ')"
-adb_t logcat -d -s LUCID-Control:* 2>/dev/null | tail -15 > "$OUT/control-log.txt"
+note "the panel says after the task, whole:"
+panel_text "$OUT/ui-after-task.xml" | tr '|' '\n' | sed -n '1,40p' | cut -c1-140
+adb_t logcat -d 2>/dev/null | grep -E "LUCID-Control|LUCID .*control" | tail -25 > "$OUT/control-log.txt"
 note "control log:"; sed -n 1,15p "$OUT/control-log.txt" | cut -c1-160
 adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "settings" \
   && note "Settings is in front, which is where the task left the phone" \
