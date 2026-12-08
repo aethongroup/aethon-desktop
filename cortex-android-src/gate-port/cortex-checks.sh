@@ -277,6 +277,13 @@ else
     sleep 1
   done
   note "after a swipe down from the top edge the status bar's isVisible over 2.5 s: $T"
+  # When the bar does not come back, say what was in the way. Run #8 (same APK, same check code) saw true and
+  # run #9 saw false, so the reading depends on what the launch phase left on screen. These two lines make the
+  # next failure diagnosable instead of a bare FAIL.
+  if [ "$T" != true ]; then
+    note "diagnostic: window focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r' | sed 's/^ *//')"
+    note "diagnostic: status bar window state: $(adb shell dumpsys statusbar 2>/dev/null | grep -m1 -iE 'mBarState|mStatusBarWindowState' | tr -d '\r' | sed 's/^ *//')"
+  fi
   shot 10-after-swipes
   if [ "$B" = true ] && [ "$T" = true ]; then note "PASS: both bars come back on their gestures"
   elif [ "$B" = true ]; then fail "the status bar does not come back on a swipe down (the navigation bar does)"
@@ -343,3 +350,4 @@ echo "=== CORTEX checks: $FAILS failed, $UNMEASURED not measured"
 if [ "$FAILS" -gt 0 ]; then echo "CORTEX RESULT: $FAILS check(s) failed"; exit 1; fi
 if [ "$UNMEASURED" -gt 0 ]; then echo "CORTEX RESULT: NOT MEASURED - $UNMEASURED check(s)"; exit 1; fi
 echo "CORTEX RESULT: all three checks passed"
+
