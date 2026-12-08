@@ -163,35 +163,34 @@ not_measured() {
 #
 # So the gate dismisses the app's own lock screen the way a person does, and then reads the page.
 app_unlock() {
-  # The app's lock screen is DOM inside the WebView and a uiautomator dump does not contain it (the
-  # dump came back without "Unlock" in run 48131914252, so the tap never happened). A swipe up from
-  # the middle of the screen is what the screen itself asks for: "Swipe up to unlock".
-  local before after
-  before=$(adb exec-out screencap -p 2>/dev/null | python3 -c "
-import sys
-from PIL import Image
-from collections import Counter
-try:
-    im = Image.open(sys.stdin.buffer).convert('RGB')
-    print('#%02x%02x%02x' % Counter(im.getdata()).most_common(1)[0][0])
-except Exception:
-    print('unknown')
-" 2>/dev/null || echo unknown)
+  # The app's lock screen is DOM inside the WebView: a uiautomator dump does not contain it (run
+  # 48131914252 looked for "Unlock" and never found it), so it is dismissed the way the screen itself
+  # asks - a swipe up - and then the app's own console is what decides whether it went away. The
+  # wrapper forwards console lines into logcat as `CORTEX: console ...`, so "lock dismissed" is a
+  # producer, not an inference from pixels.
   adb shell input swipe 540 1700 540 400 220 >/dev/null 2>&1 || true
   sleep 2
   adb shell input swipe 540 1700 540 400 220 >/dev/null 2>&1 || true
-  sleep 2
-  after=$(adb exec-out screencap -p 2>/dev/null | python3 -c "
-import sys
-from PIL import Image
-from collections import Counter
-try:
-    im = Image.open(sys.stdin.buffer).convert('RGB')
-    print('#%02x%02x%02x' % Counter(im.getdata()).most_common(1)[0][0])
-except Exception:
-    print('unknown')
-" 2>/dev/null || echo unknown)
-  echo "swiped up past the app's own lock screen: the screen was $before, now $after"
+  LOCK_LINE=""
+  for i in $(seq 1 20); do
+    adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-lock-log.txt 2>/dev/null || true
+    LOCK_LINE=$(grep -oE "console .*lock (shown|dismissed).*" /tmp/cortex-lock-log.txt | tail -1 || true)
+    case "$LOCK_LINE" in *dismissed*) break ;; esac
+    sleep 1
+  done
+  if [ -n "$LOCK_LINE" ]; then
+    echo "the app reported: $LOCK_LINE"
+  else
+    echo "--- what the app's console printed while its lock screen was up"
+    grep -oE "console .*" /tmp/cortex-lock-log.txt 2>/dev/null | tail -5 || true
+  fi
+  case "$LOCK_LINE" in
+    *dismissed*) return 0 ;;
+    *)
+      not_measured "the app never reported dismissing its own lock screen, so the page behind it could not be read"
+      return 1
+      ;;
+  esac
 }
 
 run_phase() {
@@ -952,7 +951,7 @@ echo "--- full screen proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true >/dev/null 2>&1 || true
 sleep 6
 app_unlock
 for i in $(seq 1 15); do
@@ -996,7 +995,7 @@ echo "--- microphone permission proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" --ez cortex_mic_probe true --ez cortex_ime_probe true > /tmp/cortex-mic-start.txt 2>&1 || true
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true --ez cortex_mic_probe true --ez cortex_ime_probe true > /tmp/cortex-mic-start.txt 2>&1 || true
 sleep 6
 app_unlock
 tail -4 /tmp/cortex-mic-start.txt
