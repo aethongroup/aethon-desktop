@@ -49,4 +49,9 @@ runs:
         disable-animations: true
         emulator-boot-timeout: 240
         emulator-options: -no-window -gpu ${{ inputs.gpu }} -no-snapshot ${{ inputs.audio == 'true' && '' || '-noaudio' }} -memory 3072 -no-boot-anim -no-metrics ${{ inputs.extra-emulator-options }}
-        script: ${{ inputs.script }}
+        # The shared device setup runs before every gate script: the immersive-mode confirmation is a
+        # system window that holds focus over the top of the screen, and a tap aimed at the page lands
+        # on it instead (PRISM lost a file picker, a menu and a new-window link to it in one run).
+        script: |
+          bash tools/release/gate/device-setup.sh
+          ${{ inputs.script }}

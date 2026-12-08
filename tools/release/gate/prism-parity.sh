@@ -16,6 +16,8 @@ APK="${APK:?set APK to the published apk path}"
 OUT="${OUT:-/tmp/prism-parity}"
 ADB="${ADB:-adb}"
 PROBE="$(dirname "$0")/prism-parity-probe.py"
+# The one shared rule: never aim a finger at a window this gate did not open.
+source "$(dirname "$0")/device-lib.sh"
 T0=$(date +%s)
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
@@ -53,6 +55,9 @@ tapxy() {
     *[!0-9\ ]*) unproven "no usable coordinates for $who ($xy), so it could not be tapped"; return 1 ;;
     '0 0') unproven "$who was drawn at 0 0 (a hidden element), so there was nothing to tap"; return 1 ;;
   esac
+  # A tap goes to whatever holds focus. If a system window owns the screen, the tap below would prove
+  # nothing about the app, so the run stops here instead of reporting five failures it did not cause.
+  device_assert_no_cling || { echo "RESULT: stopped before tapping $who - a system window owns the screen"; exit 1; }
   adb_t shell input tap $xy
   return 0
 }
@@ -104,18 +109,38 @@ V=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^
 note "installed versionName: ${V:-unknown}"
 [ -n "$V" ] || fail "the app is not installed, so there is nothing to drive"
 
+# The SRT the page writes is named after the project, not by the gate, so this looks for any .srt row
+# rather than a name the app never promised.
+srt_ok() {
+  local row
+  row=$(adb_t shell content query --uri "content://media/external/file" \
+        --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+        | grep -E '_display_name=[^,]*(\\.srt)' | head -3)
+  [ -n "$row" ] || return 1
+  echo "  MediaStore: $row"
+  printf '%s' "$row" | grep -q 'is_pending=0' || { echo "  the SRT row is still pending"; return 1; }
+  return 0
+}
+
 saved_ok() {
   # The shell writes through MediaStore, so the row is the truth: a file can be on disk and still be
   # invisible to `ls` while it is pending, and a pending row is a file the person never finds. Ask the
   # media database for the name, its size and whether it is still pending.
+  #
+  # No --where clause: the quoting does not survive `adb shell` (the quotes are stripped on the device,
+  # so `_display_name='x'` arrives as a bare token and the query returns nothing), which is how the
+  # previous run reported three saved files as missing while they sat in the folder.
   local name="$1" dir="$2" row size pending
   row=$(adb_t shell content query --uri "content://media/external/file" \
-        --projection _display_name:relative_path:size:is_pending \
-        --where "_display_name='$name'" 2>/dev/null | tr -d '\r')
+        --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+        | grep -F "_display_name=$name" | head -1)
   if [ -z "$row" ]; then
-    echo "  missing from MediaStore: $name"
-    # Environment.DIRECTORY_DOWNLOADS is "Download", not "Downloads": the directory listing is the
-    # fallback evidence, and it has to look where Android actually writes.
+    echo "  no MediaStore row for $name"
+    # What the database does hold for this folder, if anything: a row that is there and still hidden
+    # is a pending file, which is a different answer from no row at all.
+    adb_t shell content query --uri "content://media/external/file" \
+      --projection "_display_name:relative_path:size:is_pending" 2>/dev/null | tr -d '\r' \
+      | grep -F "/PRISM/" | head -6 | sed 's/^/    row: /'
     adb_t shell ls "/sdcard/$dir/PRISM/" 2>/dev/null | sed 's/^/    dir: /' | head -5
     adb_t shell ls "/sdcard/$dir/" 2>/dev/null | sed 's/^/    parent: /' | head -8
     return 1
@@ -244,17 +269,28 @@ for n in 1 2 3; do saved_ok "prism-gate-part-$n.mp4" Movies && POK=$((POK+1)); d
 # Captions: the page's own text save, which is what the SRT export calls.
 # The page's SRT export lives in a closure, so it is pressed as the app's own button rather than called.
 # It refuses on a project with no captions, which is a fact about this run, not about the app.
-SRT=$(ask "(function(){var b=document.getElementById('btnSrtOut');if(!b)return 'no-button';b.click();return 'pressed';})()" | tr -d '"')
-note "caption SRT export button: $SRT"
-sleep 3
-if [ "$SRT" = "pressed" ]; then
-  if saved_ok "prism-gate-captions.srt" Downloads; then
+# Captions: the page's SRT export lives in a closure, so it is pressed as the app's own button. That
+# button only exists once the CAPTIONS tab has rendered, and a project with no caption refuses the
+# export by design, so the gate opens the tab and adds one caption first. Adding the caption is
+# setup, not the behaviour under test; the export below is a real tap on the app's own button.
+CAPTAB=$(ask "(function(){var b=[].slice.call(document.querySelectorAll('#tabs button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('captionTab'):'Captions');})[0];if(!b)return 'no-tab';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "captions tab at: $CAPTAB"
+tapxy "$CAPTAB" "the captions tab" || true
+sleep 1
+ADDED=$(ask "(function(){var t=document.getElementById('capIn');if(!t)return 'no-capIn';t.value='PRISM gate caption';var b=[].slice.call(document.querySelectorAll('#tabBody button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('capAdd'):'Add captions');})[0];if(!b)return 'no-add';b.click();return 'added';})()")
+note "caption added: $ADDED"
+sleep 2
+SRTXY=$(ask "(function(){var b=document.getElementById('btnSrtOut');if(!b)return 'no-button';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "SRT export button at: $SRTXY"
+if tapxy "$SRTXY" "the SRT export button"; then
+  sleep 3
+  if srt_ok; then
     note "the caption SRT landed"
   else
-    unproven "the SRT export button was pressed but no prism-gate-captions.srt appeared; with no caption in this project the export refuses by design, so the phone path is unproven rather than wrong"
+    unproven "the SRT export button was pressed and no .srt row is visible in MediaStore, so the caption path is unproven"
   fi
 else
-  unproven "the SRT export button was not on the page ($SRT), so the caption path is unproven"
+  unproven "the SRT export button could not be pressed ($SRTXY), so the caption path is unproven"
 fi
 
 # Photo Studio: open the studio and press its own Download PNG button, then look for the file.
