@@ -62,6 +62,14 @@ jobs:
           bash nur-android-src/gate/icon.sh \
             nur-android-src/app/src/main/assets/www/icons/icon-512.png \
             nur-android-src/app/src/main/res 83 288
+          # The launcher icon is the designer's own adaptive pair, not the site's flat 512: a
+          # transparent foreground the launcher masks and a solid cream background under it, so the
+          # home screen shows the arches on cream in any mask shape instead of a white box.
+          bash nur-android-src/gate/adaptive.sh \
+            nur-android-src/branding/adaptive-foreground-1024.png \
+            nur-android-src/branding/adaptive-background-1024.png \
+            nur-android-src/app/src/main/res \
+            nur-android-src/branding/icon-1024.png
       - name: Stamp the version the APK must carry
         shell: bash
         run: |
