@@ -311,7 +311,7 @@ jobs:
           # The static feed, not the Worker: the Worker's allowance is spent and it answers 429, and a
           # rate limit must never be the reason a version gate fails a good build (routes agent, 2bd1c2b4).
           LIVE=$(curl -fsS "https://datum-dl.pages.dev/versions.json" \
-            | python3 -c "import json,sys;d=json.load(sys.stdin);print(((d.get('products') or {}).get('orion') or {}).get('android',{}).get('version',''))")
+            | python3 -c "import json,sys;d=json.load(sys.stdin);o=(d.get('products') or {}).get('orion') or {};print(((o.get('platforms') or {}).get('android') or {}).get('version','') or o.get('version',''))")
           echo "the version list offers ORION android ${LIVE:-nothing}"
           test -n "$LIVE" || { echo "FAIL: the version list names no ORION android build, so the proof has no newer side"; exit 1; }
           TO="$LIVE"
@@ -478,15 +478,30 @@ jobs:
 
       - name: The version list must already offer this build
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -e
           # The app reads the versions list, and the host caches it for 600s. If this run's
           # release is not in that list yet, the installed build honestly reports "up to date"
           # about a stale list, and the proof below fails for the wrong reason - or worse,
           # passes for one. So the list must name this version before the emulator boots.
-          for i in $(seq 1 12); do
+          # A published release is what makes the feed name this version, so first check that the
+          # release exists at all: if the android job did not publish, waiting is pointless and the
+          # reason is that, not a stale list.
+          if ! curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" \
+                | jq -e '.tag_name' >/dev/null 2>&1; then
+            echo "FAIL: orion-android-v$VERSION was never published, so there is no newer build for the"
+            echo "      installed one to find. The updater proof needs a published release first."
+            exit 1
+          fi
+          # The static feed regenerates on its own clock, so give it ten minutes rather than two:
+          # a two-minute wait failed a run whose publish was fine and whose feed was simply late.
+          for i in $(seq 1 60); do
             curl -fsS "https://datum-dl.pages.dev/versions.json" -o /tmp/versions.json
-            SEEN=$(python3 -c "import json;d=json.load(open('/tmp/versions.json'));print(((d.get('products') or {}).get('orion') or {}).get('android',{}).get('version',''))" 2>/dev/null || echo "")
+            SEEN=$(python3 -c "import json;d=json.load(open('/tmp/versions.json'));o=(d.get('products') or {}).get('orion') or {};print(((o.get('platforms') or {}).get('android') or {}).get('version','') or o.get('version',''))" 2>/dev/null || echo "")
             echo "attempt $i: the version list says orion android ${SEEN:-nothing} (want $VERSION)"
             if [ "$SEEN" = "$VERSION" ]; then
               echo "PASS: the version list already offers $VERSION"

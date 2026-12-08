@@ -194,15 +194,15 @@ def main():
     print('took %d files from %s into %s:' % (len(written), SITE, DEST))
     for line in sorted(written):
         print('  ' + line)
+    # Real JSON, written by the json module. This used %r, which writes Python's single quotes and
+    # produced a file that json.load cannot read: run 48183394167 died in "Read the APK back" with
+    # JSONDecodeError "Expecting value: line 2 column 11" reading this file.
+    pins = {'site': SITE, 'stamp': build_id, 'fingerprint': fingerprint}
+    for n in ('index.html', 'eon.js', 'eon.css'):
+        pins[n] = hashlib.sha256(got[n]).hexdigest()
     with open(os.path.join(DEST, '..', 'live-pins.json'), 'w', encoding='utf-8') as f:
-        f.write('{\n')
-        f.write('  "site": %r,\n' % SITE)
-        f.write('  "stamp": %r,\n' % build_id)
-        f.write('  "fingerprint": %r,\n' % fingerprint)
-        for n in ('index.html', 'eon.js', 'eon.css'):
-            f.write('  %r: %r%s\n' % (n, hashlib.sha256(got[n]).hexdigest(),
-                                      ',' if n != 'eon.css' else ''))
-        f.write('}\n')
+        json.dump(pins, f, indent=2, sort_keys=True)
+        f.write('\n')
 
 
 if __name__ == '__main__':
