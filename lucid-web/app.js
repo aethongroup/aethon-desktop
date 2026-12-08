@@ -36,6 +36,27 @@ function deviceLang() {
   for (const tag of langs) { const base = tag.split('-')[0]; const hit = list.find(l => String(l[0]).toLowerCase().split('-')[0] === base); if (hit) return norm(hit[0]); }
   return 'en';
 }
+/* ?lang= is an explicit instruction from the link, so it beats the stored choice for this visit and
+   then becomes the stored choice. Without it there was no way to open LUCID in Arabic by URL - the
+   document stayed lang="en" and the button stayed "Sign in" - which is also what made the Arabic
+   state untestable from outside. Plain "ar" resolves to the Egyptian pack the picker offers, the same
+   way an Arabic phone resolves it in deviceLang(). */
+function urlLang() {
+  let v = null;
+  try { v = new URLSearchParams(location.search).get('lang'); } catch (e) { return null; }
+  if (!v) return null;
+  v = String(v).trim();
+  if (!v) return null;
+  const list = window.LUCID_LANGS || [];
+  const low = v.toLowerCase();
+  const norm = (code) => (code === 'en-US' ? 'en' : code);
+  const exact = list.find(l => String(l[0]).toLowerCase() === low);
+  if (exact) return norm(exact[0]);
+  const base = low.split('-')[0];
+  const hit = list.find(l => String(l[0]).toLowerCase().split('-')[0] === base);
+  return hit ? norm(hit[0]) : null;
+}
+
 const DEFAULT = () => ({
   v: 1,
   lang: deviceLang(), reply: 'auto', theme: 'dark', accent: '#7C5CFF', font: 100, anim: 'ball', ballAnim: 1,
@@ -1442,7 +1463,9 @@ function applyLang(code, done) {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = rtl ? 'rtl' : 'ltr';
   packEntries.delete(S.lang);
-  const finish = () => { try { renderAll(); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
+  /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
+     composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
+  const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = trText(t(n.dataset.i18nPh)); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };
   if (S.lang === 'en' || (window.LUCIDTR && window.LUCIDTR[S.lang])) { finish(); return; }
   const v = (document.querySelector('meta[name=lucid-build]') || {}).content || 'v73';
   const el = document.createElement('script');
@@ -2362,6 +2385,8 @@ async function init() {
      index.html writes a pack tag only for a STORED choice, and there is none yet. The result was an
      Arabic phone opening in English until the second load. If the pack for the resolved language is
      not in memory, load it now, before the first render. */
+  const UL = urlLang();
+  if (UL && UL !== S.lang) { S.lang = UL; try { saveNow(); } catch (e) {} }
   if (S.lang && S.lang !== 'en' && !(window.LUCIDTR && window.LUCIDTR[S.lang])) applyLang(S.lang);
   applyTheme(); wire(); fillLangSelect(); renderAll(); startTranslator();
   markReady();

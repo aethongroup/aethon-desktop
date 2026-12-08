@@ -66,6 +66,11 @@ html[data-theme="light"] .orb{
 .topbar .top-title{display:none !important}
 .topbar #menuBtn{order:3}
 .topbar .top-actions{order:2}
+/* The account control sits in the header row itself and stays there at every width: .top-actions is
+   hidden below 720px, and the drawer's copy is off-canvas at 360, so a control placed in either one
+   is a control a phone user never sees. */
+.topbar .acct-mount{display:inline-flex;align-items:center;flex:none;order:1;margin-inline-start:auto}
+.topbar .acct-mount:empty{display:none}
 @media (max-width:720px){
   .topbar .top-actions{display:none}
   .topbar{padding-top:calc(10px + var(--sat))}
