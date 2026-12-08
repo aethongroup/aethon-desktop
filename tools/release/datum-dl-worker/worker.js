@@ -16,7 +16,7 @@ var PRODUCTS = {
   sentrix: { desk: ["sentrix-v"], mac: ["sentrix-mac-v", "sentrix-v"], android: ["sentrix-android-v"], web: ["sentrix-web-v"] },
   prism: { desk: ["prism-v", "prism-desktop-v"], mac: ["prism-mac-v"], android: ["prism-android-v"], web: ["prism-web-v"] },
   cortex: { desk: ["cortex-desktop-v", "omniverse-v"], mac: null, android: ["cortex-android-v"], web: null },
-  redline: { repo: "aethongroup/overdrive", desk: ["v"], mac: ["v"], android: ["v"], web: null },
+  redline: { repo: "aethongroup/redline-downloads", desk: ["v"], mac: ["v"], android: ["v"], web: null },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   orion: { desk: ["orion-sim-v"], mac: null, android: ["orion-android-v"], web: null },
   // CORTEX full is a published Android build that is not the default. It gets a route so the
