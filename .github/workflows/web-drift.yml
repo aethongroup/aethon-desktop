@@ -30,22 +30,27 @@ jobs:
       matrix:
         include:
           - product: orion
+            auto: true
             site: https://orion-2t5.pages.dev
             tag_prefix: orion-android-v
             workflow: orion-android.yml
           - product: forge
+            auto: false
             site: https://aethonforge.pages.dev
             tag_prefix: forge-android-v
             workflow: forge-android.yml
           - product: cortex
+            auto: false
             site: https://omniverse-6av.pages.dev
             tag_prefix: cortex-android-v
             workflow: cortex-android.yml
           - product: lucid
+            auto: false
             site: https://lucid-aethon.pages.dev
             tag_prefix: lucid-android-v
             workflow: lucid-android.yml
           - product: eon
+            auto: false
             site: https://aethon-eon.pages.dev
             tag_prefix: eon-android-v
             workflow: eon-android.yml
@@ -103,6 +108,7 @@ jobs:
           WF: ${{ matrix.workflow }}
           SITE: ${{ matrix.site }}
           REBUILD: ${{ inputs.rebuild || 'true' }}
+          AUTO: ${{ matrix.auto }}
         run: |
           set -e
           echo "packaged $PKG | live $LIVE"
@@ -111,6 +117,10 @@ jobs:
           INFLIGHT=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 10 --json status \
             --jq '[.[] | select(.status=="in_progress" or .status=="queued")] | length')
           if [ "$INFLIGHT" != "0" ]; then echo "a build of $WF is already in flight; nothing dispatched"; exit 0; fi
+          # Only a product with a real build reading gets rebuilt on its own. A product that answers
+          # HTML or nothing is unknown, and a dispatcher firing on an unknown would rebuild it for no
+          # reason; those stay report-only until their site serves a version.json with a build field.
+          if [ "$AUTO" != "true" ]; then echo "report-only: this product's live build is not readable yet, so nothing is dispatched"; exit 1; fi
           if [ "$REBUILD" != "true" ]; then echo "rebuild is off for this run; the drift is reported and nothing is dispatched"; exit 1; fi
           V=$(echo "$TAG" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
           test -n "$V" || { echo "FAIL: could not read a version out of $TAG"; exit 1; }

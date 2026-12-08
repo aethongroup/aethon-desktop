@@ -1,5 +1,5 @@
 {
-  "name": "omniverse-desktop",
+  "name": "cortex-desktop",
   "productName": "CORTEX",
   "version": "5.78.0",
   "description": "CORTEX - the next digital civilization. A product of DATUM.",
@@ -16,7 +16,7 @@
     "pack:mac": "electron-builder --mac zip --x64 --arm64"
   },
   "build": {
-    "appId": "com.aethon.omniverse",
+    "appId": "com.aethon.cortex",
     "productName": "CORTEX",
     "electronVersion": "37.10.3",
     "asar": false,
@@ -49,7 +49,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "OMNIVERSE-Setup.${ext}"
+      "artifactName": "CORTEX-Setup.${ext}"
     },
     "mac": {
       "target": [
