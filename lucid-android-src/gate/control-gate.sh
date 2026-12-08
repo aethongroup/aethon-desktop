@@ -158,6 +158,11 @@ sleep 3
 adb_t shell settings get secure enabled_accessibility_services | tr -d '\r' | grep -q "LucidControlService" \
   || fail "the accessibility service is not in the enabled list after writing it, so nothing below would run through it"
 note "dumpsys accessibility: $(adb_t shell dumpsys accessibility 2>/dev/null | grep -iE 'lucid|bound|enabled=' | head -6 | tr '\n' ' ')"
+# Why the service keeps unbinding is a question for the system's own log, not for ours: our service
+# logs every connect and unbind, but only AccessibilityManagerService says what made it do that.
+sleep 5
+adb_t logcat -d 2>/dev/null | grep -iE "AccessibilityManagerService|AccessibilityServiceConnection|LUCID-Control" | tail -40 > "$OUT/accessibility-log.txt"
+note "accessibility log after enabling:"; cut -c1-170 "$OUT/accessibility-log.txt" | sed -n 1,40p
 
 # Binding is not instant: the system starts the service, the service reports itself, and only then
 # does the panel's own status line change. Give it room, and re-open the panel each round so the
