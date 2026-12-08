@@ -1,0 +1,93 @@
+name: CORTEX desktop macOS (dmg)
+# CORTEX has shipped Windows and, since today, Linux. The payload is Electron, so the same
+# cortex/desk-src can be packaged for macOS; nothing here mirrors the live site, because the
+# desktop payload is the package and the site is the web version of the product.
+#
+# The version is the payload's own version, asserted and never written: a number stamped over the
+# package is a label the code does not carry, which is what 5.84.0 was.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The payload's own version. The build fails when this and work/package.json disagree.
+        required: true
+        default: '5.85.0'
+        type: string
+permissions:
+  contents: read
+jobs:
+  mac:
+    # Intel host on purpose: it can produce and run both architectures' dmgs, and the rule for this
+    # repo is a pinned macos-15-intel runner rather than a moving macos-latest.
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+      # Unsigned on purpose: no certificates yet, so electron-builder must not go looking for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the payload for macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -r cortex/desk-src work
+          (cd work && npm install)
+          PV=$(node -p "require('./work/package.json').version")
+          echo "payload version: $PV | this build was ordered as: $VERSION"
+          test "$PV" = "$VERSION" || { echo "FAIL: the payload is $PV and this build was ordered as $VERSION; a dmg may not be labelled with a version the code inside it does not carry"; exit 1; }
+
+      - name: Package both architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd work
+          npx --yes electron-builder@25.1.8 --mac dmg --arm64 --x64 --publish never -c.mac.identity=null 2>&1 | tail -25
+          ls -l dist
+          test -n "$(ls dist/*.dmg 2>/dev/null)" || { echo "FAIL: no dmg was produced"; exit 1; }
+          echo "dmgs: $(ls dist/*.dmg | wc -l | tr -d ' ')"
+
+      - name: The dmg carries the payload's version and the CORTEX identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd work
+          found=0
+          for d in dist/*.dmg; do
+            mnt=$(hdiutil attach -nobrowse -readonly -mountpoint "/tmp/mnt-$$" "$d" | tail -1)
+            APP=$(ls -d "/tmp/mnt-$$"/*.app 2>/dev/null | head -1)
+            test -n "$APP" || { echo "FAIL: $d contains no .app"; hdiutil detach "/tmp/mnt-$$" >/dev/null 2>&1 || true; exit 1; }
+            PLIST="$APP/Contents/Info.plist"
+            SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
+            BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
+            NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$PLIST" 2>/dev/null || echo '')
+            echo "$d: $NAME $SHORT $BID"
+            hdiutil detach "/tmp/mnt-$$" >/dev/null 2>&1 || true
+            test "$SHORT" = "$VERSION" || { echo "FAIL: $d says version $SHORT, not the payload's $VERSION"; exit 1; }
+            test "$BID" = "com.aethon.cortex" || { echo "FAIL: $d identifies as $BID, not com.aethon.cortex"; exit 1; }
+            case "$NAME" in *CORTEX*|*Cortex*) : ;; *) echo "FAIL: $d names itself '$NAME', not CORTEX"; exit 1;; esac
+            case "$d" in *arm64*) : ;; esac
+            found=$((found+1))
+          done
+          test "$found" -ge 2 || { echo "FAIL: expected an arm64 and an x64 dmg, found $found"; exit 1; }
+          echo "PASS: $found dmgs, each carrying $VERSION and com.aethon.cortex"
+
+      - name: Hash what was built
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd work
+          shasum -a 256 dist/*.dmg | tee mac.sha256
+          cat mac.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cortex-mac-dmg
+          path: |
+            work/dist/*.dmg
+            work/mac.sha256
+          if-no-files-found: error
