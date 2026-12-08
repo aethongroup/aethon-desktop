@@ -325,6 +325,26 @@ jobs:
             echo "signature ok: the established AETHON key"
           fi
 
+      # A build that cannot open must not reach a release. 1.0.97 through 1.0.100 did exactly that:
+      # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode
+      # along on four releases. This is the cheapest possible device assertion and it runs before the
+      # publish step, so a broken build fails the run instead of shipping.
+      - name: The APK must open and draw a first frame
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/PRISM-Android-${{ inputs.version }}-release.apk
+          OUT: ${{ github.workspace }}/opens-ev
+        with:
+          script: bash tools/release/gate/android-opens.sh
+
+      - name: Keep the opening evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-Android-${{ inputs.version }}-opens-evidence
+          path: opens-ev/
+          if-no-files-found: warn
+
       - name: Publish, then read the published file back
         if: ${{ inputs.publish == 'true' }}
         shell: bash

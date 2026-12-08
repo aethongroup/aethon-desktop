@@ -46,7 +46,11 @@ bring_back() {
   sleep 4
 }
 
-echo "=== 0. the installed app"; elapsed
+echo "=== 0. does it open at all"; elapsed
+# Cheapest and most basic assertion first: 1.0.97 to 1.0.100 died in onCreate and nothing ever opened them.
+bash "$(dirname "$0")/android-opens.sh" || { echo "FAIL: the app does not reach a first frame, so nothing below can be trusted"; exit 1; }
+echo
+echo "=== 0b. the installed app"; elapsed
 V=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r')
 note "installed versionName: ${V:-unknown}"
 [ -n "$V" ] || fail "the app is not installed, so there is nothing to drive"
