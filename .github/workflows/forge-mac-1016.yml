@@ -12,7 +12,11 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-15
+    # Intel, on purpose. macos-15 is arm64-only and its hosted capacity is constrained: the first
+    # dispatch of this workflow sat queued for 15 minutes and then failed with "the job was not
+    # acquired by Runner of type hosted". electron-builder cross-builds both dmgs from either host, so
+    # the Intel image builds the arm64 dmg just as well and is far easier to get.
+    runs-on: macos-15-intel
     timeout-minutes: 50
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -86,8 +90,11 @@ jobs:
         shell: bash
         run: |
           set -e
-          APP="$PWD/work/dist/mac-arm64/FORGE.app"
-          [ -d "$APP" ] || APP="$PWD/work/dist/mac/FORGE.app"
+          # Open the bundle built for this host's architecture, not the other one.
+          case "$(uname -m)" in
+            arm64) APP="$PWD/work/dist/mac-arm64/FORGE.app"; [ -d "$APP" ] || APP="$PWD/work/dist/mac/FORGE.app" ;;
+            *)     APP="$PWD/work/dist/mac/FORGE.app"; [ -d "$APP" ] || APP="$PWD/work/dist/mac-arm64/FORGE.app" ;;
+          esac
           xattr -cr "$APP" || true
           "$APP/Contents/MacOS/FORGE" >app-out.txt 2>&1 &
           P=$!
