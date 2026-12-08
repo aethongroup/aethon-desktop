@@ -9,6 +9,7 @@ dismissed first, because it covers the screen on a cold start and is not the
 dialog we are looking for.
 """
 import re
+import os
 import subprocess
 import sys
 import time
@@ -59,7 +60,7 @@ def shot(path):
 
 
 def diag(label):
-    pid = adb("shell", "pidof", "com.aethon.almahdy").strip()
+    pid = adb("shell", "pidof", os.environ.get("PKG", "com.aethon.omniverse")).strip()
     print("%s: app pid=%s" % (label, pid if pid else "GONE"))
     adb("shell", "dumpsys", "activity", "activities")
     top = adb("shell", "dumpsys", "activity", "activities")
@@ -81,7 +82,7 @@ def main():
     while time.time() < deadline:
         on_screen = nodes()
         print("on screen: %s" % [t for t, _ in on_screen])
-        for line in adb("logcat", "-d", "-s", "ALMAHDY:I").splitlines()[-6:]:
+        for line in adb("logcat", "-d", "-s", (os.environ.get("LOG_TAG", "CORTEX") + ":I")).splitlines()[-6:]:
             print("   log: %s" % line.strip())
         for text, bounds in on_screen:
             if text in ALLOW:
@@ -105,7 +106,7 @@ def main():
     diag("failure")
     shot(dialog_shot.replace("dialog", "no-dialog"))
     print("--- last app log")
-    print(adb("logcat", "-d", "-s", "ALMAHDY:I")[-4000:])
+    print(adb("logcat", "-d", "-s", (os.environ.get("LOG_TAG", "CORTEX") + ":I"))[-4000:])
     return 1
 
 

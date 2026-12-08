@@ -2,6 +2,19 @@
 # log assertion here read a tag CORTEX never writes and could never pass (run #13: "the app never reported
 # the store page's first paint" - the app had painted, under a tag nobody was reading).
 LOG_TAG=${LOG_TAG:-CORTEX}
+
+# A gate must prove it can hear the app before it judges what the app said. Every phase that reads the log
+# calls this first: if the product's own tag never appears in the capture, the capture holds none of the
+# app's words and any verdict drawn from it would be about a tag nobody writes (run #13 read ALMAHDY for a
+# whole run while CORTEX was logging under CORTEX).
+log_alive() {
+  local f="${1:-/tmp/cortex-cold-log.txt}"
+  if grep -q "${LOG_TAG}" "$f" 2>/dev/null; then
+    return 0
+  fi
+  fail "this gate is reading a tag the app does not write (${LOG_TAG}): ${f} has no line from it"
+  return 1
+}
 #!/usr/bin/env bash
 # Runs inside the emulator gate for المهدي: a fresh install, a clean cold start,
 # the back button walking the page's own history, and the microphone dialog the
@@ -211,8 +224,10 @@ echo "--- cold start timing"
 grep -E "firstframe ms=|pagepaint ms=|oncreate start|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt || true
 # CORTEX does not emit "pagepaint ms="; it reports the moment the page is shown ("page shown, opening
 # removed") and the splash hold. Either is the page's first paint, and the logcat timestamp is the timing.
-grep -qE "pagepaint ms=|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt \
-  || fail "the app never reported that the page painted"
+if log_alive /tmp/cortex-cold-log.txt; then
+  grep -qE "pagepaint ms=|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt \
+    || fail "the app never reported that the page painted"
+fi
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
 # The cold-start probe presses back. On a slow load that press lands before the
@@ -431,7 +446,7 @@ adb shell screencap -p /sdcard/cortex-back-after.png || true
 adb pull /sdcard/cortex-back-after.png ev/cortex-7-back-after.png || true
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-back-log2.txt 2>/dev/null || true
 grep -E "back=|history=" /tmp/cortex-back-log2.txt | tail -8 || true
-if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-back-log2.txt; then
+if ! grep -qE " +${PID} +${PID} I ${LOG_TAG} : back=walking history" /tmp/cortex-back-log2.txt; then
   # Say what the press actually hit, so the next failure is not a guess.
   adb shell rm -f /sdcard/cortex-backfail.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/cortex-backfail.xml >/dev/null 2>&1 || true
@@ -439,7 +454,7 @@ if ! grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-ba
   echo "what the back press landed on:"
   grep -o 'text="[^"]*"' /tmp/cortex-backfail.xml 2>/dev/null | sort -u | head -20 || true
 fi
-grep -qE " +${PID} +${PID} I ALMAHDY : back=walking history" /tmp/cortex-back-log2.txt \
+grep -qE " +${PID} +${PID} I ${LOG_TAG} : back=walking history" /tmp/cortex-back-log2.txt \
   || fail "the back button did not walk the page history"
 grep -qE " +${PID} +${PID} I ${LOG_TAG} : history=https://omniverse-6av.pages.dev/ canBack=false" /tmp/cortex-back-log2.txt \
   || fail "back did not land on the store's first page"

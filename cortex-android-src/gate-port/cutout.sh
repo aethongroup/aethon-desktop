@@ -8,7 +8,8 @@
 set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
-PKG=com.aethon.almahdy
+# The ported gate kept the Al-Mahdi package here, so this measured the wrong app.
+PKG=${PKG:-com.aethon.omniverse}
 APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk 2>/dev/null | head -1)}
 EV=ev
 mkdir -p "$EV"
@@ -38,13 +39,13 @@ adb shell am start -W -n "$PKG/.MainActivity" --ez almahdy_live_probe true >/dev
 # Photograph it once the page has actually painted, not after a fixed wait.
 PAINTED=no
 for i in $(seq 1 20); do
-  if adb logcat -d -s ALMAHDY:I 2>/dev/null | grep -q "pagepaint ms="; then PAINTED=yes; break; fi
+  if adb logcat -d -s ${LOG_TAG:-CORTEX}:I 2>/dev/null | grep -qE "pagepaint ms=|page shown, opening removed|splash held until"; then PAINTED=yes; break; fi
   sleep 2
 done
 echo "page painted: $PAINTED"
 sleep 3
 adb exec-out screencap -p > "$EV/almahdy-cutout-full.png" 2>/dev/null || true
-adb logcat -d -s ALMAHDY:I > /tmp/cutout-log.txt 2>/dev/null || true
+adb logcat -d -s ${LOG_TAG:-CORTEX}:I > /tmp/cutout-log.txt 2>/dev/null || true
 grep "insets status=" /tmp/cutout-log.txt | tail -2 || true
 CT=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* cutoutTop=\([0-9]*\).*/\1/' || true)
 PB=$(grep "insets status=" /tmp/cutout-log.txt | tail -1 | sed 's/.* padBottom=\([0-9]*\).*/\1/' || true)

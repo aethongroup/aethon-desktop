@@ -11,7 +11,8 @@
 set -u
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
-PKG=${PKG:-com.aethon.almahdy}
+# The ported gate kept the Al-Mahdi package here, so anything that used this default measured the wrong app.
+PKG=${PKG:-com.aethon.omniverse}
 ACT=${ACT:-$PKG/.MainActivity}
 FRACTION=${FRACTION:-0.296}
 APK=${APK:-$(ls "$ROOT"/Almahdy-Android-*.apk "$ROOT"/*.apk 2>/dev/null | head -1)}
