@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">مشكاة</string>
+    <string name="update_title">تحديث متاح</string>
+    <string name="update_message">في إصدار جديد %1$s. اللي عندك %2$s. التحديث بيتسطّب جوه البرنامج.</string>
+    <string name="update_now">حدّث الآن</string>
+    <string name="update_later">بعدين</string>
+    <string name="install_blocked">اسمح للتطبيق إنه يثبّت التحديثات من الإعدادات، وبعدها دوس «حدّث الآن» تاني.</string>
+</resources>

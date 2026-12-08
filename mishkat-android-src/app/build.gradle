@@ -1,0 +1,43 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.aethon.mishkat"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.aethon.mishkat"
+        minSdk 23
+        targetSdk 34
+        versionCode 10000
+        versionName "1.0.0"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.12.0'
+    // The only public route to the platform splash's keep-on-screen condition.
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    // WebViewAssetLoader: the packaged site is served from a real https origin, which is what the
+    // page's service worker and its audio/ directory need to work offline.
+    implementation 'androidx.webkit:webkit:1.9.0'
+}
