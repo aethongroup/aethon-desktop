@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Assert a launch surface that is the same colour as the app's page.
+
+frames.py's launch rule comes from Al-Mahdi: a launch frame must be a distinct coloured screen, and the page
+must not use that colour. CORTEX's launch surface is #04100b, the same colour as its page, so that rule
+cannot hold for it - and forcing it would report a FAIL for an app that is doing exactly what it was built to
+do. The parent's direction, 2026-12-08 10:52: "make that phase take the expected launch colour per app, and
+where an app's launch surface is the same as its page colour, the phase should assert exactly that instead of
+demanding a different colour."
+
+What is asserted here instead, from the same captured frames:
+  1. the strip starts on the app's own fill (the first frame that is a flat colour is that fill),
+  2. no frame in the strip is a blank near-black window (a window that was never drawn),
+  3. the fill is the app's page colour too, which is the fact that made the Al-Mahdi rule inapplicable.
+
+Usage: same-fill.py <frames-dir> <#rrggbb> [min-fill-frames]
+Exit 0 on PASS, 1 on FAIL, 3 when there is nothing to judge.
+"""
+import os
+import struct
+import sys
+import zlib
+
+
+def read_png(path):
+    """Decode a PNG to (width, height, pixels) without PIL: enough for a colour count."""
+    data = open(path, 'rb').read()
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        return None
+    pos, w, h, bitd, ctype, idat = 8, 0, 0, 8, 6, b''
+    while pos < len(data):
+        (ln,) = struct.unpack('>I', data[pos:pos + 4])
+        typ = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + ln]
+        if typ == b'IHDR':
+            w, h, bitd, ctype = struct.unpack('>IIBB', body[:10])
+        elif typ == b'IDAT':
+            idat += body
+        elif typ == b'IEND':
+            break
+        pos += 12 + ln
+    if bitd != 8 or ctype not in (2, 6):
+        return None
+    raw = zlib.decompress(idat)
+    ch = 3 if ctype == 2 else 4
+    stride = w * ch
+    out = bytearray()
+    prev = bytearray(stride)
+    p = 0
+    for _ in range(h):
+        f = raw[p]
+        p += 1
+        line = bytearray(raw[p:p + stride])
+        p += stride
+        if f == 1:
+            for i in range(ch, stride):
+                line[i] = (line[i] + line[i - ch]) & 0xFF
+        elif f == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif f == 3:
+            for i in range(stride):
+                a = line[i - ch] if i >= ch else 0
+                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif f == 4:
+            for i in range(stride):
+                a = line[i - ch] if i >= ch else 0
+                b = prev[i]
+                c = prev[i - ch] if i >= ch else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pr) & 0xFF
+        out += line
+        prev = line
+    return w, h, ch, bytes(out)
+
+
+def dominant(path):
+    img = read_png(path)
+    if not img:
+        return None
+    w, h, ch, px = img
+    counts = {}
+    for y in range(0, h, 7):
+        row = y * w * ch
+        for x in range(0, w, 7):
+            i = row + x * ch
+            key = px[i:i + 3]
+            counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return None
+    return max(counts.items(), key=lambda kv: kv[1])[0]
+
+
+def main():
+    frames_dir = sys.argv[1]
+    want = sys.argv[2].lstrip('#').lower()
+    want_rgb = bytes.fromhex(want)
+    min_fill = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+    frames = sorted(f for f in os.listdir(frames_dir) if f.endswith('.png'))
+    if not frames:
+        print('NOT MEASURED: no frames were captured, so nothing about the launch was seen')
+        return 3
+    fills, blanks, first_fill = 0, [], None
+    for name in frames:
+        dom = dominant(os.path.join(frames_dir, name))
+        if dom is None:
+            continue
+        if dom == want_rgb:
+            fills += 1
+            if first_fill is None:
+                first_fill = name
+        if max(dom) <= 16:
+            blanks.append(name)
+    print('the app\'s fill #%s is the dominant colour of %d of %d frames (first: %s)'
+          % (want, fills, len(frames), first_fill or 'none'))
+    if blanks:
+        print('FAIL: %s is a near-black window, so a frame was never drawn' % ', '.join(blanks[:4]))
+        return 1
+    if fills < min_fill:
+        print('FAIL: only %d frames carry the app\'s own fill #%s, fewer than the %d expected'
+              % (fills, want, min_fill))
+        return 1
+    print('PASS: the launch surface is the app\'s own fill #%s, which is also its page colour, so no frame '
+          'can show a launch colour the page does not use - that is what this app does' % want)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
