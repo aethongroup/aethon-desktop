@@ -49,6 +49,7 @@ PATCHES = [
         "the app can hide the Get-the-app link by marking itself as the app",
         "html,body{max-width:100%;overflow-x:hidden}pre{max-width:100%}",
         "html,body{max-width:100%;overflow-x:hidden}pre{max-width:100%}html[data-inapp] #getapp{display:none}",
+        "html[data-inapp] #getapp{display:none}",
     ),
     (
         "the Get-the-app link and its separator are one element, so hiding it leaves no orphan dot",
@@ -58,7 +59,7 @@ PATCHES = [
     (
         "one sentence instead of a stacked prompt: the detail card waits until a workflow is picked, and the sentence carries its own Arabic",
         "$('#list').textContent=T(st.usersEnabled?'Log in first.':'Connect or create the admin.')",
-        "var _d=$('#detail');if(_d)_d.style.display=st.usersEnabled?'none':'';try{AR['Log in first, then pick a workflow.']='سجّل دخول الأول، وبعدين اختار أتمتة.'}catch(e){}$('#list').textContent=T(st.usersEnabled?'Log in first, then pick a workflow.':'Connect or create the admin.')",
+        "var _d=$('#detail');if(_d)_d.style.display=st.usersEnabled?'none':'';try{AR['Log in first, then pick a workflow.']='\\u0633\\u062c\\u0651\\u0644\\u0020\\u062f\\u062e\\u0648\\u0644\\u0020\\u0627\\u0644\\u0623\\u0648\\u0644\\u060c\\u0020\\u0648\\u0628\\u0639\\u062f\\u064a\\u0646\\u0020\\u0627\\u062e\\u062a\\u0627\\u0631\\u0020\\u0623\\u062a\\u0645\\u062a\\u0629\\u002e'}catch(e){}$('#list').textContent=T(st.usersEnabled?'Log in first, then pick a workflow.':'Connect or create the admin.')",
     ),
     (
         "the version list asks the router for the Android build instead of trusting the release feed",
@@ -102,10 +103,15 @@ def main() -> int:
     src, dst = sys.argv[1], sys.argv[2]
     text = open(src, encoding="utf-8").read()
     already = 0
-    for what, anchor, repl in PATCHES:
+    for entry in PATCHES:
+        what, anchor, repl = entry[0], entry[1], entry[2]
+        # An entry may carry a fourth element: a plain-ASCII marker proving the patch is in the live script.
+        # Comparing the replacement itself fails when the replacement holds non-ASCII text (the live bundle
+        # does not keep Arabic byte-identical to this file) or when the replacement is edited after a deploy.
+        marker = entry[3] if len(entry) > 3 else repl
         n = text.count(anchor)
         if n == 0:
-            if text.count(repl) == 1:
+            if text.count(marker) >= 1:
                 print("already applied: %s" % what)
                 already += 1
                 continue
