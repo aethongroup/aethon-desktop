@@ -267,7 +267,7 @@ jobs:
           Write-Host ("closed cleanly after window close: " + $closed)
           if (-not $closed) { Get-Process CORTEX -ErrorAction SilentlyContinue | Stop-Process -Force; throw "app did not exit when its window closed" }
           Write-Host "WINDOWS SMOKE PASS (UI flows are gated in the linux-ui job on the same shared code)"
-      - name: The window dots carry no glyph in any state
+      - name: The window chrome is the system's, not a Mac window's
         shell: pwsh
         run: |
           $exe = "$env:RUNNER_TEMP\upd\CORTEX.exe"
@@ -279,11 +279,15 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList '--remote-debugging-port=9345' -PassThru
           Start-Sleep -Seconds 12
           npm install ws@8 --no-audit --no-fund | Out-Null
-          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\dots --label CORTEX --pre-size 950x650
+          # Windows and Linux get the system caption buttons (titleBarOverlay), so there are no dots of
+          # ours to inspect and the OS's buttons are not ours to click. What this asserts is the rule
+          # that holds on this OS: no macOS-style dots are drawn, and the bar keeps the system buttons'
+          # corner clear. The dot-by-dot state evidence still applies on macOS, where the dots are ours.
+          node tools/release/window-dots.mjs --port 9345 --target titlebar.html --evidence evidence\chrome --label CORTEX --pre-size 950x650 --expect-native
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'CORTEX' } | ForEach-Object { try { $_.Kill() } catch {} }
           Start-Sleep -Seconds 2
-          if ($code -ne 0) { throw "the window dots check failed" }
+          if ($code -ne 0) { throw "the window chrome check failed" }
       - name: Installed app carries the DATUM web build (read-back from the updated install)
         shell: pwsh
         run: |

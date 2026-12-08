@@ -16,6 +16,11 @@ html,body{margin:0;height:100%;background:#070b16;overflow:hidden;font:600 12.5p
 .wcs button:active{filter:brightness(.82);box-shadow:0 0 0 2px rgba(0,0,0,.24)}
 .wcs button:focus-visible{box-shadow:0 0 0 2px rgba(255,255,255,.26)}
 #x{background:#ff5f57}#m{background:#febc2e}#z{background:#28c840}
+/* Where the OS draws the caption buttons, ours are gone and the bar keeps that corner clear. A Mac
+   window on Windows is the first thing anyone notices, and the dots are also not what Windows users
+   reach for. */
+html[data-os="win32"] .wcs,html[data-os="linux"] .wcs{display:none}
+html[data-os="win32"] #bar,html[data-os="linux"] #bar{padding-inline-end:150px}
 </style>
 <div id=bar><span class=wcs><button id=x aria-label="Close"></button><button id=m aria-label="Minimize"></button><button id=z aria-label="Maximize"></button></span><div class=t><img src="icon.png" alt=""><span class=b>CORTEX</span><small>BY DATUM</small><i class=tick></i></div></div>
-<script>m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();document.getElementById('bar').ondblclick=e=>{if(e.target.closest('.t')||e.target.id==='bar')tb.max()};</script>
+<script>(function(){var o=new URLSearchParams(location.search).get('os')||'';if(o)document.documentElement.dataset.os=o})();m.onclick=()=>tb.min();z.onclick=()=>tb.max();x.onclick=()=>tb.close();document.getElementById('bar').ondblclick=e=>{if(e.target.closest('.t')||e.target.id==='bar')tb.max()};</script>

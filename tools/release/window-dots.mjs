@@ -132,6 +132,40 @@ const noGlyph = (d, when) => {
 const look = (d) => [d.bg, d.filter, d.shadow, d.transform, d.bgImg].join(' | ');
 
 (async () => {
+  /* --expect-native: the OS draws the caption buttons (Windows and Linux with titleBarOverlay), so
+     there are no dots of ours to inspect and clicking the OS's own buttons is not ours to do. What
+     this checks instead is the rule that matters there: the app draws no macOS-style dots of its own,
+     and it keeps the system buttons' corner clear. */
+  if (has('expect-native')) {
+    let pg = null, cc = null;
+    for (let i = 0; i < 60 && !pg; i++) {
+      try {
+        const ps = await pages();
+        const cand = ps.filter((x) => (x.url || '').includes(TARGET || 'titlebar.html'));
+        for (const p of cand) { cc = await connect(p); pg = p; break; }
+      } catch (e) {}
+      if (!pg) await sleep(1000);
+    }
+    if (!pg) { fail('no title bar page was found to inspect (target "' + (TARGET || 'titlebar.html') + '")'); finish(1); return; }
+    const PROBE = `(()=>{const w=document.querySelector('.wcs');const b=document.getElementById('bar');const btns=w?Array.from(w.querySelectorAll('button')):[];const vis=btns.filter(x=>getComputedStyle(x).display!=='none'&&x.getClientRects().length>0).length;const cs=b?getComputedStyle(b):null;return JSON.stringify({os:document.documentElement.dataset.os||'',hasWcs:!!w,dotsInDom:btns.length,visibleDots:vis,pad:cs?parseFloat(cs.paddingInlineEnd||cs.paddingRight||'0'):0,vw:innerWidth})})()`;
+    let d = null;
+    for (let i = 0; i < 20; i++) {
+      try { d = JSON.parse(await cc.ev(PROBE) || 'null'); } catch (e) { d = null; }
+      if (d && d.vw) break;
+      await sleep(1000);
+    }
+    if (!d) { fail('the title bar did not answer'); finish(1); return; }
+    ok('title bar reports os=' + (d.os || '(none)') + ', width ' + d.vw + 'px');
+    if (d.os === 'darwin') fail('this build draws its own chrome (os=darwin) but was asked to prove the OS draws it');
+    if (d.visibleDots !== 0) fail('the app still draws ' + d.visibleDots + ' macOS-style window dot(s) where the OS draws the caption buttons');
+    else ok('no macOS-style window dots are drawn: the caption buttons are the system\'s own');
+    if (d.pad < 100) fail('the bar reserves only ' + d.pad + 'px on the right, so the system caption buttons would sit on top of the CORTEX title');
+    else ok('the bar keeps ' + d.pad + 'px clear for the system caption buttons');
+    await cc.shot('native-chrome');
+    console.log(bad ? 'WINDOW CHROME: ' + bad + ' failure(s) for ' + LABEL : 'WINDOW CHROME PASS for ' + LABEL + ' (OS caption buttons, no dots of ours, corner kept clear)');
+    finish(bad ? 1 : 0);
+    return;
+  }
   let page = null, C = null;
   for (let i = 0; i < 60; i++) {
     try {

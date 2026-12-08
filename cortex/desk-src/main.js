@@ -70,12 +70,22 @@ const sizeEnv = process.env.AETHON_WINDOW_SIZE || '';
 const sizeMatch = /^(\d{2,5})x(\d{2,5})$/.exec(sizeEnv.trim());
 const winW = sizeMatch ? Math.max(900, Number(sizeMatch[1])) : 1280;
 const winH = sizeMatch ? Math.max(600, Number(sizeMatch[2])) : 800;
-win = new BaseWindow({width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', frame: false, icon: path.join(__dirname, 'icon.png')});
+// Window chrome follows the OS. macOS gets the frameless window and our three dots; Windows and
+// Linux get the system's own caption buttons drawn over our bar by titleBarOverlay, because a Mac
+// window on Windows reads as a mistake and because only the native controls bring Snap Layouts and
+// the system menu with them. The bar itself stays ours in both cases.
+const isMac = process.platform === 'darwin';
+const winOpts = {width: winW, height: winH, minWidth: 900, minHeight: 600, backgroundColor: '#070b16', title: 'CORTEX', icon: path.join(__dirname, 'icon.png'), frame: isMac};
+if (!isMac) {
+  winOpts.titleBarStyle = 'hidden';
+  winOpts.titleBarOverlay = {color: '#070b16', symbolColor: '#dbeeff', height: TB};
+}
+win = new BaseWindow(winOpts);
   bar = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'tb-preload.js'), contextIsolation: true, nodeIntegration: false}});
   content = new WebContentsView({webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false}});
   win.contentView.addChildView(content);
   win.contentView.addChildView(bar);
-  bar.webContents.loadFile(path.join(__dirname, 'titlebar.html'));
+  bar.webContents.loadFile(path.join(__dirname, 'titlebar.html'), {query: {os: process.platform}});
   content.webContents.setWindowOpenHandler(({url}) => { shell.openExternal(url); return {action: 'deny'}; });
   content.webContents.loadURL('app://omniverse/index.html');
   // First launch after install: use the language picked in the installer wizard.
