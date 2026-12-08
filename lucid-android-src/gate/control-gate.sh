@@ -199,6 +199,13 @@ else
 fi
 sleep 2
 shot task-done-412
+# What the app itself thinks happened, in its own words: the panel's last state line, and the service's
+# own log. Without these a failed task is just "wifi is still off" with no reason attached.
+open_panel soft
+dump_ui "$OUT/ui-after-task.xml"
+note "the panel says after the task: $(panel_text "$OUT/ui-after-task.xml" | tr '|' '\n' | tail -4 | tr '\n' ' ')"
+adb_t logcat -d -s LUCID-Control:* 2>/dev/null | tail -15 > "$OUT/control-log.txt"
+note "control log:"; sed -n 1,15p "$OUT/control-log.txt" | cut -c1-160
 adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "settings" \
   && note "Settings is in front, which is where the task left the phone" \
   || note "Settings is not in front at the end; the task may have finished from another screen"
