@@ -57,16 +57,7 @@ jobs:
         run: |
           set -e
           curl -fsS "$SITE/version.json" -o /tmp/version.json || { echo "NO VERSION FILE: $SITE/version.json did not answer"; exit 0; }
-          BUILD=$(python3 - <<'PY'
-import json
-try:
-    d = json.load(open('/tmp/version.json'))
-except Exception:
-    print('')
-    raise SystemExit
-print((d or {}).get('build', '') if isinstance(d, dict) else '')
-PY
-)
+          BUILD=$(python3 -c "import json;d=json.load(open('/tmp/version.json'));print(((d or {}).get('build','') if isinstance(d,dict) else ''))" 2>/dev/null || true)
           if [ -z "$BUILD" ]; then
             echo "NO BUILD FIELD: $SITE/version.json is not JSON with a build field ($(stat -c%s /tmp/version.json) bytes)"
             exit 0
