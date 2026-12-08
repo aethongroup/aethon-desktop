@@ -26,9 +26,19 @@ on:
         required: true
         default: 'plain'
         type: string
+      publish:
+        description: 'true makes a release from this APK once every gate above has passed; false leaves an artifact only'
+        required: false
+        default: 'false'
+        type: string
+      prove_update_from:
+        description: 'tag of the package this one must update (empty: use the download route as the baseline)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -39,6 +49,8 @@ jobs:
       VCODE: ${{ inputs.version_code }}
       SITE: ${{ inputs.site }}
       EDITION: ${{ inputs.edition }}
+      PUBLISH: ${{ inputs.publish }}
+      PROVE: ${{ inputs.prove_update_from }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +71,24 @@ jobs:
           ls cortex-android-src/app/src/main/assets | head -20
           test -s cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: no index.html in assets"; exit 1; }
           echo "assets: $(find cortex-android-src/app/src/main/assets -type f | wc -l) files, $(du -sh cortex-android-src/app/src/main/assets | cut -f1)"
+
+      - name: The page did not move while it was being pulled
+        # The APK carries a frozen copy of the site, so the only moment the two can be compared is here.
+        # 8 Dec: the published package carried 20261207130532 while the live site served 20261208112600,
+        # about 22 hours behind, and nothing in the build could see it. The stamp is the page's own
+        # <meta name="build">, written from the same value as version.json and the cache name.
+        run: |
+          set -e
+          IDX=cortex-android-src/app/src/main/assets/index.html
+          PKG=$(grep -oE '<meta name="build" content="[0-9]+"' "$IDX" | head -1 | grep -oE '[0-9]+' || true)
+          LIVE=$(curl -fsS --retry 3 "${SITE%/}/" | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
+          echo "--- packaged web build: ${PKG:-none} | live web build: ${LIVE:-unknown}"
+          test -n "$PKG" || { echo "FAIL: the pulled page carries no build stamp, so drift cannot be measured at all"; exit 1; }
+          test -n "$LIVE" || { echo "FAIL: the live site reported no build stamp, so the packaged one cannot be compared to it"; exit 1; }
+          test "$PKG" = "$LIVE" || {
+            echo "FAIL: this APK would package $PKG while the live web is $LIVE - the site moved during the build, so the package is behind before it ships"
+            exit 1; }
+          echo "PASS: the APK packages the live web build ($PKG)"
 
       - name: The opening screen is in the tree
         run: |
@@ -176,12 +206,21 @@ jobs:
           sha256sum "$APK" | tee /tmp/apk.sha256
 
       - name: The update must not lose a permission the installed app has
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
           BASE="$RUNNER_TEMP/baseline.apk"
-          curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/cortex/android
-          test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
+          if [ -n "$PROVE" ]; then
+            mkdir -p "$RUNNER_TEMP/base"
+            gh release download "$PROVE" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base"
+            BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
+            echo "baseline: $PROVE, the package this one must update"
+          else
+            curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/cortex/android
+          fi
+          test -s "$BASE" || { echo "FAIL: no baseline APK to compare the manifest against"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""
           if [ "$EDITION" = "plain" ]; then
@@ -189,6 +228,40 @@ jobs:
           fi
           python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" \
             --label "CORTEX $EDITION $VERSION" $ALLOW
+
+      - name: Publish the release, when this build was asked to
+        # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift
+        # job asks for it, so a package that matches the live site becomes a release instead of an artifact
+        # nobody downloads. A release is only ever made here, from an APK whose gates above passed.
+        if: ${{ inputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
+          NAME=$(basename "$APK")
+          TAG="cortex-android-v$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "FAIL: $TAG already exists, so this build would not be the newest package"; exit 1
+          fi
+          STAMP=$(unzip -p "$APK" assets/index.html | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
+          test -n "$STAMP" || { echo "FAIL: the APK carries no page stamp, so the release could not say which web build it packages"; exit 1; }
+          ( cd "$GITHUB_WORKSPACE" && sha256sum "$NAME" > "$NAME.sha256" )
+          printf '%s\n' \
+            "CORTEX for Android $VERSION, by DATUM." \
+            "" \
+            "This package carries the live CORTEX web build $STAMP, read back out of the signed APK." \
+            "" \
+            "It installs as an update over the CORTEX already on the phone: same package id, same signing key, a higher versionCode. Your data and settings are kept." \
+            "" \
+            "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the installed app carries; every permission the previous package declares is still declared; the opening mark is the app's own." \
+            "" \
+            "Not device-tested in this run. The launch, permission and composer checks run in the device gate, separately from this build." \
+            > /tmp/notes.md
+          gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target main \
+            --title "CORTEX Android $VERSION" --notes-file /tmp/notes.md
+          echo "published $TAG with $NAME"
 
       - uses: actions/upload-artifact@v4
         if: always()
