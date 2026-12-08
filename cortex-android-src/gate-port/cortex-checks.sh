@@ -1,0 +1,274 @@
+#!/usr/bin/env bash
+# The three CORTEX checks, appended to the ported Al-Mahdi base rather than replacing it.
+#
+# The base (run.sh, copied verbatim from almahdy-android-src/gate) has already unlocked the device, kept it
+# awake, set the immersive confirmation, installed the APK and waited for a painted tree by the time this
+# runs. Nothing here repeats that: this file only measures the three things no run has measured for CORTEX.
+#
+#   1. a tap on the app's own permission row raises Android's permission controller, and the grant sticks
+#   2. a swipe brings the navigation bar back, and a swipe down brings the status bar back, judged by the
+#      bar's own isVisible polled for 2.5 s because it is transient
+#   3. at 360 wide with the keyboard up, the composer is above the keyboard
+#
+# Every verdict is PASS, FAIL or NOT MEASURED, and NOT MEASURED fails the run the same way FAIL does.
+set -uo pipefail
+mkdir -p ev
+APK=$(ls CORTEX-*Android-*.apk 2>/dev/null | head -1)
+PKG=${PKG:-com.aethon.omniverse}
+ACT=${ACT:-$PKG/.MainActivity}
+FAILS=0; UNMEASURED=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+note() { echo "  $*"; }
+
+ui_dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "ev/c-$1.xml" >/dev/null 2>&1 || true; }
+shot() { adb exec-out screencap -p > "ev/c-$1.png" 2>/dev/null; note "shot ev/c-$1.png ($(stat -c%s "ev/c-$1.png" 2>/dev/null || echo 0) bytes)"; }
+
+# Tap the centre of the first node whose text, content-desc or class matches any needle.
+tap_any() { # $1 = dump, rest = needles; prints what it tapped
+  local f="$1"; shift
+  python3 - "$f" "$@" <<'PYTAP'
+import re, sys
+path, needles = sys.argv[1], [s.lower() for s in sys.argv[2:]]
+try:
+    xml = open(path, encoding='utf-8', errors='replace').read()
+except OSError:
+    sys.exit(2)
+for node in re.findall(r'<node[^>]*>', xml):
+    text = (re.search(r'text="([^"]*)"', node) or [None, ''])[1] or ''
+    desc = (re.search(r'content-desc="([^"]*)"', node) or [None, ''])[1] or ''
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    hay = (text + ' ' + desc + ' ' + cls).lower()
+    if not any(n in hay for n in needles):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 < 8 or y2 - y1 < 8:
+        continue
+    print((x1 + x2) // 2, (y1 + y2) // 2, (text or desc or cls))
+    sys.exit(0)
+sys.exit(1)
+PYTAP
+}
+
+# The lowest visible EditText: the composer sits at the bottom, and the highest-area one is a search field.
+edittext_center() {
+  python3 - "$1" <<'PYET'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    raise SystemExit
+best = None
+for node in re.findall(r'<node[^>]*>', xml):
+    cls = (re.search(r'class="([^"]*)"', node) or [None, ''])[1] or ''
+    if 'EditText' not in cls:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 - x1 < 20 or y2 - y1 < 10:
+        continue
+    if best is None or (y1 + y2) // 2 > best[0]:
+        best = ((y1 + y2) // 2, (x1 + x2) // 2)
+if best:
+    print(best[1], best[0])
+PYET
+}
+
+bar_visible() { # $1 = StatusBar|NavigationBar -> true|false|absent
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v want="$1" '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ want) }
+    inwin && /isVisible=/ { for (i = 1; i <= NF; i++) if ($i ~ /^isVisible=/) { sub("isVisible=", "", $i); print $i; exit } }' | head -1
+}
+app_frame() {
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk -v pkg="$PKG" '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ pkg) }
+    inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) { print substr($0, RSTART, RLENGTH); exit } }'
+}
+system_sheet_up() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -qiE "GrantPermissionsActivity|permissioncontroller"; }
+perm_granted() { adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -A3 "android.permission.$1" | grep -q "granted=true"; }
+ime_shown() { adb shell dumpsys input_method 2>/dev/null | tr -d '\r' | grep -m1 -o "mInputShown=[a-z]*" | cut -d= -f2; }
+ime_top() {
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '
+    /^  Window #[0-9]+ Window\{/ { inwin = ($0 ~ /InputMethod/) }
+    inwin && /mFrame=|frame=\[/ { if (match($0, /\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/)) {
+      s = substr($0, RSTART + 1, RLENGTH - 2); split(s, a, "\\]\\["); split(a[1], tl, ","); print tl[2]; exit } }'
+}
+band_lit() { # $1 raw frame, $2 y0, $3 y1
+  python3 - "$1" "$2" "$3" <<'PYBAND'
+import struct, sys
+path, y0, y1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+try:
+    data = open(path, 'rb').read()
+except OSError:
+    print(0); raise SystemExit
+if len(data) < 64:
+    print(0); raise SystemExit
+w, h, _ = struct.unpack('<III', data[:12])
+body = data[12:]
+if len(body) < w * h * 4:
+    body = data[16:]
+y0, y1 = max(0, y0), min(h, y1)
+lit = tot = 0
+for y in range(y0, y1, 2):
+    row = y * w * 4
+    for x in range(0, w, 6):
+        i = row + x * 4
+        if i + 3 > len(body):
+            continue
+        tot += 1
+        if (body[i] + body[i + 1] + body[i + 2]) / 3 > 60:
+            lit += 1
+print(f"{100.0 * lit / tot:.1f}" if tot else 0)
+PYBAND
+}
+
+app_in_front() { # the app's own tree on screen, never a lock screen
+  local i
+  for i in 1 2 3; do
+    ui_dump front
+    if grep -qiE 'swipe up to unlock|slide up to unlock' ev/c-front.xml 2>/dev/null; then
+      note "the lock screen is up (attempt $i): waking and unlocking"
+      adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+      adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+      adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+      adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+      sleep 3; continue
+    fi
+    if grep -qi 'CORTEX' ev/c-front.xml 2>/dev/null; then return 0; fi
+    adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+    sleep 3
+  done
+  return 1
+}
+
+echo "=== CORTEX check 1: the app's own permission row raises Android's sheet"
+adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+if ! app_in_front; then
+  unmeasured "the app would not stay in front, so its permission rows were not reached"
+else
+  if system_sheet_up; then
+    fail "a system permission sheet was up before anything was tapped: permissions asked at open"
+  else
+    note "no permission sheet at open, as intended"
+  fi
+  if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
+    set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump settings
+    note "tapped '$3' to open the app's settings"
+    for try in 1 2 3; do
+      grep -qiE 'permission|الأذونات|أذونات' ev/c-settings.xml && break
+      adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
+      sleep 1; ui_dump settings
+    done
+    if out=$(tap_any ev/c-settings.xml "permissions" "الأذونات" "أذونات"); then
+      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump perms
+      note "opened the app's Permissions section"
+      for want in CAMERA ACCESS_FINE_LOCATION; do
+        if out=$(tap_any ev/c-perms.xml "camera" "الكاميرا" "location" "الموقع"); then
+          set -- $out; note "tapping the $want row '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 3; shot "05-$want-tap"
+          if system_sheet_up; then
+            note "PASS: Android's permission controller is up for $want"
+            ui_dump "sheet-$want"
+            if out=$(tap_any "ev/c-sheet-$want.xml" "allow" "السماح" "while using"); then
+              set -- $out; adb shell input tap "$1" "$2"; sleep 3
+            fi
+            if perm_granted "$want"; then note "PASS: $want is granted in the installed package"
+            else fail "$want is not granted after Allow, so the sheet and the state disagree"; fi
+          else
+            fail "tapping the app's own $want row raised no system sheet: the app is answering the request itself"
+          fi
+        else
+          unmeasured "no $want row in the app's Permissions section (ev/c-perms.xml)"
+        fi
+      done
+    else
+      unmeasured "the app's settings offered no Permissions section (ev/c-settings.xml), so no permission row was reached"
+    fi
+  else
+    unmeasured "no settings tile in the app's own tree (ev/c-front.xml), so no permission row was reached"
+  fi
+fi
+
+echo "=== CORTEX check 2: the bars come back on a gesture"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+if ! app_in_front; then
+  unmeasured "the app was not in front, so the bar gesture was not measured against CORTEX"
+else
+  FRAME=$(app_frame); DISP=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)
+  note "the app's window frame: ${FRAME:-not reported}, display ${DISP:-unknown}"
+  W=${DISP%x*}; HH=${DISP#*x}
+  [ -z "${W:-}" ] && W=1080; [ -z "${HH:-}" ] && HH=1920
+  adb shell input swipe $(( W / 2 )) $(( HH - 4 )) $(( W / 2 )) $(( HH / 2 )) 400
+  B=false
+  for i in $(seq 1 12); do
+    one=$(bar_visible NavigationBar)
+    [ "${one:-}" = true ] && { B=true; break; }
+    sleep 0.2
+  done
+  note "after a swipe up from the bottom edge the navigation bar's isVisible over 2.5 s: $B"
+  adb shell input swipe $(( W / 2 )) 4 $(( W / 2 )) $(( HH / 2 )) 400
+  T=false
+  for i in $(seq 1 12); do
+    one=$(bar_visible StatusBar)
+    [ "${one:-}" = true ] && { T=true; break; }
+    sleep 0.2
+  done
+  note "after a swipe down from the top edge the status bar's isVisible over 2.5 s: $T"
+  shot 10-after-swipes
+  if [ "$B" = true ] && [ "$T" = true ]; then note "PASS: both bars come back on their gestures"
+  elif [ "$B" = true ]; then fail "the status bar does not come back on a swipe down (the navigation bar does)"
+  elif [ "$T" = true ]; then fail "the navigation bar does not come back on a swipe up (the status bar does)"
+  else fail "neither bar comes back on its gesture: fullscreen is a one-way door for the person using it"; fi
+fi
+
+echo "=== CORTEX check 3: the composer above the keyboard at 360"
+adb shell wm size 360x800 >/dev/null 2>&1; adb shell wm density 160 >/dev/null 2>&1; sleep 3
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 6
+if ! app_in_front; then
+  unmeasured "at 360 the app was not in front, so the keyboard case was not measured"
+else
+  ui_dump 360
+  xy=$(edittext_center ev/c-360.xml)
+  if [ -z "${xy:-}" ]; then
+    if out=$(tap_any ev/c-360.xml "notes" "ملاحظات"); then
+      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump 360-notes; xy=$(edittext_center ev/c-360-notes.xml)
+    fi
+  fi
+  if [ -z "${xy:-}" ]; then
+    unmeasured "no EditText composer at 360, on the dashboard or in Notes (ev/c-360.xml)"
+  else
+    set -- $xy; note "tapping the composer EditText at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
+    [ "$(ime_shown)" != true ] && { note "no keyboard after the first tap, tapping once more"; adb shell input tap "$1" "$2"; sleep 3; }
+    if [ "$(ime_shown)" = true ]; then
+      adb exec-out screencap > ev/_c-kb.raw 2>/dev/null; shot 11-360-keyboard
+      TOP=$(ime_top); note "keyboard window top: ${TOP:-not reported}"
+      if [ -n "${TOP:-}" ]; then
+        LIT=$(band_lit ev/_c-kb.raw $(( TOP - 150 )) "$TOP")
+        note "${LIT}% of the band just above the keyboard is lit"
+        if awk "BEGIN{exit !(${LIT:-0} >= 3)}"; then note "PASS: the composer is above the keyboard"
+        else fail "the band above the keyboard is empty (${LIT}% lit), so the composer is not lifted at 360"; fi
+      else
+        unmeasured "the keyboard's top edge was not reported, so the composer's position was not measured"
+      fi
+    else
+      fail "tapping the composer did not raise the keyboard (mInputShown=$(ime_shown))"
+    fi
+  fi
+fi
+adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1
+
+echo "=== CORTEX checks: $FAILS failed, $UNMEASURED not measured"
+if [ "$FAILS" -gt 0 ]; then echo "CORTEX RESULT: $FAILS check(s) failed"; exit 1; fi
+if [ "$UNMEASURED" -gt 0 ]; then echo "CORTEX RESULT: NOT MEASURED - $UNMEASURED check(s)"; exit 1; fi
+echo "CORTEX RESULT: all three checks passed"
