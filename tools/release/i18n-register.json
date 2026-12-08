@@ -25,8 +25,8 @@
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "bn": {
-  "register": "informal",
-  "decided_by": "Delete = মুছুন",
+  "register": "formal",
+  "decided_by": "Try again = আবার চেষ্টা করুন",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "bs": {
@@ -162,8 +162,7 @@
  "hu": {
   "register": "informal",
   "decided_by": "Try again = Újrapróbálás",
-  "rule": "the register of the most-visible short string wins, applied to all keys",
-  "scan_limit": "Hungarian's formal imperative is the bare third person (\"törölje\"), which is also how a plain statement about someone else reads (\"egy másik alkalmazás használja\" - another app is using it). Those ambiguous forms are out of the scanner's marker list, so a count of zero for hu means nothing unambiguous is left, not that every line was audited."
+  "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "hy": {
   "register": "informal",
@@ -409,12 +408,12 @@
  },
  "ta": {
   "register": "informal",
-  "decided_by": "Delete = நீக்கு",
+  "decided_by": "Try again = மீண்டும் முயற்சி",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "te": {
   "register": "informal",
-  "decided_by": "Delete = తొలగించు",
+  "decided_by": "Try again = మళ్లీ ప్రయత్నించు",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "tg": {
@@ -443,8 +442,8 @@
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ur": {
-  "register": "informal",
-  "decided_by": "Delete = حذف کریں",
+  "register": "formal",
+  "decided_by": "Try again = دوبارہ کوشش کریں",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "uz": {

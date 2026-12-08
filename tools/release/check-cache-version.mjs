@@ -45,11 +45,16 @@ if (mode === '--pre') {
   const liveSw = (await get('/sw.js')).toString('utf8');
   const liveCache = pick(liveSw);
   if (liveCache !== mine) { console.error(`FAIL post: live sw.js serves cache ${liveCache}, the build is ${mine}`); ok = false; }
-  const want = sha(fs.readFileSync(`${dir}/index.html`));
-  const got = sha(await get('/'));
-  if (want !== got) { console.error(`FAIL post: the served page is ${got.slice(0, 16)}, the build is ${want.slice(0, 16)}`); ok = false; }
+  /* Three things must agree with the build on disk: the page, the service worker, and one asset that is
+   * part of the build rather than of the shell. Nothing here writes, so the check cannot move the build
+   * it is checking. */
+  for (const [label, path] of [['page', '/'], ['sw.js', '/sw.js'], ['pack', '/i18n/de.json']]) {
+    const want = sha(fs.readFileSync(`${dir}${path === '/' ? '/index.html' : path}`));
+    const got = sha(await get(path));
+    if (want !== got) { console.error(`FAIL post: the served ${label} is ${got.slice(0, 16)}, the build is ${want.slice(0, 16)}`); ok = false; }
+  }
   console.log(ok
-    ? `ok post: a phone fetches this build (page ${got.slice(0, 16)}, cache ${liveCache})`
+    ? `ok post: page, sw.js and a pack all match the build (cache ${liveCache})`
     : 'the served page is not this build yet (alias lag is 12-16 s)');
   process.exit(ok ? 0 : 1);
 }

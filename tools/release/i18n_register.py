@@ -19,7 +19,8 @@ GLOSSARY = 'tools/release/i18n-register.json'
 # Locales whose software norm is the formal register. Japanese and Korean politeness is the norm for
 # consumer software in those markets, not stiffness; German, Russian, Turkish, Persian and Hindi are
 # recorded as formal because the pack's own buttons already are.
-FORMAL = {'de', 'ru', 'tr', 'fa', 'hi', 'ja', 'ko'}
+# 'ur' and 'bn' are here because their packs' own buttons are formal ("حذف کریں", "বাতিল করুন").
+FORMAL = {'de', 'ru', 'tr', 'fa', 'hi', 'ur', 'bn', 'ja', 'ko'}
 
 # Markers that contradict the chosen register. Only the languages with a live T-V distinction in the
 # packs are listed; the rest are neutral and cannot mismatch. Hungarian is the hard one: its formal
