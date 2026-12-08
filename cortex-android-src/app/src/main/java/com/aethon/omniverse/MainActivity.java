@@ -1312,11 +1312,24 @@ public class MainActivity extends Activity {
                     MainActivity.this.chooser.onReceiveValue(null);
                 }
                 MainActivity.this.chooser = valueCallback;
+                /* What the page asked for, said out loud: whether it asked for a capture, what it
+                   accepts, and which action the wrapper launches. Without this the gate had to read
+                   a log line from another product's shell to decide whether the camera tile opened
+                   anything, and it failed every run for a line this app never wrote. */
+                boolean capture = fileChooserParams.isCaptureEnabled();
+                String[] accept = fileChooserParams.getAcceptTypes();
+                android.content.Intent chooserIntent = fileChooserParams.createIntent();
+                android.util.Log.i("CORTEX", "filechooser capture=" + capture
+                        + " accept=" + (accept == null || accept.length == 0 ? "none"
+                                : android.text.TextUtils.join(",", accept))
+                        + " action=" + chooserIntent.getAction());
                 try {
-                    MainActivity.this.startActivityForResult(fileChooserParams.createIntent(), MainActivity.PICK);
+                    MainActivity.this.startActivityForResult(chooserIntent, MainActivity.PICK);
                     return true;
                 } catch (ActivityNotFoundException e) {
                     MainActivity.this.chooser = null;
+                    android.util.Log.i("CORTEX", "filechooser capture=" + capture
+                            + " launch failed: no activity for " + chooserIntent.getAction());
                     return false;
                 }
             }
