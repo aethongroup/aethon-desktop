@@ -199,6 +199,20 @@ app_in_front() { # the app's own tree on screen, never a lock screen
   local i
   for i in 1 2 3; do
     ui_dump front
+    # The keyguard came up mid-run in #17 (frame f28: "Swipe up to unlock" at 13:31) and every phase behind
+    # it measured nothing - a launch behind a lock screen looks exactly like an app that will not come to
+    # the front. Assert it is gone rather than assume a swipe worked, and say so if it will not go.
+    if adb shell dumpsys window 2>/dev/null | grep -q 'isKeyguardShowing=true'; then
+      note "the keyguard is up (attempt $i): dismissing before anything is tapped"
+      adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+      adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+      sleep 2
+      if adb shell dumpsys window 2>/dev/null | grep -q 'isKeyguardShowing=true'; then
+        unmeasured "the keyguard would not dismiss (isKeyguardShowing=true after wm dismiss-keyguard and a swipe), so nothing behind it was measured"
+        return 1
+      fi
+      note "keyguard dismissed: isKeyguardShowing=false"
+    fi
     # CORTEX's own dashboard carries a control labelled "Swipe up to unlock" (its lock screen), so the phrase
     # alone is not a locked phone: a phone is locked when the phrase is there and the app's own content is not.
     if grep -qiE 'swipe up to unlock|slide up to unlock' ev/c-front.xml 2>/dev/null && ! grep -qi 'CORTEX' ev/c-front.xml 2>/dev/null; then
