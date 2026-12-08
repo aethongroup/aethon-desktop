@@ -40,14 +40,17 @@ import java.security.MessageDigest;
 final class Updater {
 
     private static final String TAG = "ORION";
-    // The version list the whole family publishes to, served by our own
-    // download host: one entry per product and platform. The app asks this and
-    // nothing else. GitHub's API answered 404 to the app's own unauthenticated
+    // The version list the whole family publishes to: one entry per product and
+    // platform, served as a static file on Pages. The app asks this and nothing
+    // else. It used to be a Worker route (aethon-dl.../dl/versions); that host
+    // started answering 429 "error code: 1027" to every path, including its own
+    // root, which took every updater in the family down at once. The static file
+    // costs no Worker requests and the JSON shape is the same. GitHub's API answered 404 to the app's own unauthenticated
     // request (ORION 0.4.9 read "update check failed" on the phone), and a
     // client that needs credentials to learn its own version is the wrong
     // client for an app the person installs by hand.
     private static final String VERSIONS =
-            "https://aethon-dl.aethongroup.workers.dev/dl/versions";
+            "https://datum-dl.pages.dev/versions.json";
     private static final String PRODUCT = "orion";
     private static final String PLATFORM = "android";
 

@@ -12,7 +12,7 @@ set -uo pipefail
 
 LINE=${1:-}
 LOG=${2:-/dev/null}
-HOST="https://aethon-dl.aethongroup.workers.dev/dl/versions"
+HOST="https://datum-dl.pages.dev/versions.json"
 
 case "$LINE" in
   *"update check failed"*)
