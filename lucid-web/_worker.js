@@ -374,22 +374,11 @@ async function handleImage(env, body, ctx) {
   if (!prompt) return new Response('no prompt', { status: 400, headers: CORS });
   const en = await imagePrompt(env, prompt);
   const jsonImg = (b64, src) => new Response(JSON.stringify({ image: b64, prompt: en }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': src } });
-  if (env.AI) {
-    for (const [m, args] of [['@cf/black-forest-labs/flux-1-schnell', { prompt: en, steps: 6 }], ['@cf/bytedance/stable-diffusion-xl-lightning', { prompt: en }]]) {
-      const ti = Date.now();
-      try {
-        const r = await timeout(env.AI.run(m, args), 40000);
-        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti); return jsonImg(r.image, m); }
-        if (r instanceof ReadableStream || (r && r.getReader)) {
-          const buf = new Uint8Array(await new Response(r).arrayBuffer());
-          let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-          usage(env, ctx, 'image', m, 1, Date.now() - ti);
-          return jsonImg(btoa(s), m);
-        }
-        usage(env, ctx, 'image', m, 0, Date.now() - ti);
-      } catch (e) { usage(env, ctx, 'image', m, 0, Date.now() - ti); }
-    }
-  }
+  /* Pollinations first, and deliberately: it is free and keyless, while the Workers AI pool is a
+     10,000-neuron daily allowance shared with three other DATUM products. Image was the first thing
+     refused every day, and a refusal that costs nothing upstream is the right primary. Workers AI
+     stays behind it. A failure here records the status and the first words of the body, because a
+     bare "it failed" is what made the last investigation take a night. */
   const tp = Date.now();
   try {
     /* POST with the prompt in the body: a prompt in a URL path is written down by every proxy and log on the way. */
@@ -398,21 +387,48 @@ async function handleImage(env, body, ctx) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ prompt: en, size: '768x768', n: 1, response_format: 'b64_json', model: 'flux', nologo: true })
     }), 45000);
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (r.ok) {
-      const ct = (r.headers.get('content-type') || '').toLowerCase();
       if (/json/.test(ct)) {
         const j = await r.json();
         const b64 = (j && j.data && j.data[0] && (j.data[0].b64_json || j.data[0].b64)) || (j && j.image) || '';
         if (b64) { usage(env, ctx, 'image', 'pollinations', 1, Date.now() - tp); return jsonImg(String(b64).replace(/^data:[^,]+,/, ''), 'pollinations'); }
+        usage(env, ctx, 'image', 'pollinations empty-json', 0, Date.now() - tp);
       } else {
         const buf = new Uint8Array(await r.arrayBuffer());
-        let s = ''; for (let i = 0; i < buf.length; i += 8192) s += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
-        if (buf.byteLength > 2000) { usage(env, ctx, 'image', 'pollinations', 1, Date.now() - tp); return jsonImg(btoa(s), 'pollinations'); }
+        if (buf.byteLength > 2000) {
+          let s2 = ''; for (let i = 0; i < buf.length; i += 8192) s2 += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+          usage(env, ctx, 'image', 'pollinations', 1, Date.now() - tp);
+          return jsonImg(btoa(s2), 'pollinations');
+        }
+        usage(env, ctx, 'image', 'pollinations small ' + ct + ' ' + buf.byteLength, 0, Date.now() - tp);
       }
+    } else {
+      const snip = (await r.text()).slice(0, 70).replace(/\s+/g, ' ');
+      usage(env, ctx, 'image', ('pollinations ' + r.status + ' ' + snip).slice(0, 80), 0, Date.now() - tp);
     }
-  } catch (e) {}
+  } catch (e) {
+    usage(env, ctx, 'image', ('pollinations err ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - tp);
+  }
+  if (env.AI) {
+    for (const [m, args] of [['@cf/black-forest-labs/flux-1-schnell', { prompt: en, steps: 6 }], ['@cf/bytedance/stable-diffusion-xl-lightning', { prompt: en }]]) {
+      const ti = Date.now();
+      try {
+        const r = await timeout(env.AI.run(m, args), 40000);
+        if (r && r.image) { usage(env, ctx, 'image', m, 1, Date.now() - ti); return jsonImg(r.image, m); }
+        if (r instanceof ReadableStream || (r && r.getReader)) {
+          const buf = new Uint8Array(await new Response(r).arrayBuffer());
+          let s2 = ''; for (let i = 0; i < buf.length; i += 8192) s2 += String.fromCharCode.apply(null, buf.subarray(i, i + 8192));
+          usage(env, ctx, 'image', m, 1, Date.now() - ti);
+          return jsonImg(btoa(s2), m);
+        }
+        usage(env, ctx, 'image', m, 0, Date.now() - ti);
+      } catch (e) { usage(env, ctx, 'image', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - ti); }
+    }
+  }
   return new Response(JSON.stringify({ error: 'busy' }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }
+
 async function handleVision(env, body, ctx) {
   const data = String(body.image || '').replace(/^data:[^,]+,/, '');
   if (!data || !env.AI) return new Response(JSON.stringify({ error: 'no image' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
@@ -421,12 +437,23 @@ async function handleVision(env, body, ctx) {
   const errs = [];
   const mime = (String(body.image || '').match(/^data:([^;,]+)[;,]/) || [])[1] || 'image/jpeg';
   if (geminiKey(env)) {
-    const tg = Date.now();
-    try {
-      const g = await geminiVision(env, data, mime, prompt);
-      usage(env, ctx, 'vision', 'gemini ' + g.model, 1, Date.now() - tg);
-      return new Response(JSON.stringify({ text: g.text }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'gemini ' + g.model } });
-    } catch (e) { usage(env, ctx, 'vision', 'gemini', 0, Date.now() - tg); errs.push('gemini: ' + String(e.message || e).slice(0, 140)); }
+    /* A 503 or a 429 from Gemini is the model being busy for a moment, not the model being unable to
+       read images. Treating it as a provider failure moves a request that would have worked onto a
+       dead Workers AI model, so a busy upstream gets a short backoff and the same provider again. */
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const tg = Date.now();
+      try {
+        const g = await geminiVision(env, data, mime, prompt);
+        usage(env, ctx, 'vision', 'gemini ' + g.model, 1, Date.now() - tg);
+        return new Response(JSON.stringify({ text: g.text }), { headers: { ...CORS, 'content-type': 'application/json', 'x-lucid-source': 'gemini ' + g.model } });
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        usage(env, ctx, 'vision', ('gemini' + (attempt ? ' retry' + attempt : '') + ' ' + msg).slice(0, 80), 0, Date.now() - tg);
+        errs.push('gemini: ' + msg.slice(0, 140));
+        if (!/-(429|500|502|503|504)|overload|unavailable|busy|timeout/i.test(msg) || attempt === 2) break;
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
   }
   const dataUrl = 'data:' + mime + ';base64,' + data;
   const msgInput = { messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 600 };
