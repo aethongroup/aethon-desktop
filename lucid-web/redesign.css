@@ -71,6 +71,11 @@ html[data-theme="light"] .orb{
    is a control a phone user never sees. */
 .topbar .acct-mount{display:inline-flex;align-items:center;flex:none;order:1;margin-inline-start:auto}
 .topbar .acct-mount:empty{display:none}
+/* The shared account pill draws a 7px blue dot before its label. It is not a state: the script adds
+   .on to the button when someone is signed in and never touches the dot, so in this header it is a
+   bullet with no meaning sitting against the one control that asks for trust. The label already says
+   what the control is, so the dot goes. */
+.topbar .acct-mount .datum-account-btn .dot{display:none}
 @media (max-width:720px){
   .topbar .top-actions{display:none}
   .topbar{padding-top:calc(10px + var(--sat))}

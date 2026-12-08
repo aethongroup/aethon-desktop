@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v813">
+<meta name="lucid-build" content="v814">
 <meta name="build" content="v774">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -60,6 +60,8 @@ if(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من
 /* ---------- in-app update card ---------- */
 #otacard{position:fixed;left:50%;z-index:100001;width:420px;width:min(calc(100vw - 28px),420px);margin-left:-210px;margin-left:calc(min(calc(100vw - 28px),420px) / -2);bottom:118px;bottom:calc(118px + env(safe-area-inset-bottom,0px));display:none;-webkit-box-align:center;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;border:1px solid rgba(124,92,255,.30);background:rgba(16,14,26,.90);color:var(--txt,#ECECF1);box-shadow:0 18px 46px rgba(0,0,0,.42),0 0 0 1px rgba(124,92,255,.08) inset;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Tajawal','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
 html[data-theme="light"] #otacard{background:rgba(252,251,255,.94);border-color:rgba(124,92,255,.28);box-shadow:0 16px 40px rgba(30,26,60,.16)}
+#otacard{position:static;left:auto;bottom:auto;margin:0 0 8px;margin-left:0;width:auto;max-width:none}
+body:has(#otacard.up) .messages,body:has(#otacard.up) .welcome{padding-bottom:84px}
 #otacard.up{display:-webkit-box;display:flex;animation:ota-in .42s cubic-bezier(.2,.75,.25,1) both}
 #otacard .ota-mark{position:relative;width:26px;height:26px;flex:none}
 #otacard .ota-mark i{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:center/cover no-repeat url(icon-192.png);box-shadow:0 0 16px rgba(124,92,255,.5)}
@@ -364,7 +366,13 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
         if(!state.visible||!node||node.contains(e.target))return;
         api.dismiss();
       },true);
-      document.body.appendChild(node);
+      /* The card goes inside the composer bar, not loose on the body. Fixed to the viewport it sat
+         wherever the screen height put it - over the hero chips and the last suggestion at 360 - and
+         the only escape was tapping it away. In the bar it is always directly above the composer at
+         every height, and the page reserves its height (see the :has rule in the style block) so it
+         cannot cover content either. */
+      var wrap=document.querySelector('.composer-wrap');
+      if(wrap&&wrap.firstChild){wrap.insertBefore(node,wrap.firstChild);}else{document.body.appendChild(node);}
     }
     var txt=node.querySelector('.ota-txt');
     var err=(state.status==='error'&&state.error)?true:false;

@@ -387,6 +387,35 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) { Log.w(TAG, "export failed " + e); }
         }
 
+        /* Printing, which the page does by opening a blank window and calling print() - something a
+           WebView never does, so the chat print button was dead in the app. The finished HTML is
+           loaded into an off-screen WebView and handed to Android's print framework, which is the
+           only place a phone can print from. */
+        @android.webkit.JavascriptInterface
+        public void printHtml(String html) {
+            if (html == null || html.length() == 0) return;
+            runOnUiThread(() -> {
+                try {
+                    final android.webkit.WebView w = new android.webkit.WebView(MainActivity.this);
+                    w.setWebViewClient(new android.webkit.WebViewClient() {
+                        @Override public void onPageFinished(android.webkit.WebView v, String url) {
+                            try {
+                                android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                                if (pm == null) { Log.w(TAG, "print: no PrintManager"); return; }
+                                String job = "LUCID " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date());
+                                pm.print(job, v.createPrintDocumentAdapter(job), new android.print.PrintAttributes.Builder()
+                                        .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                                        .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
+                                        .build());
+                                Log.i(TAG, "print job handed to Android: " + job);
+                            } catch (Exception e) { Log.w(TAG, "print failed " + e); }
+                        }
+                    });
+                    w.loadDataWithBaseURL("https://lucid-aethon.pages.dev/", html, "text/html", "utf-8", null);
+                } catch (Exception e) { Log.w(TAG, "print failed " + e); }
+            });
+        }
+
         /* Whether Android's mixer actually has audio playing. A WebView can decode a clip and
            produce no sound; this is the platform's own answer, not the page's. */
         @android.webkit.JavascriptInterface

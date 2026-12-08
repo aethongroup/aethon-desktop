@@ -384,6 +384,13 @@
       html += '</div>';
     });
     html += '<div class="f">' + new Date().toLocaleString() + '</div></body></html>';
+    /* The app cannot open a window. A WebView never creates one (no multi-window support), so this
+       ended in a "Popup blocked" toast and a chat could not be printed on the phone at all. Android
+       prints through its own framework, so the finished HTML goes to the native bridge when the app
+       carries it; the browser path below stays for the web. */
+    if (window.LucidAndroid && window.LucidAndroid.printHtml) {
+      try { window.LucidAndroid.printHtml(html); return; } catch (e) {}
+    }
     var w = window.open('', '_blank');
     if (!w) { toast(t('المتصفح منع النافذة', 'Popup blocked')); return; }
     w.document.write(html); w.document.close();
