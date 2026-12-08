@@ -14,6 +14,7 @@ on:
       - 'lucid-web/**'
       - 'tools/release/site-zip.mjs'
       - 'tools/release/verify-site.mjs'
+      - 'tools/release/lucid-build-line.mjs'
       - '.github/workflows/lucid-site-guard.yml'
   workflow_dispatch:
 
@@ -36,3 +37,18 @@ jobs:
           echo "upload this file: $RUNNER_TEMP/lucid-site.zip"
       - name: Prove the live site is the whole site
         run: node tools/release/verify-site.mjs --url https://lucid-aethon.pages.dev --web lucid-web
+
+      # The build line a person reads inside the app comes from <meta name="lucid-build">, and the build's
+      # own version is the CACHE constant in sw.js. If those two drift, the app tells him a build number
+      # that is not the bytes it is running. This checks the served pair, and the selftest first, so a
+      # comparison that stopped working cannot pass by saying nothing.
+      - name: The build-line comparison can fail, and this proves it
+        run: node tools/release/lucid-build-line.mjs --selftest
+      - name: The build line the app prints is the build the site serves
+        run: |
+          set -e
+          D="$RUNNER_TEMP/live"
+          mkdir -p "$D"
+          curl -fsSL "https://lucid-aethon.pages.dev/?guard=$GITHUB_RUN_ID" -o "$D/index.html"
+          curl -fsSL "https://lucid-aethon.pages.dev/sw.js?guard=$GITHUB_RUN_ID" -o "$D/sw.js"
+          node tools/release/lucid-build-line.mjs "$D"

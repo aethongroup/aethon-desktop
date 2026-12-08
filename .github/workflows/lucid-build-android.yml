@@ -113,6 +113,10 @@ jobs:
           printf '%s' "$WEB_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "FAIL: the web sha256 in the manifest is not a sha256: '$WEB_SHA'"; exit 1; }
           { echo "AND_NAME=$AND_NAME"; echo "AND_SHA=$AND_SHA"; echo "WEB_NAME=$WEB_NAME"; echo "WEB_SHA=$WEB_SHA"; } >> "$GITHUB_ENV"
 
+      - name: The freshness comparison can fail, and this proves it
+        shell: bash
+        run: node tools/release/stamp-fresh.mjs --selftest
+
       - name: The payload must not be older than the site it was packed against
         shell: bash
         run: |
@@ -129,28 +133,12 @@ jobs:
           # fresh payload from the tree the site is serving and build that. An unreadable live build fails
           # too: a freshness check that cannot read the site has not passed, it has not run.
           test -n "$AT_PACK" || { echo "FAIL: this manifest records no site_build_at_pack, so there is nothing to hold the payload to. Pack it with 'LUCID payload from the repo trees'."; exit 1; }
-          HN=$(echo "${HAVE#v}" | grep -E '^[0-9]+$' || true)
-          PN=$(echo "${AT_PACK#v}" | grep -E '^[0-9]+$' || true)
-          test -n "$HN" -a -n "$PN" || { echo "FAIL: could not read a numeric build from web_build '$HAVE' or site_build_at_pack '$AT_PACK'"; exit 1; }
-          if [ "$HN" -lt "$PN" ]; then
-            echo "FAIL: the payload carries $HAVE, older than the $AT_PACK the site was serving when it was packed, so this APK would ship a shell the site had already replaced. Pack a fresh payload."
-            exit 1
-          fi
           LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
-          if [ -z "$LIVE" ]; then
-            echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A build that cannot show it carries the site's build does not ship."
-            exit 1
-          elif [ "$LIVE" = "$HAVE" ]; then
-            echo "the site is still serving $LIVE, the build this payload carries"
-          else
-            LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
-            test -n "$LN" || { echo "FAIL: the live site's build id '$LIVE' is not a build number, so this payload cannot be compared with it"; exit 1; }
-            if [ "$HN" -lt "$LN" ]; then
-              echo "FAIL: the site is serving $LIVE and this payload carries $HAVE (packed when the site was $AT_PACK), so this APK would hand him an app the site has already replaced. Cut a fresh payload from the tree the site is serving and build that."
-              exit 1
-            fi
-            echo "the site is serving $LIVE and this payload carries $HAVE, which is newer than the site; nothing stale ships, and the next payload picks up $LIVE."
-          fi
+          test -n "$LIVE" || { echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A build that cannot show it carries the site's build does not ship."; exit 1; }
+          # The comparison itself lives in a script so it can be shown to fail: the step above proves the
+          # comparison rejects a stale pair, and this call is the real numbers. An inline shell comparison
+          # with no planted fault is the shape of check that silently passes when it stops working.
+          node tools/release/stamp-fresh.mjs --payload "$HAVE" --at-pack "$AT_PACK" --live "$LIVE"
           # A payload release is readable a moment before its assets settle, so a hash that does not match
           # on the first read is not yet a wrong payload: LUCID's v789 build failed here on a mismatch that
           # hashed correctly a minute later. Re-read before calling it wrong - and if it is still wrong
