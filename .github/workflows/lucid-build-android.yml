@@ -121,11 +121,13 @@ jobs:
           HAVE=$(jq -r .web_build /tmp/manifest.json)
           AT_PACK=$(jq -r '.site_build_at_pack // ""' /tmp/manifest.json)
           echo "payload $MANIFEST carries web build $HAVE; the site was serving ${AT_PACK:-nothing recorded} when it was packed"
-          # The payload records the site's build as it was WHEN THE PAYLOAD WAS PACKED. That is the number
-          # to hold it to. Comparing it with the live site here would fail a correct payload the moment the
-          # next deploy landed - LUCID deploys every few minutes - and a guard that cries wolf gets switched
-          # off. So: a payload older than the site it was packed against is a defect and fails; a site that
-          # has moved on since is expected and only warns.
+          # The payload records the site's build as it was WHEN THE PAYLOAD WAS PACKED, and the site is read
+          # again here. Both numbers matter and both now fail: a payload older than the site it was packed
+          # against is a defect, and a payload older than what the site is serving right now is the defect
+          # this step used to warn about - an APK that hands him an app the site already replaced, which is
+          # how IDENT's app fell behind its web version. The remedy is not to build anyway, it is to cut a
+          # fresh payload from the tree the site is serving and build that. An unreadable live build fails
+          # too: a freshness check that cannot read the site has not passed, it has not run.
           test -n "$AT_PACK" || { echo "FAIL: this manifest records no site_build_at_pack, so there is nothing to hold the payload to. Pack it with 'LUCID payload from the repo trees'."; exit 1; }
           HN=$(echo "${HAVE#v}" | grep -E '^[0-9]+$' || true)
           PN=$(echo "${AT_PACK#v}" | grep -E '^[0-9]+$' || true)
@@ -136,11 +138,18 @@ jobs:
           fi
           LIVE=$(curl -fsSL --retry 4 --retry-all-errors https://lucid-aethon.pages.dev/sw.js | grep -o 'const C = "[^"]*"' | grep -o '"[^"]*"' | tr -d '"' || true)
           if [ -z "$LIVE" ]; then
-            echo "WARN: the live site served no build id, so whether it has moved on since the pack is unmeasured. The payload's own record, $AT_PACK, still stands and was checked above."
+            echo "FAIL: the live site served no build id after four retries, so whether this payload is still the site's build is unmeasured. A build that cannot show it carries the site's build does not ship."
+            exit 1
           elif [ "$LIVE" = "$HAVE" ]; then
             echo "the site is still serving $LIVE, the build this payload carries"
           else
-            echo "WARN: the site is now serving $LIVE and this payload carries $HAVE, packed when the site was $AT_PACK. A newer site is expected; this APK ships the shell it carries and the next payload picks up $LIVE."
+            LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
+            test -n "$LN" || { echo "FAIL: the live site's build id '$LIVE' is not a build number, so this payload cannot be compared with it"; exit 1; }
+            if [ "$HN" -lt "$LN" ]; then
+              echo "FAIL: the site is serving $LIVE and this payload carries $HAVE (packed when the site was $AT_PACK), so this APK would hand him an app the site has already replaced. Cut a fresh payload from the tree the site is serving and build that."
+              exit 1
+            fi
+            echo "the site is serving $LIVE and this payload carries $HAVE, which is newer than the site; nothing stale ships, and the next payload picks up $LIVE."
           fi
           # A payload release is readable a moment before its assets settle, so a hash that does not match
           # on the first read is not yet a wrong payload: LUCID's v789 build failed here on a mismatch that
