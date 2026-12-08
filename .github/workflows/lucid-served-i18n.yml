@@ -16,6 +16,8 @@ on:
       - 'lucid-web/i18n-src.json'
       - 'lucid-web/app.js'
       - 'tools/release/i18n-served-gate.mjs'
+      - 'tools/release/i18n-english-words.mjs'
+      - 'tools/release/i18n-english-words.baseline.json'
       - '.github/workflows/lucid-served-i18n.yml'
 
 jobs:
@@ -27,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: No pack holds a half-translated sentence
+        run: node tools/release/i18n-english-words.mjs --selftest
       - name: The served packs carry every string the app asks for
         run: node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev --selftest
       - name: The same gate must go red where there is no LUCID pack

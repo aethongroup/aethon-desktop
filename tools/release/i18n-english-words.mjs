@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+/* Half-translated sentences, found mechanically: the closed set of English function words.
+ *
+ * A pack can carry every key and still hold English sentences - "Read-only browser of device
+ * storage" sitting in a German pack that the presence gate called complete. Key counts cannot see
+ * that. The little words can: no language on the list shares "the, and, with, your, onto, into,
+ * that, from, this, these, those, their, there, which, while, would, should, because, before,
+ * after, about, only". Nouns are deliberately not in the set: apps, site, dashboard and friends are
+ * legitimate loanwords and must stay untouched.
+ *
+ * The baseline only shrinks on its own. Growing it needs --accept-new, which prints every entry it
+ * is about to accept, because a guard that writes its own baseline and then reads it back can never
+ * fail.
+ *
+ * Usage:
+ *   node tools/release/i18n-english-words.mjs                 # gate: fail on any hit not in the baseline
+ *   node tools/release/i18n-english-words.mjs --print-all     # list every hit, pass or fail
+ *   node tools/release/i18n-english-words.mjs --accept-new    # print and accept the current new hits
+ *   node tools/release/i18n-english-words.mjs --selftest      # planted English sentence, expect red
+ */
+import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const flag = (k) => args.includes('--' + k);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const WEB = opt('web', 'lucid-web');
+const DIR = join(WEB, 'i18n');
+const BASELINE = opt('baseline', 'tools/release/i18n-english-words.baseline.json');
+
+const WORDS = ['the', 'and', 'with', 'your', 'onto', 'into', 'that', 'from', 'this', 'these', 'those',
+  'their', 'there', 'which', 'while', 'would', 'should', 'because', 'before', 'after', 'about', 'only'];
+const RE = new RegExp('\\b(' + WORDS.join('|') + ')\\b', 'gi');
+
+function loadPack(file, dir = DIR) {
+  const src = readFileSync(join(dir, file), 'utf8');
+  const m = src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
+  if (!m) throw new Error(file + ': not a keyed object literal');
+  return new Function('return (' + m[1] + ');')();
+}
+
+function scanPacks(dir = DIR) {
+  const hits = [];
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) {
+    const code = f.replace(/\.js$/, '');
+    if (code === 'en' || code === 'en-US') continue; /* the source itself is English on purpose */
+    let pack;
+    try { pack = loadPack(f, dir); } catch (e) { continue; }
+    for (const [key, val] of Object.entries(pack)) {
+      const v = String(val || '');
+      if (!v.trim()) continue;
+      /* a value identical to its English key is a fallback, not a half-translated sentence: the
+         presence gate owns that, and this one would fire on every pack's untranslated tail */
+      if (v.trim() === String(key).trim()) continue;
+      const found = [...new Set((v.match(RE) || []).map(w => w.toLowerCase()))];
+      if (found.length) hits.push({ code, key, val: v, words: found });
+    }
+  }
+  return hits;
+}
+
+function id(h) { return h.code + '\u0000' + h.key; }
+
+function readBaseline() {
+  if (!existsSync(BASELINE)) return null;
+  try { return JSON.parse(readFileSync(BASELINE, 'utf8')); } catch (e) { return null; }
+}
+
+function writeBaseline(entries) {
+  const out = {
+    note: 'Known half-translated strings: English function words inside a non-English pack. This file only shrinks on its own; growing it needs --accept-new, which prints every entry it accepts.',
+    at: new Date().toISOString().slice(0, 10),
+    entries: [...entries].sort()
+  };
+  writeFileSync(BASELINE, JSON.stringify(out, null, 1) + '\n');
+}
+
+function show(h) {
+  console.log('  ' + h.code + '  ' + JSON.stringify(h.key.slice(0, 46)) + '  [' + h.words.join(',') + ']  -> '
+    + JSON.stringify(h.val.slice(0, 60)));
+}
+
+const hits = scanPacks();
+const base = readBaseline();
+const known = new Set((base && base.entries) || []);
+const hitIds = new Set(hits.map(id));
+const fresh = hits.filter(h => !known.has(id(h)));
+const stale = [...known].filter(e => !hitIds.has(e));
+
+console.log('english function words: ' + hits.length + ' hit(s) in ' + new Set(hits.map(h => h.code)).size
+  + ' locale(s); baseline ' + known.size + (base ? '' : ' (no baseline file yet)'));
+if (flag('print-all')) for (const h of hits) show(h);
+else for (const h of fresh.slice(0, 12)) show(h);
+if (fresh.length > 12 && !flag('print-all')) console.log('  … ' + (fresh.length - 12) + ' more (use --print-all)');
+
+if (stale.length) {
+  /* the baseline may only shrink by itself: entries that no longer hit are dropped, never kept */
+  const kept = new Set([...known].filter(e => hitIds.has(e)));
+  if (flag('accept-new')) for (const h of fresh) kept.add(id(h));
+  writeBaseline(kept);
+  console.log('baseline shrank by ' + stale.length + ' entr' + (stale.length === 1 ? 'y' : 'ies')
+    + (flag('accept-new') ? ', ' + fresh.length + ' new entr' + (fresh.length === 1 ? 'y' : 'ies') + ' accepted' : ''));
+}
+
+if (flag('selftest')) {
+  /* prove it bites: a pack holding an English sentence must be flagged by this scan */
+  const tmp = join('tools', 'release', '.selftest-pack');
+  mkdirSync(tmp, { recursive: true });
+  const sample = { 'Read-only browser of device storage': 'Read-only browser of device storage',
+    'New chat': 'Read-only browser of device storage with your files' };
+  writeFileSync(join(tmp, 'xx-XX.js'),
+    "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-XX'] = " + JSON.stringify(sample, null, 1) + ";\n");
+  const planted = scanPacks(tmp);
+  const caught = planted.length > 0 && planted.some(h => h.words.includes('with'));
+  console.log('SELFTEST ' + (caught ? 'PASS' : 'FAIL') + ': a pack holding "with your files" must be flagged; the scan found '
+    + planted.length + ' hit(s)');
+  try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
+  if (!caught) process.exit(1);
+}
+
+if (fresh.length && !flag('accept-new')) {
+  console.log('\nFAIL: ' + fresh.length + ' half-translated string(s) not in the baseline. Fix them, or run '
+    + '--accept-new and read every line it accepts.');
+  process.exit(1);
+}
+console.log('\nPASS: no non-English pack holds an English function word outside the baseline');
