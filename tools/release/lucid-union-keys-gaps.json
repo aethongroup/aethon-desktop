@@ -1,29 +1,5 @@
 {
- "reason": "Keys lucid-union.js asks for that ar-EG does not carry yet. They render the Egyptian literal through the old t() fallback until the keys land; the fallback flips to English only once this list is empty.",
- "keys": [
-  " chats",
-  "Attachments not ready",
-  "Audio saved ✓",
-  "Could not add the photo",
-  "Full backup exported ✓",
-  "Kept on your device, and not removed when a chat is deleted.",
-  "Mini games",
-  "Needs internet once to fetch the 3D library. After that it runs from cache.",
-  "No conversation",
-  "No projects yet",
-  "No saved attachments yet",
-  "No saved code yet. In any reply with code, tap “Save code”.",
-  "Not a valid backup",
-  "Nothing to read",
-  "Popup blocked",
-  "Preparing…",
-  "Project name",
-  "Projects group chats. Deleting a project only removes its name; the chats stay.",
-  "Removed; chats kept",
-  "Restored — reloading",
-  "Save audio",
-  "Saved to codes",
-  "Small offline games that run inside the app.",
-  "code"
- ]
+  "reason": "Keys lucid-union.js asks for that ar-EG does not carry yet. They render the Egyptian literal through the old t() fallback until the keys land; the fallback flips to English only once this list is empty.",
+  "keys": [],
+  "note": "Empty: every key lucid-union.js asks for is in ar-EG (45/45) as of v851. The remaining work is the bare Arabic literals inside the file that are not t() calls yet, and the same 45 keys in the non-Arabic packs, which fall back to English."
 }

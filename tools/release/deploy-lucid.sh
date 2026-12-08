@@ -7,5 +7,9 @@ node tools/release/pack-parse-gate.mjs --dir lucid-web/i18n
 # lucid-union.js resolves its labels through a helper whose fallback is going to English: after that a
 # key missing from ar-EG degrades into English inside an Arabic interface and nobody notices.
 node tools/release/lucid-union-keys-gate.mjs
+# The positional packs are read slot by slot against LUCID_SRC. A pack that grew out of step with
+# the master list still reads a plausible length and renders another label's translation, which is
+# how the Copy button shipped saying "Connecte :" in French. This also parses all 96 packs.
+node tools/release/lucid-pack-align.mjs
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}"
 ./node_modules/.bin/wrangler pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true
