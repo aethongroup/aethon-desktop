@@ -87,17 +87,15 @@ function scoreAsset(name, os) {
   if (os === "linux-deb") return /\.deb$/i.test(n) ? 3 : 0;
   if (os === "android") return /\.apk$/i.test(n) ? 3 : 0;
   if (os === "web") return /\.zip$/i.test(n) ? 3 : 0;
-  if (os === "mac") {
-    if (!/\.dmg$/i.test(n)) return 0;
-    if (/arm64|aarch64/i.test(n)) return 3;
-    if (/x64|intel|amd64|x86_64/i.test(n)) return 0;
-    return 2;
-  }
-  if (os === "mac-intel") {
-    if (!/\.dmg$/i.test(n)) return 0;
-    if (/x64|intel|amd64|x86_64/i.test(n)) return 3;
-    if (/arm64|aarch64/i.test(n)) return 0;
-    return 2;
+  // Mac ships .dmg today and .zip in some releases. Matching the exact format froze a platform on the
+  // newest release that still used the old one, so both are candidates and a dmg still outranks a zip.
+  if (os === "mac" || os === "mac-intel") {
+    var dmg = /\.dmg$/i.test(n), zip = /\.zip$/i.test(n);
+    if (!dmg && !zip) return 0;
+    var base = dmg ? 2 : 1;
+    var arm = /arm64|aarch64/i.test(n), x64 = /x64|intel|amd64|x86_64/i.test(n);
+    if (os === "mac") return arm ? base + 1 : x64 ? 0 : base;
+    return x64 ? base + 1 : arm ? 0 : base;
   }
   return 0;
 }
@@ -205,6 +203,46 @@ function cachedJson(key, refresh, produce) {
   });
 }
 
+// A prefix whose newest tag lacks the platform's asset must fall through to the next older tag of the
+// same prefix instead of ending the search. Without this, publishing one platform at a time silently
+// took every other platform's download down: the newest tag answered no_asset and the older release
+// that still carried the file was never looked at.
+function fillChain(env, repo, prefixes, want, list, known, budget, refresh) {
+  if (!want || !want.length) return Promise.resolve();
+  var used = 0;
+  var have = function (pre) {
+    return want.every(function (os) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].tag.indexOf(pre) === 0 && bestAsset(list[i].assets, os)) return true;
+      }
+      return false;
+    });
+  };
+  var chain = Promise.resolve();
+  prefixes.forEach(function (pre) {
+    chain = chain.then(function () {
+      if (have(pre)) return null;
+      return tagsFor(env, repo, pre, refresh).then(function (t) {
+        if (!t || !t.ok) return null;
+        var seq = Promise.resolve();
+        (t.tags || []).forEach(function (tag) {
+          seq = seq.then(function () {
+            if (have(pre) || used >= budget) return null;
+            if (known[tag]) return null;
+            used++;
+            return releaseByTag(env, repo, tag, refresh).then(function (g) {
+              if (g && g.ok && !known[g.rel.tag]) { known[g.rel.tag] = true; list.push(g.rel); }
+              return null;
+            });
+          });
+        });
+        return seq;
+      });
+    });
+  });
+  return chain.then(function () { list.sort(function (a, b) { return b.at - a.at; }); });
+}
+
 // {ok:true, tags:[newest first]} | {ok:false, message}
 function tagsFor(env, repo, prefix, refresh) {
   var key = "https://dl.edge-cache/" + CACHE_VERSION + "/tags/" + repo + "/" + prefix;
@@ -249,7 +287,7 @@ function releaseByTag(env, repo, tag, refresh) {
 // A prefix with any release inside the feed needs no tag lookup at all: the feed is
 // date-ordered, so what is inside it is newer than what fell out of it. Only prefixes the
 // feed never reaches cost a call, which keeps a single invocation inside the subrequest cap.
-function candidateList(env, repo, prefixes, refresh, memo) {
+function candidateList(env, repo, prefixes, refresh, memo, want) {
   var uniq = [];
   (prefixes || []).forEach(function (x) { if (uniq.indexOf(x) === -1) uniq.push(x); });
   var BUDGET = 12;
@@ -292,7 +330,9 @@ function candidateList(env, repo, prefixes, refresh, memo) {
           else if (g && !g.ok) failures.push({ tag: "", message: g.message });
         });
         list.sort(function (a, b) { return b.at - a.at; });
-        return { list: list, feedError: feed.ok ? null : feed.message, failures: failures, tagCount: tagCount, counts: counts, prefixes: uniq };
+        return fillChain(env, repo, uniq, want, list, known, BUDGET - need.length, refresh).then(function () {
+          return { list: list, feedError: feed.ok ? null : feed.message, failures: failures, tagCount: tagCount, counts: counts, prefixes: uniq };
+        });
       });
     });
   });
@@ -472,7 +512,7 @@ function describe(product, os, env, origin, refresh) {
     return Promise.resolve(jsonOut({ error: "not_available", product: product, os: os, message: product + " has no " + os + " build." }, 404));
   }
   var repo = repoFor(product);
-  return candidateList(env, repo, prefixes, refresh).then(function (c) {
+  return candidateList(env, repo, prefixes, refresh, null, [os]).then(function (c) {
     var r = resolve(c.list, prefixes, os);
     if (!r.rel) return missingOut(product, os, repo, prefixes, c, r);
     if (!r.asset) return jsonOut({ error: "no_asset", product: product, os: os, tag: r.rel.tag, repo: repo, assets: r.rel.assets }, 404);
@@ -550,7 +590,7 @@ export default {
           (cfg[k] || []).forEach(function (x) { if (allPre.indexOf(x) === -1) allPre.push(x); });
         });
         if (!allPre.length) { table[prod] = null; continue; }
-        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo);
+        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo, PLATFORMS);
         lists[prod] = c.list;
         if (c.failures.length) problems.push({ product: prod, failures: c.failures });
         if (url.searchParams.get("debug")) {
