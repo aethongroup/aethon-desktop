@@ -44,13 +44,17 @@ jobs:
           asar=$(ls dist/*unpacked/resources/app.asar dist/mac*/*.app/Contents/Resources/app.asar 2>/dev/null | head -1)
           test -n "$asar" || { echo "no packaged app.asar found"; exit 1; }
           echo "asar: $asar"
-          npx --yes @electron/asar extract-file "$asar" main.js
-          grep -q "aethon-dl.aethongroup.workers.dev/version/eon/" main.js
-          if grep -q "datum-dl.aethongroup.workers.dev" main.js; then echo "dead update host in the packaged app"; exit 1; fi
-          echo "packaged main.js asks aethon-dl"
-          feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/${{ matrix.plat }}?refresh=1")
-          echo "$feed"
-          echo "$feed" | grep -q '"version": "1.12.7"' || { echo "feed does not answer 1.12.7 for ${{ matrix.plat }}"; exit 1; }
+          rm -rf /tmp/pk && npx --yes @electron/asar extract "$asar" /tmp/pk
+          test -f /tmp/pk/main.js || { echo "no main.js inside the packaged asar"; exit 1; }
+          grep -q "aethon-dl.aethongroup.workers.dev/version/eon/" /tmp/pk/main.js
+          if grep -q "datum-dl.aethongroup.workers.dev" /tmp/pk/main.js; then echo "dead update host in the packaged app"; exit 1; fi
+          echo "packaged main.js asks aethon-dl and not datum-dl"
+          # The route can only answer this platform's new version once the asset is uploaded, so the
+          # version assertion comes after the upload; here it only has to answer at all.
+          code=$(curl -s -o /tmp/feed.json -w '%{http_code}' "https://aethon-dl.aethongroup.workers.dev/version/eon/${{ matrix.plat }}")
+          echo "feed HTTP $code"; cat /tmp/feed.json; echo
+          test "$code" = "200"
+
       - name: Sidecar
         shell: bash
         working-directory: eon-desk-src
@@ -70,3 +74,13 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload eon-desktop-v1.12.7 eon-desk-src/dist/*.exe eon-desk-src/dist/*.dmg eon-desk-src/EON-1.12.7-*.sha256 --clobber
+      - name: The route now offers 1.12.7 for this platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6; do
+            feed=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/eon/${{ matrix.plat }}?refresh=1")
+            echo "$feed" | grep -q '"version": "1.12.7"' && { echo "$feed"; echo "route offers 1.12.7 for ${{ matrix.plat }}"; exit 0; }
+            echo "attempt $i: not yet"; sleep 10
+          done
+          echo "$feed"; echo "route still does not offer 1.12.7 for ${{ matrix.plat }}"; exit 1
