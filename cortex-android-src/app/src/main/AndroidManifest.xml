@@ -24,7 +24,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- In the shipped 5.16.3 APK but missing from this file, so the next build
          would have dropped it silently: the gate caught it (run 47817861597). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
