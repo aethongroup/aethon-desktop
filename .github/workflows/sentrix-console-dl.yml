@@ -17,6 +17,11 @@ env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   WORKER: sentrix
   SITE: https://sentrix.aethongroup.workers.dev
+  # The install page with the download buttons is /get, not /. The site root is the IDENT console app, and
+  # every page check below was reading it: run 48044957478 deployed a correct patch, then failed on
+  # "the page does not carry the router href" because the buttons are on /get. The route checks were right
+  # all along, which is why the patch looked half applied.
+  PAGE: https://sentrix.aethongroup.workers.dev/get
 jobs:
   patch:
     runs-on: ubuntu-latest
@@ -68,7 +73,7 @@ jobs:
           # records the scripts the live page's own CSP blocks before the deploy, so the check after it can
           # fail on a regression and only a regression. On 2026-12-08 this counted the page's JSON data block
           # as a blocked script and reported a CSP defect that did not exist; console_checks.py fixes that.
-          curl -sS -m 30 -D work/page.head -o work/page.html "$SITE/?cb=$(date +%s)" || true
+          curl -sS -m 30 -D work/page.head -o work/page.html "$PAGE?cb=$(date +%s)" || true
           python3 - <<'PY'
           import sys
           sys.path.insert(0, 'tools/release/sentrix-site')
@@ -147,17 +152,20 @@ jobs:
           # only line that survived in the log was the rollback, so the failing check had to be guessed.
           exec > >(tee -a work/verify.txt) 2>&1
           say() { echo "$@"; }
-          say "== the console still answers, and it is the same build"
+          say "== the install page answers, and carries the new button"
           # Cache-busted, and retried: the page can be cached at the edge (or by the worker itself) for a
           # few minutes, and a check that reads the copy from before the deploy judges the previous script.
           for attempt in 1 2 3 4 5; do
-            curl -sS -m 30 -D /tmp/page.head -o /tmp/page.html -w "  attempt $attempt: page http %{http_code} %{size_download} bytes\n" "$S/?cb=$(date +%s%N)" || true
+            curl -sS -m 30 -D /tmp/page.head -o /tmp/page.html -w "  attempt $attempt: page http %{http_code} %{size_download} bytes\n" "$PAGE?cb=$(date +%s%N)" || true
             if grep -q 'https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android' /tmp/page.html 2>/dev/null; then break; fi
             say "  the new button is not in the served page yet, waiting 15 s"
             sleep 15
           done
-          STAMP=$(grep -oE '<meta name="build" content="[^"]*"' /tmp/page.html | head -1)
+          say "== the console app still answers, and it is the same build"
+          curl -sS -m 30 -o /tmp/console.html -w "  console http %{http_code} %{size_download} bytes\n" "$S/?cb=$(date +%s%N)" || FAIL=1
+          STAMP=$(grep -oE '<meta name="build" content="[^"]*"' /tmp/console.html | head -1)
           say "  build stamp: ${STAMP:-none}"
+          grep -q 'ident-console/e79cb6a/c466cf19116a' /tmp/console.html && say "  PASS: the console still serves the payload it did before this deploy" || { say "  FAIL: the console's build stamp changed"; FAIL=1; }
           say "== the Android button points at the router"
           grep -q 'https://aethon-dl.aethongroup.workers.dev/latest/sentrix/android' /tmp/page.html && say "  PASS: button href is the router" || { say "  FAIL: the page does not carry the router href"; FAIL=1; }
           say "== /dl/versions reads the release that exists"
