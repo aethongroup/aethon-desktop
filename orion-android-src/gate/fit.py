@@ -38,6 +38,21 @@ else:
     if d.get('tiles', 0) < 8:
         bad.append('only %s tiles in the grid, so the probe did not measure a launcher'
                    % d.get('tiles'))
+    # The top scan must have been taken at scroll top, and at scroll top the first row
+    # must be whole. A reading taken mid-scroll measures the fold and calls it a cut.
+    if d.get('scrollTopAtTop') is None:
+        bad.append('the probe did not report the scroll position it measured the top at, '
+                   'so the top reading cannot be trusted')
+    elif d.get('scrollTopAtTop') != 0:
+        bad.append('the top scan was taken at scrollTop %s, not at the top of the grid'
+                   % (d.get('scrollTopAtTop'),))
+    if d.get('firstRowWhole') is not True:
+        bad.append('at scroll top the first row is not wholly inside the grid box (%r)'
+                   % (d.get('firstRowWhole'),))
+    judged = d.get('top_judged') or 0
+    if judged < 8:
+        bad.append('only %s tile(s) were wholly inside the grid box at scroll top, so the '
+                   'probe did not measure a resting launcher' % (judged,))
     if d.get('top_partialN'):
         bad.append('%d tile(s) with the icon or label cut at the grid edge: %s'
                    % (d['top_partialN'], '; '.join(d.get('top_partial') or [])))
@@ -59,10 +74,14 @@ else:
         notes.append('the grid does not scroll but the chevron is visible')
     if d.get('chevron') == 'visible' and not d.get('chevronInScreen'):
         bad.append('the chevron is outside the screen: %s' % (d.get('chevronRect'),))
-    if d.get('top_boxCutN'):
-        notes.append('%d tile box(es) end past the grid edge with their content inside '
-                     '(padding, not a cut): %s'
-                     % (d['top_boxCutN'], '; '.join(d.get('top_boxCut') or [])))
+    if d.get('top_foldN'):
+        notes.append('%d tile(s) sit past the grid edge at scroll top, which is the fold of '
+                     'a scroll container and not a cut: %s'
+                     % (d['top_foldN'], '; '.join(d.get('top_fold') or [])))
+    if d.get('bottom_foldN'):
+        notes.append('%d tile(s) sit past the grid edge at the bottom scroll position, which '
+                     'is the fold and not a cut: %s'
+                     % (d['bottom_foldN'], '; '.join(d.get('bottom_fold') or [])))
     if d.get('bottom_coveredN'):
         notes.append('%d tile(s) sit under the desktop toolbar when scrolled to the very '
                      'bottom, which is a scroll position, not the resting screen: %s'
