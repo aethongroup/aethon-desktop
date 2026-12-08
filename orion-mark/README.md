@@ -1,5 +1,13 @@
 # ORION mark v1
 
+> **Dropped 6 December 2026. This is not ORION's mark.** The mark is the four
+> overlapping circles on the dark glass tile. This directory is kept as history:
+> it is the twisted-ribbon mark that was tried and dropped, partly because ribbon
+> loops are crowded (Meta, Copilot, VS Code). Nothing renders from these files.
+> The Android launcher icons are generated from
+> `orion-android-src/tools/orion-mark-1024.png`, not from the PNG here.
+
+
 Vertical twisted ribbon loop (a figure-8 standing up), blue at the top to magenta at the bottom, glossy. Transparent background.
 
 | File | Bytes | md5 |
