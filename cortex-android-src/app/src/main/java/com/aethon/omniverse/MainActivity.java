@@ -470,16 +470,19 @@ public class MainActivity extends Activity {
                     /* Process.getStartElapsedRealtime is API 24 and minSdk is 23, so below 24 the
                        base is when the bridge was attached instead of when the process started. */
                     long ms;
+                    String base;
                     if (android.os.Build.VERSION.SDK_INT >= 24) {
                         ms = android.os.SystemClock.elapsedRealtime()
                                 - android.os.Process.getStartElapsedRealtime();
+                        base = "start";
                     } else {
                         ms = android.os.SystemClock.elapsedRealtime() - MainActivity.startElapsed;
+                        base = "attach";
                     }
                     long nav = MainActivity.navWall > 0 ? MainActivity.navWall : now;
                     android.util.Log.i("CORTEX", "pagepaint ms=" + ms + " wall=" + now
                             + " fp=" + ms + " fcp=" + ms + " navwall=" + nav
-                            + " now=" + ms);
+                            + " now=" + ms + " base=" + base);
                     android.util.Log.i("CORTEX", "page signalled its first painted frame");
                     MainActivity.this.revealPage();
                 }
