@@ -24,7 +24,7 @@ import urllib.request
 BASE = os.environ.get("DATUM_DL_BASE", "https://aethon-dl.aethongroup.workers.dev").rstrip("/")
 REPO = os.environ.get("DATUM_DL_REPO", "aethongroup/aethon-desktop")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
-PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix"]
+PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix", "almahdy"]
 PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"]
 
 # What each product ships is derived from the releases themselves: if any release of a product
@@ -90,6 +90,79 @@ def shipped_platforms(releases):
 
 
 UA = "datum-dl-check/1.0"
+
+# The route can be right while the host underneath it is dead: that is exactly what happened when the
+# worker moved to aethon-dl and every checker kept asking datum-dl, which had been deleted and answers
+# 404. So the host is asserted twice - once that it answers at all, and once that the URLs the worker
+# hands out are on that same host rather than on some other name.
+EXPECTED_HOST = os.environ.get("DATUM_DL_HOST", "aethon-dl.aethongroup.workers.dev").strip().lower()
+
+
+def host_gate():
+    """This run checks the host users are handed, and that host answers. Returns failures."""
+    out = []
+    got = urllib.parse.urlsplit(BASE).netloc.lower()
+    if got != EXPECTED_HOST:
+        # The failure this exists for: a route can answer perfectly while the host underneath it is not
+        # the one the apps and the sites point at. Naming the canonical host here means a run aimed at
+        # any other name - the deleted datum-dl, a preview worker, a typo - fails instead of passing.
+        out.append("this run checks %s, but the download host is %s" % (got, EXPECTED_HOST))
+        return out
+    probe = "%s/version/prism/windows" % BASE
+    try:
+        with fetch(probe, "application/json") as r:
+            body = r.read().decode("utf-8", "replace")
+        j = json.loads(body)
+        if not j.get("version"):
+            out.append("the download host %s answered without a version: %s" % (BASE, body[:120]))
+        else:
+            print("host gate: %s answers, prism/windows is %s" % (BASE, j.get("version")))
+    except urllib.error.HTTPError as e:
+        out.append("the download host %s does not answer: HTTP %s %s" % (BASE, e.code, e.read().decode("utf-8", "replace")[:120]))
+    except Exception as e:  # noqa: BLE001 - a host that cannot be reached is the failure being watched for
+        out.append("the download host %s cannot be reached: %s" % (BASE, e))
+    return out
+
+
+# The old hostname still answers. That is worse than a dead one in one way: an app built before the move
+# asks datum-dl and gets a plausible answer, so nobody notices the two hosts can disagree about what the
+# newest build is. This prints the disagreement on every run; it is a note rather than a failure because
+# the legacy host is not this product's to take down.
+LEGACY_HOSTS = [h.strip().lower() for h in os.environ.get("DATUM_DL_LEGACY_HOSTS", "datum-dl.aethongroup.workers.dev").split(",") if h.strip()]
+
+
+def cross_host_notes():
+    notes = []
+    for legacy in LEGACY_HOSTS:
+        if legacy == EXPECTED_HOST:
+            continue
+        try:
+            with fetch("https://%s/version/prism/windows" % legacy, "application/json") as r:
+                j = json.load(r)
+        except Exception as e:  # noqa: BLE001 - a dead legacy host is the expected, fine state
+            notes.append("legacy host %s does not answer (%s), which is the expected state" % (legacy, e))
+            continue
+        with fetch("%s/version/prism/windows" % BASE, "application/json") as r:
+            mine = json.load(r)
+        if (j.get("version") or "") != (mine.get("version") or ""):
+            notes.append("legacy host %s answers prism/windows %s while %s answers %s - an old install asking the old name is offered a different build" % (legacy, j.get("version"), EXPECTED_HOST, mine.get("version")))
+        else:
+            notes.append("legacy host %s still answers and agrees on prism/windows %s" % (legacy, j.get("version")))
+    return notes
+
+
+def served_hosts(info, product, platform):
+    """Every URL a route hands out must live on the download host this run checks."""
+    out = []
+    want = EXPECTED_HOST
+    for field in ("url", "sha256"):
+        u = info.get(field) or ""
+        if not u:
+            continue
+        got = urllib.parse.urlsplit(u).netloc
+        if got and got != want:
+            out.append("%s/%s hands out a %s on %s, not on %s" % (product, platform, field, got, want))
+    return out
 # Busting the worker's ten-minute release cache costs three GitHub calls per route, so it is opt-in:
 # use it right after a release or a worker change, not on every scheduled run.
 REFRESH = os.environ.get("DATUM_DL_REFRESH") == "1"
@@ -154,8 +227,15 @@ def digest_in(checksum_url, asset):
     first line would hand back another file's digest, which looks authoritative
     and verifies nothing, so the line is chosen by the name it carries.
     """
-    with fetch(checksum_url) as r:
-        text = r.read().decode("utf-8", "replace")
+    # A checksum link that 404s is a finding to report, not a crash: an unhandled HTTPError here took
+    # the whole run down with a traceback and told the reader nothing about which route was at fault.
+    try:
+        with fetch(checksum_url) as r:
+            text = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return None, "the checksum link answers HTTP %s" % e.code
+    except Exception as e:  # noqa: BLE001
+        return None, "the checksum link could not be read: %s" % e
     entries = []
     for line in text.splitlines():
         parts = line.strip().split(None, 1)
@@ -218,6 +298,8 @@ def main():
     failures = []
     checked = []  # routes that carry a release and a checksum, for the byte check
 
+    failures.extend(host_gate())
+
     try:
         ships = shipped_platforms(all_releases())
     except Exception as e:  # noqa: BLE001 - without the list nothing can be judged
@@ -244,6 +326,13 @@ def main():
             if why:
                 rows.append((product, platform, "FAIL", "share link: " + why))
                 failures.append("%s/%s: /latest/ did not hand back a file: %s" % (product, platform, why))
+                continue
+
+            bad = served_hosts(info, product, platform)
+            if bad:
+                for b in bad:
+                    rows.append((product, platform, "FAIL", b))
+                failures.extend(bad)
                 continue
 
             tag = info.get("tag") or "?"
@@ -308,6 +397,8 @@ def main():
         print("%-*s %-10s %-5s %s" % (width, product, platform, state, detail))
     if byte_row:
         print("\nbyte check: %s/%s %s - %s" % (byte_row[0], byte_row[1], byte_row[2], byte_row[3]))
+    for note in cross_host_notes():
+        print("\ncross-host: " + note)
 
     n_ok = sum(1 for r in rows if r[2] == "ok")
     n_na = sum(1 for r in rows if r[2] == "n/a")

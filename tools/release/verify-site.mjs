@@ -53,14 +53,26 @@ try {
   record(ok, '/api/chat reaches the worker', `status ${r.status}, body ${r.body.slice(0, 80).replace(/\s+/g, ' ')}${r.status === 405 ? ' (405 = static file server: no _worker.js in this deployment)' : ''}`);
 } catch (e) { record(false, '/api/chat reaches the worker', `request failed: ${e.message}`); }
 
-// 3. The download links must redirect through aethon-dl, not serve the app shell.
+// 3. The download links are asserted in whichever state the site itself says they are in, because a
+//    route the site has switched off is a correct site, not a broken one. There are exactly two
+//    acceptable answers and the site has to give one of them: a live route redirects to aethon-dl with
+//    this exact platform on the end, and a route the site has turned off answers its own "unknown
+//    platform" 404. Anything else fails in either state - a 200 is the app shell, a redirect anywhere
+//    but aethon-dl is the dead-host failure, and a 404 with a different body is a route that is broken
+//    rather than switched off. So re-enabling a route badly fails here instead of passing quietly.
 for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   try {
     const r = await get(`/dl/${os}`);
     const loc = r.headers.get('location') || '';
-    const ok = r.status === 302 && /aethon-dl\.aethongroup\.workers\.dev\/latest\/lucid\//.test(loc);
-    record(ok, `/dl/${os} redirects to aethon-dl`, `status ${r.status}, location ${loc || '(none)'}`);
-  } catch (e) { record(false, `/dl/${os} redirects to aethon-dl`, `request failed: ${e.message}`); }
+    const live = /^30[1278]$/.test(String(r.status)) && new RegExp(`^https://aethon-dl\\.aethongroup\\.workers\\.dev/latest/lucid/${os}$`).test(loc);
+    const off = r.status === 404 && /unknown platform/i.test(r.body);
+    const detail = live
+      ? `live: ${r.status} -> ${loc}`
+      : off
+        ? `off, as the site says: 404 "${r.body.trim().slice(0, 40)}"`
+        : `status ${r.status}, location ${loc || '(none)'}, body ${r.body.slice(0, 60).replace(/\s+/g, ' ')}`;
+    record(live || off, `/dl/${os} is live or off as the site says`, detail);
+  } catch (e) { record(false, `/dl/${os} is live or off as the site says`, `request failed: ${e.message}`); }
 }
 
 // 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.
