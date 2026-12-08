@@ -189,9 +189,13 @@ jobs:
           # A path with no rule must not answer 200 with the page: that is how a broken asset path
           # hides. If it does, single-page-application handling is on for this project and has to be
           # turned off, because every missing feed would then read as healthy.
-          CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/no-such-product/windows")
+          CODE=$(curl -sS -o /tmp/nf.html -w '%{http_code}' --max-time 20 "$SITE/no-such-product/windows")
           echo "unknown path answered $CODE"
-          test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one (turn SPA handling off for the $PROJECT project)"; exit 1; }
+          test "$CODE" = "404" || { echo "FAIL: an unknown path answered $CODE, so a missing file cannot be told from a real one"; exit 1; }
+          grep -q 'There is no download at this address' /tmp/nf.html || { echo "FAIL: the 404 body is not our 404 page"; head -c 200 /tmp/nf.html; exit 1; }
+          ROOT=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
+          test "$ROOT" = "200" || { echo "FAIL: / answered $ROOT after the 404 page was added"; exit 1; }
+          echo "unknown path 404s with our page, and / still answers 200"
 
           # And the redirect shape an installed app calls still lands on a release asset.
           LOC=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/dl/cortex/android")

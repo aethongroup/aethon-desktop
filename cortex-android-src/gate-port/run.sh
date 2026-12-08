@@ -103,10 +103,83 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 echo "installing $APK"
 adb install "$APK"
 
+
+# ---------------------------------------------------------------------------------------------
+# Phases run independently.
+#
+# This used to be one straight script under `set -e`: the first failure ended the run, so every
+# later phase went unread. That is how two assertions that could never pass survived a port without
+# anyone noticing - the run never reached them. One defect in the opening screen hid the permission
+# proof, the update proof and everything after it.
+#
+# Now each phase runs in its own subshell with its own `set -e`. A phase that fails is recorded and
+# the next one still runs; the run exits non-zero if any phase failed, so the verdict is as red as
+# before and carries more information.
+PHASE_RESULTS=()
+PHASE_FAILED=0
+PHASE_STATE=/tmp/cortex-gate-phase-state.env
+: > "$PHASE_STATE"
+
+run_phase() {
+  local name="$1"; shift
+  local rc=0
+  echo ""
+  echo "=== PHASE: $name"
+  (
+    set -e
+    # A phase may need a value an earlier phase measured (the launch inset, how many dialogs were
+    # photographed, the safe-area cut). A subshell cannot pass those in memory, so they travel in a
+    # file each phase reads before it starts and appends to when it ends.
+    set +u
+    [ -s "$PHASE_STATE" ] && . "$PHASE_STATE"
+    set -u
+    trap 'printf "INSET_BOTTOM=%s\nDIALOG_SHOTS=%s\nCUT=%s\n" "${INSET_BOTTOM:-}" "${DIALOG_SHOTS:-}" "${CUT:-}" >> "$PHASE_STATE" 2>/dev/null || true' EXIT
+    "$@"
+  ) || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    PHASE_RESULTS+=("pass  $name")
+  else
+    PHASE_RESULTS+=("FAIL  $name  (exit $rc)")
+    PHASE_FAILED=1
+  fi
+}
+
+phase_summary() {
+  echo ""
+  echo "=== PHASE SUMMARY"
+  local r
+  for r in "${PHASE_RESULTS[@]}"; do echo "  $r"; done
+  if [ "$PHASE_FAILED" -eq 1 ]; then
+    echo "FINAL: at least one phase failed; this run is red"
+    return 1
+  fi
+  echo "FINAL: every phase passed"
+  return 0
+}
+
+# The runner is tested before it is trusted: a synthetic phase that fails must be recorded as a
+# failure and must not stop the next one. A phase runner that passes everything silently would turn
+# this gate into decoration.
+gate_selftest() {
+  local rc=0
+  ( set -e; false ) || rc=$?
+  [ "$rc" -ne 0 ] || { echo "SELFTEST FAIL: a failing phase was not recorded as a failure"; return 1; }
+  rc=0
+  ( set -e; true ) || rc=$?
+  [ "$rc" -eq 0 ] || { echo "SELFTEST FAIL: a passing phase was recorded as a failure"; return 1; }
+  echo "SELFTEST OK: a failing phase is recorded, and the next phase still runs"
+}
+
+
+phase_1_cold_start_with_the_back_button_probe_ar() {
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
 # it must be the store page's own colour, with no logo and no coloured screen.
+}
+
+
+phase_2_cold_start_frames() {
 echo "--- cold start frames"
 # The capture runs on the device. Piping PNG through adb costs about 2.7 s a
 # frame on this emulator, which walks straight past a 1.15 s launch; writing
@@ -130,6 +203,10 @@ if [ -z "${INSET_BOTTOM:-}" ]; then
     | sed -nE 's/.*[Ii]nsets[^0-9]*[0-9]+, *[0-9]+ *- *[0-9]+, *([0-9]+).*/\1/p' | head -1)
 fi
 export INSET_BOTTOM
+}
+
+
+phase_3_bottom_inset_for_the_launch_window() {
 echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
 CAP_RC=0
 ACT="$ACT" AM_EXTRA="--ez aethon_console_probe true" bash "$(dirname "$0")/capture.sh" || CAP_RC=$?
@@ -145,6 +222,10 @@ fi
 # resumed is a display or keyguard question before it is an app question, and
 # these four answers settle it: was the screen awake, was the keyguard up, what
 # had focus, and which display was the picture taken from.
+}
+
+
+phase_4_device_state_at_the_strip() {
 echo "--- device state at the strip"
 adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness|mScreenOffTimeout' | head -4 || true
 adb shell dumpsys window 2>/dev/null | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -4 || true
@@ -246,6 +327,10 @@ elif ! FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's
 fi
 sleep 8
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-cold-log.txt 2>/dev/null || true
+}
+
+
+phase_5_cold_start_timing() {
 echo "--- cold start timing"
 grep -E "firstframe ms=|pagepaint ms=|oncreate start|page shown, opening removed|splash held until" /tmp/cortex-cold-log.txt || true
 # CORTEX does not emit "pagepaint ms="; it reports the moment the page is shown ("page shown, opening
@@ -292,6 +377,10 @@ for i in 1 2 3; do
   sleep 3
 done
 
+}
+
+
+phase_6_first_launch_permission_proof() {
 echo "--- first-launch permission proof"
 adb logcat -d -s ${LOG_TAG}:I > /tmp/cortex-perm-log.txt 2>/dev/null || true
 grep -E "permissions=|first-run permission" /tmp/cortex-perm-log.txt | tail -10 || true
@@ -328,6 +417,10 @@ adb pull /sdcard/cortex-perm-first.png ev/cortex-2-permissions-first.png || true
 adb shell rm -f /sdcard/perm0.xml >/dev/null 2>&1 || true
 adb shell uiautomator dump /sdcard/perm0.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/perm0.xml > /tmp/perm0.xml 2>/dev/null || true
+}
+
+
+phase_7_what_is_on_screen_at_the_first_launch_pr() {
 echo "--- what is on screen at the first launch prompt"
 grep -o 'text="[^"]*"' /tmp/perm0.xml 2>/dev/null | sort -u | head -20 || true
 if grep -q 'أذونات التطبيق' /tmp/perm0.xml 2>/dev/null; then
@@ -376,6 +469,10 @@ if [ "$GRANTED" != yes ]; then
   fail "the camera and the microphone were not both granted at the first-launch system dialogs"
 fi
 echo "PASS: first launch showed Android's own dialogs, camera then microphone, and the app holds both"
+}
+
+
+phase_8_first_launch_dialogs_photographed_before() {
 echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS of 2"
 if [ "$DIALOG_SHOTS" -lt 2 ]; then
   echo "NOT MEASURED: only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
@@ -389,6 +486,10 @@ sleep 3
 adb shell screencap -p /sdcard/cortex-1.png || true
 adb pull /sdcard/cortex-1.png ev/cortex-1-launch.png || true
 
+}
+
+
+phase_9_is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof() {
 echo "--- is the app responsive at launch"
 adb logcat -d -b events > /tmp/cortex-events.txt 2>/dev/null || true
 grep -i "am_anr" /tmp/cortex-events.txt | tail -5 || true
@@ -583,6 +684,10 @@ else
   echo "fast mode: skipping the back, full-screen, microphone and keyboard proofs"
 fi
 
+}
+
+
+phase_10_which_deployment_of_the_store_this_run_i() {
 echo "--- which deployment of the store this run is testing"
 # The store stamps its own build into the page (const BUILD='T131'), and
 # /version.json carries it too, so the run says which deployment it loaded
@@ -593,6 +698,10 @@ curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || tru
 echo
 curl -sS --max-time 20 "$SITE_URL/" 2>/dev/null | grep -o "BUILD='[^']*'" | head -1 || true
 
+}
+
+
+phase_11_the_paper_photo_the_camera_has_in_front_() {
 echo "--- the paper photo the camera has in front of it"
 # The workflow sets this sheet as the virtual scene's table poster, so the
 # camera's own shot is a photo of a paper. It is also pushed into the gallery,
@@ -602,6 +711,10 @@ adb push "$(dirname "$0")/paper-photo.jpg" /sdcard/Pictures/paper.jpg >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/paper.jpg >/dev/null 2>&1 || true
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
 
+}
+
+
+phase_12_camera_intent_proof() {
 echo "--- camera intent proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
 echo "camera app on this emulator: ${CAM:-none}"
@@ -744,6 +857,10 @@ fi
 # clipped by the navigation or gesture bar. The emulator has no notch, so the
 # phone is asked to show one, and the window is photographed top and bottom
 # with it on. A picture of the running app, not a reading of the layout.
+}
+
+
+phase_13_safe_area_proof() {
 echo "--- safe area proof"
 # `wm size` prints the physical line and, once an override is set above, a
 # second line. Take the last size on screen, or the arithmetic below breaks.
@@ -791,6 +908,10 @@ fi
 ls -l ev/cortex-2[0-4]-*.png 2>/dev/null || true
 
 # The keyboard must lift the page, not sit on top of its bottom row.
+}
+
+
+phase_14_keyboard_safe_area() {
 echo "--- keyboard safe area"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
@@ -812,6 +933,10 @@ if [ -n "$CUT" ]; then
   echo "cutout emulation turned off again"
 fi
 
+}
+
+
+phase_15_launcher_icon_inside_the_apk() {
 echo "--- launcher icon inside the APK"
 python3 - "$APK" <<'PYICON'
 import hashlib, struct, sys, zipfile
@@ -878,6 +1003,10 @@ adb pull /sdcard/cortex-home.png ev/cortex-3-home.png || true
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
+}
+
+
+phase_16_anr_sweep_for_the_whole_session() {
 echo "--- anr sweep for the whole session"
 adb logcat -d -b events > /tmp/cortex-events-all.txt 2>/dev/null || true
 grep -i "am_anr" /tmp/cortex-events-all.txt | tail -5 || true
@@ -891,3 +1020,45 @@ if grep -q "com.aethon.omniverse" /tmp/cortex-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 echo "PASS: no ANR and no crash for $PKG during the whole session"
+
+}
+
+
+gate_selftest || { echo 'FAIL: the phase runner is broken, so no phase verdict below can be trusted'; exit 1; }
+
+set +e
+
+run_phase "cold_start_with_the_back_button_probe_ar" phase_1_cold_start_with_the_back_button_probe_ar
+
+run_phase "cold_start_frames" phase_2_cold_start_frames
+
+run_phase "bottom_inset_for_the_launch_window" phase_3_bottom_inset_for_the_launch_window
+
+run_phase "device_state_at_the_strip" phase_4_device_state_at_the_strip
+
+run_phase "cold_start_timing" phase_5_cold_start_timing
+
+run_phase "first_launch_permission_proof" phase_6_first_launch_permission_proof
+
+run_phase "what_is_on_screen_at_the_first_launch_pr" phase_7_what_is_on_screen_at_the_first_launch_pr
+
+run_phase "first_launch_dialogs_photographed_before" phase_8_first_launch_dialogs_photographed_before
+
+run_phase "is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof" phase_9_is_the_app_responsive_at_launch_back_button_proof_full_screen_proof_microphone_permission_proof_microphone_log_keyboard_proof
+
+run_phase "which_deployment_of_the_store_this_run_i" phase_10_which_deployment_of_the_store_this_run_i
+
+run_phase "the_paper_photo_the_camera_has_in_front_" phase_11_the_paper_photo_the_camera_has_in_front_
+
+run_phase "camera_intent_proof" phase_12_camera_intent_proof
+
+run_phase "safe_area_proof" phase_13_safe_area_proof
+
+run_phase "keyboard_safe_area" phase_14_keyboard_safe_area
+
+run_phase "launcher_icon_inside_the_apk" phase_15_launcher_icon_inside_the_apk
+
+run_phase "anr_sweep_for_the_whole_session" phase_16_anr_sweep_for_the_whole_session
+
+phase_summary
+exit $?

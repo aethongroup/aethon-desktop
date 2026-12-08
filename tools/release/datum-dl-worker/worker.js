@@ -935,6 +935,13 @@ async function handle(request, env) {
 // The write is best effort and never changes the response: a counter that can fail a download is
 // worse than no counter. Analytics Engine writes are metered, so the binding can be dropped from
 // wrangler.toml to turn it off without touching this code.
+// WHAT THIS COUNTS, because it is not a total: every request to a route this router does not serve
+// (an unmatched path - the shape a scanner makes) is written, and a served request is written one in
+// SAMPLE. One point per request would have spent the free plan's 100,000 writes a day on a day that
+// took 130,629 requests, and gone dark exactly when the unknown caller showed up. So a count from
+// this dataset is "unmatched: exact, served: sampled 1 in 50", and it is not a request total.
+var SAMPLE = 50;
+
 function countRequest(env, request, res, started) {
   var a = env && env.DL_ANALYTICS;
   if (!a || typeof a.writeDataPoint !== "function") return;
@@ -943,6 +950,7 @@ function countRequest(env, request, res, started) {
   var first = "/" + (seg[0] || "");
   var known = { "/dl": 1, "/latest": 1, "/version": 1, "/gh": 1, "/sha256": 1, "/releases": 1 };
   var route = known[first] ? first : (seg.length ? "/other" : "/root");
+  if (route !== "/other" && Math.random() * SAMPLE >= 1) return;
   var cf = request.cf || {};
   a.writeDataPoint({
     indexes: [route],
@@ -955,7 +963,7 @@ function countRequest(env, request, res, started) {
       String(request.method || "GET"),
       String(res && res.status)
     ],
-    doubles: [1, Date.now() - started]
+    doubles: [route === "/other" ? 1 : SAMPLE, Date.now() - started]
   });
 }
 

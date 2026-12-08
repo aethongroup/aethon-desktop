@@ -294,6 +294,24 @@ for (const product of Object.keys(PRODUCTS)) {
 lines.push('/versions /versions.json 200');
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
+// A real 404 page. Pages falls back to the root index.html for any path it cannot match, and a
+// top-level 404.html disables that fallback: with one present, an unmatched path always has a page
+// of its own and answers 404 with it. Without it, every broken asset path and every missing feed
+// answers 200 with the download page, which looks healthy and is how a stale page goes unnoticed.
+writeFileSync(join(OUT, '404.html'), `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found</title>
+<style>:root{color-scheme:dark}body{margin:0;background:#08090c;color:#e8eaf0;font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:560px;margin:0 auto;padding:72px 20px}h1{font-size:15px;letter-spacing:.28em;text-transform:uppercase;color:#8f95a6;margin:0 0 12px}p{margin:0 0 10px}a{color:#8f95a6}</style>
+</head>
+<body><main>
+<h1>Not found</h1>
+<p>There is no download at this address.</p>
+<p>Products, platforms and versions live on <a href="/">the downloads page</a>. If a link you were given lands here, it named a file that was never published, or one that has been removed.</p>
+</main></body>
+</html>
+`);
+
 // Cache headers. These are static files, so a client that revalidates spends nothing: the edge
 // answers, and the worker is not in the path at all. Five minutes is short enough that a fresh
 // release is seen quickly and long enough that a client checking in a loop costs the origin nothing;
