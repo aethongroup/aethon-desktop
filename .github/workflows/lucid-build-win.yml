@@ -285,8 +285,8 @@ jobs:
           node tools/release/verify-published.mjs --product lucid --tag "${{ inputs.tag }}" \
             --route-only \
             --version "${{ inputs.version }}" \
-            --version-endpoint https://datum-dl.aethongroup.workers.dev/version/lucid/windows \
-            --route https://datum-dl.aethongroup.workers.dev/latest/lucid/windows
+            --version-endpoint https://aethon-dl.aethongroup.workers.dev/version/lucid/windows \
+            --route https://aethon-dl.aethongroup.workers.dev/latest/lucid/windows
       - uses: actions/upload-artifact@v4
         if: always()
         with:

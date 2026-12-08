@@ -62,7 +62,7 @@ jobs:
       - name: Warm the release cache, then run both cases against the real route
         run: |
           set -e
-          B=https://datum-dl.aethongroup.workers.dev
+          B=https://aethon-dl.aethongroup.workers.dev
           curl -sf "$B/version/lucid/linux?refresh=1" | head -c 200; echo
           ROUTE=$(curl -sf "$B/version/lucid/linux")
           echo "route: $ROUTE"
