@@ -62,7 +62,10 @@ jobs:
       - name: Install, open and measure it
         uses: ./.github/actions/android-emu
         with:
-          script: bash cortex-android-src/gate-port/run.sh
+          # The base reports on its own first, unchanged; the three CORTEX checks then run on the same device in
+          # the same emulator session, because the emulator only lives for the length of this step. A failure in
+          # either one fails the run, and each prints its own PASS/FAIL/NOT MEASURED lines.
+          script: bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT: $r1"; bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT: $r2"; [ $r1 -eq 0 ] && [ $r2 -eq 0 ]
 
       - name: The frames and the logs, whatever happened
         if: always()
