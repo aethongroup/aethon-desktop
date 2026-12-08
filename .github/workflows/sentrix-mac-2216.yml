@@ -71,7 +71,11 @@ jobs:
           set -eo pipefail
           cd work
           APP=$(ls -d dist/mac/*.app 2>/dev/null || ls -d dist/mac*/*.app | head -1); echo "app: $APP"
-          BIN="$APP/Contents/MacOS/Sentrix"
+          # The bundle is IDENT.app but the executable inside it keeps whatever electron-builder named it, so
+          # read it from the bundle instead of assuming. Run 48043319170 polled 90 s for a binary called
+          # Sentrix that was not there and reported "no page target".
+          BIN=$(ls "$APP/Contents/MacOS/"* 2>/dev/null | head -1); echo "binary: $BIN"
+          [ -n "$BIN" ] && [ -x "$BIN" ] || { echo "MAC LAUNCH FAIL: no executable in $APP/Contents/MacOS"; ls -la "$APP/Contents/MacOS" || true; exit 1; }
           ( "$BIN" --remote-debugging-port=9333 --no-sandbox --disable-gpu > ../../app.log 2>&1 & )
           ok=""
           for i in $(seq 1 45); do
