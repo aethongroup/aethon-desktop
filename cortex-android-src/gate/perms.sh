@@ -203,9 +203,12 @@ for i in $(seq 1 20); do
   LIT=$(frame_lit ev/_paint.raw)
   ui_dump open
   NODES=$(grep -o '<node' ev/ui-open.xml 2>/dev/null | wc -l | tr -d ' ')
-  if awk "BEGIN{exit !(${LIT:-0} >= 5)}" && [ "${NODES:-0}" -ge 3 ] \
+  # Contract 6: the tree decides, brightness is a note. CORTEX's dashboard is dark and samples 2.3% lit
+  # while it is fully drawn with 85 real nodes - run 48014507127 failed the page on a 5% brightness floor
+  # and then measured nothing, which is the gate inventing a defect. A lock screen still counts as nothing.
+  if [ "${NODES:-0}" -ge 3 ] \
      && ! grep -qiE 'swipe up to unlock|slide up to unlock' ev/ui-open.xml 2>/dev/null; then
-    note "the page is painted: ${LIT}% of the frame lit, ${NODES} nodes in the tree, $(( i * 2 ))s after the probe"
+    note "the page is painted: ${NODES} nodes in the tree, ${LIT}% of the frame lit (brightness is a note, not a verdict), $(( i * 2 ))s after the probe"
     PAINTED=yes; break
   fi
   sleep 2
@@ -233,6 +236,13 @@ if [ "$PAINTED" = yes ]; then
   if tap_text ev/ui-open.xml "settings" "الإعدادات" "الاعدادات"; then
     sleep 2; shot 03-settings; ui_dump settings
     echo "  what the settings screen shows:"; print_texts ev/ui-settings.xml
+    # The Permissions section can sit below the fold; scroll the app's own settings before declaring it absent.
+    for try in 1 2 3; do
+      grep -qiE 'permission|الأذونات|الاذونات|أذونات|اذونات' ev/ui-settings.xml && break
+      adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
+      sleep 1; ui_dump settings
+      note "scrolled the app's settings (attempt $try) looking for its Permissions section"
+    done
     if tap_text ev/ui-settings.xml "permissions" "الأذونات" "الاذونات" "أذونات" "اذونات"; then
       sleep 2; shot 04-permissions; ui_dump perms
       echo "  what the permissions screen shows:"; print_texts ev/ui-perms.xml
@@ -284,11 +294,23 @@ done
 
 echo "=== what the app logged"
 adb logcat -d > ev/logcat.txt 2>/dev/null
-if grep -qE "FATAL EXCEPTION|ANR in $PKG" ev/logcat.txt; then
+# Contract 19: a FATAL EXCEPTION names its own process on the next line. "FATAL EXCEPTION: UiAutomation" is
+# the accessibility dumper's process dying from repeated dumps, not the app - run 48014507127 was failed for
+# it while the app logged nothing. Only a crash whose Process: line is the app's package is the app's crash.
+CRASH=no
+for proc in $(grep -A2 "FATAL EXCEPTION" ev/logcat.txt 2>/dev/null | grep -oE "Process: [^,]+" | sed 's/Process: //' | sort -u); do
+  note "the log carries a FATAL EXCEPTION in process $proc"
+  case "$proc" in
+    "$PKG"*) CRASH=yes ;;
+    *) note "  that is not $PKG, so it is the instrument's process and not the app's crash" ;;
+  esac
+done
+if grep -qE "ANR in $PKG" ev/logcat.txt; then CRASH=yes; grep -n "ANR in $PKG" ev/logcat.txt | head -3 | sed 's/^/  /'; fi
+if [ "$CRASH" = yes ]; then
   grep -nE "FATAL EXCEPTION|ANR in $PKG" ev/logcat.txt | head -5 | sed 's/^/  /'
-  fail "the log carries a crash or an ANR"
+  fail "the log carries a crash or an ANR in $PKG"
 else
-  note "no crash and no ANR in $(wc -l < ev/logcat.txt) lines"
+  note "no crash and no ANR in the app's own process in $(wc -l < ev/logcat.txt) lines"
 fi
 
 echo "=== summary"
