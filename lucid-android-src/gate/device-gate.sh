@@ -8,18 +8,21 @@
 # settings panel, and the same app at a 360px width.
 #
 # The LUCID wrapper does not enable WebView debugging, so there is no DevTools socket to ask the
-# page anything (ORION's does, which is how its bridge probes work). Everything here is adb input
-# and a photograph, and the photographs are the evidence: they are uploaded whatever happens.
+# page anything (ORION's does, which is how its bridge probes work). Everything here goes through the
+# accessibility tree and a photograph, and the photographs are the evidence: they upload whatever
+# happens.
 #
-# Two rules this gate learned the hard way, both from one run on 2026-12-08:
+# Three rules this gate learned the hard way, all on 2026-12-08:
 #   - Nothing touches the screen until the app has painted. A tap on a WebView that is still
-#     first-loading is an input-dispatch ANR waiting to happen, and after the ANR dialog appears a
-#     blind tap lands on its Close button, which kills the app. That run then reported "the app died
-#     during the chat send" - the harness had killed it. A harness failure that reads as an app
-#     failure is worse than no gate.
-#   - A geometry change is asserted, not assumed. `wm size` prints the physical size and then the
-#     override, so reading the first match reports 1080x1920 even after the override to 360, and a
-#     360px pass that never happened reads as a pass.
+#     first-loading is an input-dispatch ANR waiting to happen, and once the ANR dialog is up a blind
+#     tap lands on its Close button. That run reported "the app died during the chat send"; the
+#     harness had killed it.
+#   - Controls are found by name, never by a percentage of the screen. A percentage tap cannot tell
+#     "the control is not there" from "I tapped empty space": the next run tapped 94%/6% for the
+#     settings gear, missed, pressed BACK, exited to the launcher, and then typed into Google Search
+#     while reporting "all checks passed".
+#   - The app has to be in front before every step, not once after launch. One assertion at launch
+#     followed by twelve blind taps is how a green run ends up measuring the launcher.
 set -u
 PKG=com.aethon.lucid
 APK="${APK:?set APK to the published apk path}"
@@ -34,8 +37,7 @@ FAILS=0
 mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
-# A frame that came back empty is not a photograph of the app: a hung screencap used to leave three
-# 0-byte files in the evidence and the gate carried on. Absence of the gate's own input is a FAIL.
+# A frame that came back empty is not a photograph of the app: absence of the gate's own input is a FAIL.
 shot() {
   local sz
   adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
@@ -45,9 +47,20 @@ shot() {
 }
 alive() { adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
 resumed() { adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -2 | tr -d '\r'; }
+focused() { adb_t shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
 anr_present() { adb_t shell dumpsys window 2>/dev/null | grep -qi "Application Not Responding"; }
 anr_reason() {
   adb_t logcat -d 2>/dev/null | grep -A6 "ANR in $PKG" | grep -m1 "Reason:" | sed 's/.*Reason: //' | cut -c1-160
+}
+# The app has to be the focused window for a step to be about the app at all.
+assert_ours() {
+  local fg
+  fg=$(focused)
+  case "$fg" in
+    *"$PKG"*) return 0 ;;
+  esac
+  fail "the app is not in front before the $1 step (focused window: ${fg:-none}), so that step would drive whatever is in front instead"
+  return 1
 }
 # The effective geometry: the override wins over the physical size, and `wm size` prints both.
 read_geom() {
@@ -58,18 +71,44 @@ read_geom() {
   W=${sz%x*}; H=${sz#*x}; DENS=${dens:-0}
   CSSW=$(( ${W:-0} * 160 / ${DENS:-1} ))
 }
-x() { echo $(( W * $1 / 100 )); }
-y() { echo $(( H * $1 / 100 )); }
-# Refuse to touch the screen while the app is unresponsive: the tap would land on the ANR dialog.
-tap_at() {
-  if anr_present; then
-    fail "an ANR dialog was up before the $3 tap, so the tap would land on it rather than the app: $(anr_reason)"
+ui_dump() {
+  adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb_t shell cat /sdcard/ui.xml 2>/dev/null | tr -d '\r'
+}
+# Every node the app exposes, so a control the gate cannot find is a readable list rather than a guess.
+nodes() {
+  ui_dump | python3 -c 'import sys, xml.etree.ElementTree as ET
+try: root = ET.fromstring(sys.stdin.read())
+except Exception as e:
+    print("  unparseable ui dump: %s" % e); sys.exit(0)
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
+    if t or d: print("  node text=%r desc=%r bounds=%s" % (t, d, n.get("bounds")))'
+}
+find_node() {
+  ui_dump | python3 -c 'import sys, re, xml.etree.ElementTree as ET
+needle = sys.argv[1].lower()
+try: root = ET.fromstring(sys.stdin.read())
+except Exception: sys.exit(1)
+for n in root.iter("node"):
+    s = ((n.get("text") or "") + " " + (n.get("content-desc") or "")).lower()
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+    if needle in s and m:
+        print((int(m.group(1)) + int(m.group(3))) // 2, (int(m.group(2)) + int(m.group(4))) // 2); break' "$1"
+}
+tap_name() {
+  local xy
+  if anr_present; then fail "an ANR dialog was up before the $2 tap: $(anr_reason)"; return 1; fi
+  xy=$(find_node "$1")
+  if [ -z "$xy" ]; then
+    fail "no control matching '$1' on screen for the $2 step, so it was not driven; the nodes on screen are listed above"
     return 1
   fi
-  adb_t shell input tap "$(x "$1")" "$(y "$2")"
+  note "tapping '$1' at $xy for the $2 step"
+  adb_t shell input tap $xy
 }
 # Wait for the app to paint, and treat never-painting as a failure of the run rather than something
-# the next step can work around. A blank frame at the deadline is kept as evidence.
+# the next step can work around.
 wait_for_paint() {
   local label="$1" i sz=0
   for i in $(seq 1 30); do
@@ -108,7 +147,7 @@ grep -q "versionName=1.9.49" "$OUT/package.txt" || fail "the installed package d
 echo "=== 3. geometry"; elapsed
 read_geom
 echo "  screen ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
-[ -n "${W:-}" ] && [ -n "${H:-}" ] || fail "could not read the screen size, so no tap below could be placed"
+[ -n "${W:-}" ] && [ -n "${H:-}" ] || fail "could not read the screen size"
 
 echo "=== 4. launch"; elapsed
 adb_t logcat -c 2>/dev/null
@@ -125,33 +164,45 @@ PID=$(alive)
 if [ -n "$PID" ]; then note "the process is alive (pid $PID)"; else fail "the app has no process after launch: it died or never started"; fi
 resumed | tee "$OUT/resumed.txt" | sed 's/^/  /'
 grep -q "$PKG" "$OUT/resumed.txt" || fail "the app is not the resumed activity after launch"
+nodes | tee "$OUT/nodes-after-launch.txt" | head -40
 
 echo "=== 5. the settings panel"; elapsed
-if [ "$PAINTED" = 1 ]; then
-  tap_at 94 6 "settings" && { sleep 2; shot 05-settings-tap; }
-  tap_at 50 75 "settings scroll" && { adb_t shell input swipe "$(x 50)" "$(y 75)" "$(x 50)" "$(y 30)" 300; sleep 1; shot 06-settings-scrolled; }
-  adb_t shell input swipe "$(x 50)" "$(y 75)" "$(x 50)" "$(y 30)" 300; sleep 1; shot 07-settings-scrolled-2
-  adb_t shell input keyevent 4; sleep 1; shot 08-settings-closed
+if [ "$PAINTED" = 1 ] && assert_ours "settings panel"; then
+  OPENED=""
+  for cand in Settings Menu General Appearance; do
+    if [ -n "$(find_node "$cand")" ]; then OPENED="$cand"; break; fi
+  done
+  if [ -n "$OPENED" ] && tap_name "$OPENED" "settings panel"; then
+    sleep 2; shot 05-settings-tap
+    nodes > "$OUT/nodes-settings.txt"; head -25 "$OUT/nodes-settings.txt"
+    grep -qiE "Appearance|Permissions|About" "$OUT/nodes-settings.txt" \
+      || fail "the settings panel did not show its own tabs after tapping '$OPENED', so it did not open"
+    assert_ours "closing settings" && adb_t shell input keyevent 4
+    sleep 1; shot 06-settings-closed
+  else
+    fail "no settings control could be found by name (tried Settings, Menu, General, Appearance); the node list is in nodes-after-launch.txt"
+  fi
 else
-  note "skipped: the app never painted, so there was no settings button to tap"
+  note "skipped: there was no painted app in front to open settings on"
 fi
 
 echo "=== 6. a chat send"; elapsed
-if [ "$PAINTED" = 1 ] && [ -n "$(alive)" ]; then
-  tap_at 50 92 "composer" && { sleep 1; shot 09-composer-focused; }
-  adb_t shell input text "gate%scheck"; sleep 1; shot 10-typed
-  adb_t shell input keyevent 66; sleep 4; shot 11-after-enter
-  adb_t shell input keyevent 4; sleep 1; shot 12-keyboard-hidden
-  tap_at 93 92 "send" && { sleep 5; shot 13-after-send-tap; }
-  PID=$(alive)
-  if [ -n "$PID" ]; then
-    note "the process is still alive after the send (pid $PID)"
-  else
-    fail "the app is not running after the chat send: $(anr_reason)"
+if [ "$PAINTED" = 1 ] && assert_ours "chat send"; then
+  if tap_name "Message Lucid" "composer"; then
+    sleep 1; shot 07-composer-focused
+    adb_t shell input text "gate%scheck"; sleep 1; shot 08-typed
+    # Enter sends in this app; the QA probe drove the same path through the DOM and saw the message
+    # node appear, so the release build is held to the same event rather than to a send-button pixel.
+    adb_t shell input keyevent 66; sleep 6; shot 09-after-send
+    assert_ours "after the send" && note "the app is still in front after the send"
+    nodes > "$OUT/nodes-after-send.txt"; head -25 "$OUT/nodes-after-send.txt"
+    grep -qi "gate check" "$OUT/nodes-after-send.txt" \
+      || fail "the text that was typed never appeared on screen as a message, so the send was not driven"
+    grep -qi "Message Lucid" "$OUT/nodes-after-send.txt" \
+      || fail "the composer is gone after the send, so the app did not return to its own screen"
   fi
-  adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity" | head -1 | tr -d '\r' | sed 's/^/  /'
 else
-  note "skipped: there was no running, painted app to send from"
+  note "skipped: there was no painted app in front to send from"
   fail "the chat send was never driven, so this run says nothing about whether a message goes out"
 fi
 
@@ -167,11 +218,11 @@ echo "  now ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
 if [ "$G360" = 1 ]; then
   adb_t shell am force-stop "$PKG"
   adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-  sleep 2; shot 14-360-launch-2s
-  sleep 3; shot 15-360-launch-5s
-  if wait_for_paint "the 360px pass"; then
-    tap_at 50 92 "composer at 360" && { sleep 1; shot 16-360-composer; }
-    adb_t shell input keyevent 4; sleep 1
+  sleep 2; shot 10-360-launch-2s
+  sleep 3; shot 11-360-launch-5s
+  if wait_for_paint "the 360px pass" && assert_ours "360px pass"; then
+    nodes > "$OUT/nodes-360.txt"; head -20 "$OUT/nodes-360.txt"
+    tap_name "Message Lucid" "composer at 360" && { sleep 1; shot 12-360-composer; }
   fi
 else
   fail "the display could not be put at 360 CSS px (it reads ${W}x${H} at ${DENS}dpi = ${CSSW}), so the 360 pass did not happen and this run says nothing about 360"
