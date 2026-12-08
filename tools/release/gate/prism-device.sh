@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# The published PRISM APK, opened on an emulator: launch, open a project, and the same app at 360px.
+#
+# PRISM's own shell exposes the WebView DevTools socket (its published APK has done so since 1.0.60 and
+# its gate relies on it), so this reads the page as well as photographing it: the shell's controls are
+# checked by id, and the project screen is opened by clicking the app's own buttons rather than by
+# guessing coordinates.
+set -uo pipefail
+PKG=dev.aethongroup.prism
+APK="${APK:?set APK to the published apk path}"
+OUT="${OUT:-/tmp/prism-device}"
+ADB="${ADB:-adb}"
+EXPECT_VERSION="${EXPECT_VERSION:?set EXPECT_VERSION}"
+FAILS=0
+mkdir -p "$OUT"
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+note() { echo "  $*"; }
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "  shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
+alive() { "$ADB" shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
+
+echo "=== 1. the file being installed"
+ls -l "$APK"; sha256sum "$APK"
+
+echo "=== 2. install"
+"$ADB" install -r "$APK" > "$OUT/install.txt" 2>&1
+grep -q Success "$OUT/install.txt" || { cat "$OUT/install.txt" | sed 's/^/  /'; fail "adb install did not report Success"; }
+V=$("$ADB" shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2 | tr -d '\r')
+note "installed versionName: $V"
+[ "$V" = "$EXPECT_VERSION" ] || fail "the installed app is $V, not $EXPECT_VERSION"
+
+echo "=== 3. launch"
+"$ADB" logcat -c 2>/dev/null
+"$ADB" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 2;  shot 01-launch-2s
+sleep 6;  shot 02-launch-8s
+sleep 12; shot 03-launch-20s
+PID=$(alive)
+[ -n "$PID" ] && note "process alive at 20s (pid $PID)" || fail "no process 20s after launch"
+"$ADB" shell dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity | tr -d '\r' | sed 's/^/  /'
+
+echo "=== 4. the page, and a project opened through its own buttons"
+python3 "$(dirname "$0")/prism-probe.py" | tee "$OUT/probe.jsonl"
+grep -q '"ok": false' "$OUT/probe.jsonl" && fail "a probe reported ok:false"
+shot 04-projects-panel
+sleep 1; shot 05-new-project
+sleep 2; shot 06-project-open
+
+echo "=== 5. the same app at 360px"
+"$ADB" shell wm size 360x800; "$ADB" shell wm density 160; sleep 2
+"$ADB" shell am force-stop "$PKG"
+"$ADB" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 15; shot 07-360-launch
+MODE=width python3 "$(dirname "$0")/prism-probe.py" | tee "$OUT/probe-360.jsonl"
+grep -q '"ok": false' "$OUT/probe-360.jsonl" && fail "a probe in the 360 pass reported ok:false"
+shot 08-360-page
+"$ADB" shell wm size reset; "$ADB" shell wm density reset
+
+echo "=== 6. crashes"
+"$ADB" logcat -d > "$OUT/logcat.txt" 2>/dev/null
+if grep -qE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt"; then
+  grep -nE "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt" | head -5 | sed 's/^/  /'
+  fail "the log carries a crash or ANR"
+else
+  note "no FATAL EXCEPTION, no ANR in the log"
+fi
+
+echo "=== summary"
+if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
+echo "RESULT: no check failed. The screenshots are the evidence."

@@ -1,0 +1,101 @@
+name: PRISM device gate
+# The published PRISM APK, opened on an emulator: launch, a project opened, and the same app at 360px.
+# It installs the PUBLISHED asset, not a local build, and refuses to proceed unless the file is the one
+# named here and carries the payload it claims.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        default: prism-android-v1.0.95
+        type: string
+      version:
+        description: The versionName that file must carry
+        required: true
+        default: '1.0.95'
+        type: string
+      version_code:
+        description: The versionCode that file must carry
+        required: true
+        default: '1095'
+        type: string
+      web_build:
+        description: The web build the APK's own sw.js must name
+        required: true
+        default: v232
+        type: string
+      packs:
+        description: Language packs that must cover every string the app asks for
+        required: true
+        default: '62'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prism-device-gate-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Take the published file, and prove what it is before installing it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p in ev
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern '*.apk' --dir in --clobber
+          APK=$(ls in/*.apk | head -1)
+          cp "$APK" PRISM-Android.apk
+          sha256sum PRISM-Android.apk | tee PRISM-Android.apk.sha256
+          BT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$BT" dump badging PRISM-Android.apk | head -1 | tee ev/badging.txt
+          grep -q "versionCode='${{ inputs.version_code }}'" ev/badging.txt || { echo "FAIL: the APK is not versionCode ${{ inputs.version_code }}"; exit 1; }
+          grep -q "versionName='${{ inputs.version }}'" ev/badging.txt || { echo "FAIL: the APK is not versionName ${{ inputs.version }}"; exit 1; }
+          grep -q "package: name='dev.aethongroup.prism'" ev/badging.txt || { echo "FAIL: the APK is not dev.aethongroup.prism"; exit 1; }
+          unzip -o -q PRISM-Android.apk 'assets/*' -d unpacked
+          HAVE=$(grep -o 'prism-static-v[0-9]*' unpacked/assets/sw.js | head -1 | sed 's/prism-static-//')
+          echo "web build inside the APK: $HAVE"
+          test "$HAVE" = "${{ inputs.web_build }}" || { echo "FAIL: the APK carries $HAVE, not ${{ inputs.web_build }}, so it is not the catch-up build this gate is for"; exit 1; }
+          node -e 'const fs=require("fs");' # keep node honest if the census below changes shape
+          CENSUS=$(python3 tools/release/pack-census.py unpacked/assets)
+          echo "$CENSUS" | tee ev/pack-census.json
+          echo "$CENSUS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("packs covering all %d asked strings: %d" % (d["need"], d["complete"])); sys.exit(0 if d["complete"] >= int(sys.argv[1]) else 1)' "${{ inputs.packs }}" \
+            || { echo "FAIL: the APK carries fewer than ${{ inputs.packs }} complete packs"; exit 1; }
+
+      - name: The probe's one dependency
+        shell: bash
+        run: |
+          set -e
+          python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
+          python3 -c "import websocket; print('websocket-client', websocket.__version__)"
+
+      - name: Install it, open it, open a project, and photograph each step
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/PRISM-Android.apk
+          OUT: ${{ github.workspace }}/ev
+          EXPECT_VERSION: ${{ inputs.version }}
+        with:
+          script: bash tools/release/gate/prism-device.sh
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-${{ inputs.version }}-device-evidence
+          path: |
+            ev/
+            PRISM-Android.apk.sha256
+          if-no-files-found: warn
