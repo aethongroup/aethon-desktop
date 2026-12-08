@@ -102,6 +102,18 @@ open_panel() {
   # A system dialog in front of the panel is not a panel: if one is there, answer it and read again.
   if dump_ui "$OUT/ui-dialog.xml"; then
     case "$(panel_text "$OUT/ui-dialog.xml")" in
+      *"isn't responding"*|*"Not responding"*)
+        # A system ANR dialog is not the panel. Every gate before this one read the dialog's own words
+        # ("LUCID isn't responding") back as if they were the panel's status line, which turned one
+        # defect - the app wedging - into a dozen unrelated-looking failures further down. So the
+        # trace is captured and the run stops here, named for what it is.
+        note "the app is not responding: a system ANR dialog is in front of the panel; capturing the system's own trace"
+        adb_t shell dumpsys dropbox --print data_app_anr 2>/dev/null | tail -120 > "$OUT/anr-trace.txt"
+        adb_t shell dumpsys activity anr 2>/dev/null | head -60 >> "$OUT/anr-trace.txt"
+        adb_t logcat -d 2>/dev/null | grep -iE "ANR in|Reason:|Input dispatching|LUCID-Control" | tail -60 >> "$OUT/anr-trace.txt"
+        cut -c1-200 "$OUT/anr-trace.txt" | sed -n 1,50p
+        fail "the app is not responding: an ANR dialog covers the panel, so nothing below could be read (trace written to $OUT/anr-trace.txt)"
+        ;;
       *"Allow LUCID to send you notifications"*)
         note "a notification-permission dialog is on screen; answering it"
         xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>/dev/null)
