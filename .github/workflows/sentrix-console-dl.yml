@@ -66,8 +66,11 @@ jobs:
           page = open('work/page.html').read()
           csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
           blocked = []
-          for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S):
-              if not s.strip():
+          # Only executable scripts are subject to script-src. <script type="application/json" id="sx-packs">
+          # is a data block of translation packs, never executed, so the browser does not block it - treating
+          # it as blocked made this gate report a CSP defect that does not exist (2026-12-08).
+          for tag, s in re.findall(r'(<script[^>]*>)(.*?)</script>', page, re.S):
+              if not s.strip() or re.search(r'\btype\s*=\s*["\'](?!text/javascript|module|application/javascript)', tag):
                   continue
               d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
               if not (csp and ("'sha256-%s'" % d) in csp[0]):
@@ -228,8 +231,8 @@ jobs:
           page = open('/tmp/page.html').read()
           csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
           blocked_now = []
-          for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S):
-              if not s.strip():
+          for tag, s in re.findall(r'(<script[^>]*>)(.*?)</script>', page, re.S):
+              if not s.strip() or re.search(r'\btype\s*=\s*["\'](?!text/javascript|module|application/javascript)', tag):
                   continue
               d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
               if not (csp and ("'sha256-%s'" % d) in csp[0]):
