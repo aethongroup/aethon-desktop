@@ -128,7 +128,9 @@ async function geminiVision(env, data, mime, prompt) {
    Free tier allows 3 requests per minute per model, so each TTS model is its own bucket and we
    rotate across them: four models give twelve replies a minute, which is a conversation. One reply
    is one request, so the app must not split an answer into eight sentences. */
-const GEMINI_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+/* gemini-2.5-flash-preview-tts was the fourth bucket and it is gone: the same 404 class as
+   2.5-flash. Three buckets is nine replies a minute, which is still a conversation. */
+const GEMINI_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'];
 const ttsBucket = {};
 const ttsRoom = (model) => { const now = Date.now(); const a = (ttsBucket[model] || []).filter(t => now - t < 61000); ttsBucket[model] = a; return a.length < 3; };
 const ttsSpend = (model) => { (ttsBucket[model] = ttsBucket[model] || []).push(Date.now()); };

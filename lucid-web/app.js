@@ -452,7 +452,11 @@ const PROVIDERS = {
   },
   gemini: {
     name: 'Google Gemini', free: true,
-    models: [{ id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }]
+    /* The ids the API still serves on this key. 2.0-flash and 2.5-flash answer 404 now ("no longer
+       available to new users"), so a picker offering them hands the user a dead model and the app's
+       own error instead of an answer. 3.5-flash is the 20-a-day model, 3.5-flash-lite the 500-a-day
+       one, which is what the server chain itself runs. */
+    models: [{ id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' }, { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' }]
   },
   groq: {
     name: 'Groq', free: true,
