@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Judge the fit probe against the rule the ORION shell agent set on 2026-12-08.
 
+A Chrome reading is a check of the instrument, and only the emulator reading is a
+check of the page. The launcher grid ships empty (#hgridphone) and its tiles are built
+by JS behind window.ORION_HOST, so a plain browser never builds it: on 2026-12-08 the
+grid measured 0x0 in Chrome at both phone sizes with the app's own user agent, while
+the same probe on the emulator measured 21 tiles. Chrome proves this judge and the
+probe's logic; it never proves the launcher.
+
 Reads bridges.py fit's JSON on stdin. The rule: no tile may be partly painted at the
 grid's edge; the chevron must be visible whenever the grid can scroll; no label may be
 clipped at any scroll position; at 412x700 passing means a visible chevron over a
