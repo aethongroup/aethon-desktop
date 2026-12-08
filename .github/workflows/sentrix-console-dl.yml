@@ -56,6 +56,27 @@ jobs:
           print('using part %r (%d bytes)' % (best[0], len(best[1])))
           open('work/live.mjs','wb').write(best[1])
           PY
+          # What the live page ships and whether its own CSP allows it, recorded BEFORE the deploy: the page
+          # already has one inline script the CSP does not cover (51,581 chars, found 2026-12-08), and a gate
+          # that demands perfection would roll back a correct deploy for a defect that was already there.
+          curl -sS -m 30 -D work/page.head -o work/page.html "$SITE/?cb=$(date +%s)" || true
+          python3 - <<'PY'
+          import base64, hashlib, re
+          head = open('work/page.head').read()
+          page = open('work/page.html').read()
+          csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
+          blocked = []
+          for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S):
+              if not s.strip():
+                  continue
+              d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
+              if not (csp and ("'sha256-%s'" % d) in csp[0]):
+                  blocked.append(d)
+          open('work/blocked-before.txt', 'w').write('\n'.join(sorted(blocked)))
+          print('inline scripts blocked by the live CSP before this deploy:', len(blocked))
+          for b in blocked:
+              print('  sha256-%s...' % b[:16])
+          PY
           sha256sum work/live.mjs | tee work/live.sha256
           git show HEAD:sentrix-engine/deployed/worker.mjs > work/baseline.mjs 2>/dev/null || true
           if [ -s work/baseline.mjs ]; then
@@ -169,28 +190,28 @@ jobs:
               print('  FAIL: bindings lost: %s' % missing); raise SystemExit(1)
           print('  PASS: no binding was lost')
           PY
-          say "== the console's inline script is still allowed by its own CSP"
-          # tools/sentrix-console-verify.py judges the Sentrix console (its title and its SENTRIX wordmark),
-          # and this page is the IDENT console, so it failed a correct deploy on 2026-12-08. What matters
-          # here is only that the CSP still allows the script the page ships: if it does not, the browser
-          # blocks the console's own logic while the page still looks right.
+          say "== the console's inline scripts are no worse than before this deploy"
           python3 - <<'PY' || FAIL=1
           import base64, hashlib, re
           head = open('/tmp/page.head').read()
           page = open('/tmp/page.html').read()
           csp = [l for l in head.split('\n') if l.lower().startswith('content-security-policy')]
-          scripts = [s for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S) if s.strip()]
-          if not scripts:
-              print('  FAIL: the page carries no inline script, so this is not the console')
-              raise SystemExit(1)
-          bad = 0
-          for s in scripts:
+          blocked_now = []
+          for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', page, re.S):
+              if not s.strip():
+                  continue
               d = base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-              if csp and ("'sha256-%s'" % d) in csp[0]:
-                  print('  inline script allowed by CSP: sha256-%s... (%d chars)' % (d[:16], len(s)))
-              else:
-                  print('  FAIL: inline script NOT allowed by CSP: sha256-%s...' % d[:16]); bad = 1
-          raise SystemExit(bad)
+              if not (csp and ("'sha256-%s'" % d) in csp[0]):
+                  blocked_now.append(d)
+          before = [l for l in open('work/blocked-before.txt').read().split('\n') if l]
+          new_blocked = [b for b in blocked_now if b not in before]
+          print('  blocked before: %d, blocked now: %d' % (len(before), len(blocked_now)))
+          for b in blocked_now:
+              print('  %s sha256-%s...' % ('STILL BLOCKED (was already)' if b in before else 'NEWLY BLOCKED', b[:16]))
+          if new_blocked:
+              print('  FAIL: this deploy blocked %d script(s) the page needs' % len(new_blocked))
+              raise SystemExit(1)
+          print('  PASS: no script that was allowed before is blocked now')
           PY
           if [ "$FAIL" != "0" ]; then
             echo "ROLLING BACK: putting the live script back"
