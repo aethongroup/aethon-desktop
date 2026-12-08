@@ -18,6 +18,7 @@ on:
       - 'tools/release/i18n-served-gate.mjs'
       - 'tools/release/i18n-english-words.mjs'
       - 'tools/release/i18n-english-words.baseline.json'
+      - 'tools/release/i18n-english-words-common.mjs'
       - '.github/workflows/lucid-served-i18n.yml'
 
 jobs:

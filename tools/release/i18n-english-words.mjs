@@ -20,6 +20,7 @@
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { englishWordRx } from './i18n-english-words-common.mjs';
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes('--' + k);
@@ -28,15 +29,9 @@ const WEB = opt('web', 'lucid-web');
 const DIR = join(WEB, 'i18n');
 const BASELINE = opt('baseline', 'tools/release/i18n-english-words.baseline.json');
 
-/* "into" is deliberately absent: it is the Xhosa and Zulu word for "thing" ("yonke into" is
-   "everything"), so it earns almost nothing and costs a per-locale exemption that someone has to
-   maintain. A word that is real in a language on the list does not belong in the set. */
-const WORDS = ['the', 'and', 'with', 'your', 'onto', 'that', 'from', 'this', 'these', 'those',
-  'their', 'there', 'which', 'while', 'would', 'should', 'because', 'before', 'after', 'about', 'only'];
-/* JavaScript's \b is ASCII-only, so /\band\b/ matches inside Lithuanian "Los Andželas" and Albanian
-   "pandërtuara": a correct string in a language with diacritics gets flagged and the failure is
-   invisible in English. The boundary is a Unicode letter-or-digit class instead. */
-const RE = new RegExp('(?<![\\p{L}\\p{N}])(' + WORDS.join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
+/* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
+   gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
+const RE = englishWordRx();
 
 function loadPack(file, dir = DIR) {
   const src = readFileSync(join(dir, file), 'utf8');
