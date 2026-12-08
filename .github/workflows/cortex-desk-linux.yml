@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version the .deb must carry
+        description: The payload's own version. The build fails when this and work/package.json disagree; it is an assertion, not a label.
         required: true
-        default: '5.12.0'
+        default: '5.85.0'
         type: string
 permissions:
   contents: read

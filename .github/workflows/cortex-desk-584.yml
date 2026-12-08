@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       live_build: ${{ steps.mirror.outputs.live_build }}
+      payload_version: ${{ steps.payload.outputs.payload_version }}
     steps:
       - name: Keep line endings exactly as committed
         shell: bash
@@ -77,6 +78,7 @@ jobs:
             echo "packaged web matches the declared hash"
           fi
       - name: Build the real installer (payload)
+        id: payload
         shell: bash
         run: |
           set -e
@@ -86,7 +88,13 @@ jobs:
           mv ci-guard.js work/main.js
           head -3 work/main.js
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='5.84.0';require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          # The version is the payload's own, never written here. A number stamped over the package is a
+          # label the code does not carry, and 5.84.0 was exactly that: the payload said 5.78.0 while the
+          # installer said 5.84.0, so every "newest release" comparison was comparing a number to a number.
+          PV=$(node -p "require('./work/package.json').version")
+          test -n "$PV" || { echo "FAIL: the payload carries no version, so this build would have nothing to be"; exit 1; }
+          echo "payload version: $PV"
+          echo "payload_version=$PV" >> "$GITHUB_OUTPUT"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do ( (cd work && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never -c.nsis.artifactName=CORTEX-Payload.exe) ) && break; echo "retry $a"; sleep 15; done; test -n "$(ls work/dist/*.exe 2>/dev/null | head -1)"
           ls -l work/dist
@@ -345,8 +353,10 @@ jobs:
           set -e
           # One build, one tag, one binary. A shared tag is how four binaries piled up on 5.84.0 and
           # how "which build is this" stopped having an answer: every rebuild now names itself.
-          TAG="cortex-desktop-v5.84.0-r$BUILD"
-          ASSET="CORTEX-Setup-5.84.0-$BUILD.exe"
+          VERSION="${{ needs.build.outputs.payload_version }}"
+          test -n "$VERSION" || { echo "FAIL: the build reported no payload version, so this release would have nothing to be labelled with"; exit 1; }
+          TAG="cortex-desktop-v$VERSION-r$BUILD"
+          ASSET="CORTEX-Setup-$VERSION-$BUILD.exe"
           ls -l win
           test -f win/CORTEX-Setup.exe
           cp win/CORTEX-Setup.exe "$ASSET"
@@ -354,7 +364,7 @@ jobs:
           if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
             echo "FAIL: $TAG already exists; a build tag names one binary and is never reused"; exit 1
           fi
-          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop 5.84.0 for Windows" --notes "CORTEX 5.84.0 for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the live CORTEX web as it stands today, so it carries everything the site carries.\n\nNew since 5.83.0:\n\nUpdates now actually land. The cache that holds the app was named by the minute, so two builds in the same minute could share one cache and a returning user kept the old version with nothing on screen saying so. The cache is named by the second now, and the version shown in the app is read from that same stamp, so what the app says it is, is what is running.\n\nNotifications tell the truth. This build shows only its own notifications, and the panel says that in words instead of looking broken. Phone notifications are in CORTEX Full.\n\nGerman is complete for the app\'s own text.\n\nStore card. The Android card reads the version, the size and the SHA-256 from the download service every time the card is drawn, instead of carrying them as text - it had been offering 5.15.1 after 5.16.5 had shipped, and nobody could see it was wrong. The card's two-build explanation is six short sentences now, laid out to be readable at phone width, and the size and hash stay left-to-right in Arabic instead of being reordered by the right-to-left layout.\n\nSharing. A shared CORTEX link unfurls with a title and a description, and an iOS home-screen install carries the product name.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --repo ${{ github.repository }} --title "CORTEX Desktop $VERSION for Windows" --notes "CORTEX $VERSION for Windows, by DATUM.\n\nThe installer is unsigned. Windows SmartScreen will warn the first time; choose More info, then Run anyway.\n\nThis build packages the live CORTEX web as it stands today, so it carries everything the site carries.\n\nNew since the previous Windows build:\n\nUpdates now actually land. The cache that holds the app was named by the minute, so two builds in the same minute could share one cache and a returning user kept the old version with nothing on screen saying so. The cache is named by the second now, and the version shown in the app is read from that same stamp, so what the app says it is, is what is running.\n\nNotifications tell the truth. This build shows only its own notifications, and the panel says that in words instead of looking broken. Phone notifications are in CORTEX Full.\n\nGerman is complete for the app\'s own text.\n\nStore card. The Android card reads the version, the size and the SHA-256 from the download service every time the card is drawn, instead of carrying them as text - it had been offering 5.15.1 after 5.16.5 had shipped, and nobody could see it was wrong. The card's two-build explanation is six short sentences now, laid out to be readable at phone width, and the size and hash stay left-to-right in Arabic instead of being reordered by the right-to-left layout.\n\nSharing. A shared CORTEX link unfurls with a title and a description, and an iOS home-screen install carries the product name.\n\nThe installer, the title bar and the in-app byline say DATUM. Updating over an earlier OMNIVERSE or CORTEX install keeps your data."
                     gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' > assets.txt
           cat assets.txt
           miss=0
