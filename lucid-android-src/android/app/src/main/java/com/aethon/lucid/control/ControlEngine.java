@@ -98,25 +98,29 @@ public final class ControlEngine {
 
     /* ---------------------------------------------------------------- run */
 
-    public synchronized void start() {
-        if (isRunning()) return;
-        /* Wait for the service rather than sampling it once. Android binds and unbinds an accessibility
-           service as the system sees fit - the emulator log shows it cycling within one process - and a
-           single isOn() at the moment of the tap turns a healthy service into "turn it on in Settings"
-           about half the time. Ten seconds of patience, checked four times a second, is the difference
-           between a task that starts and a user who is told to go and turn on something already on. */
-        if (!awaitService(10000)) {
-            publish(new State(false, 0, TOTAL_STEPS,
-                    "Phone control is off. Turn it on in Settings first.", "failed"));
-            return;
+    /* The panel's Start button calls this on the main thread. Anything that waits here is an ANR:
+       the 1.9.72 gate (run 48040119403) shows it - after the tap every read of the panel came back
+       "LUCID isn't responding | Close app | Wait", because this method held the main thread for up to
+       ten seconds waiting for the service to become visible. The wait belongs on the task thread. */
+    public void start() {
+        synchronized (ControlEngine.class) {
+            if (isRunning()) return;
+            stopRequested = false;
+            Thread t = new Thread(new Runnable() {
+                @Override public void run() {
+                    if (!awaitService(10000)) {
+                        publish(new State(false, 0, TOTAL_STEPS,
+                                "Phone control is off. Turn it on in Settings first.", "failed"));
+                        worker = null;
+                        return;
+                    }
+                    runWifiTask();
+                }
+            }, "lucid-control-task");
+            worker = t;
+            publish(new State(true, 0, TOTAL_STEPS, "Starting", null));
+            t.start();
         }
-        stopRequested = false;
-        Thread t = new Thread(new Runnable() {
-            @Override public void run() { runWifiTask(); }
-        }, "lucid-control-task");
-        worker = t;
-        publish(new State(true, 0, TOTAL_STEPS, "Starting", null));
-        t.start();
     }
 
     private boolean awaitService(long ms) {
@@ -128,10 +132,11 @@ public final class ControlEngine {
         return LucidControlService.isOn();
     }
 
-    public synchronized void stop(String why) {
-        if (!isRunning()) return;
+    /* Never takes a lock. Stop is pressed while the task thread holds every other lock in here, and a
+       Stop that queues behind the task it is stopping is the one thing that must not happen. */
+    public void stop(String why) {
+        if (worker == null) return;
         stopRequested = true;
-        /* A stop that leaves the last window of another app in a static field is not a stop. */
         LucidControlService.clearLastOtherSource();
         Log.i(TAG, "stop requested: " + why);
     }
