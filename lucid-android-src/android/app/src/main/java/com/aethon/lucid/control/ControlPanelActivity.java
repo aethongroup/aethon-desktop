@@ -204,7 +204,17 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
 
         startBtn = button("Start the task", true);
         startBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { ControlEngine.get(ControlPanelActivity.this).start(); }
+            @Override public void onClick(View v) {
+                /* The moment of use, which is where Android's own dialog belongs: the task is about to
+                   run, the stop control is about to exist only in a notification, so the system asks
+                   for that permission now, in its own words, and the task starts either way. */
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                }
+                ControlEngine.get(ControlPanelActivity.this).start();
+            }
         });
         LinearLayout.LayoutParams sl = full();
         sl.topMargin = dp(14);
