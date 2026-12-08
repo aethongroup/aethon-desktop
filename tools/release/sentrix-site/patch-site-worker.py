@@ -34,8 +34,8 @@ PATCHES = [
     ),
     (
         "desktop asset names: IDENT publishes IDENT-Setup.exe and IDENT-Linux-*, the old names stay matched",
-        'windows: /^Sentrix-Setup.*\\.exe$/i, linux: /^Sentrix-Linux.*\\.AppImage$/i',
-        'windows: /^(?:IDENT|Sentrix)-Setup.*\\.exe$/i, linux: /^(?:IDENT|Sentrix)-Linux.*\\.AppImage$/i',
+        'windows: /^Sentrix-Setup.*\\.exe$/i, linux: /Sentrix-Linux.*\\.AppImage$/i',
+        'windows: /^(?:IDENT|Sentrix)-Setup.*\\.exe$/i, linux: /(?:IDENT|Sentrix)-Linux.*\\.AppImage$/i',
     ),
 ]
 
