@@ -124,6 +124,25 @@ send_message() {
   return 1
 }
 
+# Bring the app to the front and require that it got there. monkey starts the process but does not
+# guarantee focus: run 47970497209 launched it, the app painted, and the launcher still held
+# mCurrentFocus, which the gate correctly refused to drive.
+launch_app() {
+  local tag="$1" i fg
+  for i in 1 2 3; do
+    adb_t shell am start -W -n "$PKG/.MainActivity" > "$OUT/launch-$tag-$i.txt" 2>&1
+    tail -2 "$OUT/launch-$tag-$i.txt" | sed 's/^/  /'
+    sleep 3
+    fg=$(focused)
+    case "$fg" in
+      *"$PKG"*) note "the app is in front ($(printf '%s' "$fg" | sed 's/.*mCurrentFocus=//'))"; return 0 ;;
+    esac
+    note "attempt $i left the focused window as ${fg:-nothing}"
+  done
+  fail "the app never came to the front: three launches left the focused window as ${fg:-nothing}"
+  return 1
+}
+
 # Wait for the app to paint, and treat never-painting as a failure of the run rather than something
 # the next step can work around.
 wait_for_paint() {
@@ -188,8 +207,7 @@ echo "  screen ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
 echo "=== 4. launch"; elapsed
 adb_t logcat -c 2>/dev/null
 adb_t shell am force-stop "$PKG"
-adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch.txt" 2>&1
-tail -2 "$OUT/launch.txt" | sed 's/^/  /'
+launch_app first
 sleep 1; shot 01-launch-1s
 sleep 1; shot 02-launch-2s
 sleep 2; shot 03-launch-4s
@@ -236,8 +254,7 @@ done
 echo "  now ${W}x${H} at ${DENS}dpi = ${CSSW} CSS px wide"
 if [ "$G360" = 1 ]; then
   adb_t shell am force-stop "$PKG"
-  adb_t shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$OUT/launch-360.txt" 2>&1
-  tail -2 "$OUT/launch-360.txt" | sed 's/^/  /'
+  launch_app 360
   sleep 2; shot 10-360-launch-2s
   sleep 3; shot 11-360-launch-5s
   if wait_for_paint "the 360px pass" && assert_ours "360px pass"; then
