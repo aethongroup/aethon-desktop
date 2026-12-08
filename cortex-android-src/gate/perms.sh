@@ -66,7 +66,11 @@ device_ready() {
   adb shell svc power stayon true >/dev/null 2>&1 || true
   adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
   adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
-  adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+    # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
+    # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
+    bash "../../tools/release/gate/device-setup.sh" adb || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    source "../../tools/release/gate/device-lib.sh"
+    device_assert_no_cling || exit 1
   # API 34 does not unlock on the MENU key, and its keyguard reports isKeyguardShowing=false while the
   # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to
   # unlock" with the app already focused. So the swipe is issued and the screen itself is asked, not the

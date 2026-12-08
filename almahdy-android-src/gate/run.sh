@@ -68,7 +68,11 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 # 47836509772 it was the dominant colour of every frame of the strip, so the
 # launch surface could not be seen through it. Confirmed once, it does not
 # appear again.
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+    # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
+    # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
+    bash "../../tools/release/gate/device-setup.sh" adb || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    source "../../tools/release/gate/device-lib.sh"
+    device_assert_no_cling || exit 1
 
 # A fresh install, so the launch below is a real first cold start.
 echo "fresh install: removing any copy first"

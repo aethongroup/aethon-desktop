@@ -25,7 +25,11 @@ echo "screen: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') at $(adb shell wm 
 # The system's "Viewing full screen" bubble and the app's first-launch
 # permission dialog both sit over the app: confirm immersive mode once and
 # grant what the app would ask for, so the frame is the app.
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+    # The system cling ("Viewing full screen") is turned off by the shared setup, which fails if the
+    # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
+    bash "../../tools/release/gate/device-setup.sh" adb || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
+    source "../../tools/release/gate/device-lib.sh"
+    device_assert_no_cling || exit 1
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$APK" || { echo "FAIL: the APK did not install"; exit 1; }

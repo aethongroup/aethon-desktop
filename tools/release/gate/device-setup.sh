@@ -9,7 +9,8 @@
 #
 # This runs from the shared emulator action, so every product's gate gets it, not one product's.
 set -uo pipefail
-ADB="${ADB:-adb}"
+# A gate that wraps adb (lucid uses adb_t for retries) passes its own command as $1.
+ADB="${1:-${ADB:-adb}}"
 
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 V=$("$ADB" shell settings get secure immersive_mode_confirmations 2>/dev/null | tr -d '\r')
