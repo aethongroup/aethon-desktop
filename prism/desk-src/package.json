@@ -1,7 +1,7 @@
 {
   "name": "prism-desktop",
   "productName": "PRISM",
-  "version": "1.0.98",
+  "version": "1.0.99",
   "description": "PRISM - video and design editor. A product of DATUM.",
   "author": {
     "name": "DATUM",
@@ -13,7 +13,7 @@
     "start": "electron .",
     "pack:win": "electron-builder --win nsis --x64",
     "pack:linux": "electron-builder --linux AppImage deb --x64",
-    "pack:mac": "electron-builder --mac zip --x64 --arm64"
+    "pack:mac": "electron-builder --mac dmg zip --x64 --arm64"
   },
   "build": {
     "appId": "dev.aethongroup.prism",
@@ -50,6 +50,7 @@
     },
     "mac": {
       "target": [
+        "dmg",
         "zip"
       ],
       "category": "public.app-category.video",

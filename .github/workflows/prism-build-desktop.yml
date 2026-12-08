@@ -218,6 +218,10 @@ jobs:
               ASAR="dist/win-unpacked/resources/app.asar"
               ;;
             mac)
+              # A mac user installs a dmg, and 1.0.74 dropped it to zip alone, which left the feed's mac
+              # entry pointing at 1.0.69 for two releases. The dmg is required here so it cannot vanish
+              # again without failing the build that dropped it.
+              ls dist/*.dmg >/dev/null 2>&1 || { echo "FAIL: the mac pack produced no .dmg, so a mac user has nothing to install and the feed cannot offer this version"; ls -l dist; exit 1; }
               A=$(ls dist/*.zip | head -1)
               unzip -qo "$A" -d /tmp/rb
               ASAR=$(find /tmp/rb -name app.asar | head -1)
@@ -265,7 +269,7 @@ jobs:
           fi
           echo "readback ok: version ${{ inputs.version }}, updater present, web build ${{ needs.prepare.outputs.build }} inside the package"
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cp dist/*.AppImage dist/*.deb dist/*.exe dist/*.zip "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+          cp dist/*.AppImage dist/*.deb dist/*.exe dist/*.zip dist/*.dmg "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
           cp dist/*.tar.gz "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
           ( cd "$GITHUB_WORKSPACE/out" && sha256sum * > SHA256SUMS.txt; cat SHA256SUMS.txt )
 
@@ -311,7 +315,7 @@ jobs:
           # Windows gate downloaded a stale draft, gated it, and then uploaded a different installer over
           # it; Android got the same guard in 691b662 and this is the desktop half of it.)
           OLD=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json assets \
-                  --jq '.assets[].name' 2>/dev/null | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|SHA256SUMS\.txt$' || true)
+                  --jq '.assets[].name' 2>/dev/null | grep -E '\.exe$|\.AppImage$|\.deb$|\.zip$|\.dmg$|SHA256SUMS\.txt$' || true)
           if [ -n "$OLD" ]; then
             echo "deleting assets a previous attempt left under ${{ inputs.tag }}: $OLD"
             for a in $OLD; do gh release delete-asset "${{ inputs.tag }}" "$a" --repo ${{ github.repository }} --yes; done
