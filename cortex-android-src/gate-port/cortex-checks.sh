@@ -209,6 +209,23 @@ else
       adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1 || true
       sleep 1; ui_dump settings
     done
+    # Arrange the state instead of reporting it unmeasured. The tile press is a synthesised gesture into a
+    # WebView and it misses (run #10 dumped the dashboard and gave up), so re-dump, find the tile, press it
+    # again and wait for the settings text - three rounds - before concluding anything about the app.
+    for round in 1 2 3; do
+      grep -qiE 'Permissions|Favorite apps|الأذونات' ev/c-settings.xml 2>/dev/null && break
+      ui_dump front
+      if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
+        set -- $out; note "settings round $round: pressing '$3' at $1,$2"
+        press "$1" "$2"
+        for w in $(seq 1 10); do
+          sleep 1; ui_dump settings
+          grep -qiE 'Permissions|Favorite apps|الأذونات' ev/c-settings.xml 2>/dev/null && break
+        done
+      else
+        note "settings round $round: no settings tile in ev/c-front.xml"
+      fi
+    done
     if ! expect_screen ev/c-settings.xml "app settings" "Permissions" "Favorite apps"; then
       : # expect_screen already printed NOT MEASURED and counted it
     elif out=$(tap_any ev/c-settings.xml "permissions" "الأذونات" "أذونات"); then
@@ -294,10 +311,23 @@ fi
 echo "=== CORTEX check 3: the composer above the keyboard at 360"
 adb shell wm size 360x800 >/dev/null 2>&1; adb shell wm density 160 >/dev/null 2>&1; sleep 3
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-sleep 6
-if ! app_in_front; then
-  unmeasured "at 360 the app was not in front, so the keyboard case was not measured"
+sleep 1
+# Arrange the state: at 360 the app is sometimes still drawing when a fixed wait ends, and run #10 reported
+# the case unmeasured because of it. Start it, wait for it to be in front, and retry the launch once.
+FRONT=false
+for attempt in 1 2; do
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+  for w in $(seq 1 15); do
+    if app_in_front; then FRONT=true; break; fi
+    sleep 2
+  done
+  [ "$FRONT" = true ] && break
+  note "attempt $attempt at 360: the app was not in front yet; starting it again"
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
+done
+if [ "$FRONT" != true ]; then
+  unmeasured "at 360 the app would not come to the front after two launches, so the keyboard case was not measured"
 else
   ui_dump 360
   # The only EditText on the dashboard at 360 is the home screen's own search box (resource-id hs-input) at
