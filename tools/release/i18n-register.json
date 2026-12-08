@@ -126,7 +126,7 @@
  },
  "gu": {
   "register": "informal",
-  "decided_by": "Delete = કાઢી નાખો",
+  "decided_by": "Try again = ફરી પ્રયાસ કરો",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ha": {
@@ -212,7 +212,7 @@
  },
  "kn": {
   "register": "informal",
-  "decided_by": "Delete = ಅಳಿಸಿ",
+  "decided_by": "Try again = ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ko": {
@@ -268,7 +268,7 @@
  },
  "ml": {
   "register": "informal",
-  "decided_by": "Delete = ഇല്ലാതാക്കുക",
+  "decided_by": "Try again = വീണ്ടും ശ്രമിക്കുക",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "mn": {
@@ -278,7 +278,7 @@
  },
  "mr": {
   "register": "informal",
-  "decided_by": "Delete = हटवा",
+  "decided_by": "Try again = पुन्हा प्रयत्न करा",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "ms": {
@@ -318,7 +318,7 @@
  },
  "pa": {
   "register": "informal",
-  "decided_by": "Delete = ਮਿਟਾਓ",
+  "decided_by": "Try again = ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "pl": {
@@ -358,7 +358,7 @@
  },
  "si": {
   "register": "informal",
-  "decided_by": "Delete = මකන්න",
+  "decided_by": "Try again = නැවත උත්සාහ කරන්න",
   "rule": "the register of the most-visible short string wins, applied to all keys"
  },
  "sk": {
