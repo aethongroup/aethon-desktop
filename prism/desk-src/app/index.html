@@ -48,7 +48,11 @@ html{background:var(--bg,#07040a)}
   #tlHeadBtns>*{flex:0 0 auto}
   #timeline{flex:1 1 auto;min-height:0}
   #tlScroll{min-height:96px}
-  #app{overflow-y:auto;height:auto;min-height:100dvh}
+  /* Below 560 the app itself scrolls, and the mode bar is fixed over the bottom of the viewport. With no
+     space reserved the last 56px of the sheet came to rest underneath that bar: at 320x568 the panel ran
+     to 703 in a 568 viewport, so its tail could never be brought into view. The scroll area now reserves
+     the bar's own height, the same shape as the composer fix on EON. */
+  #app{overflow-y:auto;height:auto;min-height:100dvh;padding-bottom:calc(62px + var(--sab))}
   #app>*{flex-shrink:0}
   #app>#timeline{flex:0 0 auto;height:auto;min-height:0}
   /* The track gutter: the label holds V1 plus its three toggles, which came to 115px of content in a
@@ -556,11 +560,20 @@ html[data-theme=light] #topbar .logo{-webkit-text-fill-color:#14080f;color:#1408
   #topbar .sub{font-size:6.5px}
 }
 #tabBody{padding-bottom:18px}
+/* The panel scrolls, so a control can sit sliced by the fold with nothing saying the sheet continues.
+   A fade at the panel's bottom edge is the affordance, and it appears only while there is more below,
+   so it never lies about a sheet that has ended. */
+@media (max-width:640px){
+  #panel{position:relative}
+  #panel::after{content:"";position:absolute;inset-inline:0;bottom:0;height:26px;pointer-events:none;
+    background:linear-gradient(to top,var(--panel2),transparent);opacity:0;transition:opacity .15s}
+  #panel.more::after{opacity:1}
+}
 #toast{pointer-events:none;opacity:0;transition:transform .3s,opacity .2s}
 #toast.show{pointer-events:none;opacity:1}
 @media (max-height:480px) and (orientation:landscape) and (max-width:899px){
   body{padding-inline-start:calc(64px + var(--sal))}
-  #app{height:100dvh}
+  #app{height:100dvh;padding-bottom:0}
   #modeBar{left:0;right:auto;top:0;bottom:0;width:calc(64px + var(--sal));flex-direction:column;justify-content:flex-start;gap:2px;padding:calc(4px + var(--sat)) calc(2px + var(--sar)) calc(4px + var(--sab)) calc(2px + var(--sal));border-top:0;border-inline-end:1px solid var(--line)}
   #modeBar button{flex:0 0 auto;width:100%;min-height:46px;font-size:8px;padding:2px}
   #modeBar button .mi{font-size:15px}
@@ -7437,6 +7450,17 @@ if(typeof _sl==="function")window.setLang=async function(c){const r=await _sl.ap
   window.__NUI={toast:toast,dialog:dialog,close:close,result:done,
     open:function(){return !!ov;},
     texts:function(){ return ov?ov.textContent:null; }};
+})();
+/* Keep the panel's scroll fade honest: shown only while the sheet can scroll further. */
+(function(){const tb=document.getElementById("tabBody"),p=document.getElementById("panel");
+  if(!tb||!p)return;
+  const scroller=()=>{const o=getComputedStyle(tb).overflowY;return (o==="auto"||o==="scroll")?tb:p};
+  const upd=()=>{const sc=p?scroller():null;if(!sc)return;p.classList.toggle("more",sc.scrollHeight-sc.clientHeight-sc.scrollTop>4)};
+  tb.addEventListener("scroll",upd,{passive:true});
+  p.addEventListener("scroll",upd,{passive:true});
+  addEventListener("resize",upd);
+  new MutationObserver(upd).observe(tb,{childList:true,subtree:true});
+  upd();
 })();
 </script>
 </body>
