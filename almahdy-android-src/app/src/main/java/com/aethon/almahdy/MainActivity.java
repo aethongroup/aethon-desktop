@@ -91,14 +91,6 @@ public class MainActivity extends Activity {
     // instead of its black first surface.
     private View cover;
     private boolean firstRunAsked;
-    /**
-     * The first-open sequence asks one permission at a time. Android shows one
-     * dialog per request and drops a second request made while the first is on
-     * screen, so asking for camera and microphone together silently loses one
-     * of them. Each answer pulls the next one off this queue.
-     */
-    private final java.util.ArrayDeque<String> permQueue = new java.util.ArrayDeque<>();
-    private String permQueueLast;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
     public class Probe {
@@ -350,6 +342,21 @@ public class MainActivity extends Activity {
                         request.grant(grantable.toArray(new String[0]));
                         return;
                     }
+                    boolean blockedForGood = false;
+                    for (String perm : needed) {
+                        if (isPermanentlyDenied(perm)) {
+                            blockedForGood = true;
+                        }
+                    }
+                    if (blockedForGood) {
+                        // Android will not show a dialog for this one any more;
+                        // the request would come back denied with nothing on
+                        // screen, so point at App info instead.
+                        Log.i(TAG, "page permission refused for good: " + needed);
+                        request.deny();
+                        offerAppSettings();
+                        return;
+                    }
                     Log.i(TAG, "page permission needs the Android dialog: " + needed);
                     if (pendingPageRequest != null) {
                         pendingPageRequest.deny();
@@ -492,80 +499,54 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * First launch: the real Android dialogs, one after another, with no card in
-     * front of them. The store used to show a list of the permissions it wanted
-     * and a Continue button, which is not a permission: the person said yes to a
-     * message, and Android never recorded anything. Now the system's own dialog
-     * appears for each one, in turn, and each is recorded by the system.
+     * First launch: Android's own permission dialogs, one after another, with
+     * nothing of ours in front of them. He asked for the real prompts when he
+     * opens the app, not a card listing what the app wants.
      *
-     * This is only the first open. Every button that needs a permission asks
-     * again at the moment it is used (onPermissionRequest, and the camera path),
-     * so a refusal here costs nothing later.
+     * A permission Android will not show a dialog for any more ("don't ask
+     * again") is left alone here: asking again comes back denied without a
+     * dialog, which looks like nothing happened. That one case gets the
+     * App-info line, and only when a feature actually needs the permission.
      */
     private void askFirstRunPermissions() {
         if (firstRunAsked) {
             return;
         }
         firstRunAsked = true;
-        // Once per install, not once per cold start: after this the dialogs come
-        // from the action that needs the permission, which is where he wants them.
-        SharedPreferences sp = getSharedPreferences("almahdy", MODE_PRIVATE);
-        if (sp.getBoolean("asked_permissions", false)) {
-            Log.i(TAG, "permissions=first-open sequence already done on an earlier start");
-            return;
-        }
-        sp.edit().putBoolean("asked_permissions", true).apply();
-        permQueue.clear();
-        permQueue.add(Manifest.permission.CAMERA);
-        permQueue.add(Manifest.permission.RECORD_AUDIO);
-        if (Build.VERSION.SDK_INT >= 33) {
-            permQueue.add(Manifest.permission.POST_NOTIFICATIONS);
-        }
-        askNextPermission();
-    }
-
-    /** Ask for the next missing permission in the queue, one dialog at a time. */
-    private void askNextPermission() {
-        while (!permQueue.isEmpty()) {
-            String perm = permQueue.poll();
+        List<String> wanted = new ArrayList<>();
+        wanted.add(Manifest.permission.CAMERA);
+        wanted.add(Manifest.permission.RECORD_AUDIO);
+        List<String> missing = new ArrayList<>();
+        for (String perm : wanted) {
             if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
                 continue;
             }
-            permQueueLast = perm;
-            Log.i(TAG, "permissions=system dialog for " + perm);
-            try {
-                requestPermissions(new String[]{perm}, REQ_FIRST_RUN);
-                return;
-            } catch (Throwable t) {
-                Log.i(TAG, "permissions=ask failed " + perm + " " + t);
+            if (isPermanentlyDenied(perm)) {
+                Log.i(TAG, "permissions=skipped " + perm + ", Android will not show its dialog again");
+                continue;
             }
+            missing.add(perm);
         }
-        permQueueLast = null;
-        Log.i(TAG, "permissions=first-open sequence finished");
+        if (missing.isEmpty()) {
+            Log.i(TAG, "permissions=nothing to ask on first launch");
+            return;
+        }
+        Log.i(TAG, "permissions=asking on first launch " + missing);
+        requestPermissions(missing.toArray(new String[0]), REQ_FIRST_RUN);
     }
 
     /**
-     * True only when Android will not show its dialog for this permission again:
-     * it was refused and the system no longer offers a rationale. That is the one
-     * case where the person has to go to App info, and the only case that gets a
-     * message saying so.
+     * True only when Android has refused this permission for good: it was asked
+     * before and the person chose "don't ask again", so a new request returns
+     * denied without showing anything. That, and only that, is when a plain
+     * line pointing at App info is the honest answer.
      */
-    private boolean permanentlyDenied(String[] permissions, int[] results) {
-        for (int i = 0; i < permissions.length; i++) {
-            boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
-            if (ok) {
-                continue;
-            }
-            try {
-                if (!shouldShowRequestPermissionRationale(permissions[i])) {
-                    Log.i(TAG, "permission permanently denied: " + permissions[i]);
-                    return true;
-                }
-            } catch (Throwable t) {
-                Log.i(TAG, "rationale check failed " + t);
-            }
+    private boolean isPermanentlyDenied(String perm) {
+        SharedPreferences sp = getSharedPreferences("almahdy", MODE_PRIVATE);
+        if (!sp.getBoolean("denied_" + perm, false)) {
+            return false;
         }
-        return false;
+        return !shouldShowRequestPermissionRationale(perm);
     }
 
     /** The settings entry: a refused permission can be turned back on. */
@@ -594,22 +575,19 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         goFullScreen();
         if (requestCode == REQ_FIRST_RUN) {
+            SharedPreferences sp = getSharedPreferences("almahdy", MODE_PRIVATE);
             for (int i = 0; i < permissions.length; i++) {
                 boolean ok = i < results.length && results[i] == PackageManager.PERMISSION_GRANTED;
                 Log.i(TAG, "first-run permission " + permissions[i] + " granted=" + ok);
-            }
-            // One dialog per permission: the next one goes up as soon as this
-            // answer is in, so the person sees the real dialogs in a row.
-            final String next = permQueueLast;
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    askNextPermission();
-                    if (next == null) {
-                        Log.i(TAG, "permissions=first-open sequence done");
-                    }
+                if (!ok) {
+                    // Remembered so a later launch does not send a request
+                    // Android answers with a silent denial. The page still asks
+                    // at the moment it needs the permission.
+                    sp.edit().putBoolean("denied_" + permissions[i], true).apply();
                 }
-            });
+            }
+            // The camera button no longer waits on this permission: it opens a
+            // camera app whatever this app was granted. Nothing to resume here.
             return;
         }
         if (requestCode != REQ_PAGE_PERMISSIONS) {
@@ -634,12 +612,18 @@ public class MainActivity extends Activity {
             }
         }
         if (granted.isEmpty()) {
-            Log.i(TAG, "page permission denied by the person");
+            boolean androidCanAskAgain = false;
+            for (String perm : permissions) {
+                if (shouldShowRequestPermissionRationale(perm)) {
+                    androidCanAskAgain = true;
+                }
+            }
+            Log.i(TAG, "page permission denied by the person, Android can ask again="
+                    + androidCanAskAgain);
             page.deny();
-            // Only a permission the system will not show a dialog for again gets
-            // a line pointing at App info. An ordinary refusal gets nothing: the
-            // action itself asks again the next time it is used.
-            if (permanentlyDenied(permissions, results)) {
+            if (!androidCanAskAgain) {
+                // "Don't ask again": no dialog will come next time, so this is
+                // the one case where the App-info line is right.
                 offerAppSettings();
             }
         } else {
@@ -1026,21 +1010,6 @@ public class MainActivity extends Activity {
             Log.i(TAG, "back=no history, leaving the app");
             super.onBackPressed();
         }
-    }
-
-    @Override
-    protected void onDestroy() {
-        // If Android rebuilds the activity, the dialog belongs to the old one:
-        // close it here so the new one asks again instead of the question
-        // being lost with it.
-        try {
-            if (permQueueLast != null) {
-                // a first-open dialog is on screen; it belongs to the system now
-                Log.i(TAG, "permissions=dialog on screen at pause: " + permQueueLast);
-            }
-        } catch (Throwable ignored) {
-        }
-        super.onDestroy();
     }
 
     /**
