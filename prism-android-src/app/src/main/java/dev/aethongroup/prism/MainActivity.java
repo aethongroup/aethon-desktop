@@ -54,6 +54,17 @@ public class MainActivity extends Activity {
        (getUserMedia behind Record, Voiceover or Photo) is parked here until Android answers. */
     private static final int REQ_CAPTURE = 91;
     private PermissionRequest pendingCapture;
+
+    /* The file picker. A WebView cancels <input type="file"> unless the shell answers onShowFileChooser,
+       and the page's Import button is exactly that input: on the phone it did nothing at all, so the
+       editor could not take a file in. The callback is parked here until Android returns a pick. */
+    private static final int REQ_FILE = 92;
+    private ValueCallback<Uri[]> pendingFiles;
+
+    /* Element fullscreen (the stage's full-preview button) needs a view to fill; a WebView ignores
+       requestFullscreen without one. */
+    private FrameLayout fullscreenHost;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
     private final java.util.Set<String> deniedOnce = new java.util.HashSet<>();
 
     /* The page is served from this https origin instead of file:///android_asset. A WebView refuses
@@ -120,6 +131,9 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(DESKTOP_UA + " PRISM-Android/" + BuildConfig.VERSION_NAME);
 
+        /* target="_blank" has to reach onCreateWindow below, or a WebView drops the navigation with
+           no error: the Drive card's open link was one of those. */
+        s.setSupportMultipleWindows(true);
         web.addJavascriptInterface(new NativeBridge(), "PrismNative");
         web.addJavascriptInterface(new PermBridge(), "AndroidPerm");
         Ui.attach(web);
@@ -156,6 +170,91 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequestCanceled(PermissionRequest request) {
                 if (pendingCapture == request) pendingCapture = null;
+            }
+
+            /* <input type="file">. The page's Import, Replace media and Import .prism all click a hidden
+               file input, and Android's default answer to that is to cancel the picker silently. The
+               system picker is used rather than a custom one so the person gets their own Files app. */
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (pendingFiles != null) {
+                    try { pendingFiles.onReceiveValue(null); } catch (Exception e) { Log.w(TAG, "old pick: " + e); }
+                }
+                pendingFiles = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                java.util.List<String> mimes = new java.util.ArrayList<>();
+                String[] types = (params == null) ? null : params.getAcceptTypes();
+                if (types != null) {
+                    for (String t : types) if (t != null && !t.trim().isEmpty()) mimes.add(t.trim());
+                }
+                if (mimes.isEmpty()) {
+                    i.setType("*/*");
+                } else {
+                    i.setType(mimes.size() == 1 ? mimes.get(0) : "*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
+                }
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                        params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try {
+                    startActivityForResult(i, REQ_FILE);
+                } catch (Exception e) {
+                    Log.w(TAG, "file picker: " + e);
+                    pendingFiles = null;
+                    return false;
+                }
+                return true;
+            }
+
+            /* The stage's full-preview button calls requestFullscreen. Without this the call is dropped. */
+            @Override
+            public void onShowCustomView(View v, CustomViewCallback cb) {
+                if (fullscreenHost != null) { cb.onCustomViewHidden(); return; }
+                fullscreenHost = new FrameLayout(MainActivity.this);
+                fullscreenHost.setBackgroundColor(Color.BLACK);
+                fullscreenHost.addView(v, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                android.view.ViewGroup parent = (android.view.ViewGroup) web.getParent();
+                if (parent != null) {
+                    parent.addView(fullscreenHost, new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                }
+                web.setVisibility(View.GONE);
+                fullscreenCallback = cb;
+                goFullScreen();
+            }
+
+            @Override
+            public void onHideCustomView() {
+                if (fullscreenHost == null) return;
+                android.view.ViewGroup parent = (android.view.ViewGroup) web.getParent();
+                if (parent != null) parent.removeView(fullscreenHost);
+                fullscreenHost = null;
+                web.setVisibility(View.VISIBLE);
+                if (fullscreenCallback != null) {
+                    try { fullscreenCallback.onCustomViewHidden(); } catch (Exception e) { Log.w(TAG, "fullscreen hide: " + e); }
+                    fullscreenCallback = null;
+                }
+                goFullScreen();
+            }
+
+            /* A new window belongs in the real browser: Google refuses its own consent pages in a
+               WebView, and the page only opens links it cannot render itself. */
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                WebView probe = new WebView(MainActivity.this);
+                probe.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest req) {
+                        openExternal(req.getUrl().toString());
+                        v.destroy();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(probe);
+                resultMsg.sendToTarget();
+                return true;
             }
         });
         assetLoader = new WebViewAssetLoader.Builder()
@@ -447,6 +546,21 @@ public class MainActivity extends Activity {
             });
         }
 
+        /* The export wrapper asks for navigator.wakeLock, which a WebView does not have: the request fails
+           inside a try/catch and a long export could run with the screen asleep. */
+        @android.webkit.JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } catch (Exception e) { Log.w(TAG, "keep awake: " + e); }
+                }
+            });
+        }
+
         /* Google Drive consent has to happen in the real browser: Google refuses OAuth in a WebView. */
         @android.webkit.JavascriptInterface
         public void driveConnect() {
@@ -516,6 +630,39 @@ public class MainActivity extends Activity {
     }
 
     /* aethonprism://auth?code=... - hand the code to the page, which exchanges it. */
+    /* The picker's answer. Everything the person chose is handed back to the waiting file input. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            Uri[] picked = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount();
+                    picked = new Uri[n];
+                    for (int k = 0; k < n; k++) picked[k] = data.getClipData().getItemAt(k).getUri();
+                } else if (data.getData() != null) {
+                    picked = new Uri[]{ data.getData() };
+                }
+            }
+            Log.i(TAG, "file picker returned " + (picked == null ? "nothing" : picked.length + " file(s)"));
+            if (pendingFiles != null) {
+                try { pendingFiles.onReceiveValue(picked); } catch (Exception e) { Log.w(TAG, "pick answer: " + e); }
+                pendingFiles = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /* Anything the page cannot render inside itself opens where it belongs. */
+    private void openExternal(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Log.w(TAG, "open external: " + e);
+        }
+    }
+
     private void handleReturn(Intent intent) {
         if (intent == null || intent.getData() == null) return;
         Uri u = intent.getData();
@@ -541,6 +688,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (fullscreenHost != null) {
+            /* Back out of full screen before it backs out of the page. */
+            if (web != null) web.evaluateJavascript("(function(){try{document.exitFullscreen&&document.exitFullscreen();}catch(e){}})()", null);
+            return;
+        }
         if (web != null && web.canGoBack()) {
             web.goBack();
         } else {

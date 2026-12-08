@@ -4029,9 +4029,7 @@ function exportPng(){
   renderFrame(ctx,S.t,S.W,S.H);
   canvas.toBlob(b=>{
     if(!b)return;
-    const a=document.createElement("a");a.href=URL.createObjectURL(b);
-    a.download=(S.name||"frame")+".png";a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    saveBlobToDevice(b,(S.name||"frame")+".png","image/png");
   },"image/png");
 }
 async function exportGif(end){
@@ -4311,6 +4309,7 @@ async function splitExport(end,partSec,q,scale){
       const nm=document.createElement("span");nm.textContent=job.names[idx];
       nm.style.cssText="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       const a=document.createElement("a");a.href=URL.createObjectURL(pt.blob);a.download=job.names[idx];
+      a.onclick=function(ev){if(window.PrismNative&&window.PrismNative.saveBegin){ev.preventDefault();saveBlobToDevice(pt.blob,job.names[idx]);}};
       const sz=pt.blob.size>=1048576?((pt.blob.size/1048576).toFixed(1)+" MB"):(Math.max(1,Math.round(pt.blob.size/1024))+" KB");
       a.textContent=T("download")+" ("+sz+")";a.style.cssText="font-size:12px;white-space:nowrap";
       links.push(a);
@@ -4604,6 +4603,24 @@ function shellSave(blob,name,mime){
       step();
     }catch(e){rej(e);}
   });
+}
+/* Saving a blob on the phone. A WebView has no download listener, so an <a download> click writes
+   nothing at all - the video export already went through the shell's chunked save bridge for exactly
+   this reason, and every other save path still used the anchor. Where the bridge exists they all use
+   it now; in a browser nothing changes. */
+function saveBlobToDevice(blob,name,mime){
+  if(window.PrismNative&&window.PrismNative.saveBegin){
+    return shellSave(blob,name,mime||blob.type||"application/octet-stream")
+      .catch(function(e){
+        try{console.warn("save failed: "+((e&&e.message)||e));}catch(e2){}
+        try{tt(T("saveFailed"));}catch(e3){}
+        return null;
+      });
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  a.style.display="none";document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove();URL.revokeObjectURL(a.href);},4000);
+  return Promise.resolve(null);
 }
 function finishExport(blob,ext,withAudio){
   if(window.__SPLIT){window.__SPLIT.parts.push({blob,ext});return;}
@@ -5034,14 +5051,15 @@ $("transportBtns").appendChild(tb);
 const wrap=n=>{const o=window[n];if(typeof o!=="function")return;window[n]=async function(end){
   if(end>120&&!confirm("This export is "+Math.round(end/60*10)/10+" min long and may take several minutes. Keep PRISM open and the screen on. Continue?"))return;
   let wl=null;try{wl=await navigator.wakeLock.request("screen");}catch(e){}
-  try{return await o.apply(this,arguments);}finally{try{wl&&wl.release();}catch(e){}}};};
+  try{window.PrismNative&&window.PrismNative.keepAwake(true);}catch(e){}
+  try{return await o.apply(this,arguments);}finally{try{wl&&wl.release();}catch(e){}try{window.PrismNative&&window.PrismNative.keepAwake(false);}catch(e){}}};};
 wrap("runExport");
 /* project export / import (.prism) */
 async function pmExport(){
   try{saveProjectNow();const d=JSON.parse(ls.get("prism-project:"+S.pid));const bl=await loadMediaBlobs();const mm=[],parts=[];
     for(const id of Object.keys(d.mediaMeta||{})){const b=bl[id];if(b){mm.push({id,size:b.size,type:b.type});parts.push(b);}}
     const head=new TextEncoder().encode(JSON.stringify({app:"prism",v:1,project:d,media:mm}));const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length);
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([len,head,...parts]));a.download=(S.name||"PRISM")+".prism";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    saveBlobToDevice(new Blob([len,head,...parts]),(S.name||"PRISM")+".prism","application/octet-stream");
   }catch(e){console.error(e);tt("Export failed");}}
 async function pmImport(file){
   try{const dv=new DataView(await file.slice(0,4).arrayBuffer());const hl=dv.getUint32(0);if(hl<2||hl>5e7)throw 0;
@@ -5399,7 +5417,7 @@ function build(){ov=document.createElement("div");ov.id="photom";
     [["psSavePng",()=>exportImg("png",false)],["psSaveJpg",()=>exportImg("jpg",false)],["psSaveTl",()=>exportImg("png",true)],["psDownload",dl]].forEach(a=>{
     const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:6px 0;min-height:42px";b.textContent=T(a[0]);b.dataset.i=a[0];b.onclick=a[1];c.appendChild(b);});
     const back=document.createElement("button");back.className="muted";back.style.cssText="display:block;width:100%;min-height:36px";back.textContent="‹ "+T("psBack");back.onclick=buildCtrl;c.appendChild(back);};
-  function dl(){const c=flatten();c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="prism-photo.png";a.click();},"image/png");}
+  function dl(){const c=flatten();c.toBlob(b=>{if(b)saveBlobToDevice(b,"prism-photo.png","image/png");},"image/png");}
   const cvEl=ov.querySelector("#psCv");let drag=null;
   const ptOf=e=>{const r=cvEl.getBoundingClientRect();return{x:(e.clientX-r.left)*(PS.W/r.width),y:(e.clientY-r.top)*(PS.H/r.height)};};
   cvEl.addEventListener("pointerdown",e=>{if(!PS)return;cvEl.setPointerCapture(e.pointerId);const p=ptOf(e);
@@ -6018,9 +6036,7 @@ const p2=n=>String(n).padStart(2,"0"),p3=n=>String(n).padStart(3,"0");
 const tc=t=>{const ms=Math.round(Math.max(0,t)*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return p2(h)+":"+p2(m)+":"+p2(s)+","+p3(ms%1000);};
 function srt(){const cues=S.tracks.flatMap(t=>t.clips).filter(c=>c.kind==="text"&&c.text&&String(c.text.str||"").trim()).sort((a,b)=>a.start-b.start);
   return cues.map((c,i)=>(i+1)+"\n"+tc(c.start)+" --> "+tc(c.start+c.dur)+"\n"+String(c.text.str).trim()+"\n").join("\n");}
-function save(text,name){const bl=new Blob(["\uFEFF"+text],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");
-  a.href=URL.createObjectURL(bl);a.download=name;a.style.display="none";document.body.appendChild(a);a.click();
-  setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},4000);}
+function save(text,name){const bl=new Blob(["\uFEFF"+text],{type:"text/plain;charset=utf-8"});saveBlobToDevice(bl,name,"text/plain;charset=utf-8");}
 const fi=document.createElement("input");fi.type="file";fi.accept=".srt,.vtt,.txt";fi.hidden=true;
 fi.setAttribute("aria-label",T("srtImport"));document.body.appendChild(fi);
 fi.onchange=async()=>{const f=fi.files[0];fi.value="";if(!f)return;
