@@ -1094,7 +1094,7 @@ grep -E "^application-icon-" /tmp/icon-badging.txt | sed 's/^/  /' || true
 IMG=$(command -v magick || command -v convert || true)
 [ -n "$IMG" ] || { echo "FAIL: no ImageMagick to compare the icon pixels"; return 1; }
 RESDIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/res"
-python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt "$(cd "$(dirname "$0")" && pwd)/tools/make-launcher-icons.py" <<'PYICON'
+python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt "$(cd "$(dirname "$0")/.." && pwd)/tools/make-launcher-icons.py" <<'PYICON'
 import os, re, struct, subprocess, sys, zipfile
 apk, resdir, img, badging, script = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 z = zipfile.ZipFile(apk)
