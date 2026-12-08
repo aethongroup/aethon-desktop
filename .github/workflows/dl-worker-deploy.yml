@@ -60,7 +60,9 @@ jobs:
           set -euo pipefail
           curl -sS -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-after.txt
-          grep -o 'sentrix: {[^}]*}' /tmp/live-after.txt | head -1
+          # Informational, so it must not be able to fail the step: grep exits 1 on no match, and the
+          # product's key is ident now. The assertion is the line after it.
+          grep -o 'ident: {[^}]*}' /tmp/live-after.txt | sed -n 1p || true
           grep -q 'ident-android-v' /tmp/live-after.txt || { echo "FAIL: the live script still does not name ident-android-v"; exit 1; }
           echo "PASS: the live script names the ident-android-v family"
 
