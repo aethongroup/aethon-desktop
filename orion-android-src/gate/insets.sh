@@ -66,11 +66,11 @@ print(w,h)
 PYEOF
 }
 
-# The activity's orientation is declared, not chosen: AndroidManifest.xml sets
-# android:screenOrientation="portrait", so this app is a phone app in portrait and a landscape capture
-# cannot be expected of it. The gate demanded landscape and failed a correct app on run 48058692819
-# ("the capture is 1080x2400, not landscape - this leg did not rotate"). The expectation is now the
-# manifest's own, passed in, and printed with the capture so the two can be compared.
+# The requirement is landscape at a desktop width, and the gate asserts the requirement, not whatever
+# the app happens to declare. Reading the manifest as the expectation would pass a portrait app
+# forever: 0.5.1 shipped android:screenOrientation="portrait" (value 1 in the built manifest) and a
+# gate that trusted the manifest would have called it correct. So the manifest is read and it has to
+# agree with the requirement, and the capture then has to agree with both.
 grab() {
   local label=$1
   adb logcat -d -s ORION:I > "/tmp/orion-$label.txt" 2>/dev/null || true
@@ -144,15 +144,33 @@ fi
 set -- $(png_size ev/landscape.png)
 W=$1; H=$2
 echo "--- capture is ${W}x${H}"
-case "${ORIENTATION:-portrait}" in
+# What the APK itself declares, read out of the built manifest with the SDK's own aapt2. A gate that
+# cannot read the declaration does not pass: "we could not look" is how a portrait app ships.
+AAPT2=$(ls -1 "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/aapt2 2>/dev/null | tail -1)
+if [ -z "$AAPT2" ]; then
+  echo "FAIL: no aapt2 on this runner, so the built manifest's orientation cannot be read and nothing here is proof"
+  exit 1
+fi
+DECLARED_RAW=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -m1 'screenOrientation' || true)
+echo "--- the built manifest says: ${DECLARED_RAW:-no screenOrientation attribute}"
+case "$DECLARED_RAW" in
+  *"0x6"|*"0x4"|*"0x0a"|*"0x0d"|*"0x0e"|*"0x0")
+    echo "PASS: the manifest declares a landscape orientation, which is what the requirement asks for";;
+  *"0x1"|*"0x7"|*"0x9"|*"0x0c")
+    echo "FAIL: the manifest declares a portrait orientation - a portrait phone app is the opposite of opening at desktop size"; exit 1;;
+  *)
+    echo "FAIL: the manifest's screenOrientation is ${DECLARED_RAW:-missing}, which is not a landscape declaration"; exit 1;;
+esac
+
+case "${ORIENTATION:-landscape}" in
   landscape) WANT=wide;;
   *) WANT=tall;;
 esac
-echo "--- the manifest's orientation: ${ORIENTATION:-portrait} (expecting a ${WANT} capture)"
+echo "--- the manifest's orientation: ${ORIENTATION:-landscape} (expecting a ${WANT} capture)"
 if { [ "$WANT" = wide ] && [ "$W" -gt "$H" ]; } || { [ "$WANT" = tall ] && [ "$H" -gt "$W" ]; }; then
-  echo "PASS: the capture is ${W}x${H}, which is the ${ORIENTATION:-portrait} the manifest declares"
+  echo "PASS: the capture is ${W}x${H}, which is the ${ORIENTATION:-landscape} the manifest declares"
 else
-  echo "FAIL: the capture is ${W}x${H}, not the ${ORIENTATION:-portrait} the manifest declares - this leg did not rotate"; exit 1; fi
+  echo "FAIL: the capture is ${W}x${H}, not the ${ORIENTATION:-landscape} the manifest declares - this leg did not rotate"; exit 1; fi
 
 # The host value, asserted rather than counted. Counting the literal string `host=` passed while the
 # value was `none`, which is how a missing bridge read as a pass.
@@ -209,9 +227,18 @@ for _ in range(3):
 print(d.get("top", "") if isinstance(d, dict) else "")
 ' "$LINE")
 echo "--- host insets: top=${HT:-?} bottom=${HB:-?}"
+# A desktop layout needs a desktop-class width. The page's own breakpoints put its desktop layout
+# above 640 CSS px, and 0.5.1 read vw=412 in portrait: phone column, whatever the CSS said.
+VW=$(printf '%s' "$LINE" | sed -n 's/.* vw=\([0-9]*\).*/\1/p')
+echo "--- the page reports vw=${VW:-?} CSS px"
+if [ -n "$VW" ] && [ "$VW" -ge 640 ]; then
+  echo "PASS: the page lays out at ${VW} CSS px, which is desktop-class width"
+else
+  echo "FAIL: the page lays out at ${VW:-unknown} CSS px, which is a phone column, not a desktop layout"; exit 1
+fi
 if [ -n "$HB" ] && [ "$HB" -gt 0 ]; then echo "PASS: the wrapper reports a real bottom inset of $HB px"; else echo "FAIL: the wrapper's host bottom is ${HB:-missing}, on a device with a gesture bar"; exit 1; fi
 if [ -n "$HT" ] && [ "$HT" -gt 0 ]; then echo "PASS: the wrapper reports a real top inset of $HT px under the cutout"; else echo "NOTE: the host top is ${HT:-missing}; no cutout reached the window"; fi
-echo "--- orientation: the manifest declares ${ORIENTATION:-portrait}, so that reading above is the only orientation this app has"
+echo "--- orientation: the manifest declares ${ORIENTATION:-landscape}, so that reading above is the only orientation this app has"
 # The numbers go into the evidence as text, so nobody has to read them off a picture.
 {
   echo "apk: $APK"
