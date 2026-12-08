@@ -254,10 +254,16 @@ if grep -qiE 'Wi-Fi|Network|الشبكة|واي' "$OUT/harness-tree.xml" 2>/dev/
 else
   note "the control tree for that window carries no Wi-Fi or network control"; HARNESS_OK=0
 fi
+# This verdict is deliberately NOT called PASS. Every line above was measured with uiautomator, which
+# is a different reader from the accessibility service under test. In run 48074811390 this printed
+# "HARNESS: PASS - this emulator can hand a focused window and its controls to a service" while the
+# service, on the same screen at the same moment, saw root=null and walked SystemUI's status bar. A
+# green line from another reader is worth nothing to the gate, so it is stated as what it measured and
+# it never counts as a pass.
 if [ "$HARNESS_OK" = "1" ]; then
-  note "HARNESS: PASS - this emulator can hand a focused window and its controls to a service"
+  note "EMULATOR (uiautomator, not the service): the emulator has a focused window with a usable tree - this says nothing about whether the service can read it"
 else
-  note "HARNESS: FAIL - the emulator gave no focused window or no usable tree, so anything that fails below is this harness, not the app"
+  note "EMULATOR (uiautomator, not the service): the emulator gave no focused window or no usable tree, so anything that fails below may be this harness rather than the app"
 fi
 echo "HARNESS_OK=$HARNESS_OK" >> "${GITHUB_ENV:-/dev/null}" 2>/dev/null || true
 adb_t shell am force-stop com.android.settings >/dev/null 2>&1
