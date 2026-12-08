@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# What is on screen 0, 120 and 300 ms after the launch surface appears, cut from the recording itself.
+#
+# opening.sh photographs the opening as fast as screencap allows and answers "is it one screen". It cannot
+# say when a frame was taken, so a frame can be called "120 ms" when it is 400. This records the launch with
+# screenrecord, finds the first frame that is not the home screen (that is the launch surface appearing,
+# t=0) and cuts the frames at 0, 120 and 300 ms from it. Every cut frame is labelled with its real offset
+# from the recording's own frame rate, so a frame that lands at 133 ms is reported as 133 ms.
+#
+# env: PKG, ACT (required), APK (default: the only *.apk here), OUT (default ev),
+#      CAPTURE_SIZE (default 540x960), CAPTURE_DENSITY (default 240), RECORD_S (default 9)
+set -uo pipefail
+: "${PKG:?opening-ms.sh needs PKG}"
+: "${ACT:?opening-ms.sh needs ACT}"
+APK=${APK:-$(ls ./*.apk 2>/dev/null | head -1)}
+OUT=${OUT:-ev}
+CAPTURE_SIZE=${CAPTURE_SIZE:-540x960}
+CAPTURE_DENSITY=${CAPTURE_DENSITY:-240}
+RECORD_S=${RECORD_S:-9}
+FAILS=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+mkdir -p "$OUT"
+rm -rf "$OUT/all" "$OUT/strip"
+mkdir -p "$OUT/all" "$OUT/strip"
+
+echo "=== the file"
+ls -l "$APK" || { echo "FAIL: no APK in the workspace"; exit 1; }
+sha256sum "$APK"
+
+# The phone has to be a phone: awake, unlocked, and out of Android's own overlays before anything is shot.
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+for i in 1 2 3 4 5; do
+  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  adb shell input keyevent 82 >/dev/null 2>&1 || true
+  adb shell input swipe 540 1800 540 600 250 >/dev/null 2>&1 || true
+  sleep 2
+  adb shell uiautomator dump /sdcard/ready.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ready.xml > "$OUT/ui-ready.xml" 2>/dev/null || true
+  if ! grep -qiE 'swipe up to unlock|slide up to unlock' "$OUT/ui-ready.xml" 2>/dev/null; then break; fi
+  if [ "$i" = 5 ]; then fail "the lock screen was still up after five unlocks, so this run records a locked phone"; fi
+done
+
+echo "=== a fresh install, so the launch below is a cold start"
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb install -r "$APK" | tail -1
+adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
+adb shell wm density "$CAPTURE_DENSITY" >/dev/null 2>&1 || true
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+# The screen before the launch has to be the launcher, or the first change in the recording is not a launch.
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 2
+
+echo "=== recording the launch"
+adb shell rm -f /sdcard/open.mp4 >/dev/null 2>&1 || true
+adb shell "screenrecord --time-limit $RECORD_S --bit-rate 12000000 --size $CAPTURE_SIZE /sdcard/open.mp4" >/dev/null 2>&1 &
+REC=$!
+sleep 1.5
+adb shell am start -W -n "$ACT" --ez aethon_console_probe true 2>&1 | grep -E "Status|TotalTime|WaitTime" | tr '\n' ' ' | sed 's/^/  am start: /'
+echo
+wait $REC 2>/dev/null || true
+adb pull /sdcard/open.mp4 /tmp/open.mp4 >/dev/null 2>&1 || true
+ls -l /tmp/open.mp4 || { echo "FAIL: no recording came back, so the opening was not photographed"; exit 1; }
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate,nb_frames,duration \
+  -of default=nw=1 /tmp/open.mp4 | sed 's/^/  /'
+
+echo "=== what the app itself reported"
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+grep -E "firstframe|pagepaint|splash held|page shown" "$OUT/logcat.txt" | head -12 | sed 's/^/  /' || true
+
+echo "=== every frame in the recording"
+ffmpeg -v error -i /tmp/open.mp4 -fps_mode passthrough "$OUT/all/f%05d.png" \
+  || { echo "FAIL: the recording could not be cut into frames"; exit 1; }
+GOT=$(ls "$OUT"/all/f*.png 2>/dev/null | wc -l | tr -d ' ')
+echo "  frames: $GOT"
+FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of default=nw=1:nk=1 /tmp/open.mp4 \
+  | awk -F/ '{ if ($2) printf "%.4f", $1/$2; else print $1 }')
+echo "  frame rate: $FPS fps"
+
+echo "=== the launch surface and the three frames"
+python3 tools/release/gate/opening-ms-cut.py "$OUT" "$FPS" | tee "$OUT/triple.txt" || FAILS=$((FAILS+1))
+
+if [ "$FAILS" -gt 0 ]; then
+  echo "NOT MEASURED: $FAILS step(s) could not produce the frames, so nothing is claimed about the opening"
+  exit 3
+fi
+echo "PASS: three frames cut at their real offsets from the launch surface"

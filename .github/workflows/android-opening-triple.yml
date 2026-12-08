@@ -1,0 +1,104 @@
+name: Opening triple
+# One app, one build, three frames: what is on screen 0, 120 and 300 ms after the launch surface appears.
+#
+# The APK is the published release asset, not a build artifact, so the binary photographed is the binary
+# a person installs; its sha256 is printed at the top and again in the evidence. The frames are cut from a
+# screenrecord of the launch, anchored on the first frame that is not the home screen, and each one is
+# labelled with the offset it actually landed on (see tools/release/gate/opening-ms-cut.py).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the published APK
+        required: true
+        type: string
+      apk:
+        description: Asset file name in that release
+        required: true
+        type: string
+      pkg:
+        description: Package name
+        required: true
+        type: string
+      act:
+        description: Launch activity, package/.Activity
+        required: true
+        type: string
+      label:
+        description: One line naming the app and the build, used in the evidence
+        required: true
+        type: string
+      api_level:
+        description: API level of the emulator
+        required: true
+        default: '34'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: opening-triple
+  cancel-in-progress: false
+jobs:
+  triple:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LABEL: ${{ inputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The published APK, and its hash
+        shell: bash
+        env:
+          GH: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${{ github.repository }}"
+          curl -fsSL -H "Authorization: Bearer $GH" -H "Accept: application/vnd.github+json" \
+            "$api/releases/tags/${{ inputs.tag }}" -o rel.json
+          url=$(python3 -c "import json,sys;d=json.load(open('rel.json'));m=[a['url'] for a in d['assets'] if a['name']=='${{ inputs.apk }}'];print(m[0] if m else '')")
+          test -n "$url" || { echo "FAIL: ${{ inputs.tag }} has no asset named ${{ inputs.apk }}"; python3 -c "import json;print([a['name'] for a in json.load(open('rel.json'))['assets']])"; exit 1; }
+          curl -fsSL -H "Authorization: Bearer $GH" -H "Accept: application/octet-stream" "$url" -o "${{ inputs.apk }}"
+          ls -l "${{ inputs.apk }}"
+          sha256sum "${{ inputs.apk }}" | tee sha256.txt
+          echo "== the release's own hash line"
+          curl -fsSL -H "Authorization: Bearer $GH" -H "Accept: application/octet-stream" "$url.sha256" -o rel.sha256 || true
+          cat rel.sha256 || true
+          echo "== label"
+          echo "$LABEL"
+          mkdir -p ev
+          { echo "label: $LABEL"; echo "tag: ${{ inputs.tag }}"; echo "asset: ${{ inputs.apk }}"; cat sha256.txt; cat rel.sha256 2>/dev/null || true; } > ev/manifest.txt
+
+      # Without this the emulator action finds /dev/kvm root-only and starts the emulator with -accel off.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record the launch and cut the three frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: "PKG='${{ inputs.pkg }}' ACT='${{ inputs.act }}' APK='${{ inputs.apk }}' OUT=ev bash tools/release/gate/opening-ms.sh"
+
+      - name: The triple, the strip and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opening-triple-${{ inputs.pkg }}-evidence
+          path: |
+            ev/t000.png
+            ev/t120.png
+            ev/t300.png
+            ev/triple.txt
+            ev/manifest.txt
+            ev/logcat.txt
+            ev/strip/
+            ev/ui-ready.xml
+          if-no-files-found: warn
