@@ -257,23 +257,23 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        /* The service worker is refused because a worker would keep answering from its own cache after
+           an APK update put new bytes in assets/, which is a stale shell nobody can clear: in the app
+           the assets ARE the cache. The refusal lives in shouldInterceptRequest below, not as a second
+           path handler: WebViewAssetLoader requires a handler path to end in '/', so registering
+           "/assets/sw.js" threw IllegalArgumentException in build() and the app died before its first
+           frame - which is how 1.0.97 through 1.0.100 shipped and never opened. */
         assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                /* The service worker is served from the same origin as the page. A worker would keep
-                   answering from its own cache after an APK update put new bytes in assets/, which is a
-                   stale shell nobody can clear. In the app the assets ARE the cache, so registration is
-                   refused here rather than left to chance. */
-                .addPathHandler("/assets/sw.js", new WebViewAssetLoader.PathHandler() {
-                    @Override
-                    public android.webkit.WebResourceResponse handle(String path) {
-                        return new android.webkit.WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
-                                new java.util.HashMap<String, String>(), null);
-                    }
-                })
                 .build();
         web.setWebViewClient(new WebViewClient() {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+                String u = req.getUrl().toString();
+                if (u.endsWith("/assets/sw.js") || u.contains("/assets/sw.js?")) {
+                    return new android.webkit.WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                            new java.util.HashMap<String, String>(), null);
+                }
                 return assetLoader.shouldInterceptRequest(req.getUrl());
             }
 
