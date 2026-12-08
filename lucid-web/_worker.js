@@ -536,7 +536,10 @@ async function handleVision(env, body, ctx) {
   return new Response(JSON.stringify({ error: 'vision busy', detail: errs }), { status: 502, headers: { ...CORS, 'content-type': 'application/json' } });
 }
 
-async function handleStt(env, body, ctx) {
+async function handleStt(env, body, ctx, via) {
+  /* `via` comes from a header the app never sends (x-lucid-stt-via). It exists so the latency harness
+     can ask for one recogniser at a time and compare them on the same clip; with the header absent
+     the order and the fallbacks below are exactly what shipped. A query string cannot reach it. */
   const b64 = String(body.audio || '').replace(/^data:[^,]+,/, '');
   if (!b64) return new Response(JSON.stringify({ error: 'no audio' }), { status: 400, headers: { ...CORS, 'content-type': 'application/json' } });
   const errs = [];
@@ -544,11 +547,33 @@ async function handleStt(env, body, ctx) {
   const mime = String(body.mime || 'audio/webm').slice(0, 40);
   /* Gemini first: it answers in about 1.7 s, transcribes Egyptian Arabic accurately, and does not
      touch the neuron allowance that every other part of Lucid spends. */
+  if (via === 'hedge') {
+    /* Fire both recognisers and take whichever answers first. The same clip on one provider measured
+       0.9 s and 8.6 s, which is queueing, and queueing is what a hedge beats: the tail stops being the
+       person's problem. The loser cannot be cancelled from here (the Workers AI run takes no signal and
+       geminiStt owns its fetch), so it finishes in the background and its text is dropped - the price is
+       double the recogniser quota for that turn. An empty answer never wins the race. */
+    const th0 = Date.now();
+    const never = () => new Promise(() => {});
+    const w = (env && env.AI)
+      ? timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000)
+          .then((r) => String((r && r.text) || '').trim()).catch(() => '')
+      : Promise.resolve('');
+    const g = Promise.resolve(geminiStt(env, b64, mime, lang, errs)).catch(() => '');
+    const win = await Promise.race([
+      g.then((t) => (t ? { t, who: 'gemini' } : never())),
+      w.then((t) => (t ? { t, who: 'whisper' } : never()))
+    ]);
+    usage(env, ctx, 'stt', 'hedge ' + win.who, 1, Date.now() - th0);
+    return new Response(JSON.stringify({ text: win.t, via: 'hedge:' + win.who }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  }
   const ts0 = Date.now();
-  const gt = await geminiStt(env, b64, mime, lang, errs);
-  usage(env, ctx, 'stt', 'gemini', gt ? 1 : 0, Date.now() - ts0);
-  if (gt) return new Response(JSON.stringify({ text: gt, via: 'gemini' }), { headers: { ...CORS, 'content-type': 'application/json' } });
-  if (env.AI) {
+  if (via !== 'whisper') {
+    const gt = await geminiStt(env, b64, mime, lang, errs);
+    usage(env, ctx, 'stt', 'gemini', gt ? 1 : 0, Date.now() - ts0);
+    if (gt) return new Response(JSON.stringify({ text: gt, via: 'gemini' }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  }
+  if (env.AI && via !== 'gemini') {
     try {
       const tw = Date.now();
       const r = await timeout(env.AI.run('@cf/openai/whisper-large-v3-turbo', lang ? { audio: b64, language: lang } : { audio: b64 }), 30000);
@@ -1047,7 +1072,7 @@ export default {
     if (url.pathname === '/api/stt') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
       let body; try { body = await req.json(); } catch (e) { return new Response('bad json', { status: 400 }); }
-      try { return await handleStt(env, body, ctx); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
+      try { return await handleStt(env, body, ctx, (req.headers.get('x-lucid-stt-via') || '').toLowerCase()); } catch (e) { return new Response(JSON.stringify({ error: 'failed' }), { status: 500, headers: { ...CORS, 'content-type': 'application/json' } }); }
     }
     if (url.pathname === '/api/image' || url.pathname === '/api/vision') {
       if (req.method === 'OPTIONS') return new Response(null, { headers: { ...CORS, 'access-control-allow-headers': 'content-type' } });
