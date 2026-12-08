@@ -71,9 +71,13 @@ jobs:
           # dpkg -i alone stops at "dependency problems prevent configuration" and the app can never be
           # launched. Install the runtime first, then the package, then prove it is configured.
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 xvfb \
-            || sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 xvfb
-          sudo dpkg -i "$DEB" || { sudo apt-get install -y -f; sudo dpkg -i "$DEB"; }
+          sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 \
+            libnotify4 libsecret-1-0 xvfb \
+            || sudo apt-get install -y --no-install-recommends libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 \
+                 libnotify4 libsecret-1-0 xvfb
+          # apt installs a local .deb and resolves what it declares, which dpkg alone does not: chasing the
+          # dependency list by hand got as far as libsecret-1-0 before the second dpkg stopped again.
+          sudo apt-get install -y "$DEB" || { echo "FAIL: the deb could not be installed with its dependencies"; exit 1; }
           dpkg -s cortex-desktop >/dev/null 2>&1 || { echo "FAIL: cortex-desktop is not installed after dpkg -i"; exit 1; }
           echo "--- what the system now has installed"
           dpkg -l | grep -iE 'cortex|omniverse' || true
