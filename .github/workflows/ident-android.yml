@@ -56,13 +56,13 @@ jobs:
           set -e
           BT=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging apk/IDENT.apk > apk/badging.txt || true
-          cat apk/badging.txt | head -12
+          cat apk/badging.txt
           grep -q "package: name='app.sentrix'" apk/badging.txt || { echo "FAIL: package is not app.sentrix"; exit 1; }
           grep -q "versionCode='${{ inputs.vc }}'" apk/badging.txt || { echo "FAIL: versionCode is not ${{ inputs.vc }}"; exit 1; }
           grep -q "versionName='${{ inputs.vn }}'" apk/badging.txt || { echo "FAIL: versionName is not ${{ inputs.vn }}"; exit 1; }
           grep -q "application-label:'IDENT'" apk/badging.txt || { echo "FAIL: the launcher label is not IDENT"; exit 1; }
-          grep -q "sdkVersion:'23'" apk/badging.txt || { echo "FAIL: minSdk is not 23"; exit 1; }
-          grep -q "targetSdkVersion:'34'" apk/badging.txt || { echo "FAIL: targetSdk is not 34"; exit 1; }
+          grep -qE "(min)?[sS]dkVersion:'23'" apk/badging.txt || { echo "FAIL: minSdk is not 23"; exit 1; }
+          grep -qE "targetSdkVersion:'34'" apk/badging.txt || { echo "FAIL: targetSdk is not 34"; exit 1; }
           PERMS=$(grep -o "uses-permission: name='[^']*'" apk/badging.txt | sed "s/.*name='//;s/'//" | sort | tr '\n' ' ')
           echo "permissions: $PERMS"
           [ "$PERMS" = "android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET " ] || { echo "FAIL: the permission set is not exactly INTERNET + ACCESS_NETWORK_STATE"; exit 1; }

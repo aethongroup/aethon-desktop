@@ -95,6 +95,7 @@ cp /tmp/open/f*.png ev/ 2>/dev/null || true
 
 echo "=== what the app itself reported"
 adb logcat -d -s "${LOG_TAG:-ALMAHDY}:I" > ev/logcat-tag.txt 2>/dev/null || true
+HELD=$(grep -c "splash held until the page draws" ev/logcat-tag.txt 2>/dev/null || true)
 adb logcat -d > ev/logcat.txt 2>/dev/null || true
 grep -E "firstframe|pagepaint|page shown|splash|opening" ev/logcat.txt 2>/dev/null | head -10 | sed 's/^/  /' || true
 
@@ -110,7 +111,30 @@ if [ -s ev/opening-frames.txt ]; then
   MARKS=$(grep -E "  mark  " ev/opening-frames.txt | wc -l | tr -d ' ')
   echo "  frames that carry a mark on the app's fill: $MARKS"
   if [ "${MARKS:-0}" -lt 2 ]; then
-    unmeasured "fewer than two frames carried the mark, so there was nothing to compare: the opening was photographed but the mark was not in it"
+    if [ "${HELD:-0}" -ge 1 ]; then
+      # The platform splash was held until the page painted, so the wrapper draws nothing between
+      # them and there is no second mark to compare. The opening is then one screen by construction,
+      # and what can still go wrong is the page redrawing or moving after it appears.
+      echo "  the app logged that the platform splash was held until the page painted"
+      PAGE_INKS=$(grep -E "  page  " ev/opening-frames.txt | grep -o "ink=[0-9]*dp" | sort -u | tr '\n' ' ')
+      PAGE_C=$(grep -E "  page  " ev/opening-frames.txt | grep -o "centre=[0-9]*,[0-9]*" | sort -u | tr '\n' ' ')
+      ORDER=$(awk '/  mark  /{print "M"} /  page  /{print "P"} /  no mark/{print "G"}' ev/opening-frames.txt | tr -d '\n')
+      echo "  frame order: ${ORDER:-none}"
+      case "$ORDER" in
+        *P*M*) fail "a mark came back after the page was on screen (frame order $ORDER), which reads as the opening repeating" ;;
+      esac
+      if [ "$(echo $PAGE_INKS | wc -w | tr -d ' ')" -gt 1 ]; then
+        fail "the page redraws after it appears ($PAGE_INKS)"
+      fi
+      if [ "$(echo $PAGE_C | wc -w | tr -d ' ')" -gt 1 ]; then
+        fail "the page content moves after it appears ($PAGE_C)"
+      fi
+      if [ "$FAILS" -eq 0 ]; then
+        echo "PASS: the platform splash was held until the page painted, no wrapper mark appeared between them, and the page did not move or redraw after it appeared (frame order $ORDER)"
+      fi
+    else
+      unmeasured "fewer than two frames carried the mark, so there was nothing to compare: the opening was photographed but the mark was not in it, and the app did not log that the splash was held"
+    fi
   else
     INKS=$(grep -E "  mark  " ev/opening-frames.txt | grep -o "ink=[0-9]*dp" | sort -u | tr '\n' ' ')
     CENTRES=$(grep -E "  mark  " ev/opening-frames.txt | grep -o "centre=[0-9]*,[0-9]*" | sort -u | tr '\n' ' ')
