@@ -138,6 +138,9 @@ jobs:
           set -uo pipefail
           S=$SITE
           FAIL=0
+          # Every check goes to work/verify.txt as well as the job log: the last runs rolled back and the
+          # only line that survived in the log was the rollback, so the failing check had to be guessed.
+          exec > >(tee -a work/verify.txt) 2>&1
           say() { echo "$@"; }
           say "== the console still answers, and it is the same build"
           # Cache-busted, and retried: the page can be cached at the edge (or by the worker itself) for a
@@ -190,6 +193,34 @@ jobs:
               print('  FAIL: bindings lost: %s' % missing); raise SystemExit(1)
           print('  PASS: no binding was lost')
           PY
+          say "== every binding the script uses is bound, and the database answers"
+          python3 - <<'PY' || FAIL=1
+          import json, re
+          src = open('work/patched.mjs', encoding='utf-8').read()
+          d = json.load(open('/tmp/settings-after.json'))
+          names = [x.get('name') for x in (d.get('result') or {}).get('bindings') or []]
+          used = [b for b in ('DB', 'GH_TOKEN', 'RESEND_API_KEY', 'MAIL_FROM', 'SENTRIX_API_KEY', 'SENTRIX_ENC_KEY')
+                  if re.search(r'env\.%s\b' % b, src)]
+          missing = [b for b in used if b not in names]
+          print('  the script references: %s' % used)
+          print('  the worker has:        %s' % names)
+          if missing:
+              print('  FAIL: the script uses env.%s and the worker has no such binding' % ', env.'.join(missing))
+              raise SystemExit(1)
+          print('  PASS: every binding the script uses is bound')
+          PY
+          # The binding being present is not the same as it working: /api/auth-status answers with
+          # userCount(env), a real SELECT COUNT(*) FROM users against D1.
+          say "== the database answers with a real row count"
+          curl -sS -m 30 -o /tmp/auth.json -w '  auth-status http %{http_code}\n' "$S/api/auth-status?cb=$(date +%s)" || FAIL=1
+          cat /tmp/auth.json; say
+          python3 - <<'PY' || FAIL=1
+          import json
+          d = json.load(open('/tmp/auth.json'))
+          if 'usersEnabled' not in d:
+              print('  FAIL: /api/auth-status answered without a user count, so env.DB did not answer'); raise SystemExit(1)
+          print('  PASS: userCount(env) answered - usersEnabled=%r means SELECT COUNT(*) FROM users returned a row' % d['usersEnabled'])
+          PY
           say "== the console's inline scripts are no worse than before this deploy"
           python3 - <<'PY' || FAIL=1
           import base64, hashlib, re
@@ -233,4 +264,5 @@ jobs:
             work/patched.mjs
             work/live.sha256
             work/settings-before.json
+            work/verify.txt
           if-no-files-found: warn
