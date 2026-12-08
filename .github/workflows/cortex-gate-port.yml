@@ -22,8 +22,15 @@ permissions:
   contents: read
   actions: read
 
+# One group per commit, because a gate verdict is the only record that commit was measured.
+# The previous group was the constant `cortex-gate-port`, and on 2026-12-08 run 48102123392 was
+# cancelled by run 48102595592: both were pending in that group, and GitHub cancels any previously
+# pending run in a group when a newer one is queued, whatever cancel-in-progress says (that setting
+# only protects a run that has started). The older run had no jobs at all, so its commit had no
+# verdict and nothing said so. With the sha in the group, a dispatch can only ever supersede a
+# re-run of its own commit.
 concurrency:
-  group: cortex-gate-port
+  group: cortex-gate-port-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
