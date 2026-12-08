@@ -26,7 +26,7 @@ const {shell} = require('electron');   // openPath lives on electron's shell, no
 // AETHON_UPDATE_BASE exists so the updater can be proven against a stub route before it is trusted
 // against the real one. A packaged build ignores it: the stub it names also supplies the checksum
 // the app would compare against, so an environment variable must not repoint a shipped updater.
-const UPDATE_BASE_PROD = 'https://datum-dl.aethongroup.workers.dev';
+const UPDATE_BASE_PROD = 'https://aethon-dl.aethongroup.workers.dev';
 function updateBase() {
   if (!process.env.AETHON_UPDATE_BASE) return UPDATE_BASE_PROD;
   try { if (require('electron').app.isPackaged) return UPDATE_BASE_PROD; } catch (e) {}
