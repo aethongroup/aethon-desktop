@@ -28,9 +28,15 @@ const WEB = opt('web', 'lucid-web');
 const DIR = join(WEB, 'i18n');
 const BASELINE = opt('baseline', 'tools/release/i18n-english-words.baseline.json');
 
-const WORDS = ['the', 'and', 'with', 'your', 'onto', 'into', 'that', 'from', 'this', 'these', 'those',
+/* "into" is deliberately absent: it is the Xhosa and Zulu word for "thing" ("yonke into" is
+   "everything"), so it earns almost nothing and costs a per-locale exemption that someone has to
+   maintain. A word that is real in a language on the list does not belong in the set. */
+const WORDS = ['the', 'and', 'with', 'your', 'onto', 'that', 'from', 'this', 'these', 'those',
   'their', 'there', 'which', 'while', 'would', 'should', 'because', 'before', 'after', 'about', 'only'];
-const RE = new RegExp('\\b(' + WORDS.join('|') + ')\\b', 'gi');
+/* JavaScript's \b is ASCII-only, so /\band\b/ matches inside Lithuanian "Los Andželas" and Albanian
+   "pandërtuara": a correct string in a language with diacritics gets flagged and the failure is
+   invisible in English. The boundary is a Unicode letter-or-digit class instead. */
+const RE = new RegExp('(?<![\\p{L}\\p{N}])(' + WORDS.join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
 
 function loadPack(file, dir = DIR) {
   const src = readFileSync(join(dir, file), 'utf8');
@@ -106,14 +112,22 @@ if (flag('selftest')) {
   /* prove it bites: a pack holding an English sentence must be flagged by this scan */
   const tmp = join('tools', 'release', '.selftest-pack');
   mkdirSync(tmp, { recursive: true });
-  const sample = { 'Read-only browser of device storage': 'Read-only browser of device storage',
-    'New chat': 'Read-only browser of device storage with your files' };
+  const sample = {
+    'New chat': 'Read-only browser of device storage with your files',   /* must be flagged */
+    'Town': 'Los Andželas',            /* Lithuanian: "and" sits inside a word, must not be flagged */
+    'Day': 'pandërtuara',              /* Albanian: same shape */
+    'Everything': 'yonke into',        /* Xhosa/Zulu: "into" is a real word, must not be flagged */
+    'Brand': 'Lucid works with no keys on a free provider'              /* must be flagged: "with" */
+  };
   writeFileSync(join(tmp, 'xx-XX.js'),
     "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-XX'] = " + JSON.stringify(sample, null, 1) + ";\n");
   const planted = scanPacks(tmp);
-  const caught = planted.length > 0 && planted.some(h => h.words.includes('with'));
-  console.log('SELFTEST ' + (caught ? 'PASS' : 'FAIL') + ': a pack holding "with your files" must be flagged; the scan found '
-    + planted.length + ' hit(s)');
+  const flagged = planted.map(h => h.key).sort();
+  const want = ['Brand', 'New chat'];
+  const caught = JSON.stringify(flagged) === JSON.stringify(want);
+  console.log('SELFTEST ' + (caught ? 'PASS' : 'FAIL') + ': the English sentences must be flagged and the '
+    + 'Lithuanian, Albanian and Xhosa strings must not; the scan flagged ' + JSON.stringify(flagged)
+    + ' (expected ' + JSON.stringify(want) + ')');
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
   if (!caught) process.exit(1);
 }
