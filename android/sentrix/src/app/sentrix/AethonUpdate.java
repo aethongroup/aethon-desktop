@@ -128,9 +128,9 @@ public class AethonUpdate {
             pct = 0;
             final DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-            req.setTitle("Sentrix " + latest);
+            req.setTitle("IDENT " + latest);
             req.setDescription("Downloading the update");
-            req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, "Sentrix-Android-" + latest + ".apk");
+            req.setDestinationInExternalFilesDir(act, Environment.DIRECTORY_DOWNLOADS, "IDENT-Android-" + latest + ".apk");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
             final long id = dm.enqueue(req);
 

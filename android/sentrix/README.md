@@ -1,4 +1,4 @@
-# Sentrix Android wrapper
+# IDENT Android wrapper (package app.sentrix)
 
 The whole app: a WebView that loads the console, plus the splash, the updater and the window
 insets handling that keeps content out from under the status bar and the gesture bar.

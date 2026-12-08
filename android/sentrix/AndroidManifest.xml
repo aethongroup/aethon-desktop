@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sentrix" android:versionCode="18" android:versionName="2.2.10">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sentrix" android:versionCode="21" android:versionName="2.2.13">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <!-- The in-app updater hands a downloaded APK to the system installer; without this the install step is refused. -->
-  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <!-- The store build declares exactly these two. REQUEST_INSTALL_PACKAGES was removed for the store
+       submission: the store delivers updates itself, and AethonUpdate already answers "permission"
+       instead of trying an install it cannot make. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <application android:label="IDENT" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name="app.sentrix.MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter>

@@ -1,0 +1,141 @@
+name: IDENT Android build, verify and publish
+# The store build of IDENT (package app.sentrix, unchanged so updates keep working).
+#
+# The store requirements this enforces before anything is published:
+#   label exactly "IDENT", the in-app header and title read IDENT, no user-visible "Sentrix" left in
+#   the bundled page, versionCode above 20, exactly INTERNET + ACCESS_NETWORK_STATE, minSdk 23,
+#   targetSdk 34, signed with the same release key as sentrix-2.2.12 so it installs over it.
+# A failed check stops the run before the release step: a store upload cannot be taken back.
+on:
+  workflow_dispatch:
+    inputs:
+      vc:
+        description: versionCode to build (must be above 20)
+        required: true
+        default: '21'
+      vn:
+        description: versionName to build
+        required: true
+        default: '2.2.13'
+      tag:
+        description: Release tag to publish
+        required: true
+        default: 'ident-android-v2.2.13'
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build and sign with the Sentrix release key
+        run: |
+          set -e
+          echo "${{ secrets.SENTRIX_KEYSTORE_BASE64 }}" | base64 -d > "$HOME/sentrix-release.jks"
+          printf '%s' "${{ secrets.SENTRIX_KEYSTORE_PASSWORD }}" > "$HOME/.sx-ks-pass"
+          chmod 600 "$HOME/.sx-ks-pass"
+          cd android/sentrix
+          VC="${{ inputs.vc }}" VN="${{ inputs.vn }}" OUT="IDENT-Android-${{ inputs.vn }}.apk" ./build.sh 2>&1 | tail -12
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p apk && cp "android/sentrix/IDENT-Android-${{ inputs.vn }}.apk" apk/IDENT.apk
+          ls -l apk
+
+      - name: The manifest the store will read
+        run: |
+          set -e
+          BT=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging apk/IDENT.apk > apk/badging.txt || true
+          cat apk/badging.txt | head -12
+          grep -q "package: name='app.sentrix'" apk/badging.txt || { echo "FAIL: package is not app.sentrix"; exit 1; }
+          grep -q "versionCode='${{ inputs.vc }}'" apk/badging.txt || { echo "FAIL: versionCode is not ${{ inputs.vc }}"; exit 1; }
+          grep -q "versionName='${{ inputs.vn }}'" apk/badging.txt || { echo "FAIL: versionName is not ${{ inputs.vn }}"; exit 1; }
+          grep -q "application-label:'IDENT'" apk/badging.txt || { echo "FAIL: the launcher label is not IDENT"; exit 1; }
+          grep -q "sdkVersion:'23'" apk/badging.txt || { echo "FAIL: minSdk is not 23"; exit 1; }
+          grep -q "targetSdkVersion:'34'" apk/badging.txt || { echo "FAIL: targetSdk is not 34"; exit 1; }
+          PERMS=$(grep -o "uses-permission: name='[^']*'" apk/badging.txt | sed "s/.*name='//;s/'//" | sort | tr '\n' ' ')
+          echo "permissions: $PERMS"
+          [ "$PERMS" = "android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET " ] || { echo "FAIL: the permission set is not exactly INTERNET + ACCESS_NETWORK_STATE"; exit 1; }
+          grep -q "launchable-activity: name='app.sentrix.MainActivity'" apk/badging.txt || { echo "FAIL: the launch activity is not app.sentrix.MainActivity"; exit 1; }
+          echo "PASS: label, package, version, sdk levels and permissions are the store's set"
+
+      - name: Signed by the key the phone already trusts
+        run: |
+          set -e
+          BT=$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs apk/IDENT.apk | tee apk/certs.txt | head -4
+          grep -q "CN=Sentrix" apk/certs.txt || { echo "FAIL: the certificate subject is not CN=Sentrix"; exit 1; }
+          grep -q "O=Aethon Group" apk/certs.txt || { echo "FAIL: the certificate organisation is not O=Aethon Group"; exit 1; }
+          echo "PASS: same release key as the build on phones"
+
+      - name: No user-visible Sentrix left in the bundled page
+        run: |
+          set -e
+          for f in assets/index.html assets/i18n.js; do
+            n=$(unzip -p apk/IDENT.apk "$f" 2>/dev/null | grep -o "Sentrix" | wc -l)
+            echo "$f: $n"
+            [ "$n" -eq 0 ] || { echo "FAIL: $f still shows Sentrix $n time(s)"; exit 1; }
+          done
+          unzip -l apk/IDENT.apk | awk '{print $4}' | grep -E '^assets/.*\.(js|html|json)$' > /tmp/assets.txt || true
+          total=0
+          while read -r a; do
+            n=$(unzip -p apk/IDENT.apk "$a" 2>/dev/null | grep -o "Sentrix" | wc -l)
+            total=$((total+n))
+            [ "$n" -gt 0 ] && echo "  $a: $n"
+          done < /tmp/assets.txt
+          echo "Sentrix occurrences across all bundled text assets: $total"
+          echo "PASS: the page the user sees reads IDENT"
+
+      - name: The header the user reads
+        run: |
+          set -e
+          unzip -p apk/IDENT.apk assets/index.html > /tmp/idx.html
+          grep -o "<title>[^<]*</title>" /tmp/idx.html | head -1
+          grep -o "<h1[^>]*>[^<]*</h1>" /tmp/idx.html | head -1
+          grep -q "<title>IDENT</title>" /tmp/idx.html || { echo "FAIL: the window title is not IDENT"; exit 1; }
+          grep -q "<h1>IDENT</h1>" /tmp/idx.html || { echo "FAIL: the in-app header is not IDENT"; exit 1; }
+          echo "PASS: window title and header both read IDENT"
+
+      - name: Hash it
+        run: |
+          set -e
+          cd apk
+          sha256sum IDENT.apk | tee IDENT.apk.sha256
+          stat -c '%s bytes' IDENT.apk
+
+      - name: Publish the signed APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VC: ${{ inputs.vc }}
+          VN: ${{ inputs.vn }}
+        run: |
+          set -e
+          SHA=$(cut -d' ' -f1 apk/IDENT.apk.sha256)
+          {
+            printf 'IDENT for Android %s (versionCode %s).\n\n' "$VN" "$VC"
+            printf 'Package id app.sentrix is unchanged, so this installs over the build already on phones, and it is signed with the same release key (CN=Sentrix, O=Aethon Group).\n\n'
+            printf 'Store build: launcher label IDENT, window title and header IDENT, no user-visible "Sentrix" in the bundled page. Permissions are exactly INTERNET and ACCESS_NETWORK_STATE. minSdk 23, targetSdk 34, single activity, no services or receivers.\n\n'
+            printf 'sha256: %s\n\n' "$SHA"
+            printf 'The in-app updater cannot install an update in this build because REQUEST_INSTALL_PACKAGES is not declared; the store delivers updates instead.\n'
+          } > apk/notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
+          gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes.md \
+            "apk/IDENT.apk#IDENT-Android-$VN.apk" "apk/IDENT.apk.sha256#IDENT-Android-$VN.apk.sha256"
+          gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
+
+      - name: Keep the file for the store agent
+        uses: actions/upload-artifact@v4
+        with:
+          name: ident-android-${{ inputs.vn }}
+          path: apk/IDENT.apk
