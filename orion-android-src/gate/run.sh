@@ -147,6 +147,27 @@ else
   exit 1
 fi
 
+# --- nothing the page asks its own bundle for may be missing -------------------
+# 0.5.1 shipped with every launcher tile and every dock icon drawn as a grey square
+# reading "OR". orion-icons.js builds each tile path at runtime, the bundle carried no
+# assets/ directory, every request came back ERR_FILE_NOT_FOUND, and the page's image
+# guard turned each miss into a fallback - so the screen showed something that looked
+# like a design choice and the gate showed nothing at all. This reads the WebView's own
+# request log after a reload and fails on any local miss. It is the layer that catches
+# the assets nobody thought to enumerate.
+echo "--- every file the page asks its own bundle for is in it"
+python3 "$(dirname "$0")/netcapture.py" --out ev/netlog.json || true
+python3 "$(dirname "$0")/localmiss.py" ev/netlog.json | sed 's/^/  /'
+if ! python3 "$(dirname "$0")/localmiss.py" ev/netlog.json >/dev/null 2>&1; then
+  echo "FAIL: the page asked the APK for files it does not carry"
+  python3 "$(dirname "$0")/localmiss.py" ev/netlog.json || true
+  exit 1
+fi
+
+# It runs here, on the cold start, and not after the bridges: the window.open bridge
+# leaves a second page target in the app and run 47951165786 then found only two
+# https://example.com/ targets and no page of the app's own, so the capture had nothing
+# to read. A cold start is also the state the icon bug appeared in.
 # The visible version line, and the check-for-update tap behind it.
 echo "--- version line and manual update check"
 # Android's own "Viewing full screen" notice can sit over the app; clear it with its own button.
@@ -447,23 +468,6 @@ esac
 adb shell screencap -p /sdcard/orion-browser.png || true
 adb pull /sdcard/orion-browser.png ev/orion-8-external.png || true
 echo "PASS: window.open left the shell: $RESUMED"
-
-# --- nothing the page asks its own bundle for may be missing -------------------
-# 0.5.1 shipped with every launcher tile and every dock icon drawn as a grey square
-# reading "OR". orion-icons.js builds each tile path at runtime, the bundle carried no
-# assets/ directory, every request came back ERR_FILE_NOT_FOUND, and the page's image
-# guard turned each miss into a fallback - so the screen showed something that looked
-# like a design choice and the gate showed nothing at all. This reads the WebView's own
-# request log after a reload and fails on any local miss. It is the layer that catches
-# the assets nobody thought to enumerate.
-echo "--- every file the page asks its own bundle for is in it"
-python3 "$(dirname "$0")/netcapture.py" --out ev/netlog.json || true
-python3 "$(dirname "$0")/localmiss.py" ev/netlog.json | sed 's/^/  /'
-if ! python3 "$(dirname "$0")/localmiss.py" ev/netlog.json >/dev/null 2>&1; then
-  echo "FAIL: the page asked the APK for files it does not carry"
-  python3 "$(dirname "$0")/localmiss.py" ev/netlog.json || true
-  exit 1
-fi
 
 # --- portrait at the two phone sizes he named, and upright when the phone turns ---
 # Native 1080x1920 at 420 dpi is 411 CSS px wide, which is already a phone; these
