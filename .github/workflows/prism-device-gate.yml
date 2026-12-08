@@ -81,6 +81,14 @@ jobs:
           python3 -c "import websocket" 2>/dev/null || pip install websocket-client --quiet
           python3 -c "import websocket; print('websocket-client', websocket.__version__)"
 
+      - name: It must open, then the five shell behaviours
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/PRISM-Android.apk
+          OUT: ${{ github.workspace }}/ev
+        with:
+          script: timeout 720 bash tools/release/gate/prism-parity.sh
+
       - name: Install it, open it, open a project, and photograph each step
         uses: ./.github/actions/android-emu
         env:
@@ -89,14 +97,6 @@ jobs:
           EXPECT_VERSION: ${{ inputs.version }}
         with:
           script: timeout 720 bash tools/release/gate/prism-device.sh
-
-      - name: The five shell behaviours, driven on the device
-        uses: ./.github/actions/android-emu
-        env:
-          APK: ${{ github.workspace }}/PRISM-Android.apk
-          OUT: ${{ github.workspace }}/ev
-        with:
-          script: timeout 720 bash tools/release/gate/prism-parity.sh
 
       - name: Keep the evidence, whatever happened
         if: always()
