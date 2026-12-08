@@ -162,7 +162,8 @@
  "hu": {
   "register": "informal",
   "decided_by": "Try again = Újrapróbálás",
-  "rule": "the register of the most-visible short string wins, applied to all keys"
+  "rule": "the register of the most-visible short string wins, applied to all keys",
+  "scan_limit": "Hungarian's formal imperative is the bare third person (\"törölje\"), which is also how a plain statement about someone else reads (\"egy másik alkalmazás használja\" - another app is using it). Those ambiguous forms are out of the scanner's marker list, so a count of zero for hu means nothing unambiguous is left, not that every line was audited."
  },
  "hy": {
   "register": "informal",
