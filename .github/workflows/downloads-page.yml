@@ -175,7 +175,14 @@ jobs:
 
           # The cache lifetime is read back from the live response, not from the file we deployed:
           # a header that never reached the edge is a request every installed app pays for.
-          CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
+          # The edge takes a few seconds to serve the deployment that was just uploaded, and the
+          # first read after a deploy is the previous deployment's header. Retry rather than judge
+          # the new one by the old one's answer.
+          CC=""
+          for i in $(seq 1 12); do
+            CC=$(curl -sSI --max-time 20 "$SITE/version/cortex" | tr -d '\r' | grep -i '^cache-control:' || true)
+            case "$CC" in *max-age=0*|'') echo "cache-control not yet the new one ($i): $CC"; sleep 5;; *) break;; esac
+          done
           echo "live cache-control: $CC"
           printf '%s' "$CC" | grep -qi 'max-age=[1-9]' || { echo "FAIL: /version/cortex came back without a cache lifetime"; exit 1; }
 
