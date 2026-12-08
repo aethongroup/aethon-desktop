@@ -37,7 +37,7 @@ import java.net.URL;
  */
 final class Updater {
 
-    private static final String TAG = "MISHKAT";
+    private static final String TAG = "NUR";
     private static final String VERSIONS = "https://datum-dl.pages.dev/versions.json";
     private static final String PRODUCT = "nur";
     private static final String PLATFORM = "android";

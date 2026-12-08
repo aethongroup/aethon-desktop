@@ -6,7 +6,7 @@
 set -uo pipefail
 PKG=com.aethon.nur
 ACT=$PKG/.MainActivity
-TAG=MISHKAT
+TAG=NUR
 LOG=/tmp/nur-gate.log
 mkdir -p ev
 fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; exit 1; }

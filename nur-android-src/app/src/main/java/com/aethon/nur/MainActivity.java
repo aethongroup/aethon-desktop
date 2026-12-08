@@ -55,7 +55,7 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
 
-    static final String TAG = "MISHKAT";
+    static final String TAG = "NUR";
     private androidx.webkit.WebViewAssetLoader assetLoader;
     /* The site is packaged in the APK and served from the app's own origin, not loaded from the
        network. A Capacitor-style https origin rather than file://, because the page registers a

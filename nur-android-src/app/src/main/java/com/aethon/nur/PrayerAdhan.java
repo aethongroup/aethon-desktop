@@ -123,7 +123,10 @@ public final class PrayerAdhan {
         i.putExtra(KEY_NEXT_SOUND, sound);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getBroadcast(ctx, 100, i, flags);
+        // A foreground-service PendingIntent, not a broadcast one: on Android 12+ an app in the
+        // background may not start a foreground service from a broadcast it received, and the adhan
+        // is exactly that case - the app has been closed and the alarm is what wakes it.
+        return PendingIntent.getForegroundService(ctx, 100, i, flags);
     }
 }
 

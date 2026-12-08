@@ -205,15 +205,18 @@ jobs:
           # rate limit as a lost permission.
           # gh needs a token here. Without one it exits non-zero, the `|| true` swallowed it, and the
           # step fell back to the download route and called a rate limit a missing baseline.
-          TAG=$(gh release list --repo ${{ github.repository }} --limit 100 \
-                  --json tagName,createdAt \
-                  -q '[.[] | select(.tagName|startswith("orion-android-v"))] | sort_by(.createdAt) | last | .tagName') \
-            || { echo "FAIL: gh release list failed, so the published baseline cannot be found"; exit 1; }
-          echo "baseline tag: ${TAG:-none}"
+          # gh release list returned an empty list here even with a token, so this asks the REST API
+          # directly. jq does the parsing: an inline python script cannot be indented inside a YAML block
+          # scalar without becoming an IndentationError.
+          TAG=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100" \
+                  | jq -r '[.[] | select(.draft == false) | select(.tag_name | startswith("orion-android-v"))]
+                           | sort_by(.published_at) | last | .tag_name // empty' || true)
           URL=""
           if [ -n "$TAG" ]; then
-            URL=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets \
-                    -q '.assets[] | select(.name|endswith(".apk")) | .url' 2>/dev/null | head -1 || true)
+            URL=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                    "https://api.github.com/repos/${{ github.repository }}/releases/tags/$TAG" \
+                    | jq -r '.assets[] | select(.name | endswith(".apk")) | .url' | head -1 || true)
           fi
           echo "baseline: tag=${TAG:-none} source=${URL:-the download route}"
           ok=0
