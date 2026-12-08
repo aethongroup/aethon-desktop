@@ -1,0 +1,68 @@
+name: Android harness smoke
+# One question, answered in about two minutes: can this runner install an emulator, boot it, and
+# talk to the device? Nothing about any app.
+#
+# Why it exists: on 2026-12-08 the CORTEX gate burned three full runs - 48111527877, 48112573422,
+# 48113103019 - on three harness faults in a row (sdkmanager not on PATH, an emulator pin this
+# runner will not resolve, and a version probe whose failure aborted a successful install with 127).
+# None of them measured the app, and each one cost the same as a real gate run. The gate was the
+# only place the harness was ever exercised, so every harness bug was discovered through the app.
+# This job exercises the harness on its own, so a red gate can mean something about the app.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/actions/android-emu/**'
+      - '.github/workflows/android-harness-smoke.yml'
+      - 'tools/release/gate/**'
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install, boot and talk to a device
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            set -uo pipefail
+            ADB="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
+            [ -x "$ADB" ] || ADB=adb
+            echo "adb: $ADB"
+            "$ADB" start-server >/dev/null 2>&1 || true
+
+            echo "--- one device, and it is a device"
+            DEVICES=$("$ADB" devices | tr -d '\r' | grep -cE '^\S+\s+device$' || true)
+            "$ADB" devices
+            [ "$DEVICES" = "1" ] || { echo "FAIL: expected exactly 1 device, found $DEVICES"; exit 1; }
+
+            echo "--- it finished booting"
+            BOOT=""
+            for i in $(seq 1 60); do
+              BOOT=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+              [ "$BOOT" = "1" ] && break
+              sleep 2
+            done
+            echo "sys.boot_completed=$BOOT"
+            [ "$BOOT" = "1" ] || { echo "FAIL: the device never reported boot_completed=1"; exit 1; }
+
+            echo "--- it answers about itself"
+            SDK=$("$ADB" shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)
+            REL=$("$ADB" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || true)
+            echo "sdk=$SDK release=$REL"
+            [ -n "$SDK" ] || { echo "FAIL: the device answered no sdk level"; exit 1; }
+
+            echo "--- it can be driven, and its screen can be read back"
+            "$ADB" shell input keyevent 82 >/dev/null 2>&1 || true
+            "$ADB" shell screencap -p /sdcard/smoke.png || { echo "FAIL: screencap failed"; exit 1; }
+            "$ADB" pull /sdcard/smoke.png /tmp/smoke.png >/dev/null 2>&1 || { echo "FAIL: the screenshot could not be pulled"; exit 1; }
+            BYTES=$(wc -c < /tmp/smoke.png | tr -d ' ')
+            echo "screenshot bytes: $BYTES"
+            [ "$BYTES" -gt 1000 ] || { echo "FAIL: the screenshot is $BYTES bytes, which is not a frame"; exit 1; }
+
+            echo "PASS: this runner installs an emulator, boots it, and talks to the device"

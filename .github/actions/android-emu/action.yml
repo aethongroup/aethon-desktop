@@ -61,7 +61,9 @@ runs:
         # with "sdkmanager: command not found" three times and read as a download fault. Find the
         # installed one by path, and say plainly when there is none: that is a runner setup fault,
         # not a gate verdict.
-        SDKMANAGER=$(ls -1 "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+        # || true because pipefail makes this pipeline fail when ls matches nothing, which would kill
+        # the step before the message below could say what is wrong. Same class as the probe fix.
+        SDKMANAGER=$(ls -1 "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
         [ -n "$SDKMANAGER" ] || SDKMANAGER=$(command -v sdkmanager 2>/dev/null || true)
         if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
           echo "FAIL: no sdkmanager under $SDK/cmdline-tools/*/bin and none on PATH."
