@@ -43,7 +43,7 @@ jobs:
             auto: false
             site: https://omniverse-6av.pages.dev
             tag_prefix: cortex-android-v
-            workflow: cortex-android.yml
+            workflow: cortex-android-build.yml
           - product: lucid
             auto: false
             site: https://lucid-aethon.pages.dev
@@ -93,6 +93,17 @@ jobs:
               [ -n "$PKG" ] && break
             fi
           done
+          # Not every package carries a version.json: CORTEX's assets are the site's files as served, and
+          # the build number it ships is the page's own <meta name="build">, which is written from the same
+          # stamp version.json carries. Read that before calling the package unmeasurable.
+          if [ -z "$PKG" ]; then
+            for p in assets/index.html assets/www/index.html www/index.html; do
+              if unzip -p "$APK" "$p" > /tmp/pkgindex.html 2>/dev/null; then
+                PKG=$(grep -oE '<meta name="build" content="[0-9]+"' /tmp/pkgindex.html | head -1 | grep -oE '[0-9]+' || true)
+                [ -n "$PKG" ] && { echo "packaged build read from $p"; break; }
+              fi
+            done
+          fi
           if [ -z "$PKG" ]; then echo "NO PACKAGED BUILD NUMBER in $(basename "$APK") - this product's package does not carry its page's build, so drift cannot be measured for it"; exit 0; fi
           echo "packaged build: $PKG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
