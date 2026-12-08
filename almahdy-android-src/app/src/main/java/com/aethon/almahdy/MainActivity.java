@@ -965,8 +965,15 @@ public class MainActivity extends Activity {
         // temporary overlay that goes away by itself, and never by the app
         // snatching them off the screen while he is reaching for them. That is
         // why the inset listener below no longer hides them again.
-        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        c.hide(WindowInsetsCompat.Type.systemBars());
+        // The bars stay visible. Hiding them is what raised Android's "Viewing full screen - to exit,
+        // swipe down from the top" hint over the app at launch (frame at +1910 ms in opening run
+        // 48048736209), and that hint was the first thing a person saw when opening the app. The store
+        // still draws edge to edge: the bars are transparent and the inset listener pads the content by
+        // exactly what they take, so nothing is drawn under them.
+        c.show(WindowInsetsCompat.Type.systemBars());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
     }
 
     @Override
