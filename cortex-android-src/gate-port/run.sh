@@ -649,7 +649,9 @@ elif grep -qE "history=" /tmp/cortex-back-log.txt; then
 else
   # The shell writes no history marker at all, so this phase has nothing to read. Naming it is honest;
   # failing it would blame the app for a line it has never been written to print.
-  unmeasured "the shell reports no WebView history marker in its log, so the back proof was not measured"
+  # not_measured() is the runner's own marker (the name is not "unmeasured"; that call was a
+  # command that does not exist, so the phase died with 127 and the summary read FAIL).
+  not_measured "the shell reports no WebView history marker in its log, so the back proof was not measured"
 fi
 # Android's own immersive-mode panel holds focus, so a back press would answer
 # it instead of the app. Clear it first, then test the app's back handling.
@@ -1015,6 +1017,11 @@ ls -l ev/cortex-2[0-4]-*.png 2>/dev/null || true
 
 phase_14_keyboard_safe_area() {
 echo "--- keyboard safe area"
+# Each phase runs in its own subshell, so a screen size measured by an earlier phase is not
+# here: this phase measured it itself and died on `W: unbound variable` (run 48104961057).
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
+W=${SIZE%x*}; H=${SIZE#*x}
+[ -n "$W" ] && [ -n "$H" ] || { echo "FAIL: the device reported no screen size"; return 1; }
 # Each phase runs in its own subshell, so the size phase 13 computed is not here. Run 48102595592 died
 # on exactly that: "W: unbound variable" at line 986, and the keyboard phase failed for a reason that
 # had nothing to do with the app.
