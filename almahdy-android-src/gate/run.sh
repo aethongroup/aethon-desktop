@@ -152,7 +152,13 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
 FRAME_RC=0
+# The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
+# than the instrument" apart from "the strip missed the launch". This path never passed it, so a
+# launch faster than the 500 ms capture cadence could only ever come back NOT MEASURED (ALMAHDY
+# 1.0.18, run 48051496742: frames 2..40 were already the page).
+FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
 FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
