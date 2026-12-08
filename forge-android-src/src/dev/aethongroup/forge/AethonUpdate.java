@@ -27,7 +27,7 @@ import java.security.MessageDigest;
  */
 public class AethonUpdate {
 
-    private static final String BASE = "https://aethon-dl.aethongroup.workers.dev";
+    private static final String BASE = "https://datum-dl.pages.dev";
     private static final String PRODUCT = "forge";
 
     private final Activity act;

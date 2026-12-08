@@ -22,10 +22,12 @@ const fail = (m) => { console.error('FAIL ' + m); bad++; };
 const src = readFileSync(MAIN, 'utf8');
 
 /* 1. The feed host, named in the source. Both hosts exist as DNS names, so the name alone proves
- *    nothing - but the wrong name is what shipped, and it must not come back. */
+ *    nothing - but the Worker host is the one that answers 429 once the account's daily allowance is
+ *    spent, and an update check that dies with the download routes is the defect this file exists for.
+ *    The feed is a static file on Pages, so that is the host the app must ask. */
 const host = (src.match(/const UPDATE_BASE = '([^']+)'/) || [])[1] || '';
 if (!host) fail(`${MAIN} has no literal UPDATE_BASE`);
-else if (/datum-dl\./.test(host)) fail(`UPDATE_BASE still names ${host}, which answers 404 for every product`);
+else if (/aethon-dl\.aethongroup\.workers\.dev/.test(host)) fail(`UPDATE_BASE names the Worker host ${host}, which spends the account's Worker allowance and answers 429 when it is spent`);
 else ok(`UPDATE_BASE is ${host}`);
 
 /* 2. Every OS key the app computes must answer 200 with a version on that host. */

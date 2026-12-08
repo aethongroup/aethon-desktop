@@ -210,7 +210,7 @@ jobs:
           set -e
           APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
           BASE="$RUNNER_TEMP/baseline.apk"
-          curl -sSL -o "$BASE" https://aethon-dl.aethongroup.workers.dev/dl/forge/android
+          curl -sSL -o "$BASE" https://datum-dl.pages.dev/dl/forge/android
           test -s "$BASE" || { echo "FAIL: the download route served no baseline APK"; exit 1; }
           echo "baseline: $(stat -c%s "$BASE") bytes, sha256 $(sha256sum "$BASE" | cut -d' ' -f1)"
           ALLOW=""

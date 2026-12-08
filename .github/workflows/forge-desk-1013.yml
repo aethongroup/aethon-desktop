@@ -158,7 +158,7 @@ jobs:
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
             if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch "aethon-dl\.aethongroup\.workers\.dev|datum-dl\.pages\.dev") { throw "update host is neither the Worker nor the static feed: $ub" }
             if ((Get-Content rb$i\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }

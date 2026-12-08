@@ -27,10 +27,10 @@ import java.security.MessageDigest;
  */
 public class AethonUpdate {
 
-    // The worker is deployed as aethon-dl. This constant said datum-dl, which is not a deployed
-    // worker at all (Cloudflare answers 404 "error code: 1042"), so every shipped Sentrix build has
-    // been asking a host that does not answer: the in-app update check has never once worked.
-    private static final String BASE = "https://aethon-dl.aethongroup.workers.dev";
+    // The version feed is a static file on Pages: one request, no Worker invocation, and it cannot
+    // answer 429 the way the Worker host does once the account's daily allowance is spent. It is the
+    // same JSON the Worker's /version/<product>/<os> returned, so nothing else in this class changes.
+    private static final String BASE = "https://datum-dl.pages.dev";
     private static final String PRODUCT = "sentrix";
 
     private final Activity act;

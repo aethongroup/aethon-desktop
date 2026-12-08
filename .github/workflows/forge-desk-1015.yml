@@ -183,7 +183,7 @@ jobs:
             if ($pkgWeb -ne $wantWeb) { throw "packaged web is $pkgWeb but the build took $wantWeb" }
             if ($txt -notlike "*Basic rules mode, works offline*") { throw "the packaged web does not carry the v57 basic-template wording, so the fix is not in this build" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
+            if ($ub -notmatch "aethon-dl\.aethongroup\.workers\.dev|datum-dl\.pages\.dev") { throw "update host is neither the Worker nor the static feed: $ub" }
             if ((Get-Content rb$i\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }

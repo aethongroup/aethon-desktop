@@ -139,7 +139,7 @@ ipcMain.handle('lucid:openPrivacy', async () => {
    serves the .sha256 the download is checked against, so letting the environment move the base
    would make the checksum check decoration for anyone who can set a variable. */
 const UPD_PACKAGED = app.isPackaged === true;
-const UPD_BASE = (!UPD_PACKAGED && process.env.LUCID_UPDATE_BASE) || 'https://aethon-dl.aethongroup.workers.dev';
+const UPD_BASE = (!UPD_PACKAGED && process.env.LUCID_UPDATE_BASE) || 'https://datum-dl.pages.dev';
 const UPD_DRYRUN = !UPD_PACKAGED && process.env.LUCID_UPDATE_DRYRUN === '1';
 /* The OS segment comes from what is actually running, not from the common case: an AppImage install
    sets APPIMAGE and must be offered the AppImage, or the app downloads a .deb and hands it to the OS

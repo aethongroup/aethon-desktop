@@ -78,7 +78,7 @@ jobs:
             echo "READBACK $APP app=$APPV web=$WEBV dots=$DOTS glyphrules=$GLYPHS credit=$CREDIT $UB $UP"
             test "$APPV" = "1.0.17" || { echo "FAIL: packaged app is $APPV"; exit 1; }
             test "$WEBV" = "$WANT_WEB" || { echo "FAIL: packaged web is $WEBV, the build took $WANT_WEB"; exit 1; }
-            echo "$UB" | grep -q 'aethon-dl\.aethongroup\.workers\.dev' || { echo "FAIL: the packaged updater does not ask the live host: $UB"; exit 1; }
+            echo "$UB" | grep -qE 'aethon-dl\.aethongroup\.workers\.dev|datum-dl\.pages\.dev' || { echo "FAIL: the packaged updater does not ask the live host: $UB"; exit 1; }
             echo "$UP" | grep -q "'forge'" || { echo "FAIL: the packaged updater does not name the forge product: $UP"; exit 1; }
             test "$DOTS" = "3" || { echo "FAIL: the packaged bar does not carry three window dots"; exit 1; }
             test "$GLYPHS" = "0" || { echo "FAIL: the packaged bar still carries hover glyph rules (x, minus, box)"; exit 1; }
