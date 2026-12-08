@@ -173,13 +173,18 @@ JS = {
             "out.bottom_covered=[];out.bottom_coveredN=0;out.bottom_fold=[];out.bottom_foldN=0;"
             "out.bottom_judged=0;bottomOk=true;}"
             "out.lastTileReachable=bottomOk;"
-            "var gm=document.getElementById('gmore');"
-            "if(!gm){out.chevron='no #gmore on the screen';}"
-            "else{var gc=getComputedStyle(gm),gr=gm.getBoundingClientRect();"
-            "var gvis=parseFloat(gc.opacity)>0.5&&gc.visibility!=='hidden'&&gc.display!=='none'&&gr.height>2;"
-            "out.chevron=gvis?'visible':'hidden';"
-            "out.chevronRect=[Math.round(gr.top),Math.round(gr.bottom)];"
-            "out.chevronInScreen=gr.top>=-1&&gr.bottom<=vh+1;}"
+            "function readChev(){var e2=document.getElementById('gmore');"
+            "if(!e2)return {state:'absent'};"
+            "var c2=getComputedStyle(e2),r2=e2.getBoundingClientRect();"
+            "var vis=parseFloat(c2.opacity)>0.5&&c2.visibility!=='hidden'&&c2.display!=='none'&&r2.height>2;"
+            "return {state:vis?'visible':'hidden',opacity:c2.opacity,visibility:c2.visibility,display:c2.display,rect:[Math.round(r2.top),Math.round(r2.bottom)],inScreen:r2.top>=-1&&r2.bottom<=vh+1};}"
+            "out.chevronFirst=readChev();"
+            "await new Promise(function(r){setTimeout(r,500)});"
+            "out.chevronSettled=readChev();"
+            "out.chevronWaitMs=500;"
+            "out.chevron=out.chevronSettled.state==='absent'?'no #gmore on the screen':out.chevronSettled.state;"
+            "out.chevronRect=out.chevronSettled.rect;"
+            "out.chevronInScreen=out.chevronSettled.inScreen;"
             "var cards=[];var ids=['mxw','mxnote'];"
             "for(var c=0;c<ids.length;c++){var el=document.getElementById(ids[c]);"
             "if(el){var cr=el.getBoundingClientRect();cards.push(ids[c]+' '+Math.round(cr.top)+'..'+Math.round(cr.bottom));}}"
@@ -232,6 +237,12 @@ JS = {
             "chipNote=hits.length?('overlaps '+hits.slice(0,4).join(', ')):'clear';}"
             "out.chip=chipNote;"
             "return JSON.stringify(out);})()"),
+    'hide-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
+                      "if(!s){s=document.createElement('style');s.id='gate-hide-chevron';"
+                      "s.textContent='#gmore{opacity:0 !important;visibility:hidden !important}';"
+                      "document.head.appendChild(s);}'hidden';})()"),
+    'show-chevron': ("(function(){var s=document.getElementById('gate-hide-chevron');"
+                      "if(s)s.remove();return 'shown';})()"),
     'open-window': "window.open('https://example.com/','_blank');'opened'",
 }
 

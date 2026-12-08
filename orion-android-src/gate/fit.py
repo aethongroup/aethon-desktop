@@ -64,6 +64,15 @@ else:
     if d.get('top_coveredN'):
         bad.append('%d tile(s) under a card: %s'
                    % (d['top_coveredN'], '; '.join(d.get('top_covered') or [])))
+    if d.get('chevronSettled') is None:
+        bad.append('the probe reported no settled chevron reading, so the chevron was not measured')
+    elif (d.get('chevronFirst') or {}).get('state') != d['chevronSettled'].get('state'):
+        notes.append('the chevron read crossed the fade: %s at the first read (opacity %s), %s at the '
+                     'settled read %sms later (opacity %s)'
+                     % ((d.get('chevronFirst') or {}).get('state'),
+                        (d.get('chevronFirst') or {}).get('opacity'),
+                        d['chevronSettled'].get('state'), d.get('chevronWaitMs'),
+                        d['chevronSettled'].get('opacity')))
     if d.get('scrollable'):
         if d.get('chevron') != 'visible':
             bad.append('the grid scrolls (%s px of %s) but the chevron is %s'

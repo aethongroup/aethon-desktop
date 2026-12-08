@@ -140,6 +140,26 @@ fi
 echo "PASS: upright phone layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
 check_fit "the native phone screen" ev/fit-native.json
 
+# Planted control for the chevron rule. The chevron's opacity is animated, so the probe now
+# reads it twice and judges the settled value; a settled read that always said "visible"
+# would be a check that cannot fail, which is the failure this gate exists to avoid. This
+# hides the chevron on a grid that scrolls, with !important so the page's own handler
+# cannot bring it back, and the judge has to go red. Then the style comes off and the real
+# checks run on the real page.
+echo "--- the fit judge goes red on a chevron that is really hidden"
+python3 "$G/bridges.py" hide-chevron >/dev/null 2>&1 || true
+CTRL=$(python3 "$G/bridges.py" fit 2>/dev/null || true)
+CTRL_VERDICT=$(printf '%s' "$CTRL" | python3 "$G/fit.py" 2>&1 || true)
+printf '%s\n' "$CTRL_VERDICT" | sed 's/^/  /'
+python3 "$G/bridges.py" show-chevron >/dev/null 2>&1 || true
+case "$CTRL_VERDICT" in
+  *"the chevron is hidden"*)
+    echo "PASS: the fit judge goes red on a chevron that is really hidden" ;;
+  *)
+    echo "FAIL: with the chevron hidden on a scrollable grid the fit judge did not say so: ${CTRL_VERDICT:-the probe did not answer}"
+    exit 1 ;;
+esac
+
 if adb shell dumpsys window | grep -q 'com.aethon.orion/com.aethon.orion.MainActivity'; then
   echo "PASS: the ORION activity is the one in front"
 else
