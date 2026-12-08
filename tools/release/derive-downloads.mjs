@@ -166,6 +166,10 @@ function esc(s) {
 }
 
 const generated = new Date().toISOString();
+// The commit these files were generated from. Served on /build.json and embedded in the page, so an
+// assertion after a deploy can wait for the edge to serve THIS build instead of hoping it has. Two
+// assertions tonight read the previous deployment and reported it as a defect in the code.
+const COMMIT = String(arg('commit', process.env.GITHUB_SHA || 'unknown')).slice(0, 40);
 const generatedHuman = generated.slice(0, 16).replace('T', ' ') + ' UTC';
 
 function productSection(product) {
@@ -204,6 +208,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DATUM downloads</title>
 <meta name="generated" content="${generated}">
+<meta name="build-commit" content="${esc(COMMIT)}">
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#08090c;color:#e8eaf0;font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -272,6 +277,11 @@ for (const product of Object.keys(PRODUCTS)) {
 }
 writeFileSync(join(OUT, 'versions.json'), JSON.stringify({ generated, products: all }, null, 2) + '\n');
 
+// /build.json: which commit the live files came from. This is the only thing an assertion should
+// poll before it judges anything else - it is how "the edge has not turned over yet" stops looking
+// like "the code is wrong".
+writeFileSync(join(OUT, 'build.json'), JSON.stringify({ commit: COMMIT, generated }, null, 2) + '\n');
+
 // /sha256/<product>/<os>: the digest of the exact file that route serves, as text.
 //
 // This route used to answer the download page with a 200, which is the same soft pass as a missing
@@ -313,6 +323,7 @@ for (const product of Object.keys(PRODUCTS)) {
   lines.push(`/dl/${product} /version/${product}.json 200`);
 }
 lines.push('/versions /versions.json 200');
+lines.push('/build /build.json 200');
 writeFileSync(join(OUT, '_redirects'), lines.join('\n') + '\n');
 
 // A real 404 page. Pages falls back to the root index.html for any path it cannot match, and a

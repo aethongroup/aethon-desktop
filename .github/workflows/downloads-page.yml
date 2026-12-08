@@ -50,7 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          node tools/release/derive-downloads.mjs --out downloads --check-links | tee /tmp/gen.txt
+          node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links | tee /tmp/gen.txt
           grep -q "platform(s) resolved" /tmp/gen.txt || { echo "FAIL: the generator did not report"; exit 1; }
           # A page with no links is not a page. Count what was emitted and refuse an empty result.
           LINKS=$(grep -o 'https://github.com/[^"]*releases/download/[^"]*' downloads/index.html | sort -u | wc -l)
@@ -158,6 +158,17 @@ jobs:
         if: ${{ inputs.skip_deploy != 'true' }}
         run: |
           set -euo pipefail
+          # Wait for the edge to serve the commit we just deployed, before judging anything else.
+          # A stale read is a stale read, not a defect: tonight two assertions called the previous
+          # deployment a bug in the code.
+          LIVE_COMMIT=""
+          for i in $(seq 1 30); do
+            LIVE_COMMIT=$(curl -sS --max-time 20 "$SITE/build.json" | python3 -c "import json,sys;print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)
+            [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] && { echo "live build commit matches this run: $LIVE_COMMIT"; break; }
+            echo "live build commit is '$LIVE_COMMIT', waiting for $GITHUB_SHA ($i)"; sleep 5
+          done
+          [ "$LIVE_COMMIT" = "$GITHUB_SHA" ] || { echo "FAIL: the edge never served this run's commit; the assertions below would be about the previous deployment"; exit 1; }
+
           STAMP=$(grep -o 'generated ([^)]*)' downloads/index.html | head -1 | sed 's/generated (//;s/)//')
           echo "generated stamp: $STAMP"
           for i in $(seq 1 20); do
