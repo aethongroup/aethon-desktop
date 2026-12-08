@@ -123,10 +123,11 @@ JS = {
             "function frame(){return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})})}"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
-            # v275 renamed the launcher grid: the phone grid is #hgridphone and there is a
-            # second #lgrid. Look for the phone grid first, keep the old id as a fallback for
-            # a pack that predates the rename, and record which one was measured.
-            "var grid=document.getElementById('hgridphone')||document.getElementById('homegrid');"
+            # The launcher grid is #homegrid, built by the page's own JS. There is no renamed
+            # grid: "hgridphone" is a <style> block id, and getElementById on it returns a
+            # stylesheet that measures 0x0, which looks like a working probe measuring
+            # nothing. The id is recorded so the output names the element it measured.
+            "var grid=document.getElementById('homegrid');"
             "var out={vw:vw,vh:vh,gridFound:!!grid,gridId:(grid?grid.id:''),dpr:(window.devicePixelRatio||1),lang:(document.documentElement.lang||''),ua:(navigator.userAgent||'').slice(0,160)};"
             "if(!grid){out.note='no #homegrid on this screen';}"
             "else{grid.scrollTop=0;await frame();var clip=grid.getBoundingClientRect();"

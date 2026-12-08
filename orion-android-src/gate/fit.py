@@ -2,11 +2,15 @@
 """Judge the fit probe against the rule the ORION shell agent set on 2026-12-08.
 
 A Chrome reading is a check of the instrument, and only the emulator reading is a
-check of the page. The launcher grid ships empty (#hgridphone) and its tiles are built
-by JS behind window.ORION_HOST, so a plain browser never builds it: on 2026-12-08 the
-grid measured 0x0 in Chrome at both phone sizes with the app's own user agent, while
-the same probe on the emulator measured 21 tiles. Chrome proves this judge and the
-probe's logic; it never proves the launcher.
+check of the page. The launcher grid is #homegrid, built by the page's own JS, and a
+plain browser does not build it: in Chrome at both phone sizes the probe reports no
+#homegrid at all, while the same probe on the emulator measures 21 tiles.
+
+Two ways a probe can look like it is working while measuring nothing, both seen on
+2026-12-08: an id that no longer matches an element (reported as not measured, which
+is correct), and an id that matches a <style> block ('hgridphone' is a stylesheet, not
+the grid), which returns an element of 0x0 and 0 tiles. Never accept a zero-size grid
+as a reading, and never add a fallback selector that could land on a style block.
 
 Reads bridges.py fit's JSON on stdin. The rule: no tile may be partly painted at the
 grid's edge; the chevron must be visible whenever the grid can scroll; no label may be
