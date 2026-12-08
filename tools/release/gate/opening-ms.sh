@@ -48,6 +48,10 @@ echo "=== a fresh install, so the launch below is a cold start"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" | tail -1
 adb shell dumpsys package "$PKG" | tr -d '\r' | grep -E "versionCode|versionName" | head -2 | sed 's/^/  /'
+# A build that never reaches a frame must not reach a release, and no opening strip can be judged on an app
+# that crashed before it drew. This runs the same assertion every wrapper uses, then the recording starts from
+# a stopped process as before.
+bash "$(dirname "$0")/first-frame.sh" "$APK" "$PKG" "$ACT" 60 || { echo "FAIL: the app did not reach a drawn frame"; exit 1; }
 adb shell wm size "$CAPTURE_SIZE" >/dev/null 2>&1 || true
 adb shell wm density "$CAPTURE_DENSITY" >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
