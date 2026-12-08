@@ -11,5 +11,8 @@ node tools/release/lucid-union-keys-gate.mjs
 # the master list still reads a plausible length and renders another label's translation, which is
 # how the Copy button shipped saying "Connecte :" in French. This also parses all 96 packs.
 node tools/release/lucid-pack-align.mjs
+# The three game pages are one srcdoc string each, so their labels are rewritten by loc() rather than
+# by t(). A phrase missing from that table stays Arabic in every language.
+node tools/release/lucid-union-literal-gate.mjs
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN}"
 ./node_modules/.bin/wrangler pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true

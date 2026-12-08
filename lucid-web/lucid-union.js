@@ -23,6 +23,42 @@
   };
   var $ = function (s, r) { return (r || document).querySelector(s); };
 
+  /* The three game pages are built as one srcdoc string, so their labels cannot go through t() one at
+     a time. loc() rewrites the built page instead: for Arabic nothing changes, and for any other
+     language every phrase in the table is replaced and the page direction follows. A phrase that is
+     not in the table is not translated, which tools/release/lucid-union-literal-gate.mjs fails on, so
+     a new Arabic string inside a game page cannot ship silently. */
+  var LOC = [
+    ["دوس على الزرار واستنى اللون الأخضر", "Tap the button and wait for green"],
+    ["استنى الأخضر المرة الجاية", "Wait for green next time"],
+    ["دوس على كرت وافتح زوجه", "Tap a card to find its pair"],
+    ["متضغطش قبل الأخضر", "Don't tap before green"],
+    ["سريع جداً", "Very fast"],
+    ["جرّب تاني", "Try again"],
+    ["بدري جداً", "Too early"],
+    ["الكمبيوتر كسب", "Computer wins"],
+    ["خلصت في ", "Finished in "],
+    ["محاولات: ", "Tries: "],
+    ["حركات: ", "Moves: "],
+    ["استنى…", "Wait…"],
+    ["كسبت 🎉", "You win 🎉"],
+    ["تعادل", "Draw"],
+    ["كويس", "Good"],
+    ["دوس!", "Tap!"],
+    ["إنت X", "You are X"],
+    ["من الأول", "Restart"],
+    ["تاني", "Again"],
+    [" مللي", " ms"],
+    [" حركة", " moves"],
+  ];
+  var loc = function (html) {
+    if (isAr()) return html;
+    var out = String(html);
+    for (var i = 0; i < LOC.length; i++) out = out.split(LOC[i][0]).join(LOC[i][1]);
+    out = out.split('dir="rtl" lang="ar"').join('dir="ltr" lang="en"');
+    return out;
+  };
+
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function state() { return lsGet('lucid.v1', { chats: [], folders: [] }); }
@@ -152,7 +188,7 @@
       b.onclick = function () {
         Array.prototype.forEach.call(tabs.children, function (x) { x.classList.remove('on'); });
         b.classList.add('on');
-        frame.srcdoc = g.html();
+        frame.srcdoc = loc(g.html());
       };
       tabs.appendChild(b);
     });
@@ -161,7 +197,7 @@
     var note = document.createElement('p'); note.className = 'un-note';
     note.textContent = t('ألعاب صغيرة تشتغل من غير إنترنت، جوه التطبيق.', 'Small offline games that run inside the app.');
     m.body.appendChild(note);
-    frame.srcdoc = GAMES[0].html();
+    frame.srcdoc = loc(GAMES[0].html());
   }
 
   /* ============================================================
