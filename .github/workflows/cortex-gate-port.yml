@@ -1,0 +1,75 @@
+name: CORTEX device gate (ported Al-Mahdi base)
+# Ported wholesale on the parent's direction, 2026-12-08 10:33: the bespoke CORTEX gate spent run after run
+# failing on its own instruments, while the Al-Mahdi gate has booted and measured on every run. So the base
+# here is the Al-Mahdi gate itself: the shared ./.github/actions/android-emu action, which carries the KVM
+# rule, adb started before launch, the boot timeout and the headless options, and almahdy-android-src/gate/*
+# copied verbatim into cortex-android-src/gate-port/ with only the package, the activity, the APK name and the
+# probe extra changed. The three CORTEX checks are appended at the end of gate-port/run.sh, on top of that
+# base, rather than the other way round.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cortex-gate-port
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+
+      - name: Name it the way the gate looks for it
+        run: |
+          set -e
+          ls -l apk
+          found=$(ls apk/CORTEX-*Android-*.apk 2>/dev/null | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
+          cp "$found" .
+          sha256sum CORTEX-*Android-*.apk
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ImageMagick for the frames
+        run: |
+          command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          command -v magick || true
+
+      - name: Install, open and measure it
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash cortex-android-src/gate-port/run.sh
+
+      - name: The frames and the logs, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-port-gate-evidence
+          path: |
+            ev/
+            /tmp/cortex-*.txt
+          if-no-files-found: warn
