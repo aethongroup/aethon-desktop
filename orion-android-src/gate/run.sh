@@ -167,27 +167,32 @@ echo "layout: ${L:-not measured}"
 [ -n "$L" ] || { echo "FAIL: the app never reported its layout"; exit 1; }
 W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h); SH=$(lf "$L" sh); UA=$(lf "$L" ua)
 echo "page: ${W}x${H} CSS px, content wants ${SW} px wide, user agent ${UA:-none}"
-# He asked for the phone app upright and phone-shaped on 2026-12-07: the shell
-# takes its phone branch at 640 CSS px and below, and above that it is the desktop
-# shell in a narrow window, which is what he does not want. Content wider than the
-# viewport is a sideways scroll on the phone, which is also a failure.
-if [ -z "$W" ] || [ "$W" -lt 300 ] || [ "$W" -gt 640 ]; then
-  echo "FAIL: the page is not at a phone width (innerWidth ${W:-none})"
+# The requirement is the desktop layout at desktop size, not a phone column: he asked for ORION on
+# his phone to open at desktop size in so many words. The shell's own breakpoints put its phone
+# branch at 640 CSS px and below, so a page reporting 412 is a phone column and a failure. This gate
+# used to require exactly that phone column and a portrait-locked app - the opposite of the
+# requirement - which is how 0.5.1 shipped portrait and green.
+if [ -z "$W" ] || [ "$W" -le 640 ]; then
+  echo "FAIL: the page lays out at ${W:-unknown} CSS px, which is a phone column; the requirement is a desktop layout"
   exit 1
 fi
-if [ "$H" -le "$W" ]; then
-  echo "FAIL: the page is wider than it is tall (${W}x${H}); the app is not upright"
+if [ "$W" -gt 2000 ]; then
+  echo "FAIL: the page reports ${W} CSS px, which is not a width this emulator can produce; the reading is wrong"
+  exit 1
+fi
+if [ "$H" -ge "$W" ]; then
+  echo "FAIL: the page is ${W}x${H}, which is portrait; the requirement is landscape at a desktop width"
   exit 1
 fi
 if [ "$SW" -gt $((W + 1)) ]; then
   echo "FAIL: the page scrolls sideways: content is $SW px wide in a $W px viewport"
   exit 1
 fi
-if [ "$UA" != "mobile" ]; then
-  echo "FAIL: the page was not given a phone user agent (it reports ${UA:-none})"
-  exit 1
-fi
-echo "PASS: upright phone layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
+# The user agent is printed and not judged: the requirement is a desktop layout at desktop size, and
+# that is a question about the width the page lays out at, which is asserted above. A phone user
+# agent is not a failure by itself, and asserting one was part of the old phone-app requirement.
+echo "user agent: ${UA:-none}"
+echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
 check_fit "the native phone screen" ev/fit-native.json
 
 # Planted control for the chevron rule. The chevron's opacity is animated, so the probe now
@@ -544,8 +549,8 @@ echo "PASS: window.open left the shell: $RESUMED"
 # two are the sizes he named, set as logical pixels at density 160 so that one
 # device pixel is one CSS pixel and the width the page reports is the width asked
 # for. The page has to render at that width with nothing spilling sideways.
-echo "--- portrait phone layout at 390x844 and 360x800"
-for SIZE in 390x844 360x800; do
+echo "--- landscape desktop layout at 844x390 and 800x360"
+for SIZE in 844x390 800x360; do
   PW=${SIZE%x*}; PH=${SIZE#*x}
   adb shell wm size "$SIZE" >/dev/null 2>&1
   adb shell wm density 160 >/dev/null 2>&1
@@ -557,11 +562,12 @@ for SIZE in 390x844 360x800; do
   if [ -z "$L" ]; then echo "FAIL: the app reported no layout at $SIZE"; exit 1; fi
   W=$(lf "$L" w); SW=$(lf "$L" sw); H=$(lf "$L" h)
   adb shell screencap -p "/sdcard/orion-$SIZE.png" >/dev/null 2>&1 || true
-  adb pull "/sdcard/orion-$SIZE.png" "ev/orion-portrait-$SIZE.png" >/dev/null 2>&1 || true
+  adb pull "/sdcard/orion-$SIZE.png" "ev/orion-landscape-$SIZE.png" >/dev/null 2>&1 || true
   D=$((W - PW))
   if [ "$D" -lt 0 ]; then D=$((-D)); fi
   if [ "$D" -gt 1 ]; then echo "FAIL: $SIZE renders at $W CSS px wide, not $PW"; exit 1; fi
-  if [ "$H" -le "$W" ]; then echo "FAIL: $SIZE is not portrait (${W}x${H})"; exit 1; fi
+  if [ "$H" -ge "$W" ]; then echo "FAIL: $SIZE is not landscape (${W}x${H})"; exit 1; fi
+  if [ "$W" -le 640 ]; then echo "FAIL: $SIZE lays out at $W CSS px, a phone column, not a desktop layout"; exit 1; fi
   if [ "$SW" -gt $((W + 1)) ]; then
     echo "FAIL: $SIZE scrolls sideways: content is $SW px wide in a $W px viewport"
     exit 1
@@ -579,24 +585,24 @@ for SIZE in 390x844 360x800; do
   python3 "$(dirname "$0")/bridges.py" theme-dark >/dev/null 2>&1 || true
 done
 
-echo "--- the app stays upright when the phone is turned"
+echo "--- the app stays landscape when the phone is held upright"
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
-adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
+adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 sleep 4
 adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 L=$(wait_layout)
-echo "  turned to landscape: ${L:-no layout line}"
-if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone turned"; exit 1; fi
+echo "  held upright: ${L:-no layout line}"
+if [ -z "$L" ]; then echo "FAIL: the app reported no layout with the phone held upright"; exit 1; fi
 W=$(lf "$L" w); H=$(lf "$L" h)
-if [ "$H" -le "$W" ]; then
-  echo "FAIL: turning the phone turned the app (${W}x${H}); it is not portrait-locked"
+if [ "$W" -le "$H" ]; then
+  echo "FAIL: held upright the app is ${W}x${H}, a portrait column; the requirement is a landscape desktop layout"
   exit 1
 fi
 adb shell screencap -p /sdcard/orion-turned.png >/dev/null 2>&1 || true
-adb pull /sdcard/orion-turned.png ev/orion-turned-landscape.png >/dev/null 2>&1 || true
-echo "PASS: the phone was turned to landscape and the app stayed upright at ${W}x${H}"
+adb pull /sdcard/orion-turned.png ev/orion-held-upright-landscape.png >/dev/null 2>&1 || true
+echo "PASS: the phone was held upright and the app stayed landscape at ${W}x${H}"
 
 # His rule, 2026-12-08: a phone with more room must not offer less. At 412 the dock was
 # dropping Settings, which 360 and 390 keep, so the three readings are compared here.

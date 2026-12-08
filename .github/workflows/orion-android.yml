@@ -248,7 +248,7 @@ jobs:
             echo "PRE_PUBLISH_UPDATE_TO=$TO" >> "$GITHUB_ENV"
           fi
 
-      - name: Install, open and prove the portrait phone layout on an emulator
+      - name: Install, open and prove the landscape desktop layout on an emulator
         timeout-minutes: 45
         uses: ./.github/actions/android-emu
         with:
