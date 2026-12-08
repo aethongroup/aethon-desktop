@@ -75,6 +75,13 @@ fullscreen layout) and `lucid-control-gate.yml` (phone control on an API 34 emul
 | 1.9.60 | `flagRetrieveInteractiveWindows` dropped from the service xml | the same | the loop survived that too, so the flag was not the cause either |
 | 1.9.61 | (same service xml, diagnostics in the gate) | the task opened Settings itself and the Wi-Fi switch was on screen, off; the notification carried Stop; no crash, no ANR | the switch was never pressed, and the panel's last line had been overwritten by the service's own off state, so the failing step could not be named |
 
+| 1.9.62 | every step and every ending logged; the panel keeps the ending on its own line | the failing step named in one line: "no Wi-Fi switch in 9000ms; the last look saw windows=0 active=null" - the service could see nothing | the switch, because 1.9.61 had removed the flag that lets an accessibility service read another app |
+| 1.9.63 | flagRetrieveInteractiveWindows restored | the panel drew and Start was tapped | Android put "LUCID isn't responding" over the panel: typeAllMask events at a 50ms timeout on a service being re-bound twice a second |
+| 1.9.64 | one event type at 500ms; the panel skips an unchanged redraw | no ANR, Start tapped, steps ran | the search: "windows=2 active=null walked=25 checkables=0" - only LUCID's own windows |
+| 1.9.65 | the search walks other apps' windows before LUCID's, and reports both counts | the count is in the log | "other=1 mine=0 walked=24 checkables=0" - one other window, too few nodes to be Settings |
+| 1.9.66 | the service keeps the root of the last other-app event | built and gated with 1.9.67 | - |
+| 1.9.67 | the same diagnostics printed on the panel, for a phone with no logcat | "no eventRoot" - not one accessibility event from another app arrived on the emulator image; windows=2 active=null other=1 mine=0 walked=24 checkables=0 | everything about the press, because the emulator never handed the app another app's window. Emulator iteration stopped here; the device build went to the user to test on ColorOS. |
+
 The pattern worth remembering: five releases in a row failed the same gate for five different reasons,
 and each reason came out of the log, not out of the diff. A gate that reports "Wi-Fi is still off" without
 the app's own last line cannot tell a search that missed from a press that did not take.
