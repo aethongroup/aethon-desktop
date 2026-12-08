@@ -35,6 +35,19 @@ jobs:
           curl -sL 'https://drive.google.com/uc?export=download&id=13j1YZwlpQmkWRvOKH4cYHv7cj9LVB9Vo' -o src.tgz
           tar -xzf src.tgz -C work
           (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
+          # A copy step with "|| true" reported success for artifacts it did not have: the Linux leg
+          # could produce no .deb and still go green, which is how FORGE came to have no Linux package
+          # while its workflow said it built one. Each leg now has to name what it produced.
+          case "${{ matrix.name }}" in
+            win)
+              ls work/dist/*.exe >/dev/null 2>&1 || { echo "FAIL: the Windows build produced no .exe"; ls -l work/dist 2>/dev/null | head; exit 1; }
+              ;;
+            linux)
+              for kind in AppImage deb; do
+                ls work/dist/*.$kind >/dev/null 2>&1 || { echo "FAIL: the Linux build produced no .$kind"; ls -l work/dist 2>/dev/null | head; exit 1; }
+              done
+              ;;
+          esac
           cp work/dist/*.exe work/dist/*.AppImage work/dist/*.deb out/ 2>/dev/null || true
           ls -l out
       - uses: actions/upload-artifact@v4
