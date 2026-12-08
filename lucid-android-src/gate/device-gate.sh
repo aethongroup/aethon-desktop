@@ -106,10 +106,16 @@ frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
 # build gives that it took the message is that the screen changed - the home screen becomes a conversation.
 send_message() {
   local before="$OUT/_before-send.raw" after="$OUT/_after-send.raw" pct d
+  # With the keyboard up the composer sits wherever the keyboard leaves it - 49% of the height at 412,
+  # 57% at 360 - so a fixed y misses one of the two widths. The keyboard is put away first, which puts the
+  # composer at the bottom of the viewport at every width, and the field's own state is checked afterwards.
+  adb_t shell input keyevent 4
+  sleep 1
+  note "keyboard hidden before the send ($(ime_shown))"
   adb_t exec-out screencap > "$before" 2>/dev/null
   for pct in 89 85 92; do
-    note "tapping the send button at ${pct}%,49%"
-    tap_pct "$pct" 49
+    note "tapping the send button at ${pct}%,87.5%"
+    tap_pct "$pct" 88
     sleep 6
     adb_t exec-out screencap > "$after" 2>/dev/null
     d=$(frame_diff "$before" "$after")
@@ -120,7 +126,7 @@ send_message() {
     fi
     cp "$after" "$before" 2>/dev/null
   done
-  fail "tapping the send button at 89%, 85% and 92% of the width changed less than 3% of the screen, so no message went out"
+  fail "tapping the send button at 89%, 85% and 92% of the width, with the keyboard away, changed less than 3% of the screen, so no message went out"
   return 1
 }
 

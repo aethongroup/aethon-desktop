@@ -3,7 +3,9 @@ name: LUCID device gate
 #
 # The build checks prove the file is the file. They do not prove it opens, and a build that fails on
 # his phone is worse than no build. This downloads the PUBLISHED asset (the .apk.txt he is sent), not
-# the local build, installs it, and drives it: launch, a chat send, the settings panel, 360px width.
+# the local build, installs it, and drives it: launch, a chat send, and the 360px width. The settings
+# panel and the DOM-level numbers are the QA variant's job: this build has no DevTools socket and, because
+# the orb never idles, no accessibility tree either.
 #
 # The LUCID wrapper does not enable WebView debugging and will not be made to: that would weaken the
 # shipped app to make our testing easier. So this gate cannot read the DOM. It uses adb input and
@@ -11,20 +13,19 @@ name: LUCID device gate
 on:
   workflow_dispatch:
     inputs:
+      # No defaults: a default is how a gate ends up testing last night's build because someone pressed
+      # Run without filling the form.
       tag:
         description: The release tag to install from
         required: true
-        default: lucid-android-v1.9.49
         type: string
       asset:
-        description: The asset name to install (the .apk.txt he is sent)
+        description: The asset name to install
         required: true
-        default: LUCID-1.9.49.apk.txt
         type: string
       sha256:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
-        default: 32c3b0e2d0eead3c06dbb07f2724db750844da7bd603a05bf3be17f26a2a899f
         type: string
 
 permissions:
@@ -73,6 +74,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lucid-1.9.49-device-evidence
+          name: ${{ inputs.tag }}-device-evidence
           path: device-evidence/
           if-no-files-found: warn
