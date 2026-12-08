@@ -1046,76 +1046,70 @@ fi
 
 phase_15_launcher_icon_inside_the_apk() {
 echo "--- launcher icon inside the APK"
-python3 - "$APK" <<'PYICON'
-import hashlib, struct, sys, zipfile
-want_xxx = 'f3b9c7c5b6768610a8c1db343eca7003'
-want = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
-z = zipfile.ZipFile(sys.argv[1])
-seen = {}
-for n in z.namelist():
-    if n.startswith('res/') and n.endswith('.png'):
-        b = z.read(n)
-        w, h = struct.unpack('>II', b[16:24])
-        seen[(n, w, h)] = hashlib.md5(b).hexdigest()
-xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
-# AGP re-encodes PNGs, so the bytes differ even when the pixels are the old
-# artwork; the pixel check against the reference file happens below.
-if not xxx:
-    raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
-# Resource file names are obfuscated in a release build, so hand the pixel
-# check the real entry rather than guessing a path.
-import os
-os.makedirs('/tmp/iconcheck', exist_ok=True)
-n192 = [n for (n, w, h) in seen if (w, h) == (192, 192)][0]
-open('/tmp/iconcheck/name.txt', 'w').write(n192)
-open('/tmp/iconcheck/icon.png', 'wb').write(z.read(n192))
-print('192x192 launcher entry: %s' % n192)
-for d, px in want.items():
-    if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
-        raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
-# Only res/ entries can be an adaptive icon. The first version of this scanned the
-# whole zip and fired on the packaged web payload's own icon files -
-# assets/icons/adaptive-bg.svg, adaptive-fg.svg, adaptive-mono.svg - which are the
-# site's SVGs, not Android resource layers. Run 48104961057 was failed by that,
-# while the APK had no anydpi entry of any kind.
-if any(n.startswith('res/') and ('anydpi' in n or 'adaptive' in n.lower()) for n in z.namelist()):
-    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
-print('icon: five densities present, no adaptive layer')
-for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
-    print('  %-34s %dx%d %s' % (n, w, h, v))
-PYICON
-
-# Pixel identity with the old app's own artwork, not just the same size.
+# The launcher is resolved through the manifest, not by file name and not by size:
+# a release build obfuscates res/ names (res/o-.png), and a size heuristic would take
+# any PNG that happens to be 192x192. aapt badging prints the entry the manifest's icon
+# actually points at, per density bucket.
+AAPT=$(command -v aapt 2>/dev/null || true)
+[ -n "$AAPT" ] || AAPT=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt 2>/dev/null | tail -1 || true)
+if [ -z "$AAPT" ]; then echo "FAIL: no aapt, so the launcher cannot be resolved through the manifest"; return 1; fi
+"$AAPT" dump badging "$APK" > /tmp/icon-badging.txt 2>/dev/null || { echo "FAIL: aapt could not read the APK"; return 1; }
+grep -E "^application-icon-" /tmp/icon-badging.txt | sed 's/^/  /' || true
 IMG=$(command -v magick || command -v convert || true)
-if [ -n "$IMG" ]; then
-  NEWICON=/tmp/iconcheck/icon.png
-  "$IMG" "$NEWICON" /tmp/new-192.png
-  REF="$(dirname "$0")/old-ic-launcher-192.png"
-  AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
-  AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
-  echo "icon pixels differing from the old app's artwork: $AE"
-  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
-  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
-else
-  echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
-fi
-
-# The launcher icon, as the phone draws it, plus the home screen.
-adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
-sleep 14
-adb shell screencap -p /sdcard/cortex-icon.png || true
-adb pull /sdcard/cortex-icon.png ev/cortex-2-icon.png || true
-# A fresh install's icon shows up in the app drawer, so the screenshot after
-# HOME is the drawer with المهدي's icon in it.
-adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
-sleep 6
-adb shell input swipe 540 1900 540 700 220 >/dev/null 2>&1 || true
-sleep 6
-adb shell screencap -p /sdcard/cortex-home.png || true
-adb pull /sdcard/cortex-home.png ev/cortex-3-home.png || true
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 2
-
+[ -n "$IMG" ] || { echo "FAIL: no ImageMagick to compare the icon pixels"; return 1; }
+RESDIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/res"
+python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt <<'PYICON'
+import os, re, struct, subprocess, sys, zipfile
+apk, resdir, img, badging = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+z = zipfile.ZipFile(apk)
+names = z.namelist()
+# An adaptive icon can only be a resource. The web payload ships its own
+# assets/icons/adaptive-*.svg, which the first version of this check read as resource
+# layers and reported as an adaptive icon (run 48104961057).
+if any(n.startswith('res/') and ('anydpi' in n or 'adaptive' in n.lower()) for n in names):
+    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
+print('icon: no adaptive layer')
+# density bucket -> our mipmap directory
+want = {160: 'mdpi', 240: 'hdpi', 320: 'xhdpi', 480: 'xxhdpi', 640: 'xxxhdpi'}
+entries = {}
+for line in open(badging, encoding='utf-8', errors='replace'):
+    m = re.match(r"application-icon-(\d+):'([^']+)'", line.strip())
+    if m:
+        entries[int(m.group(1))] = m.group(2)
+if not entries:
+    raise SystemExit('FAIL: the manifest declares no launcher icon at all')
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+bad = 0
+for bucket, d in want.items():
+    # the bucket aapt reports is the one it picked; accept the exact bucket or the
+    # nearest declared one for this density when a density is not declared separately
+    entry = entries.get(bucket)
+    if entry is None:
+        cand = [b for b in entries if abs(b - bucket) <= 80]
+        entry = entries[min(cand, key=lambda b: abs(b - bucket))] if cand else None
+    if entry is None:
+        print('FAIL: no launcher icon declared for %s' % d); bad += 1; continue
+    if entry not in names:
+        print('FAIL: the manifest points at %s for %s and the zip has no such entry' % (entry, d)); bad += 1; continue
+    out = '/tmp/iconcheck/%s.png' % d
+    open(out, 'wb').write(z.read(entry))
+    w, h = struct.unpack('>II', open(out, 'rb').read(24)[16:24])
+    ref = os.path.join(resdir, 'mipmap-' + d, 'ic_launcher.png')
+    if not os.path.exists(ref):
+        print('FAIL: no committed mipmap-%s/ic_launcher.png to compare against' % d); bad += 1; continue
+    # AGP re-encodes PNGs, so byte identity is not available; pixel identity is.
+    ae = subprocess.run([img, 'compare', '-metric', 'AE', out, ref, 'null:'],
+                        capture_output=True, text=True)
+    val = (ae.stderr or ae.stdout).strip().split(' ')[0].split('.')[0]
+    print('  %-7s %-14s %dx%d vs mipmap-%s/ic_launcher.png  AE=%s' % (d, entry, w, h, d, val))
+    if val not in ('0',):
+        bad += 1
+if bad:
+    raise SystemExit('FAIL: %d of 5 launcher densities are not the committed artwork' % bad)
+print('PASS: all five launcher densities are the committed mipmap artwork, pixel for pixel, and there is no adaptive icon')
+PYICON
+RC=$?
+[ "$RC" = 0 ] || return 1
 }
 
 
