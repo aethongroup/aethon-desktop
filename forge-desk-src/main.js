@@ -118,7 +118,7 @@ ipcMain.on('forge:bar', (e, what) => {
   else if (what === 'close') win.close();
 });
 // ---- in-app updates (AETHON): check the shared version endpoint, download, verify, install over ----
-const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
+const UPDATE_BASE = 'https://aethon-dl.aethongroup.workers.dev';
 const UPDATE_PRODUCT = 'forge';
 
 function updateOs() {

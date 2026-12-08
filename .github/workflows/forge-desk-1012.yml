@@ -142,7 +142,7 @@ jobs:
             if ($ver -ne "${{ matrix.ver }}") { throw "installed app version is $ver" }
             if ($md5 -ne "225bb31e23503854a3a30aca43003e3b") { throw "installed web is not the live build: $md5" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "datum-dl.aethongroup.workers.dev") { throw "update host is not datum-dl: $ub" }
+            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
             if ((Get-Content rb$i\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
