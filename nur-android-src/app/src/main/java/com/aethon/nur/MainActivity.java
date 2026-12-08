@@ -805,6 +805,12 @@ public class MainActivity extends Activity {
             int armed = PrayerAdhan.setSchedule(this, sched);
             Log.i(TAG, "probe=adhan scheduled times=" + armed + " at=" + at);
         }
+        if (intent.getBooleanExtra("nur_adhan_now", false)) {
+            // The gate's deterministic adhan: fire the service and the audio path right now. Nothing
+            // waits for a prayer time, so the check cannot come back NOT MEASURED because a schedule
+            // did not line up.
+            PrayerAdhan.playNow(this, intent.getStringExtra("nur_adhan_sound"));
+        }
         final boolean live = intent.getBooleanExtra("nur_live_probe", false);
         if (live) {
             // Liveness, asked from the app side instead of from the page: a

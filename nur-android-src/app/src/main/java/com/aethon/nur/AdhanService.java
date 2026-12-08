@@ -71,6 +71,21 @@ public class AdhanService extends Service {
             player.prepare();
             player.start();
             Log.i(PrayerAdhan.TAG, "adhan playing from " + sound + " duration=" + player.getDuration());
+            // The clock, not the log line: the gate proves the adhan by two position readings that
+            // moved, so a service that starts and plays nothing cannot pass as a played adhan.
+            final android.os.Handler clock = new android.os.Handler(getMainLooper());
+            clock.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (player == null) return;
+                    try {
+                        Log.i(PrayerAdhan.TAG, "adhan clock position=" + player.getCurrentPosition()
+                                + " playing=" + player.isPlaying());
+                    } catch (IllegalStateException e) {
+                        return;
+                    }
+                    clock.postDelayed(this, 1000);
+                }
+            }, 1000);
         } catch (Exception e) {
             Log.i(PrayerAdhan.TAG, "adhan could not play " + sound + ": " + e);
             stopSelf();

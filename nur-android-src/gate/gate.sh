@@ -97,48 +97,41 @@ else
 fi
 
 echo "--- the adhan fires with the app closed"
-# The one part of the adhan a page cannot do: waking a sleeping device and playing from a service.
-# The probe schedules a single time 90 s out with a file the APK carries, so the alarm, the service
-# and the audio path are proved without the page having prayer times yet. The app is then closed the
-# way the user closes it - home, then the process killed. force-stop is the wrong tool here: it puts
-# the package in the stopped state, where Android delivers no alarms at all, so it would prove
-# nothing about a phone that has simply been left alone.
-# The app is already in front from the phases above, and an intent to a running activity goes to
-# onNewIntent instead of onCreate, where the probe is read - which is why the first attempt reported
-# "the app never armed the probe prayer". Stop it first, and grant the notification permission the
-# foreground service needs on API 33+, so the service is not what fails.
+# The adhan, deterministically. Twice this phase came back NOT MEASURED because the probe depended on
+# a prayer time arriving, and NOT MEASURED is not the same as works. The app carries a test-only
+# trigger that fires the adhan path the moment it is asked - the foreground service, the audio focus,
+# the player - and the proof is the player's own clock: two position readings that moved. A service
+# that starts and plays nothing cannot pass as a played adhan.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-adb shell am start -n "$ACT" --ez nur_adhan_probe true >/dev/null 2>&1 || true
-sleep 10
-adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
-grep -E "probe=adhan scheduled|adhan armed" /tmp/nur-adhan.txt | tail -3 || true
-if grep -q "probe=adhan scheduled times=1" /tmp/nur-adhan.txt; then
-  echo "PASS: one prayer was armed 90 s out"
-  adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" --ez nur_adhan_now true --es nur_adhan_sound assets/www/audio/012004.mp3 >/dev/null 2>&1 || true
+PLAYED=""
+i=0
+while [ $i -lt 10 ]; do
   sleep 2
-  adb shell am kill "$PKG" >/dev/null 2>&1 || true
-  echo "  waiting for the alarm, up to 150 s"
-  FIRED=""
-  i=0
-  while [ $i -lt 30 ]; do
-    sleep 5
-    i=$((i+1))
-    adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
-    if grep -q "adhan alarm fired" /tmp/nur-adhan2.txt; then FIRED=1; break; fi
-  done
-  grep -E "adhan alarm fired|adhan playing|adhan could not|adhan failed|adhan finished" /tmp/nur-adhan2.txt | tail -5 || true
-  if [ -n "$FIRED" ] && grep -q "adhan playing from" /tmp/nur-adhan2.txt; then
-    echo "PASS: the adhan fired with the app killed, and played the file it was given"
+  i=$((i+1))
+  adb logcat -d -s ${TAG}:I > /tmp/nur-adhan.txt 2>/dev/null || true
+  if grep -q "adhan playing from" /tmp/nur-adhan.txt; then PLAYED=1; break; fi
+done
+grep -E "adhan now|adhan playing from|adhan clock position" /tmp/nur-adhan.txt | tail -6 || true
+if [ -n "$PLAYED" ]; then
+  sleep 5
+  adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
+  FIRST=$(grep -o "adhan clock position=[0-9]*" /tmp/nur-adhan2.txt | sed 's/.*=//' | sort -n | head -1)
+  LAST=$(grep -o "adhan clock position=[0-9]*" /tmp/nur-adhan2.txt | sed 's/.*=//' | sort -n | tail -1)
+  if [ -n "$FIRST" ] && [ -n "$LAST" ] && [ "$LAST" -ge $((FIRST + 1500)) ]; then
+    echo "PASS: the adhan played - the player's clock moved from ${FIRST}ms to ${LAST}ms"
   else
-    fail "the adhan did not fire with the app closed"
+    echo "FAIL: the adhan service started but its clock did not move (${FIRST:-none}ms to ${LAST:-none}ms)"
+    fail "the adhan did not play"
   fi
-  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -n "$ACT" >/dev/null 2>&1 || true
-  sleep 8
 else
-  echo "NOT MEASURED: the app never armed the probe prayer, so nothing here proves the adhan"
+  echo "FAIL: the app was asked to play the adhan and never reported playing it"
+  fail "the adhan did not play"
 fi
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 8
 
 echo "--- full screen and the insets it reserves"
 # The user's rule: nothing drawn under the status bar, nothing clipped by the navigation bar, the

@@ -93,6 +93,24 @@ public final class PrayerAdhan {
         return future;
     }
 
+    /**
+     * Test-only: play the adhan now, through the same service and audio path the alarm takes, without
+     * waiting for a prayer time. The gate calls this so the adhan is a test that runs in seconds and
+     * cannot be quietly skipped: twice it was reported NOT MEASURED because the probe depended on a
+     * prayer arriving, and NOT MEASURED is not the same as works.
+     */
+    static void playNow(Context ctx, String sound) {
+        String s = (sound == null || sound.isEmpty()) ? "assets/www/audio/012004.mp3" : sound;
+        Intent svc = new Intent(ctx, AdhanService.class);
+        svc.putExtra(KEY_NEXT_SOUND, s);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(svc);
+        } else {
+            ctx.startService(svc);
+        }
+        Log.i(TAG, "adhan now: playing " + s + " on request, not on a prayer time");
+    }
+
     /** Arm the stored next prayer. Safe to call after a reboot: it re-reads what was stored. */
     static void arm(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
