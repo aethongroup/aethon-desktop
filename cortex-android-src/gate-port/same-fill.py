@@ -110,7 +110,12 @@ def main():
             fills += 1
             if first_fill is None:
                 first_fill = name
-        if max(dom) <= 16:
+        elif max(dom) <= 16:
+            # A frame that was never drawn is a black window (#000000 and near it). The app's own fill is
+            # NOT that, however dark it is: #04100b has a brightest channel of 16, so the old test read the
+            # app's own launch colour as an undrawn window and failed the phase on a correct launch (run
+            # #9: f02-f05 were 98.5-100% #04100b, the exact colour being asserted). The fill is excluded
+            # here, so this only reports a colour that is neither the fill nor anything drawn.
             blanks.append(name)
     print('the app\'s fill #%s is the dominant colour of %d of %d frames (first: %s)'
           % (want, fills, len(frames), first_fill or 'none'))
