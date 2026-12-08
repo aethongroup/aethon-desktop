@@ -4,6 +4,9 @@
 # line, the update channel and the four bridges all working on the device.
 set -euo pipefail
 mkdir -p ev
+# Used by the planted controls below; with set -u an unset G is an unbound variable and
+# kills the run in the middle of the check it was meant to prove.
+G="$(dirname "$0")"
 
 # The app logs one layout line per page load and per window-size change:
 #   layout=w=411 sw=411 h=914 sh=1820 ua=mobile (page finished)
