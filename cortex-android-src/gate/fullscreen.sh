@@ -101,14 +101,29 @@ for node in re.findall(r'<node[^>]*>', xml):
 sys.exit(1)
 PY
 }
-# Same two facts as the permission gate: the emulator starts on its lock screen, and Android's own
-# "Viewing full screen" hint lands over the page the first time the bars go away. Run 48011081650 measured
-# the swipe against the lock screen. Wake, drop the keyguard, and clear the hint first.
-wake_and_clear() {
-  adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
-  adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-  adb shell input keyevent 82 >/dev/null 2>&1 || true
-  sleep 1
+# The device itself has to be awake and out of the way before anything is measured. Run 48012173656
+# photographed the lock screen for both frames: the app was launched behind a keyguard that came back, and
+# Android's "Viewing full screen" bubble was tapped at rather than prevented. This is the same recipe the
+# Al-Mahdi gate has used on every run that worked, including the setting that stops the bubble appearing at
+# all, plus an assertion that the keyguard is actually down.
+device_ready() {
+  adb shell svc power stayon true >/dev/null 2>&1 || true
+  adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+  adb shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+  adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+  local i kg
+  for i in 1 2 3 4 5; do
+    adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    adb shell input keyevent 82 >/dev/null 2>&1 || true
+    sleep 2
+    kg=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -E 'mDreamingLockscreen|mShowingLockscreen|KeyguardShowing' | head -2 | tr '\n' ' ' || true)
+    case "$kg" in
+      *true*) sleep 2 ;;
+      *) note "device awake, keyguard: ${kg:-not reported}"; return 0 ;;
+    esac
+  done
+  fail "the keyguard is still up after five attempts ($kg), so nothing measured after this is the app"
 }
 clear_system_hint() {
   local i out
@@ -135,7 +150,7 @@ launch_and_wait() {
 echo "=== the file"; ls -l "$APK" || { echo "FAIL: no CORTEX APK in the workspace"; exit 1; }; sha256sum "$APK"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install -r "$APK" | tail -1
-wake_and_clear
+device_ready
 DISP=$(display_size); echo "  display: $DISP"
 
 echo "=== the app's window owns the display"
@@ -201,6 +216,7 @@ echo "=== 360 wide, keyboard up, composer above it"
 adb shell wm size 360x800; adb shell wm density 160; sleep 3
 DISP=$(display_size); echo "  display now $DISP at 160dpi"
 adb shell am force-stop "$PKG"
+device_ready
 if launch_and_wait; then
   clear_system_hint
   ui_dump 360
