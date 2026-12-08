@@ -112,6 +112,15 @@ jobs:
           python3 -c "import json;d=json.load(open('/tmp/spa.json'));print('spa patch ok:',d.get('success'),[e.get('message') for e in (d.get('errors') or [])])"
           python3 -c "import json,sys;d=json.load(open('/tmp/spa.json'));sys.exit(0 if d.get('success') else 1)"
 
+      - name: The feeds carry a cache lifetime
+        # A static file with a lifetime is a request the origin never sees. Without this, every
+        # revalidation from every installed app is a request against the daily budget.
+        run: |
+          set -euo pipefail
+          grep -q '^/version/\*' downloads/_headers || { echo "FAIL: no cache rule for the feeds"; exit 1; }
+          grep -q 'max-age=' downloads/_headers || { echo "FAIL: no max-age in the headers"; exit 1; }
+          echo "cache rules present"
+
       - name: Deploy to the datum-dl Pages project
         if: ${{ inputs.skip_deploy != 'true' }}
         env:
