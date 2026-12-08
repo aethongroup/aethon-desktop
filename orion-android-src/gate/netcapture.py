@@ -60,7 +60,8 @@ def main():
             # attached to https://example.com/ and reported a bundle it had never seen.
             # The bundle's page is the target whose URL is the app's own assets.
             mine = [t for t in pages
-                    if 'android_asset/www/index.html' in (t.get('url') or '')]
+                    if '/assets/www/index.html' in (t.get('url') or '')
+                    or 'android_asset/www/index.html' in (t.get('url') or '')]
             if not mine:
                 print('FAIL: no page target is the app\'s own page; the targets were: %s'
                       % ', '.join((t.get('url') or '?') for t in pages))

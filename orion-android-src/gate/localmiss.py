@@ -18,7 +18,15 @@ run, and a check that did not run cannot be green.
 import json
 import sys
 
-OWN = 'file:///android_asset/www/'
+# The page moved to https://appassets.androidplatform.net (a WebView refuses getUserMedia on
+# file://), so the bundle's own origin is that host now. The old file:// prefix is kept for an
+# APK built before the move, so an older artifact can still be checked.
+OWN = 'https://appassets.androidplatform.net/assets/www/'
+OWN_LEGACY = 'file:///android_asset/www/'
+
+
+def own(u):
+    return str(u).startswith(OWN) or str(u).startswith(OWN_LEGACY)
 
 
 def fail(msg):
@@ -35,11 +43,11 @@ def main():
         fail('no request log at %s (%s), so the bundle was never checked' % (path, exc))
 
     page = str(d.get('page') or '')
-    if not page.endswith('/android_asset/www/index.html'):
+    if not (page.endswith('/assets/www/index.html') or page.endswith('/android_asset/www/index.html')):
         fail('the request log is of %r, not of the app\'s own page, so it says nothing '
              'about this bundle' % (page or 'nothing'))
 
-    requests = [r for r in (d.get('requests') or []) if str(r.get('url', '')).startswith(OWN)]
+    requests = [r for r in (d.get('requests') or []) if own(r.get('url', ''))]
     if not requests:
         fail('the page asked its own bundle for nothing in this capture, which cannot be '
              'true of a loaded page; the capture did not work')
@@ -47,17 +55,17 @@ def main():
     failed = {}
     for f in d.get('failed') or []:
         u = str(f.get('url') or '')
-        if u.startswith(OWN):
+        if own(u):
             failed[u] = f.get('error') or 'failed'
     for k, v in (d.get('responses') or {}).items():
         u = str(v.get('url') or '')
-        if u.startswith(OWN) and int(v.get('status') or 0) >= 400:
+        if own(u) and int(v.get('status') or 0) >= 400:
             failed.setdefault(u, 'HTTP %s' % v.get('status'))
 
     if failed:
         print('the page asked for %d files it did not get:' % len(failed))
         for u in sorted(failed):
-            print('  %s  %s' % (failed[u], u[len(OWN):]))
+            print('  %s  %s' % (failed[u], u[len(OWN):] if u.startswith(OWN) else u))
         fail('%d of the %d files the page asked its own bundle for are missing from it'
              % (len(failed), len(requests)))
 
