@@ -1982,7 +1982,25 @@ const PRM=(()=>{
       const p=document.createElement("div");p.style.cssText="font-size:13.5px;color:var(--dim);margin-bottom:14px;line-height:1.5";p.textContent=explain(kind,err);
       const r=document.createElement("button");r.className="accent";r.style.cssText="width:100%;margin-bottom:6px";r.textContent=T("permRetry");
       const c=document.createElement("button");c.style.width="100%";c.textContent=T("cancel");
-      r.onclick=()=>{d.remove();res(true);};c.onclick=()=>{d.remove();res(false);};
+      /* In the Android app the retry has to be the system's own dialog, not another attempt at
+         getUserMedia that will fail the same way. The bridge fires Android's permission sheet and this
+         waits for the answer, so the person sees the real prompt at the moment the feature needs it. */
+      r.onclick=async()=>{
+        d.remove();
+        const AP=(typeof window.AndroidPerm!=="undefined")?window.AndroidPerm:null;
+        if(AP&&AP.request&&AP.get&&(kind==="mic"||kind==="cam")&&String(AP.get(kind))!=="granted"){
+          try{AP.request(kind);}catch(e){res(true);return;}
+          for(let i=0;i<150;i++){
+            await new Promise(z=>setTimeout(z,100));
+            const st=String(AP.get(kind));
+            if(st==="granted"){res(true);return;}
+            if(st==="denied"){res(false);return;}
+          }
+          res(false);return;
+        }
+        res(true);
+      };
+      c.onclick=()=>{d.remove();res(false);};
       b.appendChild(h);b.appendChild(p);b.appendChild(r);b.appendChild(c);d.appendChild(b);document.body.appendChild(d);
     });
   }

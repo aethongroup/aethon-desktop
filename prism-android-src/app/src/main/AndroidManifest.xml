@@ -7,6 +7,15 @@
          the account script, and hand a downloaded APK to the system installer for the in-app update. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Recording a voiceover, a camera take or a screen-with-camera bubble is a real feature of the
+         editor, so the app asks the system for the microphone and the camera at the moment someone taps
+         Record or Voiceover. Declared here and requested at runtime: a permission declared but never
+         requested is a feature that silently fails, which is what this app had. Both are optional
+         hardware, so the app still installs on a device without a camera. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Saving an export into the public Movies or Downloads folder needs this before Android 10; from
          Android 10 on, MediaStore writes there without any permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

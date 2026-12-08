@@ -12,6 +12,8 @@ import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -44,6 +46,18 @@ public class MainActivity extends Activity {
           + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private WebView web;
+
+    /* Capture permissions are asked for at the moment a feature needs them, never up front: on ColorOS a
+       run of dialogs at first launch is denied by reflex, and a permission granted before the person has
+       seen what it is for is one they will switch off later. The WebView's own capture request
+       (getUserMedia behind Record, Voiceover or Photo) is parked here until Android answers. */
+    private static final int REQ_CAPTURE = 91;
+    private PermissionRequest pendingCapture;
+    private final java.util.Set<String> deniedOnce = new java.util.HashSet<>();
+
+    private boolean granted(String perm) {
+        return checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
 
     /* The window's real insets, in device pixels, and whether one has arrived yet. They are kept so
        they can be handed to the page again: the first insets land during the first layout, which is
@@ -94,6 +108,7 @@ public class MainActivity extends Activity {
         s.setUserAgentString(DESKTOP_UA + " PRISM-Android/" + BuildConfig.VERSION_NAME);
 
         web.addJavascriptInterface(new NativeBridge(), "PrismNative");
+        web.addJavascriptInterface(new PermBridge(), "AndroidPerm");
         Ui.attach(web);
         /* Console messages reach logcat, so the launch gate can read the app's own clock instead of
            inferring timings from a frame strip that is slower than the thing being measured. The page
@@ -103,6 +118,31 @@ public class MainActivity extends Activity {
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
                 Log.i(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
                 return true;
+            }
+
+            /* The page asked for the microphone or the camera. Android's own dialog answers this: nothing
+               is granted until the person taps Allow on the system sheet. Without this override the WebView
+               refuses every capture request, which is why Record and Voiceover used to fail with the app's
+               own explanation instead of a permission dialog. */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                final String[] res = request.getResources();
+                java.util.List<String> need = new java.util.ArrayList<>();
+                for (String r : res) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && !granted(android.Manifest.permission.RECORD_AUDIO))
+                        need.add(android.Manifest.permission.RECORD_AUDIO);
+                    else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && !granted(android.Manifest.permission.CAMERA))
+                        need.add(android.Manifest.permission.CAMERA);
+                }
+                if (need.isEmpty()) { request.grant(res); return; }
+                if (pendingCapture != null) { try { pendingCapture.deny(); } catch (Exception e) {} }
+                pendingCapture = request;
+                requestPermissions(need.toArray(new String[0]), REQ_CAPTURE);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingCapture == request) pendingCapture = null;
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -251,6 +291,73 @@ public class MainActivity extends Activity {
                   | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                   | View.SYSTEM_UI_FLAG_FULLSCREEN
                   | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    /* Android's answer to a runtime request. A capture request that was waiting is granted only if the
+       person allowed everything it needed; otherwise it is denied and the page says so in its own words. */
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        boolean all = results.length > 0;
+        for (int i = 0; i < results.length; i++) {
+            if (results[i] != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                all = false;
+                if (perms != null && i < perms.length) deniedOnce.add(perms[i]);
+            }
+        }
+        if (code == REQ_CAPTURE && pendingCapture != null) {
+            try {
+                if (all) pendingCapture.grant(pendingCapture.getResources());
+                else pendingCapture.deny();
+            } catch (Exception e) { Log.w(TAG, "capture grant: " + e); }
+            pendingCapture = null;
+        }
+    }
+
+    /* The permission surface the page talks to. request() is the one that matters: it fires Android's own
+       dialog at the moment a feature is used. settings() is only right for a permission the system will not
+       ask about again, so the page calls it only when get() reports a denial that cannot be re-asked. */
+    private class PermBridge {
+        private String permFor(String kind) {
+            if ("mic".equals(kind)) return android.Manifest.permission.RECORD_AUDIO;
+            if ("cam".equals(kind)) return android.Manifest.permission.CAMERA;
+            if ("store".equals(kind) && Build.VERSION.SDK_INT < 29) return android.Manifest.permission.WRITE_EXTERNAL_STORAGE;
+            return null;
+        }
+
+        @android.webkit.JavascriptInterface
+        public String get(String kind) {
+            String p = permFor(kind);
+            if (p == null) return "unsupported";
+            if (granted(p)) return "granted";
+            if (deniedOnce.contains(p) && !shouldShowRequestPermissionRationale(p)) return "denied";
+            return "prompt";
+        }
+
+        @android.webkit.JavascriptInterface
+        public void request(final String kind) {
+            final String p = permFor(kind);
+            if (p == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (!granted(p)) requestPermissions(new String[]{p}, REQ_CAPTURE);
+                }
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+        public void settings(String kind) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) { Log.w(TAG, "settings: " + e); }
+                }
+            });
         }
     }
 
