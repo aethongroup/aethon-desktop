@@ -10,13 +10,19 @@
      the connect/unbind pairs clustering in the seconds after LUCID's own panel is opened, and the
      service stayed bound for the 52 seconds the task ran. ControlEngine waits up to ten seconds for
      a bound service before starting and retries the window read, so a re-bind mid-task is survivable;
-     a service that can see nothing is not. -->
+     a service that can see nothing is not.
+
+     The event subscription is deliberately narrow. The task does not follow a stream of events: it
+     reads the screen when it needs it. typeAllMask with a 50ms timeout asks the system to hand this
+     app's main thread every content change on the phone, and the 1.9.63 gate showed what that costs -
+     the system logged "wait for adding window timeout" again and again and Android put up "LUCID isn't
+     responding" over the panel before the task could be started. One event type, half a second. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeAllMask"
+    android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:notificationTimeout="50"
+    android:notificationTimeout="500"
     android:description="@string/control_service_description"
     android:summary="@string/control_service_summary" />

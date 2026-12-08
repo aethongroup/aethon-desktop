@@ -314,8 +314,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         });
     }
 
+    /** The last state actually drawn, so the same state arriving again costs no layout pass. */
+    private String renderedKey;
+
     private void render(ControlEngine.State s) {
         if (s == null) return;
+        String key = s.running + "|" + s.step + "|" + s.text + "|" + s.outcome;
+        if (key.equals(renderedKey)) return;
+        renderedKey = key;
         for (int i = 0; i < stepRows.length; i++) {
             boolean current = s.running && s.step == i + 1;
             boolean past = s.step > i + 1 || (s.finished() && "done".equals(s.outcome));
