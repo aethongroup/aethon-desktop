@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
  * The one door an ordinary Android app has into another app.
@@ -20,6 +21,7 @@ public class LucidControlService extends AccessibilityService {
 
     private static final String TAG = "LUCID-Control";
     private static volatile LucidControlService instance;
+    private static volatile AccessibilityNodeInfo lastOtherSource;
 
     public static boolean isOn() { return instance != null; }
 
@@ -41,9 +43,23 @@ public class LucidControlService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        /* The task does not follow a stream of events: it reads the window when it needs it. Keeping
-           this empty means the service is not doing work in the background between tasks. */
+        /* The task does not follow a stream of events: it reads the window when it needs it. One thing
+           is worth keeping, though - the source of the last event from another app. The 1.9.65 gate
+           showed getWindows() handing back two windows while Settings was in front, with a null active
+           window and only 24 nodes across everything it walked. The event source comes from the window
+           the system is actually reporting on, so it is the one root that is known to be current. */
+        if (event == null) return;
+        try {
+            CharSequence p = event.getPackageName();
+            if (p == null || p.toString().equals(getPackageName())) return;
+            AccessibilityNodeInfo src = event.getSource();
+            if (src != null) lastOtherSource = src;
+        } catch (Throwable ignored) {
+        }
     }
+
+    /** The root of the last window another app reported an event from, or null. */
+    public static AccessibilityNodeInfo lastOtherSource() { return lastOtherSource; }
 
     @Override
     public void onInterrupt() {

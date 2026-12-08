@@ -282,6 +282,18 @@ public final class ControlEngine {
             diag.append(" active threw ").append(t.getClass().getSimpleName());
         }
         diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
+        /* The root the other app last reported an event from. It is the one window known to be current,
+           and it is tried before LUCID's own windows. */
+        try {
+            AccessibilityNodeInfo ev = LucidControlService.lastOtherSource();
+            if (ev != null && !isOurs(ev)) {
+                diag.append(" eventRoot=").append(String.valueOf(ev.getPackageName()));
+                AccessibilityNodeInfo hit = breadthFirst(ev, diag);
+                if (hit != null) return hit;
+            }
+        } catch (Throwable t) {
+            diag.append(" eventRoot threw ").append(t.getClass().getSimpleName());
+        }
         /* The screen the task needs belongs to another app. LUCID's own windows are walked last,
            because a control inside our own panel is never the thing the task is looking for - and the
            1.9.64 gate showed the service being handed its own panel and nothing else. */
