@@ -127,6 +127,11 @@ print(f"{100.0 * lit / tot:.1f}" if tot else 0)
 PYBAND
 }
 
+# A tap the WebView cannot swallow: `input tap` sends down and up in the same millisecond, and a tile that arms
+# a long-press timer on pointerdown (CORTEX's home tiles reorder on long-press) never sees a click. A press of
+# 120 ms at one point is a click for both.
+press() { adb shell input swipe "$1" "$2" "$1" "$2" 120 >/dev/null 2>&1 || true; }
+
 # The harness rule, from the parent 2026-12-08 11:05: before any measurement, assert the screen you expect is
 # on top by its own text, and print NOT MEASURED if it is not. A check that taps a search box and calls it a
 # composer must be impossible, not merely fixed once: every check below goes through this first.
@@ -177,8 +182,8 @@ else
     note "no permission sheet at open, as intended"
   fi
   if out=$(tap_any ev/c-front.xml "settings" "الإعدادات"); then
-    set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump settings
-    note "tapped '$3' to open the app's settings"
+    set -- $out; press "$1" "$2"; sleep 2; ui_dump settings; shot 03-after-settings-press
+    note "pressed '$3' to open the app's settings"
     # The settings app is a web view inside the shell: the dashboard's own text is still on screen for a
     # moment after the tap, and run #3 dumped it and concluded the app offered no Permissions section. Wait
     # for the dashboard's marker to disappear before reading the screen.
@@ -195,19 +200,19 @@ else
     if ! expect_screen ev/c-settings.xml "app settings" "Permissions" "Favorite apps"; then
       : # expect_screen already printed NOT MEASURED and counted it
     elif out=$(tap_any ev/c-settings.xml "permissions" "الأذونات" "أذونات"); then
-      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump perms
+      set -- $out; press "$1" "$2"; sleep 2; ui_dump perms
       note "opened the app's Permissions section"
       for want in CAMERA ACCESS_FINE_LOCATION; do
         if ! expect_screen ev/c-perms.xml "app Permissions section" "Permissions"; then
           continue
         fi
         if out=$(tap_any ev/c-perms.xml "camera" "الكاميرا" "location" "الموقع"); then
-          set -- $out; note "tapping the $want row '$3' at $1,$2"; adb shell input tap "$1" "$2"; sleep 3; shot "05-$want-tap"
+          set -- $out; note "pressing the $want row '$3' at $1,$2"; press "$1" "$2"; sleep 3; shot "05-$want-tap"
           if system_sheet_up; then
             note "PASS: Android's permission controller is up for $want"
             ui_dump "sheet-$want"
             if out=$(tap_any "ev/c-sheet-$want.xml" "allow" "السماح" "while using"); then
-              set -- $out; adb shell input tap "$1" "$2"; sleep 3
+              set -- $out; press "$1" "$2"; sleep 3
             fi
             if perm_granted "$want"; then note "PASS: $want is granted in the installed package"
             else fail "$want is not granted after Allow, so the sheet and the state disagree"; fi
@@ -290,15 +295,20 @@ else
   fi
   if [ -z "${xy:-}" ]; then
     if out=$(tap_any ev/c-360.xml "notes" "ملاحظات"); then
-      set -- $out; adb shell input tap "$1" "$2"; sleep 2; ui_dump 360-notes
-      if expect_screen ev/c-360-notes.xml "Notes app" "Notes"; then xy=$(edittext_center ev/c-360-notes.xml); fi
+      set -- $out; press "$1" "$2"; sleep 2; ui_dump 360-notes
+      if grep -q 'PHONE APPS' ev/c-360-notes.xml 2>/dev/null; then
+        unmeasured "the dashboard is still on top after pressing Notes (ev/c-360-notes.xml), so no composer was measured"
+      else
+        note "the dashboard is gone, so an app screen is on top (ev/c-360-notes.xml)"
+        xy=$(edittext_center ev/c-360-notes.xml)
+      fi
     fi
   fi
   if [ -z "${xy:-}" ]; then
     unmeasured "no EditText composer at 360, on the dashboard or in Notes (ev/c-360.xml)"
   else
-    set -- $xy; note "tapping the composer EditText at $1,$2"; adb shell input tap "$1" "$2"; sleep 2
-    [ "$(ime_shown)" != true ] && { note "no keyboard after the first tap, tapping once more"; adb shell input tap "$1" "$2"; sleep 3; }
+    set -- $xy; note "pressing the composer EditText at $1,$2"; press "$1" "$2"; sleep 2
+    [ "$(ime_shown)" != true ] && { note "no keyboard after the first press, pressing once more"; press "$1" "$2"; sleep 3; }
     if [ "$(ime_shown)" = true ]; then
       adb exec-out screencap > ev/_c-kb.raw 2>/dev/null; shot 11-360-keyboard
       TOP=$(ime_top); note "keyboard window top: ${TOP:-not reported}"
