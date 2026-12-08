@@ -74,3 +74,18 @@ Rates read from https://developers.cloudflare.com/workers-ai/platform/pricing/ o
 
 This is why the provider order is Gemini, Gemini lite, Pollinations, then Workers AI: one build through
 the 70b spends 7% of the account's whole daily allowance, which is shared with three other products.
+
+## Why the usage counter exists: the before-picture
+
+On 2026-12-07 the build path failed roughly 97% of the time and nothing showed it. Cloudflare recorded
+6,115 requests to `mistral-small-3.1-24b` that day for 38,481 neurons, which is 6.3 neurons per request;
+a real build through that model costs ~182 and a chat reply ~30-40. So at most ~200 of those requests
+did any work, and the rest were refused by the daily allowance before they cost anything. Every failure
+was caught and swallowed, and a text model then answered the build prompt with an outline that looked
+like a reply. Nobody could see any of it from outside.
+
+After the counter and the document contract: four builds out of four returned complete HTML documents
+(11,445 / 14,801 / 13,447 characters in English, 11,540 in Arabic), and the first five minutes of
+`/api/health` named two features that were down (image and vision) with the exact model and error.
+
+The lesson in one line: a swallowed error is not a handled error.
