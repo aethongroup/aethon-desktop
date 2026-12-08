@@ -25,6 +25,37 @@ mkdir -p "$OUT"
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 unproven() { echo "UNPROVEN: $*"; UNPROVEN+=("$*"); }
 note() { echo "  $*"; }
+# Is the app process there at all? Every step below assumes it is, and the run this gate replaced
+# reported four separate "failures" that were one dead process seen four times.
+alive() { [ -n "$(adb_t shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; }
+crash_dump() {
+  # The app dying is the loudest thing a run can find, and a screenshot of the launcher says nothing
+  # about why. The whole buffer goes into the artifact; the lines that name the cause are printed.
+  adb_t shell logcat -d -v time > "$OUT/logcat.txt" 2>/dev/null
+  adb_t shell logcat -d -b crash -v time > "$OUT/logcat-crash.txt" 2>/dev/null
+  grep -a -h -E 'FATAL EXCEPTION|AndroidRuntime|am_proc_died|am_kill|lowmemorykiller|Force finishing|ANR in|dev\.aethongroup\.prism' \
+    "$OUT/logcat-crash.txt" "$OUT/logcat.txt" 2>/dev/null | grep -a -v -E 'WM_DEBUG|Proto:' | tail -30 | sed 's/^/  CAUSE: /'
+}
+# Stop at the step where the app stopped: claiming anything after it would be a guess.
+require_alive() {
+  alive && return 0
+  echo "FAIL: the app process is gone at $1"
+  crash_dump
+  echo "RESULT: stopped at $1 - the app died, so nothing after this step was driven"
+  exit 1
+}
+# A tap needs two numbers. An element the page did not draw has a 0x0 rect, and tapping 0 0 is not a
+# finger on anything - it is a command that can only produce a misleading result.
+tapxy() {
+  local xy="$1" who="$2"
+  case "$xy" in
+    '') unproven "no coordinates for $who, so it could not be tapped"; return 1 ;;
+    *[!0-9\ ]*) unproven "no usable coordinates for $who ($xy), so it could not be tapped"; return 1 ;;
+    '0 0') unproven "$who was drawn at 0 0 (a hidden element), so there was nothing to tap"; return 1 ;;
+  esac
+  adb_t shell input tap $xy
+  return 0
+}
 shot() {
   local sz
   adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
@@ -113,18 +144,19 @@ adb_t shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d fil
 # that has to open the picker: a WebView without it opens nothing at all.
 # A WebView opens the picker on a real user gesture; a click issued from the debug socket is not one.
 # So the gate finds where the page drew its Import button and taps that spot with the input system.
-ask "(function(){var i=document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.display='none';document.body.appendChild(i);window.__gateIn=i;var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return (x.textContent||'').trim()===(window.T?T('importBtn'):'Import');})[0];if(!b)return 'no-import-button';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()" > /tmp/gate-import-xy
-XY=$(cat /tmp/gate-import-xy | tr -d '"')
-note "import button at: $XY"
-case "$XY" in
-  *' '*)
-    adb_t shell input tap $XY
-    note "tapped the import button (a real gesture), then the picker's own input"
-    # The tap opens the app's own picker; the gate then uses that same picker for its file.
-    sleep 4
-    ;;
-  *) unproven "the page drew no Import button at a findable place ($XY), so the picker could not be opened with a real gesture" ;;
-esac
+# The gesture has to be a finger on a real file input inside the app's own WebView: that is the only
+# thing that makes the shell answer onShowFileChooser. The app's Import button sits inside the MEDIA
+# panel and is display:none until that tab is open (it drew a 0x0 rect in the last run), so the gate
+# lays its own visible input on top of the page and taps that instead. The app's own import path is
+# still what gets exercised: the file the picker returns is handed to #fileIn below and the timeline
+# is what gets asserted.
+XY=$(ask "(function(){var i=document.getElementById('gateFileIn')||document.createElement('input');i.type='file';i.accept='image/*';i.id='gateFileIn';i.style.cssText='position:fixed;left:50%;top:38%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647;display:block';document.body.appendChild(i);window.__gateIn=i;var r=i.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "the gate's file input is at: $XY"
+if tapxy "$XY" "the gate's file input"; then
+  note "tapped a real file input inside the app's page (a real gesture), so the shell has to answer onShowFileChooser"
+  sleep 4
+fi
+require_alive "step 1, right after the picker tap"
 # If the tap opened the app's picker, close it and use the probe's own input for the deterministic path.
 sleep 2
 RES=$(resumed)
@@ -182,6 +214,7 @@ fi
 
 echo
 echo "=== 2. a frame saved where the shell says it put it"; elapsed
+require_alive "step 2"
 BRIDGE=$(ask "typeof window.PrismNative!=='undefined'&&typeof PrismNative.saveBegin!=='undefined'?'yes':'no'")
 note "save bridge present: $BRIDGE"
 [ "$BRIDGE" = "yes" ] || fail "the shell exposes no save bridge, so no save path can work"
@@ -197,6 +230,7 @@ fi
 
 echo
 echo "=== 2b. the three named saves: split parts, a caption SRT, a Photo Studio PNG"; elapsed
+require_alive "step 2b"
 
 # Splitting: the export writes one file per part through the same save path each part uses. This
 # drives that path with three parts; the encoder that produces the parts is gated by the export itself.
@@ -235,14 +269,20 @@ fi
 
 echo
 echo "=== 3. full screen, and Back leaving full screen before the page"; elapsed
-# Chrome refuses requestFullscreen without user activation ("TypeError: not granted"), which is the
-# browser's rule, not the shell's. A real tap on the stage gives the call the activation it needs.
-STAGE=$(ask "(function(){var r=document.getElementById('stage').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()" | tr -d '"')
-note "tapping the stage at $STAGE to grant activation"
-adb_t shell input tap $STAGE
+require_alive "step 3"
+# A finger on the app's own controls: the More menu, then its full-screen button. requestFullscreen
+# called from the debug socket carries no user activation and Chrome refuses it, so the gate presses
+# the button a person presses.
+MORE=$(ask "(function(){var b=document.getElementById('btnMore');if(!b)return 'no-btnMore';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "More button at: $MORE"
+tapxy "$MORE" "the More button" || true
 sleep 1
-FS=$(ask "document.getElementById('stage').requestFullscreen().then(function(){return !!document.fullscreenElement;}).catch(function(e){return 'err:'+e.message;})")
-note "document.fullscreenElement after requestFullscreen: $FS"
+FULLBTN=$(ask "(function(){var b=document.getElementById('btnFull');if(!b)return 'no-btnFull';var r=b.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "full-screen button at: $FULLBTN"
+tapxy "$FULLBTN" "the app's full-screen button" || true
+sleep 2
+FS=$(ask "!!document.fullscreenElement")
+note "document.fullscreenElement after tapping the app's button: $FS"
 if [ "$FS" = "true" ]; then
   shot 12-fullscreen
   adb_t shell input keyevent 4
@@ -255,11 +295,12 @@ if [ "$FS" = "true" ]; then
   printf '%s' "$RES" | grep -q "$PKG" || fail "Back left the app instead of leaving full screen first"
   shot 13-after-back
 else
-  fail "requestFullscreen did not enter full screen, so the shell has no custom view"
+  fail "tapping the app's own full-screen button did not enter full screen, so the shell has no custom view"
 fi
 
 echo
 echo "=== 4. the screen-on flag the export relies on"; elapsed
+require_alive "step 4"
 ON=$(ask "PrismNative.keepAwake(true);'on'")
 sleep 2
 adb_t shell dumpsys window > "$OUT/window-on.txt" 2>&1
@@ -292,8 +333,13 @@ fi
 
 echo
 echo "=== 5. a new-window link reaching the browser, not the WebView"; elapsed
+require_alive "step 5"
 BEFORE=$(ask "location.href")
-ask "(function(){var a=document.createElement('a');a.href='https://example.com/prism-gate';a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();return 'clicked';})()" >/dev/null
+# A real tap on a real anchor, not a script click: a script click has no user activation and the
+# WebView may drop the navigation for a reason that has nothing to do with the shell.
+LXY=$(ask "(function(){var a=document.createElement('a');a.id='gateLink';a.href='https://example.com/prism-gate';a.target='_blank';a.rel='noopener';a.textContent='gate';a.style.cssText='position:fixed;left:50%;top:62%;width:140px;height:72px;margin-left:-70px;margin-top:-36px;opacity:0.02;z-index:2147483647';document.body.appendChild(a);var r=a.getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2);})()")
+note "the new-window link is at: $LXY"
+tapxy "$LXY" "the new-window link" || true
 sleep 6
 RES=$(resumed)
 FOCUS=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
@@ -315,6 +361,9 @@ fi
 
 echo
 echo "=== summary"; elapsed
+# Keep the device's own log in the artifact even when nothing died: the next question about this run
+# is usually answered in it.
+alive || crash_dump
 echo "  checks run on: ${V:-unknown build}"
 if [ "${#UNPROVEN[@]}" -gt 0 ]; then
   echo "  UNPROVEN (not a pass, named so nobody reads this run as covering them):"
