@@ -1094,7 +1094,58 @@ grep -E "^application-icon-" /tmp/icon-badging.txt | sed 's/^/  /' || true
 IMG=$(command -v magick || command -v convert || true)
 [ -n "$IMG" ] || { echo "FAIL: no ImageMagick to compare the icon pixels"; return 1; }
 RESDIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/res"
-python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt <<'PYICON'
+python3 - "$APK" "$RESDIR" "$IMG" /tmp/icon-badging.txt "$(cd "$(dirname "$0")" && pwd)/tools/make-launcher-icons.py" <<'PYICON'
+import os, re, struct, subprocess, sys, zipfile
+apk, resdir, img, badging, script = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+z = zipfile.ZipFile(apk)
+names = z.namelist()
+# An adaptive icon can only be a resource. The web payload ships its own
+# assets/icons/adaptive-*.svg, which the first version of this check read as resource
+# layers and reported as an adaptive icon (run 48104961057).
+if any(n.startswith('res/') and ('anydpi' in n or 'adaptive' in n.lower()) for n in names):
+    raise SystemExit('FAIL: the APK carries an adaptive icon; the launcher icon is a plain PNG by design')
+print('icon: no adaptive layer')
+# density bucket -> our mipmap directory
+want = {160: 'mdpi', 240: 'hdpi', 320: 'xhdpi', 480: 'xxhdpi', 640: 'xxxhdpi'}
+size_for = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+entries = {}
+for line in open(badging, encoding='utf-8', errors='replace'):
+    m = re.match(r"application-icon-(\d+):'([^']+)'", line.strip())
+    if m:
+        entries[int(m.group(1))] = m.group(2)
+if not entries:
+    raise SystemExit('FAIL: the manifest declares no launcher icon at all')
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+bad = 0
+for bucket, d in want.items():
+    entry = entries.get(bucket)
+    if entry is None:
+        cand = [b for b in entries if abs(b - bucket) <= 80]
+        entry = entries[min(cand, key=lambda b: abs(b - bucket))] if cand else None
+    if entry is None:
+        print('FAIL: no launcher icon declared for %s' % d); bad += 1; continue
+    if entry not in names:
+        print('FAIL: the manifest points at %s for %s and the zip has no such entry' % (entry, d)); bad += 1; continue
+    out = '/tmp/iconcheck/%s.png' % d
+    open(out, 'wb').write(z.read(entry))
+    w, h = struct.unpack('>II', open(out, 'rb').read(24)[16:24])
+    # The reference is drawn now, by the script that draws the app's icon, from the app's own
+    # opening mark. A copy of the artwork in the repository could drift from the mark; this cannot.
+    ref = '/tmp/iconcheck/ref-%s.png' % d
+    drawn = subprocess.run([sys.executable, script, '--render', str(size_for[d]), ref],
+                           capture_output=True, text=True)
+    if drawn.returncode != 0:
+        print('FAIL: the mark could not be drawn at %s: %s' % (d, (drawn.stderr or '').strip()[:200]))
+        bad += 1; continue
+    ae = subprocess.run([img, 'compare', '-metric', 'AE', out, ref, 'null:'], capture_output=True, text=True)
+    val = (ae.stderr or ae.stdout).strip().split(' ')[0].split('.')[0]
+    print('  %-7s %-14s %dx%d vs the mark drawn at %dpx  AE=%s' % (d, entry, w, h, size_for[d], val))
+    if val != '0':
+        bad += 1
+if bad:
+    raise SystemExit('FAIL: %d of 5 launcher densities are not the app\'s opening mark' % bad)
+print('PASS: all five launcher densities are the opening mark, pixel for pixel, and there is no adaptive icon')
+PYICON'
 import os, re, struct, subprocess, sys, zipfile
 apk, resdir, img, badging = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 z = zipfile.ZipFile(apk)

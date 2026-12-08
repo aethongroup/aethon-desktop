@@ -61,10 +61,14 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install ImageMagick for the frames
+      - name: Install the tools the checks need
         run: |
           command -v magick >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
           command -v magick || true
+          # The launcher-icon phase draws the icon's reference from the same script that drew the
+          # icon, so the icon is judged against the rule that produced it rather than against a copy.
+          python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet pillow
+          python3 -c 'import PIL; print("pillow", PIL.__version__)'
 
       - name: Install, open and measure it
         uses: ./.github/actions/android-emu
