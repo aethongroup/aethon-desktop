@@ -419,7 +419,11 @@ jobs:
     # Proves the in-app updater on a real Android runtime: install the older
     # published build, let the app find this run's newer release by itself, and
     # read the installed version back afterwards. Only runs when asked.
-    if: inputs.prove_update_from != ''
+    # always(): a layout or gate failure in the android job used to skip this one, which is how the
+    # updater stayed unproven all evening - the fix it was testing never got exercised because an
+    # earlier step failed. The artifact it needs is uploaded before those steps can fail, and if it is
+    # missing this job fails and says so.
+    if: always() && inputs.prove_update_from != ''
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 45
