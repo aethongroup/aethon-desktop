@@ -246,7 +246,10 @@ jobs:
           APK=$(ls "$GITHUB_WORKSPACE"/EON-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: no EON APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
           test -f /tmp/eon-icon-512.png || { echo "FAIL: the site icon was not fetched in this run"; exit 1; }
-          bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png
+          # The same sizes the cut wrote, or this looks for the 108 dp defaults and judges
+          # whatever else in the APK happens to be that size: run 48181959201 failed on a
+          # 324 px asset that was never the opening mark.
+          bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 106.5 288
 
       - name: Read the APK back, and prove what is inside it
         shell: bash
