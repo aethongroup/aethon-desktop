@@ -90,6 +90,11 @@ PATCHES = [
         'return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
         'const _rv = await routerVersion();\n      return new Response(JSON.stringify({ desk: v(r.desk), mac: v(r.mac), android: _rv || v(r.android) }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });',
     ),
+    (
+        "when the auth state cannot be read at all, the detail card does not keep claiming a workflow can be picked",
+        "if(!st){box.style.display='none';return loggedIn()}",
+        "if(!st){box.style.display='none';const _dd=$('#detail');if(_dd)_dd.style.display='none';return loggedIn()}",
+    ),
 ]
 
 
