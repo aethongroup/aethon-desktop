@@ -40,6 +40,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # Eight matrix jobs each pull the same Gradle distribution. Without this cache they
+          # all fetch it cold at once from services.gradle.org, which is the shape that gets
+          # throttled, and a throttled download used to surface as "does not compile".
+          cache: gradle
 
       - uses: android-actions/setup-android@v3
         with:
