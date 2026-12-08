@@ -69,19 +69,7 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 echo "capture: readback lockscreen.disabled=$(adb shell settings get secure lockscreen.disabled 2>/dev/null | tr -d '\r') screensaver=$(adb shell settings get secure screensaver_enabled 2>/dev/null | tr -d '\r') timeout=$(adb shell settings get system screen_off_timeout 2>/dev/null | tr -d '\r') stayon=$(adb shell settings get global stay_on_while_plugged_in 2>/dev/null | tr -d '\r')"
 : > /tmp/keyguard.txt
 : > /tmp/keyguard-policy.txt
-# The lock screen comes back mid-strip on this image even with the keyguard disabled, and the state
-# probes say it never happened: run 48123242814 wrote 88 samples of keyguard=false Awake while 26
-# frames of the same window were the lock screen. So the keyguard is dismissed once a second for the
-# length of the strip, and the window policy is sampled every 500 ms, which is what names the moment
-# it comes back instead of comparing the start and the end.
-(
-  while :; do
-    adb shell wm dismiss-keyguard >/dev/null 2>&1
-    printf '%s %s\n' "$(date +%s)" "$(adb shell dumpsys window policy 2>/dev/null | grep -m1 -oE 'showing=[a-z]+|mKeyguardShowing=[a-z]+|interactiveState=[A-Za-z]+' | tr -d '\r')" >> /tmp/keyguard-policy.txt
-    sleep 0.5
-  done
-) &
-KGD=$!
+
 (
   while :; do
     # Wakefulness is recorded with the keyguard because the keyguard alone lies: while the screen is off
@@ -219,7 +207,7 @@ if [ "$MODE" = "loop" ] || { [ "$MODE" = "video" ] && [ "$(ls /tmp/frames/f*.png
   if [ -d /tmp/frames-pull ]; then mv /tmp/frames-pull/* /tmp/frames/ 2>/dev/null || true; fi
   echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the on-device loop"
 fi
-kill $KG $KGD 2>/dev/null || true
+kill $KG 2>/dev/null || true
 mkdir -p ev 2>/dev/null || true
 cp /tmp/keyguard.txt ev/keyguard.txt 2>/dev/null || true
 LOCKED=$(awk '$2=="true" || ($3!="Awake" && $3!="unknown")' /tmp/keyguard.txt 2>/dev/null | wc -l)
