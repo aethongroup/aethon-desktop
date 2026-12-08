@@ -1,0 +1,67 @@
+name: Download router GitHub token
+# datum-dl answers from a cache it cannot refresh: without a GitHub token its release lookups come back
+# 403, so it serves whatever it last cached and, the day that cache goes cold, silently stops offering
+# updates to every install still calling it. That is the same shape as a gate that cannot fail - healthy
+# looking until the moment it matters. aethon-dl already carries a token; this gives the legacy hostname
+# the same one and then proves it by asking a question that can only be answered from GitHub.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Put the token on both hostnames
+        working-directory: tools/release/datum-dl-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          GH: ${{ secrets.GH_DL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH" ]; then echo "FAIL: the GH_DL_TOKEN secret is empty, so this would set nothing"; exit 1; fi
+          grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml is not the worker the routes live on"; exit 1; }
+          grep -q 'name = "datum-dl"' wrangler.datum-dl.toml || { echo "FAIL: wrangler.datum-dl.toml is not the legacy hostname"; exit 1; }
+          printf '%s' "$GH" | npx --yes wrangler@3 secret put GH_TOKEN -c wrangler.toml 2>&1 | tail -6
+          printf '%s' "$GH" | npx --yes wrangler@3 secret put GH_TOKEN -c wrangler.datum-dl.toml 2>&1 | tail -6
+
+      - name: Both hostnames can answer a fresh question
+        shell: bash
+        run: |
+          set -euo pipefail
+          sleep 6
+          for H in aethon-dl datum-dl; do
+            for P in /version/forge/mac /version/sentrix/android; do
+              body=$(curl -sS "https://$H.aethongroup.workers.dev$P?refresh=1")
+              V=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
+              E=$(printf '%s' "$body" | jq -r '.error // empty' 2>/dev/null || true)
+              echo "== $H$P -> version=${V:-none} error=${E:-none}"
+              printf '%s' "$body" | tr -d '\n' | head -c 200; echo
+              if [ -z "$V" ]; then echo "FAIL: $H cannot refresh its own answer, so it is still serving a cache it cannot renew"; exit 1; fi
+            done
+          done
+          echo "PASS: both hostnames answer a question they can only answer with a GitHub token"
+
+      - name: The routes a person uses still hand back a file
+        shell: bash
+        run: |
+          set -euo pipefail
+          for H in aethon-dl datum-dl; do
+            for P in /latest/forge/mac /latest/sentrix/android; do
+              loc=$(curl -sS -o /dev/null -D - "https://$H.aethongroup.workers.dev$P" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+              echo "== $H$P -> ${loc:-(no location)}"
+              case "$loc" in
+                */gh/*) ;;
+                *) echo "FAIL: $H$P did not redirect to a file"; exit 1 ;;
+              esac
+            done
+          done
+          echo "PASS: both hostnames still hand a person a file"
