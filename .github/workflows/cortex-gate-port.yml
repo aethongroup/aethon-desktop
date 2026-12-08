@@ -67,18 +67,12 @@ jobs:
           # either one fails the run, and each prints its own PASS/FAIL/NOT MEASURED lines.
           # Block scalar on purpose: a plain scalar with "RESULT: " in it is parsed as a mapping and the whole
           # workflow is rejected (run #2 failed at 08:51:42 for exactly that).
-          # Literal block, not folded: `>-` joins every line with a space, so the if/then/else/fi arrived at
-          # /usr/bin/sh as one line with no separator after `fi`, and run #17 died with
-          # "Syntax error: end of file unexpected (expecting fi)" before a single check ran.
+          # ONE LINE ON PURPOSE. reactivecircus/android-emulator-runner runs the script a line at a time: the
+          # log shows `[command]/usr/bin/sh -c if [ "$r1" -eq 0 ]; then` on its own, so `fi` arrives in a
+          # different shell and sh answers "Syntax error: end of file unexpected (expecting fi)". Run #17 and
+          # run #19 both died there. Everything below is one line, and shell state stays in one shell.
           script: |
-            LAUNCH_SAME_AS_PAGE=1 LAUNCH_FILL=#04100b FRAME_FILL='#04100b,#04100b' bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1";
-            if [ "$r1" -eq 0 ]; then
-              bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2";
-            else
-              r2=1; echo "CHECKS RESULT skipped: the base run failed (BASE RESULT $r1), so the CORTEX checks never started and their summary is not a verdict";
-            fi
-            echo "FINAL RESULT: base=$r1 checks=$r2"
-            [ $r1 -eq 0 ] && [ $r2 -eq 0 ]
+            bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1"; if [ "$r1" -eq 0 ]; then bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2"; else r2=1; echo "CHECKS RESULT skipped: the base run failed (BASE RESULT $r1), so the CORTEX checks never started and their summary is not a verdict"; fi; echo "FINAL RESULT: base=$r1 checks=$r2"; [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]
 
       - name: The frames and the logs, whatever happened
         if: always()
