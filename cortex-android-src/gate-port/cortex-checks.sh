@@ -178,6 +178,23 @@ expect_screen() { # $1 = dump, $2 = label, rest = text that screen itself carrie
   return 0
 }
 
+# The front window's package, or empty when nothing could be read. Every phase that taps has to know what
+# it is tapping into: run #16 pressed a coordinate that landed in the notification shade and reported the
+# app's settings missing, which is a phase that never started claiming a result.
+front_pkg() {
+  adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus \
+    | sed -n 's/.*u0 \([^ /}]*\)\/.*/\1/p' | tr -d '\r'
+}
+
+# The base phase pulls the shade down as part of its gesture strip (run.sh: input swipe 540 0 540 500) and
+# leaves it down, so every later phase starts by closing it instead of assuming a clean screen.
+close_shade() {
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+}
+
+
 app_in_front() { # the app's own tree on screen, never a lock screen
   local i
   for i in 1 2 3; do
@@ -237,12 +254,15 @@ ensure_app_home() {
   adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
   adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
   python3 cortex-android-src/gate-port/dismiss-overlay.py >/dev/null 2>&1 || true
+  close_shade
   ui_dump front
-  grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && return 0
+  if grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && [ "$(front_pkg)" = "$PKG" ]; then return 0; fi
   adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
   sleep 5; ui_dump front
-  grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && return 0
-  unmeasured "the app's home is not on screen (ev/c-front.xml), so no tile could be searched"
+  if grep -q 'PHONE APPS' ev/c-front.xml 2>/dev/null && [ "$(front_pkg)" = "$PKG" ]; then return 0; fi
+  # Fails rather than shrugs: the phases behind this one tap coordinates, and a tap into the wrong window
+  # is not a measurement. Run #16 got here with the shade in front and reported "no settings tile".
+  fail "the app's home is not the front window (focus: $(front_pkg || true); ev/c-front.xml), so the phase could not start and nothing was measured"
   return 1
 }
 

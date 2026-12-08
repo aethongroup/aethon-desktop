@@ -92,6 +92,28 @@ def dominant(path):
     return max(counts.items(), key=lambda kv: kv[1])[0]
 
 
+def ink(path, dominant_rgb):
+    """Fraction of sampled pixels that are not the dominant colour.
+
+    A window that was never drawn is one flat colour. A lock screen is dark and full of things: a clock,
+    a date, an unlock button, a notification. The keyguard record cannot settle it on its own - on run #16
+    every sample of it said awake while f18 and f19 were the lock screen - so the frame is asked directly.
+    """
+    img = read_png(path)
+    if not img:
+        return 0.0
+    w, h, ch, px = img
+    total = other = 0
+    for y in range(0, h, 7):
+        row = y * w * ch
+        for x in range(0, w, 7):
+            i = row + x * ch
+            total += 1
+            if px[i:i + 3] != dominant_rgb:
+                other += 1
+    return (other / total) if total else 0.0
+
+
 def keyguard_samples(path):
     """(showing, total) from the capture's keyguard record, or None when there is no record."""
     if not path or not os.path.exists(path):
@@ -144,6 +166,18 @@ def main():
             print('NOT MEASURED: the device was locked or asleep during the strip (%d of %d samples '
                   'said so), so %s is a lock screen and not an undrawn window; the launch surface was not in '
                   'front of the camera' % (locked[0], locked[1], ', '.join(blanks[:4])))
+            return 3
+        # The record can miss it, so the frames are asked too: dark but drawn is a lock screen or another
+        # window over the app, and that is a phase that did not see the launch - not a failure of the app.
+        drawn = []
+        for name in blanks:
+            dom = dominant(os.path.join(frames_dir, name))
+            if dom is not None and ink(os.path.join(frames_dir, name), dom) > 0.02:
+                drawn.append(name)
+        if drawn:
+            print('NOT MEASURED: %s is dark but drawn (more than 2%% of it is not one colour), so the launch '
+                  'surface was not in front of the camera - a lock screen looks exactly like this. Neither a '
+                  'pass nor a fail.' % ', '.join(drawn[:4]))
             return 3
         print('FAIL: %s is a near-black window, so a frame was never drawn' % ', '.join(blanks[:4]))
         return 1
