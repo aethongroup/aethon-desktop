@@ -20,6 +20,18 @@ FAILS=0; UNMEASURED=0
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
+# The badge on a permission row, read from the app's own tree: ON / OFF / BLOCKED / NOT SUPPORTED.
+badge() { python3 - "$1" <<'PYB'
+import re, sys
+try:
+    xml = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    print('no dump'); raise SystemExit
+texts = [(re.search(r'text="([^"]*)"', n) or [None, ''])[1] for n in re.findall(r'<node[^>]*>', xml)]
+badges = [t for t in texts if t in ('ON', 'OFF', 'BLOCKED', 'NOT SUPPORTED')]
+print(badges[0] if badges else 'no badge on screen')
+PYB
+}
 
 ui_dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "ev/c-$1.xml" >/dev/null 2>&1 || true; }
 shot() { adb exec-out screencap -p > "ev/c-$1.png" 2>/dev/null; note "shot ev/c-$1.png ($(stat -c%s "ev/c-$1.png" 2>/dev/null || echo 0) bytes)"; }
@@ -360,7 +372,11 @@ else
           adb shell input swipe 540 $(( SH * 82 / 100 )) 540 $(( SH * 22 / 100 )) 250 >/dev/null 2>&1 || true
           sleep 1; ui_dump perms
         done
-        if out=$(tap_any ev/c-perms.xml "camera" "الكاميرا" "location" "الموقع"); then
+        # The needles follow the row being measured. With one shared list the location pass tapped the camera
+        # row again (camera matches first in document order), so the run could only ever measure camera and
+        # then fail location for a sheet that never came.
+        if [ "$want" = CAMERA ]; then NEEDLES=("camera" "الكاميرا"); else NEEDLES=("location" "الموقع"); fi
+        if out=$(tap_any ev/c-perms.xml "${NEEDLES[@]}"); then
           set -- $out; note "pressing the $want row '$3' at $1,$2"; press "$1" "$2"; sleep 3; shot "05-$want-tap"
           if system_sheet_up; then
             note "PASS: Android's permission controller is up for $want"
@@ -383,6 +399,69 @@ else
   else
     unmeasured "no settings tile in the app's own tree (ev/c-front.xml), so no permission row was reached"
   fi
+fi
+
+echo "=== CORTEX check 1b: the microphone and notification bridges, on the screen check 1 leaves up"
+# Check 1 measured camera and location through the app's own permission rows. The same rows are the bridge
+# calls: on Android a row's ask goes through OmniNative.requestPerm(id) and its badge comes back from
+# OmniNative.permState(id), so a row that raises Android's sheet and reads ON afterwards is the bridge working.
+# The two nobody had measured are these:
+#   Microphone     - RECORD_AUDIO must reach the installed package, and the row must read ON after Allow.
+#   Notifications  - the row asks Notification.requestPermission(), which an Android WebView does not
+#                    implement unless the shell injects it. A row that reads NOT SUPPORTED is the answer:
+#                    the app cannot raise a notification at all, and that is reported, not passed.
+if [ -f ev/c-perms.xml ] && grep -qiE 'permissions|الأذونات' ev/c-perms.xml 2>/dev/null; then
+  ui_dump bperms
+  # --- microphone
+  for try in $(seq 1 6); do
+    grep -qiE 'microphone|الميكروفون' ev/c-bperms.xml && break
+    adb shell input swipe 540 $(( SH * 82 / 100 )) 540 $(( SH * 22 / 100 )) 250 >/dev/null 2>&1 || true
+    sleep 1; ui_dump bperms
+  done
+  if out=$(tap_any ev/c-bperms.xml "microphone" "الميكروفون"); then
+    set -- $out; note "pressing the Microphone row '$3' at $1,$2"; press "$1" "$2"; sleep 3; shot 06-mic-tap
+    if system_sheet_up; then
+      ui_dump mic-sheet
+      if out=$(tap_any ev/c-mic-sheet.xml "while using" "أثناء استخدام" "allow" "السماح"); then
+        set -- $out; press "$1" "$2"; sleep 3
+      fi
+      if perm_granted RECORD_AUDIO; then note "PASS: the microphone row raised Android's sheet and RECORD_AUDIO is granted"
+      else fail "the microphone sheet was answered but RECORD_AUDIO is not granted in the installed package"; fi
+      ui_dump mic-after
+      note "the Microphone row reads after the grant: $(badge ev/c-mic-after.xml)"
+    else
+      fail "tapping the app's own Microphone row raised no system sheet: the mic request is answered inside the app"
+    fi
+  else
+    unmeasured "no Microphone row in the app's Permissions section (ev/c-bperms.xml), so the mic bridge was not measured"
+  fi
+  # --- notifications
+  ui_dump bnotif
+  for try in $(seq 1 4); do
+    grep -qiE 'notifications|الإشعارات' ev/c-bnotif.xml && break
+    adb shell input swipe 540 $(( SH * 82 / 100 )) 540 $(( SH * 22 / 100 )) 250 >/dev/null 2>&1 || true
+    sleep 1; ui_dump bnotif
+  done
+  if out=$(tap_any ev/c-bnotif.xml "notifications" "الإشعارات"); then
+    set -- $out; note "pressing the Notifications row '$3' at $1,$2"; press "$1" "$2"; sleep 3; shot 07-notif-tap
+    ui_dump notif-after
+    bstate=$(badge ev/c-notif-after.xml)
+    note "the Notifications row reads after the tap: $bstate"
+    if system_sheet_up; then
+      ui_dump notif-sheet
+      if out=$(tap_any ev/c-notif-sheet.xml "allow" "السماح"); then set -- $out; press "$1" "$2"; sleep 2; fi
+      if perm_granted POST_NOTIFICATIONS; then note "PASS: the notifications row raised Android's sheet and POST_NOTIFICATIONS is granted"
+      else unmeasured "the notifications sheet appeared but POST_NOTIFICATIONS is not granted in the package"; fi
+    elif [ "$bstate" = "NOT SUPPORTED" ]; then
+      unmeasured "the app's own Notifications row reads NOT SUPPORTED: the payload's Notification API is not there in the shell, so the phone cannot raise a CORTEX notification from the web side"
+    else
+      unmeasured "tapping the Notifications row raised no system sheet and the row reads '$bstate'"
+    fi
+  else
+    unmeasured "no Notifications row in the app's Permissions section (ev/c-bnotif.xml)"
+  fi
+else
+  unmeasured "the app's Permissions section was not on screen after check 1, so the microphone and notification bridges were not measured"
 fi
 
 echo "=== CORTEX check 2: the bars come back on a gesture"
