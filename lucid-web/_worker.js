@@ -369,6 +369,14 @@ async function brain(env, body, ctx) {
       return sseOf(geminiSse(g.res), 'gemini ' + g.model + (budget ? '+think' : ''));
     } catch (e) { usage(env, ctx, 'chat', 'gemini', 0, Date.now() - tg); }
   }
+  for (const m of ['openai-fast']) {
+    const tp = Date.now();
+    try {
+      const t = await pollinations(messages, m);
+      usage(env, ctx, 'chat', 'pollinations ' + m, 1, Date.now() - tp);
+      return jsonReply(t, 'pollinations ' + m);
+    } catch (e) { usage(env, ctx, 'chat', 'pollinations ' + m, 0, Date.now() - tp); }
+  }
   if (env.AI) {
     if (hard) {
       // fan out to several experts, then synthesize
@@ -400,14 +408,6 @@ async function brain(env, body, ctx) {
         if (/4006|neurons|allocation|quota/i.test(String((e && e.message) || e))) break;
       }
     }
-  }
-  for (const m of ['openai-fast']) {
-    const tp = Date.now();
-    try {
-      const t = await pollinations(messages, m);
-      usage(env, ctx, 'chat', 'pollinations ' + m, 1, Date.now() - tp);
-      return jsonReply(t, 'pollinations ' + m);
-    } catch (e) { usage(env, ctx, 'chat', 'pollinations ' + m, 0, Date.now() - tp); }
   }
   const ar = /[\u0600-\u06FF]/.test(JSON.stringify(body.messages || '').slice(-400));
   return jsonReply(ar ? 'لسه بفكر وشبكتي زحمة دلوقتي. ابعت رسالتك تاني بعد ثواني وهرد عليك.' : 'My connection is busy right now. Please send that again in a few seconds.', 'fallback-text');
