@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v822">
+<meta name="lucid-build" content="v823">
 <meta name="build" content="v774">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -41,13 +41,13 @@ html{background:#06060d}</style>
   var done=function(){d.classList.remove('boot')};
   if(window.requestAnimationFrame){requestAnimationFrame(function(){requestAnimationFrame(done)})}else{setTimeout(done,60)}
 }catch(e){}})();</script>
-<title>LUCID — Lucid by DATUM</title>
-<script>/* The title and the description are visible copy, so they follow the interface language.
-   A title that mixes an Arabic run into an LTR document is reordered by the bidi algorithm - the
-   window bar then reads "DATUM من LUCID — Lucid" and looks like the brand came first. One
-   language per document, and the Arabic form only when the interface is Arabic. */
+<title>LUCID by DATUM</title>
+<script>/* The document title is never localized. It is laid out by whatever window manager the app is
+   running in, not by the page, and a right-to-left run inside it is reordered there: with an Arabic
+   credit the ORION desktop read "DATUM من LUCID — Lucid", the brand broken in the OS we ship. So the
+   title is the same Latin shape every other product uses, and only the description follows the
+   interface language. */
 (function(){try{var l=JSON.parse(localStorage.getItem('lucid.v1')||'{}').lang;/* any ar* code, not the legacy 'ar' only: ar-EG and ar-SA are the packs people actually run, and this test left the Arabic interface with an English title */if(!/^ar/i.test(String(l||'')))return;
-document.title='LUCID — Lucid من DATUM';
 /* the description meta is parsed after this script, so it is set once the document is ready */
 document.addEventListener('DOMContentLoaded',function(){var d=document.querySelector('meta[name=description]');
 if(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من DATUM. محادثات، كود، ملفات وصوت.');});
