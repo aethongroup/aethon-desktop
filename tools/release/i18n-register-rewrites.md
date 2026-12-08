@@ -8,7 +8,7 @@ decision per locale lives in `tools/release/i18n-register.json`.
 This is the list a native reader should check; nothing else about these strings changed. Keys are the
 English source string, which is how the packs are keyed.
 
-## de - 5 strings, Sie to du (formal pack)
+## de - 5 strings, du to Sie (formal pack)
 
 - **<b>Export</b>: save MP4, WebM or GIF. Everything stays on your device.**
   - before: <b>Exportieren</b>: Speichere als MP4, WebM oder GIF. Alles bleibt auf deinem Gerät.
