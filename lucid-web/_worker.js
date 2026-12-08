@@ -252,17 +252,33 @@ const buildBusy = (ar) => new Response(JSON.stringify({ choices: [{ message: { c
    shared with the other DATUM products, and the build path was spending refusals out of it. Workers
    AI stays as the fallback, not the road. */
 async function buildAnswer(env, ctx, bm) {
-  if (geminiKey(env)) {
+  /* One provider call, validated. The reason a build is recorded with its length and its last words
+     when it fails: "no document" alone cannot tell a truncated file from a chatty refusal, and the
+     next person needs to know which one it was. */
+  const askGemini = async (msgs, tag) => {
     const t0 = Date.now();
     try {
-      const g = await geminiCall(env, bm, 4096, false, 0);
+      const g = await geminiCall(env, msgs, 8192, false, 0);
       const j = await g.res.json();
       const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
       const text = parts.map(x => x.text || '').join('');
       const ok = isHtmlDoc(text);
-      usage(env, ctx, 'build', 'gemini ' + g.model, ok, Date.now() - t0);
-      if (ok) return { text, model: 'gemini ' + g.model };
-    } catch (e) { usage(env, ctx, 'build', 'gemini', 0, Date.now() - t0); }
+      usage(env, ctx, 'build', (tag + ' ' + g.model + (ok ? '' : ' no-doc len=' + text.length + ' tail=' + text.slice(-40).replace(/\s+/g, ' '))).slice(0, 80), ok, Date.now() - t0);
+      return ok ? { text, model: g.model } : null;
+    } catch (e) {
+      usage(env, ctx, 'build', (tag + ' gemini ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0);
+      return null;
+    }
+  };
+  /* Gemini first: its quota is its own, while Workers AI is a 10,000-neuron daily pool shared with
+     the other DATUM products, and the build path was spending refusals out of it. */
+  if (geminiKey(env)) {
+    const first = await askGemini(bm, 'gemini');
+    if (first) return { text: first.text, model: 'gemini ' + first.model };
+    /* A truncated answer is the likeliest miss: the model runs out of room before </html>. One more
+       ask with the requirement stated plainly is cheaper than a refusal, and it is still validated. */
+    const second = await askGemini([...bm, { role: 'user', content: 'Your previous answer was not a complete HTML document. Return ONE complete file now. It must start with <!DOCTYPE html> and end with </html>, and stay under 9 KB.' }], 'gemini retry');
+    if (second) return { text: second.text, model: 'gemini ' + second.model };
   }
   if (env.AI) {
     for (const m of [M.code, M.big, M.mistral]) {
@@ -271,9 +287,9 @@ async function buildAnswer(env, ctx, bm) {
         const r = await timeout(env.AI.run(m, { messages: bm, max_tokens: 4500 }), 45000);
         const text = textOf(r).trim();
         const ok = isHtmlDoc(text);
-        usage(env, ctx, 'build', m, ok, Date.now() - t0);
+        usage(env, ctx, 'build', (m + (ok ? '' : ' no-doc len=' + text.length)).slice(0, 80), ok, Date.now() - t0);
         if (ok) return { text, model: m };
-      } catch (e) { usage(env, ctx, 'build', m, 0, Date.now() - t0); }
+      } catch (e) { usage(env, ctx, 'build', (m + ' ' + String((e && e.message) || e)).slice(0, 80), 0, Date.now() - t0); }
     }
   }
   return null;
