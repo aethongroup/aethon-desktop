@@ -1068,7 +1068,10 @@ async function* callProvider(provider, model, messages, signal) {
   }
 
   if (provider === 'gemini') {
-    const mdl = model || 'gemini-2.0-flash';
+    /* The default when the picker has not set one. 2.0-flash answers 404 now, which reached the user
+       as an error with no dialog and no model; 3.5-flash-lite is the id the server chain itself uses
+       after 3.5-flash's 20-a-day budget is gone. */
+    const mdl = model || 'gemini-3.5-flash-lite';
     const sys = messages.find(m => m.role === 'system')?.content || '';
     const contents = messages.filter(m => m.role !== 'system').map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
