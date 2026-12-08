@@ -33,8 +33,11 @@ bad = []
 notes = []
 
 if not d.get('gridFound'):
-    bad.append('no #homegrid on the screen, so no launcher grid was measured')
+    bad.append('neither #hgridphone nor #homegrid is on the screen, so no launcher grid was '
+                   'measured')
 else:
+    if not d.get('gridId'):
+        bad.append('the probe found a grid but did not record which element it measured')
     if d.get('tiles', 0) < 8:
         bad.append('only %s tiles in the grid, so the probe did not measure a launcher'
                    % d.get('tiles'))
@@ -150,8 +153,8 @@ if bad:
     print('FAIL: at %s %s' % (where, ' | '.join(bad)))
     sys.exit(1)
 
-print('PASS: at %s the grid holds %s tiles in %s px (%s px of content), %s, the chevron is '
+print('PASS: at %s the %s holds %s tiles in %s px (%s px of content), %s, the chevron is '
       'visible, no icon or label is cut at the edge, no label is clipped top or bottom, no '
       'card covers a tile, and the version chip is clear'
-      % (where, d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
+      % (where, d.get('gridId'), d.get('tiles'), d.get('gridClientH'), d.get('gridScrollH'),
          'scrollable' if d.get('scrollable') else 'not scrollable'))
