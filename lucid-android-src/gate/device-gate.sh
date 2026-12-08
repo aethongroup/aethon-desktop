@@ -78,10 +78,18 @@ frame_diff() { python3 "$(dirname "$0")/frame-diff.py" "$1" "$2"; }
 composer_xy() {
   python3 - "$(dirname "$0")/composer-rect.json" "$1" "${DENS:-160}" <<'PY'
 import json, sys
-path, width, dens = sys.argv[1], sys.argv[2], float(sys.argv[3] or 160)
-try:
-    r = json.load(open(path))[str(width)]
-except Exception:
+path, width, dens = sys.argv[1], int(sys.argv[2]), float(sys.argv[3] or 160)
+rects = json.load(open(path))
+# The probe reports innerWidth rounded, the device reports wm size floored, so a recorded 412 can meet a
+# computed 411: match within two CSS px rather than failing on the rounding.
+r = None
+for k, v in rects.items():
+    if not k.isdigit():
+        continue
+    if abs(int(k) - width) <= 2:
+        r = v
+        break
+if r is None:
     print(""); raise SystemExit
 dpr = dens / 160.0
 print(int(round(width * dpr / 2)), int(round((r["top"] + r["bottom"]) / 2 * dpr)))
