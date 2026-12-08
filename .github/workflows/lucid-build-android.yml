@@ -124,9 +124,24 @@ jobs:
           else
             echo "WARN: the site is now serving $LIVE and this payload carries $HAVE, packed when the site was $AT_PACK. A newer site is expected; this APK ships the shell it carries and the next payload picks up $LIVE."
           fi
-          test "$(sha256sum /tmp/android.tar.gz | cut -d' ' -f1)" = "$AND_SHA" || { echo "FAIL: the android payload is not the one the manifest names"; exit 1; }
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/web.tar.gz "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME"
-          test "$(sha256sum /tmp/web.tar.gz | cut -d' ' -f1)" = "$WEB_SHA" || { echo "FAIL: the web payload is not the one the manifest names"; exit 1; }
+          # A payload release is readable a moment before its assets settle, so a hash that does not match
+          # on the first read is not yet a wrong payload: LUCID's v789 build failed here on a mismatch that
+          # hashed correctly a minute later. Re-read before calling it wrong - and if it is still wrong
+          # after a minute, fail with both hashes, because then it really is not the file the manifest names.
+          fetch_matching() {
+            local url="$1" out="$2" want="$3" what="$4" i got
+            for i in 1 2 3 4 5 6; do
+              curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 -o "$out" "$url" || true
+              got=$(sha256sum "$out" 2>/dev/null | cut -d' ' -f1)
+              if [ "$got" = "$want" ]; then echo "  $what reads back as $want"; return 0; fi
+              echo "  $what read $got, manifest says $want - re-reading in 10s (attempt $i of 6)"
+              sleep 10
+            done
+            echo "FAIL: the $what is not the one the manifest names (read $got, manifest says $want after a minute of re-reads)"
+            return 1
+          }
+          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$AND_NAME" /tmp/android.tar.gz "$AND_SHA" "android payload" || exit 1
+          fetch_matching "https://github.com/${{ github.repository }}/releases/download/$MANIFEST/$WEB_NAME" /tmp/web.tar.gz "$WEB_SHA" "web payload" || exit 1
 
       - name: Put the payload's web tree into the app and check it is the payload
         shell: bash

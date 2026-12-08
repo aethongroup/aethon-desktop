@@ -85,9 +85,16 @@ jobs:
           NAME=$(jq -r '.assets.desktop.name // .assets.android.name // .assets.source.name // empty' /tmp/manifest.json)
           SHA=$(jq -r '.assets.desktop.sha256 // .assets.android.sha256 // .assets.source.sha256 // empty' /tmp/manifest.json)
           test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no payload tarball"; cat /tmp/manifest.json; exit 1; }
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/payload.tar.gz "$BASE/$NAME"
           echo "payload: $NAME expected sha256 $SHA"
-          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$SHA" || { echo "FAIL: the payload is not the one the manifest names"; exit 1; }
+          # A release is readable a moment before its assets settle; re-read before calling a mismatch wrong.
+          for i in 1 2 3 4 5 6; do
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 3 -o /tmp/payload.tar.gz "$BASE/$NAME" || true
+            GOT=$(sha256sum /tmp/payload.tar.gz 2>/dev/null | cut -d' ' -f1)
+            [ "$GOT" = "$SHA" ] && { echo "  payload reads back as $SHA"; break; }
+            echo "  payload read $GOT, manifest says $SHA - re-reading in 10s (attempt $i of 6)"
+            sleep 10
+            [ "$i" = "6" ] && { echo "FAIL: the payload is not the one the manifest names"; exit 1; }
+          done
 
       - name: Put the payload's app/ into the wrapper and check what landed
         shell: bash
