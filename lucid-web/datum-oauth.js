@@ -4,18 +4,18 @@
  * takes the code out of the URL, exchanges it, and stores the session in the same two keys the rest of
  * the app reads, so no second store appears.
  *
- * The two endpoint URLs are the only things here that are not self-contained. They are constants and
- * begin() refuses to redirect while either is empty: a flow that sends the person to a guessed path
- * spends their click on a 404 and looks like the app is broken. Fill them from the client registration
- * (client_id datum_0bcb0c53b9552345, redirect https://lucid-aethon.pages.dev/auth) and nothing else
- * has to change.
+ * Endpoints from the client registration (client_id datum_0bcb0c53b9552345, redirect
+ * https://lucid-aethon.pages.dev/auth, scope identify). PKCE S256 is required by the provider: a public
+ * client that starts a flow without a challenge is refused, and so is a token exchange with no verifier,
+ * both measured by the accounts agent. begin() still refuses to redirect if a URL is ever blanked, so a
+ * future change cannot send someone to a guessed path.
  */
 (function () {
   var CLIENT_ID = 'datum_0bcb0c53b9552345';
   var REDIRECT = 'https://lucid-aethon.pages.dev/auth';
-  var AUTHORIZE = '';   /* e.g. https://datumhq.pages.dev/api/auth/oauth/datum/authorize */
+  var AUTHORIZE = 'https://datumhq.pages.dev/api/auth/oauth/datum/authorize';
   var TOKEN = 'https://datumhq.pages.dev/api/auth/oauth/datum/token';
-  var USERINFO = '';    /* e.g. https://datumhq.pages.dev/api/auth/userinfo */
+  var USERINFO = 'https://datumhq.pages.dev/api/auth/oauth/datum/userinfo';
   var K_VERIFIER = 'lucid.pkce.v', K_STATE = 'lucid.pkce.s';
 
   var unreserved = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -43,6 +43,7 @@
     return challenge(verifier).then(function (c) {
       var u = AUTHORIZE + (AUTHORIZE.indexOf('?') > -1 ? '&' : '?') +
         'response_type=code' +
+        '&scope=' + encodeURIComponent('identify') +
         '&client_id=' + encodeURIComponent(CLIENT_ID) +
         '&redirect_uri=' + encodeURIComponent(REDIRECT) +
         '&state=' + encodeURIComponent(state) +
