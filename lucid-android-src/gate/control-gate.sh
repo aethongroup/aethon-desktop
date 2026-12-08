@@ -133,7 +133,7 @@ adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not insta
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     # adb_t is a shell function here, so it cannot cross into the setup script: hand it the real adb.
     bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
-    source "../../tools/release/gate/device-lib.sh"
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 # The stop control lives in the notification. Granting the permission here is what the user's tap on
 # the panel's own button does; without it the dialog would cover every step below.

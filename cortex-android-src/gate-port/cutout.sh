@@ -33,7 +33,7 @@ echo "cutout overlays checked: $(adb shell cmd overlay list 2>/dev/null | tr -d 
     ADB=adb
     export ADB
     bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
-    source "../../tools/release/gate/device-lib.sh"
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$APK" || { echo "FAIL: the APK did not install"; exit 1; }

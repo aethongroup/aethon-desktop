@@ -71,7 +71,7 @@ device_ready() {
     ADB=adb
     export ADB
     bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
-    source "../../tools/release/gate/device-lib.sh"
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
   # API 34 does not unlock on the MENU key, and its keyguard reports isKeyguardShowing=false while the
   # display is still drawing the lock screen: runs 48012173656 and 48013268947 photographed "Swipe up to

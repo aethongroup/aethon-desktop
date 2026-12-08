@@ -31,7 +31,7 @@ echo "screen: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') at $(adb shell wm 
     ADB=adb
     export ADB
     bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
-    source "../../tools/release/gate/device-lib.sh"
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb uninstall "$PKG" >/dev/null 2>&1 || true

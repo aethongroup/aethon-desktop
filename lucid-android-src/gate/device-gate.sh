@@ -267,7 +267,7 @@ adb_t install -r "$APK" > "$OUT/install.txt" 2>&1
     # setting did not take. Inline `|| true` never did: a cling holding focus swallows the taps.
     # adb_t is a shell function here, so it cannot cross into the setup script: hand it the real adb.
     bash "$(dirname "$0")/../../tools/release/gate/device-setup.sh" "$ADB" || { echo "FAIL: the device setup did not settle the system cling"; exit 1; }
-    source "../../tools/release/gate/device-lib.sh"
+    source "$(dirname "$0")/../../tools/release/gate/device-lib.sh"
     device_assert_no_cling || exit 1
 cat "$OUT/install.txt"
 grep -q "Success" "$OUT/install.txt" || fail "adb install did not report Success"
