@@ -39,11 +39,11 @@ jobs:
             site: https://aethonforge.pages.dev
             tag_prefix: forge-android-v
             workflow: forge-android.yml
-          # CORTEX's live build reads fine now (/version.json is real JSON), so this flag is not about the
-          # site any more: it stays false until cortex-android-build.yml accepts the publish inputs this
-          # job dispatches with and creates the release itself.
+          # CORTEX reads its live build from /version.json and its package from the page inside the APK,
+          # and cortex-android-build.yml now accepts the publish inputs this job dispatches with and makes
+          # the release itself, so a drift here can be closed without a hand on it.
           - product: cortex
-            auto: false
+            auto: true
             site: https://omniverse-6av.pages.dev
             tag_prefix: cortex-android-v
             workflow: cortex-android-build.yml
