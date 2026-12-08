@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/* The desktop app's update check must ask a host that answers.
+ *
+ * Why this exists: main.js named datum-dl.aethongroup.workers.dev, which answers 404 to every product,
+ * so the app's own check read a 404 and told the user "no release for this OS" - the update path was
+ * dead in every shipped desktop build while looking perfectly healthy in the source. A host name that
+ * resolves is not the test; a 200 carrying a version number, read through the app's own handler, is.
+ *
+ * Run: node tests/prism-update-check.mjs [main.js path]
+ */
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import Module, { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const MAIN = process.argv[2] || 'prism/desk-src/main.js';
+const require = createRequire(import.meta.url);
+let bad = 0;
+const ok = (m) => console.log('ok   ' + m);
+const fail = (m) => { console.error('FAIL ' + m); bad++; };
+
+const src = readFileSync(MAIN, 'utf8');
+
+/* 1. The feed host, named in the source. Both hosts exist as DNS names, so the name alone proves
+ *    nothing - but the wrong name is what shipped, and it must not come back. */
+const host = (src.match(/const UPDATE_BASE = '([^']+)'/) || [])[1] || '';
+if (!host) fail(`${MAIN} has no literal UPDATE_BASE`);
+else if (/datum-dl\./.test(host)) fail(`UPDATE_BASE still names ${host}, which answers 404 for every product`);
+else ok(`UPDATE_BASE is ${host}`);
+
+/* 2. Every OS key the app computes must answer 200 with a version on that host. */
+const osKeys = ['linux', 'linux-deb', 'windows', 'mac', 'mac-intel'];
+const seen = {};
+for (const os of osKeys) {
+  try {
+    const r = await fetch(`${host}/version/prism/${os}`, { redirect: 'follow' });
+    if (r.status !== 200) { fail(`${host}/version/prism/${os} answered ${r.status}, so the app would read no release for ${os}`); continue; }
+    const j = await r.json();
+    if (!j || !j.version) { fail(`${host}/version/prism/${os} answered 200 with no version field: ${JSON.stringify(j).slice(0, 120)}`); continue; }
+    seen[os] = j.version;
+    ok(`${os}: ${j.version} (${j.tag || 'no tag'}, ${j.file || 'no file'})`);
+  } catch (e) {
+    fail(`${host}/version/prism/${os} could not be read: ${e.message}`);
+  }
+}
+
+/* 3. The app's own handler, not a copy of its logic. main.js is loaded with a stub electron so the
+ *    handler it registers is the one a renderer would call. */
+const dir = mkdtempSync(join(tmpdir(), 'prism-upd-'));
+mkdirSync(join(dir, 'node_modules', 'electron'), { recursive: true });
+writeFileSync(join(dir, 'node_modules', 'electron', 'package.json'), '{"name":"electron","version":"0.0.0-stub","main":"index.js"}');
+writeFileSync(join(dir, 'node_modules', 'electron', 'index.js'), `
+const noop = () => noopObj;
+const noopObj = new Proxy(function () {}, { get: (t, p) => (p === 'then' ? undefined : (p in t ? t[p] : noop)), apply: () => undefined });
+class BW { constructor(o) { this.opts = o; this.webContents = new Proxy({}, { get: (t, p) => (p in t ? t[p] : noop) }); } loadURL() { return Promise.resolve(); } loadFile() { return Promise.resolve(); } once() {} on() {} show() {} maximize() {} setMenu() {} isMaximized() { return false; } isFullScreen() { return false; } setFullScreen() {} destroy() {} focus() {} }
+const handlers = {};
+const version = () => (globalThis.__STUB_APP_VERSION || '1.0.98');
+const app = { getVersion: version, isPackaged: false, whenReady: () => Promise.resolve(), on() {}, once() {}, quit() {}, requestSingleInstanceLock: () => true, getPath: () => require('os').tmpdir(), setAppUserModelId() {}, getName: () => 'PRISM', setName() {}, setAboutPanelOptions() {}, isDefaultProtocolClient: () => true, setAsDefaultProtocolClient() {}, focus() {}, getAppPath: () => process.cwd(), isReady: () => true };
+module.exports = { app, BrowserWindow: BW, Menu: { buildFromTemplate: () => ({ popup() {} }), setApplicationMenu() {} }, session: { defaultSession: noopObj }, desktopCapturer: { getSources: async () => [] }, systemPreferences: { getMediaAccessStatus: () => 'granted', askForMediaAccess: async () => true }, ipcMain: new Proxy({ handle: (c, f) => { handlers[c] = f; }, on: (c, f) => { handlers[c] = f; } }, { get: (t, p) => (p in t ? t[p] : (p === 'then' ? undefined : () => {})) }), shell: { openExternal: async () => {}, showItemInFolder() {}, openPath: async () => '' }, dialog: { showOpenDialog: async () => ({ canceled: true }), showSaveDialog: async () => ({ canceled: true }), showMessageBox: async () => ({ response: 0 }) }, net: { fetch: async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' }) }, protocol: { registerSchemesAsPrivileged() {}, handle() {} }, __handlers: handlers };
+`);
+process.env.NODE_PATH = join(dir, 'node_modules');
+Module._initPaths();
+
+let electron;
+try {
+  require(join(process.cwd(), MAIN));
+  electron = require('electron');
+} catch (e) {
+  fail(`main.js could not be loaded with a stub electron: ${e.message}`);
+}
+if (electron) {
+  const check = electron.__handlers && electron.__handlers['update:check'];
+  if (typeof check !== 'function') fail('main.js registers no update:check handler, so the app has no update path');
+  else {
+    const r = await check();
+    if (r && r.offline) fail(`update:check reported offline: ${r.error}`);
+    else if (r && r.noRelease) fail('update:check read no release from the live host, which is what a dead host looks like');
+    else if (r && r.latest) ok(`update:check against a newer app reads latest ${r.latest} from the live host`);
+    else if (r && r.available) ok(`update:check offers ${r.version} (${r.file})`);
+    else fail(`update:check returned something with no version in it: ${JSON.stringify(r)}`);
+  }
+}
+
+/* 4. The offered branch: an app older than the published build must be handed a version, a file and a hash.
+ *    Same handler, same page of code: only the version the app reports changes. */
+if (electron && electron.__handlers && electron.__handlers['update:check']) {
+  globalThis.__STUB_APP_VERSION = '0.0.1';
+  const r = await electron.__handlers['update:check']();
+  if (r && r.available && r.version && r.url && r.sha256) ok(`an older install is offered ${r.version} with a url and sha256`);
+  else fail(`an older install was not offered the update: ${JSON.stringify(r)}`);
+}
+
+console.log(bad ? `VERDICT FAIL [prism update check] ${bad} problem(s)` : 'VERDICT PASS [prism update check]');
+process.exit(bad ? 1 : 0);

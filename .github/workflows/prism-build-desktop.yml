@@ -91,6 +91,10 @@ jobs:
           grep -q "UPDATE_BASE" "$SRC/main.js" || { echo "FAIL: repo main.js has no UPDATE_BASE, so the app could not update itself"; exit 1; }
           grep -q "ipcMain.handle('update:check'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:check"; exit 1; }
           grep -q "ipcMain.handle('update:apply'" "$SRC/main.js" || { echo "FAIL: repo main.js has no update:apply"; exit 1; }
+          # The feed host is the one thing that can be wrong while the updater looks healthy: datum-dl
+          # resolved and answered 404 to every product, so every shipped desktop build said "no release".
+          grep -q "aethon-dl.aethongroup.workers.dev" "$SRC/main.js" || { echo "FAIL: main.js does not name the live update host aethon-dl.aethongroup.workers.dev"; exit 1; }
+          if grep -q "datum-dl.aethongroup.workers.dev" "$SRC/main.js"; then echo "FAIL: main.js names datum-dl.aethongroup.workers.dev, which answers 404 for every product, so the app would read no release for any OS"; exit 1; fi
           node -e '
             const p = JSON.parse(require("fs").readFileSync("prism/desk-src/package.json", "utf8"));
             p.version = process.argv[1];
@@ -105,6 +109,15 @@ jobs:
           ' "${{ inputs.version }}"
           echo "$(git -C . hash-object prism/desk-src/main.js)" > /tmp/mainjs.sha
           cat /tmp/mainjs.sha
+
+      - name: The update check must read a real version from the live host
+        shell: bash
+        run: |
+          set -e
+          # A host that resolves is not a working feed. This runs the app's own update:check handler
+          # against the live host for every OS key it computes, and fails when the answer is a 404, an
+          # empty body or "no release" - the exact shape the broken host produced.
+          node tests/prism-update-check.mjs prism/desk-src/main.js
 
       - name: Keep the staged tree for the platform jobs
         uses: actions/upload-artifact@v4

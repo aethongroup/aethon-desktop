@@ -341,7 +341,7 @@ function readWizardLang(){
 const https = require('https');
 const http = require('http');
 const { spawn } = require('child_process');
-const UPDATE_BASE = 'https://datum-dl.aethongroup.workers.dev';
+const UPDATE_BASE = 'https://aethon-dl.aethongroup.workers.dev';
 const UPDATE_PRODUCT = 'prism';
 
 function updateOs() {
