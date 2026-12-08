@@ -37,9 +37,18 @@ if (/<meta name="lucid-build" content="[^"]*">/.test(stamped)) stamped = stamped
 const num = (build.match(/(\d+)/) || [])[1];
 let bumped = 0;
 if (num) {
-  stamped = stamped.replace(/((?:src|href)="[^"?]+\.(?:js|css))\?v=\d+"/g, (m0, base) => { bumped++; return `${base}?v=${num}"`; });
+  stamped = stamped.replace(/((?:src|href)="[^"?]+\.(?:js|css))\?v=\d+"/g, (m0, base) => {
+    /* aethon-auth.js is the one exception, and it is the user's own instruction: its tag stays exactly
+       <script src="aethon-auth.js?v=5" defer></script>. The file is served with cache-control: no-cache
+       and an ETag, so it revalidates on every load and a new version still reaches the browser without
+       the query number moving. */
+    if (/aethon-auth\.js$/.test(base)) return m0;
+    bumped++; return `${base}?v=${num}"`;
+  });
 }
-const stale = [...stamped.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))\?v=(\d+)"/g)].filter(x => num && x[2] !== num).map(x => x[1] + '?v=' + x[2]);
+const stale = [...stamped.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))\?v=(\d+)"/g)]
+  .filter(x => !/aethon-auth\.js$/.test(x[1]))
+  .filter(x => num && x[2] !== num).map(x => x[1] + '?v=' + x[2]);
 if (stale.length) { console.error(`FAIL [lucid-stamp]: ${stale.join(', ')} still point at another build`); process.exit(1); }
 
 const found = [...stamped.matchAll(/<meta name="(build|lucid-build)" content="([^"]*)">/g)].map(x => `${x[1]}=${x[2]}`);

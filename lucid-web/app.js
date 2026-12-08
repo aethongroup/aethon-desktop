@@ -410,6 +410,12 @@ function trText(s) {
   if (!isRtlUi()) return out;
   return HAS_AR.test(out) ? isolateLtr(out) : isolateWhole(out);
 }
+
+/* The shared auth module resolves its labels through window.__PTR on every read, so a language picked
+   after that script loaded still reaches the sign-in popup and the modal. Without this line the
+   module's tr() falls back to English on every read and the popup stays English in every language -
+   a wired-looking feature that delivers nothing. This page's translator is trText(). */
+try { window.__PTR = trText; } catch (e) {}
 window.trText = trText;
 /* The service-worker message handler lives outside this closure and used t() anyway, which threw a
    ReferenceError every time a precache failed: the warning it exists to show never appeared. */
