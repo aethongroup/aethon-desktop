@@ -240,7 +240,19 @@ done
 # The real dialogs, answered as they come: the camera's, then the microphone's,
 # with nothing of the app's in between.
 GRANTED=no
+DIALOG_SHOTS=0
 for i in $(seq 1 20); do
+  # Photograph each dialog before answering it. Run 48008788437 photographed only the first: the
+  # microphone dialog was already answered when the next screenshot was taken, so a run that passed the
+  # check shipped one picture where two were owed. A dialog that is on screen now is photographed now.
+  adb shell uiautomator dump /sdcard/permdlg.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/permdlg.xml > /tmp/permdlg.xml 2>/dev/null || true
+  if grep -qE 'While using the app|أثناء استخدام التطبيق|Only this time' /tmp/permdlg.xml 2>/dev/null; then
+    DIALOG_SHOTS=$((DIALOG_SHOTS+1))
+    adb shell screencap -p /sdcard/almahdy-perm-dlg.png || true
+    adb pull /sdcard/almahdy-perm-dlg.png "ev/almahdy-2-permissions-dialog-$DIALOG_SHOTS.png" || true
+    echo "--- system dialog $DIALOG_SHOTS before answering: $(grep -o 'text="[^"]*"' /tmp/permdlg.xml | sort -u | tr '\n' ' ' | cut -c1-200)"
+  fi
   python3 almahdy-android-src/gate/tap.py 'While using the app|Allow|السماح|أثناء استخدام التطبيق' || true
   sleep 2
   adb logcat -d -s ALMAHDY:I > /tmp/almahdy-perm-log2.txt 2>/dev/null || true
@@ -262,6 +274,10 @@ if [ "$GRANTED" != yes ]; then
   fail "the camera and the microphone were not both granted at the first-launch system dialogs"
 fi
 echo "PASS: first launch showed Android's own dialogs, camera then microphone, and the app holds both"
+echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS of 2"
+if [ "$DIALOG_SHOTS" -lt 2 ]; then
+  echo "NOT MEASURED: only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
+fi
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
