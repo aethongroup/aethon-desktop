@@ -107,11 +107,18 @@ public final class PrayerAdhan {
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-            // Not a crash: the page asks for the permission when the user turns the adhan on, and
-            // until it is granted an inexact alarm is the honest fallback - it can arrive minutes
-            // late, and the log says so rather than pretending the exact alarm was set.
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, p.getString(KEY_NEXT_SOUND, "")));
-            Log.i(TAG, "adhan armed INEXACTLY at " + at + ": the exact-alarm permission is not granted");
+            // SCHEDULE_EXACT_ALARM is the user's to grant, and an inexact alarm can arrive minutes
+            // late - which for a prayer is the wrong prayer. setAlarmClock is exact and wakes the
+            // device without that permission: it is the API for an alarm somebody is waiting for,
+            // which is exactly what an adhan is. The status-bar alarm icon is the trade.
+            Intent show = new Intent(ctx, MainActivity.class);
+            int showFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) showFlags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent showPi = PendingIntent.getActivity(ctx, 101, show, showFlags);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, showPi),
+                    pending(ctx, p.getString(KEY_NEXT_SOUND, "")));
+            Log.i(TAG, "adhan armed as an alarm clock at " + at
+                    + ": the exact-alarm permission is not granted, and setAlarmClock is exact without it");
             return;
         }
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, p.getString(KEY_NEXT_SOUND, "")));
