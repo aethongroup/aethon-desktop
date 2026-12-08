@@ -93,6 +93,16 @@ open_panel() {
   sleep 1
   adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   sleep 3
+  # A system dialog in front of the panel is not a panel: if one is there, answer it and read again.
+  if dump_ui "$OUT/ui-dialog.xml"; then
+    case "$(panel_text "$OUT/ui-dialog.xml")" in
+      *"Allow LUCID to send you notifications"*)
+        note "a notification-permission dialog is on screen; answering it"
+        xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Allow" 2>/dev/null)
+        [ -n "${xy:-}" ] && adb_t shell input tap $xy
+        sleep 2 ;;
+    esac
+  fi
   local fg
   fg=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
   case "$fg" in
@@ -104,6 +114,10 @@ open_panel() {
 echo "== install"
 adb_t install -r -t "$APK" 2>&1 | tail -2
 adb_t shell pm list packages | grep -q "$PKG" || fail "the package did not install"
+# The stop control lives in the notification. Granting the permission here is what the user's tap on
+# the panel's own button does; without it the dialog would cover every step below.
+adb_t shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+note "notifications: $(adb_t shell dumpsys package "$PKG" | grep -m1 POST_NOTIFICATIONS | tr -d '\r')"
 adb_t shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
 adb_t shell settings put secure enabled_accessibility_services "" >/dev/null 2>&1
 adb_t shell svc wifi disable >/dev/null 2>&1

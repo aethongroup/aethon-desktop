@@ -367,8 +367,10 @@ public class MainActivity extends BridgeActivity {
 
     /* ------------------------------------------------------- phone control */
 
-    private static final int REQ_NOTIFY = 7401;
-
+    /* No permission prompt on launch. Android's notification dialog over the opening screen is exactly
+       the second screen this app promised not to have; the ask belongs where the reason is, which is
+       the phone-control panel. This only posts the way in, once per install, and does nothing at all
+       if notifications are not granted yet. */
     private void controlOnboarding() {
         try {
             if (com.aethon.lucid.control.LucidControlService.isOn()) return;
@@ -377,29 +379,12 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
                 return;
             }
             sp.edit().putBoolean("asked", true).apply();
             com.aethon.lucid.control.ControlNotify.setup(this);
         } catch (Throwable t) {
             Log.w(TAG, "control onboarding failed: " + t);
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != REQ_NOTIFY) return;
-        boolean granted = grantResults != null && grantResults.length > 0
-                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        try {
-            getSharedPreferences("lucid_control", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
-            if (granted && !com.aethon.lucid.control.LucidControlService.isOn()) {
-                com.aethon.lucid.control.ControlNotify.setup(this);
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "control onboarding after permission failed: " + t);
         }
     }
 

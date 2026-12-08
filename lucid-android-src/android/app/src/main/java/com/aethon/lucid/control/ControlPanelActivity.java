@@ -40,7 +40,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView status, stepText;
-    private Button startBtn, stopBtn, settingsBtn, restrictedBtn;
+    private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn;
+    private static final int REQ_NOTIFY = 7401;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
 
     @Override
@@ -158,6 +159,21 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         lp2.topMargin = dp(8);
         setup.addView(settingsBtn, lp2);
 
+        /* The stop control lives in the notification, so the notification permission is not a nicety:
+           without it, a task that is running has no stop reachable from another app. The ask is here,
+           where that sentence is on screen, and never over the opening screen at launch. */
+        notifyBtn = button("Allow notifications - so Stop works from other apps", false);
+        notifyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                }
+            }
+        });
+        LinearLayout.LayoutParams lp3 = full();
+        lp3.topMargin = dp(8);
+        setup.addView(notifyBtn, lp3);
+
         /* --- the steps of the task --- */
         TextView stepsTitle = new TextView(this);
         stepsTitle.setText("The task: turn the Wi-Fi on");
@@ -249,6 +265,22 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         restrictedBtn.setEnabled(Build.VERSION.SDK_INT >= 33);
         restrictedBtn.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
         startBtn.setEnabled(on && !ControlEngine.get(this).isRunning());
+        boolean canNotify = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        notifyBtn.setVisibility(canNotify ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_NOTIFY) return;
+        boolean granted = grantResults != null && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        status.setText(granted
+                ? "Notifications on: the task can be stopped from the notification, from any app."
+                : "Notifications are off, so a running task can only be stopped from this screen.");
+        refreshPermissionUi();
     }
 
     @Override
