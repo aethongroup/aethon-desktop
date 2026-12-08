@@ -116,13 +116,24 @@ adb install "$APK"
 # the next one still runs; the run exits non-zero if any phase failed, so the verdict is as red as
 # before and carries more information.
 PHASE_RESULTS=()
+PHASE_UNMEASURED=0
 PHASE_FAILED=0
 PHASE_STATE=/tmp/cortex-gate-phase-state.env
 : > "$PHASE_STATE"
 
+# A phase that could not measure what it was asked to measure is not a pass. It used to be: a phase
+# that printed NOT MEASURED and exited 0 landed in the summary as "pass", which is how run 48102595592
+# reported a green cold-start phase for a strip that never caught the app's own opening at all. A phase
+# now declares it, and the summary carries its own status and the run cannot read as a pass.
+not_measured() {
+  echo "$*" > "/tmp/gate-nm-$PHASE_NAME"
+}
+
 run_phase() {
   local name="$1"; shift
   local rc=0
+  PHASE_NAME="$name"
+  rm -f "/tmp/gate-nm-$name"
   echo ""
   echo "=== PHASE: $name"
   (
@@ -136,11 +147,14 @@ run_phase() {
     trap 'printf "INSET_BOTTOM=%s\nDIALOG_SHOTS=%s\nCUT=%s\nPID=%s\n" "${INSET_BOTTOM:-}" "${DIALOG_SHOTS:-}" "${CUT:-}" "${PID:-}" >> "$PHASE_STATE" 2>/dev/null || true' EXIT
     "$@"
   ) || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    PHASE_RESULTS+=("pass  $name")
-  else
+  if [ "$rc" -ne 0 ]; then
     PHASE_RESULTS+=("FAIL  $name  (exit $rc)")
     PHASE_FAILED=1
+  elif [ -s "/tmp/gate-nm-$name" ]; then
+    PHASE_RESULTS+=("NOT MEASURED  $name  ($(head -c 200 "/tmp/gate-nm-$name"))")
+    PHASE_UNMEASURED=1
+  else
+    PHASE_RESULTS+=("pass  $name")
   fi
 }
 
@@ -152,6 +166,10 @@ phase_summary() {
   if [ "$PHASE_FAILED" -eq 1 ]; then
     echo "FINAL: at least one phase failed; this run is red"
     return 1
+  fi
+  if [ "${PHASE_UNMEASURED:-0}" -eq 1 ]; then
+    echo "FINAL: no phase failed, but at least one was NOT MEASURED - this run is not a pass"
+    return 3
   fi
   echo "FINAL: every phase passed"
   return 0
@@ -381,6 +399,7 @@ else
   if [ $FRAME_RC -eq 3 ]; then
     echo "NOT MEASURED: the launch surface was not caught in any of the three strips, so the opening"
     echo "  screen's mark is unproven on this device. The app's own log for this launch:"
+    not_measured "the launch surface was not caught in any of the three strips"
     grep -E "oncreate start|pagepaint ms=|page signalled|page shown|page committed" /tmp/cortex-cold-log.txt 2>/dev/null | sed 's/^/  /' || true
   elif [ $FRAME_RC -ne 0 ]; then
     fail "a cold-start frame is a distinct coloured screen, not the page's own colour"
@@ -401,7 +420,8 @@ case "${REVEAL:-none}" in
   no-visual-state-api|callback-refused)
     echo "NOT MEASURED: the drawn-frame callback was unavailable on this device (path=$REVEAL), so the hand-over's signal is unproven" ;;
   none)
-    echo "NOTE: this APK logs no reveal path, so which signal lifted the opening is unproven on it" ;;
+    echo "NOTE: this APK logs no reveal path, so which signal lifted the opening is unproven on it"
+    not_measured "the APK logs no reveal path, so the hand-over's signal is unproven" ;;
   *)
     echo "NOTE: the app reported an unknown reveal path ($REVEAL)" ;;
 esac
@@ -995,6 +1015,12 @@ ls -l ev/cortex-2[0-4]-*.png 2>/dev/null || true
 
 phase_14_keyboard_safe_area() {
 echo "--- keyboard safe area"
+# Each phase runs in its own subshell, so the size phase 13 computed is not here. Run 48102595592 died
+# on exactly that: "W: unbound variable" at line 986, and the keyboard phase failed for a reason that
+# had nothing to do with the app.
+SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1 || true)
+W=${SIZE%x*}; H=${SIZE#*x}
+echo "screen: ${W}x${H}"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 adb shell am start -W -n "$ACT" --ez cortex_ime_probe true --ez cortex_live_probe true >/dev/null 2>&1 || true
