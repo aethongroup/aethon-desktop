@@ -35,6 +35,15 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb install -r "$APK" >/tmp/install.txt 2>&1 || adb install "$APK" >>/tmp/install.txt 2>&1
 tail -2 /tmp/install.txt
 
+# A first launch that raises a runtime permission dialog never becomes the focused window: run
+# 48057314147 launched 0.5.1, the permission controller took the foreground, and the capture was the
+# launcher with the page reading insets of zero. Grant what the app declares up front, then launch.
+GRANTED=""
+for perm in $(adb shell dumpsys package "$PKG" 2>/dev/null | sed -n '/runtime permissions:/,/^$/p' | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do
+  if adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1; then GRANTED="$GRANTED $perm"; fi
+done
+echo "--- runtime permissions granted before the launch:${GRANTED:- none}"
+
 rotate() {
   adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
   adb shell settings put system user_rotation "$1" >/dev/null 2>&1 || true
@@ -90,6 +99,19 @@ sleep 2
 adb logcat -c >/dev/null 2>&1 || true
 START=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
 echo "launch: $START"
+# If a dialog took the foreground anyway, answer it and relaunch rather than measuring the launcher.
+if adb shell dumpsys window 2>/dev/null | grep -q 'mCurrentFocus.*permissioncontroller'; then
+  echo "--- a permission dialog took the foreground; granting again and relaunching"
+  for perm in $(adb shell dumpsys package "$PKG" 2>/dev/null | sed -n '/runtime permissions:/,/^$/p' | grep -oE 'android\.permission\.[A-Z_]+' | sort -u); do
+    adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
+  done
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  sleep 2
+  adb logcat -c >/dev/null 2>&1 || true
+  START=$(adb shell am start -W -n "$ACT" 2>&1 | tr -d '\r' | tr '\n' ' ')
+  echo "relaunch: $START"
+  sleep 6
+fi
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 [ -n "$PID" ] || { echo "FAIL: $PKG is not running after the launch"; adb logcat -d | grep -E "aethon.orion|AndroidRuntime" | tail -20 || true; exit 1; }
 echo "pid: $PID"
