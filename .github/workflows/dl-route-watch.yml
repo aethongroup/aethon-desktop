@@ -1,0 +1,159 @@
+name: Download routes, watched on a clock
+# Why this exists: the /dl and /latest rules live in the deployed directory, and on 2026-12-08 two
+# ad-hoc deploys replaced the datum-dl project with a directory that had no _redirects in it. Every
+# download route then answered 200 with the page, and nothing noticed until a person tried to
+# download. The deploy workflow already asserts the route after every deploy it makes - that check
+# cannot see a deploy that never ran it. This one runs on a clock and reads the live site, so it
+# sees the site as it actually is, whoever deployed it.
+#
+# What it compares against: the rules the generator derives from the release feed right now, not a
+# hand-kept list. If the live site and the derived rules disagree, one of them is wrong and either
+# way the routes are not what an installed app will call.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  SITE: https://datum-dl.pages.dev
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Derive the rules the site should be serving
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node tools/release/derive-downloads.mjs --out /tmp/dl --commit "$GITHUB_SHA"
+          RULES=$(grep -cE '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/' /tmp/dl/_redirects)
+          echo "rules derived from the release feed: $RULES"
+          test "$RULES" -ge 40 || { echo "FAIL: only $RULES rules were derived, so this check would be weaker than the site"; exit 1; }
+
+      - name: Every route answers the redirect it is supposed to
+        run: |
+          set -euo pipefail
+          rm -f /tmp/route-failures.txt /tmp/route-checked.txt
+          # Each rule, read from the generator's own output: path and the asset it must land on.
+          grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://github\.com/' /tmp/dl/_redirects \
+            | awk '{print $1" "$2}' > /tmp/rules.txt
+          echo "checking $(wc -l < /tmp/rules.txt) routes"
+          check_route() {
+            path="$1"; want="$2"
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE$path" 2>/dev/null || echo "000 ")
+            code=${out%% *}; got=${out#* }
+            if [ "$code" = "302" ] && [ "$got" = "$want" ]; then
+              echo "ok $path" >> /tmp/route-checked.txt
+            else
+              # Name the route, what it answered, and what it should have answered. A bare red run
+              # says nothing about which link a person would have found broken.
+              echo "$path answered $code ${got:-nothing} (expected 302 $want)" >> /tmp/route-failures.txt
+            fi
+          }
+          export -f check_route
+          export SITE
+          # Parallel, because this is one request per route and there are more than forty of them.
+          while read -r p w; do printf '%s\0%s\0' "$p" "$w"; done < /tmp/rules.txt \
+            | xargs -0 -n2 -P8 bash -c 'check_route "$0" "$1"'
+          OK=$(wc -l < /tmp/route-checked.txt 2>/dev/null || echo 0)
+          BAD=$(wc -l < /tmp/route-failures.txt 2>/dev/null || echo 0)
+          echo "routes that answered correctly: $OK, routes that did not: $BAD"
+          if [ "$BAD" != "0" ]; then
+            echo "FAIL: $BAD of $((OK+BAD)) download routes are not serving their release asset:"
+            cat /tmp/route-failures.txt
+            exit 1
+          fi
+
+      - name: The feeds are the documents they claim to be
+        run: |
+          set -euo pipefail
+          rm -f /tmp/feed-failures.txt
+          N=0
+          for f in /tmp/dl/version/*.json; do
+            name=$(basename "$f" .json)
+            body=$(curl -sS --max-time 20 -o /tmp/feed.json -w '%{content_type}' "$SITE/version/$name" 2>/dev/null || echo "none")
+            if ! case "$body" in application/json*) true;; *) false;; esac; then
+              echo "/version/$name answered $body, not JSON" >> /tmp/feed-failures.txt
+              continue
+            fi
+            # Status and content-type are not the document: parse it and check the shape an
+            # installed app reads, so a page served with a json header cannot pass.
+            python3 - "$name" <<'PY' >> /tmp/feed-failures.txt 2>&1 || true
+          import json,sys
+          name=sys.argv[1]
+          try:
+              d=json.load(open('/tmp/feed.json'))
+          except Exception as e:
+              print(f'/version/{name} is not parseable JSON: {e}')
+              sys.exit(0)
+          if 'product' not in d or 'generated' not in d:
+              print(f'/version/{name} is missing product or generated')
+          for os_, v in (d.get('platforms') or {}).items():
+              if not str(v.get('url','')).startswith('https://github.com/'):
+                  print(f'/version/{name} has a bad url for {os_}: {v.get("url")}')
+              if not v.get('file'):
+                  print(f'/version/{name} names no file for {os_}')
+          PY
+            N=$((N+1))
+          done
+          echo "feeds read: $N"
+          if [ -s /tmp/feed-failures.txt ]; then
+            echo "FAIL: the feeds are not the documents they claim to be:"
+            cat /tmp/feed-failures.txt
+            exit 1
+          fi
+
+      - name: Say what is wrong, where a person will see it
+        # A red run nobody reads is the same as no check. This opens one issue and keeps commenting
+        # on it, rather than a new issue every half hour.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          TITLE="Download routes are not serving release assets"
+          {
+            echo "The scheduled read of $SITE found routes that do not answer with a release asset."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            if [ -s /tmp/route-failures.txt ]; then
+              echo "Routes:"
+              echo '```'
+              head -40 /tmp/route-failures.txt
+              echo '```'
+            fi
+            if [ -s /tmp/feed-failures.txt ]; then
+              echo "Feeds:"
+              echo '```'
+              head -20 /tmp/feed-failures.txt
+              echo '```'
+            fi
+            if [ ! -s /tmp/route-failures.txt ] && [ ! -s /tmp/feed-failures.txt ]; then
+              echo "The failure came before the checks produced a line, so the run above is the evidence."
+            fi
+            echo
+            echo "Most likely cause: the datum-dl project was deployed from a directory with no _redirects"
+            echo "in it, so the routes fell through to the page. Re-run Download page and update feeds."
+          } > /tmp/issue-body.md
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number -q '.[0].number' 2>/dev/null || true)
+          if [ -n "${EXISTING:-}" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file /tmp/issue-body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/issue-body.md
+          fi
