@@ -305,4 +305,7 @@ window.LUCIDTR['ar-EG'] = {
   "Remove everything LUCID remembers here?": "أمسح كل حاجة LUCID فاكرها هنا؟"
 ,
  "Auto (same as your message)": "تلقائي (نفس لغة رسالتك)"
+,
+ "Written by hand": "مكتوبة يدويًا",
+ "Machine translation": "ترجمة آلية"
 };

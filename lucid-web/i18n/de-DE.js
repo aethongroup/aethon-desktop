@@ -306,4 +306,7 @@ window.LUCIDTR['de-DE'] = {
   "Remove everything LUCID remembers here?": "Alles löschen, was LUCID hier gespeichert hat?"
 ,
  "Auto (same as your message)": "Automatisch (wie deine Nachricht)"
+,
+ "Written by hand": "Von Hand geschrieben",
+ "Machine translation": "Maschinenübersetzung"
 };

@@ -306,4 +306,7 @@ window.LUCIDTR['be-BY'] = {
  "Remove everything LUCID remembers here?": "Выдаліць усё, што памятае LUCID тут?"
 ,
  "Auto (same as your message)": "Аўтаматычна (як ваша паведамленне)"
+,
+ "Written by hand": "Напісана ўручную",
+ "Machine translation": "Машынны пераклад"
 };

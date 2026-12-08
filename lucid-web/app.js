@@ -1350,18 +1350,26 @@ function fillLangSelect() {
        option that is not there: it promises a translation and delivers English. The list grows on
        its own as packs land, because it is built from the declaration, not from the language table. */
     const have = window.LUCID_HAVE || ['en'];
-    const list = (window.LUCID_LANGS || [['en-US', 'English']])
-      .map(l => ({ v: l[0] === 'en-US' ? 'en' : l[0], name: l[1] }))
-      .filter(o => have.indexOf(o.v) >= 0);
-    if (have.indexOf('ar') >= 0 && !list.some(o => o.v === 'ar')) list.splice(1, 0, { v: 'ar', name: 'العربية' });
-    /* A stored code the list does not carry is still the language the app is running in, so it gets
-       an option of its own. Without this the control shows nothing at all and the person cannot tell
-       which language they are in, let alone change it. */
-    if (S.lang && !list.some(o => o.v === S.lang)) {
-      const known = (window.LUCID_LANGS || []).find(l => l[0] === S.lang || (l[0] === 'en-US' && S.lang === 'en'));
-      list.unshift({ v: S.lang, name: known ? known[1] : S.lang });
+    const machine = window.LUCID_MACHINE || [];
+    const table = (window.LUCID_LANGS || [['en-US', 'English']])
+      .map(l => ({ v: l[0] === 'en-US' ? 'en' : l[0], name: l[1] }));
+    const NAMES = { ar: 'العربية' };
+    const entry = (v) => table.find(o => o.v === v) || { v: v, name: NAMES[v] || v };
+    /* Two groups, because a machine pack and a hand-written one are not the same promise. The label
+       above the list is the honest part of the control: it says which is which before the pick, so a
+       machine translation is never presented as a reviewed one. */
+    let html = '<optgroup label="' + trText(t('Written by hand')) + '">' +
+      have.map(entry).map(o => `<option value="${o.v}">${o.name}</option>`).join('') + '</optgroup>';
+    if (machine.length) html += '<optgroup label="' + trText(t('Machine translation')) + '">' +
+      machine.map(entry).map(o => `<option value="${o.v}">${o.name}</option>`).join('') + '</optgroup>';
+    /* A stored code that neither group carries is still the language the app is running in, so it
+       gets an option of its own. Without this the control shows nothing at all and the person cannot
+       tell which language they are in, let alone change it. */
+    if (S.lang && have.indexOf(S.lang) < 0 && machine.indexOf(S.lang) < 0) {
+      const o = entry(S.lang);
+      html = `<option value="${o.v}">${o.name}</option>` + html;
     }
-    sl.innerHTML = list.map(o => `<option value="${o.v}">${o.name}</option>`).join('');
+    sl.innerHTML = html;
   }
   sl.value = S.lang;
 }
@@ -1930,7 +1938,12 @@ function wire() {
        it here said "not translated" for Arabic on the very pick that was loading Arabic. The
        declaration in LUCID_HAVE is the honest question: does a pack exist on disk. */
     const declared = window.LUCID_HAVE || ['en'];
-    if (code !== 'en' && declared.indexOf(code) < 0) {
+    const mach = window.LUCID_MACHINE || [];
+    if (code !== 'en' && mach.indexOf(code) >= 0) {
+      /* Said once, at the pick, because the group label is above the list and the person has already
+         scrolled past it by the time the interface changes. */
+      toast(t('Machine translation'));
+    } else if (code !== 'en' && declared.indexOf(code) < 0) {
       toast(t('That language is not translated yet - the interface stays English until it is'));
     }
   };

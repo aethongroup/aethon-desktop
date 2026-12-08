@@ -33,4 +33,7 @@ window.LUCIDTR['bn-BD'] = {
  "Auto": "স্বয়ংক্রিয়"
 ,
  "Auto (same as your message)": "স্বয়ংক্রিয় (আপনার বার্তার মতো)"
+,
+ "Written by hand": "হাতে লেখা",
+ "Machine translation": "মেশিন অনুবাদ"
 };

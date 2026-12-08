@@ -66,4 +66,7 @@ window.LUCIDTR['sl-SI'] = {
  "Mute replies": "Utišaj odgovore"
 ,
  "Auto (same as your message)": "Samodejno (kot vaše sporočilo)"
+,
+ "Written by hand": "Napisano ročno",
+ "Machine translation": "Strojni prevod"
 };

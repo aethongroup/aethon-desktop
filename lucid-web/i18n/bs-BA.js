@@ -306,4 +306,7 @@ window.LUCIDTR['bs-BA'] = {
   "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?"
 ,
  "Auto (same as your message)": "Automatski (isto kao vaša poruka)"
+,
+ "Written by hand": "Napisano ručno",
+ "Machine translation": "Mašinsko prevođenje"
 };

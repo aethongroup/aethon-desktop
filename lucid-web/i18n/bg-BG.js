@@ -36,4 +36,7 @@ window.LUCIDTR['bg-BG'] = {
  "Auto": "Автоматично"
 ,
  "Auto (same as your message)": "Автоматично (както вашето съобщение)"
+,
+ "Written by hand": "Написано на ръка",
+ "Machine translation": "Машинен превод"
 };

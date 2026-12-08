@@ -245,4 +245,7 @@ window.LUCIDTR['sw-KE'] = {
  "/run — run this project in a sandbox": "/run — endesha mradi huu katika sanduku la mchanga"
 ,
  "Auto (same as your message)": "Kiotomatiki (kama ujumbe wako)"
+,
+ "Written by hand": "Imeandikwa kwa mkono",
+ "Machine translation": "Tafsiri ya mashine"
 };

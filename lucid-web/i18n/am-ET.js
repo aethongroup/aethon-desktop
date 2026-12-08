@@ -297,4 +297,7 @@ window.LUCIDTR['am-ET'] = {
  "Ask me anything: code, writing, analysis, translation. Or start with one of these.": "ማንኛውንም ጠይቁኝ: ኮድ፣ ጽሑፍ፣ ትንተና፣ ትርጉም። ወይም ከእነዚህ አንዱን ይጀምሩ።"
 ,
  "Auto (same as your message)": "በራስ-ሰር (እንደ መልእክትዎ)"
+,
+ "Written by hand": "በእጅ የተጻፈ",
+ "Machine translation": "የማሽን ትርጉም"
 };

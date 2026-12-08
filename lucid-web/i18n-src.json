@@ -301,6 +301,8 @@
   "Nothing saved yet.",
   "Saved in this browser only. Clearing site data loses it, and another device starts empty.",
   "Remove everything LUCID remembers here?",
-  "Auto (same as your message)"
+  "Auto (same as your message)",
+  "Written by hand",
+  "Machine translation"
  ]
 }

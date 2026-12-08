@@ -306,4 +306,7 @@ window.LUCIDTR['az-AZ'] = {
  "Remove everything LUCID remembers here?": "LUCID-in burada xatırladığı hər şeyi silək?"
 ,
  "Auto (same as your message)": "Avtomatik (mesajınızla eyni)"
+,
+ "Written by hand": "Əl ilə yazılıb",
+ "Machine translation": "Maşın tərcüməsi"
 };
