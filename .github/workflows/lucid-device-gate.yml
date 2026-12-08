@@ -1,0 +1,75 @@
+name: LUCID device gate
+# The published APK, opened on an emulator and photographed at every step.
+#
+# The build checks prove the file is the file. They do not prove it opens, and a build that fails on
+# his phone is worse than no build. This downloads the PUBLISHED asset (the .apk.txt he is sent), not
+# the local build, installs it, and drives it: launch, a chat send, the settings panel, 360px width.
+#
+# The LUCID wrapper does not enable WebView debugging and will not be made to: that would weaken the
+# shipped app to make our testing easier. So this gate cannot read the DOM. It uses adb input and
+# screenshots, and the screenshots are the evidence, uploaded whatever the outcome.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        default: lucid-android-v1.9.49
+        type: string
+      asset:
+        description: The asset name to install (the .apk.txt he is sent)
+        required: true
+        default: LUCID-1.9.49.apk.txt
+        type: string
+      sha256:
+        description: The sha256 that asset must have, so this gate cannot test a different file
+        required: true
+        default: 32c3b0e2d0eead3c06dbb07f2724db750844da7bd603a05bf3be17f26a2a899f
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-device-gate-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published asset, and refuse anything that is not it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 }}" || {
+            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test, so it would be testing a different file"; exit 1; }
+          # adb needs the .apk extension; the bytes are not touched, and the sha above is the proof.
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/LUCID-1.9.49-release.apk"
+          sha256sum "$GITHUB_WORKSPACE/LUCID-1.9.49-release.apk"
+
+      - name: Install it and drive it
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/LUCID-1.9.49-release.apk
+          OUT: ${{ github.workspace }}/device-evidence
+        with:
+          script: bash lucid-android-src/gate/device-gate.sh
+
+      - name: Keep the evidence, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-1.9.49-device-evidence
+          path: device-evidence/
+          if-no-files-found: warn
