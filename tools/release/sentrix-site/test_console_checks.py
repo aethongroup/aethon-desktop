@@ -71,8 +71,13 @@ def main():
           blocked_inline('<script>%s</script>' % ALLOWED, "default-src 'self'"),
           [sha256_b64(ALLOWED)])
 
-    # 6. An empty policy value must not crash the caller.
-    check("an empty policy is handled", blocked_inline(page, ""), [sha256_b64(ALLOWED), sha256_b64(DISALLOWED)])
+    # 6. No policy header at all enforces nothing, so nothing is blocked - /get sends no CSP.
+    check("no policy header blocks nothing", blocked_inline(page, ""), [])
+    check("no policy header (None) blocks nothing", blocked_inline(page, None), [])
+
+    # 7. A policy that exists but says nothing about scripts falls back to default-src, which blocks them.
+    check("a policy with only default-src blocks the inline scripts",
+          blocked_inline(page, "default-src 'self'"), [sha256_b64(ALLOWED), sha256_b64(DISALLOWED)])
 
     print("%d check(s) failed" % failures if failures else "all console-check tests passed")
     return 1 if failures else 0

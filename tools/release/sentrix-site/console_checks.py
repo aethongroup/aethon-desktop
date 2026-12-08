@@ -39,7 +39,13 @@ def script_src(csp_header):
 
 
 def blocked_inline(page, csp_header):
-    """Hashes of executable inline scripts the policy does not allow. Data blocks are never blocked."""
+    """Hashes of executable inline scripts the policy does not allow. Data blocks are never blocked.
+
+    No Content-Security-Policy header at all means nothing is enforced, so nothing is blocked: /get sends no
+    policy, and treating that as "no script is allowed" made the gate roll back a correct deploy.
+    """
+    if not (csp_header or "").strip():
+        return []
     tokens = script_src(csp_header)
     blocked = []
     for _tag, body, executable in inline_scripts(page):
