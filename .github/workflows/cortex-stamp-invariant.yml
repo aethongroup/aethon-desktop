@@ -21,6 +21,11 @@ jobs:
       - name: dependencies
         working-directory: cortex/site-src
         run: npm install --no-audit --no-fund
+      # build.mjs refuses to build when the opening mark's embedded copy has drifted from its source,
+      # and that check needs Pillow. Without it the build stops before it can print an id, which is how
+      # this job first failed: the check was right and its dependency was missing.
+      - name: the image library the mark check imports
+        run: python3 -m pip install --quiet pillow
       - name: the check can go red
         working-directory: cortex/site-src
         run: ./tools/stamp-twice.sh --self-test
