@@ -1,0 +1,60 @@
+name: CORTEX site deploy
+# Dispatch-only, because CORTEX's site had no deploy path in this repository at all: its last two
+# releases were uploaded from a working tree on somebody's machine, and the 09:55 build came from
+# commit 91ad6057, which exists in no ref. The live site was therefore ahead of main, and the only
+# copy of that work was the deployment itself until it was recovered into cortex-recovered-479b7076/.
+# A surface that ships this way is one bad deploy away from being unrecoverable.
+#
+# What this proves: the tree it deploys carries the wallpaper mask and the build id that version.json
+# and sw.js agree on; the deploy carries the Functions tree beside the site, so /api keeps answering;
+# and afterwards the host serves these exact app.css bytes, wall-blur.png as a 41,955-byte image, the
+# same build id in version.json and sw.js, and the shared template at /auth.
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'optional: what this deploy is for, recorded in the run log'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy of this project at a time. A second dispatch waits rather than replacing the files of a
+  # deploy that is still being proved.
+  group: cortex-site-deploy
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: What this run is for
+        shell: bash
+        env:
+          NOTE: ${{ inputs.note }}
+        run: echo "${NOTE:-no note given}"
+
+      - name: Deploy, and read the host back
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: bash tools/release/deploy-cortex.sh
+
+      - name: /api/health answers as data, not as the shell page
+        shell: bash
+        # deploy-cortex.sh asserts the site's own files. It does not assert the API, and a deploy that
+        # drops the Functions bundle would leave a site that looks right and answers nothing.
+        run: bash tools/release/assert-pages-api.sh "https://cortex-datum.pages.dev" /api/health --expect-json
