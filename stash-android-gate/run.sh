@@ -53,6 +53,15 @@ listing() { # $1 = label -> ev/download-$1.txt, echoes the device's own exit sta
   note "listing ev/download-$1.txt: $(grep -c . "ev/download-$1.txt" 2>/dev/null || echo 0) line(s), device exit ${code:-none}"
   echo "${code:-none}"
 }
+
+newmedia() { # $1 = a listing file -> media files it has that the before-listing did not
+  # Same shapes as the tail of this script, so a reading taken while waiting and the official
+  # after-listing cannot disagree about what a new file is.
+  local f="$1"
+  grep -v '^device-exit=' "$f" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > "$f.clean"
+  grep -v '^device-exit=' ev/download-before.txt 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u > ev/download-before.clean
+  comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
+}
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true
@@ -270,9 +279,9 @@ PY
     note "tapped the format row: $FMT"
     # The sheet must stop being a format list and become that download. A percentage on screen is the
     # proof it did, and a percentage reads the same in every locale, so this check needs no words.
-    # Bounded poll rather than one dump: the engine unpacks its own python before it can report a
-    # byte, so "no percentage in the first three seconds" would measure the unpack and not the sheet.
-    # Five samples of five seconds is still a sheet that never changed when it fails.
+    # Polled rather than dumped once: the engine unpacks its own python before it can report a byte, so
+    # a single dump at three seconds would measure the unpack and not the sheet. Five samples over 25 s
+    # is still a sheet that never changed when it fails.
     PCT=''
     for i in 1 2 3 4 5; do
       ui "05-state-$i"
@@ -285,51 +294,26 @@ PY
     else
       fail "the format row was tapped and no percentage was on screen in 25 s: the sheet is still the format list, so the app gave the person no sign that a download had started"
     fi
-    # 120 s, not 60: a 1080p row downloads two streams and joins them, and 60 was measuring the
-    # single-file path 1.0.5 no longer takes.
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
-    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
-    note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
-    if [ "$CHILDREN" -eq 0 ]; then
-      note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
-    else
-      note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
-    fi
-    # What the sheet says once the wait is over. This proves the finished state renders; it does not
-    # prove the file is there. The listing at the end of this run is that check, and it is kept
-    # separate on purpose: two instruments that agree because one wrote the other measure nothing.
-    ui 06-after-wait
-    WHERE=$(grep -o 'text="[^"]*Download/STASH[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
-    STILL=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
-    if [ -n "$WHERE" ]; then
-      note "STATE 2 of 3: the sheet says where the file went: $WHERE (the finished state renders; whether the file is there is the listing below)"
-      if grep -qi 'text="open"' ev/ui-06-after-wait.xml && grep -qi 'text="share"' ev/ui-06-after-wait.xml; then
-        note "STATE 3 of 3: the sheet offers Open and Share on the finished download"
-      else
-        unmeasured "the sheet reports the folder but Open and Share were not found by their English labels, so the device was not in English and that part was not measured"
-      fi
-    elif [ -n "$STILL" ]; then
-      fail "the sheet still shows $STILL after the wait and never said where the file went, so the person is left watching a percentage that has stopped"
-    else
-      unmeasured "the sheet showed neither a percentage nor the destination after the wait, so its final state was not measured"
-    fi
 
-    # ---- a second download, back to back ------------------------------------------------------
-    # Parallel downloads default to 2, and nobody has watched the app asked for two files in one
-    # session. The requirement at the end of this run is two new files in the listing, because two
-    # files in a directory is something the app cannot fake, while a percentage on a screen it draws
-    # itself is not. What this does NOT measure: the parallel case. That needs the home field
-    # reachable while a download is still running, and whether the back key cancels a running
-    # download is a question about the app that this harness will not answer by guessing. Say so in
-    # the report rather than letting two sequential downloads stand in for two concurrent ones.
+    # ---- a second download, started while the first one is still running ----------------------
+    # The sheet is a dialog: back removes its 400 ms poller and nothing else. The task lives in the
+    # saved task list and runs in a started foreground service that does not depend on the activity,
+    # so backing out of a running download does not cancel it and a second URL started now runs beside
+    # it - the default limit is 2, so the second one is not queued either. That is what this exercises.
+    # If the first file then appears in the listing, back did not cancel it. If it never appears, that
+    # is a finding about the app and it will be reported as one.
+    # Two rules that come from the app's own code and not from guessing: back is pressed only while a
+    # sheet is open, because back from home with no sheet exits the activity; and the recents swipe is
+    # never used, because there is no handler for it and it can kill the process and the download with
+    # it, which would read as an app bug and not be one.
     SECOND_STARTED=0
     PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null); PBEFORE=${PBEFORE:-0}
-    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 3
-    shot 07-second-home
-    ui 07-second-home
-    FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-07-second-home.xml 2>/dev/null | head -1)
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    shot 06-after-back
+    ui 06-after-back
+    FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
     if [ -z "$FIELD2" ]; then
-      unmeasured "the back key did not bring the home screen's URL field back, so a second download was never started and the two-file requirement was not measured"
+      unmeasured "back from the running download did not return a screen with a URL field, so a second download was never started and the two-file requirement was not measured"
     else
       B2=$(printf '%s' "$FIELD2" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
       set -- $B2
@@ -337,13 +321,14 @@ PY
       # A different video from the first, so a listing that gains one file cannot be the first one
       # counted twice under a name the app invented.
       adb shell input text 'https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'; sleep 2
-      ui 07-second-url
-      BTN2=$(grep -o 'text="[^"]*"' ev/ui-07-second-url.xml | sed 's/text="//;s/"$//' \
+      shot 06-second-url
+      ui 06-second-url
+      BTN2=$(grep -o 'text="[^"]*"' ev/ui-06-second-url.xml | sed 's/text="//;s/"$//' \
              | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
       if [ -z "$BTN2" ]; then
         unmeasured "the second URL was typed and no control reading as download was on the screen, so the second download was never asked for"
       else
-        C2=$(python3 - "ev/ui-07-second-url.xml" "$BTN2" <<'PY'
+        C2=$(python3 - "ev/ui-06-second-url.xml" "$BTN2" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
 s = open(xml, encoding='utf-8', errors='replace').read()
@@ -360,18 +345,18 @@ PY
         if [ "$PAFTER" -le "$PBEFORE" ]; then
           fail "the second download was never started: \"$BTN2\" was tapped and the engine was not asked for a format a second time ($PBEFORE probe line(s) before, $PAFTER after)"
         else
-          note "the engine was asked a second time: $(grep 'probe ' ev/logcat-second.txt | tail -1 | sed 's/.*STASH *: //')"
-          ui 07-second-sheet
-          FMT2=$(grep -o 'text="[^"]*"' ev/ui-07-second-sheet.xml | sed 's/text="//;s/"$//' \
+          note "the engine was asked a second time while the first download was running: $(grep 'probe ' ev/logcat-second.txt | tail -1 | sed 's/.*STASH *: //')"
+          ui 06-second-sheet
+          FMT2=$(grep -o 'text="[^"]*"' ev/ui-06-second-sheet.xml | sed 's/text="//;s/"$//' \
                  | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
           if [ -z "$FMT2" ]; then
-            FMT2=$(grep -o 'text="[^"]*"' ev/ui-07-second-sheet.xml | sed 's/text="//;s/"$//' \
+            FMT2=$(grep -o 'text="[^"]*"' ev/ui-06-second-sheet.xml | sed 's/text="//;s/"$//' \
                    | grep -iE '^(best|highest|original)$' | head -1)
           fi
           if [ -z "$FMT2" ]; then
             unmeasured "the second sheet carried no format row this script can name, so the second download was asked for but never started"
           else
-            C3=$(python3 - "ev/ui-07-second-sheet.xml" "$FMT2" <<'PY'
+            C3=$(python3 - "ev/ui-06-second-sheet.xml" "$FMT2" <<'PY'
 import re, sys
 xml, want = sys.argv[1], sys.argv[2]
 s = open(xml, encoding='utf-8', errors='replace').read()
@@ -386,16 +371,55 @@ PY
               unmeasured "the second sheet named the format row \"$FMT2\" and this script could not read its bounds, so the second download was never started"
             else
               adb shell input tap "$1" "$2"; sleep 3
-              shot 07-second-tapped
-              note "tapped the second format row: $FMT2"
+              shot 06-second-tapped
+              note "tapped the second format row: $FMT2 - two downloads are now running beside each other, which is the parallel path and not the queued one"
               SECOND_STARTED=1
-              for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "07-wait-$i"; ui "07-wait-$i"; pswatch "07-wait-$i"; done
-              ui 07-second-after
             fi
           fi
         fi
       fi
     fi
+
+    # ---- one wait covers both ------------------------------------------------------------------
+    # 120 s, not 60: the first row is 1080p and 1.0.5 downloads two streams and joins them, and 60 was
+    # measuring the single-file path it no longer takes.
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
+    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
+    note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
+    if [ "$CHILDREN" -eq 0 ]; then
+      note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
+    else
+      note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
+    fi
+    # What the sheet says once the wait is over. The sheet on screen is the second download's, kept
+    # open, so these two states are about that one: the first download's sheet was closed by the back
+    # press and its evidence is the listing, not a screen. This proves a finished state renders; it
+    # does not prove the file is there, and the listing is kept separate for exactly that reason.
+    ui 06-after-wait
+    WHERE=$(grep -o 'text="[^"]*Download/STASH[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    STILL=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
+    if [ -n "$WHERE" ]; then
+      note "STATE 2 of 3: the sheet says where the file went: $WHERE (the finished state renders; whether the file is there is the listing below)"
+      if grep -qi 'text="open"' ev/ui-06-after-wait.xml && grep -qi 'text="share"' ev/ui-06-after-wait.xml; then
+        note "STATE 3 of 3: the sheet offers Open and Share on the finished download"
+      else
+        unmeasured "the sheet reports the folder but Open and Share were not found by their English labels, so the device was not in English and that part was not measured"
+      fi
+    elif [ -n "$STILL" ]; then
+      fail "the sheet still shows $STILL after the wait and never said where the file went, so the person is left watching a percentage that has stopped"
+    else
+      unmeasured "the sheet showed neither a percentage nor the destination after the wait, so its final state was not measured"
+    fi
+    # A merge of two 1080p streams takes longer than a 360p single file, so the second download can
+    # land while the first is still muxing. Read the listing repeatedly and print every reading rather
+    # than taking one listing at a fixed moment and calling a slow merge a failure.
+    for k in 1 2 3 4 5 6; do
+      listing "wait-$k" >/dev/null
+      NW=$(newmedia "ev/download-wait-$k.txt"); NW=${NW:-0}
+      note "listing reading $k: $NW new media file(s) since the before-listing"
+      if [ "$NW" -ge 2 ]; then break; fi
+      sleep 20
+    done
   fi
 fi
 
