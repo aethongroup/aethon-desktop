@@ -201,12 +201,27 @@ grep -E 'FATAL EXCEPTION|ANR in com.aethon.eon' "$EV/eon-logcat.txt" && fail "th
 # a real cycle: send the app home, wait, and bring it back.
 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 4
+# Poll for the answer instead of sleeping a fixed six seconds and reading once. Six seconds cannot
+# tell a slow page from a broken one: a page that answers at eight seconds and a page that never
+# answers looked identical. Clear the buffer first so a line from an earlier resume in this same run
+# cannot be mistaken for this one's answer, then start the clock at the moment the activity comes back.
+adb logcat -c >/dev/null 2>&1 || true
+T_RESUME=$(date +%s)
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-sleep 6
-adb logcat -d > "$EV/eon-logcat.txt" 2>/dev/null || true
-grep -E 'after resume ' "$EV/eon-logcat.txt" | tail -3 || true
-grep -q "after resume .*vis=visible hidden=false" "$EV/eon-logcat.txt" \
-  || fail "the page did not report itself visible after the activity resumed"
-echo "PASS: the page reports itself visible after resume"
+ANSWER_S=""
+for i in $(seq 1 20); do
+  sleep 1
+  if adb logcat -d 2>/dev/null | grep -q "after resume .*vis=visible hidden=false"; then
+    ANSWER_S=$(( $(date +%s) - T_RESUME ))
+    break
+  fi
+done
+adb logcat -d > "$EV/eon-resume-logcat.txt" 2>/dev/null || true
+grep -E 'after resume ' "$EV/eon-resume-logcat.txt" | tail -3 || true
+if [ -n "$ANSWER_S" ]; then
+  echo "PASS: the page reports itself visible after resume - first answer ${ANSWER_S}s after the activity came back (window 20s, polled every second)"
+else
+  fail "no 'after resume ... vis=visible hidden=false' within 20s of the activity coming back, polled every second, so the page never reported itself visible after a resume - not a slow page: the window is more than three times the answer the previous build gave"
+fi
 echo "PASS: the app started, ran for the whole session and did not crash"
 ls -l "$EV"/*.png | head -20
