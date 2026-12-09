@@ -68,7 +68,7 @@ tap_label() { # dumpname label
   return 1
 }
 
-RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown
+RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown; PANEL_FRONT=unknown
 
 for n in 1 2 3; do
   a logcat -c >/dev/null 2>&1
@@ -87,8 +87,17 @@ for n in 1 2 3; do
   a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
   dump "running-$n"
   shot "panel-running-$n"
-  note "running: $(front)"
+  FRONT_LINE=$(front)
+  note "running: $FRONT_LINE"
   note "packages in the running dump: $(pkgs "running-$n")"
+  # The 1.9.84 photograph is why this exists. That run said the panel had been read while a task was
+  # running, and the dump was the Settings screen, because the task had re-opened Settings over the
+  # panel. A verdict about the panel has to prove the panel was the front-most window, not assume it.
+  if echo "$FRONT_LINE" | grep -q 'com.aethon.lucid'; then
+    PANEL_FRONT=yes
+  else
+    PANEL_FRONT=no; note "the front-most window was not LUCID's panel: $FRONT_LINE"
+  fi
   if [ "$(ended_count)" -gt 0 ]; then
     note "the app's log already has 'task ended' - the task finished before the panel could be read (attempt $n)"
     continue
@@ -130,6 +139,7 @@ fi
 
 {
   echo "SHOT: panel read while a task was running: $RUNNING_STATE"
+  echo "SHOT: the panel was the front-most window mid-task: $PANEL_FRONT"
   echo "SHOT: the panel offered Stop in that state: $STOP_OFFERED"
   echo "SHOT: Stop was pressed from the panel: $PRESSED"
   echo "SHOT: seconds from the Start tap to the app's own 'task ended': $ELAPSED"
