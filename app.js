@@ -1438,6 +1438,7 @@
     document.documentElement.lang = l;
     document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
     $('#langBtn').textContent = T[l].langBtn;
+    var rd = document.getElementById('recDlg'); if (rd) rd.remove(); /* rebuilt in the new language on next open */
     /* re-render the screen we are on, in the new language. route() resolves the
        story through ensureStory: the index entry carries no scenes, so handing it
        straight to renderStory threw and the page stayed in the old language. */
