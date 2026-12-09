@@ -8,6 +8,36 @@
 # field this way.)
 set -u
 cd "$(dirname "$0")/.." || exit 1
+if [ "${1:-}" = "--self-test" ]; then
+  # Prove the red branch every time the green one runs. This script exists to catch a check that cannot
+  # go red, and its own first version could not go red: it compared sums that never changed and printed
+  # PASS while the build inside it had failed. A guard whose negative branch is a memory is not a guard.
+  #
+  # The break is the defect it is built for: remove one blanking rule from the derivation so the id
+  # hashes itself, and the second build writes different bytes. The derivation is restored immediately,
+  # not by a trap, so an interrupt cannot leave it broken.
+  bid=../../tools/release/build-id.py
+  cp "$bid" /tmp/build-id.bak || { echo "self-test: FAIL - cannot copy $bid"; exit 1; }
+  python3 - "$bid" <<'PYB'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = '            if rel in ("version.json", "manifest-files.json"):'
+new = '            if rel == "version.json":'
+assert old in s, "the blanking rule this self-test removes is not in build-id.py any more"
+open(p, 'w').write(s.replace(old, new, 1))
+PYB
+  rc=0
+  out=$(./tools/stamp-twice.sh 2>&1) || rc=$?
+  cp /tmp/build-id.bak "$bid"
+  if [ "$rc" = 0 ]; then
+    echo "self-test: FAIL - the check passed on a tree whose id hashes itself, so it cannot go red"
+    echo "$out" | tail -3
+    exit 1
+  fi
+  echo "self-test: PASS - the check went red on a tree whose id hashes itself"
+  exit 0
+fi
 sums() { find public -type f | sort | xargs sha256sum; }
 first=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
 id1=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
