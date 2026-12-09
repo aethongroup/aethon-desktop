@@ -17,30 +17,34 @@ PKG=com.datum.alhayat
 cat > /tmp/node.py <<'PY'
 import sys, xml.etree.ElementTree as ET
 want = sys.argv[2]
+idx = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 root = ET.parse(sys.argv[1]).getroot()
+hits = []
 for n in root.iter('node'):
     if want.startswith('class:'):
         hit = n.get('class') == want[6:]
     else:
         w = want.lower()
         hit = w in (n.get('text') or '').lower() or w in (n.get('content-desc') or '').lower()
-    if hit:
-        b = n.get('bounds') or ''
-        try:
-            l, t = b.split('][')[0].strip('[').split(',')
-            r, bo = b.split('][')[1].strip(']').split(',')
-        except Exception:
-            continue
-        print('%d %d' % ((int(l) + int(r)) // 2, (int(t) + int(bo)) // 2))
-        break
+    if not hit:
+        continue
+    b = n.get('bounds') or ''
+    try:
+        l, t = b.split('][')[0].strip('[').split(',')
+        r, bo = b.split('][')[1].strip(']').split(',')
+    except Exception:
+        continue
+    hits.append('%d %d' % ((int(l) + int(r)) // 2, (int(t) + int(bo)) // 2))
+if hits:
+    print(hits[idx] if -len(hits) <= idx < len(hits) else hits[0])
 PY
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null > "$1" || true; }
 
 tap_node() {
-  local want="$1" where="$2" xy
+  local want="$1" where="$2" idx="${3:-0}" xy
   dump "$where"
-  xy=$(python3 /tmp/node.py "$where" "$want")
+  xy=$(python3 /tmp/node.py "$where" "$want" "$idx")
   if [ -z "$xy" ]; then echo "    (nothing on this screen matches \"$want\")"; return 1; fi
   echo "    tapping \"$want\" at ${xy% *},${xy#* }"
   adb shell input tap ${xy% *} ${xy#* }
@@ -87,7 +91,7 @@ if adb shell dumpsys window 2>/dev/null | grep -q GrantPermissionsActivity; then
   adb exec-out screencap -p > ev/ah2-3-notification-dialog.png 2>/dev/null || true
   say_screen ev/ah2-ui-notification.xml
   echo "    answering it so the microphone question is asked on a clean screen"
-  tap_node 'Allow' ev/ah2-ui-notification2.xml || adb shell input tap 540 1180
+  tap_node 'class:android.widget.Button' ev/ah2-ui-notification2.xml 0 || tap_node 'Allow' ev/ah2-ui-notification2.xml 1
   sleep 5
   adb exec-out screencap -p > ev/ah2-4-room-clean.png 2>/dev/null || true
 fi
@@ -116,7 +120,7 @@ adb shell dumpsys window 2>/dev/null | grep -E "GrantPermissionsActivity|permiss
 say_screen ev/ah2-ui-mic.xml
 
 echo "--- refuse it"
-tap_node "Don't allow" ev/ah2-ui-refuse.xml || tap_node 'Deny' ev/ah2-ui-refuse2.xml || echo "    (no refuse button found)"
+tap_node 'class:android.widget.Button' ev/ah2-ui-refuse.xml -1 || tap_node "Don't allow" ev/ah2-ui-refuse2.xml || echo "    (no refuse button found)"
 sleep 6
 adb exec-out screencap -p > ev/ah2-7-refused.png 2>/dev/null || true
 echo "--- focused window after refusing: $(focus)"

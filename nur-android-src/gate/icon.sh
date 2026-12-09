@@ -17,6 +17,7 @@
 # reason the mark was a bitmap when it was cut from the tile.
 set -euo pipefail
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
+RSVG=$(command -v rsvg-convert || true)
 src=${1:?icon}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}
 mark_light=${5:-}
 mark_dark=${6:-}
@@ -36,15 +37,43 @@ has_ink() { # <file> <label>
 }
 dims() { local got; got=$("$MAGICK" identify -format '%wx%h' "$1"); [ "$got" = "$3x$4" ] || { echo "FAIL: $2 is $got, expected $3x$4"; exit 1; }; }
 
+# An SVG is rasterised once, here, and the result is checked before anything is built from it.
+# ImageMagick only renders SVG through a delegate, and on a runner without one it produces a blank
+# image and says nothing - 1.0.3 died at "night splash_mark mdpi is blank" when the real fault was
+# that the runner could not turn an SVG into pixels at all. rsvg-convert is the rasteriser when it
+# is there; when it is not, the failure says so instead of blaming the mark.
+rasterise() { # <svg-or-png> <px> <out.png>
+  local src="$1" px="$2" out="$3" share
+  case "$src" in
+    *.svg)
+      if [ -n "$RSVG" ]; then
+        "$RSVG" -w "$px" -h "$px" -o "$out" "$src" || { echo "FAIL: rsvg-convert could not read $src"; exit 1; }
+      else
+        "$MAGICK" -background none -density 600 "$src" -resize "${px}x${px}" "PNG32:$out" || { echo "FAIL: ImageMagick could not read $src"; exit 1; }
+      fi
+      share=$("$MAGICK" "$out" -alpha extract -format '%[fx:mean]' info:)
+      awk -v s="$share" -v f="$src" 'BEGIN{ if (s+0 < 0.01) { printf "FAIL: nothing came out of %s - this runner has no SVG rasteriser that works, so the mark cannot be judged\n", f; exit 1 } }'
+      ;;
+    *) cp "$src" "$out" ;;
+  esac
+}
+
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
 echo "mark ink: $("$MAGICK" identify -format '%wx%h' "$tmp/ink.png") from $("$MAGICK" identify -format '%wx%h' "$src")"
 
 # The opening mark, when the site ships one: rendered whole, not trimmed, so the padding the
 # designer drew around the arch is kept and the mark sits at the size the site uses.
+ML=""; MD=""
 if [ -n "$mark_light" ]; then
   [ -f "$mark_light" ] || { echo "FAIL: no mark at $mark_light"; exit 1; }
   echo "opening mark comes from the site's own $mark_light"
   [ -z "$mark_dark" ] || [ -f "$mark_dark" ] || { echo "FAIL: no night mark at $mark_dark"; exit 1; }
+  rasterise "$mark_light" 1024 "$tmp/mark-light.png"; ML="$tmp/mark-light.png"
+  echo "  light mark rasterised: $("$MAGICK" identify -format '%wx%h' "$ML")"
+  if [ -n "$mark_dark" ]; then
+    rasterise "$mark_dark" 1024 "$tmp/mark-dark.png"; MD="$tmp/mark-dark.png"
+    echo "  night mark rasterised: $("$MAGICK" identify -format '%wx%h' "$MD")"
+  fi
 fi
 
 for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
@@ -68,11 +97,11 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   p2="$res/drawable-$d/splash_icon.png"
   if [ -n "$mark_light" ]; then
     mkdir -p "$res/drawable-night-$d"
-    "$MAGICK" -background none -density 600 "$mark_light" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
-    "$MAGICK" -background none -density 600 "$mark_light" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p2"
-    if [ -n "$mark_dark" ]; then
-      "$MAGICK" -background none -density 600 "$mark_dark" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$res/drawable-night-$d/splash_mark.png"
-      "$MAGICK" -background none -density 600 "$mark_dark" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$res/drawable-night-$d/splash_icon.png"
+    "$MAGICK" -background none "$ML" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
+    "$MAGICK" -background none "$ML" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p2"
+    if [ -n "$MD" ]; then
+      "$MAGICK" -background none "$MD" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$res/drawable-night-$d/splash_mark.png"
+      "$MAGICK" -background none "$MD" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$res/drawable-night-$d/splash_icon.png"
       dims "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d" "$inkpx" "$inkpx"
       corner_clear "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
       has_ink "$res/drawable-night-$d/splash_mark.png" "night splash_mark $d"
