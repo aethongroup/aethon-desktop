@@ -10,7 +10,8 @@
  * when the list is not empty. It writes the frames it looked at, so a human can look too.
  *
  * Usage:
- *   node tools/release/panel-360-gate.mjs [--url https://lucid-aethon.pages.dev/] [--out /tmp/panel360]
+ *   node tools/release/panel-360-gate.mjs [--url http://127.0.0.1:8788/] [--out /tmp/panel360]
+     (serve it first: npx wrangler pages dev lucid-web --port 8788 --kv LUCID_KV --d1 LUCID_DB=lucid-local)
  *
  * Exit 1 on any failed assertion, and exit 1 when it could not render at all: a gate that passes
  * because it never looked is the failure this file exists to catch.
@@ -23,7 +24,11 @@ import { tmpdir } from 'node:os';
 
 const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-const URL_ = arg('url', 'https://lucid-aethon.pages.dev/');
+/* Default to a local server, not production. Every page load against the deployed site runs the
+   Pages Function once per asset - about twenty invocations for one cold load - and the account's
+   free allowance is shared with real users; a gate that looks at layout has no reason to spend it.
+   Pass --url to look somewhere else. */
+const URL_ = arg('url', 'http://127.0.0.1:8788/');
 const OUT = arg('out', '/tmp/panel360');
 mkdirSync(OUT, { recursive: true });
 
@@ -129,6 +134,7 @@ for (const [label] of themes) {
     last.scrollIntoView({block:'end'}); const b=last.querySelector('.mem-del').getBoundingClientRect(); const c=card.getBoundingClientRect();
     return {btnBottom:Math.round(b.bottom), cardBottom:Math.round(c.bottom), btnRight:Math.round(b.right), viewW:document.documentElement.clientWidth,
             faded:getComputedStyle(card,'::after').height};})()`);
+  if (!reach) { fail(`${label}: could not read the 6-row card geometry, so this pass measured nothing`); continue; }
   console.log(`${label} 6 rows: btnBottom=${reach.btnBottom} cardBottom=${reach.cardBottom} fade=${reach.faded}`);
   if (reach.btnBottom > reach.cardBottom) fail(`${label}: with 6 rows the last Delete button is painted past the card edge (${reach.btnBottom} > ${reach.cardBottom})`);
   if (reach.btnRight > reach.viewW) fail(`${label}: with 6 rows the last Delete button runs past the screen`);

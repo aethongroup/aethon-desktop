@@ -14,6 +14,9 @@
   /* The key combinations stay Latin in every language: a translated key name would be a lie about
      which key to press, and the label in front of them is the only part a pack translates. */
   var KEYS_HINT = 'Ctrl/Cmd+K search, Ctrl/Cmd+Shift+O new chat, / focus message, Esc stop or close, Ctrl/Cmd+, settings';
+  /* tt lives in the download-sheet block further down this file, which is a separate closure: calling it
+     from here threw "tt is not defined" on every label this block paints. Each block resolves its own. */
+  function tt(s) { try { return window.trText ? window.trText(s) : s; } catch (e) { return s; } }
   function T(k) { return tt(tx[k]); }
   function toast(m) { try { if (typeof window.toast === 'function') window.toast(m); } catch (e) {} }
 

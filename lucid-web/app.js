@@ -14,7 +14,12 @@
    packaged app they would answer through a third party while the worker sat there unused, so they
    are dropped there and a dead endpoint shows up as an error instead of hiding behind someone
    else's model. */
-const PACKAGED = !(/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+/* The APK serves this page from https://localhost, so "the host is localhost" used to stand for "this is
+   the app". It also caught a local dev server on 127.0.0.1, which then sent every API call to production
+   instead of to the server it was being tested against - a local run measured the live site and reported
+   the local one. The bridge decides, not the hostname. */
+const NATIVE = !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : (window.Capacitor.platform && window.Capacitor.platform !== 'web')));
+const PACKAGED = NATIVE || !/^https?:$/.test(location.protocol);
 const API_ORIGIN = PACKAGED ? 'https://lucid-aethon.pages.dev' : '';
 const apiUrl = (u) => (PACKAGED && typeof u === 'string' && u.indexOf('/api/') === 0) ? API_ORIGIN + u : u;
 
@@ -2193,14 +2198,19 @@ function wire() {
     let j = {};
     try { j = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(j.error || ('http ' + r.status));
+    if (!body || body.op !== 'list') memListDrop();
     return j;
   }
-  /* One list request per load, shared by both callers - the panel at start-up and the data tab when it
-     renders - because with the account on a hard daily request budget a duplicate is a real cost. The
-     cached promise is dropped whenever the list changes, so a forget or a clear still re-reads it. */
-  let memListP = null;
+  /* Two callers read the list on a load - the panel at start-up and the data tab when it renders - and
+     the account is on a hard daily request budget, so requests made together share one promise. It is a
+     dedupe window, not a cache: once the promise settles the next read goes to the server, because the
+     list changes behind this page and a remembered empty answer is how the panel showed "Nothing saved
+     yet" over a list that had two rows in it. Any write drops it too. */
+  let memListP = null, memListFor = null;
+  function memListDrop() { memListP = null; memListFor = null; }
   function memList() {
-    if (!memListP) memListP = memCall({ op: 'list' });
+    const k = memKey();
+    if (!memListP || memListFor !== k) { memListFor = k; memListP = memCall({ op: 'list' }); memListP.then(memListDrop, memListDrop); }
     return memListP;
   }
   async function renderMemory() {
@@ -2216,7 +2226,7 @@ function wire() {
       const btn = document.createElement('button'); btn.className = 'ghost-btn mem-del'; btn.textContent = t('Delete');
       btn.onclick = async () => {
         btn.disabled = true;
-        try { await memCall({ op: 'forget', id: it.id }); memListP = null; await renderMemory(); }
+        try { await memCall({ op: 'forget', id: it.id }); await renderMemory(); }
         catch (e) { btn.disabled = false; toast(t('Try again')); }
       };
       li.appendChild(span); li.appendChild(btn); list.appendChild(li);
@@ -2226,7 +2236,7 @@ function wire() {
   const memClearBtn = $('#memClear');
   if (memClearBtn) memClearBtn.onclick = async () => {
     if (!askConfirm(t('Remove everything LUCID remembers here?'))) return;
-    try { await memCall({ op: 'clear' }); memListP = null; await renderMemory(); toast(t('Erased')); }
+    try { await memCall({ op: 'clear' }); await renderMemory(); toast(t('Erased')); }
     catch (e) { toast(t('Try again')); }
   };
   window.renderMemory = renderMemory;
