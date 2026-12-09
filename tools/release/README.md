@@ -186,3 +186,20 @@ workflow descriptions cost a wasted release on 2026-12-08.
 with "the android payload is not the one the manifest names" and the same three files hashed correctly
 minutes later, which is a read during the write. So the chain downloads every asset the manifest names
 and holds each to the manifest's own hash, retrying for a minute, and fails if one still does not match.
+
+## A release that published and a feed that says it did not
+
+Third in the same family as the four-file stamp and the workflow that never produced its release: a
+record describing work that did not happen, with every status green in between.
+
+On 2026-12-09 EON's desktop published 1.12.8 and the download feed kept serving 1.12.7. A pin table
+that did not exist, the generator and the worker were each blamed in turn. The answer was that
+nothing had told the feed to rebuild: `downloads-page.yml` rebuilds on `release: published`, and
+GitHub does not create a workflow run for an event a workflow raised with the default `GITHUB_TOKEN`,
+so our own releases never fired it. The last rebuild was a manual dispatch, and two releases had
+published after it.
+
+The fix is `tools/release/ask-feed-rebuild.sh`, called by every publish path: it dispatches the
+rebuild and fails the run if it cannot, so a publish cannot go green while the feed stays behind. The
+daily 03:37 UTC cron remains the backstop. A new publishing workflow gets one line calling it.
+
