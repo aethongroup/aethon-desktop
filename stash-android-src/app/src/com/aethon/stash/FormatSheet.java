@@ -39,6 +39,20 @@ public class FormatSheet {
         }
     }
 
+    /**
+     * The one place that knows a sheet has gone. Whoever needs to know it closed passes a Runnable
+     * here instead of setting its own listener, because a replaced listener is how the static field
+     * kept pointing at a dismissed dialog.
+     */
+    static void onClosed(final Dialog d, final Runnable then) {
+        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            public void onDismiss(android.content.DialogInterface di) {
+                if (openSheet == d) openSheet = null;
+                if (then != null) then.run();
+            }
+        });
+    }
+
     public static void show(final MainActivity a, final String url, final Done done) {
         Log.d("STASH", "sheet open: " + url);
         if (openSheet != null) {
@@ -60,9 +74,17 @@ public class FormatSheet {
         d.setCanceledOnTouchOutside(true);
         // However the sheet goes away - back, a tap outside, a choice - the field must not keep
         // pointing at a dialog that is no longer on screen.
-        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(android.content.DialogInterface di) {
-                if (openSheet == d) openSheet = null;
+        onClosed(d, null);
+        // And back closes it at the key, not only through the dialog's own handler: a sheet that
+        // stays up because one route to dismiss was not reached is the defect this guards.
+        d.setOnKeyListener(new android.content.DialogInterface.OnKeyListener() {
+            public boolean onKey(android.content.DialogInterface di, int code, android.view.KeyEvent e) {
+                if (code == android.view.KeyEvent.KEYCODE_BACK && e.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    Log.d("STASH", "sheet back");
+                    d.dismiss();
+                    return true;
+                }
+                return false;
             }
         });
         final LinearLayout card = UI.col(a);
