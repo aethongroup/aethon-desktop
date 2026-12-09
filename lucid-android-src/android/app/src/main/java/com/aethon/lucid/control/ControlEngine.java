@@ -226,14 +226,7 @@ public final class ControlEngine {
     private void runWifiTask() {
         step(1, "Opening Settings");
         if (halted()) return;
-        try {
-            Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            app.startActivity(i);
-        } catch (Throwable t) {
-            finish("failed", "Could not open Settings: " + t.getClass().getSimpleName());
-            return;
-        }
+        if (!bringSettingsForward()) return;
         if (!pause(2500)) return;
 
         step(2, "Looking for the Wi-Fi switch");
@@ -248,8 +241,27 @@ public final class ControlEngine {
                 if (halted()) return;
             }
         }
+        if (sw == null && lastMineWindows > 0 && lastOtherWindows == 0) {
+            /* The look had LUCID's own panel and nothing else, so there was no screen to search. A
+               person opening the panel mid-task does exactly this, and the panel has to be safe to
+               open. Bring Settings back to the front and look again, bounded. */
+            Log.i(TAG, "the search saw only LUCID's own panel; bringing Settings back and looking again");
+            publish(new State(true, 2, TOTAL_STEPS, "Bringing Settings back to the front...", null));
+            for (int attempt = 0; attempt < 2 && sw == null; attempt++) {
+                bringSettingsForward();
+                if (!pause(1500)) return;
+                sw = awaitSwitch(6000);
+                if (halted()) return;
+            }
+        }
         if (sw == null) {
-            finish("failed", "Could not find the Wi-Fi switch on this screen.");
+            /* Say which of the two things happened. "No switch on this screen" about a screen the
+               service never saw is the kind of green-adjacent sentence this project keeps paying for. */
+            if (lastMineWindows > 0 && lastOtherWindows == 0) {
+                finish("failed", "Could not see the screen: LUCID's own panel was in front of Settings.");
+            } else {
+                finish("failed", "Could not find the Wi-Fi switch on this screen.");
+            }
             return;
         }
 
@@ -278,6 +290,19 @@ public final class ControlEngine {
             return;
         }
         finish("done", "Wi-Fi is on.");
+    }
+
+    /** Puts the Wi-Fi Settings screen in front. False when the task has ended instead. */
+    private boolean bringSettingsForward() {
+        try {
+            Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            app.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            finish("failed", "Could not open Settings: " + t.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /* ------------------------------------------------------------- helpers */
@@ -359,6 +384,13 @@ public final class ControlEngine {
        from another app. A service in the second after it (re)connects looks exactly like that, and it
        is not the same thing as a screen with no switch on it. */
     private boolean lastLookUnsettled;
+
+    /* How many windows the last look had, split by who owns them. The harness run 48217249716 is the
+       evidence for these: with the panel open in front of Settings the service saw only LUCID's own
+       window, found nothing, and the task reported "no Wi-Fi switch on this screen" about a screen it
+       never had. Zero windows from another app is not the same fact as a screen without a switch. */
+    private int lastOtherWindows;
+    private int lastMineWindows;
 
     /** The Wi-Fi toggle, searched across every window the service can see. */
     private AccessibilityNodeInfo findSwitch() {
@@ -485,6 +517,8 @@ public final class ControlEngine {
             diag.append(" active threw ").append(t.getClass().getSimpleName());
         }
         diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
+        lastOtherWindows = other.size();
+        lastMineWindows = mine.size();
         /* Settled means the system has told the service which window is active, or has handed it a
            window from another app. Anything else is the gap after a (re)connect. */
         lastLookUnsettled = activeWasNull && other.isEmpty();
