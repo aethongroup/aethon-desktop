@@ -229,7 +229,23 @@ jobs:
               for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
               $n = $lines.Count
             }
-            if ($el -gt 600) { $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s" }
+            if ($el -gt 600) {
+              # The last run's hook log was 28 bytes and stopped after "running it", so a timeout said
+              # nothing about what the setup was doing. Print the state that can be read at the moment
+              # of the stall: the hook log verbatim, the processes the installer left running, the
+              # payload beside the setup, and anything it wrote into the install dir.
+              $hook = "$env:TEMP\ident-hook.log"
+              $hookLen = if (Test-Path $hook) { (Get-Item $hook).Length } else { -1 }
+              Write-Host "--- hook log, $hookLen bytes, verbatim:"
+              if (Test-Path $hook) { Get-Content $hook -Raw | Write-Host }
+              Write-Host "--- setup process: pid $($p.Id)"
+              Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'IDENT|Sentrix|Uninstall|nsis|Au_|setup|consent' } | ForEach-Object { Write-Host ("  {0} pid={1} started={2} title='{3}'" -f $_.ProcessName, $_.Id, $_.StartTime, $_.MainWindowTitle) }
+              Write-Host "--- payload files beside the setup:"
+              Get-ChildItem $PWD -Filter '*Payload*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  {0} {1}" -f $_.Name, $_.Length) }
+              Write-Host "--- written into $dir since the setup started:"
+              Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $t0 } | Select-Object -First 20 | ForEach-Object { Write-Host ("  {0} {1}" -f $_.FullName.Replace($dir, ''), $_.Length) }
+              $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
+            }
             Start-Sleep -Seconds 3
           }
           Write-Host ("new setup finished in {0} s, exit code {1}" -f [int]((Get-Date) - $t0).TotalSeconds, $p.ExitCode)
