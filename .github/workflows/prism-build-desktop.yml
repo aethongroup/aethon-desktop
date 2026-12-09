@@ -88,14 +88,27 @@ jobs:
           grep -q "https://datumhq.pages.dev/datum-account.js" "$WEB/index.html" || { echo "FAIL: payload index.html does not load the shared account script"; exit 1; }
           grep -q "data-datum-account" "$WEB/index.html" || { echo "FAIL: payload index.html has no account host for the shared modal"; exit 1; }
           if [ -f "$WEB/aethon-auth.js" ]; then echo "FAIL: payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
-          echo "payload ok: $NAME, web build $BUILD, $(find "$WEB" -type f | wc -l) files"
-          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          # The payload's sw.js names the web build its own files belong to. The page above is whatever
+          # the site serves now. A package of the two is one build's page over another build's assets,
+          # and the label below would be the payload's id while the person runs the fetched page - so a
+          # disagreement is refused here, named, instead of shipped. Cut the payload from the tree that
+          # built the live page; nothing in this repo makes payloads, so this is the only place the two
+          # can be compared before they are welded together.
+          PAGE_ID=$(node tools/release/stamp-id.mjs --page "$WEB/index.html") \
+            || { echo "FAIL: the fetched page's stamp '$STAMP' is not a build id"; exit 1; }
+          PAYLOAD_ID=$(node tools/release/stamp-id.mjs --cache-name "$BUILD") \
+            || { echo "FAIL: the payload's cache name '$BUILD' carries no build id"; exit 1; }
+          if [ "$PAGE_ID" != "$PAYLOAD_ID" ]; then
+            echo "FAIL: the live page is build $PAGE_ID and the payload's assets are $PAYLOAD_ID (sw.js CACHE=$BUILD). This package would wrap one build's page over another's files; make the payload from the tree that built $PAGE_ID."
+            exit 1
+          fi
+          echo "payload ok: $NAME, web build $PAGE_ID (fetched page and payload agree), $(find "$WEB" -type f | wc -l) files"
+          echo "build=$PAGE_ID" >> "$GITHUB_OUTPUT"
           # The id on its own, read by tools/release/stamp-id.mjs so its shape lives in one place. It is
           # computed here, where the repository is checked out, and handed to the publish job: that job has
           # no checkout, so a step there could not run the reader.
-          WEB_ID=$(node tools/release/stamp-id.mjs --cache-name "$BUILD") \
-            || { echo "FAIL: the payload's cache name '$BUILD' carries no build id"; exit 1; }
-          [ -n "$WEB_ID" ] || { echo "FAIL: the payload's cache name '$BUILD' gave an empty id"; exit 1; }
+          WEB_ID="$PAGE_ID"
+          [ -n "$WEB_ID" ] || { echo "FAIL: the fetched page gave an empty build id"; exit 1; }
           echo "web_id=$WEB_ID" >> "$GITHUB_OUTPUT"
           echo "web_sha=$(find "$WEB" -type f -exec sha256sum {} + | sed "s#$WEB/##" | sort -k2 | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           cp -a "$WEB" /tmp/payload-web
