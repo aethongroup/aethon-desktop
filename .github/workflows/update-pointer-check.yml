@@ -1,0 +1,29 @@
+name: The update pointer names a published build
+# Al-Hayat's Android app reads its "App update" banner from a version.json on the site it ships
+# with. On 2026-12-09 that pointer offered 2.4 (versionCode 15) while the newest published release
+# was 2.3.0 (versionCode 14): another agent had deployed a candidate to the same Pages project, so
+# every phone running the app was offered a build nobody published and nobody tested on a device.
+#
+# Nothing was wrong with the pointer's own bytes - it named an APK that existed and hashed to what
+# it said. The question nobody asked was whether that build is one a person can get. This asks it
+# against the releases, on a cadence, because the pointer lives on a site several agents deploy to.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+jobs:
+  alhayat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Al-Hayat's update pointer resolves to a published release with the same sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release/check-update-pointer.py \
+            --pointer https://alhayat-789.pages.dev/version.json \
+            --repo ${{ github.repository }} \
+            --tag-prefix alhayat-android-v
