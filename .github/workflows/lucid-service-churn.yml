@@ -1,0 +1,65 @@
+name: LUCID accessibility service churn
+# Not a gate and it publishes nothing. It measures the two numbers the 1.9.83 work is judged by:
+# bind/unbind cycles in a sixty-second idle window, and five tasks in a row with their outcomes.
+# It keeps the system's own AccessibilityManagerService lines for the whole run, dumped at the end,
+# because the gate's snapshot is taken after the first task and never sees the churn that starts later.
+on:
+  push:
+    branches: [diag/stop-panel]
+  workflow_dispatch:
+
+# A draft release is only visible to a token that could also publish it.
+permissions:
+  contents: write
+
+jobs:
+  churn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the draft asset and say which bytes these are
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=lucid-android-v1.9.83
+          ASSET=LUCID-1.9.83-release.apk
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/$ASSET" | cut -d' ' -f1)
+          echo "downloaded $ASSET from $TAG: $(stat -c%s "$RUNNER_TEMP/dl/$ASSET") bytes, sha256 $GOT"
+          cp "$RUNNER_TEMP/dl/$ASSET" "$GITHUB_WORKSPACE/release.apk"
+          echo "APK_SHA256=$GOT" >> "$GITHUB_ENV"
+
+      - name: Idle churn, then five tasks
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/churn-evidence
+        with:
+          api-level: '33'
+          script: "set +e; bash lucid-android-src/gate/service-churn.sh; echo CHURN_EXIT=$? >> \"$GITHUB_ENV\""
+
+      - name: What this run measured
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "CHURN_EXIT=${CHURN_EXIT:-missing}"
+            echo "apk sha256 ${APK_SHA256:-unknown}"
+            echo
+            cat churn-evidence/churn-verdict.txt 2>/dev/null || echo "no verdict file was written"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-churn
+          path: |
+            churn-evidence
+          if-no-files-found: warn
+          retention-days: 14
