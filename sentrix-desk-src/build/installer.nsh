@@ -38,6 +38,18 @@
   FileWrite $9 "$$sw=[Diagnostics.Stopwatch]::StartNew()$\r$\n"
   FileWrite $9 "function L([string]$$m){ Add-Content -LiteralPath $$log -Value ('['+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s] '+$$m) -Encoding UTF8 }$\r$\n"
   FileWrite $9 "L 'migrate start'$\r$\n"
+  ; Who the hook is decides which hive it reads. On 9 Dec the hook logged "old entries found: 0"
+  ; while the harness, at the same second, read one HKCU entry for Sentrix 2.2.12 - and HKCU is
+  ; not redirected, so the two readers were not looking at two views of one hive, they were
+  ; looking at two hives. Under SYSTEM, or any token that is not the user who installed the old
+  ; app, HKCU is that other user's hive and %APPDATA% is that other user's profile, which explains
+  ; both zeros at once. So the hook names itself before it reads anything.
+  FileWrite $9 "$$who=''; try{ $$who=(whoami) }catch{ $$who='whoami failed: '+$$_.Exception.Message }; L ('identity: whoami '+$$who)$\r$\n"
+  FileWrite $9 "$$whoU=''; try{ $$whoU=[Environment]::UserName }catch{ $$whoU='failed: '+$$_.Exception.Message }; L ('identity: [Environment]::UserName '+$$whoU)$\r$\n"
+  FileWrite $9 "L ('identity: USERPROFILE '+$$env:USERPROFILE)$\r$\n"
+  FileWrite $9 "L ('identity: APPDATA '+$$env:APPDATA)$\r$\n"
+  FileWrite $9 "L ('identity: whoami /user '+((whoami /user 2>&1) -join ' '))$\r$\n"
+  FileWrite $9 "$$bits='32'; if([Environment]::Is64BitProcess){ $$bits='64' }; L ('identity: process bitness '+$$bits)$\r$\n"
   FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'sentrix processes stopped'$\r$\n"
@@ -100,6 +112,9 @@
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'old program folder removed'$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  ; Again at the end: if anything the hook runs changes its own identity, the two readings differ
+  ; and the log says so rather than leaving one reading to be trusted.
+  FileWrite $9 "$$who2=''; try{ $$who2=(whoami) }catch{ $$who2='failed' }; L ('identity after: whoami '+$$who2+' | APPDATA '+$$env:APPDATA)$\r$\n"
   FileWrite $9 "L ('migrate done in '+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s')$\r$\n"
   FileClose $9
 
