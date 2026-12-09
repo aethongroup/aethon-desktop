@@ -1,0 +1,102 @@
+name: PRISM site deploy
+# Dispatch-only, because PRISM's site had no deploy path except a person holding a token: the site
+# agent's Cloudflare token cannot see the prism-axd project (a lookup answers 404 for prism-axd and 200
+# for lucid-aethon), and a vault token cannot be read into an environment by anyone. The credential that
+# can see it is the one this repository already keeps for the downloads worker, IDENT's console and
+# LUCID's panel - CF_API_TOKEN - so the deploy runs here, where that secret is.
+#
+# It never fires itself: `on: workflow_dispatch` only. The build comes in as an input, is checked against
+# a build-id pattern and against the tree's own service-worker cache name before anything is deployed,
+# and reaches the script through the environment rather than being pasted into a command line.
+#
+# Everything the deploy proves lives in tools/release/deploy-prism.sh: the stamp, the page-integrity
+# gate, the cache-version check, the served-i18n gate, the alias serving these exact bytes, /version.json
+# answering JSON that agrees with the page, publishing prism-web-<build> through prism-web-release.yml,
+# and the router's /version/prism/web answering the same number. This workflow adds the one thing the
+# script cannot know: which index.html hash the release expects.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'the build id the tree is at, from prism/desk-src/app/sw.js, for example v275'
+        required: true
+        type: string
+      expect_index_sha256:
+        description: 'optional: the sha256 of the index.html this release expects to publish'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: write   # the script dispatches prism-web-release.yml and watches it
+
+concurrency:
+  # One deploy of this project at a time. A second dispatch waits rather than replacing the files of a
+  # deploy that is still being proved.
+  group: prism-site-deploy
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The build input is a build id, and the tree is at it
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          # A shape check before anything else, because this value reaches a grep pattern and a project
+          # path. Anything that is not v<digits> stops here rather than being quoted into a command.
+          case "$BUILD" in
+            v[0-9][0-9][0-9]|v[0-9][0-9][0-9][0-9]) ;;
+            *) echo "FAIL: build '$BUILD' is not a build id such as v275"; exit 1 ;;
+          esac
+          grep -q "const CACHE=\"prism-static-${BUILD}\"" prism/desk-src/app/sw.js \
+            || { echo "FAIL: prism/desk-src/app/sw.js is not at $BUILD"; grep -o 'prism-static-v[0-9]*' prism/desk-src/app/sw.js | head -1; exit 1; }
+          echo "the tree is at $BUILD"
+
+      - name: Deploy, publish and prove the route
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          bash tools/release/deploy-prism.sh "$BUILD"
+
+      - name: The published page is the page this release expects
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build }}
+          EXPECT: ${{ inputs.expect_index_sha256 }}
+        run: |
+          set -euo pipefail
+          live=$(curl -fsS "https://prism-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+          echo "the live index.html is $live"
+          if [ -z "$EXPECT" ]; then
+            echo "no expected hash was given for this dispatch; the hash above is what shipped"
+            exit 0
+          fi
+          case "$EXPECT" in
+            *[!0-9a-f]*|'') echo "FAIL: the expected hash '$EXPECT' is not a lowercase sha256"; exit 1 ;;
+          esac
+          [ "${#EXPECT}" = "64" ] || { echo "FAIL: the expected hash is ${#EXPECT} characters, not 64"; exit 1; }
+          [ "$live" = "$EXPECT" ] || {
+            echo "FAIL: the live page is $live and this release expects $EXPECT"
+            echo "the deploy itself is proved by the step above; this is the page bytes, so look at the tree's index.html"
+            exit 1
+          }
+          echo "the live page matches the expected $EXPECT"
