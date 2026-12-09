@@ -199,8 +199,13 @@ jobs:
           python3 - <<'PY'
           import json, sys, time, urllib.request
           def get(u):
+              # Cloudflare answers 403 to Python's default urllib user agent on both hosts, while the
+              # same URL from curl in the step above answers normally. That is a bot rule, not a
+              # disagreement between the two stores, so the request identifies itself the way curl does.
               sep = '&' if '?' in u else '?'
-              with urllib.request.urlopen(u + sep + 'cb=' + str(int(time.time())), timeout=30) as r:
+              req = urllib.request.Request(u + sep + 'cb=' + str(int(time.time())),
+                                           headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'})
+              with urllib.request.urlopen(req, timeout=30) as r:
                   return json.loads(r.read().decode())
           def one(u):
               # A refused read is a retry, not a verdict: Cloudflare answered 403 to this runner on the
