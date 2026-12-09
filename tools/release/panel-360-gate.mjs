@@ -10,7 +10,7 @@
  * when the list is not empty. It writes the frames it looked at, so a human can look too.
  *
  * Usage:
- *   node tools/release/panel-360-gate.mjs [--url http://127.0.0.1:8788/] [--out /tmp/panel360]
+ *   node tools/release/panel-360-gate.mjs [--url http://127.0.0.1:8788/] [--out /tmp/panel360] [--allow-writes]
      (serve it first: npx wrangler pages dev lucid-web --port 8788 --kv LUCID_KV --d1 LUCID_DB=lucid-local)
  *
  * Exit 1 on any failed assertion, and exit 1 when it could not render at all: a gate that passes
@@ -31,6 +31,17 @@ const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i
 const URL_ = arg('url', 'http://127.0.0.1:8788/');
 const OUT = arg('out', '/tmp/panel360');
 mkdirSync(OUT, { recursive: true });
+
+/* This gate WRITES to whatever host it is given: it seeds two rows, seeds four more, deletes one and
+   clears the list. Pointed at production, that is somebody's real memories in the blast radius, and a
+   gate whose proof is "clear all left 0 on the server" can only be proved by clearing. So it refuses a
+   non-local host unless the caller says, on the command line, that it means it. */
+const LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test((() => { try { return new URL(URL_).hostname; } catch (e) { return ''; } })());
+if (!LOCAL && !argv.includes('--allow-writes')) {
+  console.log('REFUSED panel-360: ' + URL_ + ' is not a local server. This gate seeds, deletes and clears rows,');
+  console.log('so it will not run against a host it could damage. Pass --allow-writes if that host is a test copy.');
+  process.exit(1);
+}
 
 const W = 360, H = 800;
 const CDP = 9200 + Math.floor(Math.random() * 400);

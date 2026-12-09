@@ -67,7 +67,7 @@ jobs:
       - name: The same gate must go red on a page with no panel
         run: |
           set -e
-          if node tools/release/panel-360-gate.mjs --url https://example.com/ --out /tmp/panel360-bad; then
+          if node tools/release/panel-360-gate.mjs --url https://example.com/ --out /tmp/panel360-bad --allow-writes; then
             echo 'FAIL: the gate passed on a page with no LUCID panel, so it is not checking anything'; exit 1
           fi
           echo 'the gate went red on a page with no panel, as it must'

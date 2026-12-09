@@ -64,8 +64,8 @@ function geminiBody(messages, max, thinking, budget) {
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   return body;
 }
-async function geminiCall(env, messages, max, stream, budget) {
-  const key = geminiKey(env);
+async function geminiCall(env, messages, max, stream, budget, keyOverride) {
+  const key = keyOverride || geminiKey(env);
   if (!key) throw new Error('no-gemini-key');
   let last = 'none';
   for (const step of GEMINI_CHAIN) {
@@ -79,6 +79,39 @@ async function geminiCall(env, messages, max, stream, budget) {
   }
   throw new Error('gemini-' + last);
 }
+/* --- the chat chain -------------------------------------------------------------------------
+   Measured 2026-12-09: text.pollinations.ai lists one model (openai-fast) and its 402 is a per-IP
+   rate limit, and a Worker shares its egress IPs, so on the chat path it was a coin flip that also
+   cost a round trip. It is off chat and stays on /image, where tonight's log shows it was the only
+   route that actually returned an image. The order below is the approved one: two Gemini projects
+   (quotas are per project, so a second key in the same project buys nothing), then Groq, then
+   Workers AI, then an honest badge. */
+const CHAT_DEADLINE = 20000;
+const HOP_DEADLINE = 8000;
+const CHAT_GROQ_MODEL = 'openai/gpt-oss-120b';
+const CHAT_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+
+async function groqCall(env, messages, max) {
+  const key = env && env.GROQ_API_KEY;
+  if (!key) throw new Error('no-key');
+  const r = await timeout(fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model: CHAT_GROQ_MODEL, messages, max_tokens: max, stream: true })
+  }), HOP_DEADLINE);
+  if (!r.ok) throw new Error('http' + r.status);
+  return r;
+}
+/* The badge is the last thing a person sees when nothing answered, so it says when to come back
+   rather than showing a spinner with no end. Gemini's daily quota resets at midnight Pacific (10:00
+   Cairo), Workers AI's free allocation at midnight UTC (02:00 Cairo); a hop's own Retry-After wins. */
+function chatBadge(ar, retrySeconds) {
+  const mins = Math.max(1, Math.round((retrySeconds || 60) / 60));
+  return jsonReply(ar
+    ? 'الخدمة مشغولة دلوقتي. جرّب تاني بعد ' + mins + ' دقيقة.'
+    : 'The assistant is busy right now. Try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + '.', 'badge');
+}
+
 // Gemini SSE -> the OpenAI-style SSE the app already reads (choices[0].delta.content).
 function geminiSse(upstream) {
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -358,59 +391,46 @@ async function brain(env, body, ctx) {
     return sseTextOf(built.text, 'build ' + built.model);
   }
   const hard = isHard(messages, body.mode);
-  if (geminiKey(env)) {
-    /* A hard written question gets room to reason. A phone call does not: a person waits through
-       silence and hangs up. */
-    const budget = (!voice && hard) ? 1024 : 0;
-    const tg = Date.now();
-    try {
-      const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget);
-      usage(env, ctx, 'chat', 'gemini ' + g.model, 1, Date.now() - tg);
-      return sseOf(geminiSse(g.res), 'gemini ' + g.model + (budget ? '+think' : ''));
-    } catch (e) { usage(env, ctx, 'chat', 'gemini', 0, Date.now() - tg); }
-  }
-  for (const m of ['openai-fast']) {
+  /* One chain, one wall clock. A hard written question gets room to reason; a phone call does not,
+     because a person waits through silence and hangs up. */
+  const budget = (!voice && hard) ? 1024 : 0;
+  const t0 = Date.now();
+  const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
+  const hops = [];
+  keys.forEach((k, i) => GEMINI_CHAIN.forEach(step => hops.push({ provider: 'gemini' + (i + 1), model: step.model, kind: 'gemini', key: k, thinking: step.thinking })));
+  if (env.GROQ_API_KEY) hops.push({ provider: 'groq', model: CHAT_GROQ_MODEL, kind: 'groq' });
+  hops.push({ provider: 'workersai', model: CHAT_AI_MODEL, kind: 'ai' });
+  let retryAfter = 0;
+  for (let n = 0; n < hops.length; n++) {
+    const hop = hops[n], hopIndex = n + 1;
+    const left = CHAT_DEADLINE - (Date.now() - t0);
+    if (left < 700) { usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' deadline', 0, 0); break; }
     const tp = Date.now();
     try {
-      const t = await pollinations(messages, m);
-      usage(env, ctx, 'chat', 'pollinations ' + m, 1, Date.now() - tp);
-      return jsonReply(t, 'pollinations ' + m);
-    } catch (e) { usage(env, ctx, 'chat', 'pollinations ' + m, 0, Date.now() - tp); }
-  }
-  if (env.AI) {
-    if (hard) {
-      // fan out to several experts, then synthesize
-      const experts = body.mode === 'code' ? [M.code, M.big, M.mistral] : [M.big, M.mistral, M.gemma];
-      const drafts = (await Promise.allSettled(experts.map(m => ai(env, m, messages)))).filter(r => r.status === 'fulfilled').map(r => r.value);
-      if (drafts.length >= 2) {
-        const question = lastU.content.replace(/\n\n\(Reply in[^)]*\)$/, '');
-        const synth = [
-          messages[0],
-          { role: 'user', content: `User question:\n${question}\n\nCandidate answers from internal experts (may contain errors):\n\n${drafts.map((d, i) => `[Expert ${i + 1}]\n${d}`).join('\n\n')}\n\nWrite the single best final answer to the user. Merge the strongest points, fix mistakes, keep complete code if code is needed, and do not mention experts or drafts. ${langRule}` }
-        ];
-        try {
-          const stream = await env.AI.run(M.big, { messages: synth, stream: true, max_tokens: 2048 });
-          return sseOf(stream, 'ensemble x' + drafts.length);
-        } catch (e) { /* fall through */ }
-      } else if (drafts.length === 1) return jsonReply(drafts[0], 'single-draft');
-    }
-    for (const m of [body.mode === 'code' ? M.code : M.big, M.mistral, M.small]) {
-      const ta = Date.now();
-      try {
-        const r = await env.AI.run(m, { messages, stream: true, max_tokens: 2048 });
-        usage(env, ctx, 'chat', m, 1, Date.now() - ta);
-        return sseOf(r, m);
-      }
-      catch (e) {
-        usage(env, ctx, 'chat', m, 0, Date.now() - ta);
-        /* 4006 is the daily neuron allowance. Every remaining Workers AI model fails the same way,
-           so walking the rest of the chain spends his seconds to learn what we already know. */
-        if (/4006|neurons|allocation|quota/i.test(String((e && e.message) || e))) break;
-      }
+      const r = await timeout((async () => {
+        /* Gemini speaks its own SSE; the app reads OpenAI-style SSE, so the stream is converted here.
+           Passing the raw Response through produced the body "[object Response]" - a live break caught
+           by the first nonce question after the deploy. */
+        if (hop.kind === 'gemini') { const g = await geminiCall(env, messages, voice ? 500 : 2048, true, budget, hop.key); return geminiSse(g.res); }
+        if (hop.kind === 'groq') return await groqCall(env, messages, voice ? 500 : 2048);
+        return await env.AI.run(CHAT_AI_MODEL, { messages, stream: true, max_tokens: 2048 });
+      })(), Math.min(HOP_DEADLINE, left));
+      const ms = Date.now() - tp;
+      usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex, 1, ms);
+      /* Which hop carried the last answer, readable from /api/health. Provider, model and time only:
+         no key material, ever. */
+      try { if (env.LUCID_KV && ctx && ctx.waitUntil) ctx.waitUntil(env.LUCID_KV.put('chat:lasthop', JSON.stringify({ provider: hop.provider, model: hop.model, ms, at: new Date().toISOString() }))); } catch (e) {}
+      return sseOf(r, hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && budget ? '+think' : ''));
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      const hm = /http(\d+)/.exec(msg);
+      const code = /timeout/.test(msg) ? 'timeout' : hm ? 'http' + hm[1] : (msg === 'no-key' ? 'no-key' : msg.slice(0, 24));
+      if (/http429|http402|4006/.test(code)) retryAfter = retryAfter || 60;
+      usage(env, ctx, 'chat', hop.provider + ' ' + hop.model + ' hop' + hopIndex + ' ' + code, 0, Date.now() - tp);
     }
   }
-  const ar = /[\u0600-\u06FF]/.test(JSON.stringify(body.messages || '').slice(-400));
-  return jsonReply(ar ? 'لسه بفكر وشبكتي زحمة دلوقتي. ابعت رسالتك تاني بعد ثواني وهرد عليك.' : 'My connection is busy right now. Please send that again in a few seconds.', 'fallback-text');
+  /* Nothing answered. Say so and say when to come back - never a spinner without a deadline. */
+  return chatBadge(/[\u0600-\u06FF]/.test(String(lastU ? lastU.content : '')), retryAfter || 60);
 }
 
 
@@ -633,6 +653,13 @@ async function handleTts(url, env, ctx) {
 /* GET /api/health          the voice chain and what each language last used
    GET /api/health?tts=1    actually synth a word per language and report who answered and how fast */
 async function handleHealth(url, env) {
+  try { return await healthBody(url, env); }
+  catch (e) {
+    /* A degraded health check still answers JSON: an HTML page here reads as "the app is alive". */
+    return new Response(JSON.stringify({ ok: false, error: String((e && e.message) || e).slice(0, 160) }), { status: 500, headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+}
+async function healthBody(url, env) {
   const ai = !!(env && env.AI);
   const chain = {
     en: ai ? ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1', 'google'] : ['google'],
@@ -648,7 +675,11 @@ async function handleHealth(url, env) {
     const m = /const C\s*=\s*"([^"]+)"/.exec(t);
     if (m) build = m[1];
   } catch (e) {}
-  const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, probe: null };
+  /* Which hop carried the last chat answer, so "who is serving this" is answerable from the endpoint
+     alone. Provider, model and ms - no key material. */
+  let chatLast = null;
+  try { if (env && env.LUCID_KV) chatLast = JSON.parse((await env.LUCID_KV.get('chat:lasthop')) || 'null'); } catch (e) {}
+  const out = { ok: true, build, at: new Date().toISOString(), ai, chain, last: ttsSeen.last, lastAt: ttsSeen.at, chatLast, probe: null };
   /* GET /api/health reads back the last 24 hours of provider outcomes, so "how many calls, what
      succeeded" is one request instead of a night of probing. */
   if (env && env.LUCID_DB) {
