@@ -81,8 +81,7 @@ var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android",
 // live site IS the web version of CORTEX, and a second package would pretend to be something it is
 // not. Same for ORION on Windows: the Simulator is a different product with its own route.
 var NO_BUILD_REASON = {
-  "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose.",
-  "orion:windows": "ORION ships an Android system and an ISO. The Windows program that runs its installer is the ORION Simulator, which has its own product route."
+  "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose."
 };
 
 function noBuildMessage(product, os) {
