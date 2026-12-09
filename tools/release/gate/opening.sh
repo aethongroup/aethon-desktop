@@ -107,7 +107,11 @@ echo "=== every frame, measured against the app's own fill"
 if [ -n "$FILL" ] && [ "${GOT:-0}" -ge 4 ]; then
   ( cd . && python3 "$HERE/opening-frames.py" "$FILL" ev/f*.png ) | tee ev/opening-frames.txt | sed 's/^/  /'
 else
-  echo "  (not measured: no fill given, or too few frames)"
+  # No fill, or too few frames: the frames are never measured against the app's own surface, and the
+  # checks below read a file that was never written. Saying "not measured" in a note and then
+  # reporting a verdict is the shape that lets a run nobody measured print a RESULT line.
+  echo "NOT A PASS: FILL is not set (or only ${GOT:-0} frames came back), so the frames were never measured against the app's own fill" >&2
+  exit 3
 fi
 
 echo "=== does the mark ever move or redraw"

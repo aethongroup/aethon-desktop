@@ -81,7 +81,16 @@ export function compare(web, desk, label = 'desktop/renderer') {
   const b = new Set(walk(desk));
   for (const rel of [...a].sort()) if (!b.has(rel)) problems.push(`missing from ${label}: ${rel}`);
   const pagePath = path.join(desk, 'index.html');
-  const page = fs.existsSync(pagePath) ? fs.readFileSync(pagePath, 'utf8') : '';
+  /* Read, or say which file could not be read. A page that is not there used to become '', which made
+     every file the tree carries alone look like stale weight instead of a file the page still loads -
+     the one distinction this function exists to make, decided by a file nothing had read. */
+  let page;
+  try {
+    page = fs.readFileSync(pagePath, 'utf8');
+  } catch (e) {
+    problems.push(`missing from ${label}: index.html, which decides whether a file is still loaded, could not be read (${e.code || e.message})`);
+    return { problems, stale };
+  }
   for (const rel of [...b].sort()) {
     if (a.has(rel)) continue;
     const referenced = page.includes(rel) || page.includes(rel.split('/').pop());

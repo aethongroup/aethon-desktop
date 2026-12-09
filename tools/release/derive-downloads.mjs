@@ -321,13 +321,25 @@ for (const product of Object.keys(PRODUCTS)) {
 }
 
 // ---- the previous feed, so a row can never move backwards -----------------------------------------
-// Read from the deployed feed by default: the question "would this publish go backwards" is only
-// answerable against what is published now, not against a plan file or a remembered version.
-const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || 'https://datum-dl.pages.dev/versions.json'));
+// The question "would this publish go backwards" is only answerable against what is published now,
+// not against a plan file or a remembered version - but the host that answers it is an input, not a
+// fact this file knows. It is named once in tools/release/previous-feed.json, a caller can override
+// it, and a run that cannot name one stops instead of going green having compared nothing.
+const FEED_CONFIG = join(HERE, 'previous-feed.json');
+const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || committedFeed()));
 const NO_PREVIOUS = process.argv.includes('--no-previous');
+
+function committedFeed() {
+  try { return JSON.parse(readFileSync(FEED_CONFIG, 'utf8')).url || ''; }
+  catch (e) { console.log(`previous feed: ${FEED_CONFIG} could not be read (${e.code || e.message}), so no feed is named`); return ''; }
+}
 
 async function loadPrevious() {
   if (NO_PREVIOUS) return null;
+  if (!PREVIOUS) {
+    console.error('FAIL: no previous feed is named, so "would this publish go backwards" cannot be answered: pass --previous <url or path>, set DATUM_PREVIOUS_FEED, or commit tools/release/previous-feed.json');
+    process.exit(1);
+  }
   try {
     if (/^https?:/i.test(PREVIOUS)) {
       const res = await fetch(PREVIOUS, { headers: { 'cache-control': 'no-cache' } });

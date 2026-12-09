@@ -523,13 +523,16 @@ FADE_LOG=/tmp/almahdy-fade-log.txt \
   python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
+# grep -c prints 0 when the file was read and nothing matched, and nothing at all when the file could
+# not be read. Those are two different answers - "the app logged no fade step" and "the log was not
+# there" - and the second used to become a 0 and print as a measurement of the app.
 FADE_STEPS=$(grep -c "cover alpha=" /tmp/almahdy-fade-log.txt 2>/dev/null || true)
-FADE_STEPS=${FADE_STEPS:-0}
+[ -n "$FADE_STEPS" ] || FADE_STEPS=UNREADABLE
 FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 FADE_STEP_FIRST=$(printf '%s\n' "$FADE_STEP_TIMES" | sed -n '1p')
 FADE_STEP_LAST=$(printf '%s\n' "$FADE_STEP_TIMES" | tail -1)
 FADE_STEP_SPREAD=""
-if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STEPS" -gt 1 ]; then
+if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STEPS" != UNREADABLE ] && [ "$FADE_STEPS" -gt 1 ]; then
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
 echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"

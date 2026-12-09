@@ -40,6 +40,7 @@ EXPECT_VCODE=${EXPECT_VCODE:?EXPECT_VCODE is required}
 EXPECT_VNAME=${EXPECT_VNAME:-}
 ACTIVITY=${ACTIVITY:-}
 LOGCAT_TAG=${LOGCAT_TAG:-}
+# defaulted-input-ok: the default runs the file-survives-the-update check; only PERSISTENCE=false skips it, so an absent value cannot turn the check off
 PERSISTENCE=${PERSISTENCE:-true}
 
 EV=${EV:-ev}
@@ -336,6 +337,8 @@ fi
 if [ -n "$EXPECT_VNAME" ]; then
   if [ "$GOTV" = "$EXPECT_VNAME" ]; then pass "versionname-after-update" "versionName $GOTV"
   else fail "versionname-after-update" "versionName is '$GOTV', expected '$EXPECT_VNAME'"; fi
+else
+  couldnot "versionname-after-update" "EXPECT_VNAME is not set, so the versionName the update must carry was never asserted"
 fi
 
 # 8. The app came back, and the file survived it.
@@ -353,6 +356,8 @@ if [ -n "$LOGCAT_TAG" ]; then
     "") couldnot "persistence-grant" "the app logged nothing under tag $LOGCAT_TAG" ;;
     *) fail "persistence-grant" "$LINE" ;;
   esac
+else
+  couldnot "persistence-grant" "LOGCAT_TAG is not set, so the app's own persistence line was never read"
 fi
 
 adb logcat -d > "$EV/logcat.txt" 2>/dev/null || true
