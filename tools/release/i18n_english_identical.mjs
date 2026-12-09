@@ -24,9 +24,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const app = process.argv[2] || 'prism/desk-src/app';
+const argv = process.argv.slice(2);
+const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+const app = (argv[0] && !argv[0].startsWith('--')) ? argv[0] : 'prism/desk-src/app';
 const ALLOW = 'tools/release/i18n-identical-allowlist.json';
-const SCOPE = ['es', 'fr', 'de', 'pt', 'it', 'ru', 'tr', 'hi', 'id', 'ja', 'ko', 'zh-CN'];
+/* --painted FILE is the device read's own output: locale, language, direction and the visible lines.
+ * --lang CODE limits the verdict to the language that run measured. */
+const paintedFile = flag('--painted');
+const onlyLang = flag('--lang');
+const SCOPE = onlyLang ? [onlyLang] : ['es', 'fr', 'de', 'pt', 'it', 'ru', 'tr', 'hi', 'id', 'ja', 'ko', 'zh-CN'];
 
 const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
 const start = html.indexOf('const I18N=');
@@ -79,6 +85,47 @@ const exempt = (k) => {
   return false;
 };
 
+/* The painted page, as asked keys.
+ *
+ * The reference above is the inline dictionary, and hi's "Studio" was outside it: the checker never
+ * asked the key, the device gate painted STUDIO on the phone, and both were right about what they
+ * measured. A painted line that matches exactly one pack value names that key as asked; a line that
+ * matches several keys names none of them, because guessing which one the page meant would put a
+ * confident answer on an uncertain read. Undecided is counted, never silently dropped. */
+const paintedAsked = new Set();
+let paintedLines = 0, paintedMatched = 0, undecided = 0, paintedLocale = null, paintedDir = null;
+if (paintedFile) {
+  if (!fs.existsSync(paintedFile)) {
+    console.error(`FAIL: the painted-page file ${paintedFile} does not exist, so the keys the device showed were not asked`);
+    process.exit(1);
+  }
+  const page = JSON.parse(fs.readFileSync(paintedFile, 'utf8'));
+  paintedLocale = page.locale || page.lang || null;
+  paintedDir = page.dir || null;
+  const code = onlyLang || String(page.lang || '').toLowerCase();
+  const pack = fleet[code];
+  if (!pack) { console.error(`FAIL: the painted page is ${code || '(no language)'} and no pack carries it`); process.exit(1); }
+  const collapse = (s) => String(s).replace(/\s+/g, ' ').trim();
+  const byValue = new Map();
+  for (const [k, v] of Object.entries(pack)) {
+    if (typeof v !== 'string' || !v.trim()) continue;
+    const c = collapse(v);
+    if (!byValue.has(c)) byValue.set(c, []);
+    byValue.get(c).push(k);
+  }
+  for (const line of (page.lines || [])) {
+    const c = collapse(line);
+    if (!c) continue;
+    paintedLines += 1;
+    const keys = byValue.get(c);
+    if (!keys) continue;
+    paintedMatched += 1;
+    if (keys.length === 1) paintedAsked.add(keys[0]);
+    else undecided += 1;
+  }
+  console.log(`painted page: ${paintedLocale || code} ${paintedDir || ''}, ${paintedLines} visible line(s), ${paintedMatched} matched a pack value, ${paintedAsked.size} key(s) asked by what was painted, ${undecided} undecided (a line matching more than one key)`);
+}
+
 const holes = {}, backlog = {}, outside = {};
 let skippedTotal = 0, checkedTotal = 0;
 for (const [code, pack] of Object.entries(fleet)) {
@@ -86,12 +133,12 @@ for (const [code, pack] of Object.entries(fleet)) {
    * silent: hi carried "Studio" outside the inline dictionary, the checker never looked at it, and the
    * device gate painted STUDIO on the phone. The drift is printed and counted so the next one is not
    * invisible. */
-  outside[code] = Object.keys(pack).filter((k) => !asked.has(k));
+  outside[code] = Object.keys(pack).filter((k) => !asked.has(k) && !paintedAsked.has(k));
   skippedTotal += outside[code].length;
   for (const k of Object.keys(pack)) {
     const v = pack[k];
     if (typeof v !== 'string' || !v.trim()) continue;
-    if (!asked.has(k)) continue;                 // dead keys cannot flatter a language, but see outside[]
+    if (!asked.has(k) && !paintedAsked.has(k)) continue;  // dead keys cannot flatter a language, but see outside[]
     if (v.trim().toLowerCase() !== k.trim().toLowerCase()) continue;
     if (exempt(k)) continue;
     if (allow[`${code}::${k}`]) continue;
@@ -120,4 +167,4 @@ console.log(`rulings on record: ${allowKeys.length - fleetRuled.length} from the
 console.log(`outside the twelve (backlog, not failed): ${backTotal}${backTotal ? ' -> ' + back : ''}`);
 const failed = SCOPE.filter((c) => (holes[c] || []).length);
 if (failed.length) { console.error(`FAIL: ${failed.join(', ')} carry English where nobody has ruled`); process.exit(1); }
-console.log(`VERDICT PASS [i18n english-identical] (${asked.size} asked from the dictionary, ${skippedTotal} pack keys outside it, ${checkedTotal} checked, ${skippedTotal} skipped)`);
+console.log(`VERDICT PASS [i18n english-identical] (${asked.size} asked from the dictionary${paintedAsked.size ? `, ${paintedAsked.size} asked by the painted page (${paintedLocale || ''}${undecided ? `, ${undecided} undecided` : ''})` : ''}, ${skippedTotal} pack keys outside it, ${checkedTotal} checked, ${skippedTotal} skipped)`);

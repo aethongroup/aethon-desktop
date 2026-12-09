@@ -271,6 +271,27 @@ def launch(clear_saved=False):
     return settled(ws), ws
 
 
+def write_painted(st, lines):
+    """Write what the phone actually painted, for the pack checker to treat as asked.
+
+    The device gate and the pack checker were measuring two different surfaces: the gate read what the
+    page painted, the checker read the inline dictionary, and hi's "Studio" sat outside the dictionary
+    and was never asked, so the phone showed STUDIO and every pack check was green. This file is the
+    bridge between them - locale, language, direction and the visible lines, written from the same read
+    the verdict comes from, so nothing here is maintained by hand.
+    """
+    out = os.environ.get('PAINTED_OUT') or ('painted-%s.json' % (EXPECT_LANG or 'unknown'))
+    body = {'locale': st.get('locale') or '', 'lang': st.get('lang') or EXPECT_LANG,
+            'dir': st.get('dir') or '', 'lines': lines}
+    try:
+        with open(out, 'w', encoding='utf-8') as f:
+            json.dump(body, f, ensure_ascii=False, indent=1)
+        print('painted page written to %s (%d visible lines)' % (out, len(lines)))
+    except Exception as e:
+        print('could not write the painted-page file %s: %s' % (out, e))
+    return out
+
+
 def report_list(title, items, limit=40):
     print('%s: %d line(s)' % (title, len(items)))
     for s in items[:limit]:
@@ -335,12 +356,14 @@ def main():
         print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (short read, floor %d)'
               % (len(lines), len(in_script), script_name, len(eng), len(mixed), VISIBLE_MIN))
         report_list('visible lines on the short read', lines, limit=60)
+        write_painted(st, lines)
         report_list('short read still painted in English', eng)
         ws.close()
         print('VERDICT NOT MEASURED [%s] (api %s, locale %s, %d visible lines, floor %d): a whole page carries '
               'about 89 visible lines, so this read did not paint the page and its language was not measured'
               % (EXPECT_LANG, api, device, len(lines), VISIBLE_MIN))
         return 1
+    write_painted(st, lines)
     print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (%s and English on the '
           'same line)' % (len(lines), len(in_script), script_name, len(eng), len(mixed), script_name))
     print('launch 1: the floors for a verdict are %d visible lines and %d %s-script lines'
