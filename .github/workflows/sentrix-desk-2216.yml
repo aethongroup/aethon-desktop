@@ -234,7 +234,7 @@ jobs:
           # second it appeared, so the minutes land on a named step instead of on "the setup".
           $t0 = Get-Date
           $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
-          $n = 0
+          $n = 0; $m = 0
           while (-not $p.HasExited) {
             $el = [int]((Get-Date) - $t0).TotalSeconds
             if (Test-Path "$env:TEMP\ident-hook.log") {
@@ -242,11 +242,27 @@ jobs:
               for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
               $n = $lines.Count
             }
+            # The host's own log is the only thing that says which page the wizard is on. It is read
+            # here, in the same loop as the hook log and while the setup is still alive: a wizard that
+            # stalls writes its last page once, and a reader that only opens the file after the kill can
+            # find the process gone and the page already overwritten. The three-run step above proves
+            # this log exists; nothing was reading it where the rename runs.
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+              $hl = @(Get-Content "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue)
+              for ($i = $m; $i -lt $hl.Count; $i++) { Write-Host ("  host[{0,4}s] {1}" -f $el, $hl[$i]) }
+              $m = $hl.Count
+            }
             if ($el -gt 600) {
               # The last run's hook log was 28 bytes and stopped after "running it", so a timeout said
               # nothing about what the setup was doing. Print the state that can be read at the moment
               # of the stall: the hook log verbatim, the processes the installer left running, the
               # payload beside the setup, and anything it wrote into the install dir.
+              # Read the host log at the stall, before anything is killed: this is the page the wizard
+              # stopped on, and it is the answer the process table cannot give.
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+                Write-Host "--- host log at the stall (last 40 lines):"
+                Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 40 | ForEach-Object { Write-Host ("    " + $_) }
+              } else { Write-Host "--- no host log at $env:TEMP\aethon-setup-log.txt" }
               $hook = "$env:TEMP\ident-hook.log"
               $hookLen = if (Test-Path $hook) { (Get-Item $hook).Length } else { -1 }
               Write-Host "--- hook log, $hookLen bytes, verbatim:"

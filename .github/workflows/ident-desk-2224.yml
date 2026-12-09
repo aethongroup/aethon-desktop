@@ -272,7 +272,7 @@ jobs:
           "rename run started $((Get-Date).ToString('o')) by the gate step, not by the three-run step above" | Set-Content evidence\ident-rename\run-start.txt
           $t0 = Get-Date
           $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
-          $n = 0
+          $n = 0; $m = 0
           # Whether the setup ever put a window on screen is the one field that separates a stalled
           # auto-driver from a wizard nobody can see, so it is sampled while the process is alive.
           $sawWindow = $false
@@ -290,6 +290,16 @@ jobs:
               $lines = @(Get-Content "$env:TEMP\ident-hook.log" -ErrorAction SilentlyContinue)
               for ($i = $n; $i -lt $lines.Count; $i++) { Write-Host ("  [{0,4}s] {1}" -f $el, $lines[$i]) }
               $n = $lines.Count
+            }
+            # The host's own log is the only thing that says which page the wizard is on. It is read
+            # here, in the same loop as the hook log and while the setup is still alive: a wizard that
+            # stalls writes its last page once, and a reader that only opens the file after the kill can
+            # find the process gone and the page already overwritten. The three-run step above proves
+            # this log exists; nothing was reading it where the rename runs.
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+              $hl = @(Get-Content "$env:TEMP\aethon-setup-log.txt" -ErrorAction SilentlyContinue)
+              for ($i = $m; $i -lt $hl.Count; $i++) { Write-Host ("  host[{0,4}s] {1}" -f $el, $hl[$i]) }
+              $m = $hl.Count
             }
             if ($el -gt 600) {
               # Evidence first, kill second. A process list taken after the kill says nothing about what
@@ -343,6 +353,12 @@ jobs:
               }
               $lines | Set-Content evidence\ident-rename\process-tree-before-kill.txt
               Write-Host "  process tree at the timeout: evidence\ident-rename\process-tree-before-kill.txt"
+              # Read the host log at the stall, before anything is killed: this is the page the wizard
+              # stopped on, and it is the answer the process table cannot give.
+              if (Test-Path "$env:TEMP\aethon-setup-log.txt") {
+                Write-Host "--- host log at the stall (last 40 lines):"
+                Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 40 | ForEach-Object { Write-Host ("    " + $_) }
+              } else { Write-Host "--- no host log at $env:TEMP\aethon-setup-log.txt" }
               Save-Evidence $dir "-before-kill"
               Show-Hook $dir
               $p.Kill()
