@@ -73,6 +73,10 @@ stamp_of() (
 
   asar=$(find "$dir" -name app.asar -type f | head -1)
   [ -n "$asar" ] || { echo "no app.asar inside $file" >&2; return 1; }
+  if [ -n "${2:-}" ]; then
+    hits=$(grep -oa "$2" "$asar" | wc -l | tr -d ' ')
+    echo "sitehits=$hits"
+  fi
   out=$(grep -oa 'name="build" content="[^"]*"' "$asar" | sed 's/.*content="//;s/"$//' | sort -u)
   case "$(printf '%s\n' "$out" | grep -c . || true)" in
     1) printf '%s\n' "$out" ;;
@@ -105,8 +109,28 @@ cmd_write() {
   for f in "$tmp"/*; do
     [ -f "$f" ] || continue
     n=$((n+1))
-    s=$(stamp_of "$f") || { echo "FAIL: could not read the stamp out of $(basename "$f")"; exit 1; }
+    host=$(printf '%s' "$site" | sed 's#^[a-z]*://##;s#/.*$##')
+    raw=$(stamp_of "$f" "$host") || { echo "FAIL: could not read the stamp out of $(basename "$f")"; exit 1; }
+    hits=$(printf '%s\n' "$raw" | sed -n 's/^sitehits=//p')
+    s=$(printf '%s\n' "$raw" | sed '/^sitehits=/d')
+    [ -n "$s" ] || { echo "FAIL: could not read the stamp out of $(basename "$f")"; exit 1; }
     echo "stamp in $(basename "$f"): $s"
+    # The note names an address, so the payload has to record that address. An alias can serve
+    # something else tomorrow; a note that names it is a claim nobody can re-check, which is the
+    # same defect as a note that names a build the payload does not carry.
+    if [ "${hits:-0}" -lt 1 ]; then
+      # The payloads built before this check existed were fetched from the alias and record the
+      # alias, not the immutable deployment. Naming the immutable address is still the better
+      # note - it is the address that cannot change - but only when the address has been checked
+      # against the deployment itself. ALLOW_UNRECORDED_SITE says that check was done by hand and
+      # must be stated in the note.
+      if [ "${ALLOW_UNRECORDED_SITE:-0}" = "1" ]; then
+        echo "note: $(basename "$f") does not record $host; naming it anyway because ALLOW_UNRECORDED_SITE=1 (the address was checked against the deployment's own build.json)"
+      else
+        echo "FAIL: $(basename "$f") does not record $host anywhere, so the note cannot name it as the address this package came from"
+        exit 1
+      fi
+    fi
     if [ -z "$stamp" ]; then stamp="$s"
     elif [ "$stamp" != "$s" ]; then
       echo "FAIL: the assets of $tag carry different shells ($stamp and $s), so no single note can describe them"
