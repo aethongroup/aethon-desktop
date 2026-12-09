@@ -2,9 +2,9 @@
  "product": "Nur",
  "slug": "nur",
  "count": 289,
- "bytes": 16044856,
- "deployment_url": "https://4effc0b3.nur-bpc.pages.dev",
- "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs. THIS COPY was regenerated on 2026-12-09 by fetching every path of the v93 deployment https://4effc0b3.nur-bpc.pages.dev and hashing what it served; its total bytes and its digest agree with that deployment's own build.json (stamp nur-web-v93, build d1ee5b30cd1a1ea3, files 289, bytes 16044856, digest 49455efb60c9c8491e30fbda80674d534843148a734e641455fad4b9255343a3).",
+ "bytes": 16045787,
+ "deployment_url": "https://45bda568.nur-bpc.pages.dev",
+ "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs. THIS COPY was regenerated on 2026-12-09 by fetching every path of the nur-web-v94 deployment https://45bda568.nur-bpc.pages.dev and hashing what it served; its file count, total bytes and digest agree with that deployment's own build.json (stamp nur-web-v94, build 2f89ebc628da9042, files 289, bytes 16045787, digest f96503e58593c062eecf0428db0f238b0f69e9539b9419a2fce40a9533a1973f).",
  "files": [
   {
    "path": "404.html",
@@ -18,13 +18,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 59748,
-   "sha256": "c4d33065f698147e837f5a36775475a945187173731c019b48638ce7ca0527c5"
+   "bytes": 59825,
+   "sha256": "568a2695178ba6dae6916c93a6bc47828db717504bef8d55e40650b2c556fe63"
   },
   {
    "path": "app.js",
-   "bytes": 85611,
-   "sha256": "d14949ec6e9cc9a87b9e6c3efb55150f45d6a71311693c43798d8eac535951e1"
+   "bytes": 86509,
+   "sha256": "191d57c18d33dd6403b1f057654a5f70fa2eb63f3eff40859de11448b6e0ceaa"
   },
   {
    "path": "data/adhkar.js",
@@ -1328,8 +1328,8 @@
   },
   {
    "path": "hifz.js",
-   "bytes": 11055,
-   "sha256": "26fb69c91623c669afb7351dee55af9802e06344681f2d785654ebc6d613428c"
+   "bytes": 11011,
+   "sha256": "79c27ad2b79a4fe751d894cde4b7e64e8427cd1a9c4533282222bfcebc610843"
   },
   {
    "path": "icons/adaptive-background-1024.png",
@@ -1399,7 +1399,7 @@
   {
    "path": "index.html",
    "bytes": 69251,
-   "sha256": "f9d8dd5b0b3e8f90167df7e7cf7e970a4d059ac4564f3ae37162a4f193f7cb50"
+   "sha256": "23c793a7ab65c8e4422cb2422a712584a7b0d6fe18ea4c3de1a9ad407fca19e9"
   },
   {
    "path": "look.html",
