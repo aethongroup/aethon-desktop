@@ -28,11 +28,23 @@ public class FormatSheet {
     /** The sheet on screen, if one is, so a second open cannot leave a sheet stacked under itself. */
     private static Dialog openSheet = null;
 
+    /** Drop a sheet left over from an earlier screen. The dialog lives in a static field, so it
+     *  outlives the activity that opened it: without this, an app torn down with a sheet open can
+     *  come back showing a half-finished sheet that has to be closed by hand. */
+    public static void clearStale() {
+        if (openSheet != null) {
+            Log.d("STASH", "sheet: dropping a sheet left by the previous screen");
+            try { openSheet.dismiss(); } catch (Throwable t) { }
+            openSheet = null;
+        }
+    }
+
     public static void show(final MainActivity a, final String url, final Done done) {
         Log.d("STASH", "sheet open: " + url);
-        if (openSheet != null && openSheet.isShowing()) {
+        if (openSheet != null) {
             Log.d("STASH", "sheet: closing the one already open");
             try { openSheet.dismiss(); } catch (Throwable t) { }
+            openSheet = null;
         }
         // Back closes the sheet. Overriding it here rather than trusting the dialog's default means
         // it does not matter which back the system delivers or what cancelable ends up being: back
@@ -46,6 +58,13 @@ public class FormatSheet {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         d.setCancelable(true);
         d.setCanceledOnTouchOutside(true);
+        // However the sheet goes away - back, a tap outside, a choice - the field must not keep
+        // pointing at a dialog that is no longer on screen.
+        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(android.content.DialogInterface di) {
+                if (openSheet == d) openSheet = null;
+            }
+        });
         final LinearLayout card = UI.col(a);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Theme.dark ? 0xE6101B21 : 0xE6F4FAF8);
