@@ -130,6 +130,20 @@ jobs:
           # ships so the APK's own page can be compared with them.
           python3 eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev eon-android-src/www
           cat eon-android-src/live-pins.json
+          # The site's own version, not only its build stamp. fetch-live holds the page to /version.json,
+          # but both of those are the site talking about itself, and a check whose two sides agree is
+          # presence, not correctness. On 2026-12-09 the site served 1.12.11 while the tree was on
+          # 1.12.12: a build made then would have passed every existing check, packaged the older
+          # payload, and shipped it under the newer versionName - the same defect with a new number on
+          # it. So the version the site publishes has to be the version this APK is about to carry.
+          SITEVER=$(curl -fsS https://aethon-eon.pages.dev/version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          echo "site version: ${SITEVER:-<unreadable>}, this APK must carry $VERSION"
+          if [ "$SITEVER" != "$VERSION" ]; then
+            echo "FAIL: the site serves version ${SITEVER:-<unreadable>} and this build would carry $VERSION."
+            echo "      Building now packages the older payload and labels it with the newer version -"
+            echo "      the 1.12.11 defect with a new number on it. Publish the site at $VERSION first."
+            exit 1
+          fi
 
       - name: Stamp the web shell, then copy it into the Android project
         shell: bash
@@ -159,6 +173,15 @@ jobs:
               || { echo "FAIL: the Android project's copy of $f is not the stamped tree"; exit 1; }
           done
           echo "packaged copy: the six shell files above compared, byte for byte; the packs are compared by hash when the APK is read back"
+          # The six-file loop above compares the packaged copy against the tree it was just copied
+          # from, so both sides come from the same fetch and a payload a build behind cannot fail it.
+          # That is how 1.12.11 shipped an eon.js 35 token-lines behind the site: the About page printed
+          # five English layer names in the Arabic UI, the header could paint "Sign in" over a
+          # signed-in button, and the page read who is signed in from a second source. This is the same
+          # file-for-file comparison the desktop gate runs, pointed at the APK's own assets/public,
+          # with the one permitted difference - index.html's fingerprint, normalised on both sides.
+          node tools/desktop-parity-check.mjs --self-test
+          node tools/desktop-parity-check.mjs --web eon-android-src/www --package eon-android-src/android/app/src/main/assets/public --label "the APK's assets/public"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
