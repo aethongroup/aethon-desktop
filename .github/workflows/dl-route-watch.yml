@@ -78,6 +78,24 @@ jobs:
             exit 1
           fi
 
+      - name: The deployed router is the router in this repo, and every release classifies
+        # Two failures nothing used to see. On 2026-12-09 main declared ORION's desktop family and the
+        # deployed worker did not have it, so five routes answered 404 on artifacts that existed. And a
+        # release tagged prism-web-prism-static-v271 matched no family prefix, so it was invisible to
+        # every route; two of those sat unseen for a day each. Both are one API call away from being
+        # loud on the next run instead of whenever somebody happens to try a download.
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          node tools/release/dl-worker-drift.mjs 2>&1 | tee /tmp/dl-drift.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::the deployed router has drifted from this repo, or a release matches no family prefix"
+          fi
+          exit $rc
+
       - name: The feeds are the documents they claim to be
         run: |
           set -euo pipefail
@@ -150,6 +168,13 @@ jobs:
               echo "Feeds:"
               echo '```'
               head -20 /tmp/feed-failures.txt
+              echo '```'
+            fi
+            if [ -s /tmp/dl-drift.log ]; then
+              echo
+              echo "Router:"
+              echo '```'
+              head -40 /tmp/dl-drift.log
               echo '```'
             fi
             if [ ! -s /tmp/route-failures.txt ] && [ ! -s /tmp/feed-failures.txt ]; then

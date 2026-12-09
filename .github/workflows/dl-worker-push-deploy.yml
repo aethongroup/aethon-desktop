@@ -1,0 +1,158 @@
+name: Download router deploys on push, and proves itself after
+# The router in tools/release/datum-dl-worker/worker.js only reaches production when someone deploys
+# it. On 2026-12-09 main declared ORION's desktop family and the deployed worker still said ORION
+# builds no Windows app, so five routes answered 404 on artifacts that existed; the static host knew
+# about the family within fifteen minutes because it rebuilds from the feed, and the worker did not
+# know it at all. Nothing compared the two until an audit happened to look.
+#
+# So: a push to main that touches the router deploys it, and the deploy is only finished when the
+# routes answer. An unattended deploy is only safe if its readback can fail it, so the readback
+# follows a route all the way to the artifact and checks the first two bytes are MZ - a 302 that lands
+# on an HTML error page must fail the job - and a failed readback rolls the worker back to the version
+# that was serving before. Old version serving is fine; broken router left in place is not.
+#
+# A push on any other branch runs the tests and stops. Only main deploys.
+on:
+  push:
+    paths:
+      - 'tools/release/datum-dl-worker/**'
+      - 'tests/dl-route-families.mjs'
+      - 'tests/dl-subrequest-budget.mjs'
+      - 'tests/dl-aggregate.mjs'
+      - '.github/workflows/dl-worker-push-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dl-worker-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  WORKER: aethon-dl
+  U: https://aethon-dl.aethongroup.workers.dev
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The resolver does not confuse ORION with the Simulator
+        run: node tests/dl-route-families.mjs
+      - name: The versions table stays inside the subrequest ceiling
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tests/dl-subrequest-budget.mjs
+      - name: The aggregate route never answers 200 with a hole
+        run: node tests/dl-aggregate.mjs
+
+  deploy:
+    needs: tests
+    # Only main deploys. Every other branch has already run the tests above and stops there.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Remember the version that is serving now, so a bad deploy can go back to it
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          for w in aethon-dl datum-dl; do
+            id=$(curl -sS -H "Authorization: Bearer $CF" \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$w/deployments?per_page=1" \
+              | python3 -c "import json,sys; d=json.load(sys.stdin); ds=(d.get('result') or {}).get('deployments') or []; print(ds[0]['versions'][0]['version_id'] if ds else '')")
+            echo "before deploy, $w is serving version: ${id:-(none)}"
+            case "$w" in
+              aethon-dl) echo "PREV_AETHON=$id" >> "$GITHUB_ENV" ;;
+              datum-dl)  echo "PREV_DATUM=$id"  >> "$GITHUB_ENV" ;;
+            esac
+          done
+
+      - name: Deploy the router to both script names it answers on
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        working-directory: tools/release/datum-dl-worker
+        run: |
+          set -euo pipefail
+          grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
+          npx --yes wrangler@3 deploy 2>&1 | tail -8
+          npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
+          sleep 5
+
+      - name: The routes an app asks must answer, and one of them must hand back an executable
+        shell: bash
+        run: |
+          set -uo pipefail
+          bad=0
+          for os in windows linux linux-deb mac mac-intel android; do
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
+            code=${out%% *}; to=${out#* }
+            case "$to" in
+              https://github.com/aethongroup/aethon-desktop/releases/download/*) want=1 ;;
+              *) want=0 ;;
+            esac
+            if [ "$code" = "302" ] && [ "$want" = "1" ]; then
+              echo "ok   /latest/orion/$os -> $to"
+            else
+              echo "FAIL /latest/orion/$os answered '$code' -> '${to:-}'"
+              bad=1
+            fi
+          done
+
+          v=$(curl -sS --max-time 25 "$U/version/sentrix/android?refresh=1" || echo '')
+          if printf '%s' "$v" | grep -q '"version"'; then
+            echo "ok   /version/sentrix/android answers $(printf '%s' "$v" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("version"), d.get("file"))')"
+          else
+            echo "FAIL /version/sentrix/android did not answer with a version: $(printf '%s' "$v" | head -c 200)"
+            bad=1
+          fi
+
+          # The point of the whole readback: a redirect is not a download. Follow one route to the
+          # artifact and check the first two bytes. MZ is a Windows executable; '<' would be the HTML
+          # of an error page, which is exactly the failure a status-code-only check calls a pass.
+          first=$(curl -sSL -r 0-1 --max-time 60 "$U/latest/orion/windows" | od -An -c | tr -d ' \n')
+          if [ "$first" = "MZ" ]; then
+            echo "ok   /latest/orion/windows hands back an executable (first bytes MZ)"
+          else
+            echo "FAIL /latest/orion/windows did not hand back an executable; first bytes were '${first:-nothing}'"
+            bad=1
+          fi
+          exit $bad
+
+      - name: Put back the version that was serving, if the readback failed
+        if: failure()
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+        working-directory: tools/release/datum-dl-worker
+        run: |
+          set -uo pipefail
+          echo "the readback failed, so the router is going back to the version that was serving before this push"
+          if [ -n "${PREV_AETHON:-}" ]; then
+            npx --yes wrangler@3 rollback "$PREV_AETHON" --name aethon-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
+              && echo "rolled aethon-dl back to $PREV_AETHON" || echo "FAIL: could not roll aethon-dl back to $PREV_AETHON - it needs a hand"
+          else
+            echo "FAIL: no previous aethon-dl version was recorded, so nothing can be rolled back automatically"
+          fi
+          if [ -n "${PREV_DATUM:-}" ]; then
+            npx --yes wrangler@3 rollback "$PREV_DATUM" --name datum-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
+              && echo "rolled datum-dl back to $PREV_DATUM" || echo "FAIL: could not roll datum-dl back to $PREV_DATUM - it needs a hand"
+          fi
+          echo "after the rollback, one route to confirm it is serving again:"
+          curl -sS -o /dev/null -w '/latest/orion/android %{http_code}\n' --max-time 25 "$U/latest/orion/android"

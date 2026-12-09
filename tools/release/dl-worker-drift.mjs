@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/* Two questions about the download router, both of which were answered "wrong" only by accident before.
+ *
+ * 1. Is the deployed worker the same router as the one in this repo?
+ *    The table that decides which tag family a route resolves lives in worker.js, and it only reaches
+ *    production when someone deploys. On 2026-12-09 main declared ORION's desktop family and the
+ *    deployed worker did not have it, so five routes answered 404 on artifacts that existed. Nothing
+ *    compared the two until an audit happened to look.
+ *
+ * 2. Is there a release the router cannot classify?
+ *    A release whose tag matches no family prefix is invisible to every route, forever, without an
+ *    error anywhere. prism-web-prism-static-v271 and prism-web-prism-static-v267 both sat unseen for
+ *    a day each. This lists them by name with their upload time, so a naming drift is loud on the
+ *    next run instead of whenever someone notices a download is a build behind.
+ *
+ * Usage: CF_API_TOKEN=... GITHUB_TOKEN=... node tools/release/dl-worker-drift.mjs [--live-only]
+ * Exit: 0 when the deployed worker matches the repo and every recent release classifies, 1 otherwise.
+ */
+import fs from 'node:fs';
+
+const ACCOUNT = process.env.CF_ACCOUNT || '958e5017e0e74e6858938ea978382ae9';
+const TOKEN = process.env.CF_API_TOKEN;
+const GH = process.env.GITHUB_TOKEN;
+const REPO = process.env.DL_REPO || 'aethongroup/aethon-desktop';
+const WORKER_FILE = new URL('./datum-dl-worker/worker.js', import.meta.url);
+const SCRIPTS = ['aethon-dl', 'datum-dl'];
+const LIVE_ONLY = process.argv.includes('--live-only');
+
+if (!TOKEN) {
+  console.error('FAIL: CF_API_TOKEN is not set, so the deployed script cannot be read');
+  process.exit(2);
+}
+
+/* The product table: two spaces, a name (quoted when it has a dash), then "desk:" and the rest. Those
+ * lines survive the bundler verbatim, which is why they can be compared as text. */
+function tableLines(src) {
+  const out = new Set();
+  for (const raw of src.split('\n')) {
+    const line = raw.trim();
+    if (/^("[a-z0-9-]+"|[a-z][a-z0-9-]*): \{ desk: /.test(line)) out.add(line.replace(/,$/, ''));
+  }
+  return out;
+}
+
+/* Every tag prefix the router knows, and the products whose releases live in another repo (their tags
+ * are not in this one's release list, so they cannot be classified here). */
+function families(src) {
+  const prefixes = new Set();
+  const foreign = [];
+  for (const raw of src.split('\n')) {
+    const line = raw.trim();
+    const m = line.match(/^("[a-z0-9-]+"|[a-z][a-z0-9-]*): \{ (.*) \},?$/);
+    if (!m) continue;
+    const name = m[1].replace(/"/g, '');
+    if (/\brepo: "/.test(m[2])) { foreign.push(name); continue; }
+    for (const p of m[2].matchAll(/"([^"]+)"/g)) {
+      // A family prefix is a tag prefix: it ends with a dash or is a bare version marker.
+      prefixes.add(p[1]);
+    }
+  }
+  return { prefixes: [...prefixes], foreign };
+}
+
+async function liveScript(name) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/scripts/${name}`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  });
+  if (!r.ok) throw new Error(`reading the deployed ${name} answered ${r.status}`);
+  const text = await r.text();
+  // wrangler answers with a multipart body: headers, a blank line, then the script.
+  const i = text.indexOf('\n\n');
+  return i >= 0 ? text.slice(i + 2) : text;
+}
+
+async function releases() {
+  const out = [];
+  for (let page = 1; page <= 3; page++) {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, {
+      headers: { Authorization: `token ${GH}`, accept: 'application/vnd.github+json' },
+    });
+    if (!r.ok) throw new Error(`listing releases answered ${r.status}`);
+    const page_ = await r.json();
+    out.push(...page_);
+    if (page_.length < 100) break;
+  }
+  return out;
+}
+
+const repo = fs.readFileSync(WORKER_FILE, 'utf8');
+const repoTable = tableLines(repo);
+const { prefixes, foreign } = families(repo);
+let failures = 0;
+
+console.log(`repo worker.js: ${repoTable.size} product lines, ${prefixes.length} family prefixes` +
+  (foreign.length ? `, ${foreign.length} product(s) releasing from another repo (${foreign.join(', ')})` : ''));
+
+for (const name of SCRIPTS) {
+  let live;
+  try {
+    live = await liveScript(name);
+  } catch (e) {
+    console.log(`FAIL [deployed] ${e.message}`);
+    failures++;
+    continue;
+  }
+  const liveTable = tableLines(live);
+  const missing = [...repoTable].filter((l) => !liveTable.has(l));
+  const extra = [...liveTable].filter((l) => !repoTable.has(l));
+  if (!missing.length && !extra.length) {
+    console.log(`ok   [deployed] ${name} carries the same ${liveTable.size} product lines as this repo`);
+    continue;
+  }
+  failures++;
+  console.log(`FAIL [deployed] ${name} differs from this repo - the deployed router is not the one in main`);
+  for (const l of missing) console.log(`     in repo, not deployed: ${l}`);
+  for (const l of extra) console.log(`     deployed, not in repo: ${l}`);
+}
+
+if (!LIVE_ONLY) {
+  let rel;
+  try {
+    rel = await releases();
+  } catch (e) {
+    console.log(`FAIL [releases] ${e.message}`);
+    rel = [];
+    failures++;
+  }
+  /* Tags that are deliberately not download routes. Each one has a reason, and a tag only gets in
+   * here by matching the shape, so a new kind of tag is still reported until someone decides about it. */
+  const NOT_A_ROUTE = [
+    [/-payload-v\d+$/, 'build payload bundle consumed by the app, not a download route'],
+    [/-android-store-v[\d.]+$/, 'store build, deliberately never offered as an update (AppGallery 3.9)'],
+  ];
+  const unclassified = [];
+  const ignored = [];
+  for (const r of rel) {
+    const tag = r.tag_name || '';
+    if (!tag || r.draft) continue;
+    if (prefixes.some((p) => tag.startsWith(p))) continue;
+    const notRoute = NOT_A_ROUTE.find(([re]) => re.test(tag));
+    if (notRoute) { ignored.push({ tag, why: notRoute[1] }); continue; }
+    unclassified.push({ tag, published: r.published_at, assets: r.assets.map((a) => a.name) });
+  }
+  if (ignored.length) console.log(`     (${ignored.length} tag(s) are not routes by design: ${ignored.slice(0, 3).map((i) => i.tag).join(', ')}${ignored.length > 3 ? ', ...' : ''})`);
+  if (!unclassified.length) {
+    console.log(`ok   [releases] all ${rel.length} releases either classify into a family the router knows or are not routes`);
+  } else {
+    // A release nobody can classify is not an error in the router: it is a tag the router cannot see,
+    // so it is reported loudly and the run fails, because silence is how two of these sat for a day.
+    failures++;
+    console.log(`FAIL [releases] ${unclassified.length} release(s) match no family prefix and are invisible to every route:`);
+    for (const u of unclassified) {
+      console.log(`     ${u.tag}  uploaded ${u.published || '(no date)'}  assets ${u.assets.join(', ')}`);
+    }
+    console.log(`     known prefixes: ${prefixes.slice(0, 12).join(', ')}${prefixes.length > 12 ? ', ...' : ''}`);
+  }
+}
+
+console.log(failures ? `VERDICT FAIL [router drift]: ${failures} problem(s)` : 'VERDICT PASS [router drift]: deployed worker matches this repo and every release classifies');
+process.exit(failures ? 1 : 0);
