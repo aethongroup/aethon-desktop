@@ -11,6 +11,13 @@
 // product/platform advertises the candidate, and marks the entry so anyone reading the feed can see a
 // draft was advertised, by which run, and until when.
 //
+// Read the artefact back, never the script's own output. The first version of this file wrote a top-level
+// "platforms" key into versions.json - which has none, it is {generated, products} - so it pinned three of
+// the four feed files, printed success, and left products.<product>.platforms.<os> untouched, which is the
+// one file the apps read. A pin that looks applied everywhere except where it counts makes the proof fail
+// for the wrong reason and leaves the gate green on a candidate nobody was offered. The self-test plants
+// that shape for exactly this reason.
+//
 // The pin is the risk, so the rules are here rather than in a paragraph of trust:
 //   - a pin is one product, one platform, one version. Not a list, not a family.
 //   - it must come from an authenticated run of this repository: the run id is checked against the
@@ -219,6 +226,13 @@ async function main() {
   if (runProblem) refuse(runProblem);
 
   const nowIso = new Date(nowMs).toISOString();
+  const fleetPath = join(out, 'versions.json');
+  if (existsSync(fleetPath)) {
+    const fleet = JSON.parse(readFileSync(fleetPath, 'utf8'));
+    if (fleet.products && !fleet.products[pin.product]) {
+      refuse(`there is no product "${pin.product}" in the feed; the products it carries are ${Object.keys(fleet.products).join(', ')}`);
+    }
+  }
   const candidates = [
     join(out, 'versions.json'),
     join(out, 'version', `${pin.product}.json`),
