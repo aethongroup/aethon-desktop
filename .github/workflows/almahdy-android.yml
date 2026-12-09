@@ -64,6 +64,11 @@ on:
         required: true
         default: '1'
         type: string
+      prev_version:
+        description: 'the published version the upgrade proof installs first; pin it to the build the phone actually has'
+        required: false
+        default: '1.0.21'
+        type: string
       page_md5:
         description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
         required: true
@@ -336,7 +341,7 @@ jobs:
           SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
           # The published build the upgrade path installs first. It is the version the phone in his
           # hand is expected to carry, and the gate refuses to guess it.
-          PREV_VER: '1.0.21'
+          PREV_VER: ${{ inputs.prev_version || '1.0.21' }}
           UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
           EMU_MEMORY: ${{ inputs.emu_memory }}
         with:
