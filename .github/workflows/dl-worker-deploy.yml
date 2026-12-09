@@ -202,10 +202,19 @@ jobs:
               sep = '&' if '?' in u else '?'
               with urllib.request.urlopen(u + sep + 'cb=' + str(int(time.time())), timeout=30) as r:
                   return json.loads(r.read().decode())
+          def one(u):
+              # A refused read is a retry, not a verdict: Cloudflare answered 403 to this runner on the
+              # first attempt, and a check that dies on the transport cannot say whether the two stores
+              # agree. The URL and the code are printed so the failure names itself.
+              try:
+                  d = get(u)
+                  return (d.get('tag'), d.get('file')), None
+              except Exception as e:
+                  return None, '%s -> %s' % (u, str(e)[:90])
           def pair(product):
-              w = get('https://aethon-dl.aethongroup.workers.dev/version/' + product)
-              p = get('https://datum-dl.pages.dev/version/' + product)
-              return (w.get('tag'), w.get('file')), (p.get('tag'), p.get('file'))
+              w, ew = one('https://aethon-dl.aethongroup.workers.dev/version/' + product)
+              p, ep = one('https://datum-dl.pages.dev/version/' + product)
+              return w, p, [x for x in (ew, ep) if x]
           # The edge can hold the page for up to five minutes after it is rebuilt, so agreement is
           # retried rather than declared on the first read.
           last = {}
@@ -213,13 +222,16 @@ jobs:
           for attempt in range(8):
               bad = []
               for product in ('lucid/web', 'sentrix/android'):
-                  w, p = pair(product)
+                  w, p, errs = pair(product)
+                  if errs:
+                      bad.extend(errs); continue
                   last[product] = (w, p)
                   if w != p:
                       bad.append('%s: the worker names %s but the page names %s' % (product, w[0], p[0]))
               if not bad:
                   for product, (w, p) in last.items():
                       print('%s: both name %s (%s)' % (product, w[0], w[1]))
+                  print('attempt %d' % (attempt + 1))
                   print('PASS: the worker and the page name the same build')
                   sys.exit(0)
               time.sleep(20)
