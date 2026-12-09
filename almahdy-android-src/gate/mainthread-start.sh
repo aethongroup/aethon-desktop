@@ -37,7 +37,11 @@ fi
 # The machine the number was taken on, recorded with it. Memory and load are here because a starved
 # emulator produced a product verdict once (run 48330830393: 4499 ms, MemFree 137 MB of 3 GB, the
 # strip sampling at 2113 ms per frame); these lines are what a threshold would have to be set from.
-echo "machine: $(adb shell 'grep -E \"MemFree|MemAvailable\" /proc/meminfo' 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+# No quotes inside the adb argument. The escaped form was handed to the device's own shell as
+# grep -E \"MemFree|MemAvailable\" ..., which the device parses as a PIPE with an unterminated quote:
+# the first half then reads adb's stdin, which never closes, and the whole trial hangs. Run 48332971855
+# sat here for 26 minutes until the emulator action timed out. One word per call, nothing to parse.
+echo "machine: $(adb shell grep MemFree /proc/meminfo 2>/dev/null | tr -d '\r' | tr '\n' ' ')$(adb shell grep MemAvailable /proc/meminfo 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
 echo "machine: loadavg $(adb shell cat /proc/loadavg 2>/dev/null | tr -d '\r')"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true

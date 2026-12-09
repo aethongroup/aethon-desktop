@@ -52,7 +52,7 @@ adb shell svc power stayon true >/dev/null 2>&1 || true
 # 48325767078's second strip, while the app drew behind it. The wait is bounded, prints what it saw
 # either way, and dismisses nothing: a dialog that is genuinely up is the app's to answer, not the
 # gate's to tap away.
-focus_line() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//'; }
+focus_line() { timeout 20 adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//'; }
 blocking_window() {
   case "$1" in
     *GrantPermissionsActivity*|*PermissionController*|*Not\ Responding*|*Application\ Error*) return 0 ;;

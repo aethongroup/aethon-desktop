@@ -357,7 +357,16 @@ STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/n
 # for part of it, so the number belongs partly to the machine. The judged trial runs further down,
 # after the dialogs have been answered and the grants put back - the launch he gets every morning.
 echo "--- cold start, first launch: reported, not judged (the permission dialog is part of this launch)"
-bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
+# Bounded, because an adb call that wedges does not return: it waits. Run 48332971855 lost 26 minutes
+# to one and the emulator action killed the job at its own 30 minute limit, which reported nothing
+# about the app at all. 180 s is several times what this trial needs when the device answers.
+TRIAL_RC=0
+timeout 180 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start.out 2>&1 || TRIAL_RC=$?
+cat /tmp/mainthread-start.out
+if [ "$TRIAL_RC" = "124" ]; then
+  echo "HARNESS FAULT: the first-launch trial did not return in 180 s, so the device stopped answering rather than the app being slow"
+  exit 5
+fi
 MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
 echo "first-launch trial: MAINTHREAD_MS=${MAINTHREAD_MS:-UNREADABLE} (not judged: a permission dialog is part of this launch)"
 
@@ -499,8 +508,13 @@ sleep 4
 # end to end is a harness fault rather than a product verdict: a machine that could not run the test
 # has not said anything about the app.
 echo "--- cold start, measured on the app's own main thread, permissions already granted"
-GRANTED=1 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start2.out 2>&1 || true
+TRIAL2_RC=0
+GRANTED=1 timeout 180 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start2.out 2>&1 || TRIAL2_RC=$?
 cat /tmp/mainthread-start2.out
+if [ "$TRIAL2_RC" = "124" ]; then
+  echo "HARNESS FAULT: the judged trial did not return in 180 s, so the device stopped answering rather than the app being slow; the cold-start ceiling was not judged"
+  exit 5
+fi
 MAINTHREAD2_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
 TRIAL2_DISTURBED=$(sed -n 's/^TRIAL_DISTURBED=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
 if [ -n "${TRIAL2_DISTURBED:-}" ]; then
