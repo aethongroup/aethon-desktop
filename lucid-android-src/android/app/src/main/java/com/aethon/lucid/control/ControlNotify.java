@@ -34,9 +34,10 @@ public final class ControlNotify {
         NotificationManager m = nm(c);
         if (m == null) return;
         if (m.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "LUCID phone control",
+        ControlStrings.init(c);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, ControlStrings.t("notify.channel"),
                 NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("What LUCID is doing on the phone, and the button that stops it.");
+        ch.setDescription(ControlStrings.t("notify.channel.desc"));
         ch.setShowBadge(false);
         m.createNotificationChannel(ch);
     }
@@ -79,10 +80,11 @@ public final class ControlNotify {
 
     /** One line per step, posted before the step runs. */
     public static void progress(Context c, ControlEngine.State s) {
-        Notification.Builder b = base(c, "LUCID is doing a task", stepLine(s));
+        ControlStrings.init(c);
+        Notification.Builder b = base(c, ControlStrings.t("notify.running"), stepLine(c, s));
         b.setOngoing(true);
         b.setAutoCancel(false);
-        b.addAction(new Notification.Action.Builder(icon(c), "Stop", stopIntent(c)).build());
+        b.addAction(new Notification.Action.Builder(icon(c), ControlStrings.t("notify.stop"), stopIntent(c)).build());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         NotificationManager m = nm(c);
         if (m != null) m.notify(ID_RUNNING, b.build());
@@ -90,8 +92,10 @@ public final class ControlNotify {
 
     /** The last word, and the stop control goes away with it. */
     public static void finished(Context c, ControlEngine.State s) {
-        String title = "done".equals(s.outcome) ? "Task finished"
-                : "stopped".equals(s.outcome) ? "Task stopped" : "Task could not finish";
+        ControlStrings.init(c);
+        String title = "done".equals(s.outcome) ? ControlStrings.t("notify.done")
+                : "stopped".equals(s.outcome) ? ControlStrings.t("notify.stopped")
+                : ControlStrings.t("notify.failed");
         Notification.Builder b = base(c, title, s.text == null ? "" : s.text);
         b.setAutoCancel(true);
         NotificationManager m = nm(c);
@@ -103,17 +107,18 @@ public final class ControlNotify {
 
     /** Posted once, so the way in is not a screen the user has to find on his own. */
     public static void setup(Context c) {
-        Notification.Builder b = base(c, "LUCID can work the phone",
-                "One switch in Settings turns it on. Tap to see the steps.");
+        ControlStrings.init(c);
+        Notification.Builder b = base(c, ControlStrings.t("notify.setup.title"),
+                ControlStrings.t("notify.setup.text"));
         b.setAutoCancel(true);
         NotificationManager m = nm(c);
         if (m != null) m.notify(ID_SETUP, b.build());
     }
 
-    private static String stepLine(ControlEngine.State s) {
+    private static String stepLine(Context c, ControlEngine.State s) {
         String t = s.text == null ? "" : s.text;
         if (s.step <= 0) return t;
-        return "Step " + s.step + " of " + s.total + ": " + t;
+        return String.format(ControlStrings.t("notify.step"), s.step, s.total) + ": " + t;
     }
 
     /** Stop, from the notification, wherever the user is. */

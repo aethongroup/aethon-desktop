@@ -89,7 +89,12 @@ public final class ControlEngine {
        "task ended" lines for one task is the same lie as none. */
     private volatile boolean ended;
 
-    private ControlEngine(Context app) { this.app = app; }
+    private ControlEngine(Context app) {
+        this.app = app;
+        /* The engine can run with no panel on screen - the notification is the only surface then - so
+           the word store is loaded here as well as in the panel. init() is idempotent. */
+        ControlStrings.init(app);
+    }
 
     public void setListener(Listener l) { this.listener = l; }
 
@@ -118,7 +123,7 @@ public final class ControlEngine {
                 @Override public void run() {
                     if (!awaitService(10000)) {
                         publish(new State(false, 0, TOTAL_STEPS,
-                                "Phone control is off. Turn it on in Settings first.", "failed"));
+                                ControlStrings.t("engine.off"), "failed"));
                         worker = null;
                         return;
                     }
@@ -126,7 +131,7 @@ public final class ControlEngine {
                 }
             }, "lucid-control-task");
             worker = t;
-            publish(new State(true, 0, TOTAL_STEPS, "Starting", null));
+            publish(new State(true, 0, TOTAL_STEPS, ControlStrings.t("engine.starting"), null));
             t.start();
         }
     }
@@ -186,7 +191,7 @@ public final class ControlEngine {
            an app that works and one that dies whenever the system blinks. */
         if (!isRunning()) {
             publish(new State(false, 0, TOTAL_STEPS,
-                    "Phone control is off. Turn it on in Settings first.", null));
+                    ControlStrings.t("engine.off"), null));
             return;
         }
         waitForServiceOrStop("the phone's accessibility service was unbound by the system");
@@ -209,8 +214,7 @@ public final class ControlEngine {
     private void waitForServiceOrStop(final String why) {
         Log.i(TAG, "the connection went away mid-task; waiting up to " + SERVICE_GRACE_MS + "ms for it to come back");
         publish(new State(true, state.step, TOTAL_STEPS,
-                "Waiting for the phone's accessibility service. The task picks up on its own when it comes back (up to "
-                        + (SERVICE_GRACE_MS / 1000) + "s).", null));
+                String.format(ControlStrings.t("engine.wait.service"), SERVICE_GRACE_MS / 1000), null));
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 if (ended) return;
@@ -221,7 +225,7 @@ public final class ControlEngine {
                 stopRequested = true;
                 if (stopWhy == null) stopWhy = why;
                 endTask("interrupted",
-                        "The phone's accessibility service was switched off or restarted, so the task could not continue. Turn phone control back on to pick up where it left off.");
+                        ControlStrings.t("engine.interrupted"));
             }
         }, SERVICE_GRACE_MS);
     }
@@ -240,12 +244,12 @@ public final class ControlEngine {
     /* --------------------------------------------------------------- task */
 
     private void runWifiTask() {
-        step(1, "Opening Settings");
+        step(1, ControlStrings.t("engine.step.1"));
         if (halted()) return;
         if (!bringSettingsForward()) return;
         if (!pause(2500)) return;
 
-        step(2, "Looking for the Wi-Fi switch");
+        step(2, ControlStrings.t("engine.step.2"));
         AccessibilityNodeInfo sw = awaitSwitch(9000);
         if (halted()) return;
         if (sw == null && !LucidControlService.isOn()) {
@@ -264,7 +268,7 @@ public final class ControlEngine {
                pushed it forward again. So wait for him to leave, bounded, and only then bring the
                screen back. */
             Log.i(TAG, "LUCID's own panel is in front; waiting for it to go before searching again");
-            publish(new State(true, 2, TOTAL_STEPS, "Waiting for you to finish reading the panel...", null));
+            publish(new State(true, 2, TOTAL_STEPS, ControlStrings.t("engine.wait.panel"), null));
             long end = System.currentTimeMillis() + PANEL_LEAVE_MS;
             while (System.currentTimeMillis() < end && sw == null) {
                 if (!pause(500)) return;
@@ -280,7 +284,7 @@ public final class ControlEngine {
                screen back. Whatever that window was, the answer is the same - put the Wi-Fi screen in
                front again and look. Re-issuing the intent is idempotent and bounded. */
             Log.i(TAG, "no switch yet; other windows were [" + lastOtherPackages + "]; bringing Settings back and looking again");
-            publish(new State(true, 2, TOTAL_STEPS, "Bringing Settings back to the front...", null));
+            publish(new State(true, 2, TOTAL_STEPS, ControlStrings.t("engine.wait.settings"), null));
             for (int attempt = 0; attempt < 2 && sw == null; attempt++) {
                 bringSettingsForward();
                 if (!pause(1500)) return;
@@ -295,14 +299,14 @@ public final class ControlEngine {
                 /* Not a verdict on the product. The screen was never readable, so the app cannot say
                    whether it would have turned Wi-Fi on, and saying "failed" would tell him the app is
                    broken when it may be fine. Its own outcome, its own sentence, no red. */
-                finish("unreadable", "Could not read the screen, so I could not finish.");
+                finish("unreadable", ControlStrings.t("engine.unreadable"));
             } else {
-                finish("failed", "Could not find the Wi-Fi switch on this screen.");
+                finish("failed", ControlStrings.t("engine.noSwitch"));
             }
             return;
         }
 
-        step(3, "Turning Wi-Fi on");
+        step(3, ControlStrings.t("engine.step.3"));
         if (halted()) return;
         boolean wasOn = checked(sw);
         if (!wasOn) {
@@ -313,20 +317,20 @@ public final class ControlEngine {
                 catch (Throwable t) { pressed = false; }
             }
             if (!pressed) {
-                finish("failed", "The Wi-Fi switch would not take a press.");
+                finish("failed", ControlStrings.t("engine.noPress"));
                 return;
             }
         }
         if (!pause(2500)) return;
 
-        step(4, "Checking it stayed on");
+        step(4, ControlStrings.t("engine.step.4"));
         boolean on = wifiOn() || switchReadsOn();
         if (halted()) return;
         if (!on) {
-            finish("failed", "Wi-Fi is still off after the press.");
+            finish("failed", ControlStrings.t("engine.stillOff"));
             return;
         }
-        finish("done", "Wi-Fi is on.");
+        finish("done", ControlStrings.t("engine.done"));
     }
 
     /** Puts the Wi-Fi Settings screen in front. False when the task has ended instead. */
@@ -337,7 +341,7 @@ public final class ControlEngine {
             app.startActivity(i);
             return true;
         } catch (Throwable t) {
-            finish("failed", "Could not open Settings: " + t.getClass().getSimpleName());
+            finish("failed", ControlStrings.t("engine.openFailed") + t.getClass().getSimpleName());
             return false;
         }
     }

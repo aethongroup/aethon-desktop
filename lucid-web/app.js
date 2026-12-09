@@ -1555,6 +1555,10 @@ function applyLang(code, done) {
   document.documentElement.lang = S.lang;
   document.documentElement.dir = rtl ? 'rtl' : 'ltr';
   packEntries.delete(S.lang);
+  /* The phone-control panel is native and cannot read this store, so the app's own choice is handed to
+     it here - the one place the language is applied, which runs at boot and on every pick. A browser
+     has no bridge and this does nothing there. */
+  try { if (window.LucidAndroid && window.LucidAndroid.setInterfaceLanguage) window.LucidAndroid.setInterfaceLanguage(S.lang || 'en'); } catch (e) {}
   /* Placeholders are set from data-i18n-ph, and a pack that arrives after the first paint left the
      composer reading "Message Lucid…" in an Arabic interface. Re-apply them with the pack in hand. */
   const finish = () => { try { renderAll(); $$('[data-i18n-ph]').forEach(n => { n.placeholder = phFit(n, trText(t(n.dataset.i18nPh))); }); syncSettings(); startTranslator(); } catch (e) {} if (done) done(); };

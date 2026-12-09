@@ -426,6 +426,21 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) { return false; }
         }
 
+        /* The phone-control panel is native, so it cannot read the interface language out of the
+           WebView's localStorage. The page tells it the language it resolved, once per launch and on
+           every change, and the panel uses the app's choice before the phone's locale. It writes one
+           short code and reads nothing: no text, no history, no identifier. */
+        @android.webkit.JavascriptInterface
+        public void setInterfaceLanguage(String code) {
+            try {
+                if (code == null) return;
+                String v = code.trim();
+                if (v.length() == 0 || v.length() > 16) return;
+                getSharedPreferences("lucid_control", MODE_PRIVATE).edit().putString("ui_lang", v).apply();
+                Log.i(TAG, "interface language: " + v);
+            } catch (Throwable t) { Log.w(TAG, "setInterfaceLanguage failed: " + t); }
+        }
+
         @android.webkit.JavascriptInterface
         public void shareFile(String name, String mime, String b64) {
             byte[] data = bytes(b64);

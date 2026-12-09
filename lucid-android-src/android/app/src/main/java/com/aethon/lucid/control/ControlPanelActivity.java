@@ -50,7 +50,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(build());
+        ControlStrings.init(this);
+        View root = build();
+        /* The screen is built in code, so its direction is a decision here rather than a resource.
+           Arabic is right to left: the step numbers, the Stop width and the status card all lay out
+           from the other side, and a left to right screen with Arabic words in it is not an Arabic
+           screen. */
+        root.setLayoutDirection(ControlStrings.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        setContentView(root);
         ControlEngine.get(this).setListener(this);
         render(ControlEngine.get(this).state());
         refreshPermissionUi();
@@ -96,14 +103,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("Phone control");
+        title.setText(ControlStrings.t("panel.title"));
         title.setTextColor(INK);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         col.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("LUCID opens another app's screen, reads it, and presses what the task needs. One task at a time, every step shown before it runs, and a stop that works from anywhere.");
+        sub.setText(ControlStrings.t("panel.sub"));
         sub.setTextColor(MUTED);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
@@ -121,7 +128,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
            a stop that works from wherever he is: in run 48208744677 the gate's dump never reached the
            button that sat below the step list, so a panel that had the control read as a panel that
            had lost it. One control, one place, offered exactly while there is something to stop. */
-        stopBtn = button("Stop", false);
+        stopBtn = button(ControlStrings.t("panel.stop"), false);
         stopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ControlEngine.get(ControlPanelActivity.this).stop("the user pressed Stop");
@@ -162,30 +169,27 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         col.addView(setup, lp);
 
         TextView setupTitle = new TextView(this);
-        setupTitle.setText("Turn it on - two screens");
+        setupTitle.setText(ControlStrings.t("panel.setup.title"));
         setupTitle.setTextColor(INK);
         setupTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         setupTitle.setTypeface(setupTitle.getTypeface(), android.graphics.Typeface.BOLD);
         setup.addView(setupTitle);
 
         TextView s1 = new TextView(this);
-        s1.setText("1. Settings > Apps > LUCID > the three dots (top right) > Allow restricted settings.\n"
-                + "   الإعدادات > التطبيقات > LUCID > النقط الثلاثة > السماح بالإعدادات المقيّدة.\n"
-                + "   Android 13 and newer hides the next step until this is on, because the app was installed from a file rather than from Play.");
+        s1.setText(ControlStrings.t("panel.setup.step1") + ControlStrings.hint("panel.setup.step1.hint"));
         s1.setTextColor(MUTED);
         s1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         s1.setPadding(0, dp(8), 0, dp(8));
         setup.addView(s1);
 
         TextView s2 = new TextView(this);
-        s2.setText("2. Settings > Accessibility > Downloaded apps > LUCID > On, then Allow.\n"
-                + "   الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح.");
+        s2.setText(ControlStrings.t("panel.setup.step2") + ControlStrings.hint("panel.setup.step2.hint"));
         s2.setTextColor(MUTED);
         s2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         s2.setPadding(0, 0, 0, dp(8));
         setup.addView(s2);
 
-        restrictedBtn = button("Open LUCID's App info", false);
+        restrictedBtn = button(ControlStrings.t("panel.setup.appinfo"), false);
         restrictedBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
@@ -200,7 +204,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         });
         setup.addView(restrictedBtn, full());
 
-        settingsBtn = button("Open Accessibility settings", false);
+        settingsBtn = button(ControlStrings.t("panel.setup.accessibility"), false);
         settingsBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openAccessibility(); }
         });
@@ -211,7 +215,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         /* The stop control lives in the notification, so the notification permission is not a nicety:
            without it, a task that is running has no stop reachable from another app. The ask is here,
            where that sentence is on screen, and never over the opening screen at launch. */
-        notifyBtn = button("Allow notifications - so Stop works from other apps", false);
+        notifyBtn = button(ControlStrings.t("panel.setup.notify"), false);
         notifyBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -225,14 +229,15 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
 
         /* --- the steps of the task --- */
         TextView stepsTitle = new TextView(this);
-        stepsTitle.setText("The task: turn the Wi-Fi on");
+        stepsTitle.setText(ControlStrings.t("panel.steps.title"));
         stepsTitle.setTextColor(INK);
         stepsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         stepsTitle.setTypeface(stepsTitle.getTypeface(), android.graphics.Typeface.BOLD);
         stepsTitle.setPadding(0, dp(18), 0, dp(8));
         col.addView(stepsTitle);
 
-        String[] steps = {"Open Settings", "Look for the Wi-Fi switch", "Turn Wi-Fi on", "Check it stayed on"};
+        String[] steps = {ControlStrings.t("panel.step.1"), ControlStrings.t("panel.step.2"),
+                ControlStrings.t("panel.step.3"), ControlStrings.t("panel.step.4")};
         for (int i = 0; i < stepRows.length; i++) {
             TextView row = new TextView(this);
             row.setText((i + 1) + ".  " + steps[i]);
@@ -251,7 +256,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         stepText.setPadding(0, dp(12), 0, dp(4));
         col.addView(stepText);
 
-        startBtn = button("Start the task", true);
+        startBtn = button(ControlStrings.t("panel.start"), true);
         startBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 /* The moment of use, which is where Android's own dialog belongs: the task is about to
@@ -279,16 +284,16 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
 
         /* The off switch, one tap, in the same screen that asked for the permission. It is the whole
            answer to "how do I take this away again": no Settings, no hunting for the app in a list. */
-        offBtn = button("Turn phone control off", false);
+        offBtn = button(ControlStrings.t("panel.off"), false);
         offBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 boolean done = LucidControlService.disableSelfNow();
                 if (done) {
-                    status.setText("Phone control is off. The service is disabled until you turn it on again in Settings.");
+                    status.setText(ControlStrings.t("panel.off.done"));
                 } else {
                     /* Already off, or an Android older than 7 where an app cannot disable itself: the
                        system's own switch is the only way, so open it rather than pretend. */
-                    status.setText("Phone control is off. Nothing is reading the screen.");
+                    status.setText(ControlStrings.t("panel.off.already"));
                     openAccessibility();
                 }
                 refreshPermissionUi();
@@ -299,7 +304,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         col.addView(offBtn, offl);
 
         TextView foot = new TextView(this);
-        foot.setText("Nothing else on the phone is read, kept or sent. The task touches Settings and the Wi-Fi switch and nothing else, and Stop ends it wherever you are - the notification carries the same button. \"Turn phone control off\" disables the service from here, so nothing is read again until you turn it back on in Settings.");
+        foot.setText(ControlStrings.t("panel.foot"));
         foot.setTextColor(MUTED);
         foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         foot.setPadding(0, dp(18), 0, 0);
@@ -337,8 +342,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     private void refreshPermissionUi() {
         boolean on = LucidControlService.isOn() || LucidControlService.enabledInSystem(this);
         status.setText(on
-                ? "Phone control is on."
-                : "Phone control is off. Turn it on below and come back.");
+                ? ControlStrings.t("panel.status.on")
+                : ControlStrings.t("panel.status.off"));
         settingsBtn.setEnabled(true);
         restrictedBtn.setEnabled(Build.VERSION.SDK_INT >= 33);
         restrictedBtn.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
@@ -357,8 +362,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         boolean granted = grantResults != null && grantResults.length > 0
                 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
         status.setText(granted
-                ? "Notifications on: the task can be stopped from the notification, from any app."
-                : "Notifications are off, so a running task can only be stopped from this screen.");
+                ? ControlStrings.t("panel.notify.on")
+                : ControlStrings.t("panel.notify.off"));
         refreshPermissionUi();
     }
 
@@ -391,11 +396,11 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
            a live one reads as broken: the person taps it, nothing happens, and they conclude the app
            failed. While a task runs this is the running state and Stop is the only live control. */
         if (s.running) {
-            startBtn.setText("Running");
+            startBtn.setText(ControlStrings.t("panel.running"));
             startBtn.setBackgroundColor(0xFF2A2440);
             startBtn.setTextColor(MUTED);
         } else {
-            startBtn.setText("Start the task");
+            startBtn.setText(ControlStrings.t("panel.start"));
             startBtn.setBackgroundColor(VIOLET);
             startBtn.setTextColor(Color.WHITE);
         }
