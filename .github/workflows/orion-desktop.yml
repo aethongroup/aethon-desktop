@@ -1,0 +1,35 @@
+name: ORION desktop
+
+# ORION's caller. The work is in desktop-release.yml; this names the product's facts so the
+# next desktop product is another file like this one, not another 158-line workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the desktop app carries (matches the APK)
+        required: true
+        default: '0.5.2'
+        type: string
+      expected_shell:
+        description: Optional. The shell build the page must carry (v326). Empty prints it.
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      product: ORION
+      slug: orion
+      app_id: com.aethon.orion
+      site: https://orion-2t5.pages.dev
+      tag: orion-desktop-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      icon: orion-mark/orion-mark-1024.png
+      fetcher: orion-android-src/gate/fetch-web.py
+      background: '#04050A'
+      expected_shell: ${{ inputs.expected_shell }}

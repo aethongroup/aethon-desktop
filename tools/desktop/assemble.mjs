@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// Assemble one product's desktop app from the shared shell and the shell fetched live.
+//
+// The point of this file is that a new desktop product is an input, not a new project: the
+// shell in tools/desktop/shell carries the window, the window bar and the navigation rules,
+// and this writes the few facts that differ - product name, app id, version, icon, site -
+// into the assembled app. Nothing here knows what ORION or EON is.
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'fs';
+import { join } from 'path';
+
+function arg(name, required = true) {
+  const i = process.argv.indexOf('--' + name);
+  const v = i === -1 ? undefined : process.argv[i + 1];
+  if (required && (!v || v.startsWith('--'))) {
+    console.error(`FAIL: --${name} is required`);
+    process.exit(1);
+  }
+  return v;
+}
+
+const template = arg('template');
+const out = arg('out');
+const renderer = arg('renderer');
+const product = arg('product');
+const slug = arg('slug');
+const appid = arg('appid');
+const version = arg('version');
+const site = arg('site');
+const icon = arg('icon');
+const background = arg('background', false) || '#05070f';
+const description = arg('description', false) || `${product} by DATUM.`;
+
+if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  console.error(`FAIL: --version ${version} is not x.y.z`);
+  process.exit(1);
+}
+if (!existsSync(join(renderer, 'index.html'))) {
+  console.error(`FAIL: the fetched shell has no index.html in ${renderer}`);
+  process.exit(1);
+}
+if (!existsSync(icon)) {
+  console.error(`FAIL: no icon at ${icon}`);
+  process.exit(1);
+}
+
+mkdirSync(join(out, 'build'), { recursive: true });
+for (const f of ['main.js', 'preload.js']) {
+  copyFileSync(join(template, f), join(out, f));
+}
+const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
+  .replaceAll('__SLUG__', slug)
+  .replaceAll('__PRODUCT__', product)
+  .replaceAll('__APPID__', appid)
+  .replaceAll('__VERSION__', version)
+  .replaceAll('__DESCRIPTION__', description);
+JSON.parse(pkg); // refuse to write a package.json that is not JSON
+writeFileSync(join(out, 'package.json'), pkg);
+
+writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background }, null, 2));
+
+cpSync(renderer, join(out, 'renderer'), { recursive: true });
+writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
+  product,
+  version,
+  commit: process.env.GITHUB_SHA || '',
+  built_at: new Date().toISOString()
+}, null, 1));
+
+copyFileSync(icon, join(out, 'icon.png'));
+copyFileSync(icon, join(out, 'build', 'icon.png'));
+
+const files = readFileSync(join(out, 'renderer', 'index.html'), 'utf8');
+const meta = /<meta name="build" content="([^"]*)"/.exec(files);
+console.log(`assembled ${product} ${version} from ${site}`);
+console.log(`  app id      ${appid}`);
+console.log(`  icon        ${icon}`);
+console.log(`  shell build ${meta ? meta[1] : 'the page carries no build meta'}`);
+console.log(`  renderer    ${renderer}`);

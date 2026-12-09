@@ -1,0 +1,261 @@
+name: Desktop release
+
+# One desktop workflow for every product, driven by inputs.
+#
+# EON, CORTEX, LUCID, FORGE and PRISM each have a version-pinned workflow file per release -
+# 158 hardcoded lines per product per bump. This is the pattern they migrate onto: the shell
+# lives in tools/desktop/shell, the product's facts are inputs, and the payload is the shell
+# the site is serving at build time, fetched with the same fetcher the APK uses so both
+# platforms carry the same bytes.
+#
+#   uses: ./.github/workflows/desktop-release.yml
+#   with: { product: ORION, slug: orion, app_id: com.aethon.orion, ... }
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Product name as it appears in the window and the artifacts (ORION)
+        required: true
+        type: string
+      slug:
+        description: Lower-case package name (orion)
+        required: true
+        type: string
+      app_id:
+        description: Electron app id (com.aethon.orion)
+        required: true
+        type: string
+      site:
+        description: The live shell to wrap (https://orion-2t5.pages.dev)
+        required: true
+        type: string
+      tag:
+        description: Release tag to publish to (orion-desktop-v0.5.2)
+        required: true
+        type: string
+      version:
+        description: Version the desktop app carries (0.5.2)
+        required: true
+        type: string
+      icon:
+        description: Path to a 1024 px icon in the repo
+        required: true
+        type: string
+      fetcher:
+        description: Script that fetches the live shell into a directory (site, dest)
+        required: true
+        type: string
+      background:
+        description: Window background colour while the page loads
+        required: false
+        default: '#05070f'
+        type: string
+      expected_shell:
+        description: Optional. The shell build the page must carry (v326). Empty means print it.
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      product: { required: true, type: string }
+      slug: { required: true, type: string }
+      app_id: { required: true, type: string }
+      site: { required: true, type: string }
+      tag: { required: true, type: string }
+      version: { required: true, type: string }
+      icon: { required: true, type: string }
+      fetcher: { required: true, type: string }
+      background: { required: false, type: string, default: '#05070f' }
+      expected_shell: { required: false, type: string, default: '' }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ inputs.tag }}-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  PRODUCT: ${{ inputs.product }}
+  SLUG: ${{ inputs.slug }}
+  APP_ID: ${{ inputs.app_id }}
+  SITE: ${{ inputs.site }}
+  TAG: ${{ inputs.tag }}
+  VERSION: ${{ inputs.version }}
+  ICON: ${{ inputs.icon }}
+  FETCHER: ${{ inputs.fetcher }}
+  BACKGROUND: ${{ inputs.background }}
+  EXPECTED_SHELL: ${{ inputs.expected_shell }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch the live shell, then assemble the app from the shared shell
+        run: |
+          set -e
+          mkdir -p work/renderer
+          python3 "$FETCHER" "$SITE" work/renderer
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
+            --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+          if [ -n "$EXPECTED_SHELL" ]; then
+            grep -q "content=\"$EXPECTED_SHELL\"" work/renderer/index.html \
+              || { echo "FAIL: the page serves a shell other than $EXPECTED_SHELL"; grep -o '<meta name="build"[^>]*>' work/renderer/index.html || true; exit 1; }
+            echo "shell: $EXPECTED_SHELL, as asked for"
+          fi
+      - name: Build the Linux packages
+        run: |
+          set -e
+          cd work/app
+          npm install --no-audit --no-fund
+          npx electron-builder@25.1.8 --linux AppImage deb --publish never
+          ls -la dist
+          ls dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
+          ls dist/*.deb >/dev/null || { echo 'FAIL: the deb was not built'; exit 1; }
+      - name: Read the packages back and prove what shipped
+        run: |
+          set -e
+          cd work/app
+          npx --yes @electron/asar@3 extract dist/linux-unpacked/resources/app.asar rb
+          APPV=$(node -p "require('./rb/package.json').version")
+          test "$APPV" = "$VERSION" || { echo "FAIL: the package says $APPV, the release is $VERSION"; exit 1; }
+          VJ=$(cat rb/renderer/version.json)
+          echo "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }
+          echo "$VJ" | grep -q "\"version\": \"$VERSION\"" || { echo "FAIL: version.json disagrees with $VERSION: $VJ"; exit 1; }
+          test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
+          grep -o '<meta name="build"[^>]*>' rb/renderer/index.html || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
+          if [ -n "$EXPECTED_SHELL" ]; then
+            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
+              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
+          fi
+          grep -q "{ frame: false }" rb/main.js || { echo "FAIL: main.js does not give windows and linux a frameless window"; exit 1; }
+          grep -q "titleBarStyle: 'hiddenInset'" rb/main.js || { echo "FAIL: main.js has no macOS title bar branch"; exit 1; }
+          grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
+          echo "READBACK linux app=$APPV"
+      - name: Publish the Linux assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd work/app/dist
+          sha256sum *.AppImage *.deb > "$PRODUCT-$VERSION-linux.sha256"
+          cat "$PRODUCT-$VERSION-linux.sha256"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch the live shell, then assemble the app from the shared shell
+        shell: bash
+        run: |
+          set -e
+          mkdir -p work/renderer
+          python3 "$FETCHER" "$SITE" work/renderer
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
+            --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+      - name: Build the Windows installer
+        shell: bash
+        run: |
+          set -e
+          cd work/app
+          npm install --no-audit --no-fund
+          npx electron-builder@25.1.8 --win --publish never
+          ls -la dist
+          ls dist/*.exe >/dev/null || { echo 'FAIL: no installer was built'; exit 1; }
+      - name: Read the installer back and prove what shipped
+        shell: bash
+        run: |
+          set -e
+          cd work/app
+          npx --yes @electron/asar@3 extract dist/win-unpacked/resources/app.asar rb
+          APPV=$(node -p "require('./rb/package.json').version")
+          test "$APPV" = "$VERSION" || { echo "FAIL: the package says $APPV, the release is $VERSION"; exit 1; }
+          VJ=$(cat rb/renderer/version.json)
+          echo "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }
+          test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
+          if [ -n "$EXPECTED_SHELL" ]; then
+            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
+              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
+          fi
+          grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
+          echo "READBACK windows app=$APPV"
+      - name: Publish the Windows installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd work/app/dist
+          sha256sum *.exe > "$PRODUCT-$VERSION-windows.sha256"
+          cat "$PRODUCT-$VERSION-windows.sha256"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload "$TAG" *.exe "$PRODUCT-$VERSION-windows.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch the live shell, then assemble the app from the shared shell
+        run: |
+          set -e
+          mkdir -p work/renderer
+          python3 "$FETCHER" "$SITE" work/renderer
+          node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
+            --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+      - name: Build the macOS images
+        run: |
+          set -e
+          cd work/app
+          npm install --no-audit --no-fund
+          npx electron-builder@25.1.8 --mac --arm64 --x64 --publish never
+          ls -la dist
+          ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
+      - name: Read the app back and prove what shipped
+        run: |
+          set -e
+          cd work/app
+          ASAR=$(ls -d dist/mac*/[^/]*.app/Contents/Resources/app.asar | head -1)
+          npx --yes @electron/asar@3 extract "$ASAR" rb
+          APPV=$(node -p "require('./rb/package.json').version")
+          test "$APPV" = "$VERSION" || { echo "FAIL: the package says $APPV, the release is $VERSION"; exit 1; }
+          VJ=$(cat rb/renderer/version.json)
+          echo "$VJ" | grep -q "\"product\": \"$PRODUCT\"" || { echo "FAIL: version.json does not name $PRODUCT: $VJ"; exit 1; }
+          test -f rb/renderer/index.html || { echo "FAIL: the package carries no page"; exit 1; }
+          if [ -n "$EXPECTED_SHELL" ]; then
+            grep -q "content=\"$EXPECTED_SHELL\"" rb/renderer/index.html \
+              || { echo "FAIL: the packaged page is not shell $EXPECTED_SHELL"; exit 1; }
+          fi
+          grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
+          echo "READBACK mac app=$APPV"
+      - name: Publish the macOS images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd work/app/dist
+          sha256sum *.dmg > "$PRODUCT-$VERSION-mac.sha256"
+          cat "$PRODUCT-$VERSION-mac.sha256"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
+                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+          gh release upload "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256" --repo "$GITHUB_REPOSITORY" --clobber
