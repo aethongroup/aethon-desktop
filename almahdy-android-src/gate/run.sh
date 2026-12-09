@@ -54,6 +54,7 @@ fail() {
   exit 1
 }
 
+echo "guest memory: $(adb shell cat /proc/meminfo | sed -n 1p | tr -d '\r') (the emulator line asked for -memory 3072, then -memory ${EMU_MEMORY:?this gate needs EMU_MEMORY - the megabytes the workflow appended})"
 # The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
 adb shell wm size 1080x2220 || true
 adb shell wm density 480 || true

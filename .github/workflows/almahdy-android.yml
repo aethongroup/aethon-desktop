@@ -49,6 +49,11 @@ on:
         required: true
         default: 'true'
         type: string
+      emu_memory:
+        description: "the emulator's guest memory in MB, appended to its launch line after the shared action's own -memory 3072; the run prints the MemTotal the guest reports so the log shows which one took"
+        required: true
+        default: '3072'
+        type: string
       upgrade_proof:
         description: '1 installs the previous release first and then this build over it; 0 installs this build clean (a control run)'
         required: true
@@ -328,9 +333,11 @@ jobs:
           # hand is expected to carry, and the gate refuses to guess it.
           PREV_VER: '1.0.21'
           UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
+          EMU_MEMORY: ${{ inputs.emu_memory }}
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
+          extra-emulator-options: -memory ${{ inputs.emu_memory }}
           # Deliberately the emulator's own synthetic camera scene: any image
           # at all must end in a card, so the gate does not dress the shot up.
 
