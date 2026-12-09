@@ -70,12 +70,19 @@ echo "every one of the $CHECKED file(s) checked came down as the manifest descri
 # The site's own manifest carries no pin - build.json is where a deployment says what it is - so the pin
 # is written from build.json here. That is the field the Android gate reads, and the field that was
 # missing when this manifest was forwarded by hand and stopped a working pipeline at its last step.
-python3 - "$MANIFEST" "$TMP/build.json" "$TMP/nur-files.json" <<'PIN'
+python3 - "$MANIFEST" "$TMP/build.json" "$TMP/nur-files.json" "$SITE" <<'PIN'
 import json,sys
-man=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2]))
+man=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); site=sys.argv[4]
 man['build']={'stamp':b['stamp'],'files':b['files'],'bytes':b['bytes'],'digest':str(b['digest'])[:16]}
+# The address the manifest was verified against, which is the address a run packaged. The Android
+# gate holds the packaged site url to this field, so it must be the url the file came from and not
+# build.json's immutable address: an alias and an immutable address serve the same app files, but
+# they are not the same string. It was missing until 09 Dec, which left that check comparing the
+# site to nothing.
+man['deployment_url']=site
 json.dump(man,open(sys.argv[3],'w'),indent=1); open(sys.argv[3],'a').write('\n')
 print(f"pin written from build.json: {b['stamp']}, {b['files']} files, {b['bytes']} bytes, digest {str(b['digest'])[:16]}")
+print(f"deployment url recorded: {site}")
 PIN
 cp "$TMP/nur-files.json" nur-desktop/nur-files.json
 echo "installed the deployment's manifest as nur-desktop/nur-files.json"

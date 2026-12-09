@@ -1,16 +1,4 @@
 {
- "product": "Nur",
- "slug": "nur",
- "count": 296,
- "bytes": 17044510,
- "deployment_url": "http://127.0.0.1:8099",
- "note": "generated from the published bundle by tools/release/nur-manifest.mjs; every entry was hashed from the bytes that were uploaded",
- "build": {
-  "stamp": "nur-web-v147",
-  "files": 296,
-  "bytes": 17044510,
-  "digest": "260e30cd30a642d0"
- },
  "files": [
   {
    "path": "404.html",
@@ -99,8 +87,8 @@
   },
   {
    "path": "data/index.js",
-   "bytes": 57317,
-   "sha256": "cee8e4f88019620f5cff312332701c701381ac7a6833686e745c71c78b3f1b8b"
+   "bytes": 59855,
+   "sha256": "aaedc33c38fe454a4d5d79d6db9bbc00b397c86393fe614f30ad41b8a516811e"
   },
   {
    "path": "data/mushaf/basmala.js",
@@ -174,8 +162,8 @@
   },
   {
    "path": "data/prophet-refs.json",
-   "bytes": 1303,
-   "sha256": "96c5ada2a022853b4f8e00fefb291addefc790596117f90ae4dabebbad4d1e93"
+   "bytes": 2320,
+   "sha256": "e9013822b9c7656086f3429cbbd96a4ce64e0ea82a4ed38f08caaf7e794ab481"
   },
   {
    "path": "data/q/q-001.js",
@@ -770,7 +758,7 @@
   {
    "path": "data/refdebt.js",
    "bytes": 94,
-   "sha256": "056378b34a5eee168ea4577f59105b548cd588865ed37961f9bf7fb77c735b95"
+   "sha256": "5ac6d90e660937adba1ffa90243068f9210b6971b59be355d533fc84a5d75fb9"
   },
   {
    "path": "data/s-ad-ahqaf.js",
@@ -1039,18 +1027,23 @@
   },
   {
    "path": "data/s-ishaq.js",
-   "bytes": 10860,
-   "sha256": "d52da37cdb9c51165d7048ed27da7104bd4d1c4abbe80d3696ddac5f2434d7e6"
+   "bytes": 15073,
+   "sha256": "c3616e71d92ab398aa998efe3f95616863e64cbaacb034ff4b6ee3ea6ee6078a"
+  },
+  {
+   "path": "data/s-ishaq.json",
+   "bytes": 15011,
+   "sha256": "339bf2d0f852535aa3ad0a522650c5f424130731c95d21a1acc5fe9016cfa81e"
   },
   {
    "path": "data/s-ismail.js",
-   "bytes": 6649,
-   "sha256": "cfbc833f64fcd51f80d762b92f8a0c317cca7e593791810a93786af847b48b3e"
+   "bytes": 7799,
+   "sha256": "fd368603949c6e5715a7c3085b266a8dd41d76505ee3da32f1096d9887735dbe"
   },
   {
    "path": "data/s-ismail.json",
-   "bytes": 6586,
-   "sha256": "13d0b09c0f8005df8679519f200acdf7756afce001b7debf55bb68fb0a27f661"
+   "bytes": 7736,
+   "sha256": "5a0ad33382ca8e790e368142171c21ccd7bbf427900001a97b6b2ab740783cef"
   },
   {
    "path": "data/s-kahf.js",
@@ -1328,6 +1321,11 @@
    "sha256": "bfd4c684332c5e52666affdb7475c02f33d6625c12eff582c0072f64a1d6e6c5"
   },
   {
+   "path": "data/verse-hashes.json",
+   "bytes": 59390,
+   "sha256": "24b8272c75965d5d04d5d0b519beb4ac5b59aabf3f37556a9eb90948f2ba69e1"
+  },
+  {
    "path": "fill-ui.js",
    "bytes": 4914,
    "sha256": "2f6f4d352029a0f391071d1d7686f86c60febe4a6a67ec898b238ac5491dba61"
@@ -1425,7 +1423,7 @@
   {
    "path": "index.html",
    "bytes": 69491,
-   "sha256": "d6d3cee49fdc98fe90899703c6e1de76a9b22bd088e6bc2193efb7e11764bcdc"
+   "sha256": "bc85c1ba23f80e4678f7bc24b1f98bb465511a9fe627642d5e58308e927e9a46"
   },
   {
    "path": "lang/fr.json",
@@ -1459,8 +1457,8 @@
   },
   {
    "path": "offline.js",
-   "bytes": 13830,
-   "sha256": "15a5401f7623a1e1cdde931f14c973f1d91bb67ed03d05755bf973358f4b4eb7"
+   "bytes": 14011,
+   "sha256": "a2dd0f60434345044966d14c8f16679da7af4a9e3afd42063ef0cff12b0066fe"
   },
   {
    "path": "prayer-ui.js",
@@ -1484,13 +1482,22 @@
   },
   {
    "path": "story-meta.js",
-   "bytes": 2275,
-   "sha256": "b098df47254f1de9e668536bfdd09575b817216e2545b7a845e99f5f58a0c955"
+   "bytes": 3195,
+   "sha256": "9697b495ac8611647218899cfe547ea1859390b0c659ae0c7b5e5c2fd3a79008"
   },
   {
    "path": "sw.js",
    "bytes": 6401,
    "sha256": "8196159b7c2e07d2c8e0b8ea015a7af3ff439f1c1df3b3c6db0c2023fa93dfad"
   }
- ]
+ ],
+ "count": 298,
+ "bytes": 17130080,
+ "build": {
+  "stamp": "nur-web-v152",
+  "files": 298,
+  "bytes": 17130080,
+  "digest": "554d67931583022b"
+ },
+ "deployment_url": "https://nur-bpc.pages.dev"
 }
