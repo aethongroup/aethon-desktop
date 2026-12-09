@@ -86,6 +86,8 @@ jobs:
         run: python3 tools/ci/lint-empty-verdict.py --rule empty-read
       - name: No one-shell-per-line block reads a variable from another line or a line it cannot run
         run: python3 tools/ci/lint-empty-verdict.py --rule script-lines
+      - name: No count from a failing read is handed to a flag as a measurement
+        run: python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
 
   defaulted-inputs:
     # The worst thing found tonight, and it was inside the gate being quoted as proof: a blanked
