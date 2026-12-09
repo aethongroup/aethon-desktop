@@ -1,0 +1,232 @@
+{
+  "_readme": {
+    "shape": "key -> {en, ar}. One store for every word the phone-control panel, the engine's step and outcome lines, and the notifications say.",
+    "arabic": "Written by hand in fusha. Not machine translated, and not a values-ar folder: Android reads a resource folder by device locale and cannot see the app's own language setting.",
+    "resolver": "ControlStrings reads the app's own interface language first (written by the web layer through the LucidAndroid bridge), then the phone's locale when no choice was made, then English. That is the same rule lucid-web's deviceLang() uses for the Arabic family.",
+    "empty": "An empty ar value means the line is not shown in the Arabic screen; the hint keys carry the Arabic sentence inside the English screen and nothing in the Arabic one."
+  },
+  "panel.title": {
+    "en": "Phone control",
+    "ar": "التحكم بالهاتف"
+  },
+  "panel.sub": {
+    "en": "LUCID opens another app's screen, reads it, and presses what the task needs. One task at a time, every step shown before it runs, and a stop that works from anywhere.",
+    "ar": "يفتح LUCID شاشة تطبيق آخر ويقرأها ويضغط ما تحتاجه المهمة. مهمة واحدة في كل مرة، وكل خطوة تُعرض قبل تنفيذها، وزر إيقاف يعمل من أي مكان."
+  },
+  "panel.status.on": {
+    "en": "Phone control is on.",
+    "ar": "التحكم بالهاتف مُفعَّل."
+  },
+  "panel.status.off": {
+    "en": "Phone control is off. Turn it on below and come back.",
+    "ar": "التحكم بالهاتف متوقف. شغّله من الأسفل ثم عُد إلى هذه الشاشة."
+  },
+  "panel.stop": {
+    "en": "Stop",
+    "ar": "إيقاف"
+  },
+  "panel.start": {
+    "en": "Start the task",
+    "ar": "ابدأ المهمة"
+  },
+  "panel.running": {
+    "en": "Running",
+    "ar": "قيد التنفيذ"
+  },
+  "panel.setup.title": {
+    "en": "Turn it on - two screens",
+    "ar": "شغّله عبر شاشتين"
+  },
+  "panel.setup.step1": {
+    "en": "1. Settings > Apps > LUCID > the three dots (top right) > Allow restricted settings.\n   Android 13 and newer hides the next step until this is on, because the app was installed from a file rather than from Play.",
+    "ar": "١. الإعدادات > التطبيقات > LUCID > النقاط الثلاث (أعلى اليمين) > السماح بالإعدادات المقيّدة.\n   أندرويد 13 وأحدث يُخفي الخطوة التالية حتى يُشغَّل هذا الخيار، لأن التطبيق ثُبِّت من ملف وليس من متجر Play."
+  },
+  "panel.setup.step1.hint": {
+    "en": "الإعدادات > التطبيقات > LUCID > النقط الثلاثة > السماح بالإعدادات المقيّدة.",
+    "ar": ""
+  },
+  "panel.setup.step2": {
+    "en": "2. Settings > Accessibility > Downloaded apps > LUCID > On, then Allow.",
+    "ar": "٢. الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح."
+  },
+  "panel.setup.step2.hint": {
+    "en": "الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح.",
+    "ar": ""
+  },
+  "panel.setup.appinfo": {
+    "en": "Open LUCID's App info",
+    "ar": "افتح معلومات تطبيق LUCID"
+  },
+  "panel.setup.accessibility": {
+    "en": "Open Accessibility settings",
+    "ar": "افتح إعدادات إمكانية الوصول"
+  },
+  "panel.setup.notify": {
+    "en": "Allow notifications - so Stop works from other apps",
+    "ar": "اسمح بالإشعارات، ليعمل زر الإيقاف من التطبيقات الأخرى"
+  },
+  "panel.steps.title": {
+    "en": "The task: turn the Wi-Fi on",
+    "ar": "المهمة: تشغيل الواي فاي"
+  },
+  "panel.step.1": {
+    "en": "Open Settings",
+    "ar": "افتح الإعدادات"
+  },
+  "panel.step.2": {
+    "en": "Look for the Wi-Fi switch",
+    "ar": "ابحث عن مفتاح الواي فاي"
+  },
+  "panel.step.3": {
+    "en": "Turn Wi-Fi on",
+    "ar": "شغّل الواي فاي"
+  },
+  "panel.step.4": {
+    "en": "Check it stayed on",
+    "ar": "تأكد أنه بقي مشتغلاً"
+  },
+  "panel.off": {
+    "en": "Turn phone control off",
+    "ar": "أوقف التحكم بالهاتف"
+  },
+  "panel.off.done": {
+    "en": "Phone control is off. The service is disabled until you turn it on again in Settings.",
+    "ar": "التحكم بالهاتف متوقف. الخدمة معطّلة حتى تشغّلها مرة أخرى من الإعدادات."
+  },
+  "panel.off.already": {
+    "en": "Phone control is off. Nothing is reading the screen.",
+    "ar": "التحكم بالهاتف متوقف. لا شيء يقرأ الشاشة الآن."
+  },
+  "panel.notify.on": {
+    "en": "Notifications on: the task can be stopped from the notification, from any app.",
+    "ar": "الإشعارات مفعّلة: يمكن إيقاف المهمة من الإشعار، من أي تطبيق."
+  },
+  "panel.notify.off": {
+    "en": "Notifications are off, so a running task can only be stopped from this screen.",
+    "ar": "الإشعارات متوقفة، فلا يمكن إيقاف مهمة جارية إلا من هذه الشاشة."
+  },
+  "panel.foot": {
+    "en": "Nothing else on the phone is read, kept or sent. The task touches Settings and the Wi-Fi switch and nothing else, and Stop ends it wherever you are - the notification carries the same button. \"Turn phone control off\" disables the service from here, so nothing is read again until you turn it back on in Settings.",
+    "ar": "لا يُقرأ أي شيء آخر على الهاتف ولا يُحفظ ولا يُرسل. المهمة تلمس الإعدادات ومفتاح الواي فاي ولا شيء غيرهما، وزر الإيقاف ينهيها من أي مكان، فالإشعار يحمل الزر نفسه. و«أوقف التحكم بالهاتف» يعطّل الخدمة من هنا، فلا يُقرأ شيء مرة أخرى حتى تعيد تشغيلها من الإعدادات."
+  },
+  "engine.ready": {
+    "en": "Ready",
+    "ar": "جاهز"
+  },
+  "engine.starting": {
+    "en": "Starting",
+    "ar": "يبدأ"
+  },
+  "engine.on": {
+    "en": "Phone control is on",
+    "ar": "التحكم بالهاتف مُفعَّل"
+  },
+  "engine.off": {
+    "en": "Phone control is off. Turn it on in Settings first.",
+    "ar": "التحكم بالهاتف متوقف. شغّله من الإعدادات أولاً."
+  },
+  "engine.step.1": {
+    "en": "Opening Settings",
+    "ar": "فتح الإعدادات"
+  },
+  "engine.step.2": {
+    "en": "Looking for the Wi-Fi switch",
+    "ar": "البحث عن مفتاح الواي فاي"
+  },
+  "engine.step.3": {
+    "en": "Turning Wi-Fi on",
+    "ar": "تشغيل الواي فاي"
+  },
+  "engine.step.4": {
+    "en": "Checking it stayed on",
+    "ar": "التأكد من بقائه مشتغلاً"
+  },
+  "engine.wait.service": {
+    "en": "Waiting for the phone's accessibility service. The task picks up on its own when it comes back (up to %s s).",
+    "ar": "في انتظار خدمة إمكانية الوصول على الهاتف. تُكمل المهمة من تلقاء نفسها عندما تعود (حتى %s ثانية)."
+  },
+  "engine.wait.panel": {
+    "en": "Waiting for you to finish reading the panel...",
+    "ar": "في انتظار انتهائك من قراءة اللوحة..."
+  },
+  "engine.wait.settings": {
+    "en": "Bringing Settings back to the front...",
+    "ar": "إعادة الإعدادات إلى المقدمة..."
+  },
+  "engine.unreadable": {
+    "en": "Could not read the screen, so I could not finish.",
+    "ar": "لم تُقرأ الشاشة، لذا لم تكتمل المهمة."
+  },
+  "engine.noSwitch": {
+    "en": "Could not find the Wi-Fi switch on this screen.",
+    "ar": "لم يُعثر على مفتاح الواي فاي في هذه الشاشة."
+  },
+  "engine.noPress": {
+    "en": "The Wi-Fi switch would not take a press.",
+    "ar": "مفتاح الواي فاي لم يستجب للضغط."
+  },
+  "engine.stillOff": {
+    "en": "Wi-Fi is still off after the press.",
+    "ar": "الواي فاي ما زال متوقفاً بعد الضغط."
+  },
+  "engine.done": {
+    "en": "Wi-Fi is on.",
+    "ar": "الواي فاي مشتغل."
+  },
+  "engine.openFailed": {
+    "en": "Could not open Settings: ",
+    "ar": "لم تُفتح الإعدادات: "
+  },
+  "engine.stopped": {
+    "en": "Stopped",
+    "ar": "أُوقفت"
+  },
+  "engine.interrupted": {
+    "en": "The phone's accessibility service was switched off or restarted, so the task could not continue. Turn phone control back on to pick up where it left off.",
+    "ar": "أُوقفت خدمة إمكانية الوصول على الهاتف أو أُعيد تشغيلها، فلم تُكمل المهمة. شغّل التحكم بالهاتف مرة أخرى لتُكمل من حيث توقفت."
+  },
+  "engine.stopReason": {
+    "en": "the user pressed Stop",
+    "ar": "ضغط المستخدم زر الإيقاف"
+  },
+  "notify.channel": {
+    "en": "LUCID phone control",
+    "ar": "التحكم بالهاتف في LUCID"
+  },
+  "notify.channel.desc": {
+    "en": "What LUCID is doing on the phone, and the button that stops it.",
+    "ar": "ما يفعله LUCID على الهاتف، والزر الذي يوقفه."
+  },
+  "notify.running": {
+    "en": "LUCID is doing a task",
+    "ar": "LUCID ينفّذ مهمة"
+  },
+  "notify.stop": {
+    "en": "Stop",
+    "ar": "إيقاف"
+  },
+  "notify.done": {
+    "en": "Task finished",
+    "ar": "انتهت المهمة"
+  },
+  "notify.stopped": {
+    "en": "Task stopped",
+    "ar": "أُوقفت المهمة"
+  },
+  "notify.failed": {
+    "en": "Task could not finish",
+    "ar": "لم تكتمل المهمة"
+  },
+  "notify.setup.title": {
+    "en": "LUCID can work the phone",
+    "ar": "يمكن لـ LUCID العمل على الهاتف"
+  },
+  "notify.setup.text": {
+    "en": "One switch in Settings turns it on. Tap to see the steps.",
+    "ar": "مفتاح واحد في الإعدادات يشغّله. اضغط لرؤية الخطوات."
+  },
+  "notify.step": {
+    "en": "Step %s of %s",
+    "ar": "الخطوة %s من %s"
+  }
+}
