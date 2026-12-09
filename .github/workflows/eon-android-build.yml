@@ -419,7 +419,7 @@ jobs:
           # sidecar stopped resolving the moment the step cd'd into /tmp/released - a step that assumed
           # the state it had a moment ago was still reachable.
           RECORDED=$(cut -d' ' -f1 EON-Android-$VERSION.sha256)
-          [ -n "$RECORDED" ] || { echo "FAIL: no recorded sha256 for EON-Android-$VERSION.apk"; exit 1; }
+          [ -n "$RECORDED" ] || { echo "FAIL: the recorded digest is empty - nothing was compared"; exit 1; }
           # A publish gate must never gate an asset that already exists under the version it is
           # about to publish (REDLINE, 2026-12-07: a re-run gated the draft's old installer and then
           # uploaded the new one over it, so the bytes at the public URL were never the bytes the gate
@@ -439,6 +439,9 @@ jobs:
                 echo "FAIL: $TAG carries the APK but it could not be downloaded to compare"; exit 1; }
               WANT="$RECORDED"
               GOT=$(sha256sum "/tmp/have/EON-Android-$VERSION.apk" | cut -d' ' -f1)
+              # An empty digest is not a mismatch: it means nothing was compared, and saying
+              # "different bytes" there sends the next person to the wrong place.
+              [ -n "$GOT" ] || { echo "FAIL: the digest of the already-published APK could not be read - nothing was compared"; exit 1; }
               if [ "$WANT" != "$GOT" ]; then
                 echo "FAIL: $TAG already carries EON-Android-$VERSION.apk with different bytes."
                 echo "  this run built: $WANT"
@@ -481,6 +484,7 @@ jobs:
           grep -q "versionCode='$VCODE'" /tmp/released.txt \
             || { echo "FAIL: the released APK does not carry versionCode $VCODE"; exit 1; }
           GOT=$(sha256sum "./EON-Android-$VERSION.apk" | cut -d' ' -f1)
+          [ -n "$GOT" ] || { echo "FAIL: the released APK's digest could not be read - nothing was compared"; exit 1; }
           test "$GOT" = "$RECORDED" \
             || { echo "FAIL: the released APK's sha256 is not the one the build recorded."
                  echo "  this run built: $RECORDED"
