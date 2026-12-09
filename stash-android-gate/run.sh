@@ -366,15 +366,20 @@ PY
     # format list", which was false about the screen in front of it. So: accept the finished state
     # as the same evidence when a download outruns the poll, keep the percentage while one is
     # running, and have whichever branch answers say which it took and why.
-    PCT=''; DONE=''; SIZE=''; FOLDER=''; BRANCH=''; SAW=''
+    PCT=''; DONE=''; SIZE=''; FOLDER=''; ACTS=''; BRANCH=''; SAW=''
     for i in 1 2 3 4 5; do
       ui "05-state-$i"
       T=$(grep -o 'text="[^"]*"' "ev/ui-05-state-$i.xml" 2>/dev/null | sed 's/text="//;s/"$//')
       SAW=$(printf '%s' "$T" | tr '\n' '|' | cut -c1-300)
       PCT=$(printf '%s\n' "$T" | grep -oE '^[0-9]{1,3}%$' | head -1)
-      DONE=$(printf '%s\n' "$T" | grep -ixE 'done|completed|finished' | head -1)
+      # The status marker is read as a word inside a line, not as a whole line: the sheet renders
+      # "MP4 · Done" beside the container, so an exact-line match for "Done" found nothing while the
+      # finished download sat on screen for all 25 s of the poll - the same false negative as before,
+      # one shape further in.
+      DONE=$(printf '%s\n' "$T" | grep -oiE '\b(done|completed|finished|saved)\b' | head -1)
       SIZE=$(printf '%s\n' "$T" | grep -oE '[0-9]+([.][0-9]+)? ?(KB|MB|GB)' | head -1)
       FOLDER=$(printf '%s\n' "$T" | grep -oE 'Download/[A-Za-z0-9_./-]+' | head -1)
+      ACTS=$(printf '%s\n' "$T" | grep -ixE 'play|share|open' | tr '\n' '/' | sed 's:/$::')
       if [ -n "$PCT" ]; then BRANCH=percentage; break; fi
       # The folder, not the size: the sheet's own title line carries "1MB" in the sample's name, so a
       # size alone would let the title stand in for proof that a download finished. "Download/STASH"
@@ -387,10 +392,10 @@ PY
         note "STATE 1 of 3: the sheet shows the download's own progress ($PCT) at sample $i of 5, so it stopped being the format list (branch: percentage, because the download was still running when the sheet was read)"
         ;;
       finished)
-        note "STATE 1 of 3: the sheet shows a finished download at sample $i of 5 - \"$DONE\"${SIZE:+, $SIZE}, $FOLDER - so it stopped being the format list (branch: finished state, not percentage, because the download completed inside one poll and there was no running download left to show a percentage for)"
+        note "STATE 1 of 3: the sheet shows a finished download at sample $i of 5 - status marker \"$DONE\"${SIZE:+, $SIZE}, written to $FOLDER${ACTS:+, actions offered: $ACTS} - so it stopped being the format list (branch: finished state, not percentage, because the download completed inside one poll and there was no running download left to show a percentage for)"
         ;;
       *)
-        fail "the format row was tapped and in 25 s the sheet showed neither a percentage nor a finished download; the last dump (ev/ui-05-state-5.xml) showed: ${SAW:-no text at all}"
+        fail "the format row was tapped and in 25 s the sheet showed neither a percentage nor a finished download (a done marker plus the folder it wrote to): at ev/ui-05-state-5.xml the marker read '${DONE:-none}', the folder '${FOLDER:-none}', the action labels '${ACTS:-none}'; the text was: ${SAW:-no text at all}"
         ;;
     esac
 
@@ -411,8 +416,46 @@ PY
     shot 06-after-back
     ui 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
+    # Back is the documented way out of the sheet, and on 9 Dec it did nothing at all: the dump after
+    # it was the same 5737 bytes with the same six lines as the dump before it. A sheet that ignores
+    # back is a finding about the app, and the STASH agent owns that sheet - but a harness that stops
+    # at the first way out reports "not measured" for something it could still have tried. So: an
+    # outside tap, then a close control by label, each read back and each named; if nothing closes it
+    # the finding is printed with both dump sizes and the requirement stays unmeasured.
     if [ -z "$FIELD2" ]; then
-      unmeasured "back from the running download did not return a screen with a URL field, so a second download was never started and the two-file requirement was not measured"
+      BEFORE_BYTES=$(stat -c%s "ev/ui-05-state-5.xml" 2>/dev/null || echo unknown)
+      AFTER_BYTES=$(stat -c%s "ev/ui-06-after-back.xml" 2>/dev/null || echo unknown)
+      note "back left the sheet up: the dump before it was ${BEFORE_BYTES} bytes and the dump after it ${AFTER_BYTES}"
+      adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
+      ui 06-outside-tap
+      FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-outside-tap.xml 2>/dev/null | head -1)
+      if [ -n "$FIELD2" ]; then
+        note "the URL field came back after a tap outside the sheet, not after back"
+      else
+        CLOSE=$(grep -o 'text="[^"]*"' ev/ui-06-outside-tap.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'close|dismiss|إغلاق|تم|×|✕|x' | head -1)
+        note "after a tap outside the sheet there was still no URL field; a close control by label: ${CLOSE:-none on the screen}"
+        if [ -n "$CLOSE" ]; then
+          CC=$(python3 - "ev/ui-06-outside-tap.xml" "$CLOSE" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip() == want:
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+          set -- $CC
+          if [ -n "${1:-}" ]; then
+            adb shell input tap "$1" "$2"; sleep 2; ui 06-closed
+            FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-closed.xml 2>/dev/null | head -1)
+            [ -n "$FIELD2" ] && note "the URL field came back after tapping \"$CLOSE\", not after back"
+          fi
+        fi
+      fi
+    fi
+    if [ -z "$FIELD2" ]; then
+      unmeasured "the sheet did not close by back, by a tap outside it, or by a close control, so a second download was never started and the two-file requirement was not measured. The sheet ignoring back is a finding about the app, and the STASH agent owns that sheet."
     else
       B2=$(printf '%s' "$FIELD2" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
       set -- $B2
@@ -471,7 +514,11 @@ PY
             else
               adb shell input tap "$1" "$2"; sleep 3
               shot 06-second-tapped
-              note "tapped the second format row: $FMT2 - two downloads are now running beside each other, which is the parallel path and not the queued one"
+              if [ "$BRANCH" = "finished" ]; then
+                note "tapped the second format row: $FMT2 - the first download had already finished when this one was asked for (STATE 1 branch: finished state), so what follows measures two downloads one after the other and NOT two at once; the parallel path is not what this run exercised"
+              else
+                note "tapped the second format row: $FMT2 - two downloads are now running beside each other, which is the parallel path and not the queued one"
+              fi
               SECOND_STARTED=1
             fi
           fi
@@ -491,8 +538,9 @@ PY
       note "VERDICT: an engine child process existed while the sheet was waiting, so the engine was alive and is where the time went; the lines above name it"
     fi
     # What the sheet says once the wait is over. The sheet on screen is the second download's, kept
-    # open, so these two states are about that one: the first download's sheet was closed by the back
-    # press and its evidence is the listing, not a screen. This proves a finished state renders; it
+    # open, so these two states are about that one: the first download's sheet was dismissed by
+    # whatever closed it, named above - back, an outside tap or a close control, and on 9 Dec back
+    # closed nothing - and its evidence is the listing, not a screen. This proves a finished state renders; it
     # does not prove the file is there, and the listing is kept separate for exactly that reason.
     ui 06-after-wait
     WHERE=$(grep -o 'text="[^"]*Download/STASH[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
