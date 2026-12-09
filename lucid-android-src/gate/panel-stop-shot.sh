@@ -179,6 +179,13 @@ for n in 1 2 3; do
   # No settle here: on this image the accessibility service unbinds within about five seconds of the
   # tap and the task ends, so the panel is only readable in flight for a couple of seconds. Bring it
   # forward and read at once.
+  # Read the panel at the first moment it is up, not after the task has ended: the panel is only
+  # readable for a few seconds and the task finishes in under thirty, so a read that waits for the
+  # task to settle always misses the running state. One bring-forward, then straight to the dump.
+  a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  sleep 1
+  dump "running-early-$n"; shot "panel-running-early-$n"
+  note "early read, 1s after the tap: $(front)"
   if panel_front; then
     note "the panel is in front after $((_i+1)) attempt(s)"
   else

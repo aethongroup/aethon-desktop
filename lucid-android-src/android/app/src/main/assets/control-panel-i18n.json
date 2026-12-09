@@ -39,7 +39,7 @@
   },
   "panel.setup.step1": {
     "en": "1. Settings > Apps > LUCID > the three dots (top right) > Allow restricted settings.\n   Android 13 and newer hides the next step until this is on, because the app was installed from a file rather than from Play.",
-    "ar": "١. الإعدادات > التطبيقات > LUCID > النقاط الثلاث (أعلى اليمين) > السماح بالإعدادات المقيّدة.\n   أندرويد 13 وأحدث يُخفي الخطوة التالية حتى يُشغَّل هذا الخيار، لأن التطبيق ثُبِّت من ملف وليس من متجر Play."
+    "ar": "١. الإعدادات ‹ التطبيقات ‹ LUCID ‹ النقاط الثلاث (أعلى اليمين) ‹ السماح بالإعدادات المقيّدة.\n   أندرويد 13 وأحدث يُخفي الخطوة التالية حتى يُشغَّل هذا الخيار، لأن التطبيق ثُبِّت من ملف وليس من متجر Play."
   },
   "panel.setup.step1.hint": {
     "en": "الإعدادات > التطبيقات > LUCID > النقط الثلاثة > السماح بالإعدادات المقيّدة.",
@@ -47,7 +47,7 @@
   },
   "panel.setup.step2": {
     "en": "2. Settings > Accessibility > Downloaded apps > LUCID > On, then Allow.",
-    "ar": "٢. الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح."
+    "ar": "٢. الإعدادات ‹ إمكانية الوصول ‹ التطبيقات التي تم تنزيلها ‹ LUCID ‹ تشغيل ‹ السماح."
   },
   "panel.setup.step2.hint": {
     "en": "الإعدادات > إمكانية الوصول > التطبيقات التي تم تنزيلها > LUCID > تشغيل > السماح.",
