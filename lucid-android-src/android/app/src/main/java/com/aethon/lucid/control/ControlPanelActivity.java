@@ -388,8 +388,10 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         ControlEngine.State last = ControlEngine.get(this).lastFinished();
         outcome.setText(last == null ? "" : last.text);
         outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
-        boolean failed = last != null && "failed".equals(last.outcome);
-        diag.setText(failed ? ControlEngine.get(this).lastSearch() : "");
-        diag.setVisibility(failed ? View.VISIBLE : View.GONE);
+        /* A task that could not read the screen is not a failed task, but the person still deserves
+           the reason, so the diagnostic line shows for both - it just is not the red failure path. */
+        boolean showDiag = last != null && ("failed".equals(last.outcome) || "unreadable".equals(last.outcome));
+        diag.setText(showDiag ? ControlEngine.get(this).lastSearch() : "");
+        diag.setVisibility(showDiag ? View.VISIBLE : View.GONE);
     }
 }

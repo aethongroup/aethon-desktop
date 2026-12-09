@@ -259,8 +259,11 @@ public final class ControlEngine {
         if (sw == null) {
             /* Say which of the two things happened. "No switch on this screen" about a screen the
                service never saw is the kind of green-adjacent sentence this project keeps paying for. */
-            if (lastOtherWindows == 0) {
-                finish("failed", "Could not see the screen: LUCID's own panel was in front of Settings.");
+            if (lastReadableWindows == 0) {
+                /* Not a verdict on the product. The screen was never readable, so the app cannot say
+                   whether it would have turned Wi-Fi on, and saying "failed" would tell him the app is
+                   broken when it may be fine. Its own outcome, its own sentence, no red. */
+                finish("unreadable", "Could not read the screen, so I could not finish.");
             } else {
                 finish("failed", "Could not find the Wi-Fi switch on this screen.");
             }
@@ -399,6 +402,12 @@ public final class ControlEngine {
        next step to a guess. */
     private String lastOtherPackages = "";
 
+    /* Windows that belong to another app and are not system chrome - the status bar, the launcher, the
+       keyboard. Only these are a screen a task could have read. Run 48218944385: the only window
+       besides the panel was SystemUI's status bar (type=3, bounds 0 0 1080 63), so there was no screen
+       to search at all and "no switch on this screen" was a sentence about nobody's screen. */
+    private int lastReadableWindows;
+
     /** The Wi-Fi toggle, searched across every window the service can see. */
     private AccessibilityNodeInfo findSwitch() {
         StringBuilder diag = new StringBuilder();
@@ -525,12 +534,16 @@ public final class ControlEngine {
         }
         diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
         StringBuilder otherPkgs = new StringBuilder();
+        int readable = 0;
         for (AccessibilityNodeInfo r : other) {
             try {
                 CharSequence p = r.getPackageName();
-                otherPkgs.append(p == null ? "?" : p.toString()).append(',');
+                String pkg = p == null ? "?" : p.toString();
+                otherPkgs.append(pkg).append(',');
+                if (!isSystemChrome(pkg)) readable++;
             } catch (Throwable t) { otherPkgs.append("?,"); }
         }
+        lastReadableWindows = readable;
         lastOtherPackages = otherPkgs.toString();
         if (lastOtherPackages.length() > 0) diag.append(" otherPackages=").append(lastOtherPackages);
         lastOtherWindows = other.size();
@@ -563,6 +576,15 @@ public final class ControlEngine {
         }
         lastSearch = diag.toString();
         return null;
+    }
+
+    /** Chrome the system draws over every app: it is never the screen a task came to work on. */
+    private boolean isSystemChrome(String pkg) {
+        return pkg == null
+                || pkg.equals("com.android.systemui")
+                || pkg.startsWith("com.android.launcher")
+                || pkg.contains("inputmethod")
+                || pkg.contains("launcher");
     }
 
     /** True for a window that belongs to LUCID itself rather than to the app the task is working on. */
