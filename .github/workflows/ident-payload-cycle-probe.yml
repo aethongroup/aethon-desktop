@@ -1,0 +1,115 @@
+name: IDENT payload cycle probe (diagnostic)
+# Why this file exists: the five plain runs in the first probe were all clean, so the -1073741819
+# the release job sees is not random. The one thing that job does before its three installs and the
+# probe did not is an install followed by an uninstall (step 8 runs the payload directly, then
+# removes it). This probe runs that cycle: install, uninstall, install again, three times, and prints
+# each exit code and whether IDENT.exe appeared. It also re-runs the two paths that failed in the
+# first probe and records where the files actually landed, because the payload there exited 0 and
+# installed nothing in the folder it was given.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id whose setup-IDENT artifact holds the Setup.exe to probe'
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Take the built setup
+        uses: actions/download-artifact@v4
+        with:
+          name: setup-IDENT
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: probe
+      - name: Install, uninstall, install again - three cycles
+        shell: pwsh
+        run: |
+          $setup = "$PWD\probe\IDENT-Setup.exe"
+          if (-not (Test-Path $setup)) { $setup = "$PWD\probe\win\IDENT-Setup.exe" }
+          if (-not (Test-Path $setup)) { throw "no Setup.exe in the artifact" }
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          function Install([string]$d) {
+            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $d | Out-Null
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            $env:AETHON_SETUP_DIR = $d
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = "ar"
+            $t0 = Get-Date
+            $p = Start-Process -FilePath $setup -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); return [pscustomobject]@{ exit = "TIMEOUT"; secs = 0; exe = $false; log = "" } }
+            $log = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "" }
+            return [pscustomobject]@{ exit = $p.ExitCode; secs = [int]((Get-Date) - $t0).TotalSeconds; exe = (Test-Path "$d\IDENT.exe"); log = $log }
+          }
+          $rows = @()
+          foreach ($c in 1,2,3) {
+            $a = Install "$env:RUNNER_TEMP\cyc$c-a"
+            $rows += [pscustomobject]@{ step = "cycle$c install 1"; exit = $a.exit; secs = $a.secs; exe = $a.exe }
+            Write-Host "--- cycle$c install 1: exit $($a.exit) $($a.secs)s exe=$($a.exe)"
+            Write-Host $a.log
+            $u = "$env:RUNNER_TEMP\cyc$c-a\Uninstall IDENT.exe"
+            if (Test-Path $u) {
+              $up = Start-Process -FilePath $u -ArgumentList "/S" -PassThru
+              if (-not $up.WaitForExit(120000)) { $up.Kill(); Write-Host "uninstaller timed out" } else { Write-Host "cycle$c uninstall exit $($up.ExitCode)" }
+            } else { Write-Host "cycle$c: no uninstaller in $env:RUNNER_TEMP\cyc$c-a" }
+            Start-Sleep -Seconds 3
+            $b = Install "$env:RUNNER_TEMP\cyc$c-b"
+            $rows += [pscustomobject]@{ step = "cycle$c install 2 (after an uninstall)"; exit = $b.exit; secs = $b.secs; exe = $b.exe }
+            Write-Host "--- cycle$c install 2 after uninstall: exit $($b.exit) $($b.secs)s exe=$($b.exe)"
+            Write-Host $b.log
+          }
+          $rows | Format-Table -AutoSize | Out-String -Width 200 | Tee-Object -FilePath evidence\cycles.txt
+      - name: Where the space and Arabic paths actually put the files
+        if: always()
+        shell: pwsh
+        run: |
+          $setup = "$PWD\probe\IDENT-Setup.exe"
+          if (-not (Test-Path $setup)) { $setup = "$PWD\probe\win\IDENT-Setup.exe" }
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\p space\inst" }, @{ n = "arabic"; d = "$env:RUNNER_TEMP\مجلد\inst" })) {
+            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $c.d | Out-Null
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            $env:AETHON_SETUP_DIR = $c.d
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = "ar"
+            $p = Start-Process -FilePath $setup -PassThru
+            $null = $p.WaitForExit(180000)
+            $lines = @()
+            $lines += "=== $($c.n): dir=$($c.d) exit=$($p.ExitCode) requested-exe=$(Test-Path (Join-Path $c.d 'IDENT.exe'))"
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") { $lines += "host log:"; $lines += Get-Content "$env:TEMP\aethon-setup-log.txt" }
+            foreach ($w in @("$env:LOCALAPPDATA\Programs", "$env:APPDATA", $env:RUNNER_TEMP)) {
+              $hits = @(Get-ChildItem $w -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*IDENT*" -or $_.Name -like "*Sentrix*" })
+              $lines += "under $w : " + (($hits | ForEach-Object { $_.FullName }) -join " | ")
+            }
+            $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+            $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+            $lines += "uninstall entries: " + (($e | ForEach-Object { "$($_.DisplayName) at $($_.InstallLocation)" }) -join " | ")
+            $lines | Out-String -Width 240 | Tee-Object -FilePath "evidence\$($c.n)-where.txt" -Append
+          }
+      - name: Crash events, from the provider that writes them
+        if: always()
+        shell: pwsh
+        run: |
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 20 -ErrorAction SilentlyContinue)
+          Write-Host "application error events: $($ev.Count)"
+          $ev | ForEach-Object { "=== $($_.TimeCreated)`n$($_.Message)`n" } | Out-String -Width 240 | Tee-Object -FilePath evidence\crash-events.txt
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-cycle-probe
+          path: evidence
+          if-no-files-found: warn
