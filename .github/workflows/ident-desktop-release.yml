@@ -268,6 +268,21 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: No application fault was recorded while the installers ran
+        # This used to be the reporting step and nothing else: it read the Application Error log,
+        # printed every fault, and passed. On 2026-12-09 a run printed three 0xc0000005 faults in the
+        # NSIS System.dll plugin and finished green, which is worse than having no step at all, because
+        # it looks like coverage. The count is an assertion now, and the printing stays below it where
+        # a red build can still hand over its evidence.
+        shell: pwsh
+        run: |
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 10 -ErrorAction SilentlyContinue)
+          if ($ev.Count -gt 0) {
+            Write-Host "application error events: $($ev.Count)"
+            foreach ($e in $ev) { Write-Host "=== $($e.TimeCreated)"; Write-Host $e.Message }
+            throw "$($ev.Count) application fault(s) were recorded while the installers ran. A fault is a crash even when the step above it passed: 0xc0000005 inside the NSIS System.dll plugin is the one that keeps landing on a different step in each run."
+          }
+          Write-Host "application error events: 0"
       - name: What Windows says about a fault
         if: always()
         shell: pwsh
