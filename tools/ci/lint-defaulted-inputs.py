@@ -104,13 +104,22 @@ def files():
 
 def host_of(default):
     """The host a default points at, or None. A loopback default is a dev target, not production."""
-    m = HOST.search(default)
-    if not m:
-        return None
-    host = m.group(1) or m.group(2)
-    if LOCAL_HOST.match(host or ''):
-        return 'local'
-    return host
+    for m in HOST.finditer(default):
+        if m.group(1):
+            host = m.group(1)
+        else:
+            # A bare-domain match that sits inside a path is a file name, not a host. On 9 December
+            # "lucid-android-src/gate/control-gate.sh" was read as the host "control-gate.sh" - .sh is
+            # a real ccTLD - so a repo path was reported as a live host that no reason could exempt.
+            # A host starts a word; anything preceded by a path separator is a path, and the path
+            # branch of this check still holds it to the rule.
+            if m.start() > 0 and default[m.start() - 1] in '/\\':
+                continue
+            host = m.group(2)
+        if LOCAL_HOST.match(host or ''):
+            return 'local'
+        return host
+    return None
 
 
 def compared(line, var):

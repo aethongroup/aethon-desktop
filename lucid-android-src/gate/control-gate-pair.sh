@@ -30,10 +30,17 @@
 #   MIDTASK_SCRIPT the panel assertion (default lucid-android-src/gate/panel-midtask-gate.sh)
 set -u
 OUT="${OUT:-/tmp/lucid-control-pair}"
+# defaulted-input-ok: names this repo's own per-build gate, and the guard a few lines below exits 3
+# when the file is absent, so a missing input cannot become a plausible run of something else.
 GATE_SCRIPT="${GATE_SCRIPT:-lucid-android-src/gate/control-gate.sh}"
+# defaulted-input-ok: the same rule as GATE_SCRIPT above: this repo's own panel assertion, held by
+# the same existence guard.
 MIDTASK_SCRIPT="${MIDTASK_SCRIPT:-lucid-android-src/gate/panel-midtask-gate.sh}"
 CONTROL_APK="${CONTROL_APK:?set CONTROL_APK to the APK of a build known to pass this gate}"
 BUILD_APK="${BUILD_APK:?set BUILD_APK to the APK under test}"
+for SCRIPT in "$GATE_SCRIPT" "$MIDTASK_SCRIPT"; do
+  [ -f "$SCRIPT" ] || { echo "COULD-NOT-RUN: $SCRIPT is not there, so the gate never ran it"; exit 3; }
+done
 mkdir -p "$OUT/control" "$OUT/build" "$OUT/midtask"
 note() { echo "  $*"; }
 
