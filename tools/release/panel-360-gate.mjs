@@ -80,7 +80,7 @@ console.log('build ' + build);
 const key = 'gate360' + Date.now().toString(16);
 const seeded = await ev(`(async()=>{const k=${JSON.stringify(key)};localStorage.setItem('lucid.mem.key',k);
   const save=t=>fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify({op:'save',text:t})}).then(r=>r.json());
-  await save('my sister is called Nour'); await save('the deploy key lives in {vault}, not in the repo');
+  await save('seed row 1 (gate)'); await save('seed row 2 (gate)');
   const r=await fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify({op:'list'})});
   const j=await r.json(); return j.count;})()`);
 if (seeded !== 2) fail('could not seed two items through the API (got ' + JSON.stringify(seeded) + '), so the panel is not being tested against real data');
@@ -117,7 +117,7 @@ for (const [label] of themes) {
      gate that carries state between passes measures a different page each time. */
   await ev(`(async()=>{const k=localStorage.getItem('lucid.mem.key');
     const call=b=>fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify(b)}).then(r=>r.json());
-    await call({op:'clear'}); await call({op:'save',text:'my sister is called Nour'}); await call({op:'save',text:'the deploy key lives in {vault}, not in the repo'});
+    await call({op:'clear'}); await call({op:'save',text:'seed row 1 (gate)'}); await call({op:'save',text:'seed row 2 (gate)'});
     await window.renderMemory();})()`);
   await new Promise(r => setTimeout(r, 600));
   const m = await measure();
@@ -137,7 +137,7 @@ for (const [label] of themes) {
      the last row's control is fully inside the card rather than half-painted at its edge. */
   const more = await ev(`(async()=>{const k=localStorage.getItem('lucid.mem.key');
     const save=t=>fetch('/api/memory',{method:'POST',headers:{'content-type':'application/json','x-lucid-mem':k},body:JSON.stringify({op:'save',text:t})}).then(r=>r.json());
-    for (const t of ['third remembered line','fourth remembered line','fifth remembered line','sixth remembered line']) await save(t);
+    for (const t of ['seed row 3 (gate)','seed row 4 (gate)','seed row 5 (gate)','seed row 6 (gate)']) await save(t);
     await window.renderMemory(); return document.querySelectorAll('#memList .mem-item').length;})()`);
   if (more !== 6) fail(`${label}: expected 6 rows after seeding four more, found ${more}`);
   const reach = await ev(`(()=>{const card=document.querySelector('.modal:not([hidden]) .modal-card')||document.querySelector('.modal-card');
