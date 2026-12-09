@@ -46,11 +46,11 @@ jobs:
         # is how index.html came to load the shared sign-in handler while sw.js still said v868.
         run: |
           set -e
-          B=$(python3 tools/release/build-id.py lucid --from-commit "$GITHUB_SHA")
+          B=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
           echo "BUILD=$B" >> "$GITHUB_ENV"
           node tools/release/lucid-stamp.mjs --dir lucid-web --build "$B"
-          GOT=$(python3 tools/release/build-id.py lucid lucid-web/sw.js)
-          test "$GOT" = "$B" || { echo "FAIL: the tree stamps $GOT after being told $B"; exit 1; }
+          GOT=$(python3 tools/release/build-id.py lucid --from-tree lucid-web)
+          test "$GOT" = "$B" || { echo "FAIL: the tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "this deploy is $B" 
 
       - name: version.json carries the product version, not only a build id

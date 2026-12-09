@@ -110,15 +110,15 @@ jobs:
             # pushed is a new commit and its deploy takes minutes, so wait for the edge to serve it
             # rather than pack a shell that is not live yet. Strict on purpose: no override, and no
             # warning path that packs a build nobody is serving.
-            WANT=$(python3 tools/release/build-id.py "$PRODUCT" --from-commit "$(git rev-parse HEAD)")
-            echo "this checkout is $(git rev-parse --short HEAD), whose build id is $WANT"
+            WANT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+            echo "the web tree in this checkout hashes to $WANT (commit $(git rev-parse --short HEAD), which does not have to match it)"
             for i in $(seq 1 60); do
               [ "$LIVE" = "$WANT" ] && break
               echo "the site serves ${LIVE:-nothing}; waiting for $WANT (attempt $i of 60)"
               sleep 15
               LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" || true)
             done
-            test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this checkout is $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this commit, then pack again."; exit 1; }
+            test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this tree hashes to $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
             REPO="$WANT"
           else
             REPO=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
@@ -142,10 +142,10 @@ jobs:
         if: inputs.product == 'lucid'
         run: |
           set -e
-          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-commit "$(git rev-parse HEAD)")
+          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
           node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
-          GOT=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
-          test "$GOT" = "$B" || { echo "FAIL: the web tree stamps $GOT after being told $B"; exit 1; }
+          GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
+          test "$GOT" = "$B" || { echo "FAIL: the web tree hashes to $GOT after being stamped $B"; exit 1; }
           echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
 
 

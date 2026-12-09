@@ -24,7 +24,7 @@ const htmlPath = path.join(dir, 'index.html');
 
 const build = (opt('build', '') || '').trim();
 if (!/^v[0-9a-z]+$/.test(build)) {
-  console.error(`FAIL [lucid-stamp]: --build is required and must be the id build-id.py --from-commit prints (read ${JSON.stringify(build)})`);
+  console.error(`FAIL [lucid-stamp]: --build is required and must be the id build-id.py --from-tree prints (read ${JSON.stringify(build)})`);
   process.exit(1);
 }
 const sw = fs.readFileSync(swPath, 'utf8');

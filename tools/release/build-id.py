@@ -7,21 +7,49 @@ blank string: an unmeasured build and a build id must not look the same.
 
   build-id.py lucid https://lucid-aethon.pages.dev/sw.js
   build-id.py prism prism/desk-src/app/sw.js
-  build-id.py lucid --from-commit 404fa27f1c   (the derivation: v + the first 7 characters)
-"""
-import json, os, re, sys, urllib.request
+  build-id.py lucid --from-tree lucid-web      (the derivation: a hash of the tree's own bytes)
 
-if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
-    # The build id is derived here and nowhere else. A number kept by hand beside the page drifts from
-    # the page the first time someone edits it and forgets the number, and then every "same build"
-    # check agrees with itself about two different pages. A commit cannot leave its own id alone.
-    commit = sys.argv[3].strip().lower()
-    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
-        sys.exit("FAIL: not a commit sha: %r" % sys.argv[3])
-    print("v" + commit[:7])
+The build id is content-addressed. It is a short hash over the web tree, computed with the id-bearing
+fields normalised out and version.json left aside, because the stamp writes the id into those fields
+and an id that hashed itself would depend on itself. Two consequences, both wanted: a commit anywhere
+else in the repo cannot move it, and one byte changed inside the web tree always does. A commit cannot
+serve as the id for a tree that stamps the id into itself - the commit carrying the stamp does not
+exist while the deploy runs - which is why the id is the bytes and not the history.
+"""
+import hashlib, json, os, re, sys, urllib.request
+
+def tree_id(webdir):
+    """The id of the bytes in a web tree: a hash of every file, with the id-bearing fields blanked."""
+    files = []
+    for base, dirs, names in os.walk(webdir):
+        dirs.sort()
+        for n in sorted(names):
+            path = os.path.join(base, n)
+            rel = os.path.relpath(path, webdir).replace(os.sep, "/")
+            if rel == "version.json":
+                continue  # the stamp writes the id into it; hashing it would be circular
+            files.append((rel, path))
+    if not files:
+        sys.exit("FAIL: the web tree %s holds no files, so it has no id" % webdir)
+    h = hashlib.sha256()
+    for rel, path in sorted(files):
+        data = open(path, "rb").read()
+        if rel == "sw.js":
+            data = re.sub(rb'const C\s*=\s*"[^"]*"', b'const C = "vID"', data)
+        if rel == "index.html":
+            data = re.sub(rb'(<meta name="(?:build|lucid-build)" content=")[^"]*(")', rb"\1vID\2", data)
+            # Only this origin's own assets: a ?v= on another origin names that file's version, and
+            # blanking it would hide a change to the shared handler.
+            data = re.sub(rb'((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+', rb"\1?v=vID", data)
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).hexdigest().encode("ascii") + b"\0")
+    return "v" + h.hexdigest()[:7]
+
+
+if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
+    print(tree_id(sys.argv[3]))
     sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-commit <sha>")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir>")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))
