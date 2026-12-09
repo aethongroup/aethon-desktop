@@ -168,16 +168,40 @@ public final class ControlEngine {
 
     public void onServiceState(boolean on) {
         if (on) {
-            if (!isRunning()) publish(new State(false, 0, TOTAL_STEPS, "Phone control is on", null));
-        } else {
-            /* An unbind is the system taking the service away - a rebind, a crash in another service,
-               an OEM's power policy - and it is not something he did. Saying he turned it off would be
-               a sentence that lies about his own action. */
-            stop("the phone's accessibility service was unbound by the system");
+            if (!isRunning()) {
+                publish(new State(false, 0, TOTAL_STEPS, "Phone control is on", null));
+            } else {
+                /* It came back inside the wait. The task never stopped; say so, so the log shows a task
+                   that survived an unbind rather than one that was quietly lucky. */
+                Log.i(TAG, "the accessibility service came back while a task was running; the task carried on");
+            }
+            return;
+        }
+        /* An unbind is the system taking the service away - a rebind, a crash in another service, an
+           OEM's power policy - and it is not something he did. Saying he turned it off would be a
+           sentence that lies about his own action.
+           It also must not end the task on its own: run 48216078268 shows the service coming back
+           within a second or two, and every task that was killed on the first unbind was killed while
+           the connection was about to return. A task that survives the gap is the difference between
+           an app that works and one that dies whenever the system blinks. */
+        if (!isRunning()) {
             publish(new State(false, 0, TOTAL_STEPS,
                     "Phone control is off. Turn it on in Settings first.", null));
+            return;
         }
+        Log.i(TAG, "the accessibility service went away mid-task; waiting up to " + SERVICE_GRACE_MS + "ms for it to come back");
+        publish(new State(true, state.step, TOTAL_STEPS, "Waiting for phone control to come back...", null));
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                if (ended) return;
+                if (LucidControlService.isOn()) return;   /* it came back; the task is still running */
+                stop("the phone's accessibility service was unbound by the system");
+            }
+        }, SERVICE_GRACE_MS);
     }
+
+    /** How long a running task waits for the accessibility service to come back before it is stopped. */
+    private static final long SERVICE_GRACE_MS = 6000;
 
     /* --------------------------------------------------------------- task */
 
@@ -197,6 +221,15 @@ public final class ControlEngine {
         step(2, "Looking for the Wi-Fi switch");
         AccessibilityNodeInfo sw = awaitSwitch(9000);
         if (halted()) return;
+        if (sw == null && !LucidControlService.isOn()) {
+            /* A search that ran while the service was away is not a screen without a switch. Wait for
+               the connection and look once more before calling it a failure. */
+            Log.i(TAG, "the switch search ran while the service was away; waiting and looking once more");
+            if (awaitService(SERVICE_GRACE_MS)) {
+                sw = awaitSwitch(9000);
+                if (halted()) return;
+            }
+        }
         if (sw == null) {
             finish("failed", "Could not find the Wi-Fi switch on this screen.");
             return;
