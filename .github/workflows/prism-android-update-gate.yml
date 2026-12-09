@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  # The last step writes the measured sentence into the release note, so this job needs to edit a release.
+  contents: write
 
 on:
   workflow_dispatch:
@@ -105,3 +106,30 @@ jobs:
         with:
           name: prism-update-gate
           path: update.txt
+
+      # The update gate is the only thing that proves the sentence below, so the gate is the only thing
+      # that writes it. A release note claiming "the update keeps your data and your language", published
+      # by the build, would be a claim made before anything measured it. This step runs only after the
+      # run that installed the old build, planted data, installed the new one over it and read the data
+      # back, and it names the versionCode pair out of that same log rather than from an input.
+      # Idempotent: a re-run finds the sentence already in the body and leaves the note alone.
+      - name: Put the measured sentence in the release note, once
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SENTENCE="التحديث بيحافظ على بياناتك ولغتك"
+          BODY=$(gh release view "${{ inputs.to_tag }}" --repo ${{ github.repository }} --json body --jq .body)
+          case "$BODY" in
+            *"$SENTENCE"*) echo "the note already carries the sentence; nothing to do"; exit 0;;
+          esac
+          VOLD=$(grep -oE 'installed before: versionCode=[0-9]+' update.txt | grep -oE '[0-9]+$')
+          VNEW=$(grep -oE 'installed after: versionCode=[0-9]+' update.txt | grep -oE '[0-9]+$')
+          test -n "$VOLD" && test -n "$VNEW" || { echo "FAIL: the versionCode pair is not in this run's own log, so the note cannot name it"; exit 1; }
+          # The pair goes on its own line: a Latin fragment inside the Arabic sentence reads badly to the
+          # person the note is for, so the sentence stays whole and the numbers sit under it.
+          gh release edit "${{ inputs.to_tag }}" --repo ${{ github.repository }} --notes "$BODY
+          $SENTENCE
+          versionCode $VOLD → $VNEW"
+          echo "note now carries: $SENTENCE / versionCode $VOLD → $VNEW"
