@@ -371,17 +371,28 @@ jobs:
                   }
                 }
               } catch { Write-Host "--- the lock probe failed: $($_.Exception.Message)" }
-              Write-Host "--- the registry question the hook asked, read again from the harness at this same second:"
+              # The hook runs 32-bit PowerShell under SysWOW64 cmd, and a 32-bit reader of HKLM\SOFTWARE is
+              # silently redirected to WOW6432Node. The harness is 64-bit. So the same question can be answered
+              # from two different registries that share a path name, and the hook's "old entries found: 0"
+              # beside the harness's one entry would then be two correct readings of two different keys rather
+              # than a contradiction. Read both views, from both bitnesses, and name which one answered.
+              Write-Host "--- which registry view answered, and from which bitness:"
               try {
-                foreach ($r2 in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
-                  $e2 = @(Get-ChildItem $r2 -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } | Where-Object { $_ -and ($_.DisplayName -like 'Sentrix*' -or $_.DisplayName -like 'IDENT*') })
-                  Write-Host ("  {0}: {1} entry(ies)" -f $r2, $e2.Count)
-                  $e2 | ForEach-Object { Write-Host ("    {0} | {1}" -f $_.DisplayName, $_.UninstallString) }
+                $probe = Join-Path $env:GITHUB_WORKSPACE 'gate-common\reg-view.ps1'
+                if (-not (Test-Path $probe)) {
+                  Write-Host "  the view probe is missing at $probe, so neither view was read"
+                } else {
+                  Write-Host "  [64-bit reader, the harness's own view]"
+                  & $probe | ForEach-Object { Write-Host ("    " + $_) }
+                  Write-Host "  [32-bit reader, the same bitness as the hook]"
+                  $wow = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+                  if (-not (Test-Path $wow)) {
+                    Write-Host "    no 32-bit powershell at $wow, so the hook's view was not read and this is NOT MEASURED"
+                  } else {
+                    & $wow -NoProfile -ExecutionPolicy Bypass -File $probe | ForEach-Object { Write-Host ("    " + $_) }
+                  }
                 }
-                $od = "$env:APPDATA\Sentrix"
-                Write-Host ("  old data folder from the harness: {0}" -f $(if (Test-Path $od) { "present at $od" } else { "absent at $od" }))
-                Write-Host ("  harness identity: {0} | {1}" -f (whoami), ((whoami /groups | Select-String "Mandatory Label") -join " ").Trim())
-              } catch { Write-Host "--- the registry re-read failed: $($_.Exception.Message)" }
+              } catch { Write-Host "--- the registry view probe failed: $($_.Exception.Message)" }
                             $p.Kill(); Show-Hook $dir; throw "new setup timed out after 600 s"
             }
             Start-Sleep -Seconds 3
