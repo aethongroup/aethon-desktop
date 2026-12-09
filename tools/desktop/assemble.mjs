@@ -57,7 +57,7 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
 writeFileSync(join(out, 'package.json'), pkg);
 
-writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, serveScheme: arg('serve-scheme') || '' }, null, 2));
+writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
 writeFileSync(join(out, 'renderer', 'version.json'), JSON.stringify({
