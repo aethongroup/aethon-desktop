@@ -234,3 +234,44 @@ so the user will be on that screen once, and a fresh PAT pasted into a vault lin
 One token was created during the attempt ("aethon-ci-agent rotate 2026-12-09") and revoked the same
 minute, since nothing depended on it and its value was reachable only from a browser clipboard. The
 existing token, the two repo secrets that use it, and every CI path are unchanged.
+## A mask that does nothing and a mask that does the wrong thing look the same
+
+Symptom: replacing LUCID's `filter:blur(60px)` glow with a baked mask produced three different masks
+that rendered byte-identical pages. Two of them differed on 99.8% of their pixels, so the capture could
+not be a measurement of anything.
+
+What it was, on 2026-12-09: the masks were greyscale PNGs. `mask-image` reads the ALPHA channel by
+default, and a greyscale PNG has none, so every mask was fully opaque and multiplied nothing. The
+control that found it is the one to keep: compare mask against NO mask at all in the same session. With
+the PNG mask versus with no mask, 784 pixels changed, max 5, which is nothing. A CSS `linear-gradient`
+mask moved 512,503 pixels in the same harness, because a gradient carries its own alpha.
+
+**Conclusion for LUCID: route 1 cannot replace `blur(60px)` within tolerance without a free parameter,
+so the shipped rule stays.** The bar was max 58 and 15.2% of pixels past 8 against the shipped page at
+412x915, measured glow-against-glow (page with the glow minus the same page with
+`.main::before,.main::after{display:none}`, one session, same paused frame).
+
+Two derivations, neither fitted:
+- mask = measured profile / the gradient's linear alpha ramp: max 93, mean 4.73, 17.37% past 8
+- mask = measured profile / `(1-f)^2`, on the theory that CSS interpolates `transparent` as transparent
+  black so painted intensity falls quadratically: max 94, mean 4.93, 17.61% past 8
+
+They agree with each other to within a level and both miss the bar by the same amount. The only thing
+that reached it was multiplying the first mask by 0.6 (max 30, mean 2.73, 13.09%), and no derivation
+produces 0.6. A constant that walks a result inside a tolerance is a fit, not a measurement, and a
+six-phase run at that constant could only have measured how badly it memorises one frame.
+
+Geometry that has to be right for any future attempt: the element box is 1.6x with offsets `-0.3*size`
+so the disc centre stays put; the gradient must be pinned back to its original size inside that box
+(`center/62.5% 62.5% no-repeat`); and `radial-gradient(circle,...)` defaults to farthest-corner, so its
+zero sits at 0.96 of the half-width, not the 0.68 the `transparent 68%` stop suggests.
+
+What the blur actually costs, so this does not read as a defect we are living with: on the harness the
+first composite is 1311 ms with the filter and 896 ms with it removed and the glow still painted, so the
+blur is about a third of the first composite. The share is the number to quote; the absolutes moved
+between sessions (1311 vs 917 for the same page), so they are not. That is a cost a slow device feels,
+and it is the reason the attempt was made at all.
+
+Rule: a mask that does nothing and a mask that does the wrong thing look identical when you only look at
+the output. Every mask experiment gets a no-mask baseline in the same session, so "no change" is
+measurable rather than assumed.
