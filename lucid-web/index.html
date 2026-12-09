@@ -54,6 +54,12 @@ if(d)d.setAttribute('content','LUCID — مساعد ذكاء اصطناعي من
 }catch(e){}})();</script>
 <meta name="description" content="LUCID by DATUM: chat, code, files and voice.">
 <link rel="manifest" href="manifest.webmanifest">
+<!-- iOS reads the manifest only from 16.4; before that the legacy meta is what opens the page
+     full screen instead of inside Safari, and what names the icon. PRISM carried it alone. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUCID">
+<meta name="application-name" content="LUCID">
 <link rel="icon" href="icon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>

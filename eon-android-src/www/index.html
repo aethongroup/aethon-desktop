@@ -28,6 +28,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- iOS honours the manifest only from 16.4; the legacy meta is what opens this full screen on
+     anything older, and what names the home screen icon. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EON">
+<meta name="application-name" content="EON">
 <link rel="stylesheet" href="eon.css?v=0f1188a5">
 </head>
 <body>
