@@ -182,3 +182,21 @@ path over through an environment variable both halves set the same way.
 
 Rule: a proof run on one platform is half a proof. When a workflow has a Windows job, the Windows job is
 the one that tells you whether a path works, and it has to be green before the cut.
+
+## A static-only Pages deploy takes the Functions with it (EON site, 9 Dec)
+
+Symptom: the site's static files all served correctly, every check on the page passed, and
+`/api/health` answered 200 - with 25,391 bytes of the app's HTML instead of JSON. Nothing looked wrong
+from the outside because the app page is a valid 200 response.
+
+What it was: `wrangler pages deploy <dir>` uploads what is in `<dir>` and, unless `functions/` sits
+beside it, the deployment has no Pages Functions at all. A deploy built from a recovered static tree
+therefore removed the whole API - every `/api/*` route, the federation routes and `_middleware.js` -
+and the host answered each of them with the single-page fallback.
+
+What to do: deploy the tree that carries both halves (`web/public` with `web/functions` beside it), and
+gate the deploy on its own API answering as data. A site gate that checks only files and pages cannot
+tell a working deploy from one that took the backend down. If a deploy ever must be static-only, say so
+in the run log, because the API going away is the consequence.
+
+Rule: every deploy gate asks the service a question only the service can answer.
