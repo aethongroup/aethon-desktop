@@ -184,10 +184,15 @@ jobs:
             # redirects to /404 and viewer.html to /viewer, both 200 with the same bytes. Without -L those
             # two files read as "NOT SERVED" and the proof fails a deploy that is byte-perfect.
             code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$f" || true)
-            # Same propagation allowance as the named files above: one read is not a verdict.
-            if [ "$code" = 200 ] && ! cmp -s /tmp/live-file "lucid-web/$f"; then
-              for a in 1 2 3 4 5; do sleep 2; curl -sL -o /tmp/live-file -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$f-$a" || true; cmp -s /tmp/live-file "lucid-web/$f" && break; done
-            fi
+            # Same propagation allowance as the named files above, and it covers a 404 as well as
+            # different bytes: a file uploaded a second ago can answer 404 while the edge catches up.
+            # Run 48304986200 went red on exactly that - eu-ES.js and pt-PT.js read 404 seconds after
+            # the upload and both served their exact bytes a minute later - so one read is not a verdict.
+            for a in 1 2 3 4 5; do
+              if [ "$code" = 200 ] && cmp -s /tmp/live-file "lucid-web/$f"; then break; fi
+              sleep 2
+              code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID-$f-$a" || true)
+            done
             if [ "$code" != 200 ]; then echo "NOT SERVED ($code): $f"; gone=$((gone+1)); fail=1; continue; fi
             if cmp -s /tmp/live-file "lucid-web/$f"; then same=$((same+1)); else echo "MISMATCH: $f"; diff=$((diff+1)); fail=1; fi
           done < <(cd lucid-web && find . -type f ! -name index.html | sed 's|^\./||' | sort)
