@@ -1,0 +1,10 @@
+# The DATUM sign-in provider compares redirect_uri as an EXACT string, and the one registered for this
+# client is https://lucid-aethon.pages.dev/auth - no trailing slash, no query. Nothing was served at that
+# path, so the provider's callback answered 404 and every authorization code was thrown away. This serves
+# the app shell there, which is where datum-oauth.js runs and spends the code.
+#
+# 200, not a 301: the address bar has to stay on /auth. The token exchange sends redirect_uri back to the
+# provider and it must match the registered string character for character, so a redirect to / or /index
+# would break the exchange. Relative asset paths in index.html still resolve to the site root from /auth,
+# because the base directory of "/auth" is "/".
+/auth /index.html 200

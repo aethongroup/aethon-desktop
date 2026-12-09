@@ -65,6 +65,22 @@ jobs:
           npx --yes wrangler@4 pages deploy lucid-web --project-name=lucid-aethon --branch=main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
 
+      - name: The registered sign-in callback path answers with the app, not a 404
+        run: |
+          set -e
+          # The provider compares redirect_uri as an exact string, and the one registered for this client
+          # is https://lucid-aethon.pages.dev/auth. Before this deploy that path answered 404 and every
+          # authorization code the provider sent there was lost. The change being shipped is that path:
+          # what must now be present is a 200 carrying the app shell, and what must be gone is the 404.
+          CODE=$(curl -sS -o /tmp/auth.html -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/auth?prove=$GITHUB_RUN_ID" || echo 000)
+          echo "/auth -> $CODE, $(stat -c%s /tmp/auth.html 2>/dev/null || echo 0) bytes"
+          test "$CODE" = 200 || { echo "FAIL: /auth answers $CODE, so the registered redirect_uri still has no page and a sign-in loses its code"; exit 1; }
+          # It has to be the app shell itself: datum-oauth.js is loaded by index.html and is what spends
+          # the code. Anything else at that path leaves the callback unrun.
+          cmp -s /tmp/auth.html lucid-web/index.html || { echo "FAIL: /auth does not serve the app shell, so the code is never exchanged"; exit 1; }
+          grep -q 'datum-oauth.js' /tmp/auth.html || { echo "FAIL: the page served at /auth does not load datum-oauth.js"; exit 1; }
+          echo "the 404 at /auth is gone: it answers 200 with the shell, and the shell loads the handler"
+
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
         run: |
           set -e
