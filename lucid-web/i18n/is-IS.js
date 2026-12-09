@@ -307,5 +307,12 @@ window.LUCIDTR["is-IS"] = {
  "Remove everything LUCID remembers here?": "Fjarlægja allt sem LUCID man hér?",
  "Auto (same as your message)": "Sjálfvirkt (eins og skilaboðin þín)",
  "Written by hand": "Skrifað í hönd",
- "Machine translation": "Vélþýðing"
+ "Machine translation": "Vélþýðing",
+ "Listen": "Heyrðu",
+ "Quote": "Tilvitnun",
+ "Shortcuts": "Flýtileiðir",
+ "The preview did not open.": "Forsýningin opnaði ekki.",
+ "Mini games": "Smá leikir",
+ "Small offline games that run inside the app.": "Litlir offline leikir sem keyra inni í appinu.",
+ "The preview did not open. Try again.": "Forsýningin opnaði ekki. Reyndu aftur."
 };

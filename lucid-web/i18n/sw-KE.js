@@ -304,5 +304,12 @@ window.LUCIDTR["sw-KE"] = {
  "Remove everything LUCID remembers here?": "Ungependa kuondoa kila kitu ambacho LUCID anakumbuka hapa?",
  "Auto (same as your message)": "Kiotomatiki (kama ujumbe wako)",
  "Written by hand": "Imeandikwa kwa mkono",
- "Machine translation": "Tafsiri ya mashine"
+ "Machine translation": "Tafsiri ya mashine",
+ "Listen": "Sikiliza",
+ "Quote": "Nukuu",
+ "Shortcuts": "Njia za mkato",
+ "The preview did not open.": "Onyesho la kuchungulia halikufunguliwa.",
+ "Mini games": "Michezo ndogo",
+ "Small offline games that run inside the app.": "Michezo midogo ya nje ya mtandao inayoendeshwa ndani ya programu.",
+ "The preview did not open. Try again.": "Onyesho la kuchungulia halikufunguliwa. Jaribu tena."
 };

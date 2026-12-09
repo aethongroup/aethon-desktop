@@ -307,5 +307,12 @@ window.LUCIDTR["gl-ES"] = {
  "Remove everything LUCID remembers here?": "Eliminar todo o que LUCID lembra aquí?",
  "Auto (same as your message)": "Automático (igual que a túa mensaxe)",
  "Written by hand": "Escrito á man",
- "Machine translation": "Tradución automática"
+ "Machine translation": "Tradución automática",
+ "Listen": "Escoita",
+ "Quote": "Cita",
+ "Shortcuts": "Atallos",
+ "The preview did not open.": "Non se abriu a vista previa.",
+ "Mini games": "Mini xogos",
+ "Small offline games that run inside the app.": "Pequenos xogos sen conexión que se executan dentro da aplicación.",
+ "The preview did not open. Try again.": "Non se abriu a vista previa. Téntao de novo."
 };

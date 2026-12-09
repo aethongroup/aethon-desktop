@@ -313,5 +313,8 @@ window.LUCIDTR["fa-IR"] = {
  "Listen": "گوش دادن",
  "Quote": "نقل قول",
  "Shortcuts": "میانبرها",
- "The preview did not open.": "پیش‌نمایش باز نشد."
+ "The preview did not open.": "پیش‌نمایش باز نشد.",
+ "Mini games": "بازی های کوچک",
+ "Small offline games that run inside the app.": "بازی های آفلاین کوچکی که در داخل برنامه اجرا می شوند.",
+ "The preview did not open. Try again.": "پیش نمایش باز نشد. دوباره امتحان کنید."
 };

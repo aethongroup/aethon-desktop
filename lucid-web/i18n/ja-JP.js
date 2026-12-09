@@ -313,5 +313,8 @@ window.LUCIDTR["ja-JP"] = {
  "Listen": "読み上げ",
  "Quote": "引用",
  "Shortcuts": "ショートカット",
- "The preview did not open.": "プレビューが開きませんでした。"
+ "The preview did not open.": "プレビューが開きませんでした。",
+ "Mini games": "ミニゲーム",
+ "Small offline games that run inside the app.": "アプリ内で実行される小規模なオフライン ゲーム。",
+ "The preview did not open. Try again.": "プレビューが開きませんでした。もう一度やり直してください。"
 };

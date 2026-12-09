@@ -304,5 +304,12 @@ window.LUCIDTR["yo-NG"] = {
  "Remove everything LUCID remembers here?": "Yọ ohun gbogbo LUCID ranti nibi?",
  "Auto (same as your message)": "Aifọwọyi (kanna bi ifiranṣẹ rẹ)",
  "Written by hand": "Ti a kọ nipa ọwọ",
- "Machine translation": "Itumọ ẹrọ"
+ "Machine translation": "Itumọ ẹrọ",
+ "Listen": "Gbọ",
+ "Quote": "Tọkasi",
+ "Shortcuts": "Awọn ọna abuja",
+ "The preview did not open.": "Awotẹlẹ naa ko ṣii.",
+ "Mini games": "Awọn ere kekere",
+ "Small offline games that run inside the app.": "Awọn ere aisinipo kekere ti o ṣiṣẹ inu ohun elo naa.",
+ "The preview did not open. Try again.": "Awotẹlẹ naa ko ṣii. Gbiyanju lẹẹkansi."
 };

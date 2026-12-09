@@ -307,5 +307,12 @@ window.LUCIDTR["ms-MY"] = {
  "Remove everything LUCID remembers here?": "Buang semua yang LUCID ingat di sini?",
  "Auto (same as your message)": "Auto (sama seperti mesej anda)",
  "Written by hand": "Ditulis dengan tangan",
- "Machine translation": "Terjemahan mesin"
+ "Machine translation": "Terjemahan mesin",
+ "Listen": "Dengar",
+ "Quote": "Petik",
+ "Shortcuts": "Jalan pintas",
+ "The preview did not open.": "Pratonton tidak dibuka.",
+ "Mini games": "Permainan mini",
+ "Small offline games that run inside the app.": "Permainan luar talian kecil yang berjalan di dalam apl.",
+ "The preview did not open. Try again.": "Pratonton tidak dibuka. Cuba lagi."
 };

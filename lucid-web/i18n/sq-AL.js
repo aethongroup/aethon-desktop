@@ -307,5 +307,12 @@ window.LUCIDTR["sq-AL"] = {
  "Remove everything LUCID remembers here?": "Të hiqet gjithçka që LUCID mban mend këtu?",
  "Auto (same as your message)": "Automatike (si mesazhi yt)",
  "Written by hand": "Shkruar me dorë",
- "Machine translation": "Përkthim makine"
+ "Machine translation": "Përkthim makine",
+ "Listen": "Dëgjo",
+ "Quote": "Citim",
+ "Shortcuts": "Shkurtore",
+ "The preview did not open.": "Pamja paraprake nuk u hap.",
+ "Mini games": "Mini lojëra",
+ "Small offline games that run inside the app.": "Lojëra të vogla jashtë linje që funksionojnë brenda aplikacionit.",
+ "The preview did not open. Try again.": "Pamja paraprake nuk u hap. Provo sërish."
 };

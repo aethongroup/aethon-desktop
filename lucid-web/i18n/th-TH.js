@@ -306,5 +306,12 @@ window.LUCIDTR["th-TH"] = {
  "Remove everything LUCID remembers here?": "ล้างทุกอย่างที่ LUCID จำไว้ที่นี่หรือไม่",
  "Auto (same as your message)": "อัตโนมัติ (เหมือนข้อความของคุณ)",
  "Written by hand": "เขียนด้วยมือ",
- "Machine translation": "การแปลด้วยเครื่อง"
+ "Machine translation": "การแปลด้วยเครื่อง",
+ "Listen": "ฟัง",
+ "Quote": "อ้าง",
+ "Shortcuts": "ทางลัด",
+ "The preview did not open.": "เปิดตัวอย่างไม่ได้",
+ "Mini games": "มินิเกม",
+ "Small offline games that run inside the app.": "เกมออฟไลน์ขนาดเล็กที่ทำงานภายในแอป",
+ "The preview did not open. Try again.": "เปิดตัวอย่างไม่ได้ ลองอีกครั้ง"
 };

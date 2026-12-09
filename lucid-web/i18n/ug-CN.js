@@ -304,5 +304,12 @@ window.LUCIDTR["ug-CN"] = {
  "Remove everything LUCID remembers here?": "LUCID ئەستە ساقلىغان نەرسىلەرنىڭ ھەممىسىنى بۇ يەردىن ئۆچۈرۈڭ؟",
  "Auto (same as your message)": "ئاپتوماتىك (ئۇچۇرىڭىزغا ئوخشاش)",
  "Written by hand": "قولدا يېزىلغان",
- "Machine translation": "ماشىنا تەرجىمىسى"
+ "Machine translation": "ماشىنا تەرجىمىسى",
+ "Listen": "ئاڭلاڭ",
+ "Quote": "نەقىل",
+ "Shortcuts": "تېز يوللار",
+ "The preview did not open.": "ئالدىن كۆرۈش ئېچىلمىدى.",
+ "Mini games": "كىچىك ئويۇنلار",
+ "Small offline games that run inside the app.": "ئەپنىڭ ئىچىدە ئىجرا بولىدىغان كىچىك تورسىز ئويۇنلار.",
+ "The preview did not open. Try again.": "ئالدىن كۆرۈش ئېچىلمىدى. قايتا سىناڭ."
 };

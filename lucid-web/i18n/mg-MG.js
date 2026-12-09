@@ -307,5 +307,12 @@ window.LUCIDTR["mg-MG"] = {
  "Remove everything LUCID remembers here?": "Fafana daholo izay tadidin'i LUCID eto?",
  "Auto (same as your message)": "Mandeha ho azy (mitovy amin'ny hafatrao)",
  "Written by hand": "Nosoratana an-tanana",
- "Machine translation": "Dikanteny amin'ny milina"
+ "Machine translation": "Dikanteny amin'ny milina",
+ "Listen": "Henoy",
+ "Quote": "notsongaina",
+ "Shortcuts": "hitsin-dalana",
+ "The preview did not open.": "Tsy nisokatra ny tohiny.",
+ "Mini games": "Lalao Mini",
+ "Small offline games that run inside the app.": "Lalao kely an-tserasera izay mandeha ao anatin'ny fampiharana.",
+ "The preview did not open. Try again.": "Tsy nisokatra ny tohiny. Andramo indray mandeha."
 };

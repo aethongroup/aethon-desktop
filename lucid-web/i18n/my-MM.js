@@ -304,5 +304,12 @@ window.LUCIDTR["my-MM"] = {
  "Remove everything LUCID remembers here?": "ဤနေရာတွင် LUCID မှတ်မိသမျှကို ဖယ်ရှားမလား။",
  "Auto (same as your message)": "အလိုအလျောက် (သင့်မက်ဆေ့ချ်ကဲ့သို့)",
  "Written by hand": "လက်ဖြင့်ရေးသည်။",
- "Machine translation": "စက်ဘာသာပြန်"
+ "Machine translation": "စက်ဘာသာပြန်",
+ "Listen": "နားထောင်ပါ။",
+ "Quote": "ကိုးကား",
+ "Shortcuts": "ဖြတ်လမ်းများ",
+ "The preview did not open.": "အစမ်းကြည့်ခြင်းကို ဖွင့်မထားပါ။",
+ "Mini games": "ဂိမ်းအသေးစားများ",
+ "Small offline games that run inside the app.": "အက်ပ်အတွင်းတွင် အသုံးပြုသည့် အော့ဖ်လိုင်းဂိမ်းငယ်များ။",
+ "The preview did not open. Try again.": "အစမ်းကြည့်ခြင်းကို ဖွင့်မထားပါ။ ထပ်ကြိုးစားပါ။"
 };

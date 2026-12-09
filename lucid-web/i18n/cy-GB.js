@@ -307,5 +307,12 @@ window.LUCIDTR["cy-GB"] = {
  "Remove everything LUCID remembers here?": "Tynnu popeth mae LUCID yn ei gofio yma?",
  "Auto (same as your message)": "Awtomatig (yr un fath â dy neges)",
  "Written by hand": "Wedi'i ysgrifennu â llaw",
- "Machine translation": "Cyfieithiad peirianyddol"
+ "Machine translation": "Cyfieithiad peirianyddol",
+ "Listen": "Gwrandewch",
+ "Quote": "Dyfyniad",
+ "Shortcuts": "Llwybrau byr",
+ "The preview did not open.": "Ni agorodd y rhagolwg.",
+ "Mini games": "Gemau mini",
+ "Small offline games that run inside the app.": "Gemau all-lein bach sy'n rhedeg y tu mewn i'r app.",
+ "The preview did not open. Try again.": "Ni agorodd y rhagolwg. Ceisiwch eto."
 };

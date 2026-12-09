@@ -307,5 +307,12 @@ window.LUCIDTR["sk-SK"] = {
  "Remove everything LUCID remembers here?": "Odobrať všetko, čo si LUCID tu pamätá?",
  "Auto (same as your message)": "Automaticky (ako vaša správa)",
  "Written by hand": "Napísané ručne",
- "Machine translation": "Strojový preklad"
+ "Machine translation": "Strojový preklad",
+ "Listen": "Počúvaj",
+ "Quote": "Citovať",
+ "Shortcuts": "Skratky",
+ "The preview did not open.": "Ukážka sa neotvorila.",
+ "Mini games": "Mini hry",
+ "Small offline games that run inside the app.": "Malé offline hry, ktoré sa spúšťajú v aplikácii.",
+ "The preview did not open. Try again.": "Ukážka sa neotvorila. Skúste to znova."
 };

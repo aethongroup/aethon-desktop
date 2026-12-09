@@ -304,5 +304,12 @@ window.LUCIDTR["am-ET"] = {
  "Remove everything LUCID remembers here?": "LUCID እዚህ ያስታወሰውን ሁሉ ማስወገድ?",
  "Auto (same as your message)": "በራስ-ሰር (እንደ መልእክትዎ)",
  "Written by hand": "በእጅ የተጻፈ",
- "Machine translation": "የማሽን ትርጉም"
+ "Machine translation": "የማሽን ትርጉም",
+ "Listen": "ያዳምጡ",
+ "Quote": "ጥቅስ",
+ "Shortcuts": "አቋራጮች",
+ "The preview did not open.": "ቅድመ እይታው አልተከፈተም።",
+ "Mini games": "አነስተኛ ጨዋታዎች",
+ "Small offline games that run inside the app.": "በመተግበሪያው ውስጥ የሚሰሩ ትናንሽ የመስመር ውጪ ጨዋታዎች።",
+ "The preview did not open. Try again.": "ቅድመ እይታው አልተከፈተም። እንደገና ይሞክሩ።"
 };

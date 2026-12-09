@@ -307,5 +307,12 @@ window.LUCIDTR["ceb-PH"] = {
  "Remove everything LUCID remembers here?": "Tangtangon ang tanan nga hinumdoman sa LUCID dinhi?",
  "Auto (same as your message)": "Awtomatiko (pareho sa imong mensahe)",
  "Written by hand": "Gisulat sa kamot",
- "Machine translation": "Makina nga hubad"
+ "Machine translation": "Makina nga hubad",
+ "Listen": "Paminaw",
+ "Quote": "Kinutlo",
+ "Shortcuts": "Mga shortcut",
+ "The preview did not open.": "Ang preview wala maabli.",
+ "Mini games": "Mini nga mga dula",
+ "Small offline games that run inside the app.": "Gamay nga mga dula sa offline nga nagdagan sa sulod sa app.",
+ "The preview did not open. Try again.": "Ang preview wala maabli. Sulayi pag-usab."
 };

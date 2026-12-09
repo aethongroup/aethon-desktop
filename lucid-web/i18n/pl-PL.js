@@ -313,5 +313,8 @@ window.LUCIDTR["pl-PL"] = {
  "Listen": "Słuchaj",
  "Quote": "Cytuj",
  "Shortcuts": "Skróty",
- "The preview did not open.": "Podgląd się nie otworzył."
+ "The preview did not open.": "Podgląd się nie otworzył.",
+ "Mini games": "Minigry",
+ "Small offline games that run inside the app.": "Małe gry offline działające w aplikacji.",
+ "The preview did not open. Try again.": "Podgląd nie otworzył się. Spróbuj ponownie."
 };

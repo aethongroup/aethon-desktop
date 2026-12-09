@@ -304,5 +304,12 @@ window.LUCIDTR["rw-RW"] = {
  "Remove everything LUCID remembers here?": "Kuraho ibintu byose LUCID yibuka hano?",
  "Auto (same as your message)": "Imodoka (kimwe n'ubutumwa bwawe)",
  "Written by hand": "Byanditswe n'intoki",
- "Machine translation": "Guhindura imashini"
+ "Machine translation": "Guhindura imashini",
+ "Listen": "Umva",
+ "Quote": "Vuga",
+ "Shortcuts": "Amahinanzira",
+ "The preview did not open.": "Ibibanziriza ntabwo byafunguye.",
+ "Mini games": "Imikino nto",
+ "Small offline games that run inside the app.": "Imikino ntoya ya interineti ikorera imbere muri porogaramu.",
+ "The preview did not open. Try again.": "Ibibanziriza ntabwo byafunguye. Ongera ugerageze."
 };

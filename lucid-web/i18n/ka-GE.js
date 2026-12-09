@@ -307,5 +307,12 @@ window.LUCIDTR["ka-GE"] = {
  "Remove everything LUCID remembers here?": "ამოვიღო ყველაფერი, რაც LUCID-ს აქ ახსოვს?",
  "Auto (same as your message)": "ავტომატური (როგორც შენი შეტყობინება)",
  "Written by hand": "ხელით დაწერილი",
- "Machine translation": "მანქანური თარგმანი"
+ "Machine translation": "მანქანური თარგმანი",
+ "Listen": "მისმინე",
+ "Quote": "ციტატა",
+ "Shortcuts": "მალსახმობები",
+ "The preview did not open.": "წინასწარი გადახედვა არ გაიხსნა.",
+ "Mini games": "მინი თამაშები",
+ "Small offline games that run inside the app.": "მცირე ოფლაინ თამაშები, რომლებიც მუშაობს აპის შიგნით.",
+ "The preview did not open. Try again.": "წინასწარი გადახედვა არ გაიხსნა. სცადეთ ხელახლა."
 };

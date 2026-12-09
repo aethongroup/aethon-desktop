@@ -305,5 +305,12 @@ window.LUCIDTR['ur-PK'] = {
   "Remove everything LUCID remembers here?": "LUCID کی یاد رکھنے والی ہر چیز کو یہاں ہٹا دیں؟",
   "Auto (same as your message)": "خودکار (آپ کے پیغام کی طرح)",
   "Written by hand": "ہاتھ سے لکھا گیا۔",
-  "Machine translation": "مشینی ترجمہ"
+  "Machine translation": "مشینی ترجمہ",
+ "Listen": "سنو",
+ "Quote": "اقتباس",
+ "Shortcuts": "شارٹ کٹس",
+ "The preview did not open.": "پیش نظارہ نہیں کھلا۔",
+ "Mini games": "چھوٹے کھیل",
+ "Small offline games that run inside the app.": "چھوٹے آف لائن گیمز جو ایپ کے اندر چلتے ہیں۔",
+ "The preview did not open. Try again.": "پیش نظارہ نہیں کھلا۔ دوبارہ کوشش کریں۔"
 };

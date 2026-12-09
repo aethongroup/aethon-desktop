@@ -313,5 +313,8 @@ window.LUCIDTR["id-ID"] = {
  "Listen": "Dengarkan",
  "Quote": "Kutip",
  "Shortcuts": "Pintasan",
- "The preview did not open.": "Pratinjau tidak terbuka."
+ "The preview did not open.": "Pratinjau tidak terbuka.",
+ "Mini games": "Permainan mini",
+ "Small offline games that run inside the app.": "Game offline kecil yang berjalan di dalam aplikasi.",
+ "The preview did not open. Try again.": "Pratinjau tidak terbuka. Coba lagi."
 };

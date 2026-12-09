@@ -313,5 +313,8 @@ window.LUCIDTR["tr-TR"] = {
  "Listen": "Dinle",
  "Quote": "Alıntıla",
  "Shortcuts": "Kısayollar",
- "The preview did not open.": "Önizleme açılmadı."
+ "The preview did not open.": "Önizleme açılmadı.",
+ "Mini games": "Mini oyunlar",
+ "Small offline games that run inside the app.": "Uygulamanın içinde çalışan küçük çevrimdışı oyunlar.",
+ "The preview did not open. Try again.": "Önizleme açılmadı. Tekrar deneyin."
 };

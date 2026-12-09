@@ -305,5 +305,12 @@ window.LUCIDTR['ps-AF'] = {
   "Remove everything LUCID remembers here?": "هر څه لرې کړئ چې LUCID دلته په یاد لري؟",
   "Auto (same as your message)": "اتومات (ستاسو د پیغام په څیر)",
   "Written by hand": "په لاس لیکل شوی",
-  "Machine translation": "د ماشین ژباړه"
+  "Machine translation": "د ماشین ژباړه",
+ "Listen": "واورئ",
+ "Quote": "اقتباس",
+ "Shortcuts": "شارټ کټ",
+ "The preview did not open.": "مخکتنه خلاص نه شوه.",
+ "Mini games": "مینی لوبې",
+ "Small offline games that run inside the app.": "کوچني آفلاین لوبې چې د اپلیکیشن دننه چلیږي.",
+ "The preview did not open. Try again.": "مخکتنه خلاص نه شوه. بیا هڅه وکړئ."
 };

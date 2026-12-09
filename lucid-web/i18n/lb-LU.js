@@ -307,5 +307,12 @@ window.LUCIDTR["lb-LU"] = {
  "Remove everything LUCID remembers here?": "Alles läschen, wat LUCID hei behält?",
  "Auto (same as your message)": "Automatesch (wéi deng Noriicht)",
  "Written by hand": "Vun Hand geschriwwen",
- "Machine translation": "Maschinneniwwersetzung"
+ "Machine translation": "Maschinneniwwersetzung",
+ "Listen": "Lauschtert",
+ "Quote": "Zitat",
+ "Shortcuts": "Ofkiirzungen",
+ "The preview did not open.": "D'Virschau ass net opgemaach.",
+ "Mini games": "Mini Spiller",
+ "Small offline games that run inside the app.": "Kleng offline Spiller déi an der App lafen.",
+ "The preview did not open. Try again.": "D'Virschau ass net opgemaach. Probéiert nach eng Kéier."
 };

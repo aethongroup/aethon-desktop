@@ -304,5 +304,12 @@ window.LUCIDTR["bg-BG"] = {
  "Remove everything LUCID remembers here?": "Да се ​​премахне всичко, което LUCID помни тук?",
  "Auto (same as your message)": "Автоматично (както вашето съобщение)",
  "Written by hand": "Написано на ръка",
- "Machine translation": "Машинен превод"
+ "Machine translation": "Машинен превод",
+ "Listen": "слушай",
+ "Quote": "цитат",
+ "Shortcuts": "Преки пътища",
+ "The preview did not open.": "Визуализацията не се отвори.",
+ "Mini games": "Мини игри",
+ "Small offline games that run inside the app.": "Малки офлайн игри, които се изпълняват в приложението.",
+ "The preview did not open. Try again.": "Визуализацията не се отвори. Опитайте отново."
 };

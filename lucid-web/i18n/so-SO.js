@@ -304,5 +304,12 @@ window.LUCIDTR["so-SO"] = {
  "Remove everything LUCID remembers here?": "Halkan ka saar wax kasta oo LUCID ku xasuusato?",
  "Auto (same as your message)": "Toos ah (la mid ah fariintaada)",
  "Written by hand": "Gacanta lagu qoray",
- "Machine translation": "Turjumaada mashiinka"
+ "Machine translation": "Turjumaada mashiinka",
+ "Listen": "Dhageyso",
+ "Quote": "Xigasho",
+ "Shortcuts": "Jid gaaban",
+ "The preview did not open.": "Aragtidu ma furmin",
+ "Mini games": "Ciyaaraha yaryar",
+ "Small offline games that run inside the app.": "Ciyaaraha qadla'aanta yar ee ka dhex shaqeeya abka",
+ "The preview did not open. Try again.": "Aragtidu ma furmin Isku day mar kale"
 };

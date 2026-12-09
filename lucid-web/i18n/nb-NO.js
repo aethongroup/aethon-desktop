@@ -307,5 +307,12 @@ window.LUCIDTR["nb-NO"] = {
  "Remove everything LUCID remembers here?": "Fjerne alt LUCID husker her?",
  "Auto (same as your message)": "Automatisk (samme som meldingen din)",
  "Written by hand": "Skrevet for hånd",
- "Machine translation": "Maskinoversettelse"
+ "Machine translation": "Maskinoversettelse",
+ "Listen": "Lytte",
+ "Quote": "Sitere",
+ "Shortcuts": "Snarveier",
+ "The preview did not open.": "Forhåndsvisningen åpnet ikke.",
+ "Mini games": "Minispill",
+ "Small offline games that run inside the app.": "Små offline spill som kjører inne i appen.",
+ "The preview did not open. Try again.": "Forhåndsvisningen åpnet ikke. Prøv igjen."
 };

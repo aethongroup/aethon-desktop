@@ -304,5 +304,12 @@ window.LUCIDTR["su-ID"] = {
  "Remove everything LUCID remembers here?": "Hapus sadayana anu émut LUCID di dieu?",
  "Auto (same as your message)": "Otomatis (sarua sareng pesen anjeun)",
  "Written by hand": "Ditulis ku leungeun",
- "Machine translation": "Tarjamahan mesin"
+ "Machine translation": "Tarjamahan mesin",
+ "Listen": "Dengekeun",
+ "Quote": "cutatan",
+ "Shortcuts": "Potong kompas",
+ "The preview did not open.": "Sawangan teu dibuka.",
+ "Mini games": "Mini kaulinan",
+ "Small offline games that run inside the app.": "Kaulinan offline leutik anu ngajalankeun di jero aplikasi.",
+ "The preview did not open. Try again.": "Sawangan teu dibuka. Cobian deui."
 };

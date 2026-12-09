@@ -304,5 +304,12 @@ window.LUCIDTR["tk-TM"] = {
  "Remove everything LUCID remembers here?": "LUCID-iň ýadyna düşen zatlaryň hemmesini şu ýerde aýyryň?",
  "Auto (same as your message)": "Awto (habaryňyz ýaly)",
  "Written by hand": "El bilen ýazylan",
- "Machine translation": "Maşyn terjimesi"
+ "Machine translation": "Maşyn terjimesi",
+ "Listen": "Diňle",
+ "Quote": "Sitata",
+ "Shortcuts": "Gysga ýollar",
+ "The preview did not open.": "Deslapky syn açylmady.",
+ "Mini games": "Mini oýunlar",
+ "Small offline games that run inside the app.": "Programmanyň içinde işleýän kiçi oflayn oýunlar.",
+ "The preview did not open. Try again.": "Deslapky syn açylmady. Gaýtadan synanyşyň."
 };

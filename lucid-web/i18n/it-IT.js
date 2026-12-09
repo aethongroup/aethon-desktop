@@ -310,5 +310,8 @@ window.LUCIDTR["it-IT"] = {
  "Listen": "Ascolta",
  "Quote": "Cita",
  "Shortcuts": "Scorciatoie",
- "The preview did not open.": "L’anteprima non si è aperta."
+ "The preview did not open.": "L’anteprima non si è aperta.",
+ "Mini games": "Mini giochi",
+ "Small offline games that run inside the app.": "Piccoli giochi offline eseguiti all'interno dell'app.",
+ "The preview did not open. Try again.": "L'anteprima non si è aperta. Riprova."
 };

@@ -307,5 +307,12 @@ window.LUCIDTR["jv-ID"] = {
  "Remove everything LUCID remembers here?": "Busak kabeh sing dieling-eling LUCID ing kene?",
  "Auto (same as your message)": "Otomatis (kaya pesen sampeyan)",
  "Written by hand": "Ditulis kanthi tangan",
- "Machine translation": "Terjemahan mesin"
+ "Machine translation": "Terjemahan mesin",
+ "Listen": "Rungokno",
+ "Quote": "kutipan",
+ "Shortcuts": "Trabasan",
+ "The preview did not open.": "Pratinjau ora mbukak.",
+ "Mini games": "Game mini",
+ "Small offline games that run inside the app.": "Game offline cilik sing mlaku ing njero app.",
+ "The preview did not open. Try again.": "Pratinjau ora mbukak. Coba maneh."
 };

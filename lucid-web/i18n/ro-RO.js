@@ -307,5 +307,12 @@ window.LUCIDTR["ro-RO"] = {
  "Remove everything LUCID remembers here?": "Elimini tot ce ține minte LUCID aici?",
  "Auto (same as your message)": "Automat (la fel ca mesajul tău)",
  "Written by hand": "Scris de mână",
- "Machine translation": "Traducere automată"
+ "Machine translation": "Traducere automată",
+ "Listen": "Asculta",
+ "Quote": "Citat",
+ "Shortcuts": "Comenzi rapide",
+ "The preview did not open.": "Previzualizarea nu s-a deschis.",
+ "Mini games": "Mini-jocuri",
+ "Small offline games that run inside the app.": "Jocuri mici offline care rulează în interiorul aplicației.",
+ "The preview did not open. Try again.": "Previzualizarea nu s-a deschis. Încearcă din nou."
 };

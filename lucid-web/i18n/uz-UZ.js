@@ -305,5 +305,12 @@ window.LUCIDTR['uz-UZ'] = {
   "Remove everything LUCID remembers here?": "Bu yerda LUCID eslab qolgan hamma narsa olib tashlansinmi?",
   "Auto (same as your message)": "Avtomatik (xabaringiz bilan bir xil)",
   "Written by hand": "Qo'lda yozilgan",
-  "Machine translation": "Mashina tarjimasi"
+  "Machine translation": "Mashina tarjimasi",
+ "Listen": "Eshiting",
+ "Quote": "Iqtibos",
+ "Shortcuts": "Qisqa klavishlar",
+ "The preview did not open.": "Oldindan ko'rish ochilmadi.",
+ "Mini games": "Mini o'yinlar",
+ "Small offline games that run inside the app.": "Ilova ichida ishlaydigan kichik oflayn o'yinlar.",
+ "The preview did not open. Try again.": "Oldindan ko'rish ochilmadi. Qayta urinib ko'ring."
 };

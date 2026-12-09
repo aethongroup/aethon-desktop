@@ -307,5 +307,12 @@ window.LUCIDTR["lv-LV"] = {
  "Remove everything LUCID remembers here?": "Noņemt visu, ko LUCID šeit atceras?",
  "Auto (same as your message)": "Automātiski (kā tavs ziņojums)",
  "Written by hand": "Rakstīts ar roku",
- "Machine translation": "Mašīntulkojums"
+ "Machine translation": "Mašīntulkojums",
+ "Listen": "Klausies",
+ "Quote": "Citāts",
+ "Shortcuts": "Īsceļi",
+ "The preview did not open.": "Priekšskatījums netika atvērts.",
+ "Mini games": "Mini spēles",
+ "Small offline games that run inside the app.": "Mazas bezsaistes spēles, kas darbojas lietotnē.",
+ "The preview did not open. Try again.": "Priekšskatījums netika atvērts. Mēģiniet vēlreiz."
 };

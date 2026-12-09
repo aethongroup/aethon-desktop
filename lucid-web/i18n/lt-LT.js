@@ -307,5 +307,12 @@ window.LUCIDTR["lt-LT"] = {
  "Remove everything LUCID remembers here?": "Pašalinti viską, ką LUCID čia prisimena?",
  "Auto (same as your message)": "Automatiškai (kaip jūsų žinutė)",
  "Written by hand": "Rašyta ranka",
- "Machine translation": "Mašininis vertimas"
+ "Machine translation": "Mašininis vertimas",
+ "Listen": "Klausyk",
+ "Quote": "Citata",
+ "Shortcuts": "Spartieji klavišai",
+ "The preview did not open.": "Peržiūra neatsidarė.",
+ "Mini games": "Mini žaidimai",
+ "Small offline games that run inside the app.": "Maži žaidimai neprisijungus, veikiantys programoje.",
+ "The preview did not open. Try again.": "Peržiūra neatsidarė. Bandykite dar kartą."
 };

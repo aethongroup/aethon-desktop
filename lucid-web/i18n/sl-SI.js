@@ -304,5 +304,12 @@ window.LUCIDTR["sl-SI"] = {
  "Remove everything LUCID remembers here?": "Odstraniti vse, kar si LUCID zapomni tukaj?",
  "Auto (same as your message)": "Samodejno (kot vaše sporočilo)",
  "Written by hand": "Napisano ročno",
- "Machine translation": "Strojni prevod"
+ "Machine translation": "Strojni prevod",
+ "Listen": "poslušaj",
+ "Quote": "Citat",
+ "Shortcuts": "Bližnjice",
+ "The preview did not open.": "Predogled se ni odprl.",
+ "Mini games": "Mini igre",
+ "Small offline games that run inside the app.": "Majhne igre brez povezave, ki se izvajajo v aplikaciji.",
+ "The preview did not open. Try again.": "Predogled se ni odprl. poskusi ponovno"
 };

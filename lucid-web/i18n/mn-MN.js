@@ -307,5 +307,12 @@ window.LUCIDTR["mn-MN"] = {
  "Remove everything LUCID remembers here?": "LUCID-ийн энд санаж байгаа бүхнийг арилгах уу?",
  "Auto (same as your message)": "Автомат (таны мессежтэй адил)",
  "Written by hand": "Гараар бичсэн",
- "Machine translation": "Машины орчуулга"
+ "Machine translation": "Машины орчуулга",
+ "Listen": "Сонсооч",
+ "Quote": "Ишлэл",
+ "Shortcuts": "Товч замууд",
+ "The preview did not open.": "Урьдчилан үзэх хэсэг нээгдээгүй.",
+ "Mini games": "Мини тоглоомууд",
+ "Small offline games that run inside the app.": "Апп дотор ажилладаг жижиг офлайн тоглоомууд.",
+ "The preview did not open. Try again.": "Урьдчилан үзэх хэсэг нээгдээгүй. Дахин оролдоно уу."
 };

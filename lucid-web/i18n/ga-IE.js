@@ -307,5 +307,12 @@ window.LUCIDTR["ga-IE"] = {
  "Remove everything LUCID remembers here?": "Bain gach rud a chuimhníonn LUCID anseo?",
  "Auto (same as your message)": "Uathoibríoch (mar do theachtaireacht)",
  "Written by hand": "Scríofa de láimh",
- "Machine translation": "Aistriúchán meaisín"
+ "Machine translation": "Aistriúchán meaisín",
+ "Listen": "Éist",
+ "Quote": "Athfhriotail",
+ "Shortcuts": "Aicearraí",
+ "The preview did not open.": "Níor oscail an réamhamharc.",
+ "Mini games": "Cluichí mion",
+ "Small offline games that run inside the app.": "Cluichí beaga as líne a ritheann taobh istigh den aip.",
+ "The preview did not open. Try again.": "Níor oscail an réamhamharc. Bain triail eile as."
 };

@@ -307,5 +307,12 @@ window.LUCIDTR["ha-NG"] = {
  "Remove everything LUCID remembers here?": "A share duk abin da LUCID ya tuna a nan?",
  "Auto (same as your message)": "Atomatik (kamar saƙonka)",
  "Written by hand": "An rubuta da hannu",
- "Machine translation": "Fassarar inji"
+ "Machine translation": "Fassarar inji",
+ "Listen": "Saurara",
+ "Quote": "Ambato",
+ "Shortcuts": "Gajerun hanyoyi",
+ "The preview did not open.": "Binciken bai buɗe ba.",
+ "Mini games": "Mini wasanni",
+ "Small offline games that run inside the app.": "Ƙananan wasanni na kan layi waɗanda ke gudana a cikin app.",
+ "The preview did not open. Try again.": "Binciken bai buɗe ba. Gwada kuma."
 };

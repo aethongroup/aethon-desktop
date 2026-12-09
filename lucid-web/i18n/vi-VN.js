@@ -309,5 +309,12 @@ window.LUCIDTR["vi-VN"] = {
  "Remove everything LUCID remembers here?": "Xóa mọi thứ LUCID ghi nhớ ở đây?",
  "Auto (same as your message)": "Tự động (giống tin nhắn của bạn)",
  "Written by hand": "Viết tay",
- "Machine translation": "Dịch máy"
+ "Machine translation": "Dịch máy",
+ "Listen": "Nghe",
+ "Quote": "Trích dẫn",
+ "Shortcuts": "Phím tắt",
+ "The preview did not open.": "Bản xem trước không mở được.",
+ "Mini games": "Trò chơi nhỏ",
+ "Small offline games that run inside the app.": "Trò chơi ngoại tuyến nhỏ chạy bên trong ứng dụng.",
+ "The preview did not open. Try again.": "Bản xem trước không mở được. Hãy thử lại."
 };

@@ -307,5 +307,12 @@ window.LUCIDTR["la"] = {
  "Remove everything LUCID remembers here?": "Omnia quae LUCID hic meminit deleri?",
  "Auto (same as your message)": "Automaticum (ut nuntius tuus)",
  "Written by hand": "Manu scriptum",
- "Machine translation": "Translatio machinalis"
+ "Machine translation": "Translatio machinalis",
+ "Listen": "Audi",
+ "Quote": "Cita",
+ "Shortcuts": "Via brevis",
+ "The preview did not open.": "Pro rebum aperiam noluisse et.",
+ "Mini games": "Mini ludos",
+ "Small offline games that run inside the app.": "Ludi offline parvi qui intra app.",
+ "The preview did not open. Try again.": "Pro rebum aperiam noluisse et. Iterum tenta."
 };

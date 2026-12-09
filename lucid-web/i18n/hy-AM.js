@@ -307,5 +307,12 @@ window.LUCIDTR["hy-AM"] = {
  "Remove everything LUCID remembers here?": "Հեռացնե՞լ այն ամենը, ինչ LUCID-ը հիշում է այստեղ։",
  "Auto (same as your message)": "Ավտոմատ (ինչպես քո հաղորդագրությունը)",
  "Written by hand": "Գրված ձեռքով",
- "Machine translation": "Մեքենայական թարգմանություն"
+ "Machine translation": "Մեքենայական թարգմանություն",
+ "Listen": "Լսիր",
+ "Quote": "Մեջբերում",
+ "Shortcuts": "Դյուրանցումներ",
+ "The preview did not open.": "Նախադիտումը չի բացվել:",
+ "Mini games": "Մինի խաղեր",
+ "Small offline games that run inside the app.": "Փոքր օֆլայն խաղեր, որոնք աշխատում են հավելվածի ներսում:",
+ "The preview did not open. Try again.": "Նախադիտումը չի բացվել: Նորից փորձեք:"
 };

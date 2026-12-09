@@ -307,5 +307,12 @@ window.LUCIDTR["ht-HT"] = {
  "Remove everything LUCID remembers here?": "Efase tout sa LUCID sonje isit la?",
  "Auto (same as your message)": "Otomatik (menm jan ak mesaj ou)",
  "Written by hand": "Ekri alamen",
- "Machine translation": "Tradiksyon machin"
+ "Machine translation": "Tradiksyon machin",
+ "Listen": "Koute",
+ "Quote": "Site",
+ "Shortcuts": "Raccoursi",
+ "The preview did not open.": "Aperçu a pa t louvri.",
+ "Mini games": "Mini jwèt",
+ "Small offline games that run inside the app.": "Ti jwèt offline ki kouri andedan app a.",
+ "The preview did not open. Try again.": "Aperçu a pa t louvri. Eseye ankò."
 };

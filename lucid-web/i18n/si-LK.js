@@ -304,5 +304,12 @@ window.LUCIDTR["si-LK"] = {
  "Remove everything LUCID remembers here?": "LUCID හට මෙහි මතක ඇති සියල්ල ඉවත් කරන්නද?",
  "Auto (same as your message)": "ස්වයංක්‍රීය (ඔබේ පණිවිඩය හා සමානයි)",
  "Written by hand": "අතින් ලියා ඇත",
- "Machine translation": "යන්ත්‍ර පරිවර්තනය"
+ "Machine translation": "යන්ත්‍ර පරිවර්තනය",
+ "Listen": "සවන් දෙන්න",
+ "Quote": "උපුටා ගැනීම",
+ "Shortcuts": "කෙටිමං",
+ "The preview did not open.": "පෙරදසුන විවෘත නොවීය.",
+ "Mini games": "කුඩා ක්රීඩා",
+ "Small offline games that run inside the app.": "යෙදුම තුළ ධාවනය වන කුඩා නොබැඳි ක්‍රීඩා.",
+ "The preview did not open. Try again.": "පෙරදසුන විවෘත නොවීය. නැවත උත්සාහ කරන්න."
 };

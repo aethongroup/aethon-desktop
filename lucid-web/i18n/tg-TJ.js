@@ -305,5 +305,12 @@ window.LUCIDTR['tg-TJ'] = {
   "Remove everything LUCID remembers here?": "Ҳама чизеро, ки LUCID дар ин ҷо дар хотир дорад, нест кунед?",
   "Auto (same as your message)": "Авто (ҳамон паёми шумо)",
   "Written by hand": "Бо даст навишта шудааст",
-  "Machine translation": "Тарҷумаи мошин"
+  "Machine translation": "Тарҷумаи мошин",
+ "Listen": "Гӯш кунед",
+ "Quote": "Иқтибос",
+ "Shortcuts": "Роҳҳои кўтоҳ",
+ "The preview did not open.": "Пешнамоиш кушода нашуд.",
+ "Mini games": "Бозиҳои хурд",
+ "Small offline games that run inside the app.": "Бозиҳои хурди офлайнӣ, ки дар дохили барнома кор мекунанд.",
+ "The preview did not open. Try again.": "Пешнамоиш кушода нашуд. Як бори дигар санҷед."
 };

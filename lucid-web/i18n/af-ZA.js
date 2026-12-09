@@ -306,5 +306,12 @@ window.LUCIDTR["af-ZA"] = {
  "Remove everything LUCID remembers here?": "Verwyder alles wat LUCID hier onthou?",
  "Auto (same as your message)": "Outomaties (soos jou boodskap)",
  "Written by hand": "Met die hand geskryf",
- "Machine translation": "Masjienvertaling"
+ "Machine translation": "Masjienvertaling",
+ "Listen": "Luister",
+ "Quote": "Aanhaling",
+ "Shortcuts": "Kortpaaie",
+ "The preview did not open.": "Die voorskou het nie oopgemaak nie.",
+ "Mini games": "Mini speletjies",
+ "Small offline games that run inside the app.": "Klein vanlyn speletjies wat binne die toepassing loop.",
+ "The preview did not open. Try again.": "Die voorskou het nie oopgemaak nie. Probeer weer."
 };

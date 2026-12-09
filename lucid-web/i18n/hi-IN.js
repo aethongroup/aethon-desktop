@@ -313,5 +313,8 @@ window.LUCIDTR["hi-IN"] = {
  "Listen": "सुनें",
  "Quote": "उद्धृत करें",
  "Shortcuts": "शॉर्टकट",
- "The preview did not open.": "पूर्वावलोकन नहीं खुला।"
+ "The preview did not open.": "पूर्वावलोकन नहीं खुला।",
+ "Mini games": "मिनी खेल",
+ "Small offline games that run inside the app.": "छोटे ऑफ़लाइन गेम जो ऐप के अंदर चलते हैं।",
+ "The preview did not open. Try again.": "पूर्वावलोकन नहीं खुला. पुनः प्रयास करें।"
 };

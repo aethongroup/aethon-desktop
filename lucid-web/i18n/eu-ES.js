@@ -307,5 +307,12 @@ window.LUCIDTR["eu-ES"] = {
  "Remove everything LUCID remembers here?": "LUCID-ek hemen gogoratzen duen guztia kendu?",
  "Auto (same as your message)": "Automatikoa (zure mezua bezala)",
  "Written by hand": "Eskuz idatzita",
- "Machine translation": "Makina-itzulpena"
+ "Machine translation": "Makina-itzulpena",
+ "Listen": "Entzun",
+ "Quote": "Aipatu",
+ "Shortcuts": "Lasterbideak",
+ "The preview did not open.": "Aurrebista ez da ireki.",
+ "Mini games": "Mini jokoak",
+ "Small offline games that run inside the app.": "Aplikazioaren barruan exekutatzen diren lineaz kanpoko joko txikiak.",
+ "The preview did not open. Try again.": "Aurrebista ez da ireki. Saiatu berriro."
 };

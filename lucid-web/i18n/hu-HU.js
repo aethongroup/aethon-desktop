@@ -307,5 +307,12 @@ window.LUCIDTR["hu-HU"] = {
  "Remove everything LUCID remembers here?": "Eltávolítod mindent, amire a LUCID itt emlékszik?",
  "Auto (same as your message)": "Automatikus (mint az üzeneted)",
  "Written by hand": "Kézzel írva",
- "Machine translation": "Gépi fordítás"
+ "Machine translation": "Gépi fordítás",
+ "Listen": "Hallgat",
+ "Quote": "Idézet",
+ "Shortcuts": "Parancsikonok",
+ "The preview did not open.": "Az előnézet nem nyílt meg.",
+ "Mini games": "Mini játékok",
+ "Small offline games that run inside the app.": "Kis offline játékok, amelyek az alkalmazáson belül futnak.",
+ "The preview did not open. Try again.": "Az előnézet nem nyílt meg. Próbáld újra."
 };

@@ -307,5 +307,12 @@ window.LUCIDTR["mt-MT"] = {
  "Remove everything LUCID remembers here?": "Neħħi kollox li LUCID jiftakar hawn?",
  "Auto (same as your message)": "Awtomatiku (bħall-messaġġ tiegħek)",
  "Written by hand": "Miktub bl-idejn",
- "Machine translation": "Traduzzjoni tal-magna"
+ "Machine translation": "Traduzzjoni tal-magna",
+ "Listen": "Isma’",
+ "Quote": "Kwotazzjoni",
+ "Shortcuts": "Shortcuts",
+ "The preview did not open.": "Il-preview ma fetħitx.",
+ "Mini games": "Mini logħob",
+ "Small offline games that run inside the app.": "Logħob offline żgħir li jaħdem ġewwa l-app.",
+ "The preview did not open. Try again.": "Il-preview ma fetħitx. Erġa' pprova."
 };

@@ -307,5 +307,12 @@ window.LUCIDTR["ig-NG"] = {
  "Remove everything LUCID remembers here?": "Hichapụ ihe niile LUCID chetara ebe a?",
  "Auto (same as your message)": "Akpaaka (dịka ozi gị)",
  "Written by hand": "Edere n'aka",
- "Machine translation": "Ntụgharị igwe"
+ "Machine translation": "Ntụgharị igwe",
+ "Listen": "Gee ntị",
+ "Quote": "Kwuo okwu",
+ "Shortcuts": "Ụzọ mkpirisi",
+ "The preview did not open.": "Nhụchalụ emegheghị.",
+ "Mini games": "Obere egwuregwu",
+ "Small offline games that run inside the app.": "Obere egwuregwu anọghị n'ịntanetị na-agba n'ime ngwa.",
+ "The preview did not open. Try again.": "Nhụchalụ emegheghị. Nwaa ọzọ."
 };

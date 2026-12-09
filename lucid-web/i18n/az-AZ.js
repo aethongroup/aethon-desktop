@@ -306,5 +306,12 @@ window.LUCIDTR["az-AZ"] = {
  "Remove everything LUCID remembers here?": "LUCID-in burada xatırladığı hər şeyi silək?",
  "Auto (same as your message)": "Avtomatik (mesajınızla eyni)",
  "Written by hand": "Əl ilə yazılıb",
- "Machine translation": "Maşın tərcüməsi"
+ "Machine translation": "Maşın tərcüməsi",
+ "Listen": "Qulaq as",
+ "Quote": "Sitat",
+ "Shortcuts": "Qısayollar",
+ "The preview did not open.": "Önizləmə açılmadı.",
+ "Mini games": "Mini oyunlar",
+ "Small offline games that run inside the app.": "Proqram daxilində işləyən kiçik oflayn oyunlar.",
+ "The preview did not open. Try again.": "Önizləmə açılmadı. Yenidən cəhd edin."
 };

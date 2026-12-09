@@ -313,5 +313,8 @@ window.LUCIDTR["uk-UA"] = {
  "Listen": "Слухати",
  "Quote": "Цитувати",
  "Shortcuts": "Гарячі клавіші",
- "The preview did not open.": "Попередній перегляд не відкрився."
+ "The preview did not open.": "Попередній перегляд не відкрився.",
+ "Mini games": "Міні ігри",
+ "Small offline games that run inside the app.": "Невеликі офлайн-ігри, які запускаються всередині програми.",
+ "The preview did not open. Try again.": "Попередній перегляд не відкрився. Спробуйте знову."
 };

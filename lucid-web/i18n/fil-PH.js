@@ -307,5 +307,12 @@ window.LUCIDTR["fil-PH"] = {
  "Remove everything LUCID remembers here?": "Alisin lahat ng natatandaan ng LUCID dito?",
  "Auto (same as your message)": "Awtomatiko (katulad ng mensahe mo)",
  "Written by hand": "Isinulat sa kamay",
- "Machine translation": "Salin ng makina"
+ "Machine translation": "Salin ng makina",
+ "Listen": "Makinig ka",
+ "Quote": "Sipi",
+ "Shortcuts": "Mga shortcut",
+ "The preview did not open.": "Hindi nabuksan ang preview.",
+ "Mini games": "Mini games",
+ "Small offline games that run inside the app.": "Maliit na offline na laro na tumatakbo sa loob ng app.",
+ "The preview did not open. Try again.": "Hindi nabuksan ang preview. Subukan muli."
 };

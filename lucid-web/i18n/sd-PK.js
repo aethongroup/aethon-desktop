@@ -305,5 +305,12 @@ window.LUCIDTR['sd-PK'] = {
   "Remove everything LUCID remembers here?": "هر شيء کي هٽايو LUCID هتي ياد آهي؟",
   "Auto (same as your message)": "خودڪار (ساڳي توهان جي پيغام وانگر)",
   "Written by hand": "هٿ سان لکيل آهي",
-  "Machine translation": "مشيني ترجمو"
+  "Machine translation": "مشيني ترجمو",
+ "Listen": "ٻڌو",
+ "Quote": "اقتباس",
+ "Shortcuts": "شارٽ ڪٽ",
+ "The preview did not open.": "ڏيکاءُ نه کوليو.",
+ "Mini games": "ننڍيون رانديون",
+ "Small offline games that run inside the app.": "ننڍيون آف لائن رانديون جيڪي ايپ اندر هلن ٿيون.",
+ "The preview did not open. Try again.": "ڏيکاءُ نه کوليو. ٻيهر ڪوشش ڪريو."
 };

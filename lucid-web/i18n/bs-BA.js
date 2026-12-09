@@ -306,5 +306,12 @@ window.LUCIDTR["bs-BA"] = {
  "Remove everything LUCID remembers here?": "Obrisati sve što LUCID pamti ovdje?",
  "Auto (same as your message)": "Automatski (isto kao vaša poruka)",
  "Written by hand": "Napisano ručno",
- "Machine translation": "Mašinsko prevođenje"
+ "Machine translation": "Mašinsko prevođenje",
+ "Listen": "Slušaj",
+ "Quote": "Citat",
+ "Shortcuts": "Prečice",
+ "The preview did not open.": "Pregled nije otvoren.",
+ "Mini games": "Mini igrice",
+ "Small offline games that run inside the app.": "Male vanmrežne igre koje se pokreću unutar aplikacije.",
+ "The preview did not open. Try again.": "Pregled nije otvoren. Pokušajte ponovo."
 };

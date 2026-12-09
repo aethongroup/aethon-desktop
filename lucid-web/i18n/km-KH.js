@@ -307,5 +307,12 @@ window.LUCIDTR["km-KH"] = {
  "Remove everything LUCID remembers here?": "លុបអ្វីៗទាំងអស់ដែល LUCID ចងចាំនៅទីនេះ?",
  "Auto (same as your message)": "ស្វ័យប្រវត្តិ (ដូចសាររបស់អ្នក)",
  "Written by hand": "សរសេរដោយដៃ",
- "Machine translation": "ការបកប្រែដោយម៉ាស៊ីន"
+ "Machine translation": "ការបកប្រែដោយម៉ាស៊ីន",
+ "Listen": "ស្តាប់",
+ "Quote": "សម្រង់",
+ "Shortcuts": "ផ្លូវកាត់",
+ "The preview did not open.": "ការមើលជាមុនមិនបានបើកទេ។",
+ "Mini games": "ហ្គេមខ្នាតតូច",
+ "Small offline games that run inside the app.": "ហ្គេមក្រៅបណ្តាញខ្នាតតូចដែលដំណើរការនៅក្នុងកម្មវិធី។",
+ "The preview did not open. Try again.": "ការមើលជាមុនមិនបានបើកទេ។ ព្យាយាមម្តងទៀត។"
 };

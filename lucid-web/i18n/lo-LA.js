@@ -307,5 +307,12 @@ window.LUCIDTR["lo-LA"] = {
  "Remove everything LUCID remembers here?": "ລຶບທຸກຢ່າງທີ່ LUCID ຈື່ໄວ້ຢູ່ນີ້ບໍ?",
  "Auto (same as your message)": "ອັດຕະໂນມັດ (ຄືກັບຂໍ້ຄວາມຂອງເຈົ້າ)",
  "Written by hand": "ຂຽນດ້ວຍມື",
- "Machine translation": "ການແປດ້ວຍເຄື່ອງ"
+ "Machine translation": "ການແປດ້ວຍເຄື່ອງ",
+ "Listen": "ຟັງ",
+ "Quote": "ອ້າງອີງ",
+ "Shortcuts": "ທາງລັດ",
+ "The preview did not open.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ.",
+ "Mini games": "ເກມຂະໜາດນ້ອຍ",
+ "Small offline games that run inside the app.": "ເກມອອບໄລນ໌ຂະໜາດນ້ອຍທີ່ແລ່ນພາຍໃນແອັບ.",
+ "The preview did not open. Try again.": "ການສະແດງຕົວຢ່າງບໍ່ໄດ້ເປີດ. ລອງອີກຄັ້ງ."
 };

@@ -311,5 +311,8 @@ window.LUCIDTR["el-GR"] = {
  "Listen": "Ακρόαση",
  "Quote": "Παράθεση",
  "Shortcuts": "Συντομεύσεις",
- "The preview did not open.": "Η προεπισκόπηση δεν άνοιξε."
+ "The preview did not open.": "Η προεπισκόπηση δεν άνοιξε.",
+ "Mini games": "Μίνι παιχνίδια",
+ "Small offline games that run inside the app.": "Μικρά παιχνίδια εκτός σύνδεσης που τρέχουν μέσα στην εφαρμογή.",
+ "The preview did not open. Try again.": "Η προεπισκόπηση δεν άνοιξε. Προσπαθήστε ξανά."
 };

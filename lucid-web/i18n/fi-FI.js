@@ -307,5 +307,12 @@ window.LUCIDTR["fi-FI"] = {
  "Remove everything LUCID remembers here?": "Poistetaanko kaikki, mitä LUCID muistaa täällä?",
  "Auto (same as your message)": "Automaattinen (sama kuin viestisi)",
  "Written by hand": "Kirjoitettu käsin",
- "Machine translation": "Konekäännös"
+ "Machine translation": "Konekäännös",
+ "Listen": "Kuunnella",
+ "Quote": "Lainata",
+ "Shortcuts": "Pikanäppäimet",
+ "The preview did not open.": "Esikatselu ei avautunut.",
+ "Mini games": "Mini pelit",
+ "Small offline games that run inside the app.": "Pienet offline-pelit, jotka toimivat sovelluksen sisällä.",
+ "The preview did not open. Try again.": "Esikatselu ei avautunut. Yritä uudelleen."
 };

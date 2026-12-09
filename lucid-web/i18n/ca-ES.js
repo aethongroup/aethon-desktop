@@ -307,5 +307,12 @@ window.LUCIDTR["ca-ES"] = {
  "Remove everything LUCID remembers here?": "Vols treure tot el que el LUCID recorda aquí?",
  "Auto (same as your message)": "Automàtic (igual que el teu missatge)",
  "Written by hand": "Escrit a mà",
- "Machine translation": "Traducció automàtica"
+ "Machine translation": "Traducció automàtica",
+ "Listen": "Escolta",
+ "Quote": "Cita",
+ "Shortcuts": "Dreceres",
+ "The preview did not open.": "La vista prèvia no s'ha obert.",
+ "Mini games": "Mini jocs",
+ "Small offline games that run inside the app.": "Petits jocs fora de línia que s'executen dins de l'aplicació.",
+ "The preview did not open. Try again.": "La vista prèvia no s'ha obert. Torna-ho a provar."
 };

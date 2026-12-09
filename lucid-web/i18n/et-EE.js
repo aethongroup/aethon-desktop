@@ -307,5 +307,12 @@ window.LUCIDTR["et-EE"] = {
  "Remove everything LUCID remembers here?": "Eemaldada kõik, mida LUCID siin mäletab?",
  "Auto (same as your message)": "Automaatne (sama mis sinu sõnum)",
  "Written by hand": "Käsitsi kirjutatud",
- "Machine translation": "Masintõlge"
+ "Machine translation": "Masintõlge",
+ "Listen": "Kuulake",
+ "Quote": "Tsiteeri",
+ "Shortcuts": "Otseteed",
+ "The preview did not open.": "Eelvaade ei avanenud.",
+ "Mini games": "Mini mängud",
+ "Small offline games that run inside the app.": "Väikesed võrguühenduseta mängud, mis töötavad rakenduses.",
+ "The preview did not open. Try again.": "Eelvaade ei avanenud. Proovi uuesti."
 };

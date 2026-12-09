@@ -307,5 +307,12 @@ window.LUCIDTR["gu-IN"] = {
  "Remove everything LUCID remembers here?": "LUCID અહીં યાદ રાખેલું બધું દૂર કરવું છે?",
  "Auto (same as your message)": "આપોઆપ (તમારા સંદેશા જેવું)",
  "Written by hand": "હાથે લખેલું",
- "Machine translation": "મશીન અનુવાદ"
+ "Machine translation": "મશીન અનુવાદ",
+ "Listen": "સાંભળો",
+ "Quote": "ટાંકો",
+ "Shortcuts": "શૉર્ટકટ્સ",
+ "The preview did not open.": "પૂર્વાવલોકન ખુલ્યું નથી.",
+ "Mini games": "મીની રમતો",
+ "Small offline games that run inside the app.": "એપ્લિકેશનની અંદર ચાલતી નાની ઑફલાઇન રમતો.",
+ "The preview did not open. Try again.": "પૂર્વાવલોકન ખુલ્યું નથી. ફરી પ્રયાસ કરો."
 };

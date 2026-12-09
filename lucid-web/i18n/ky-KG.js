@@ -307,5 +307,12 @@ window.LUCIDTR["ky-KG"] = {
  "Remove everything LUCID remembers here?": "LUCID бул жерде эстеп калганынын баарын өчүрүү керекпи?",
  "Auto (same as your message)": "Автоматтык (билдирүүңүз сыяктуу)",
  "Written by hand": "Кол менен жазылган",
- "Machine translation": "Машиналык котормо"
+ "Machine translation": "Машиналык котормо",
+ "Listen": "Угуңуз",
+ "Quote": "Цитата",
+ "Shortcuts": "Кыска жолдор",
+ "The preview did not open.": "Алдын ала көрүү ачылган жок.",
+ "Mini games": "Мини оюндар",
+ "Small offline games that run inside the app.": "Колдонмонун ичинде иштеген кичинекей оффлайн оюндары.",
+ "The preview did not open. Try again.": "Алдын ала көрүү ачылган жок. Кайра аракет кыл."
 };

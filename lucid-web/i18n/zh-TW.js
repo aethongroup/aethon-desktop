@@ -313,5 +313,8 @@ window.LUCIDTR["zh-TW"] = {
  "Listen": "朗讀",
  "Quote": "引用",
  "Shortcuts": "快速鍵",
- "The preview did not open.": "預覽未能開啟。"
+ "The preview did not open.": "預覽未能開啟。",
+ "Mini games": "小游戏",
+ "Small offline games that run inside the app.": "在应用程序内运行的小型离线游戏。",
+ "The preview did not open. Try again.": "预览没有打开。再试一次。"
 };

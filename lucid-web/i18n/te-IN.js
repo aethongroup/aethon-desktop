@@ -304,5 +304,12 @@ window.LUCIDTR["te-IN"] = {
  "Remove everything LUCID remembers here?": "ఇక్కడ LUCID గుర్తున్న ప్రతిదాన్ని తీసివేయాలా?",
  "Auto (same as your message)": "ఆటో (మీ సందేశం వలె)",
  "Written by hand": "చేతితో వ్రాయబడింది",
- "Machine translation": "యంత్ర అనువాదం"
+ "Machine translation": "యంత్ర అనువాదం",
+ "Listen": "వినండి",
+ "Quote": "ఉదహరించు",
+ "Shortcuts": "సత్వరమార్గాలు",
+ "The preview did not open.": "ప్రివ్యూ తెరవలేదు.",
+ "Mini games": "మినీ గేమ్స్",
+ "Small offline games that run inside the app.": "యాప్‌లో ఉండే చిన్న ఆఫ్‌లైన్ గేమ్‌లు.",
+ "The preview did not open. Try again.": "ప్రివ్యూ తెరవలేదు. మళ్లీ ప్రయత్నించండి."
 };

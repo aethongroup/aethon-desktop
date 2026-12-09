@@ -307,5 +307,12 @@ window.LUCIDTR["ku-TR"] = {
  "Remove everything LUCID remembers here?": "Hemû tiştê LUCID li vir bi bîr tîne jê were birin?",
  "Auto (same as your message)": "Xweber (wek peyama te)",
  "Written by hand": "Bi dest hat nivîsandin",
- "Machine translation": "Wergera makîneyê"
+ "Machine translation": "Wergera makîneyê",
+ "Listen": "Gûhdarkirin",
+ "Quote": "Girtebêjîn",
+ "Shortcuts": "Shortcuts",
+ "The preview did not open.": "Pêşdîtin venebû.",
+ "Mini games": "Mini games",
+ "Small offline games that run inside the app.": "Lîstikên piçûk ên negirêdayî yên ku di hundurê sepanê de dixebitin.",
+ "The preview did not open. Try again.": "Pêşdîtin venebû. Dubare bixebitin."
 };

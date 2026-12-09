@@ -307,5 +307,12 @@ window.LUCIDTR["eo"] = {
  "Remove everything LUCID remembers here?": "Forigi ĉion, kion LUCID memoras ĉi tie?",
  "Auto (same as your message)": "Aŭtomata (sama kiel via mesaĝo)",
  "Written by hand": "Manskribita",
- "Machine translation": "Maŝintraduko"
+ "Machine translation": "Maŝintraduko",
+ "Listen": "Aŭskultu",
+ "Quote": "Citaĵo",
+ "Shortcuts": "Ŝparvojoj",
+ "The preview did not open.": "La antaŭrigardo ne malfermiĝis.",
+ "Mini games": "Miniludoj",
+ "Small offline games that run inside the app.": "Malgrandaj eksterretaj ludoj, kiuj funkcias en la apo.",
+ "The preview did not open. Try again.": "La antaŭrigardo ne malfermiĝis. Provu denove."
 };

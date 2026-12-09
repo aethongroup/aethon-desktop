@@ -307,5 +307,12 @@ window.LUCIDTR["kn-IN"] = {
  "Remove everything LUCID remembers here?": "LUCID ಇಲ್ಲಿ ನೆನಪಿಟ್ಟುಕೊಂಡ ಎಲ್ಲವನ್ನೂ ತೆಗೆದುಹಾಕಬೇಕೇ?",
  "Auto (same as your message)": "ಸ್ವಯಂಚಾಲಿತ (ನಿಮ್ಮ ಸಂದೇಶದಂತೆ)",
  "Written by hand": "ಕೈಯಿಂದ ಬರೆದದ್ದು",
- "Machine translation": "ಯಂತ್ರ ಅನುವಾದ"
+ "Machine translation": "ಯಂತ್ರ ಅನುವಾದ",
+ "Listen": "ಕೇಳು",
+ "Quote": "ಉಲ್ಲೇಖ",
+ "Shortcuts": "ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು",
+ "The preview did not open.": "ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಲಿಲ್ಲ.",
+ "Mini games": "ಮಿನಿ ಆಟಗಳು",
+ "Small offline games that run inside the app.": "ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ರನ್ ಆಗುವ ಸಣ್ಣ ಆಫ್‌ಲೈನ್ ಆಟಗಳು.",
+ "The preview did not open. Try again.": "ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
 };

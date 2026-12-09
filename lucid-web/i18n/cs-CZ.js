@@ -307,5 +307,12 @@ window.LUCIDTR["cs-CZ"] = {
  "Remove everything LUCID remembers here?": "Odebrat vše, co si LUCID zde pamatuje?",
  "Auto (same as your message)": "Automaticky (jako vaše zpráva)",
  "Written by hand": "Napsáno ručně",
- "Machine translation": "Strojový překlad"
+ "Machine translation": "Strojový překlad",
+ "Listen": "Poslouchat",
+ "Quote": "Citovat",
+ "Shortcuts": "Zkratky",
+ "The preview did not open.": "Náhled se neotevřel.",
+ "Mini games": "Mini hry",
+ "Small offline games that run inside the app.": "Malé offline hry, které běží uvnitř aplikace.",
+ "The preview did not open. Try again.": "Náhled se neotevřel. Zkuste to znovu."
 };

@@ -306,5 +306,12 @@ window.LUCIDTR["be-BY"] = {
  "Remove everything LUCID remembers here?": "Выдаліць усё, што памятае LUCID тут?",
  "Auto (same as your message)": "Аўтаматычна (як ваша паведамленне)",
  "Written by hand": "Напісана ўручную",
- "Machine translation": "Машынны пераклад"
+ "Machine translation": "Машынны пераклад",
+ "Listen": "Слухай",
+ "Quote": "Цытата",
+ "Shortcuts": "Ярлык",
+ "The preview did not open.": "Папярэдні прагляд не адкрыўся.",
+ "Mini games": "Міні гульні",
+ "Small offline games that run inside the app.": "Невялікія аўтаномныя гульні, якія запускаюцца ўнутры праграмы.",
+ "The preview did not open. Try again.": "Папярэдні прагляд не адкрыўся. Паспрабуйце яшчэ раз."
 };

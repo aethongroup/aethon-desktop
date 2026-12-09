@@ -311,5 +311,8 @@ window.LUCIDTR["he-IL"] = {
  "Listen": "האזן",
  "Quote": "ציטוט",
  "Shortcuts": "קיצורים",
- "The preview did not open.": "התצוגה המקדימה לא נפתחה."
+ "The preview did not open.": "התצוגה המקדימה לא נפתחה.",
+ "Mini games": "מיני משחקים",
+ "Small offline games that run inside the app.": "משחקים לא מקוונים קטנים שרצים בתוך האפליקציה.",
+ "The preview did not open. Try again.": "התצוגה המקדימה לא נפתחה. נסה שוב."
 };

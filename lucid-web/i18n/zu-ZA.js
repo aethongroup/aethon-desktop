@@ -304,5 +304,12 @@ window.LUCIDTR["zu-ZA"] = {
  "Remove everything LUCID remembers here?": "Susa yonke into u-LUCID ayikhumbulayo lapha?",
  "Auto (same as your message)": "Okuzenzakalelayo (kufana nomlayezo wakho)",
  "Written by hand": "Ibhalwe ngesandla",
- "Machine translation": "Ukuhumusha ngomshini"
+ "Machine translation": "Ukuhumusha ngomshini",
+ "Listen": "Lalela",
+ "Quote": "Caphula",
+ "Shortcuts": "Izinqamuleli",
+ "The preview did not open.": "Ukubuka kuqala akuvulekanga.",
+ "Mini games": "Imidlalo emincane",
+ "Small offline games that run inside the app.": "Imidlalo emincane engaxhunyiwe ku-inthanethi esebenza ngaphakathi kohlelo lokusebenza.",
+ "The preview did not open. Try again.": "Ukubuka kuqala akuvulekanga. Zama futhi."
 };

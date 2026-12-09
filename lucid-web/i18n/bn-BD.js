@@ -304,5 +304,12 @@ window.LUCIDTR["bn-BD"] = {
  "Remove everything LUCID remembers here?": "এখানে LUCID মনে রাখা সমস্ত কিছু সরান?",
  "Auto (same as your message)": "স্বয়ংক্রিয় (আপনার বার্তার মতো)",
  "Written by hand": "হাতে লেখা",
- "Machine translation": "মেশিন অনুবাদ"
+ "Machine translation": "মেশিন অনুবাদ",
+ "Listen": "শুনুন",
+ "Quote": "উদ্ধৃতি",
+ "Shortcuts": "শর্টকাট",
+ "The preview did not open.": "প্রিভিউ খোলা হয়নি.",
+ "Mini games": "মিনি গেম",
+ "Small offline games that run inside the app.": "ছোট অফলাইন গেম যা অ্যাপের ভিতরে চলে।",
+ "The preview did not open. Try again.": "প্রিভিউ খোলা হয়নি. আবার চেষ্টা করুন"
 };

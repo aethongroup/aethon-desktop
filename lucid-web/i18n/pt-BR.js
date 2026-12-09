@@ -310,5 +310,8 @@ window.LUCIDTR["pt-BR"] = {
  "Listen": "Ouvir",
  "Quote": "Citar",
  "Shortcuts": "Atalhos",
- "The preview did not open.": "A pré-visualização não abriu."
+ "The preview did not open.": "A pré-visualização não abriu.",
+ "Mini games": "Minijogos",
+ "Small offline games that run inside the app.": "Pequenos jogos offline que rodam dentro do aplicativo.",
+ "The preview did not open. Try again.": "A visualização não abriu. Tente novamente."
 };

@@ -313,5 +313,8 @@ window.LUCIDTR["nl-NL"] = {
  "Listen": "Luisteren",
  "Quote": "Citeren",
  "Shortcuts": "Sneltoetsen",
- "The preview did not open.": "Het voorbeeld is niet geopend."
+ "The preview did not open.": "Het voorbeeld is niet geopend.",
+ "Mini games": "Minispellen",
+ "Small offline games that run inside the app.": "Kleine offline games die in de app draaien.",
+ "The preview did not open. Try again.": "Het voorbeeld is niet geopend. Probeer het opnieuw."
 };
