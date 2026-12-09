@@ -148,6 +148,34 @@ else
     fff*|494433*) : ;;
     *) echo "FAIL: the verse the app would play did not come back as audio: $CT, first bytes ${H:-none}"; exit 1 ;;
   esac
+
+  # The default reciter's set goes into the bundle. A phone with no signal is the case this app is
+  # for, and a page that only streams is silent exactly then. The files are the ones the catalog
+  # names, from the base the page itself builds, so nothing here is a hand-kept list. Any other
+  # reciter still comes off the network: MainActivity answers these CDN requests from the bundle
+  # when the file is there and lets the request through when it is not.
+  echo "bundling the default reciter's set from ${AUDIO_BASE}${RECITER}/"
+  mkdir -p "$DEST/audio"
+  BUNDLED=0
+  while read -r rel; do
+    [ -n "$rel" ] || continue
+    name=${rel#audio/}
+    if ! curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/audio/$name" "${AUDIO_BASE}${RECITER}/${name}"; then
+      echo "  MISSING: ${AUDIO_BASE}${RECITER}/${name} did not come back"
+      FAILED=$((FAILED+1))
+      continue
+    fi
+    H=$(od -An -tx1 -N3 "$DEST/audio/$name" | tr -d ' \n')
+    case "$H" in
+      fff*|494433*) BUNDLED=$((BUNDLED+1)) ;;
+      *) echo "  NOT AUDIO: $name starts with $H, which is not an mp3 frame"; FAILED=$((FAILED+1)); rm -f "$DEST/audio/$name" ;;
+    esac
+  done < /tmp/nur-audio.txt
+  if [ "$FAILED" -gt 0 ]; then
+    echo "FAIL: $FAILED of $COUNT recitation files could not be bundled from ${AUDIO_BASE}${RECITER}/"
+    exit 1
+  fi
+  echo "  bundled $BUNDLED recitations, $(du -sh "$DEST/audio" | cut -f1)"
 fi
 echo "bundle: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1), audio $(du -sh "$DEST/audio" 2>/dev/null | cut -f1 || echo none)"
 test -f "$DEST/index.html" || { echo "FAIL: no index.html in the bundle"; exit 1; }

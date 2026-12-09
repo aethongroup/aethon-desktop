@@ -272,9 +272,32 @@ public class MainActivity extends Activity {
             @Override
             public android.webkit.WebResourceResponse shouldInterceptRequest(
                     WebView view, android.webkit.WebResourceRequest request) {
+                android.net.Uri u = request.getUrl();
+                // The default reciter's recitations ship in the APK, and the page asks for them by
+                // absolute URL on the recitation CDN. Answer from the bundle when the file is
+                // there, and let the request through to the network when it is not: that is the
+                // fallback for every other reciter, and it is what makes the app play on a phone
+                // with no signal instead of showing a silent screen.
+                String host = u.getHost();
+                if ("everyayah.com".equals(host) || "www.everyayah.com".equals(host)) {
+                    String path = u.getPath();
+                    int slash = path == null ? -1 : path.lastIndexOf('/');
+                    if (slash >= 0 && slash < path.length() - 1) {
+                        String name = path.substring(slash + 1);
+                        if (name.matches("[0-9]{6}\\.mp3")) {
+                            try {
+                                java.io.InputStream in = getAssets().open("www/audio/" + name);
+                                Log.i(TAG, "audio from bundle: " + name);
+                                return new android.webkit.WebResourceResponse("audio/mpeg", null, in);
+                            } catch (java.io.IOException notBundled) {
+                                Log.i(TAG, "audio from network: " + name);
+                            }
+                        }
+                    }
+                }
                 // Everything the page asks for - html, scripts, the audio files - is answered from
                 // assets/www, so the app never depends on the network for its own content.
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                return assetLoader.shouldInterceptRequest(u);
             }
 
             @Override
