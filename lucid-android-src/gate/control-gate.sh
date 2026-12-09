@@ -12,6 +12,15 @@
 # What it does NOT prove: any phone but this emulator, any OEM's Settings layout, the "Allow
 # restricted settings" screen (adb writes the secure setting directly and never meets it), or
 # anything about a task other than this one. Those are reported as untested, not as passed.
+#
+# History of the Stop row, because its reds have twice been this harness rather than the app:
+#   - 48208744677 judged Stop missing from a dump that had not reached the bottom of the panel, which is
+#     why the panel is scrolled to its bottom before Stop is judged;
+#   - 48359239580 pressed Stop on a task that had already finished and then failed the build for not
+#     saying "Stopped". panel-tap.py had matched the prose "a stop that works from anywhere", and nothing
+#     in the gate asked whether anything was still in flight. Now the log is read first: if the task
+#     ended, this run says so and presses nothing, and panel-tap.py only takes a substring match from a
+#     node the panel marks clickable.
 set -u
 PKG=com.aethon.lucid
 SVC="$PKG/com.aethon.lucid.control.LucidControlService"
@@ -542,7 +551,17 @@ require_service "the Stop control" || true
 # dump at all, so asking before scrolling asks the viewport, not the app.
 scroll_panel_to_bottom 8
 STOP_PRESSED=no
-if tap_label --optional "Stop"; then
+# The log decides whether anything is still in flight BEFORE anything is pressed. On API 33 this task
+# finishes in about 1.4 seconds, so by the time the panel has been scrolled to its bottom it is usually
+# over. A press at that point is a press on a finished task, and judging it as a stop is the gate failing
+# its own timing: run 48359239580 (9 December) tapped a paragraph reading "a stop that works from
+# anywhere" - panel-tap.py matched prose - and then failed the build for not reporting "Stopped". So when
+# the log says the task ended, this run says so and does not press, rather than pressing and blaming.
+LOG_NOW=$(adb_t logcat -d 2>/dev/null)
+ENDED_NOW=$(printf '%s' "$LOG_NOW" | grep -c "LUCID-Control: task ended" || true)
+if [ "${ENDED_NOW:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
+  note "the task ended before the gate could press Stop (task ended ${ENDED_BEFORE:-0} -> ${ENDED_NOW:-0}), so nothing was in flight and this run does not exercise Stop"
+elif tap_label --optional "Stop"; then
   STOP_PRESSED=yes; note "pressed Stop while the task was still running"
 else
   LOG_AFTER=$(adb_t logcat -d 2>/dev/null)
