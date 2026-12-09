@@ -71,3 +71,37 @@ than a red run.
 `tools/device/arabic_check_test.py` holds the cases that pin all of this down, and it runs in the workflow
 before any emulator boots. Writing it forced the checker to stop calling sys.exit at import time: a filter
 that cannot be tested on a runner with no device is a filter nobody can trust.
+
+## A gate that reads one moment of a page cannot see the strings that live in the others
+
+PRISM, 2026-12-09. The Arabic, Hebrew and Japanese gates all read a settled page: the app is open, the
+first screen has painted, and the counter asks how many of the visible lines are in the script the
+locale asks for. All three of them passed. A phone screenshot of the Stream screen the next morning
+carried a toast reading "PRISM was updated" in English, on an Arabic page.
+
+That string is real and it is in the shipped page. `index.html` fires it when a new service worker takes
+control, which is what an open tab does when a build is deployed underneath it. It was hardcoded, while
+every other toast in that file goes through `T()`. No launch-time gate can reach it: at launch there is
+no update to announce. The line beside it, "Language pack unavailable, showing English", has the same
+shape from the other side - it exists only in the moment a pack fails to load, which is a moment no gate
+visits either.
+
+Count what a person can see, not what one screen shows. A gate measures the app at the moment it looks.
+Anything that appears only after an update, a network failure, a permission prompt, a first launch or in
+a dialog is outside it by construction, and those are exactly the places an untranslated string survives
+for months while the gate reports zero English. Walk the states the app can enter, write down the ones no
+gate visits, and keep that list next to the gates instead of reading a green as a clean surface.
+
+### Known gap: strings outside every gate
+
+Two user-visible strings are translated only in the inline tables (`en`, `ar`) and nowhere else. The 96
+pack files are keyed by the English source string, so a key they do not carry falls back to English:
+
+| key | English | shipped in | packs translated |
+| --- | --- | --- | --- |
+| `t_updated` | PRISM was updated | en, ar inline | 0 of 96 |
+| `t_packFallback` | Language pack unavailable, showing English | en, ar inline | 0 of 96 |
+
+192 pack entries are owed to the contextualised translator pass. Until they land, a user in any of those
+96 languages sees these two in English, and `t_packFallback` can only ever be translated from an inline
+table, because the moment it is needed is the moment the pack is missing.
