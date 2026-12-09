@@ -110,7 +110,10 @@ function applyPrevious(resolvedMap, previousFeed) {
           was: { size: prev.size, sha256: prev.sha256 },
           now: { size: r.size, sha256: r.sha256 }
         });
-        continue;
+        /* The row stays the release list's, because the file at that tag is the file a person will
+           download; the change is recorded on it so the feed says what moved. Refusing the whole feed
+           instead is what froze every product on 9 Dec (see the note at the failure site). */
+        r.assetChanged = { was: { size: prev.size, sha256: prev.sha256 }, now: { size: r.size, sha256: r.sha256 }, detected: NOW };
       }
       const c = compareVersions(r.version, prev.version);
       if (c === 'unparsed') { r.compare = 'unparsed'; report.unparsed++; continue; }
@@ -147,6 +150,12 @@ if (process.argv.includes('--self-test')) {
   const p2 = { products: { eon: { platforms: { windows: { version: '1.12.11', tag: 'eon-desktop-v1.12.11', file: 'EON-1.12.11-x64.exe', url: 'u2', size: 68, published: '2026-12-09T09:07:35Z', sha256: 'ddd' } } } } };
   const rep2 = applyPrevious(r2, p2);
   if (rep2.replaced.length !== 1) failures.push('a changed asset under the same tag was not reported: ' + JSON.stringify(rep2));
+  // Reported is not the same as silent: the row carries the file that is there, with the hash that is
+  // there, and names the change. A row that kept the old hash would hand out a checksum that no longer
+  // matches the bytes; a run that exits here refuses the feed to every other product.
+  if (!(r2.eon.windows.sha256 === 'ccc' && r2.eon.windows.assetChanged && r2.eon.windows.assetChanged.was.sha256 === 'ddd')) {
+    failures.push('a changed asset was not recorded on the row it belongs to: ' + JSON.stringify(r2.eon.windows));
+  }
   // 3. a hash tag is not comparable and the row is left alone.
   const r3 = { prism: { web: { ok: true, product: 'prism', os: 'web', version: '92be51a', tag: 'prism-web-v92be51a', file: 'prism-v92be51a-web.zip', url: 'u1', size: 5, published: '2026-12-09T12:00:00Z', sha256: 'e' } } };
   const p3 = { products: { prism: { platforms: { web: { version: '569e413', tag: 'prism-web-v569e413', file: 'prism-v569e413-web.zip', url: 'u2', size: 6, published: '2026-12-09T09:00:00Z', sha256: 'f' } } } } };
@@ -367,14 +376,24 @@ if (orderReport && orderReport.kept) {
   }
 }
 if (orderReport && orderReport.replaced.length) {
-  // Rule B is fatal before anything is written: a tag whose bytes changed invalidates every hash that
-  // points at it, and a feed that publishes it would hand out a file nobody verified.
-  console.error('FAIL: an asset changed under a tag that already exists, so every recorded hash pointing at it is now wrong:');
-  for (const x of orderReport.replaced) {
-    console.error(`  ${x.product}/${x.os} ${x.tag}: was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}`);
+  /* Rule B used to exit here with no output, and that is what froze the whole download feed on 9 Dec:
+     one asset whose bytes changed under its tag (lucid-web-vf1764be, 3260152 bytes became 3260295)
+     stopped the 16:48 run before anything was written, so the feed stayed at 16:08 and three publishes
+     after it - lucid-web-v253ae28, lucid-web-vfb7d905, lucide-payload-v875 - were never served while
+     every route kept answering with the build before them. A guard that fails closed on a shared input
+     makes one bad tag an outage for eight products. So it names the change and lets the rest publish;
+     --strict-replaced keeps the old whole-feed refusal for a publish that should stop on it. */
+  if (process.argv.includes('--strict-replaced')) {
+    console.error('FAIL: an asset changed under a tag that already exists, so every recorded hash pointing at it is now wrong:');
+    for (const x of orderReport.replaced) {
+      console.error(`  ${x.product}/${x.os} ${x.tag}: was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}`);
+    }
+    console.error('  a new name needs a new tag; publish it under one rather than replacing the bytes underneath the old one. (--strict-replaced was passed)');
+    process.exit(1);
   }
-  console.error('  a new name needs a new tag; publish it under one rather than replacing the bytes underneath the old one.');
-  process.exit(1);
+  for (const x of orderReport.replaced) {
+    console.error(`WARN: the bytes under ${x.product}/${x.os} ${x.tag} changed since the previous feed (was ${x.was.size} bytes / ${x.was.sha256}, now ${x.now.size} bytes / ${x.now.sha256}); the row publishes the file that is there with the hash that is there, and records the change as assetChanged`);
+  }
 }
 
 // ---- the web line --------------------------------------------------------------------------
@@ -598,6 +617,7 @@ for (const product of Object.keys(PRODUCTS)) {
       // Without this line the guard records a regression that never reaches version/<product>.json or
       // versions.json, which is a guard that reports nothing to anyone.
       if (r.regression) platforms[os].regression = r.regression;
+      if (r.assetChanged) platforms[os].assetChanged = r.assetChanged;
       if (r.compare) platforms[os].compare = r.compare;
       if (os === 'web') {
         platforms[os].build = r.build === undefined ? null : r.build;

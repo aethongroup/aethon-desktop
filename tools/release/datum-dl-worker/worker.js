@@ -152,7 +152,12 @@ function familyMatch(tag, prefix) {
      answered with the last numeric tag and called a correct publish a failure. An id is hex and at
      least six characters; a word like "-desktop" is not. */
   var rest = t.slice(p.length);
-  if (/^[0-9a-f]{6,}$/.test(rest)) return true;
+  /* A web release tag can carry a suffix naming the site build it was cut beside:
+     lucid-web-vf1764be-s72227a6, and -snone when there was no site build. The bare id was matched
+     above and the suffixed form was not, so a release published tonight resolved to nothing and the
+     route answered with the build before it. The suffix is hex or the word none, and nothing else:
+     -szz is not a build and must not be claimed. */
+  if (/^[0-9a-f]{6,}(-s([0-9a-f]{6,}|none))?$/.test(rest)) return true;
   if (/[0-9]/.test(next)) return true;
   if ((next === "-" || next === ".") && /[0-9]/.test(t.charAt(p.length + 1))) return true;
   return false;

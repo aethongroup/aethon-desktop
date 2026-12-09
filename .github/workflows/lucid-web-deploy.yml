@@ -24,6 +24,10 @@ permissions:
   # write, because the last step publishes this build as the router's web download: with read only it
   # deployed correctly and then failed on 403 'Resource not accessible by integration' (run 48282528388).
   contents: write
+  # and actions: write for the feed dispatch below: a release cut here is cut with GITHUB_TOKEN, and
+  # GitHub does not start a workflow run for events a GITHUB_TOKEN causes, so `release: published`
+  # never reaches feed-on-release.yml. The publish has to ask.
+  actions: write
 concurrency:
   group: lucid-web-deploy
   cancel-in-progress: false
@@ -231,8 +235,24 @@ jobs:
           echo "[web-release] pair: build $BUILD server $SERVER"
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --server "$SERVER" --zip "/tmp/lucid-$BUILD-web.zip"
 
-      - name: The old handler path points at the canonical handler, not at a copy
-        # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a
+      - name: Ask the feed to regenerate, because this publish cannot trigger it
+        # The static feed is what /dl/<product>/<os> and version/<product>/<os>.json serve, and it only
+        # moves when something regenerates it. `release: published` does not: this release is cut with
+        # GITHUB_TOKEN, and GitHub starts no workflow run for an event a GITHUB_TOKEN causes, so
+        # feed-on-release.yml never heard about it. Measured tonight: lucid-web-vfb7d905 was published at
+        # 17:00:51Z and was still not on datum-dl at 19:03Z, because the only other trigger is a cron.
+        # So the publish asks directly. A dispatch that fails fails this step: a build the routes cannot
+        # see is the failure this deploy exists to prevent, and a warning here would be a green run that
+        # shipped nothing.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "asking for a feed refresh at $(date -u +%H:%M:%SZ)"
+          gh workflow run feed-freshness.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "dispatched feed-freshness.yml at $(date -u +%H:%M:%SZ)"
+
+      - name: The old handler path points at the canonical handler, not at a copy        # The file is deleted from the tree, but the edge kept answering 200 with the 11 KB handler for a
         # path with no file behind it. _redirects now sends that path to the canonical handler on datumhq.
         # This step is the experiment and the proof at once: a 302 to the canonical URL passes, and the
         # cached object winning instead of the rule fails the run with the status it actually answered.

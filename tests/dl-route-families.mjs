@@ -26,6 +26,8 @@ const RELEASES = [
   // so these assertions used to demand a 404; the product changed and the contract changed with it.
   rel('orion-desktop-v0.5.2', ['ORION-0.5.2-x64.exe', 'ORION-0.5.2-x86_64.AppImage', 'ORION-0.5.2-amd64.deb', 'ORION-0.5.2-arm64.dmg', 'ORION-0.5.2-x64.dmg'], '2026-12-09T03:00:00Z'),
   rel('lucid-android-v1.9.70', ['LUCID-1.9.70-release.apk'], '2026-12-08T10:15:00Z'),
+  // The web lane as it ships tonight: the tag carries the site build beside the content id.
+  rel('lucid-web-vf1764be-s72227a6', ['lucid-vf1764be-web.zip'], '2026-12-09T17:10:00Z'),
   rel('lucid-android-v1.9.78', ['LUCID-1.9.78-release.apk'], '2026-12-08T12:00:00Z'),
   rel('forge-desktop-v1.0.17', ['FORGE-Setup.exe'], '2026-12-08T09:00:00Z'),
   rel('cortex-desktop-v5.85.0', ['CORTEX-Linux-amd64.deb', 'CORTEX-5.85.0-arm64.dmg', 'CORTEX-5.85.0-x64.dmg'], '2026-12-08T13:40:00Z'),
@@ -80,6 +82,13 @@ ok(familyMatch('orion-sim-v0.3.4', 'orion-sim-v') === true, 'the Simulator famil
 ok(familyMatch('forge-desktop-v1.0.17', 'forge-desktop-v') === true, 'a version right after a family name still matches');
 ok(familyMatch('sentrix-v2.2.13', 'sentrix-v') === true, 'sentrix-v matches its own tag');
 ok(familyMatch('sentrix-android-v2.2.15', 'sentrix-v') === false, 'sentrix-v does not claim a sentrix-android tag');
+// A content-addressed web tag, with and without the site build it was cut beside. Published on
+// 2026-12-09 and resolved by nothing until the suffix was allowed.
+ok(familyMatch('lucid-web-vf1764be', 'lucid-web-v') === true, 'a bare content id still matches its web family');
+ok(familyMatch('lucid-web-vf1764be-s72227a6', 'lucid-web-v') === true, 'a web tag carrying a site build id matches');
+ok(familyMatch('lucid-web-vf1764be-snone', 'lucid-web-v') === true, 'a web tag saying there was no site build matches');
+ok(familyMatch('lucid-web-vf1764be-szz', 'lucid-web-v') === false, 'a suffix that is neither hex nor none is not claimed');
+ok(familyMatch('forge-desktop-v1.0.19', 'forge-desktop-v') === true, 'a numeric version after the family still matches');
 
 // The route an ORION client asks for its update check. ORION ships a desktop family now, so this
 // answers a real build - and it still must never answer with the Simulator, which is a different
@@ -126,6 +135,12 @@ ok(lucid.status === 200 && lucid.json && lucid.json.version === '1.9.78', '/vers
 ok(!/9\.9\.9/.test(lucid.body), 'a draft and a prerelease are not offered', lucid.body.slice(0, 160));
 const forge = await ask('/version/forge/windows');
 ok(forge.status === 200 && forge.json && forge.json.version === '1.0.17', '/version/forge/windows still resolves', JSON.stringify(forge.json && forge.json.version));
+// The route a web updater asks, from the tag shape the web lane publishes today.
+const lucidWeb = await ask('/version/lucid/web');
+ok(lucidWeb.status === 200 && lucidWeb.json && lucidWeb.json.tag === 'lucid-web-vf1764be-s72227a6', '/version/lucid/web resolves the suffixed web tag', lucidWeb.status + ' ' + lucidWeb.body.slice(0, 200));
+ok(/lucid-vf1764be-web\.zip$/.test((lucidWeb.json && lucidWeb.json.file) || ''), '/version/lucid/web names the zip that tag carries', (lucidWeb.json && lucidWeb.json.file) || '');
+const lucidWebLatest = await ask('/latest/lucid/web');
+ok(lucidWebLatest.status === 302 && /lucid-web-vf1764be-s72227a6/.test(lucidWebLatest.location), '/latest/lucid/web redirects into the suffixed tag', lucidWebLatest.status + ' ' + lucidWebLatest.location);
 
 // The table an in-app updater reads all at once.
 const versions = await ask('/dl/versions');
