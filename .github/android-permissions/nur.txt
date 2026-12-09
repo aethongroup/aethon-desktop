@@ -5,16 +5,18 @@
 #   the product's decision and this file is the copy; the guard prints the difference instead of
 #   settling it, and nobody edits this list to match an APK without the product saying so.
 # baseline: nur-android-v1.0.0, Nour.apk, 30,035,820 bytes, published 2026-12-08
+# 2026-12-09: the product decided Nur ships neither CAMERA nor RECORD_AUDIO. No part of the store
+#   uses them: the page makes no getUserMedia call, and its photo button opens a camera app through
+#   ACTION_IMAGE_CAPTURE, which holds its own permission. Both were asked for at first launch, which
+#   put a camera-and-microphone prompt in front of a Qur'an player before its page was on screen.
 # RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE and the DYNAMIC_RECEIVER permission are library-merged; the app asks for the rest itself.
 # package: com.aethon.nur
 
-android.permission.CAMERA
 android.permission.FOREGROUND_SERVICE
 android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
 android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
 android.permission.RECEIVE_BOOT_COMPLETED
-android.permission.RECORD_AUDIO
 android.permission.REQUEST_INSTALL_PACKAGES
 android.permission.SCHEDULE_EXACT_ALARM
 android.permission.WAKE_LOCK

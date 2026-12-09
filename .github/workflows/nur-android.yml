@@ -34,6 +34,11 @@ on:
         required: true
         default: 'true'
         type: string
+      allow_permission_drop:
+        description: Permissions this release removes on purpose, comma separated (e.g. android.permission.CAMERA). Anything not named here still fails the drift check.
+        required: false
+        default: ''
+        type: string
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -54,7 +59,8 @@ jobs:
         shell: bash
         run: |
           set -e
-          bash nur-android-src/gate/mirror.sh "$SITE" nur-android-src/app/src/main/assets/www
+          bash nur-android-src/gate/mirror.sh "$SITE" nur-android-src/app/src/main/assets/www \
+            nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt"
           echo "audio files in the bundle: $(find nur-android-src/app/src/main/assets/www/audio -name '*.mp3' 2>/dev/null | wc -l)"
       - name: Build the icon and the opening mark from the site's own icon
         shell: bash
@@ -89,8 +95,41 @@ jobs:
           echo "packaged page says $STAMP; the pinned manifest says $MSTAMP at $MDEP"
           test "$STAMP" = "$MSTAMP" || { echo "FAIL: the page in this bundle says $STAMP and the manifest pins $MSTAMP"; exit 1; }
           test "$SITE" = "$MDEP" || { echo "FAIL: this run packaged $SITE and the manifest pins $MDEP"; exit 1; }
+          # The stamp describes the package that was built, not the cut it was meant to be. 1.0.2
+          # carried a stamp that said 289 files and 16,045,787 bytes while the package held twelve
+          # files: the numbers came from the input, so they agreed with the manifest and said
+          # nothing about the output. These are counted by walking what is actually in assets/www.
+          FILES=$(find "$WWW" -type f | wc -l)
+          BYTES=$(find "$WWW" -type f -printf '%s\n' | awk '{s+=$1} END {print s+0}')
+          DIGEST=$(cd "$WWW" && find . -type f | sed 's|^\./||' | sort | while read -r f; do printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"; done | sha256sum | cut -d' ' -f1)
+          echo "the package holds $FILES files, $BYTES bytes, digest $DIGEST"
+          # Before signing, the package is held to the manifest: every path the manifest names, at the
+          # manifest's own sha256. A package that is a subset of the cut is exactly what shipped as
+          # 1.0.2, so this is the step that refuses to sign one.
+          python3 - "$WWW" "$M" <<'PYCHECK'
+          import hashlib, json, os, sys
+          www, man = sys.argv[1], sys.argv[2]
+          m = json.load(open(man, encoding='utf-8'))
+          missing, wrong = [], []
+          for e in m['files']:
+              path = os.path.join(www, e['path'])
+              if not os.path.isfile(path):
+                  missing.append(e['path']); continue
+              b = open(path, 'rb').read()
+              if len(b) != e['bytes'] or hashlib.sha256(b).hexdigest() != e['sha256']:
+                  wrong.append(e['path'])
+          have = len(m['files']) - len(missing)
+          print("manifest files in the package: %d of %d" % (have, len(m['files'])))
+          if missing:
+              print("  MISSING %d, first ten: %s" % (len(missing), ', '.join(missing[:10])))
+          if wrong:
+              print("  NOT THE MANIFEST'S BYTES %d, first ten: %s" % (len(wrong), ', '.join(wrong[:10])))
+          if missing or wrong:
+              print("FAIL: the package is not the tree the manifest describes, so it is not signed")
+              sys.exit(1)
+          PYCHECK
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$(jq -r '.build.files' "$M"),"bytes":$(jq -r '.build.bytes' "$M"),"digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
+          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$FILES,"bytes":$BYTES,"digest":"$DIGEST","manifest_files":$(jq -r '.build.files' "$M"),"manifest_digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
@@ -191,6 +230,68 @@ jobs:
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
           echo "PASS: the APK says it is $S from $SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: The APK carries every file the manifest describes
+        shell: bash
+        run: |
+          set -e
+          APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
+          test -f "$APK" || { echo "FAIL: no APK in the workspace to read back"; exit 1; }
+          rm -rf /tmp/inapk && mkdir -p /tmp/inapk
+          unzip -q "$APK" 'assets/www/*' -d /tmp/inapk
+          WWW=/tmp/inapk/assets/www
+          FOUND=$(find "$WWW" -type f | wc -l)
+          EXPECTED=$(python3 -c "import json;print(len(json.load(open('nur-desktop/nur-files.json'))['files']))")
+          AUDIO=$(wc -l < "$GITHUB_WORKSPACE/bundled-audio.txt" 2>/dev/null || echo 0)
+          echo "files inside the APK's assets/www: $FOUND; the manifest names $EXPECTED; the build bundled $AUDIO recitations; expected $((EXPECTED + AUDIO)) plus the stamp"
+          python3 - "$WWW" nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt" <<'PYAPK'
+          import hashlib, json, os, sys
+          www, man, alist = sys.argv[1], sys.argv[2], sys.argv[3]
+          def sha(p):
+              return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+          m = json.load(open(man, encoding='utf-8'))
+          missing, wrong = [], []
+          for e in m['files']:
+              p = os.path.join(www, e['path'])
+              if not os.path.isfile(p):
+                  missing.append(e['path']); continue
+              if os.path.getsize(p) != e['bytes'] or sha(p) != e['sha256']:
+                  wrong.append(e['path'])
+          audio_missing, audio_wrong = [], []
+          audio = []
+          if os.path.isfile(alist):
+              for line in open(alist, encoding='utf-8'):
+                  parts = line.rstrip('\n').split('\t')
+                  if len(parts) == 2:
+                      audio.append(parts)
+          for path, want in audio:
+              p = os.path.join(www, path)
+              if not os.path.isfile(p):
+                  audio_missing.append(path); continue
+              if sha(p) != want:
+                  audio_wrong.append(path)
+          allowed_extra = {'build-stamp.json'}
+          known = set(e['path'] for e in m['files']) | set(p for p, _ in audio) | allowed_extra
+          extra = []
+          for root, _, files in os.walk(www):
+              for f in files:
+                  rel = os.path.relpath(os.path.join(root, f), www).replace(os.sep, '/')
+                  if rel not in known:
+                      extra.append(rel)
+          print("manifest files in the APK: %d of %d" % (len(m['files']) - len(missing), len(m['files'])))
+          print("bundled recitations in the APK: %d of %d" % (len(audio) - len(audio_missing), len(audio)))
+          for label, items in (("MISSING from the manifest's tree", missing),
+                               ("NOT THE MANIFEST'S BYTES", wrong),
+                               ("MISSING recitations", audio_missing),
+                               ("RECITATIONS NOT THE BUILD'S BYTES", audio_wrong),
+                               ("FILES NOTHING DECLARED", extra)):
+              if items:
+                  print("  %s: %d, first ten: %s" % (label, len(items), ', '.join(items[:10])))
+          if missing or wrong or audio_missing or audio_wrong or extra:
+              print("FAIL: the APK is not the package this build meant to ship")
+              sys.exit(1)
+          print("PASS: the APK holds every file the manifest names at the manifest's own bytes, and every recitation the build bundled")
+          PYAPK
+
       - name: The APK's permissions are the ones this product decided on
         uses: ./.github/actions/apk-permissions
         with:
@@ -257,7 +358,12 @@ jobs:
             echo "              network, not the build."
             exit 0
           fi
-          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION"
+          # A drop is only excused when this run names it. The permission set is the product's
+          # decision, and the decision has to be written on the run that makes it.
+          ALLOW="${{ inputs.allow_permission_drop }}"
+          ALLOW="${ALLOW//,/ }"
+          [ -n "${ALLOW// /}" ] && echo "this run declares these permissions dropped on purpose: $ALLOW"
+          python3 tools/release/manifest-drift.py --new "$APK" --baseline "$BASE" --label "Nur $VERSION" --allow-removed $ALLOW
 
       - name: Install, open and prove it on an emulator
         timeout-minutes: 40
