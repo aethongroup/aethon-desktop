@@ -140,6 +140,9 @@ PY
 # them from cache (cf-cache-status: HIT, age 731, cache-control: public, s-maxage=604800). The old
 # check queried only the immutable address, so it passed while the site was still handing them out.
 # The alias half therefore prints the cache headers, and a cached 200 fails this gate.
+# Exit codes are distinct on purpose: 1 means the allowlist failed (our upload is wrong),
+# 2 means the upload is clean and only Cloudflare is still holding an old answer. A pipeline
+# must not read those as the same fact, so it must not see the same number.
 echo "-- leak check: tooling must not be served, on the deployment and on the alias"
 CHECK_URL="${DEPLOY_URL2:-$DEPLOY_URL}"
 ALIAS_URL="https://nur-bpc.pages.dev"
@@ -150,6 +153,8 @@ if [ -z "$CHECK_URL" ]; then
 else
   LEAK=0
   ALIAS_LEAK=0
+  RAY=""
+  MAXAGE=0
   HDR="$(mktemp)"
   for p in $LEAK_TOOLING; do
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CHECK_URL/$p" || echo ERR)"
@@ -161,10 +166,15 @@ else
     CACHE_ST="$(grep -i '^cf-cache-status:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
     AGE="$(grep -i '^age:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
     CC="$(grep -i '^cache-control:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
+    RAY="$(grep -i '^cf-ray:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
     case "$acode" in
       404|410) echo "   ok       $p -> $acode  (alias, cache=${CACHE_ST:-none} age=${AGE:-0})" ;;
-      *) echo "   CACHED   $p -> $acode  (alias, cache=${CACHE_ST:-none} age=${AGE:-0} cache-control=${CC:-none})"
-         ALIAS_LEAK=$((ALIAS_LEAK + 1)) ;;
+      *) echo "   CACHED   $p -> $acode  (alias, cache=${CACHE_ST:-none} age=${AGE:-0} node=${RAY:-unknown} cache-control=${CC:-none})"
+         ALIAS_LEAK=$((ALIAS_LEAK + 1))
+         case "$AGE" in
+           ''|*[!0-9]*) ;;
+           *) if [ "$AGE" -gt "$MAXAGE" ]; then MAXAGE="$AGE"; fi ;;
+         esac ;;
     esac
   done
   rm -f "$HDR"
@@ -174,8 +184,9 @@ else
   fi
   if [ "$ALIAS_LEAK" != "0" ]; then
     echo "!! the deployment is clean, but $ALIAS_URL still serves $ALIAS_LEAK of these paths from Cloudflare's edge cache"
-    echo "!! they are not in this deployment and they age out with the cached copy; nothing in this script can purge them"
-    exit 1
+    echo "!! edge node ${RAY:-unknown}, oldest cached copy ${MAXAGE}s old; they are not in this deployment and they age out"
+    echo "!! with the cached copy - nothing in this script can purge them. Exit 2, not 1: the upload is not the problem."
+    exit 2
   fi
   echo "-- allowlist verified on $CHECK_URL and on $ALIAS_URL"
 fi
