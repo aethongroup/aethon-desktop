@@ -414,6 +414,12 @@ jobs:
           cp EON-Android-*.apk EON-Android-$VERSION.apk
           sha256sum EON-Android-$VERSION.apk > EON-Android-$VERSION.sha256
           cat EON-Android-$VERSION.sha256
+          # Held in a variable because the read-back below changes directory. Run 48205139868 published
+          # the right bytes and then failed on its own comparison, because the relative path to this
+          # sidecar stopped resolving the moment the step cd'd into /tmp/released - a step that assumed
+          # the state it had a moment ago was still reachable.
+          RECORDED=$(cut -d' ' -f1 EON-Android-$VERSION.sha256)
+          [ -n "$RECORDED" ] || { echo "FAIL: no recorded sha256 for EON-Android-$VERSION.apk"; exit 1; }
           # A publish gate must never gate an asset that already exists under the version it is
           # about to publish (REDLINE, 2026-12-07: a re-run gated the draft's old installer and then
           # uploaded the new one over it, so the bytes at the public URL were never the bytes the gate
@@ -431,7 +437,7 @@ jobs:
               rm -rf /tmp/have && mkdir -p /tmp/have
               gh release download "$TAG" --repo ${{ github.repository }} --pattern "EON-Android-$VERSION.apk" --dir /tmp/have || {
                 echo "FAIL: $TAG carries the APK but it could not be downloaded to compare"; exit 1; }
-              WANT=$(cut -d' ' -f1 "EON-Android-$VERSION.apk.sha256")
+              WANT="$RECORDED"
               GOT=$(sha256sum "/tmp/have/EON-Android-$VERSION.apk" | cut -d' ' -f1)
               if [ "$WANT" != "$GOT" ]; then
                 echo "FAIL: $TAG already carries EON-Android-$VERSION.apk with different bytes."
@@ -474,9 +480,11 @@ jobs:
             || { echo "FAIL: the released APK does not carry versionName $VERSION"; exit 1; }
           grep -q "versionCode='$VCODE'" /tmp/released.txt \
             || { echo "FAIL: the released APK does not carry versionCode $VCODE"; exit 1; }
-          test "$(sha256sum "./EON-Android-$VERSION.apk" | cut -d' ' -f1)" \
-             = "$(cut -d' ' -f1 EON-Android-$VERSION.sha256)" \
-            || { echo "FAIL: the released APK's sha256 is not the one the build recorded"; exit 1; }
+          GOT=$(sha256sum "./EON-Android-$VERSION.apk" | cut -d' ' -f1)
+          test "$GOT" = "$RECORDED" \
+            || { echo "FAIL: the released APK's sha256 is not the one the build recorded."
+                 echo "  this run built: $RECORDED"
+                 echo "  the release has: $GOT"; exit 1; }
           echo "PASS: the release carries versionName $VERSION, versionCode $VCODE, and the recorded sha256"
           # The floor rises with the release, not with intent. A floor written
           # when a version is planned stops being a floor the moment that plan
