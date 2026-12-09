@@ -33,10 +33,27 @@ raw = sys.stdin.read().strip()
 if not raw:
     print('FAIL: the page did not answer the fit probe, so nothing was measured')
     sys.exit(1)
+d = None
 try:
     d = json.loads(raw)
 except Exception:
-    print('FAIL: the fit probe did not return a reading: %s' % raw[:200])
+    # The probe's JSON shares its stream with the lines the launch wait prints before it, and run
+    # 48246874790 failed a real reading because of that: "the app process was running after 0.0 s
+    # (pidof 8046)" arrived first, json.loads refused the whole stream, and the verdict said the
+    # probe never answered while its complete reading sat on the next line. Take the last line that
+    # parses, and if none does, print everything that arrived instead of the first 200 characters.
+    for line in reversed(raw.splitlines()):
+        line = line.strip()
+        if not line.startswith('{'):
+            continue
+        try:
+            d = json.loads(line)
+            break
+        except Exception:
+            continue
+if not isinstance(d, dict):
+    print('FAIL: the fit probe did not return a reading; what arrived was: %s'
+          % raw[:300].replace('\n', ' | '))
     sys.exit(1)
 
 where = '%sx%s' % (d.get('vw'), d.get('vh'))

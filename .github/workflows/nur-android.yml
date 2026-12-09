@@ -279,6 +279,20 @@ jobs:
                       extra.append(rel)
           print("manifest files in the APK: %d of %d" % (len(m['files']) - len(missing), len(m['files'])))
           print("bundled recitations in the APK: %d of %d" % (len(audio) - len(audio_missing), len(audio)))
+          # A name that is not there is one finding; a name that is not there while the same path
+          # without its .gz is, is a different one, and which it is decides who fixes it. Run
+          # 48246576425 failed here with 8 of 289 missing and 8 undeclared: every missing name was
+          # data/hd/*.json.gz and every undeclared one was the same stem as .json. Printed with the
+          # size in the package so the next reader does not have to guess whether it is a rename of
+          # the same content or a different file.
+          renamed = []
+          for p in missing:
+              if p.endswith('.gz') and os.path.isfile(os.path.join(www, p[:-3])):
+                  renamed.append((p, os.path.getsize(os.path.join(www, p[:-3]))))
+          if renamed:
+              print("  NAMED DIFFERENTLY IN THE APK: %d, the manifest's name ends in .gz and the package holds the stem:" % len(renamed))
+              for p, n in renamed[:10]:
+                  print("    %s -> %s (%d bytes in the package)" % (p, p[:-3], n))
           for label, items in (("MISSING from the manifest's tree", missing),
                                ("NOT THE MANIFEST'S BYTES", wrong),
                                ("MISSING recitations", audio_missing),
