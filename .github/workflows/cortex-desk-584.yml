@@ -17,6 +17,10 @@ on:
         description: 'Optional: md5 of the CORTEX app.js this build must ship. Empty records whatever the live web is at build time.'
         required: false
         default: ''
+      publish:
+        description: 'Publish the release at the end. Leave false for a proving run: the build, the mirror and every check still run, and nothing is published.'
+        required: false
+        default: 'false'
 permissions:
   contents: write
 jobs:
@@ -352,6 +356,7 @@ jobs:
           name: setup-CORTEX
           path: win
       - name: Publish the public release
+        if: inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.run_number }}
