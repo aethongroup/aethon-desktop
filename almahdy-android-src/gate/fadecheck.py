@@ -86,6 +86,14 @@ def main():
 
     span = end - start
     print('fade: starts %d, gone %d on clock=elapsedRealtime, span %d ms' % (start, end, span))
+    # The gate asserts on these rather than parsing the sentences above: a run that measures the
+    # fade's length has to be able to fail on it, and a sentence is not something a shell can compare.
+    print('FADE_START_MS=%d' % start)
+    print('FADE_GONE_MS=%d' % end)
+    print('FADE_SPAN_MS=%d' % span)
+    if frames:
+        print('FADE_FIRST_OFFSET_MS=%d' % (frames[0][1] - start))
+        print('FADE_FIRST_CAPTURE_MS=%d' % (frames[0][2] - frames[0][1]))
     if span <= 0:
         print('FAIL: the fade lasted %d ms on the app\'s own clock - a start and an end on the same '
               'millisecond is a cut, and this is the regression the burst exists to catch' % span)

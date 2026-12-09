@@ -44,6 +44,11 @@ on:
         required: false
         default: '0'
         type: string
+      anim_scales:
+        description: "the device's animation scales for this run. 'default' sets all three to 1.0 and is the run where the cover fade's length is asserted; 'zero' sets them to 0.0 and asserts only that the cover leaves and the app is up with animations off. Both are printed at the top of the gate log."
+        required: false
+        default: 'default'
+        type: string
       emu_audio:
         description: "'true' gives the emulator an audio device (the run's own setting since 35b7336), 'false' starts it with -noaudio as every run did before that commit"
         required: true
@@ -345,7 +350,7 @@ jobs:
           UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
           EMU_MEMORY: ${{ inputs.emu_memory }}
         with:
-          script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
+          script: ALMAHDY_FAST=${{ inputs.fast }} ALMAHDY_ANIM_SCALES=${{ inputs.anim_scales }} bash almahdy-android-src/gate/run.sh
           audio: ${{ inputs.emu_audio }}
           gpu: ${{ inputs.emu_gpu }}
           extra-emulator-options: -memory ${{ inputs.emu_memory }}

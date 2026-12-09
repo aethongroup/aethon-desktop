@@ -919,9 +919,30 @@ public class MainActivity extends Activity {
         // are logged on elapsedRealtime - the same clock, counted from boot, suspend included - and
         // the clock is named in the line. uptimeMillis, which every other number here uses, stops
         // during deep sleep and would be off by however long the device slept.
+        // The ramp is this view's own posts, not an Animator. An Animator is scaled by
+        // animator_duration_scale, so on a device whose owner has turned animations off the 180 ms
+        // fade ran in one frame - run 48302081117 measured 21 ms and the cover was gone before any
+        // strip could photograph it. A fade that exists only on phones with animations on is a cut
+        // with a setting attached, and that setting is nobody's here. Six posts of 30 ms set the
+        // alpha directly, and no setting scales them.
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
-        c.animate().alpha(0f).setDuration(COVER_FADE_MS).withEndAction(new Runnable() {
+        final int steps = 6;
+        final long stepMs = COVER_FADE_MS / steps;
+        for (int i = 1; i <= steps; i++) {
+            final float alpha = 1f - (i / (float) steps);
+            c.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    c.setAlpha(alpha);
+                }
+            }, stepMs * i);
+        }
+        // Removing the cover does not depend on the ramp finishing. This post is scheduled here,
+        // beside the ramp rather than at its end, so a ramp that is interrupted - a step that never
+        // runs, an activity that is finishing - still leaves the cover removed at the same moment
+        // the old single post removed it.
+        c.postDelayed(new Runnable() {
             @Override
             public void run() {
                 Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs)
@@ -931,7 +952,21 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {
                 }
             }
-        }).start();
+        }, COVER_FADE_MS);
+        // And a backstop for the case where that post itself never runs: a cover stranded over the
+        // page is worse than a cut, and the gate's zero-scale run asserts it cannot happen.
+        c.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (c.getParent() != null) {
+                    Log.i(TAG, "cover removed by the backstop ms=" + (SystemClock.uptimeMillis() - createdMs));
+                    try {
+                        root.removeView(c);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }, COVER_FADE_MS * 4);
     }
 
     /**

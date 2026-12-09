@@ -33,6 +33,28 @@ strip_anr() {  # strip_anr "MM-DD HH:MM:SS" - true when the stamp falls in eithe
   fi
   return 1
 }
+# The device's animation scales are printed at the top of every run, because a number in this log
+# cannot be read without them. The gate used to leave animator_duration_scale at 0.0 - the emulator
+# action sets all three to 0 for stability - and an Animator is scaled by that setting, so run
+# 48302081117 measured a 180 ms fade as 21 ms: the gate was measuring its own setting, not the app.
+# The app no longer uses an Animator, so the fade is 180 ms in either state, and the two states are
+# still worth two runs. ALMAHDY_ANIM_SCALES=default is the state a normal phone is in and is where
+# the fade's length is asserted; ALMAHDY_ANIM_SCALES=zero proves the cover still leaves and the app
+# is still up with animations off, without making a timing claim the run cannot support.
+ANIM_SCALES=${ALMAHDY_ANIM_SCALES:-default}
+case "$ANIM_SCALES" in
+  zero) WANT_SCALE=0.0 ;;
+  *) ANIM_SCALES=default; WANT_SCALE=1.0 ;;
+esac
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$s" "$WANT_SCALE" >/dev/null 2>&1 || true
+done
+echo "--- animation scales: run mode $ANIM_SCALES, set to $WANT_SCALE"
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  v=$(adb shell settings get global "$s" 2>/dev/null | tr -d '\r' || true)
+  echo "  $s = ${v:-UNREADABLE}"
+done
+
 anr_check() {  # anr_check <event buffer> <what this check drove>
   local buffer=$1 what=$2 line ts fail=0
   while IFS= read -r line; do
@@ -530,7 +552,23 @@ adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FADE_LOG=/tmp/almahdy-fade-log.txt \
-  python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull || FADE_VERDICT=$?
+  python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
+  || FADE_VERDICT=${PIPESTATUS[0]}
+FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
+if [ "$ANIM_SCALES" = "zero" ]; then
+  # With animations off the question is not how long the fade took, it is that the cover leaves and
+  # the app is up. The span is printed beside it so the two runs can be compared, and it is not
+  # asserted here: this run has no standing to make a timing claim, and a green from a claim a run
+  # cannot support is the defect this whole change is about.
+  in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
+  echo "PASS: with the animation scales at 0.0 the cover left and the app is up (fade span ${FADE_SPAN:-UNREADABLE} ms, not asserted on this run)"
+else
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
+  fi
+  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
+fi
 case "$FADE_VERDICT" in
   0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
   2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
