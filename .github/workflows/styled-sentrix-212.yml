@@ -343,7 +343,7 @@ jobs:
             ${{ matrix.p }}-Setup.exe
             evidence
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
   linux:
     strategy:
       fail-fast: false
@@ -373,7 +373,7 @@ jobs:
           name: linux-${{ matrix.p }}
           path: out/*
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
   publish:
     needs: [build, linux]
     runs-on: ubuntu-latest

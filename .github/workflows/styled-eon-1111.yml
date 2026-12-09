@@ -327,7 +327,7 @@ jobs:
             ${{ matrix.p }}-Setup.exe
             evidence
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
       - name: Publish evidence branch
         if: always()
         shell: bash
@@ -377,4 +377,4 @@ jobs:
           path: out/*
           compression-level: 0
 
-          retention-days: 7
+          retention-days: 3

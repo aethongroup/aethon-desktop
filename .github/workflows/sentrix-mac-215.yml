@@ -136,7 +136,7 @@ jobs:
             targets2.json
             dom.txt
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
   publish:
     needs: mac
     runs-on: ubuntu-latest

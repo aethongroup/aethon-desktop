@@ -74,4 +74,4 @@ jobs:
           path: Sentrix-Setup.exe
           compression-level: 0
 
-          retention-days: 7
+          retention-days: 3
