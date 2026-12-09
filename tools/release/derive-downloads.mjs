@@ -47,7 +47,7 @@ const src = readFileSync(ROUTER, 'utf8');
 const already = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()))
   .filter(Boolean));
-const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'canonical',
+const want = ['PRODUCTS', 'ALIASES', 'PLATFORMS', 'NO_BUILD_REASON', 'RETIRED', 'RETIRED_TAG_FAMILIES', 'canonical',
   'familyMatch', 'prefixesFor', 'scoreAsset', 'bestAsset', 'repoFor'];
 const shim = src + `\nexport { ${want.filter((n) => !already.has(n)).join(', ')} };\n`;
 const shimPath = join(tmpdir(), 'dl-router-shim-' + process.pid + '.mjs');
@@ -112,6 +112,40 @@ const repos = new Set([REPO_DEFAULT]);
 for (const p of Object.values(PRODUCTS)) if (p.repo) repos.add(p.repo);
 const feeds = {};
 for (const repo of repos) feeds[repo] = await feed(repo);
+
+// A desktop release that no router family claims is a public package with no route: the feed cannot serve
+// it and nothing fails, which is how Nur's first desktop package would have shipped - published, and
+// unreachable from every /dl and /latest URL. Every published release carrying a desktop artifact must be
+// claimed by some product's desk or mac family, or be a family the router has retired on purpose.
+{
+  const DESKTOP_ASSET = /\.(exe|dmg|AppImage|deb)$/i;
+  const retired = (tag) => (R.RETIRED_TAG_FAMILIES || []).some((f) => f.match.test(String(tag)));
+  const unclaimed = [];
+  const skippedRetired = [];
+  for (const [repo, rels] of Object.entries(feeds)) {
+    for (const r of rels) {
+      const assets = (r.assets || []).map((a) => a.name).filter((n) => DESKTOP_ASSET.test(n));
+      if (!assets.length) continue;
+      const claimed = Object.keys(PRODUCTS).some((prod) => {
+        const p = PRODUCTS[prod];
+        if ((p.repo || REPO_DEFAULT) !== repo) return false;
+        return ['desk', 'mac'].some((os) =>
+          (R.prefixesFor(p, os) || []).some((pre) => String(r.tag_name).startsWith(pre)));
+      });
+      if (claimed) continue;
+      if (retired(r.tag_name)) { skippedRetired.push(r.tag_name); continue; }
+      unclaimed.push(`${repo} ${r.tag_name} carries ${assets.slice(0, 3).join(', ')}`);
+    }
+  }
+  if (skippedRetired.length) {
+    console.log(`retired tag families, not routes: ${skippedRetired.length} release(s) - ${skippedRetired.slice(0, 3).join(', ')}${skippedRetired.length > 3 ? ', ...' : ''}`);
+  }
+  if (unclaimed.length) {
+    console.error('FAIL: these releases carry a desktop package that no product family in the download router claims, so no /dl or /latest route can serve them:');
+    for (const u of unclaimed) console.error('  ' + u);
+    process.exit(1);
+  }
+}
 
 function versionOf(tag, prefix) {
   return String(tag).slice(prefix.length).replace(/^[-v]+/, '');
