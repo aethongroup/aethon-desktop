@@ -1270,9 +1270,24 @@ print('192x192 launcher entry: %s' % n192)
 for d, px in want.items():
     if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
         raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
-if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
-    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
-print('icon: five densities present, no adaptive layer')
+def has(b, s):
+    return s.encode() in b or s.encode('utf-16-le') in b
+# Android 8 and later draw the adaptive icon and ignore the two tiles, so the APK
+# must carry one, with a monochrome layer: without it the launcher invents a tinted
+# copy of the foreground, which is a second mark nobody drew.
+adap = [n for n in z.namelist() if n.endswith('.xml') and has(z.read(n), 'adaptive-icon')]
+if not adap:
+    raise SystemExit('FAIL: the APK carries no adaptive icon; Android 8 and later would draw the bare tile')
+if not [n for n in adap if has(z.read(n), 'monochrome')]:
+    raise SystemExit('FAIL: the adaptive icon in the APK carries no monochrome layer')
+# The two layers it names, at the density the pixel check below reads.
+a432 = [n for (n, w, h) in seen if (w, h) == (432, 432)]
+if len(a432) < 2:
+    raise SystemExit('FAIL: the APK carries %d 432x432 adaptive layer(s); expected a foreground and a monochrome' % len(a432))
+os.makedirs('/tmp/iconcheck', exist_ok=True)
+for i, n in enumerate(a432):
+    open('/tmp/iconcheck/a432_%d.png' % i, 'wb').write(z.read(n))
+print('icon: five densities present, adaptive icon present (%d compiled resource(s)) with a monochrome layer' % len(adap))
 for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
@@ -1299,6 +1314,24 @@ if [ -n "$IMG" ]; then
   done
   test -n "$MATCH" || { echo "FAIL: the launcher icon in the APK is neither the square nor the round icon the gate cut from the store's mark"; exit 1; }
   echo "PASS: the launcher icon in the APK is the mark the gate cut from the store's file ($MATCH), pixel for pixel"
+
+  # Both adaptive layers the launcher draws must be the ones the gate cut, not merely
+  # two files of the right size: the foreground carries the mark, the monochrome layer
+  # carries its shape with no colour of its own.
+  for layer in ic_launcher_foreground ic_launcher_monochrome; do
+    ref="$RES/$layer.png"
+    test -f "$ref" || { echo "FAIL: no $ref to compare the APK's $layer against"; exit 1; }
+    found=""
+    for a in /tmp/iconcheck/a432_*.png; do
+      test -f "$a" || continue
+      AEL=$("$IMG" compare -metric AE "$a" "$ref" null: 2>&1 || true)
+      AEL=${AEL%% *}
+      if [ "$AEL" = "0" ]; then found="$a"; break; fi
+    done
+    test -n "$found" || { echo "FAIL: the APK's $layer is not the file the gate cut from the store's mark"; exit 1; }
+    echo "  adaptive layer $layer: pixel for pixel the file the gate cut"
+  done
+  echo "PASS: both adaptive layers in the APK are the files the gate cut from the store's mark"
 else
   echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
 fi

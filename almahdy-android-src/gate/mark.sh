@@ -17,6 +17,15 @@
 #   mipmap-<d>/ic_launcher_round.png  the same ink masked to a circle, which is what many
 #                                launchers actually draw. It used to be a stale committed
 #                                file from before the mark changed.
+#   mipmap-<d>/ic_launcher_foreground.png  108 dp canvas, the mark's own ink at 62 dp -
+#                                86 percent of the 72 dp a launcher shows, inside the 66 dp
+#                                safe zone: the foreground layer of the adaptive icon
+#                                Android 8 and later actually draws.
+#   mipmap-<d>/ic_launcher_monochrome.png  the same ink with its colour thrown away, so a
+#                                launcher that themes icons tints the shop's own shape
+#                                instead of inventing a copy of the foreground.
+#   mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml  committed, checked here: the
+#                                two layers above, on the app's own fill @color/splash_bg.
 #   drawable-<d>/splash_mark.png <dp> of ink, full bleed
 #   drawable-<d>/splash_icon.png <canvas-dp> canvas, <dp> of ink centred
 #
@@ -109,6 +118,35 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   corner "$p" "ic_launcher_round $d"
   one_colour "$p" "ic_launcher_round $d"
 
+  # Android 8 and later ignore both tiles above and draw the adaptive icon: the launcher
+  # masks a background and a foreground into whatever shape that phone uses. The background
+  # is the app's own fill (@color/splash_bg, one definition, the value the opening screen
+  # already uses), and the foreground is the mark's own ink at 62 dp, so
+  # the mark and what is behind it are one surface on the home screen too: the cream tile in
+  # the day, the shop's night fill at night, never a plate this app invented.
+  # 62 dp, not 66: the launcher only guarantees the inner 66 dp and only shows the inner
+  # 72 dp of the 108 dp canvas, and 62 is 86 percent of that 72 - the same share of the icon
+  # the mark has on the legacy tile today - so a solid background does not make the mark
+  # grow. It sits inside the safe zone with 2 dp to spare on each side.
+  fgpx=$(awk -v s="$s" 'BEGIN{printf "%d", 62*s + 0.5}')
+  adpx=$(awk -v s="$s" 'BEGIN{printf "%d", 108*s + 0.5}')
+
+  p="$res/mipmap-$d/ic_launcher_foreground.png"
+  "$MAGICK" "$tmp/ink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" "PNG32:$p"
+  dims "$p" "ic_launcher_foreground $d" "$adpx" "$adpx"
+  corner "$p" "ic_launcher_foreground $d"
+  one_colour "$p" "ic_launcher_foreground $d"
+
+  # The monochrome layer is the same ink with its colour thrown away: the launcher tints
+  # this layer with the user's own theme, and an icon with no monochrome layer gets a
+  # tinted copy of the foreground instead, which is a second invented mark.
+  p="$res/mipmap-$d/ic_launcher_monochrome.png"
+  "$MAGICK" "$tmp/ink.png" -resize "${fgpx}x${fgpx}" -background none -gravity center -extent "${adpx}x${adpx}" \
+    -channel RGB -fill white -colorize 100 +channel "PNG32:$p"
+  dims "$p" "ic_launcher_monochrome $d" "$adpx" "$adpx"
+  corner "$p" "ic_launcher_monochrome $d"
+  one_colour "$p" "ic_launcher_monochrome $d"
+
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
   dims "$p" "splash_mark $d" "$inkpx" "$inkpx"; corner "$p" "splash_mark $d"; one_colour "$p" "splash_mark $d"
@@ -119,4 +157,19 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   echo "  $d: launcher ${lapx}px (round too), mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
 
-echo "PASS: launcher icon (square and round) and the opening mark are the store's own mark at $dp dp of ink, one solid colour, transparent at the corner, no plate, every density"
+# The adaptive icon itself is committed XML, because the launcher reads it as a resource and
+# no build step can invent it. It is checked here so a missing layer, or a background that is
+# not the app's own fill, cannot reach a phone: this is the file Android 8 and later actually
+# draws, and a fallback to the bare tile is the defect it exists to fix.
+for f in ic_launcher ic_launcher_round; do
+  p="$res/mipmap-anydpi-v26/$f.xml"
+  test -f "$p" || { echo "FAIL: no $p - Android 8 and later would fall back to the bare tile"; exit 1; }
+  grep -q '<adaptive-icon' "$p" || { echo "FAIL: $p is not an adaptive-icon"; exit 1; }
+  grep -q 'android:drawable="@color/splash_bg"' "$p" \
+    || { echo "FAIL: $p does not put the app's own fill behind the mark"; exit 1; }
+  grep -q '@mipmap/ic_launcher_foreground' "$p" || { echo "FAIL: $p has no foreground cut from the mark"; exit 1; }
+  grep -q '@mipmap/ic_launcher_monochrome' "$p" || { echo "FAIL: $p has no monochrome layer"; exit 1; }
+done
+echo "  adaptive icon: ic_launcher.xml and ic_launcher_round.xml, fill @color/splash_bg, foreground and monochrome from the mark"
+
+echo "PASS: launcher icon (square and round), the adaptive icon (foreground and monochrome on the app's own fill) and the opening mark are the store's own mark at $dp dp of ink, one solid colour, transparent at the corner, no plate, every density"

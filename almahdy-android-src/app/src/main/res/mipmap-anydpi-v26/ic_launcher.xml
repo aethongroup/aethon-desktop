@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One mark, one ground. The background is the app's own fill, defined once in
+     values/colors.xml and values-night/colors.xml as splash_bg: #f4efe8 in the day and
+     #12161b at night, the same value the opening screen paints. The foreground and the
+     monochrome layer are cut from the store's mark-512.png by gate/mark.sh, so the
+     launcher draws the shop's own mark on the shop's own surface instead of a plate this
+     app invented, and a launcher that themes icons has the shop's shape to tint rather
+     than a copy of the foreground. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/splash_bg" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>
