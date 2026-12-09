@@ -178,8 +178,12 @@ jobs:
               if (Test-Path $src) { Copy-Item $src "$ev\$f" -Force }
               else { Set-Content -Path "$ev\$f.missing" -Value "not present when the evidence was taken ($((Get-Date).ToString('o'))): $src" }
             }
-            Get-Process -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,StartTime,Path | Sort-Object ProcessName | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\processes.txt"
+            # MainWindowTitle, Responding and CPU are the fields that tell a wizard waiting for a click
+            # apart from a process doing work with no window, which is the question this evidence exists
+            # to answer. tasklist /v carries the window title as well, from the other side.
+            Get-Process -ErrorAction SilentlyContinue | Select-Object ProcessName,Id,StartTime,Responding,CPU,MainWindowTitle,Path | Sort-Object ProcessName | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\processes.txt"
             & tasklist /v 2>&1 | Set-Content "$ev\tasklist.txt"
+            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "IDENT|Sentrix|Setup|powershell|cmd|msedgewebview" } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400 | Set-Content "$ev\command-lines.txt"
             Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 240 | Set-Content "$ev\target-dir.txt"
             Get-ChildItem "$env:APPDATA" -Directory -ErrorAction SilentlyContinue | Select-Object Name,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\appdata-folders.txt"
             Get-ChildItem $env:TEMP -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "install|ident|sentrix" } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String | Set-Content "$ev\temp-installers.txt"
@@ -238,6 +242,12 @@ jobs:
           Write-Host "before: $beforeLine"
           # 3. the new installer over it, with no manual step
           $env:AETHON_SETUP_AUTO = "ar"
+          # What this step actually asks the new setup to do, in the artifact: no arguments at all, with
+          # the wizard driven by the AETHON_SETUP_* environment variables that host/SetupForm.cs reads.
+          # A silent flag is never passed, so a wizard nobody can see is a live possibility here and the
+          # evidence has to be able to tell it apart from a migration that stalled.
+          New-Item -ItemType Directory -Force evidence\ident-rename | Out-Null
+          ("new setup command line: `"$PWD\IDENT-Setup.exe`" (no arguments)`nAETHON_SETUP_DIR=$dir`nAETHON_SETUP_AUTO=$($env:AETHON_SETUP_AUTO)`nAETHON_SETUP_NOLAUNCH=$($env:AETHON_SETUP_NOLAUNCH)`nAETHON_SETUP_AUTOCLOSE=$($env:AETHON_SETUP_AUTOCLOSE)") | Set-Content evidence\ident-rename\command-line.txt
           # The rename hook in installer.nsh runs before the payload extracts, so a plain timeout cannot say
           # whether the installer is slow or the payload is. Poll the hook log and print every stage with the
           # second it appeared, so the minutes land on a named step instead of on "the setup".
