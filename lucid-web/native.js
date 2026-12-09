@@ -7,8 +7,8 @@
       Those calls are sent as text/plain, which is a CORS-safelisted content type,
       so the WebView skips the preflight the worker does not answer. The worker
       parses the body with req.json() regardless of content-type.
-   2. Real network state from @capacitor/network, pushed to app.js so an offline
-      message gets queued instead of failing.
+   2. Real network state from @capacitor/network, and from whether a real API call
+      actually failed. Nothing polls a synthetic endpoint.
    3. Sign-in through the in-app browser (Custom Tabs), returning on lucid://auth.
    4. A mirror of the chat store in native Preferences, so local history survives
       a WebView storage reset.
@@ -59,15 +59,14 @@
     listen('Network', 'networkStatusChange', function (s) { setOnline(s && s.connected); });
   }
 
-  /* v29: do not trust navigator.onLine alone (Windows/VPN/virtual adapters report false while the net works). While we think we are offline, probe the API every 6s; any HTTP answer means online. */
-  function probeNet() {
-    var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, 5000);
-    return fetch('/api/ping', { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function () { clearTimeout(tm); return true; }).catch(function () { clearTimeout(tm); return false; });
-  }
-  function recheckNet() { probeNet().then(function (ok) { if (ok) setOnline(true); }); }
-  setTimeout(function () { if (!online) recheckNet(); }, 800);
-  setInterval(function () { if (!online) recheckNet(); }, 6000);
-  window.addEventListener('offline', function () { setTimeout(function () { probeNet().then(function (ok) { if (ok) { try { window.dispatchEvent(new Event('online')); } catch (e) {} } else setOnline(false); }); }, 400); });
+  /* There used to be a synthetic reachability probe here: a fetch of /api/ping every 6 seconds while
+     the app believed it was offline, on the theory that any HTTP answer meant the net was back. Two
+     things were wrong with it. It cost a Worker request every 6 seconds per client, on a shared free
+     allowance that real users need. And /api/ping was never a real endpoint - it answered the app shell
+     with a 200, then after the API routes moved it answered a 404 - so the probe reported "reachable"
+     for a 404 and could only ever confirm what it already assumed.
+     Reachability is now read from the only thing that knows: the call the app was about to make. A
+     response means online; a failed fetch means offline. See the fetch wrapper below. */
 
   /* ---------------- API calls ---------------- */
   function apiUrl(u) {
@@ -98,14 +97,23 @@
         var url = (typeof input === 'string') ? input : (input && input.url) || '';
         var mapped = apiUrl(url);
         if (mapped === url) return origFetch(input, init);
-        if (!online) return Promise.reject(new TypeError('offline'));
         var opts = {};
         var i;
         if (init) for (i in init) if (Object.prototype.hasOwnProperty.call(init, i)) opts[i] = init[i];
         opts.headers = plainHeaders(opts.headers || (input && typeof input === 'object' ? input.headers : null));
         opts.mode = 'cors';
         opts.credentials = 'omit';
-        return origFetch(mapped, opts);
+        /* No pre-check. The call itself is the reachability signal: an HTTP answer of any status means
+           the network is up, a rejected fetch means it is not. Blocking the call while we thought we
+           were offline was how a wrongly-offline WebView stayed offline forever once the probe was
+           the only thing that could clear the flag. */
+        return origFetch(mapped, opts).then(function (r) {
+          if (!online) setOnline(true);
+          return r;
+        }, function (err) {
+          setOnline(false);
+          throw err;
+        });
       };
     }
   }
