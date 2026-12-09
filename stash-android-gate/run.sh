@@ -6,10 +6,14 @@
 # that cannot answer says NOT MEASURED rather than passing.
 set -uo pipefail
 mkdir -p ev
-FAILS=0; UNMEASURED=0
+FAILS=0; UNMEASURED=0; PASSES=0
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL='' 
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+# Three counts, not two. A pass is a question the run answered, a failure is one it answered badly,
+# and NOT MEASURED is one it could not ask at all. The last line says all three, so reading which was
+# which does not mean searching the log for a line.
+pass() { echo "PASS: $1"; PASSES=$((PASSES+1)); }
 note() { echo "  $*"; }
 shot() { # $1 = name
   # Two hashes, one on each side of the pull. A hash taken only on the runner cannot tell "the screen
@@ -278,7 +282,7 @@ else
   note "on the device after the over-install: versionCode ${VC_AFTER:-unreadable} versionName ${VN_AFTER:-unreadable}"
   if [ -n "$VC_BEFORE" ] && [ -n "$VC_AFTER" ]; then
     if [ "$VC_AFTER" -gt "$VC_BEFORE" ]; then
-      note "PASS: the upgrade took, versionCode $VC_BEFORE -> $VC_AFTER (versionName ${VN_BEFORE:-?} -> ${VN_AFTER:-?})"
+      pass "the upgrade took, versionCode $VC_BEFORE -> $VC_AFTER (versionName ${VN_BEFORE:-?} -> ${VN_AFTER:-?})"
     else
       fail "the versionCode on the device did not go up ($VC_BEFORE -> $VC_AFTER), so what is on the device is not an update over the published app"
     fi
@@ -293,7 +297,7 @@ else
     INST_CERT=$(certof ev/installed.apk)
     note "installed apk: $DEVPATH, cert ${INST_CERT:-unreadable}"
     if [ "$INST_CERT" = "$SHIP_CERT" ]; then
-      note "PASS: the APK Android installed carries the shipping certificate $SHIP_CERT"
+      pass "the APK Android installed carries the shipping certificate $SHIP_CERT"
     else
       fail "the APK on the device carries ${INST_CERT:-an unreadable certificate}, not the shipping certificate $SHIP_CERT"
     fi
@@ -1054,8 +1058,8 @@ else
         else
           note "the audio sample landed as: $AFILE"
           case "$AFILE" in
-            *.mp3) note "PASS: the audio sample was converted to MP3 and written to the device ($AFILE)" ;;
-            *.m4a) note "PASS: the audio sample was written as M4A ($AFILE) - the container the source itself carries, not a conversion to MP3" ;;
+            *.mp3) pass "the audio sample was converted to MP3 and written to the device ($AFILE)" ;;
+            *.m4a) pass "the audio sample was written as M4A ($AFILE) - the container the source itself carries, not a conversion to MP3" ;;
           esac
           adb pull "$AFILE" "ev/$(basename "$AFILE")" >/dev/null 2>&1 || true
         fi
@@ -1088,7 +1092,7 @@ else
                 sleep 10
               done
               if [ -n "$M4FILE" ]; then
-                note "PASS: the second audio download landed as $M4FILE"
+                pass "the second audio download landed as $M4FILE"
               else
                 note "M4A unproven: the M4A row was tapped and no new .mp3 or .m4a file appeared in 120 s"
               fi
@@ -1102,7 +1106,7 @@ else
   fi
 fi
 
-echo "=== summary: $FAILS failed, $UNMEASURED not measured"
-[ "$FAILS" -eq 0 ] || exit 1
-[ "$UNMEASURED" -eq 0 ] || { echo "the run did not answer every question it asked; the NOT MEASURED lines above say which"; exit 1; }
-echo "PASS: launched, stayed up, and every question this script asks was answered"
+echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured"
+[ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $PASSES passed"; exit 1; }
+[ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
+echo "PASS: launched, stayed up, and every question this script asks was answered ($PASSES passed, 0 failed, 0 not measured)"
