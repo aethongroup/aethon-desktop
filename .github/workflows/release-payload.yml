@@ -137,11 +137,12 @@ jobs:
           fi
           echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
 
-      - name: The bundled shell carries the id of the commit it is packed from
+      - name: The bundled shell carries the id of the content it is packed from
         shell: bash
         if: inputs.product == 'lucid'
         run: |
           set -e
+          node tests/build-id-invariant.mjs --dir "$WEBDIR"
           B=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")
           node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
           GOT=$(python3 tools/release/build-id.py "$PRODUCT" --from-tree "$WEBDIR")

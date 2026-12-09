@@ -40,8 +40,15 @@ jobs:
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs
 
-      - name: The build id is the commit, and every stamp is written from it
-        # One derivation, in build-id.py --from-commit. The tree's own `const C` is overwritten rather
+      - name: The id is a function of the content, and that is tested before anything is stamped
+        # The blanking list in build-id.py is a list someone has to remember to extend. This runs the
+        # property instead of trusting the list: a field the stamp writes and the list does not know
+        # about makes the tree stop hashing to its own id, and this goes red here rather than in a
+        # deploy that fails for a reason that looks like something else.
+        run: node tests/build-id-invariant.mjs --dir lucid-web
+
+      - name: The build id is a hash of the tree, and every stamp is written from it
+        # One derivation, in build-id.py --from-tree. The tree's own `const C` is overwritten rather
         # than read, because a number kept beside the page is a number that can disagree with it: that
         # is how index.html came to load the shared sign-in handler while sw.js still said v868.
         run: |
