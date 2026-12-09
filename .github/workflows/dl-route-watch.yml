@@ -144,7 +144,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
-          TITLE="Download routes are not serving release assets"
+          TITLE="Download routes: a route is not serving, or a release no route can see"
           # When it last worked, without anybody having to go and date it by hand: the previous green
           # run of this same watch, and what the live directory says about itself.
           gh run list --repo "$GITHUB_REPOSITORY" --workflow dl-route-watch.yml \
@@ -183,6 +183,9 @@ jobs:
             echo
             echo "Most likely cause: the datum-dl project was deployed from a directory with no _redirects"
             echo "in it, so the routes fell through to the page. Re-run Download page and update feeds."
+            echo "If the Router block above is what failed instead: the deployed worker is not the one in main"
+            echo "(push a change to tools/release/datum-dl-worker to deploy it), or a release was tagged in a"
+            echo "shape no family prefix matches, which makes it invisible to every route."
           } > /tmp/issue-body.md
           EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number -q '.[0].number' 2>/dev/null || true)
           if [ -n "${EXISTING:-}" ]; then
