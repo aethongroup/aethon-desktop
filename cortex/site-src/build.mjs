@@ -66,10 +66,14 @@ const stamp = (() => {
     .map((l) => l.slice(3).trim())
     .map((p) => (dir && p.startsWith(dir + '/') ? p.slice(dir.length + 1) : p))
     .filter((p) => p && !GENERATED.has(p));
-  if (dirty.length) {
+  // The refusal exists so a package cannot carry a name for source nobody committed. The id no longer
+  // comes from the commit - it is a hash of the bytes - so a test that changes one file on purpose has to
+  // be able to build that tree. CORTEX_ALLOW_DIRTY=1 is for that test only, and it says so in the log.
+  if (dirty.length && process.env.CORTEX_ALLOW_DIRTY !== '1') {
     console.error('build id: FAIL - this tree is not its commit (' + git('rev-parse', '--short', 'HEAD') + '), so it cannot carry that commit\'s id: ' + dirty.slice(0, 6).join(', ') + (dirty.length > 6 ? ' and ' + (dirty.length - 6) + ' more' : ''));
     process.exit(1);
   }
+  if (dirty.length) console.error('build id: WARNING - building a tree that is not its commit (' + dirty.slice(0, 3).join(', ') + '); the id describes the bytes, which is the point');
   const id = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-tree', 'public'], { encoding: 'utf8' }).trim();
   if (!/^v[0-9a-z]+$/.test(id)) { console.error('build id: FAIL - build-id.py printed ' + JSON.stringify(id)); process.exit(1); }
   return id;

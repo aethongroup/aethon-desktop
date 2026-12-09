@@ -62,9 +62,11 @@ if [ "$second" != "$third" ]; then echo "stamp-twice: FAIL - the third build cha
 # survives a changed tree is a hand-typed number wearing a derived name.
 cp public/app.css /tmp/stamp-twice-app.css.bak
 printf '\n/* stamp-twice: one comment, so the tree has changed */\n' >> public/app.css
-moved=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+moved=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-moved.log | sed -n 's/^build id: //p' | head -1)
 cp /tmp/stamp-twice-app.css.bak public/app.css
-restored=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+restored=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-restored.log | sed -n 's/^build id: //p' | head -1)
+case "$moved" in v[0-9a-z][0-9a-z]*) ;; *)
+  echo "stamp-twice: FAIL - the build after the change printed no id, so nothing was compared:"; tail -4 /tmp/stamp-twice-moved.log; exit 1;; esac
 if [ "$moved" = "$id2" ]; then
   echo "stamp-twice: FAIL - a comment added to app.css left the id at $id2, so the id does not describe the tree"
   exit 1
