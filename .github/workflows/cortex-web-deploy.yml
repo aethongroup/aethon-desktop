@@ -2,8 +2,13 @@ name: CORTEX site deploy
 # Dispatch-only, because CORTEX's site had no deploy path in this repository at all: its last two
 # releases were uploaded from a working tree on somebody's machine, and the 09:55 build came from
 # commit 91ad6057, which exists in no ref. The live site was therefore ahead of main, and the only
-# copy of that work was the deployment itself until it was recovered into cortex-recovered-479b7076/.
+# copy of that work was the deployment itself until it was recovered into a snapshot directory.
 # A surface that ships this way is one bad deploy away from being unrecoverable.
+#
+# That snapshot was folded into cortex/site-src/public - the tree this deploy publishes, which now
+# carries everything the recovered build had and the wallpaper mask and manifest it did not - and the
+# snapshot directory was deleted rather than registered as a second surface. Two copies of one site is
+# how a fix lands in the copy nobody deploys.
 #
 # What this proves: the tree it deploys carries the wallpaper mask and the build id that version.json
 # and sw.js agree on; the deploy carries the Functions tree beside the site, so /api keeps answering;
