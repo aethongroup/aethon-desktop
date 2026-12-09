@@ -17,14 +17,23 @@ if len(rows) < 2:
     sys.exit(0)
 
 
-def secs(t):
-    h, m, x = t.split(':')
-    return int(h) * 3600 + int(m) * 60 + float(x)
+def ms(t):
+    # coldframes.sh writes milliseconds since the loop started; capture.sh's marks mode does the same.
+    # An older stamp wrote HH:MM:SS.uptime, so both shapes are read.
+    if ':' in t:
+        h, m, x = t.split(':')
+        return (int(h) * 3600 + int(m) * 60 + float(x)) * 1000.0
+    return float(t)
 
 
 try:
-    first = secs(rows[0][1])
-    last = secs(rows[-1][-1])
-    print(round((last - first) * 1000 / (len(rows) - 1)))
+    # field 1 is the uptime before the first screencap, field 2 the uptime after the last one; any
+    # further fields are the focused window and are not numbers.
+    first = ms(rows[0][1])
+    last = ms(rows[-1][2] if len(rows[-1]) > 2 else rows[-1][1])
+    span = last - first
+    if span <= 0:
+        sys.exit(0)
+    print(round(span / (len(rows) - 1)))
 except Exception:
     sys.exit(0)

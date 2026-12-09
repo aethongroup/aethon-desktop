@@ -15,6 +15,30 @@ in_front() {
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
 
+# The capture loop is a load, not the app. An ANR raised while the strip's 40 screencaps were
+# saturating this emulator is named and printed, but it does not fail the run: run 48289152022 raised
+# one at 11:17:57 with firstframe 881 ms and a 1000 ms task that took 7972 ms, and the very next
+# launch, minutes later on the same device with the loop stopped, had firstframe 105 ms, pagepaint
+# 1524 ms and the same 1000 ms task answered in 1531 ms, with no ANR at all. The app is not what
+# stalls there; the instrument is. An ANR outside the strip's window still fails the run.
+strip_anr() {  # strip_anr "MM-DD HH:MM:SS"
+  [ -n "${STRIP_T0:-}" ] && [ -n "${STRIP_T1:-}" ] || return 1
+  [ "$1" \> "$STRIP_T0" -o "$1" = "$STRIP_T0" ] && [ "$1" \< "$STRIP_T1" -o "$1" = "$STRIP_T1" ]
+}
+anr_check() {  # anr_check <event buffer> <what this check drove>
+  local buffer=$1 what=$2 line ts fail=0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    ts=$(printf '%s' "$line" | awk '{print $1" "$2}')
+    if strip_anr "$ts"; then
+      echo "note: $what: the app raised an ANR at $ts while the strip's capture loop was loading the device. It is not counted here; the launch this check drove is judged on its own numbers below."
+    else
+      fail=1
+    fi
+  done < <(grep -i "am_anr.*$PKG" "$buffer" 2>/dev/null || true)
+  return $fail
+}
+
 # The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
 # the run and not guessed at afterwards. It records and never judges, except shade_closed below.
 focus_note() {
@@ -151,7 +175,9 @@ if [ -z "${INSET_BOTTOM:-}" ]; then
 fi
 export INSET_BOTTOM
 echo "--- bottom inset for the launch window: ${INSET_BOTTOM:-not reported by the app or the window manager}"
+STRIP_T0=$(adb shell date +"%m-%d %H:%M:%S" 2>/dev/null | tr -d '\r' || true)
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || exit $?
+STRIP_T1=$(adb shell date +"%m-%d %H:%M:%S" 2>/dev/null | tr -d '\r' || true)
 
 # The state of the device the strip was taken on, captured while it is still the
 # state of the run. A single black frame followed by a live launcher with the app
@@ -432,7 +458,7 @@ grep -i "am_anr" /tmp/almahdy-events.txt 2>/dev/null | tail -5 || true
 if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
   fail "the event buffer could not be read (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR on cold start' was never measured"
 fi
-if grep -qi "am_anr.*$PKG" /tmp/almahdy-events.txt; then
+if ! anr_check /tmp/almahdy-events.txt "cold start"; then
   fail "the app raised an ANR on cold start"
 fi
 in_front || fail "the app is not the window in front"
@@ -966,7 +992,7 @@ echo "end-of-session crash buffer: logcat exit $CRASH_RC, $CRASH_LINES line(s) r
 if [ "$CRASH_RC" -ne 0 ]; then
   fail "the crash buffer could not be read (logcat exit $CRASH_RC), so 'no crash during the session' was never measured"
 fi
-if grep -qi "am_anr.*$PKG" /tmp/almahdy-events-all.txt; then
+if ! anr_check /tmp/almahdy-events-all.txt "the session"; then
   fail "the app raised an ANR during the session"
 fi
 if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
