@@ -96,8 +96,9 @@ run_one() {
 run_one ar-EG ev/ar
 run_one en-US ev/en
 
-echo "== the first frame that carries ink"
+echo "== the first frame that carries the header row"
 rc=0
-python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl --other ev/en || rc=1
-python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr --other ev/ar || rc=1
+# The band is the sign-in pill row of the home screen at the capture size; see the script's header.
+python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl --other ev/en --band 140:225 || rc=1
+python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr --other ev/ar --band 140:225 || rc=1
 exit $rc

@@ -1,49 +1,48 @@
 #!/usr/bin/env python3
-"""Which side the first painted ink sits on, in a strip of cold-start frames.
+"""Which side the home screen's header row sits on, in a strip of cold-start frames.
 
-The app puts its account chip in the top band of the page, so the first frame that carries any ink
-carries it, and the side that ink sits on is the page's direction: right in English, left in Arabic.
-This measures the pixels, not a document attribute, because a document attribute can be right while the
-screen is not.
+The header row carries the sign-in pill: left of the page in Arabic, right of it in English. That row
+is the app's first painted content, so the frame it first appears in is the app's first painted frame,
+and the side it sits on is the direction that frame was laid out in. This measures pixels, because a
+document attribute can be right while the screen is not.
 
-Two guards, both from run 48252846814, where the app was never installed and both strips were the
-emulator's home screen. The status bar sits above the page and a wallpaper edge can run the full width,
-so ink in the top band or a full-width band is not the app's chip and is passed over rather than
-measured. And with --other, the first-ink frame here is compared byte for byte with the control
-language's: two strips that start on the same frame measured one screen twice, whatever side it was on.
+The band is the pill row at the capture size (390x844): y 140..225. If the home screen's header moves,
+this finds no row and fails loudly rather than measuring something else - that is the intended failure,
+and the band is the one line to change.
+
+Three guards, each from a false result this gate has already produced:
+- a frame whose band holds far more ink than a pill row is the launcher or a wallpaper, not the app
+  (run 48252846814: 28933 px of wallpaper ink passed as Arabic);
+- a frame with no ink in the band is a screen the app has not painted yet (the English strip's white
+  frames), so the first frame with the right amount of ink is the first painted frame;
+- a frame of a single tone is blank, whatever its centroid.
 """
 import sys, glob, os, hashlib
 from PIL import Image
 
-SKIP_TOP = 36          # px above the page: the system status bar at the strip's 240 dpi
-FULL_WIDTH = 0.90      # a band this wide is a bar or an edge, not a chip row
+BAND = (140, 225)      # the header row at 390x844
+MIN_INK = 100          # fewer bright pixels than this and the row is not drawn
+MAX_INK = 4000         # more than this and it is a wallpaper or a full-bleed image, not a pill row
+SIDE_EDGE = 0.40       # a centroid left of 40% of the width is the left side, right of 60% the right
 
 
-def first_ink(p, skip_top=SKIP_TOP):
-    """(y, x-centroid, width, height, skipped) for the first row that is the app's ink, or None."""
+def band_ink(p, band):
     im = Image.open(p).convert('L')
     w, h = im.size
     px = im.load()
-    skipped = []
-    for y in range(h):
-        row = [x for x in range(w) if px[x, y] > 110]
-        if len(row) < 6:
-            continue
-        if y < skip_top:
-            skipped.append((y, 'status bar'))
-            continue
-        if len(row) > FULL_WIDTH * w:
-            skipped.append((y, 'full-width band'))
-            continue
-        return y, sum(row) / len(row), w, h, skipped
-    return None
+    xs = []
+    for y in range(band[0], min(band[1], h)):
+        for x in range(w):
+            if px[x, y] > 110:
+                xs.append(x)
+    if not xs:
+        return w, 0, None
+    return w, len(xs), sum(xs) / len(xs)
 
 
-def variety(p):
-    """How many distinguishable tones the frame holds. A blank strip has one, whatever it is."""
+def tones(p):
     im = Image.open(p).convert('L').resize((64, 128))
-    tones = {v // 8 for v in im.getdata()}
-    return len(tones)
+    return len({v // 8 for v in im.tobytes()})
 
 
 def digest(p):
@@ -51,56 +50,66 @@ def digest(p):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def first_ink_frame(d, skip_top=SKIP_TOP):
+def first_painted(d, band):
+    """(path, n, cx, skipped) for the first frame carrying a header row, or (None, 0, None, skipped)."""
+    skipped = []
     for f in sorted(glob.glob(os.path.join(d, 'f*.png'))):
-        if first_ink(f, skip_top):
-            return f
-    return None
+        w, n, cx = band_ink(f, band)
+        if n == 0:
+            skipped.append((os.path.basename(f), 'not painted'))
+        elif n > MAX_INK:
+            skipped.append((os.path.basename(f), '%d px: wallpaper or launcher' % n))
+        elif n < MIN_INK:
+            skipped.append((os.path.basename(f), '%d px: too little for a header row' % n))
+        else:
+            return f, n, cx, w, skipped
+    return None, 0, None, 0, skipped
 
 
 def main():
     if len(sys.argv) < 2:
-        print('usage: dir-of-first-ink.py <frame-dir> [--expect rtl|ltr] [--other <frame-dir>] [--skip-top N]')
+        print('usage: dir-of-first-ink.py <frame-dir> [--expect rtl|ltr] [--other <frame-dir>] [--band y0:y1]')
         return 2
     d = sys.argv[1]
     expect = sys.argv[sys.argv.index('--expect') + 1] if '--expect' in sys.argv else None
     other = sys.argv[sys.argv.index('--other') + 1] if '--other' in sys.argv else None
-    skip_top = int(sys.argv[sys.argv.index('--skip-top') + 1]) if '--skip-top' in sys.argv else SKIP_TOP
+    band = BAND
+    if '--band' in sys.argv:
+        a, b = sys.argv[sys.argv.index('--band') + 1].split(':')
+        band = (int(a), int(b))
     files = sorted(glob.glob(os.path.join(d, 'f*.png')))
     if not files:
         print('FAIL: no frames in %s, so nothing was measured' % d)
         return 1
-    hit = None
-    for f in files:
-        r = first_ink(f, skip_top)
-        if r:
-            hit = (f,) + r
-            break
-    if not hit:
-        print('FAIL: none of the %d frames in %s carried ink below the status bar' % (len(files), d))
+    f, n, cx, w, skipped = first_painted(d, band)
+    if not f:
+        print('FAIL: none of the %d frames in %s carried a header row (band y%d..%d); the strip never showed the app'
+              % (len(files), d, band[0], band[1]))
+        for name, why in skipped[:3] + skipped[-3:]:
+            print('  %s: %s' % (name, why))
         return 1
-    f, y, cx, w, h, skipped = hit
-    # A blank strip can still produce a first-ink frame and a plausible centroid (main, 09:49).
-    tones = variety(f)
-    if tones < 2:
+    t = tones(f)
+    if t < 2:
         print('FAIL: %s is one tone (blank screen), so its ink is not the app' % os.path.basename(f))
         return 1
-    side = 'rtl' if cx < w / 2 else 'ltr'
-    print('%s: first ink at y=%d, x-centroid %.1f of %d -> %s (%d frames, %d tones, %d row(s) passed over: %s)' % (
-        os.path.basename(f), y, cx, w, side, len(files), tones, len(skipped),
-        ', '.join('%s y=%d' % (why, yy) for yy, why in skipped) or 'none'))
+    side = 'rtl' if cx < w * SIDE_EDGE else ('ltr' if cx > w * (1 - SIDE_EDGE) else 'centred')
+    print('%s: first painted frame, header row %d px, x-centroid %.0f of %d -> %s (%d frames, %d skipped before it, %d tones)'
+          % (os.path.basename(f), n, cx, w, side, len(files), len(skipped), t))
     rc = 0
+    if side == 'centred':
+        print('FAIL: the header row is centred, so it does not say which direction the page was laid out in')
+        return 1
     if other:
-        o = first_ink_frame(other, skip_top)
-        if o and digest(o) == digest(f):
-            print('FAIL: %s and %s are the same frame, so the two strips measured one screen' % (
-                os.path.basename(f), os.path.basename(o)))
+        of, on, ocx, ow, _ = first_painted(other, band)
+        if of and digest(of) == digest(f):
+            print('FAIL: %s and %s are the same frame, so the two strips measured one screen'
+                  % (os.path.basename(f), os.path.basename(of)))
             rc = 1
     if expect and side != expect:
         print('FAIL: expected %s, measured %s' % (expect, side))
         rc = 1
     if rc == 0:
-        print('PASS: the first frame that carries the app\'s ink is %s' % side)
+        print('PASS: the first painted frame is laid out %s' % side)
     return rc
 
 
