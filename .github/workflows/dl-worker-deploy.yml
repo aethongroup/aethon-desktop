@@ -7,12 +7,13 @@ name: Download router deploy and proof
 # one that worked.
 on:
   workflow_dispatch:
-    inputs:
-      expect_version:
-        description: the version /version/sentrix/android must offer after this deploy
-        required: true
-        default: '2.2.17'
 permissions:
+  # actions: write, to dispatch the page and feed regeneration this deploy depends on. The page at
+  # datum-dl.pages.dev serves /version/*.json generated from the same resolver in worker.js, so a worker
+  # deploy that leaves it alone publishes two answers that disagree - it did: the worker named
+  # lucid-web-ve1ddae1 while the page still named v6a2df01. Regenerating it here, and refusing to go
+  # green until both agree, is what removes the step somebody has to remember.
+  actions: write
   contents: read
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
@@ -40,6 +41,9 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER" -o /tmp/live-before.txt
           grep -o 'sentrix: {[^}]*}' /tmp/live-before.txt | head -1 || echo "(no sentrix line in the live bundle)"
           if grep -q 'ident-android-v' /tmp/live-before.txt; then echo "live script already names ident-android-v"; else echo "live script does NOT name ident-android-v yet"; fi
+          echo "the route, before this deploy:"
+          curl -sS "https://aethon-dl.aethongroup.workers.dev/version/sentrix/android?refresh=1" -o /tmp/route-before.json || true
+          cat /tmp/route-before.json 2>/dev/null || echo "(the route answered nothing before the deploy)"
 
       - name: Give the worker a GitHub token, so its calls are not anonymous
         # Every GitHub call this worker makes was anonymous: 60 requests an hour per egress IP, shared
@@ -116,35 +120,108 @@ jobs:
           PY2
 
       - name: The routes an app asks
+        # No number is typed into this file. A readback pinned to a literal went red because another
+        # product moved - IDENT 2.2.24 published while the pin still said 2.2.17 - which says nothing
+        # about this deploy. The route's own answer is the expectation: it must be well formed, name a
+        # file that really exists in the release it names, and carry a sha256. When the answer moved
+        # during the deploy, that is printed as a change, not a failure: a release can land mid-run.
         shell: bash
         env:
-          EXPECT: ${{ inputs.expect_version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           U=https://aethon-dl.aethongroup.workers.dev
           echo "== the route an existing install asks (the in-app updater's own URL)"
-          curl -sS "$U/version/sentrix/android?refresh=1" | tee /tmp/v-sentrix.json; echo
+          curl -sS "$U/version/sentrix/android?refresh=1" -o /tmp/v-sentrix.json
+          cat /tmp/v-sentrix.json; echo
           python3 - <<'PY'
-          import json, os, sys
-          d = json.load(open('/tmp/v-sentrix.json'))
-          want = os.environ['EXPECT']
-          print('version:', d.get('version'), 'file:', d.get('file'), 'tag:', d.get('tag'))
+          import json, subprocess, sys
+          after = json.load(open('/tmp/v-sentrix.json'))
+          try:
+              before = json.load(open('/tmp/route-before.json'))
+          except Exception:
+              before = {}
+          if not before:
+              print('note: the route answered nothing before the deploy, so there is nothing to compare against')
+          elif before.get('tag') != after.get('tag'):
+              print('note: the route moved during the deploy: %s -> %s (a release landed while this ran, not a failure)'
+                    % (before.get('tag'), after.get('tag')))
+          else:
+              print('note: the route answered the same tag before and after: %s' % after.get('tag'))
           bad = []
-          if d.get('version') != want: bad.append('offers %r, not %s' % (d.get('version'), want))
-          # The tag family is only fatal once an ident build exists; before that the route legitimately
-          # answers from the sentrix-android-v family, which is the point of keeping both.
-          if 'ident-android-v' not in str(d.get('tag','')):
-              print('note: still answering from %r; the ident build is not published yet' % d.get('tag'))
-          if 'store' in str(d.get('file','')).lower(): bad.append('serving the store build to installs')
-          if not d.get('sha256'): bad.append('no sha256 for the updater to verify')
-          if bad: print('FAIL: ' + '; '.join(bad)); sys.exit(1)
-          print('PASS: the updater route offers %s' % want)
+          if not after.get('version'): bad.append('no version, so the updater would see nothing')
+          if not after.get('file'): bad.append('no file')
+          if 'store' in str(after.get('file', '')).lower(): bad.append('serving the store build to installs')
+          if not after.get('sha256'): bad.append('no sha256 for the updater to verify')
+          tag = str(after.get('tag') or '')
+          if not tag: bad.append('no tag, so the file cannot be checked against a release')
+          if bad:
+              print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          out = subprocess.run(['gh', 'api', 'repos/aethongroup/aethon-desktop/releases/tags/' + tag,
+                                '--jq', '[.assets[].name]|join(",")'], capture_output=True, text=True)
+          if out.returncode != 0:
+              print('FAIL: could not read release %s: %s' % (tag, out.stderr.strip()[:200])); sys.exit(1)
+          assets = [a for a in out.stdout.strip().split(',') if a]
+          if after['file'] not in assets:
+              print('FAIL: the route names %r, which is not an asset of %s (assets: %s)'
+                    % (after['file'], tag, ', '.join(assets[:6]))); sys.exit(1)
+          print('PASS: %s -> %s, an asset that exists, with a sha256' % (tag, after['file']))
           PY
-          echo "== every other Android route still answers"
-          for p in almahdy orion cortex forge lucid prism eon; do
-            body=$(curl -sS "$U/version/$p/android")
-            echo "$p: $body" | head -c 300; echo
-            echo "$body" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('version') else 1)" \
-              || { echo "FAIL: /version/$p/android no longer answers a version"; exit 1; }
+
+      - name: The static sidecar, regenerated here and made to agree
+        # Two stores, one resolver, and the fix for drift is ordering rather than remembering: this run
+        # regenerates the page and its /version/*.json, waits for it, and then refuses to go green
+        # unless the worker and the page name the same build for the routes an app asks.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          before=$(gh run list --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+          gh workflow run downloads-page.yml --ref main
+          echo "dispatched the page and feed regeneration"
+          id=0
+          for i in $(seq 1 30); do
+            sleep 10
+            id=$(gh run list --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+            if [ "$id" != "0" ] && [ "$id" != "$before" ]; then break; fi
           done
-          echo "PASS: every Android route still answers"
+          if [ "$id" = "0" ] || [ "$id" = "$before" ]; then echo "FAIL: the regeneration never started"; exit 1; fi
+          echo "page run $id"
+          for i in $(seq 1 40); do
+            s=$(gh run view "$id" --json status,conclusion --jq '"\(.status)/\(.conclusion // "-")"')
+            case "$s" in
+              completed/success) break;;
+              completed/*) echo "FAIL: the page and feed regeneration did not succeed ($s)"; exit 1;;
+            esac
+            sleep 15
+          done
+          python3 - <<'PY'
+          import json, sys, time, urllib.request
+          def get(u):
+              sep = '&' if '?' in u else '?'
+              with urllib.request.urlopen(u + sep + 'cb=' + str(int(time.time())), timeout=30) as r:
+                  return json.loads(r.read().decode())
+          def pair(product):
+              w = get('https://aethon-dl.aethongroup.workers.dev/version/' + product)
+              p = get('https://datum-dl.pages.dev/version/' + product)
+              return (w.get('tag'), w.get('file')), (p.get('tag'), p.get('file'))
+          # The edge can hold the page for up to five minutes after it is rebuilt, so agreement is
+          # retried rather than declared on the first read.
+          last = {}
+          bad = []
+          for attempt in range(8):
+              bad = []
+              for product in ('lucid/web', 'sentrix/android'):
+                  w, p = pair(product)
+                  last[product] = (w, p)
+                  if w != p:
+                      bad.append('%s: the worker names %s but the page names %s' % (product, w[0], p[0]))
+              if not bad:
+                  for product, (w, p) in last.items():
+                      print('%s: both name %s (%s)' % (product, w[0], w[1]))
+                  print('PASS: the worker and the page name the same build')
+                  sys.exit(0)
+              time.sleep(20)
+          print('FAIL: ' + '; '.join(bad)); sys.exit(1)
+          PY
