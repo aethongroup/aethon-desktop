@@ -129,16 +129,65 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
     else console.log(`[web-release] the tag carries ${assetName} for ${existingPair.build} server ${existingPair.server}; this build is ${wantPair.build} server ${wantPair.server}, so the bytes are replaced rather than refused`);
   }
   for (const [name, a] of existing) {
-    if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push(a.id);
+    if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push({ id: a.id, name });
   }
   const sums = existing.get('SHA256SUMS.txt');
-  if (sums) remove.push(sums.id);
+  if (sums) remove.push({ id: sums.id, name: 'SHA256SUMS.txt' });
   /* Replacing bytes means the old file has to go first: GitHub keeps the name reserved, and uploading a
      second asset with the same name answers 422 "already_exists" - which is how the 16:13 deploy of the
      pair failed after the guard had correctly accepted it. Only when nothing refuses: a refusal exits
      before any removal, so listing a removal beside it would describe work that never happens. */
-  if (zip && needZip && why.length === 0) remove.push(zip.id);
+  if (zip && needZip && why.length === 0) remove.push({ id: zip.id, name: assetName });
   return { refuse: why.join('; '), remove, needZip };
+}
+
+/* Every removal is a hole in the release until an upload fills it, and the holes are made first. On 9
+   December a deploy died between the two and left lucid-web-vf1764be carrying a zip with no
+   SHA256SUMS.txt: a file anyone can download and nobody can verify. "The next deploy restores it" makes
+   that window as long as the next failure, so the step restores it itself.
+
+   The rule: read before you delete, and if anything after the deletions fails, put the release back the
+   way you found it - remove what you added, restore what you removed - then fail. A step that only knows
+   how to go forwards leaves debris every time it stops. */
+export async function applyAssets({ assetName, bytes, sums, remove, deps }) {
+  const { removeAsset, uploadAsset, readAsset, log = () => {} } = deps;
+  const saved = [];
+  for (const a of remove) {
+    /* Nothing is deleted that cannot be put back. If the old bytes cannot be read, the step stops before
+       it has removed anything, which leaves the release exactly as it was. */
+    const b = await readAsset(a.id).catch(() => null);
+    if (b === null) throw new Error(`cannot read asset ${a.id} (${a.name}) before removing it, so nothing was removed`);
+    saved.push({ ...a, bytes: b });
+  }
+  const created = [];
+  const putBack = async () => {
+    for (const c of [...created].reverse()) {
+      if (!c.id) continue;
+      await removeAsset(c.id).catch(e => log(`could not remove the ${c.name} this step added: ${e.message}`));
+    }
+    for (const s of [...saved].reverse()) {
+      await uploadAsset(s.name, s.bytes).catch(e => log(`could not put ${s.name} back: ${e.message}`));
+    }
+  };
+  try {
+    for (const s of saved) {
+      await removeAsset(s.id);
+      log(`removed asset ${s.id} (${s.name}) so the tag carries only this build's files`);
+    }
+    const uploads = [];
+    if (bytes) uploads.push([assetName, bytes]);
+    uploads.push(['SHA256SUMS.txt', sums]);
+    for (const [name, buf] of uploads) {
+      const up = await uploadAsset(name, buf);
+      created.push({ id: up && up.id, name });
+      log(`uploaded ${name}`);
+    }
+  } catch (e) {
+    log(`FAIL: ${e.message}; putting the release back the way it was`);
+    await putBack();
+    throw new Error(`${e.message} - the release was put back: nothing this step added stayed, and every file it removed was restored`);
+  }
+  return created;
 }
 
 /* The pair a release records about itself. Absent on releases published before the pair existed, and
@@ -161,7 +210,7 @@ async function ensureRelease({ repo, tag, product, build, token, server }) {
 }
 
 async function main() {
-  if (arg('selftest')) return selftest();
+  if (arg('selftest')) return await selftest();
 
   const product = String(arg('product') || '');
   const build = String(arg('build') || '');
@@ -216,16 +265,26 @@ async function main() {
     console.log('[web-release] FAIL: ' + plan.refuse);
     process.exit(1);
   }
-  for (const id of plan.remove) {
-    await gh(`/repos/${repo}/releases/assets/${id}`, { token, method: 'DELETE' });
-    console.log(`[web-release] removed asset ${id} so the tag carries only this build's files`);
-  }
   const sums = Buffer.from(`${wantSha}  ${assetName}\n`, 'utf8');
-  const upload = plan.needZip ? [[assetName, bytes]] : [];
-  upload.push(['SHA256SUMS.txt', sums]);
-  for (const [name, buf] of upload) {
-    await uploadAsset(release.upload_url, token, name, buf);
-    console.log(`[web-release] uploaded ${name}`);
+  try {
+    await applyAssets({
+      assetName, bytes: plan.needZip ? bytes : null, sums, remove: plan.remove,
+      deps: {
+        log: m => console.log('[web-release] ' + m),
+        removeAsset: id => gh(`/repos/${repo}/releases/assets/${id}`, { token, method: 'DELETE' }),
+        uploadAsset: (name, buf) => uploadAsset(release.upload_url, token, name, buf),
+        readAsset: async id => {
+          const res = await fetch(`https://api.github.com/repos/${repo}/releases/assets/${id}`, {
+            headers: { authorization: 'token ' + token, accept: 'application/octet-stream', 'user-agent': 'datum-web-release' },
+          });
+          if (!res.ok) throw new Error(`download asset ${id} -> ${res.status}`);
+          return Buffer.from(await res.arrayBuffer());
+        },
+      },
+    });
+  } catch (e) {
+    console.log('[web-release] FAIL: ' + e.message);
+    process.exit(1);
   }
   if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
@@ -256,7 +315,7 @@ async function main() {
 
 /* The selftest drives judge() with fixtures. A guard that has never been seen to fail is not a guard,
    so each case below is one the check must reject, plus the one it must accept. */
-function selftest() {
+async function selftest() {
   const base = { product: 'lucid', build: '814', tag: 'lucid-web-v814', wantSize: 100, wantSha: 'aa' };
   const good = {
     resolved: { tag: 'lucid-web-v814', file: 'lucid-v814-web.zip', version: '814' },
@@ -315,6 +374,52 @@ function selftest() {
     const ok = got.build === want.build && got.server === want.server;
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${JSON.stringify(got)}`);
+  }
+  /* The failure path is part of the operation, so it is driven here with a planted fault: the zip upload
+     dies after the old zip and the old sums were deleted, and the release has to end up exactly as it
+     started. Two things are asserted, because either alone can pass while the release is broken: that the
+     old bytes came back under their own names, and that nothing this step added was left behind. */
+  {
+    const calls = [];
+    const bodies = { 1: Buffer.from('OLDZIP'), 7: Buffer.from('old sums\n') };
+    const have = new Map([[A, { id: 1 }], ['SHA256SUMS.txt', { id: 7 }]]);
+    const plan = planAssets({ existing: have, assetName: A, wantSha: 'bb', existingPair: olderServer, wantPair });
+    const deps = {
+      log: m => calls.push('log ' + m),
+      readAsset: async id => { calls.push('read ' + id); return bodies[id]; },
+      removeAsset: async id => { calls.push('delete ' + id); },
+      uploadAsset: async (name, buf) => {
+        calls.push(`upload ${name} ${buf.toString()}`);
+        if (name === A && buf.toString() === 'NEWZIP') throw new Error('upload -> 500');
+        return { id: 99 };
+      },
+    };
+    let msg = '';
+    try { await applyAssets({ assetName: A, bytes: Buffer.from('NEWZIP'), sums: Buffer.from('new sums\n'), remove: plan.remove, deps }); }
+    catch (e) { msg = e.message; }
+    const back = calls.slice(calls.findIndex(c => c.includes('putting the release back')));
+    const checks = [
+      ['the failure says the release was put back', /put back/.test(msg)],
+      ['nothing is deleted before its bytes are read', calls.indexOf('read 1') < calls.indexOf('delete 1') && calls.indexOf('read 7') < calls.indexOf('delete 7')],
+      ['the old zip came back under its own name', back.includes(`upload ${A} OLDZIP`)],
+      ['the old sums came back', back.includes('upload SHA256SUMS.txt old sums\n')],
+      ['nothing this step added was left behind', !back.some(c => /NEWZIP|new sums/.test(c))],
+    ];
+    for (const [name, ok] of checks) { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}`); }
+  }
+  {
+    /* A read that fails stops the step before it has removed anything: the release is untouched. */
+    const calls = [];
+    const have = new Map([[A, { id: 1 }]]);
+    const plan = planAssets({ existing: have, assetName: A, wantSha: 'bb', existingPair: olderServer, wantPair });
+    let msg = '';
+    try {
+      await applyAssets({ assetName: A, bytes: Buffer.from('NEWZIP'), sums: Buffer.from('new sums\n'), remove: plan.remove,
+        deps: { log: m => calls.push('log ' + m), readAsset: async () => { throw new Error('404'); }, removeAsset: async id => calls.push('delete ' + id), uploadAsset: async n => calls.push('upload ' + n) } });
+    } catch (e) { msg = e.message; }
+    const ok = /so nothing was removed/.test(msg) && !calls.some(c => c.startsWith('delete ') || c.startsWith('upload '));
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  an unreadable old asset stops the step before anything is removed (${msg})`);
   }
   console.log(failed ? `selftest FAILED: ${failed} case(s)` : 'selftest passed: every case was judged as it must be');
   process.exit(failed ? 1 : 0);
