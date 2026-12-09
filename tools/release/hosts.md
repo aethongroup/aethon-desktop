@@ -14,6 +14,12 @@ this shape column exists to prevent.
 apart. The asset shape is the one that matters: a request for a `.js` or `.png` that comes back as the
 document is how a browser or an APK ends up parsing HTML as code.
 
+**Sizes are bytes, measured 2026-12-09 at 05:30 EET**, one request per host. An earlier version of this
+file carried character counts - the length of the decoded document - which understate any page with
+Arabic or other non-ASCII text: aethonforge read 478,871 characters and is 498,574 bytes, and the look
+variants are 15 KB larger than the numbers first reported. Its owner caught the difference. Same page,
+correct unit.
+
 ## Shell for both shapes - 18
 
 200 with the root document byte for byte, for an asset path and for a route path.
@@ -74,10 +80,18 @@ owner, and here tidying up is the damage.
 to it, the site agent is not its owner, and ASTRA is not a product. It carries an old brand. Left alone
 deliberately: removing it is the owner's decision, not ours.
 
-**aethonforge.pages.dev is live, not an artifact.** 478,871 bytes, 25 deployments, the most recent at
-2026-12-09 01:39:29 UTC, and the only one of the twelve non-product hosts with a Pages Function. Its
-shell is therefore code somebody wrote, not the asset server's default, and it is worth reading before
-anyone routes it.
+**aethonforge.pages.dev is live, not an artifact.** 498,574 bytes, build `forge-v137`, md5
+`3d9adda485c648aabd0d3e369702ff74`, 25 deployments, the most recent at 2026-12-09 01:39:29 UTC. It is
+the only one of the twelve non-product hosts with a Pages Function, and the Function is not the cause
+of its shell: its `functions/` holds API routes only (`api/ai`, `api/chat`, `api/code`, `api/forge`,
+`api/health`, `api/ai-status`, `api/translate`, `api/_forms`, `api/_middleware`, `_llm.js`) with no
+root `_middleware` and no catch-all, per its owner. The shell on every path is the same Pages SPA
+fallback as the other sixteen, and a top-level `404.html` would end it there too.
+
+It is also the example of what good looks like, and worth naming as one: aethonforge is deployed from
+a committed repository - a `wrangler.toml` that names the project, a `scripts/ship.sh` that deploys
+it, two gate sets in front - so its live bytes can be rebuilt from source. It is the only host found
+tonight whose live bytes come from a repository rather than from somebody's working copy.
 
 **aethon-eon.pages.dev cannot be attributed by time.** Created 2026-11-30 09:28:23 UTC but
 undeployed until 2026-12-08 03:24:48 UTC, then 25 deployments in two days, the last at
@@ -90,15 +104,20 @@ while aethon-eon.pages.dev serves build 0.84, and the repo holds only its Androi
 not the tree the site was deployed from. Recorded here rather than assumed; the owner is being asked
 what the site claims.
 
-**datum-button-sheet and datum-marks are single-sitting design pages.** The button sheet: created
-2026-12-06 23:59:06 UTC, six deployments in eighteen minutes, nothing since. The marks page: created
-2026-12-05 18:07:15 UTC, two deployments, one file of 409,114 bytes with no scripts and 261 in-page
-anchors, so it cannot serve an asset and cannot produce the HTML-as-code defect.
+**datum-button-sheet and datum-marks are single-sitting design pages.** The button sheet: 10,704
+bytes, created 2026-12-06 23:59:06 UTC, six deployments in eighteen minutes, nothing since. The marks
+page: 409,114 bytes, created 2026-12-05 18:07:15 UTC, two deployments, one file with no scripts and
+261 in-page anchors, so it cannot serve an asset and cannot produce the HTML-as-code defect.
+
+**The look variants are 400,500 to 405,777 bytes each**, all within 5 KB of one another, which is what
+twelve variants of one page look like when a script walks a list.
 
 ## Where the 404.html goes
 
 On a Pages project the route-shape shell is not a decision anyone made: it is what the asset server
-does when the project has no `404.html`. One file per project makes both shapes an honest 404.
+does when the project has no `404.html`. The rule is one line and it has no exceptions: **a top-level
+`404.html` makes every unmatched path a real 404, whether the project has a Pages Function or not.**
+No policy file, no per-host reason.
 
 None of the 19 shell-serving hosts has client-side routes. Checked for each: no `pushState`, no
 `replaceState` used to navigate, no `popstate`, no `location.pathname` choosing content. The look
