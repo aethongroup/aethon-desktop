@@ -94,6 +94,30 @@ fs.mkdirSync(OUT, { recursive: true });
 for (const must of CFG.web.required) {
   if (!fs.existsSync(path.join(WEB, must))) fail(`the web build has no ${must}`);
 }
+
+// The page's own files are derived from the page, not declared.
+//
+// products.json used to carry a hand-kept list of files a complete build must have, and on
+// 2026-12-09 it still required aethon-auth.js after the shell had moved to datum-oauth.js.
+// That blocked every LUCID payload for days and left its APK 57 builds behind, on a site
+// that was serving a complete build the whole time. A list that cannot go stale is the fix:
+// index.html names its own scripts and styles, and a build that does not have one of them is
+// missing a file the page asks for. Only what the page does not name - the worker, the
+// headers, the manifest - still comes from products.json.
+const indexHtml = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+const pageRefs = new Set();
+for (const ref of indexHtml.matchAll(/(?:src|href)\s*=\s*"([^"]+)"/g)) {
+  let u = ref[1].trim();
+  if (!u || /^(?:[a-z]+:|\/\/|#)/i.test(u)) continue;   // absolute, protocol-relative, anchor
+  if (/['+`]/.test(u)) continue;                          // the page builds this name at runtime
+  u = u.split('?')[0].split('#')[0].replace(/^\.\//, '');
+  if (!/\.(?:js|css|webmanifest|json|png|svg|ico|woff2?)$/i.test(u)) continue;
+  pageRefs.add(u);
+}
+for (const ref of [...pageRefs].sort()) {
+  if (!fs.existsSync(path.join(WEB, ref))) fail(`the page loads ${ref} and the web build does not have it`);
+}
+console.log(`page files: ${pageRefs.size} named by index.html, all present`);
 const sw = fs.readFileSync(path.join(WEB, CFG.web.build.file), 'utf8');
 const m = sw.match(new RegExp(CFG.web.build.regex));
 if (!m) fail(`the web build ${CFG.web.build.file} carries no build id (${CFG.web.build.regex})`);
