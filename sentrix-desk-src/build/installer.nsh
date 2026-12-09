@@ -5,7 +5,8 @@
 ; The old data folder is carried over, not dropped: %APPDATA%\Sentrix\data holds the flows
 ; database (sentrix.db) and sentrix.json, and the rest is the Chromium profile behind the saved
 ; language and window state. It is copied to %APPDATA%\IDENT first, and the old folder is only
-; removed when the file count proves the copy landed.
+; removed only when the new folder holds at least as many files and at least as many bytes as the
+; old one, since a count alone passes a copy that arrived truncated.
 ;
 ; The old uninstaller is run from a copy in %TEMP%, so it is not deleting the directory it is
 ; executing out of. It is bounded: 120s for the uninstaller and 180s for robocopy, each killed as
@@ -87,11 +88,14 @@
   FileWrite $9 "    if($$rc.WaitForExit(180000)){ L ('robocopy exit '+$$rc.ExitCode) }$\r$\n"
   FileWrite $9 "    else{ L 'robocopy still running at 180s, killing it'; & taskkill /T /F /PID $$rc.Id 2>&1 | ForEach-Object { L ('taskkill: '+$$_) }; L 'robocopy killed' }$\r$\n"
   FileWrite $9 "  } else { L 'robocopy did not start' }$\r$\n"
-  FileWrite $9 "  $$oldN=@(Get-ChildItem $$old -Recurse -File -ErrorAction SilentlyContinue).Count$\r$\n"
-  FileWrite $9 "  $$newN=@(Get-ChildItem $$new -Recurse -File -ErrorAction SilentlyContinue).Count$\r$\n"
-  FileWrite $9 "  L ('files: old '+$$oldN+', new '+$$newN)$\r$\n"
-  FileWrite $9 "  if($$newN -gt 0 -and $$newN -ge $$oldN){ L 'copy verified, removing old folder'; Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
-  FileWrite $9 "  else { L 'copy not verified, old folder kept' }$\r$\n"
+  FileWrite $9 "  $$oldF=@(Get-ChildItem $$old -Recurse -File -ErrorAction SilentlyContinue)$\r$\n"
+  FileWrite $9 "  $$newF=@(Get-ChildItem $$new -Recurse -File -ErrorAction SilentlyContinue)$\r$\n"
+  FileWrite $9 "  $$oldN=$$oldF.Count; $$newN=$$newF.Count$\r$\n"
+  FileWrite $9 "  $$oldB=[int64](($$oldF | Measure-Object -Property Length -Sum).Sum); $$newB=[int64](($$newF | Measure-Object -Property Length -Sum).Sum)$\r$\n"
+  FileWrite $9 "  if(-not $$oldB){ $$oldB=0 }; if(-not $$newB){ $$newB=0 }$\r$\n"
+  FileWrite $9 "  L ('files and bytes: old '+$$oldN+' file(s) / '+$$oldB+' bytes, new '+$$newN+' file(s) / '+$$newB+' bytes')$\r$\n"
+  FileWrite $9 "  if($$newN -ge $$oldN -and $$newB -ge $$oldB -and $$newB -gt 0){ L 'copy verified on count and bytes, removing old folder'; Remove-Item $$old -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "  else { L ('copy not verified, old folder kept: new is '+$$newN+' file(s) / '+$$newB+' bytes against old '+$$oldN+' / '+$$oldB) }$\r$\n"
   FileWrite $9 "} else { L 'no old data folder' }$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'old program folder removed'$\r$\n"
