@@ -21,9 +21,19 @@ on:
       - 'tests/dl-aggregate.mjs'
       - '.github/workflows/dl-worker-push-deploy.yml'
   workflow_dispatch:
+    inputs:
+      simulate_readback_failure:
+        description: 'prove the rollback report by failing the readback on purpose'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: read
+  # A rollback that nobody hears about is worse than a red build: the worker keeps answering, so every
+  # readback looks healthy while an older version serves. The failure handler opens an issue, which is
+  # the one place that reaches a person rather than a run log.
+  issues: write
 
 concurrency:
   group: dl-worker-deploy-${{ github.ref }}
@@ -98,6 +108,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          if [ "${{ inputs.simulate_readback_failure }}" = "true" ]; then
+            echo "FAIL: this run was dispatched to fail its readback on purpose, to prove the rollback report"
+            exit 1
+          fi
           bad=0
           for os in windows linux linux-deb mac mac-intel android; do
             out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "$U/latest/orion/$os" || echo "000 ")
@@ -143,19 +157,51 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: tools/release/datum-dl-worker
         run: |
           set -uo pipefail
+          OUTCOME="rolled back"
           echo "the readback failed, so the router is going back to the version that was serving before this push"
           if [ -n "${PREV_AETHON:-}" ]; then
             npx --yes wrangler@3 rollback "$PREV_AETHON" --name aethon-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
-              && echo "rolled aethon-dl back to $PREV_AETHON" || echo "FAIL: could not roll aethon-dl back to $PREV_AETHON - it needs a hand"
+              && echo "rolled aethon-dl back to $PREV_AETHON" \
+              || { echo "FAIL: could not roll aethon-dl back to $PREV_AETHON - it needs a hand"; OUTCOME="ROLLBACK FAILED"; }
           else
             echo "FAIL: no previous aethon-dl version was recorded, so nothing can be rolled back automatically"
+            OUTCOME="nothing to roll back to"
           fi
           if [ -n "${PREV_DATUM:-}" ]; then
             npx --yes wrangler@3 rollback "$PREV_DATUM" --name datum-dl -y -m "readback failed after a push deploy" 2>&1 | tail -4 \
               && echo "rolled datum-dl back to $PREV_DATUM" || echo "FAIL: could not roll datum-dl back to $PREV_DATUM - it needs a hand"
           fi
-          echo "after the rollback, one route to confirm it is serving again:"
-          curl -sS -o /dev/null -w '/latest/orion/android %{http_code}\n' --max-time 25 "$U/latest/orion/android"
+          PROBE=$(curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}' --max-time 25 "$U/latest/orion/android" || echo "000 -> nothing")
+          echo "after the rollback, /latest/orion/android answers $PROBE"
+
+          # Say it somewhere a person reads. The worker answers normally after a rollback, so every
+          # route check looks healthy while an older version serves; the run log is the one place this
+          # was visible, and nobody reads a green-looking repo's old logs.
+          NOW=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+          TITLE="[router] aethon-dl $OUTCOME${PREV_AETHON:+ to $PREV_AETHON}"
+          {
+            echo "A push to main deployed the router and the post-deploy readback failed, so the router was put back."
+            echo
+            echo "- When: $NOW"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- Outcome: **$OUTCOME**"
+            echo "- Version serving again: \`${PREV_AETHON:-none recorded}\`"
+            echo "- Why: the readback step \"The routes an app asks must answer, and one of them must hand back an executable\" failed (see the run above for the exact route)."
+            echo "- /latest/orion/android right now: \`$PROBE\`"
+            echo
+            echo "What this means: the worker is answering, so nothing will look broken, but it is serving an older version of the router than main. Fix whatever failed the readback and push again, or deploy by hand and confirm the routes."
+          } > /tmp/rollback-report.md
+          cat /tmp/rollback-report.md
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "[router] in:title" --json number -q '.[0].number' 2>/dev/null || true)
+          if [ -n "${EXISTING:-}" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file /tmp/rollback-report.md \
+              && echo "reported on issue #$EXISTING" || echo "FAIL: could not report the rollback on issue #$EXISTING"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/rollback-report.md \
+              && echo "opened an issue reporting the rollback" || echo "FAIL: could not open an issue reporting the rollback"
+          fi
