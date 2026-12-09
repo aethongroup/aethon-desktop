@@ -69,7 +69,11 @@ run_one() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1
   sleep 1
   rm -rf /tmp/frames; mkdir -p /tmp/frames
-  ACT="$PKG/.MainActivity" FRAMES=40 CAPTURE_SIZE=390x844 CAPTURE_DENSITY=240 \
+  # 160 dpi so 390 px of screen is 390 CSS px: a real phone. At 240 dpi the same strip is a
+  # 260 CSS px viewport, narrower than any phone sold, and the home screen squeezes its search
+  # field to 52 px there (measured in Chrome: 52 px at 260 wide, 182 px at 390) so the placeholder
+  # reads "S...". A gate should photograph a phone, not a width no phone has.
+  ACT="$PKG/.MainActivity" FRAMES=40 CAPTURE_SIZE=390x844 CAPTURE_DENSITY=160 \
     bash "$HERE/capture.sh" > "/tmp/capture-$lang.txt" 2>&1 || echo "capture exited $? (frames may still be there)"
   # The launch line in the capture log says whether anything was actually started.
   if grep -q 'does not exist' "/tmp/capture-$lang.txt"; then
@@ -88,6 +92,8 @@ run_one() {
   echo "== $lang: $n frame(s) in the strip"
   [ "$n" -gt 0 ] || fail "$lang: no frames were captured, so nothing was measured"
   cp /tmp/frames/f*.png "$out"/ 2>/dev/null || true
+  # The frame times, so the artifact can say how long a screen lasted and not only what it looked like.
+  [ -f /tmp/frames/ts.txt ] && cp /tmp/frames/ts.txt "$out"/ts.txt
   k=$(ls "$out"/f*.png 2>/dev/null | wc -l)
   [ "$k" -gt 0 ] || fail "$lang: the frames did not reach $out, so the evidence would not survive the run"
   echo "== $lang: $k frame(s) in $out"
@@ -99,6 +105,6 @@ run_one en-US ev/en
 echo "== the first frame that carries the header row"
 rc=0
 # The band is the sign-in pill row of the home screen at the capture size; see the script's header.
-python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl --other ev/en --band 140:225 || rc=1
-python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr --other ev/ar --band 140:225 || rc=1
+python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl --other ev/en --band 95:145 || rc=1
+python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr --other ev/ar --band 95:145 || rc=1
 exit $rc
