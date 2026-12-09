@@ -8,6 +8,12 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'story-meta.js'), 'utf8'), sandbox);
 const META = sandbox.window.MK_META;
 let fail = 0, ok = 0, totalAyah = 0;
+
+/* The story set is pinned. A builder that quietly produces a subset - build_site.py emits 43 of
+   the 68 - would otherwise upload a site that looks fine and is a third smaller. Every story that
+   is in the index must have its file, and the set must be exactly this one. Adding a story means
+   adding its id here, in the same commit as the story. */
+const REQUIRED_STORY_IDS = ["ad-ahqaf", "adam", "ahl-qarya", "ajl", "al-ghar", "alladhina-kharaju", "alyasa", "ashab-jannah", "aykah", "ayyub", "badr", "baqara", "dawud", "dawud-sulayman-harth", "dhul-kifl", "dhul-qarnayn", "fath-makkah", "fil", "harun", "harut-marut", "hawariyyun", "hud", "hunayn", "ibrahim", "ibrahim-abih", "ibrahim-birds", "ibrahim-guests", "ibrahim-sacrifice", "ibrahim-stars", "idris", "ilyas", "imran", "isa", "ishaq", "ismail", "kahf", "khandaq", "luqman", "lut", "maidah", "muhammad", "mumin-al-firawn", "musa-egypt", "musa-firawn-dhukhan", "musa-khidr", "musa-miqat", "musa-return", "musa-saharah", "nimrud", "nuh", "qabil-habil", "qarun", "qaryah-marr", "saba", "sabt", "salih", "shuayb", "sulayman", "talut", "thamud-shams", "two-gardens", "uhud", "ukhdud", "yahya", "yaqub", "yunus", "yusuf", "zakariya"];
 const store = new Map();
 const seen = new Set();
 if (fs.existsSync(path.join(__dirname, 'audio'))) {
@@ -86,6 +92,16 @@ for (const e of idxJson.stories) {
   if (e.ayahCount !== META.count(st)) { console.log('FAIL index ayahCount for ' + e.id); idxFail++; }
 }
 if (idxJson.stories.length !== files.length) { console.log('FAIL index has ' + idxJson.stories.length + ' stories, files ' + files.length); idxFail++; }
+{
+  const have = new Set(idxJson.stories.map(e => e.id));
+  const want = new Set(REQUIRED_STORY_IDS);
+  const missing = [...want].filter(x => !have.has(x));
+  const extra = [...have].filter(x => !want.has(x));
+  if (missing.length) { console.log('FAIL ' + missing.length + ' story id(s) in the pinned set are missing from the index: ' + missing.join(', ')); idxFail++; }
+  if (extra.length) { console.log('FAIL ' + extra.length + ' story id(s) in the index are not in the pinned set: ' + extra.join(', ')); idxFail++; }
+  if (files.length !== want.size) { console.log('FAIL ' + files.length + ' story files on disk, pinned set is ' + want.size); idxFail++; }
+  for (const id of want) if (!store.has(id)) { console.log('FAIL pinned story ' + id + ' has no story file'); idxFail++; }
+}
 if (idxFail) { console.log('INDEX GATE FAILED'); process.exit(1); }
 console.log('index summary matches all ' + idxJson.stories.length + ' story files');
 if (fail) { console.log('STORY GATE FAILED'); process.exit(1); }

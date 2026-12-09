@@ -65,5 +65,57 @@
   ],
   "verified": "2026-12-09",
   "note": "named in 21:85 and 38:48 only; 21:86 follows it but carries no name; shares a story with Alyasa today"
+ },
+ "Ismail": {
+  "ar": "إسماعيل",
+  "stories": [
+   "ismail"
+  ],
+  "ayahs": [
+   "2:125",
+   "2:127",
+   "14:39",
+   "19:54"
+  ],
+  "mentions": [
+   "2:133",
+   "2:136",
+   "2:140",
+   "3:84",
+   "4:163",
+   "6:86",
+   "21:85",
+   "38:48"
+  ],
+  "verified": "2026-12-09",
+  "note": "named in 2:125-127 with the House, in 14:39 as the gift to Ibrahim in old age, and in 19:54 as the truthful in promise; the rest name him inside a list of prophets."
+ },
+ "Ishaq": {
+  "ar": "إسحاق",
+  "stories": [
+   "ishaq"
+  ],
+  "ayahs": [
+   "6:84",
+   "11:71",
+   "14:39",
+   "19:49",
+   "21:72",
+   "29:27",
+   "37:112",
+   "37:113"
+  ],
+  "mentions": [
+   "2:133",
+   "2:136",
+   "2:140",
+   "3:84",
+   "4:163",
+   "12:6",
+   "12:38",
+   "38:45"
+  ],
+  "verified": "2026-12-09",
+  "note": "the annunciation (11:71), the bestowal and the blessing (14:39, 6:84, 19:49, 21:72, 29:27), and the prophethood given him (37:112-113); 12:6 and 12:38 name him only inside Yusuf's and Yaqub's words, so they are mentions."
  }
 }
