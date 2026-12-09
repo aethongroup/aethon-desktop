@@ -42,14 +42,25 @@ function arg(name, dflt = null) {
 
 /* The tag the router reads for a product's web platform. The prefix is <product>-web-v, the same
    shape datum-dl-worker's PRODUCTS table lists, and it is the only thing a product has to get right. */
-export function webTag(product, build) {
+export function webTag(product, build, server) {
   if (!/^[a-z][a-z0-9-]*$/.test(String(product || ''))) throw new Error('bad product name: ' + product);
   /* The build id is derived from the commit (build-id.py --from-commit), so it is a short sha as often
      as it is a counter. Refusing anything that is not digits made the derived id unpublishable, which is
      how the deploy at vc8c25fd reached its publish step and stopped. What matters is that the id is one
      path segment: lowercase, no slashes, no dots that could climb out of the tag. */
   if (!/^[0-9a-z][0-9a-z_-]*$/.test(String(build || ''))) throw new Error('bad build id: ' + build);
-  return `${product}-web-v${build}`;
+  /* The tag carries BOTH sides of the identity, because a tag is a promise about bytes and nothing may
+     change underneath one. A worker-only change keeps the build id and moves the server hash, so a name
+     made of the build alone would have to be reused for different bytes - which the download feed
+     correctly refuses as a hard failure, since every hash it recorded for that tag would then be a lie.
+     One name per pair, always:
+       build vf1764be + server v72227a6  ->  lucid-web-vf1764be-s72227a6
+       build vf1764be + no host files    ->  lucid-web-vf1764be-snone
+     A caller that does not pass --server gets no tag: an incomplete pair cannot be named. */
+  const s = String(server || '').replace(/^v/, '');
+  if (!s) throw new Error('no server id: the tag carries the pair, so pass --server from build-id.py --server-of (it answers "none" when the tree has no host files)');
+  if (!/^(?:none|[0-9a-z][0-9a-z_-]*)$/.test(s)) throw new Error('bad server id: ' + server);
+  return `${product}-web-v${build}-s${s}`;
 }
 
 export function sha256(buf) { return createHash('sha256').update(buf).digest('hex'); }
@@ -124,20 +135,18 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
     const samePair = known && !!(wantPair && wantPair.build)
       && existingPair.build === wantPair.build && existingPair.server === wantPair.server;
     if (have && have === wantSha) needZip = false;
-    else if (samePair) why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'}, and this build is ${wantSha}; both are build ${wantPair.build} server ${wantPair.server}, so one pair is about to mean two builds - a new build number, not a second upload`);
-    else if (!known) why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'} and records no build/server pair, so this guard cannot tell whether it is the same build; refusing rather than replacing bytes it cannot identify`);
-    else console.log(`[web-release] the tag carries ${assetName} for ${existingPair.build} server ${existingPair.server}; this build is ${wantPair.build} server ${wantPair.server}, so the bytes are replaced rather than refused`);
+    else why.push(`the tag already carries ${assetName} with sha256 ${have || 'no digest reported'} and this build is ${wantSha}; a tag names one build, and replacing the bytes under an existing tag makes every hash recorded against it a lie - so nothing is replaced here. The tag carries the pair, so a different build or a different server is a different tag`);
+    void samePair; void known;
   }
   for (const [name, a] of existing) {
     if (name !== assetName && name !== 'SHA256SUMS.txt') remove.push({ id: a.id, name });
   }
   const sums = existing.get('SHA256SUMS.txt');
   if (sums) remove.push({ id: sums.id, name: 'SHA256SUMS.txt' });
-  /* Replacing bytes means the old file has to go first: GitHub keeps the name reserved, and uploading a
-     second asset with the same name answers 422 "already_exists" - which is how the 16:13 deploy of the
-     pair failed after the guard had correctly accepted it. Only when nothing refuses: a refusal exits
-     before any removal, so listing a removal beside it would describe work that never happens. */
-  if (zip && needZip && why.length === 0) remove.push({ id: zip.id, name: assetName });
+  /* The zip is never removed to make room for another one. GitHub keeps the name reserved, and the only
+     way to put different bytes under it is to delete it first - which is the replacement this guard now
+     refuses outright. A tag that already carries a different zip is a tag that cannot be published to. */
+  void needZip;
   return { refuse: why.join('; '), remove, needZip };
 }
 
@@ -228,7 +237,7 @@ async function main() {
   if (!token) throw new Error('no GitHub token: set GITHUB_TOKEN or pass --token-file');
   if (!product || !build) throw new Error('--product and --build are required');
 
-  const tag = webTag(product, build);
+  const tag = webTag(product, build, server);
   const assetName = `${product}-v${build}-web.zip`;
 
   let bytes;
@@ -353,7 +362,7 @@ async function selftest() {
     ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), samePair, false, 0, ''],
     ['one pair with two different byte streams refuses', new Map([asset(1, 'bb')]), samePair, true, 0, 'refuses'],
     ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), samePair, true, 0, 'refuses'],
-    ['a worker-only change moves server, so the bytes are replaced not refused', new Map([asset(1, 'bb')]), olderServer, true, 1, ''],
+    ['a moved server is a different tag, so this tag is left alone', new Map([asset(1, 'bb')]), olderServer, true, 0, 'refuses'],
     ['an old release with no recorded pair still refuses different bytes', new Map([asset(1, 'bb')]), noPair, true, 0, 'refuses'],
     ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), noPair, true, 1, ''],
   ];
@@ -375,14 +384,38 @@ async function selftest() {
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${JSON.stringify(got)}`);
   }
+  /* The tag carries the pair, so the only thing that matters is that the name changes whenever either
+     side does. Each case below is a pair that must NOT collide with the first one. */
+  {
+    const tagCases = [
+      ['the pair as it stands', webTag('lucid', 'f1764be', 'v72227a6'), 'lucid-web-vf1764be-s72227a6'],
+      ['a worker-only change names a different tag', webTag('lucid', 'f1764be', 'v0212d1c'), 'lucid-web-vf1764be-s0212d1c'],
+      ['a build-only change names a different tag', webTag('lucid', 'f1764bf', 'v72227a6'), 'lucid-web-vf1764bf-s72227a6'],
+      ['a tree with no host files says none in the name', webTag('lucid', 'f1764be', 'none'), 'lucid-web-vf1764be-snone'],
+    ];
+    for (const [name, got, want] of tagCases) {
+      const ok = got === want;
+      if (!ok) failed++;
+      console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name} -> ${got}`);
+    }
+    const seen = new Set(tagCases.map(c => c[1]));
+    const ok = seen.size === tagCases.length;
+    if (!ok) failed++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'}  no two pairs share a tag name`);
+    let threw = '';
+    try { webTag('lucid', 'f1764be', ''); } catch (e) { threw = e.message; }
+    const ok2 = /no server id/.test(threw);
+    if (!ok2) failed++;
+    console.log(`${ok2 ? 'ok  ' : 'FAIL'}  a pair with no server id gets no tag (${threw || 'it produced a name'})`);
+  }
   /* The failure path is part of the operation, so it is driven here with a planted fault: the zip upload
      dies after the old zip and the old sums were deleted, and the release has to end up exactly as it
      started. Two things are asserted, because either alone can pass while the release is broken: that the
      old bytes came back under their own names, and that nothing this step added was left behind. */
   {
     const calls = [];
-    const bodies = { 1: Buffer.from('OLDZIP'), 7: Buffer.from('old sums\n') };
-    const have = new Map([[A, { id: 1 }], ['SHA256SUMS.txt', { id: 7 }]]);
+    const bodies = { 1: Buffer.from('OLDSTRAY'), 7: Buffer.from('old sums\n') };
+    const have = new Map([['lucid-v61-web.tar.gz', { id: 1 }], ['SHA256SUMS.txt', { id: 7 }]]);
     const plan = planAssets({ existing: have, assetName: A, wantSha: 'bb', existingPair: olderServer, wantPair });
     const deps = {
       log: m => calls.push('log ' + m),
@@ -401,7 +434,7 @@ async function selftest() {
     const checks = [
       ['the failure says the release was put back', /put back/.test(msg)],
       ['nothing is deleted before its bytes are read', calls.indexOf('read 1') < calls.indexOf('delete 1') && calls.indexOf('read 7') < calls.indexOf('delete 7')],
-      ['the old zip came back under its own name', back.includes(`upload ${A} OLDZIP`)],
+      ['the stray file came back under its own name', back.includes('upload lucid-v61-web.tar.gz OLDSTRAY')],
       ['the old sums came back', back.includes('upload SHA256SUMS.txt old sums\n')],
       ['nothing this step added was left behind', !back.some(c => /NEWZIP|new sums/.test(c))],
     ];
@@ -410,7 +443,7 @@ async function selftest() {
   {
     /* A read that fails stops the step before it has removed anything: the release is untouched. */
     const calls = [];
-    const have = new Map([[A, { id: 1 }]]);
+    const have = new Map([['lucid-v61-web.tar.gz', { id: 1 }]]);
     const plan = planAssets({ existing: have, assetName: A, wantSha: 'bb', existingPair: olderServer, wantPair });
     let msg = '';
     try {

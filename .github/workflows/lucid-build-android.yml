@@ -393,11 +393,17 @@ jobs:
           expected: .github/android-permissions/lucid.txt
           source-manifest: lucid-android-src/android/app/src/main/AndroidManifest.xml
 
+      # RELEASE_TOKEN, not GITHUB_TOKEN, on every step that creates or uploads a release. At 16:51 on
+      # 9 December GITHUB_TOKEN began answering 403 "Resource not accessible by integration" to
+      # POST /releases, with the same file that had created a draft 22 minutes earlier, and a minimal
+      # workflow declaring contents: write was refused the same way. The repository's default workflow
+      # permission is read and the workflow-level declaration no longer lifts it. The token below is the
+      # one that already pushes commits to this repository; it is used only here, and never printed.
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="${{ inputs.tag }}"
@@ -461,7 +467,7 @@ jobs:
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="${{ inputs.tag }}"
@@ -499,7 +505,7 @@ jobs:
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           TAG="${{ inputs.tag }}"

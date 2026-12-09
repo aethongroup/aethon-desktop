@@ -210,7 +210,9 @@ jobs:
         # while the site served v866. The deploy publishes its own build, and the script proves it through
         # the router's own routes before it reports success.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # RELEASE_TOKEN: creating a release and uploading its asset is a contents write, and
+          # GITHUB_TOKEN answers 403 for it in this repository since 16:51 on 9 December.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A tag names one build, so the same content must produce the same bytes. zip records each
