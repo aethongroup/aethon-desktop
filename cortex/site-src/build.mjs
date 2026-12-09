@@ -42,10 +42,39 @@ await build({
   logLevel: 'info',
 });
 
-// The stamp is the service worker's cache name, so its resolution decides whether a deploy invalidates
-// the old cache at all. At minute resolution two builds in the same minute produced the same name, the
-// same sw.js bytes, and no update for anyone who already had the app. Seconds make every build distinct.
-const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+// The build id comes from the commit, not from the clock.
+//
+// A clock id is a number the build keeps for as long as it runs inside the same minute, and a number
+// typed by hand is a number that stays put when the page changes: on 2026-12-09 cortex-datum served a
+// changed app.css while version.json and the service worker's cache name both still said 20261209095522.
+// The site looked right on the host and every "same build" check agreed with itself about two different
+// pages. A commit cannot leave its own id alone, so the id is derived here from HEAD by the one script
+// that derives ids (tools/release/build-id.py --from-commit: v + the first 7 characters) and written
+// from this one value into sw.js's cache name, version.json, the page's meta and the manifest.
+//
+// A tree that is not its commit cannot be labelled with that commit's id, so the build refuses to run
+// on one. The files this build writes are exempt: they are its output, not its input.
+const GENERATED = new Set(['public/app.js', 'public/sw.js', 'public/version.json', 'public/manifest-files.json', 'public/index.html']);
+const stamp = (() => {
+  const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+  const root = git('rev-parse', '--show-toplevel');
+  const dir = git('rev-parse', '--show-prefix').replace(/\/$/, '');
+  // Not through git(): trimming the whole output eats the leading space of the first status line, and
+  // then the first dirty path is read as if its first character were part of the status.
+  const dirty = execFileSync('git', ['-C', root, 'status', '--porcelain', '--', dir || '.'], { encoding: 'utf8' })
+    .split('\n').filter(Boolean)
+    .map((l) => l.slice(3).trim())
+    .map((p) => (dir && p.startsWith(dir + '/') ? p.slice(dir.length + 1) : p))
+    .filter((p) => p && !GENERATED.has(p));
+  if (dirty.length) {
+    console.error('build id: FAIL - this tree is not its commit (' + git('rev-parse', '--short', 'HEAD') + '), so it cannot carry that commit\'s id: ' + dirty.slice(0, 6).join(', ') + (dirty.length > 6 ? ' and ' + (dirty.length - 6) + ' more' : ''));
+    process.exit(1);
+  }
+  const sha = git('rev-parse', 'HEAD');
+  const id = execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-commit', sha], { encoding: 'utf8' }).trim();
+  if (!/^v[0-9a-z]+$/.test(id)) { console.error('build id: FAIL - build-id.py printed ' + JSON.stringify(id)); process.exit(1); }
+  return id;
+})();
 writeFileSync('public/sw.js', readFileSync('src/sw.js', 'utf8').replaceAll('__OMNI_BUILD__', stamp));
 console.log('built public/app.js + public/sw.js (' + stamp + ')');
 

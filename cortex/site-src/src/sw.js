@@ -5,6 +5,7 @@ const CACHE = 'cortex-__OMNI_BUILD__';
 const SHELL = [
   '/', '/index.html', '/app.css', '/app.js', '/aethon-splash.js',
   '/cortex-open.js', '/cortex-mark.png',
+  '/wall-blur.png',
   '/icon-splash.png', '/manifest.webmanifest',
   '/icon.svg', '/icon-192.png', '/icon-512.png',
   '/apple-touch-icon.png', '/favicon-32.png'
