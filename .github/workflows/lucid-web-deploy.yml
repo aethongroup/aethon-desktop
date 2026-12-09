@@ -180,4 +180,4 @@ jobs:
         run: |
           set -e
           (cd lucid-web && zip -qr "/tmp/lucid-$BUILD-web.zip" .)
-          node tools/release/publish-web-release.mjs --product lucid --build "$BUILD" --zip "/tmp/lucid-$BUILD-web.zip"
+          node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
