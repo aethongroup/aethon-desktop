@@ -52,6 +52,9 @@ jobs:
           test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
           psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
           echo "payload bytes: $psize"
+          # The size alone cannot tell this run's payload from another run's. The install steps run
+          # this same file, so the hash of the thing that crashed is what any comparison needs.
+          echo "payload sha256: $(sha256sum "work/dist/${{ matrix.p }}-Payload.exe" | cut -d' ' -f1)"
           if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
@@ -94,6 +97,8 @@ jobs:
           # Two possibilities look identical from the host: a payload that refuses to install, and a
           # payload that is never asked to. This runs the payload itself and prints what it did.
           $d = "$env:RUNNER_TEMP\direct"
+          $pl = Get-Item "$PWD\work\dist\IDENT-Payload.exe"
+          Write-Host ("probe target: {0} bytes sha256 {1}" -f $pl.Length, (Get-FileHash $pl.FullName -Algorithm SHA256).Hash)
           $p = Start-Process -FilePath "$PWD\work\dist\IDENT-Payload.exe" -ArgumentList "/S","/D=$d" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "direct payload timed out" }
           Start-Sleep 3
