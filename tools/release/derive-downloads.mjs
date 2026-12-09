@@ -13,7 +13,8 @@
 // Output (a directory that is deployed as the datum-dl Pages project):
 //   index.html                      the page
 //   _redirects                      /dl/<product>/<os> and /latest/<product>/<os> -> the release URL
-//   version/<product>.json          the same body the worker's /version/<product> returns
+//   version/<product>.json          every platform's answer, keyed by platform, with no product-level
+//                                   version: the same body the worker's /version/<product> returns
 //   version/<product>/<os>.json     the same body /version/<product>/<os> returns
 //   versions.json                   every product at once
 //
@@ -322,14 +323,14 @@ for (const product of Object.keys(PRODUCTS)) {
     resolved[product][os] = r;
     if (r.ok) platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
   }
-  const newest = Object.values(platforms).sort((a, b) => Date.parse(b.published) - Date.parse(a.published))[0] || null;
+  // No product-level version, on purpose. "The version of LUCID" is not a thing that exists: the
+  // desktop, Android and web lines move independently, and a single number here answered whichever
+  // line happened to publish last - a number that looked exactly like a real answer, next to notes
+  // about a different platform. The platforms map is the answer, and a caller that wants one number
+  // names the platform: /version/<product>/<os>. Nothing downstream should have to guess which
+  // platform a bare version belongs to, and nothing here will tell it wrongly.
   const body = {
     product, label: LABEL[product] || product,
-    version: newest ? newest.version : null,
-    // The newest release's own words, and which version they are about: a card that shows notes
-    // next to a version has to be able to say they belong together.
-    notes: newest ? newest.notes : null,
-    notes_version: newest ? newest.version : null,
     generated,
     platforms
   };
