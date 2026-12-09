@@ -10,6 +10,8 @@ on:
       - 'tests/no-version-writes.mjs'
       - 'tests/version-write-exceptions.json'
       - 'tools/ci/lint-probe-guards.py'
+      - 'tools/ci/lint-empty-verdict.py'
+      - 'tools/release/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,3 +40,32 @@ jobs:
         run: python3 tools/ci/lint-probe-guards.py --self-test
       - name: No probe can kill the step it reports on
         run: python3 tools/ci/lint-probe-guards.py
+
+  empty-verdict:
+    # Two classes this keeps out, both of them a gate that cannot see what it compares.
+    #
+    # One: a comparison whose operand is a bare $(...). Two empty reads make it true, so a step that
+    # exists to prove something goes green having proved nothing - the failed grep, the missing
+    # manifest and the empty file all read as "no difference" or as "a wrong payload". The tree this
+    # landed on carried 158 of them, closed in the same change.
+    #
+    # Two: a line in a reactivecircus script: block that reads a variable set on another line, or
+    # that cannot run on its own. That runner gives every line its own sh -c, so fourteen version
+    # gates read a version into V and then tested an empty string, and could never pass while their
+    # message blamed the installed version; three more blocks used constructs (an if/else, a for
+    # loop, a heredoc, a brace group) that a per-line runner rejects outright.
+    #
+    # Both rules are narrow on purpose: the first leaves assignments, counters (wc -l, grep -c) and
+    # the captured-value idiom alone; the second only looks at the blocks that really do run one
+    # shell per line, and leaves a run: block - which is one shell - untouched. A lint that flags
+    # everything is a lint somebody switches off.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The checks still catch a planted case
+        run: python3 tools/ci/lint-empty-verdict.py --self-test
+      - name: No comparison can be decided by an empty read
+        run: python3 tools/ci/lint-empty-verdict.py --rule empty-read
+      - name: No one-shell-per-line block reads a variable from another line or a line it cannot run
+        run: python3 tools/ci/lint-empty-verdict.py --rule script-lines

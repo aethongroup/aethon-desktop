@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+"""Fail when a gate in a workflow cannot see what it compares.
+
+Two rules, one subject: a step that goes green (or red) without measuring the thing it names.
+
+RULE 1, empty read: a comparison whose operand is a command substitution nobody proved non-empty.
+On 2026-12-09 the gates carried 158 of them. The shape
+`[ "$(grep firstInstallTime before)" = "$(grep firstInstallTime after)" ]` was true when both reads
+came back empty - package not installed, adb hiccup, empty file, missing manifest - so the step went
+green while proving nothing. The one-sided version lied the other way: `test "$(sha256sum f | cut -d' ' -f1)" =
+"3f8d..."` told the reader "the payload is not the one the manifest names" when the truth was that
+the file was never there.
+
+The fix depends on the runner, and both shapes are accepted:
+
+  one shell per step (run: blocks) - read once into a variable, assert, compare:
+
+    _got_main_js="$(sha256sum work/main.js | cut -d' ' -f1 || true)"
+    [ -n "$_got_main_js" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash"; exit 1; }
+    test "$_got_main_js" = "3f8d..." || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+
+  one process per line (an action's script: block) - assert and compare, each line reading for itself:
+
+    [ -n "$(cat ev/pkgcount.txt 2>/dev/null)" ] || { echo "FAIL: nothing was compared: ..."; exit 1; }
+    [ "$(cat ev/pkgcount.txt 2>/dev/null)" = "1" ] || { echo "FAIL: ev/pkgcount.txt reads ..."; exit 1; }
+
+So rule 1 flags a comparison - `[ ]`, `[[ ]]` or `test` - whose operand is a command substitution,
+unless the same block already asserted that exact read non-empty with `[ -n "$(...)" ]`. It leaves
+assignments, `case`, arithmetic, and the captured-value idiom alone, and leaves counters alone
+(`| wc -l`, `| wc -w`, `| grep -c`, `| grep -vc`): those always print a number, so a failed read
+yields 0 and the comparison fails truthfully.
+
+RULE 2, one line per shell: reactivecircus/android-emulator-runner does not run a script: block in
+one shell. Its parseScript splits the input on newlines and drops comments and blank lines, and
+main.ts runs each remaining line as `sh -c`. A variable set on one line is therefore empty on the
+next, and a construct that spans lines is a syntax error. The same applies to a `script:` input to
+the shared `./.github/actions/android-emu`, which forwards it to that runner. So inside those blocks
+rule 2 flags:
+
+  - a variable assigned on one line and read on another. Fourteen version gates read
+    `V=$(adb shell dumpsys package PKG | ...)` and then tested `$V` on the next line: the test
+    compared an empty string against the expected version, so the gate could never pass, and its
+    message blamed the installed version.
+  - a line that cannot run on its own: a heredoc, or a block that opens on one line and closes on
+    another (if/then, for/do, a `{ ... }` group).
+
+The fix for both: keep the capture and its use on one line
+(`V=$(probe || true); [ -n "$V" ] || { ... }`), write a value that several lines need into a file
+and read it back (`printf '%s' "$APK" > ev/apk.path`, then `$(cat ev/apk.path)`), or put the whole
+construct on one line.
+
+Usage:
+  python3 tools/ci/lint-empty-verdict.py                 # both rules over the repo
+  python3 tools/ci/lint-empty-verdict.py --rule empty-read
+  python3 tools/ci/lint-empty-verdict.py --rule script-lines
+  python3 tools/ci/lint-empty-verdict.py --self-test     # prove both rules still catch a planted case
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+OPS = ('==', '!=', '=', '-eq', '-ne', '-gt', '-ge', '-lt', '-le')
+OPENER = re.compile(r'^[ \t]*(?:if |elif |while )?(test|\[\[|\[)[ \t]+')
+ASSERT = re.compile(r'^[ \t]*(?:\[|test)[ \t]+-n[ \t]+"(?P<operand>\$\(.*?\))"')
+BLOCK = re.compile(r'^(?P<ind>[ \t]*)(?:-[ \t]+)?(?:run|script):[ \t]*\|[-+]?[ \t]*$')
+USES = re.compile(r'^[ \t]*(?:-[ \t]+)?uses:[ \t]*(\S+)')
+ASSIGN = re.compile(r'^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=')
+USE = re.compile(r'\$\{?([A-Za-z_][A-Za-z0-9_]*)')
+HEREDOC = re.compile(r'<<-?[A-Za-z_\'"]')
+
+# The runner splits these blocks into one shell per line; the composite action forwards to it.
+PER_LINE = ('reactivecircus/android-emulator-runner', './.github/actions/android-emu')
+
+# A pipeline that ends in a counter always prints something: 0 when the read found nothing.
+COUNTER = re.compile(r'\|\s*(?:wc\s+-[lw]|grep\s+-[a-zA-Z]*c\b)')
+GREP_C = re.compile(r'^\s*"?\$\(\s*grep\s+-[a-zA-Z]*c\b')
+
+
+# ---------------------------------------------------------------- rule 1 helpers
+
+def _split(line, start):
+    """Index of the first top-level comparison operator at or after start, outside quotes."""
+    i, n = start, len(line)
+    in_s = in_d = False
+    depth = 0
+    while i < n:
+        c = line[i]
+        if in_s:
+            in_s = c != "'"
+            i += 1
+            continue
+        if in_d:
+            if c == '\\':
+                i += 2
+                continue
+            in_d = c != '"'
+            i += 1
+            continue
+        if c == "'":
+            in_s = True
+            i += 1
+            continue
+        if c == '"':
+            in_d = True
+            i += 1
+            continue
+        if c == '$' and i + 1 < n and line[i + 1] == '(':
+            depth += 1
+            i += 2
+            continue
+        if c == ')' and depth:
+            depth -= 1
+            i += 1
+            continue
+        if depth == 0 and c in ' \t':
+            for op in OPS:
+                end = i + 1 + len(op)
+                if line.startswith(op, i + 1) and end < n and line[end] in ' \t':
+                    return i, op, end
+        i += 1
+    return None
+
+
+def _close(line, start):
+    """Index of the closing bracket at or after start, outside quotes; None for `test`."""
+    i, n = start, len(line)
+    in_s = in_d = False
+    depth = 0
+    while i < n:
+        c = line[i]
+        if in_s:
+            in_s = c != "'"
+            i += 1
+            continue
+        if in_d:
+            if c == '\\':
+                i += 2
+                continue
+            in_d = c != '"'
+            i += 1
+            continue
+        if c == "'":
+            in_s = True
+            i += 1
+            continue
+        if c == '"':
+            in_d = True
+            i += 1
+            continue
+        if c == '$' and i + 1 < n and line[i + 1] == '(':
+            depth += 1
+            i += 2
+            continue
+        if c == ')' and depth:
+            depth -= 1
+            i += 1
+            continue
+        if depth == 0 and c == ']':
+            return i
+        i += 1
+    return None
+
+
+def operands(line):
+    """The two operands of a comparison on this line, or None when the line is not one."""
+    m = OPENER.match(line)
+    if not m:
+        return None
+    start = m.end()
+    split = _split(line, start)
+    if not split:
+        return None
+    lhs_end, _op, op_end = split
+    lhs = line[start:lhs_end].strip()
+    if m.group(1) == 'test':
+        rest = line[op_end:]
+        cut = re.search(r'[ \t]*(\|\||&&|;|$)', rest)
+        rhs = rest[:cut.start()] if cut else rest
+    else:
+        close = _close(line, op_end)
+        rhs = line[op_end:close] if close is not None else line[op_end:]
+    return lhs, rhs.strip()
+
+
+def _norm(operand):
+    return operand.strip().strip('"').strip()
+
+
+def _is_bare_read(side):
+    """True when this operand is a command substitution that can print nothing."""
+    if '$(' not in side:
+        return False
+    if side.lstrip('"').startswith('$(( '):
+        return False          # arithmetic expansion, not a read
+    if COUNTER.search(side) or GREP_C.match(side):
+        return False          # a counter always prints a number
+    return True
+
+
+# ---------------------------------------------------------------- block helpers
+
+def blocks(path):
+    """Yield (start_line, [(line_no, text)]) for every run:/script: block, plus the rest of the file."""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError:
+        return
+    lines = text.split('\n')
+    out = []
+    outside = []
+    i = 0
+    while i < len(lines):
+        m = BLOCK.match(lines[i])
+        if not m:
+            outside.append((i + 1, lines[i]))
+            i += 1
+            continue
+        ind = len(m.group('ind'))
+        body = []
+        j = i + 1
+        while j < len(lines):
+            line = lines[j]
+            if line.strip() == '':
+                body.append((j + 1, line))
+                j += 1
+                continue
+            if len(line) - len(line.lstrip()) <= ind:
+                break
+            body.append((j + 1, line))
+            j += 1
+        out.append((i + 1, body, lines[i]))
+        i = j
+    if outside:
+        out.append((0, outside, ''))
+    return out
+
+
+def _action_above(lines, idx):
+    """The nearest `uses:` above line idx (1-based), if it is close enough to own this block."""
+    for k in range(idx - 2, max(-1, idx - 42), -1):
+        m = USES.match(lines[k])
+        if m:
+            return m.group(1)
+    return None
+
+
+def per_line_blocks(path):
+    """Yield (start_line, [(line_no, text)]) for script: blocks that run one shell per line."""
+    try:
+        raw = open(path, encoding='utf-8').read().split('\n')
+    except OSError:
+        return
+    for start, body, header in blocks(path):
+        if not header.lstrip().lstrip('-').lstrip().startswith('script:'):
+            continue
+        action = _action_above(raw, start)
+        if action and any(p in action for p in PER_LINE):
+            yield start, body
+
+
+def _runs_alone(line):
+    """(ok, reason) for one line of a per-line block, run the way the runner runs it."""
+    s = line.strip()
+    if not s or s.startswith('#'):
+        return True, ''
+    if HEREDOC.search(s) and '<<<' not in s:
+        return False, 'a heredoc needs the lines below it, and they run as their own commands'
+    r = subprocess.run(['sh', '-n', '-c', s], capture_output=True, text=True)
+    if r.returncode:
+        first = (r.stderr.strip().splitlines() or ['syntax error'])[0]
+        return False, 'this line cannot run on its own: ' + first
+    return True, ''
+
+
+# ---------------------------------------------------------------- the two rules
+
+def findings(paths):
+    """[(path, line, rule, detail)] for every site either rule rejects."""
+    out = []
+    for path in paths:
+        for _start, body, header in blocks(path):
+            head = header.lstrip().lstrip('-').lstrip()
+            if head and not head.startswith('run:') and not head.startswith('script:'):
+                continue
+            asserted = set()
+            for n, line in body:
+                m = ASSERT.match(line)
+                if m:
+                    asserted.add(_norm(m.group('operand')))
+                    continue
+                if '$(' not in line:
+                    continue
+                got = operands(line)
+                if not got:
+                    continue
+                for side in got:
+                    if _is_bare_read(side) and _norm(side) not in asserted:
+                        out.append((path, n, 'empty-read', side.strip()))
+                        break
+        for _start, body in per_line_blocks(path):
+            assigned = {}
+            for n, line in body:
+                m = ASSIGN.match(line)
+                if m:
+                    assigned.setdefault(m.group(1), n)
+            for n, line in body:
+                if not line.strip() or line.strip().startswith('#'):
+                    continue
+                ok, why = _runs_alone(line)
+                if not ok:
+                    out.append((path, n, 'script-lines', why))
+                if ASSIGN.match(line):
+                    continue
+                for name in dict.fromkeys(USE.findall(line)):
+                    if name in assigned and assigned[name] != n:
+                        item = (path, n, 'script-lines',
+                                f'${name} is set on line {assigned[name]} and read here, and '
+                                f'each line of this block gets its own shell')
+                        if item not in out:
+                            out.append(item)
+    return out
+
+
+def inert_set_e(paths):
+    """Per-line script: blocks that open with `set -e`, which does nothing when each line is its own
+    process. Reported once, as a note: it is not a defect, it is a line that reads as protection."""
+    n = 0
+    for path in paths:
+        for _start, body in per_line_blocks(path):
+            for _n, line in body:
+                if re.match(r'^[ \t]*set[ \t]+-[a-z]*e', line):
+                    n += 1
+                    break
+    return n
+
+
+def targets():
+    return sorted(
+        glob.glob('.github/workflows/*.yml')
+        + glob.glob('.github/actions/*/action.yml')
+        + glob.glob('tools/release/**/*.sh', recursive=True)
+    )
+
+
+SELF_TEST = '''jobs:
+  planted:
+    steps:
+      - run: |
+          test "$(sha256sum work/main.js | cut -d' ' -f1)" = "3f8d22ad" || exit 1
+          [ "$(grep firstInstallTime a.txt)" = "$(grep firstInstallTime b.txt)" ]
+          [ "$(ls out | wc -l)" = "3" ]
+          test "$_got_main_js" = "3f8d22ad" || exit 1
+          [ "$X" = "$(cat ev/pkgcount.txt)" ]
+          [[ "$(jq -r .version m.json)" == "1.0.0" ]]
+          [ -n "$(grep -c x f)" ]
+          [ $(( $(date +%s) - started )) -ge "$TIMEOUT" ]
+          test "$N" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || exit 1
+          [ -n "$(cat ev/asserted.txt 2>/dev/null)" ] || exit 1
+          [ "$(cat ev/asserted.txt 2>/dev/null)" = "1" ] || exit 1
+          [ -n "$(cat ev/other.txt 2>/dev/null)" ] || exit 1
+          [ "$(cat ev/not-asserted.txt 2>/dev/null)" = "1" ] || exit 1
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          script: |
+            V=$(probe || true)
+            echo "installed versionName: '${V}'"
+            test "$V" = "1.0.0" || exit 1
+            V=$(probe || true); [ -n "$V" ] || exit 1
+            V=$(probe || true); test "$V" = "1.0.0" || exit 1
+            if [ -n "$HOME" ]; then echo ok; fi
+            if [ -n "$V" ]; then
+              echo ok
+            fi
+            python3 - <<'GATEPY'
+            print("planted")
+            GATEPY
+            for L in a b; do echo "$L"; done
+            for L in a b; do
+              echo "$L"
+            done
+      - uses: ./.github/actions/android-emu
+        with:
+          script: |
+            DPI=$(sed -n 's/.*density: *\\([0-9]*\\).*/\\1/p' ev/density.txt)
+            python3 assert.py "$DPI"
+            DPI=$(sed -n 's/.*density: *\\([0-9]*\\).*/\\1/p' ev/density.txt); python3 assert.py "$DPI"
+      - run: |
+          V=$(probe || true)
+          test "$V" = "1.0.0" || exit 1
+'''
+
+
+def self_test():
+    """Plant every shape both rules exist for, and prove each is still caught or still allowed."""
+    with tempfile.NamedTemporaryFile('w', suffix='.yml', delete=False) as fh:
+        fh.write(SELF_TEST)
+        path = fh.name
+    try:
+        found = findings([path])
+    finally:
+        os.unlink(path)
+    by_line = {}
+    for _p, n, rule, detail in found:
+        by_line.setdefault(n, []).append(rule)
+    problems = []
+
+    def caught(n, rule, what):
+        if rule not in by_line.get(n, []):
+            problems.append('not caught: %s (line %d)' % (what, n))
+
+    def allowed(n, what):
+        if n in by_line:
+            problems.append('flagged: %s (line %d: %s)' % (what, n, by_line[n]))
+
+    # rule 1, in a run: block (lines 5-17)
+    caught(5, 'empty-read', 'a hash compared against a literal')
+    caught(6, 'empty-read', 'two reads compared against each other')
+    allowed(7, 'a counter pipeline (wc -l always prints a number)')
+    allowed(8, 'the captured-value idiom, which is one of the fixes')
+    caught(9, 'empty-read', 'a read on the right-hand side')
+    caught(10, 'empty-read', 'a [[ ]] comparison')
+    allowed(11, 'grep -c, which always prints a count')
+    allowed(12, 'an arithmetic expansion')
+    allowed(13, 'grep -vc, which always prints a count')
+    allowed(15, 'the assert-then-compare pair')
+    caught(17, 'empty-read', 'a comparison of a read that was never asserted')
+
+    # rule 2, in a script: block under the emulator runner (lines 21-35)
+    caught(22, 'script-lines', 'a variable set on one line and echoed on another')
+    caught(23, 'script-lines', 'a variable set on one line and tested on another')
+    allowed(24, 'a same-line capture that asserts before it compares')
+    allowed(25, 'a same-line capture that compares')
+    allowed(26, 'a one-line if')
+    caught(27, 'script-lines', 'an if that opens on one line')
+    caught(29, 'script-lines', 'a fi alone on its line')
+    caught(30, 'script-lines', 'a heredoc, whose body lines run as their own commands')
+    allowed(33, 'a one-line for loop')
+    caught(34, 'script-lines', 'a for that opens on one line')
+    caught(36, 'script-lines', 'a done alone on its line')
+
+    # rule 2, through the shared composite action, which forwards to the same runner (lines 38-42)
+    caught(41, 'script-lines', 'a variable set on one line and used on another')
+    allowed(42, 'a same-line capture that uses its value on the same line')
+
+    # a run: block is one shell, so a variable may cross its lines (lines 43-45)
+    allowed(44, 'a variable set on one line and tested on another inside a run: block')
+    allowed(45, 'the captured-value idiom inside a run: block')
+
+    if problems:
+        print('FAIL: a rule of the gate check no longer works:')
+        for p in problems:
+            print('  ' + p)
+        return 1
+    print('PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, '
+          'and still ignores counters, arithmetic and the captured-value idiom; rule 2 still catches '
+          'a variable that crosses a line and a construct that spans lines in a one-shell-per-line '
+          'script: block, through the runner and through the shared action, and still leaves a run: '
+          'block alone')
+    return 0
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    only = None
+    if '--rule' in argv:
+        only = argv[argv.index('--rule') + 1]
+    paths = targets()
+    bad = findings(paths)
+    inert = inert_set_e(paths)
+    if only:
+        bad = [b for b in bad if b[2] == only]
+    if bad:
+        n_read = sum(1 for b in bad if b[2] == 'empty-read')
+        n_line = sum(1 for b in bad if b[2] == 'script-lines')
+        if n_read:
+            print(f'FAIL: {n_read} comparison(s) can be decided by an empty read.')
+            print('      Assert the read is non-empty in its own statement, with its own message, and')
+            print('      only then compare. A comparison that two empty reads can make true proves')
+            print('      nothing while the step goes green.')
+            for path, n, rule, detail in bad:
+                if rule != 'empty-read':
+                    continue
+                print(f'  {path}:{n}  {detail}')
+        if n_line:
+            print(f'FAIL: {n_line} line(s) in a one-shell-per-line script: block cannot see what '
+                  f'they name.')
+            print('      reactivecircus/android-emulator-runner runs each line as its own sh -c, so a')
+            print('      variable set on one line is empty on the next and a construct that spans')
+            print('      lines never runs. Keep the capture and its use on one line, or write the')
+            print('      value to a file and read it back.')
+            for path, n, rule, detail in bad:
+                if rule != 'script-lines':
+                    continue
+                print(f'  {path}:{n}  {detail}')
+        if inert:
+            print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is '
+                  f'inert under this runner: each line is its own process')
+        return 1
+    read_ok = ('PASS: every comparison with a command substitution for an operand is preceded by a '
+               'non-empty assertion of that same read')
+    line_ok = ('PASS: no one-shell-per-line script: block reads a variable set on another line or '
+               'contains a line that cannot run on its own')
+    if only == 'empty-read':
+        print(read_ok)
+    elif only == 'script-lines':
+        print(line_ok)
+    else:
+        print(read_ok + ', and no one-shell-per-line script: block reads a variable set on another '
+              'line or contains a line that cannot run on its own')
+    if inert:
+        print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is inert '
+              f'under this runner: each line is its own process')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

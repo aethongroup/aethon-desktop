@@ -34,7 +34,9 @@ jobs:
             echo "FAIL: the repo's sw.js is not at $B, so this tree is not the build being released"; grep -n 'prism-static-v' prism/desk-src/app/sw.js; exit 1; }
           rm -rf /tmp/out && node tools/release/stamp-build.mjs --src prism/desk-src/app --out /tmp/out
           node tools/release/page-integrity.mjs /tmp/out --require-stamp
-          test "$(grep -o 'name="build" content="[^"]*"' /tmp/out/index.html | head -1)" = "name=\"build\" content=\"$B\"" || {
+          _match_1="$(grep -o 'name="build" content="[^"]*"' /tmp/out/index.html | head -1 || true)"
+          [ -n "${_match_1}" ] || { echo "FAIL: nothing was compared: -1 carries no match, so the read gave nothing"; exit 1; }
+          test "$_match_1" = "name=\"build\" content=\"$B\"" || {
             echo "FAIL: the stamped page does not carry $B"; exit 1; }
           jq -e --arg b "$B" '.build==$b and .product=="prism"' /tmp/out/version.json >/dev/null || {
             echo "FAIL: version.json in this tree does not carry $B"; cat /tmp/out/version.json 2>/dev/null | head -c 200; exit 1; }

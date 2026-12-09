@@ -60,24 +60,14 @@ jobs:
             adb shell input keyevent 3 || true
             sleep 3
             adb exec-out screencap -p > ev/home.png
-            {
-              echo '--- before the launch'
-              adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
-              adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true
-              adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true
-            } > ev/focus.log
+            { echo '--- before the launch'; adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true; adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true; adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true; } > ev/focus.log
             # shoot as fast as the shell allows from the moment of launch, so a frame exists inside
             # the cover's lifetime as well as after it
             ( adb shell am start -W -n app.sentrix/.MainActivity > ev/start.txt 2>&1 ) &
             for i in 1 2 3 4 5 6 7 8 9 10; do adb exec-out screencap -p > ev/f$i.png 2>/dev/null || true; sleep 0.12; done
             wait || true
             sleep 4
-            {
-              echo '--- after the launch'
-              adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
-              adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true
-              adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true
-            } >> ev/focus.log
+            { echo '--- after the launch'; adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true; adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true; adb shell dumpsys power 2>/dev/null | grep -m1 mWakefulness || true; } >> ev/focus.log
             echo '--- focus'; cat ev/focus.log
             adb exec-out screencap -p > ev/after.png
             adb logcat -d -s SentrixCover:I > ev/cover.log || true

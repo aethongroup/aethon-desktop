@@ -59,8 +59,12 @@ jobs:
             cat ev/prism-after.txt ev/forge-after.txt
             grep -q 'versionName=1.0.46' ev/prism-after.txt
             grep -q 'versionName=1.0.6' ev/forge-after.txt
-            [ "$(grep firstInstallTime ev/prism-before.txt)" = "$(grep firstInstallTime ev/prism-after.txt)" ]
-            [ "$(grep firstInstallTime ev/forge-before.txt)" = "$(grep firstInstallTime ev/forge-after.txt)" ]
+            [ -n "$(grep firstInstallTime ev/prism-before.txt || true)" ] || { echo "FAIL: nothing was compared: ev/prism-before.txt carries no firstInstallTime, so this run never measured the install before the update"; exit 1; }
+            [ -n "$(grep firstInstallTime ev/prism-after.txt || true)" ] || { echo "FAIL: nothing was compared: ev/prism-after.txt carries no firstInstallTime, so this run never measured the install after the update"; exit 1; }
+            [ "$(grep firstInstallTime ev/prism-before.txt || true)" = "$(grep firstInstallTime ev/prism-after.txt || true)" ] || { echo "FAIL: the PRISM update reinstalled the app: firstInstallTime went from $(grep firstInstallTime ev/prism-before.txt || true) to $(grep firstInstallTime ev/prism-after.txt || true)"; exit 1; }
+            [ -n "$(grep firstInstallTime ev/forge-before.txt || true)" ] || { echo "FAIL: nothing was compared: ev/forge-before.txt carries no firstInstallTime, so this run never measured the install before the update"; exit 1; }
+            [ -n "$(grep firstInstallTime ev/forge-after.txt || true)" ] || { echo "FAIL: nothing was compared: ev/forge-after.txt carries no firstInstallTime, so this run never measured the install after the update"; exit 1; }
+            [ "$(grep firstInstallTime ev/forge-before.txt || true)" = "$(grep firstInstallTime ev/forge-after.txt || true)" ] || { echo "FAIL: the FORGE update reinstalled the app: firstInstallTime went from $(grep firstInstallTime ev/forge-before.txt || true) to $(grep firstInstallTime ev/forge-after.txt || true)"; exit 1; }
             adb shell am force-stop com.android.launcher3 || true
             adb shell input keyevent KEYCODE_HOME; sleep 3
             adb shell input swipe 540 1700 540 500 300; sleep 3

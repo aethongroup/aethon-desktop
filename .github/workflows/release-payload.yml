@@ -52,7 +52,9 @@ jobs:
         run: |
           set -e
           P="${{ inputs.product }}"
-          test "$(jq -r 'has("'"$P"'")' tools/release/products.json)" = "true" || {
+          _jq_has_p="$(jq -r 'has("'"$P"'")' tools/release/products.json || true)"
+          [ -n "${_jq_has_p}" ] || { echo "FAIL: nothing was compared: jq printed nothing for tools/release/products.json"; exit 1; }
+          test "$_jq_has_p" = "true" || {
             echo "FAIL: products.json has no $P entry, so the chain does not know this product's site, tree or build id"; exit 1; }
           echo "PRODUCT=$P" >> "$GITHUB_ENV"
           echo "SITE=$(jq -r --arg p "$P" '.[$p].site' tools/release/products.json)" >> "$GITHUB_ENV"

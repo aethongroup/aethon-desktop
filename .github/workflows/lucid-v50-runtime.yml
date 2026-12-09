@@ -51,9 +51,7 @@ jobs:
             adb pull /sdcard/u.xml ev/ui-dark.xml >/dev/null 2>&1 || true
             echo "--- visible text nodes (dark) ---"
             python3 lv50/dump.py || true
-            for L in Theme Settings Light; do
-              if python3 lv50/ui.py tap "$L" >/dev/null 2>&1; then echo "tapped $L"; sleep 2; break; fi
-            done
+            for L in Theme Settings Light; do if python3 lv50/ui.py tap "$L" >/dev/null 2>&1; then echo "tapped $L"; sleep 2; break; fi; done
             adb exec-out screencap -p > ev/2-light.png
             adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
             adb pull /sdcard/u2.xml ev/ui-light.xml >/dev/null 2>&1 || true

@@ -52,7 +52,9 @@ jobs:
           TAG="${{ inputs.payload_tag }}"
           BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
-          test "$(jq -r .payload_tag /tmp/manifest.json)" = "$TAG" || { echo "FAIL: the manifest does not belong to $TAG"; exit 1; }
+          _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
+          [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
+          test "$_jq_payload_tag" = "$TAG" || { echo "FAIL: the manifest does not belong to $TAG"; exit 1; }
           NAME=$(jq -r '.assets.desktop.name // .assets.web.name // empty' /tmp/manifest.json)
           SHA=$(jq -r '.assets.desktop.sha256 // .assets.web.sha256 // empty' /tmp/manifest.json)
           test -n "$NAME" -a -n "$SHA" || { echo "FAIL: the manifest names no desktop payload"; cat /tmp/manifest.json; exit 1; }
@@ -237,7 +239,9 @@ jobs:
           if grep -qE '^[/\\]node_modules' /tmp/asar-list.txt || grep -qE '^[/\\]dist[/\\]' /tmp/asar-list.txt; then echo "FAIL: the package carries node_modules or dist/"; exit 1; fi
           rm -rf /tmp/x && mkdir -p /tmp/x && npx --yes @electron/asar extract "$ASAR" /tmp/x
           grep -q "UPDATE_BASE" /tmp/x/main.js || { echo "FAIL: the packaged main.js has no updater"; exit 1; }
-          test "$(node -e 'console.log(require("/tmp/x/package.json").version)')" = "${{ inputs.version }}" || { echo "FAIL: the packaged app does not report ${{ inputs.version }}"; exit 1; }
+          _ver_prism_build_desktop="$(node -e 'console.log(require("/tmp/x/package.json").version)' || true)"
+          [ -n "${_ver_prism_build_desktop}" ] || { echo "FAIL: nothing was compared: the package version read came back empty"; exit 1; }
+          test "$_ver_prism_build_desktop" = "${{ inputs.version }}" || { echo "FAIL: the packaged app does not report ${{ inputs.version }}"; exit 1; }
           # The web bytes inside the package must be the payload's, file for file.
           # macOS leaves .DS_Store in the bundle and Windows can leave Thumbs.db; neither is web
           # content, and counting them would fail a package that is otherwise identical to the payload.
@@ -310,7 +314,9 @@ jobs:
           # over everything that is about to be attached.
           rm -f out/SHA256SUMS.txt
           ( cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
-          test "$(wc -l < out/SHA256SUMS.txt | tr -d ' ')" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
+          _lines="$(wc -l < out/SHA256SUMS.txt | tr -d ' ' || true)"
+          [ -n "${_lines}" ] || { echo "FAIL: nothing was compared: wc printed no count for out/SHA256SUMS.txt"; exit 1; }
+          test "$_lines" = "$(ls out | grep -vc '^SHA256SUMS.txt$')" || {
             echo "FAIL: SHA256SUMS.txt does not cover every asset"; exit 1; }
           ls -l out
           gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || \

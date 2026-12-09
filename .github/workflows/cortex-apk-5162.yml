@@ -30,7 +30,9 @@ jobs:
           ls -l cx5162/CORTEX-Android-5.16.2.apk cx5162/CORTEX-Android-5.16.2-gate.apk
           sha256sum cx5162/CORTEX-Android-5.16.2.apk | tee cx5162/check.sha256
           unzip -p cx5162/CORTEX-Android-5.16.2.apk assets/app.js | grep -c 'omni.welcome' | tee cx5162/welcome.txt
-          test "$(cat cx5162/welcome.txt)" = "1"
+          _read_cx5162_welcome_txt="$(cat cx5162/welcome.txt 2>/dev/null || true)"
+          [ -n "${_read_cx5162_welcome_txt}" ] || { echo "FAIL: nothing was compared: cx5162/welcome.txt was never read (missing or empty)"; exit 1; }
+          [ "${_read_cx5162_welcome_txt}" = "1" ] || { echo "FAIL: cx5162/welcome.txt reads ${_read_cx5162_welcome_txt}, not 1"; exit 1; }
           if unzip -l cx5162/CORTEX-Android-5.16.2.apk | grep -q 'cortex-firstopen'; then echo "FAIL: the packaging layer still carries its own first-open screen"; exit 1; fi
           if unzip -p cx5162/CORTEX-Android-5.16.2.apk assets/index.html | grep -q 'cortex-firstopen'; then echo "FAIL: index.html still loads a packaging first-open screen"; exit 1; fi
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging cx5162/CORTEX-Android-5.16.2.apk | grep -q "versionCode='50'"

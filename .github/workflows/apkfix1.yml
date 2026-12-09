@@ -21,8 +21,12 @@ jobs:
           curl -sL 'https://drive.usercontent.google.com/download?id=153N5Iaru5APGd9wmB7-KKwkkESYBXYbh&export=download&confirm=t' -o LUCID-Android.apk
           curl -sL 'https://drive.usercontent.google.com/download?id=1SNUW9rlSFm0zFnBu0-ytKjPOB73f4VU7&export=download&confirm=t' -o OMNIVERSE-Android.apk
           ls -l *.apk
-          test $(stat -c %s LUCID-Android.apk) -gt 100000
-          test $(stat -c %s OMNIVERSE-Android.apk) -gt 100000
+          _size_lucid_android_apk="$(stat -c %s LUCID-Android.apk 2>/dev/null || true)"
+          [ -n "$_size_lucid_android_apk" ] || { echo "FAIL: nothing was measured: LUCID-Android.apk is missing, so the download is empty or absent"; exit 1; }
+          test "$_size_lucid_android_apk" -gt 100000 || { echo "FAIL: LUCID-Android.apk is $_size_lucid_android_apk bytes, not a real download"; exit 1; }
+          _size_omniverse_android_apk="$(stat -c %s OMNIVERSE-Android.apk 2>/dev/null || true)"
+          [ -n "$_size_omniverse_android_apk" ] || { echo "FAIL: nothing was measured: OMNIVERSE-Android.apk is missing, so the download is empty or absent"; exit 1; }
+          test "$_size_omniverse_android_apk" -gt 100000 || { echo "FAIL: OMNIVERSE-Android.apk is $_size_omniverse_android_apk bytes, not a real download"; exit 1; }
           md5sum *.apk
           gh release upload lucid-v1.2 LUCID-Android.apk --clobber --repo ${{ github.repository }}
           gh release upload omniverse-v3.1.1 OMNIVERSE-Android.apk --clobber --repo ${{ github.repository }}

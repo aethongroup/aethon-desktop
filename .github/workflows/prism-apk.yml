@@ -20,5 +20,7 @@ jobs:
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1VOSPembm_LQbnlta_m8H9lFaPXP6I8pF&export=download&confirm=t' -o PRISM-Android.apk
           ls -l PRISM-Android.apk
-          test $(stat -c %s PRISM-Android.apk) -gt 100000
+          _size_prism_android_apk="$(stat -c %s PRISM-Android.apk 2>/dev/null || true)"
+          [ -n "$_size_prism_android_apk" ] || { echo "FAIL: nothing was measured: PRISM-Android.apk is missing, so the download is empty or absent"; exit 1; }
+          test "$_size_prism_android_apk" -gt 100000 || { echo "FAIL: PRISM-Android.apk is $_size_prism_android_apk bytes, not a real download"; exit 1; }
           gh release upload prism-v1.0.2 PRISM-Android.apk --clobber --repo ${{ github.repository }}

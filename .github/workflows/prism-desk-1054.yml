@@ -31,7 +31,9 @@ jobs:
           set -e
           cp -r prism/desk-src work
           echo "embedded web md5: $(md5sum work/app/index.html | cut -d' ' -f1)"
-          test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "d7d8effa606140080ad740d5b273e594" || { echo "FAIL: embedded index.html is not the live DATUM build"; exit 1; }
+          _got_work_app_index_html="$(md5sum work/app/index.html | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_app_index_html}" ] || { echo "FAIL: nothing was compared: work/app/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_app_index_html" = "d7d8effa606140080ad740d5b273e594" || { echo "FAIL: embedded index.html is not the live DATUM build"; exit 1; }
           printf '%s\n' "// CI only: runners have no GPU. Ignored unless AETHON_NOGPU=1 is set." "if (process.env.AETHON_NOGPU === '1') { const _a=require('electron').app; _a.commandLine.appendSwitch('disable-gpu'); _a.commandLine.appendSwitch('disable-gpu-compositing'); _a.commandLine.appendSwitch('disable-gpu-sandbox'); _a.commandLine.appendSwitch('in-process-gpu'); _a.disableHardwareAcceleration(); }" > ci-guard.js
           cat work/main.js >> ci-guard.js
           mv ci-guard.js work/main.js
