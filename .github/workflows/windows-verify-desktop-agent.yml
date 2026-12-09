@@ -6,15 +6,10 @@
 # there. verify/windows-check.ps1 is byte-identical to what the lane wrote.
 name: windows-verify-desktop-agent
 
+# Dispatch only. The tree it runs lives on verify/lucid-desk-agent-windows, not on main, so a push
+# trigger here would fire a job that measures nothing on every commit that touches this file.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'lucid-desk-agent-src/src/**'
-      - 'lucid-desk-agent-src/ps/**'
-      - 'lucid-desk-agent-src/verify/**'
-      - '.github/workflows/windows-verify-desktop-agent.yml'
 
 jobs:
   verify:
