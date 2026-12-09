@@ -506,6 +506,12 @@ jobs:
             echo "The store at almahdy-store.pages.dev as an app: full screen, no browser bar, back button, and it updates itself inside the app."
             echo "signing: $CERT"
           } > "$NOTES"
+          # The code is derived from the version name, never typed, and it has to rise above the highest
+          # code ever shipped for THIS package (tools/published-versioncode.txt, one line per
+          # applicationId). Al-Mahdi shipped 1.0.18 as 10018 and 1.0.19 as 1019, and every release since
+          # is 10xx, so a phone holding 1.0.18 refuses all of them with "App not installed" while the
+          # in-app updater keeps offering them by name. This refuses that build here instead.
+          python3 tools/check-versioncode.py --apk "$APK"
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
           gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber
