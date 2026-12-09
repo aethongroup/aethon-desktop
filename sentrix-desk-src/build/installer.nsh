@@ -36,6 +36,7 @@
   FileWrite $9 "$$ErrorActionPreference='SilentlyContinue'$\r$\n"
   FileWrite $9 "$$log=$$env:TEMP+'\ident-migrate.log'$\r$\n"
   FileWrite $9 "$$sw=[Diagnostics.Stopwatch]::StartNew()$\r$\n"
+  FileWrite $9 "$$script:oldPid=0$\r$\n"
   FileWrite $9 "function L([string]$$m){ Add-Content -LiteralPath $$log -Value ('['+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s] '+$$m) -Encoding UTF8 }$\r$\n"
   FileWrite $9 "L 'migrate start'$\r$\n"
   ; A 32-bit reader of HKLM\Software is redirected to WOW6432Node, and this hook's PowerShell is 32-bit
@@ -69,6 +70,9 @@
   FileWrite $9 "    L ('uninstaller: '+$$tmp)$\r$\n"
   FileWrite $9 "    $$out=$$env:TEMP+'\sentrix-old-uninstall.out'$\r$\n"
   FileWrite $9 "    $$pr=Start-Process -FilePath $$tmp -ArgumentList '/S' -PassThru -RedirectStandardOutput $$out -RedirectStandardError ($$out+'.err') -ErrorAction SilentlyContinue$\r$\n"
+  ; The pid plus the start time is the identity of the process this hook started. A name is not:
+  ; "sentrix-old-uninstall" is a string the hook chose, not a thing only this hook can own.
+  FileWrite $9 "    if($$pr){ try{ $$script:oldPid=$$pr.Id; $$script:oldStart=$$pr.StartTime }catch{ $$script:oldPid=0 } }$\r$\n"
   FileWrite $9 "    if($$pr){$\r$\n"
   FileWrite $9 "      L ('uninstaller started pid '+$$pr.Id)$\r$\n"
   FileWrite $9 "      if($$pr.WaitForExit(120000)){ L ('uninstaller exit '+$$pr.ExitCode) }$\r$\n"
@@ -110,11 +114,20 @@
   FileWrite $9 "L 'old program folder removed'$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   ; A grandchild that outlives the script keeps whatever handles it inherited, and an installer
-  ; waiting on those handles waits forever with a window up and nothing written. Kill the copy of the
-  ; old uninstaller this hook made, by the name this hook gave it, before the script returns.
-  FileWrite $9 "$$sx=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$_.CommandLine -and ($$_.CommandLine -match 'sentrix-old-uninstall') })$\r$\n"
-  FileWrite $9 "L ('old uninstaller processes still alive: '+$$sx.Count)$\r$\n"
-  FileWrite $9 "foreach($$x in $$sx){ & taskkill /T /F /PID $$x.ProcessId 2>&1 | ForEach-Object { L ('leftover kill: '+$$_) } }$\r$\n"
+  ; waiting on those handles waits forever with a window up and nothing written. So if the copy of the
+  ; old uninstaller this hook started is still alive, kill it - by the pid recorded when it was
+  ; started, and only if the process at that pid still has the start time recorded then. A name
+  ; would be a guess about identity, and a kill by name can take down something this hook never
+  ; started on a machine where the person has other things running.
+  FileWrite $9 "if($$script:oldPid){$\r$\n"
+  FileWrite $9 "  $$q=Get-Process -Id $$script:oldPid -ErrorAction SilentlyContinue$\r$\n"
+  FileWrite $9 "  if(-not $$q){ L ('leftover check: pid '+$$script:oldPid+' is gone, nothing to kill') }$\r$\n"
+  FileWrite $9 "  else{$\r$\n"
+  FileWrite $9 "    $$same=$$false; try{ $$same=( $$q.StartTime -eq $$script:oldStart ) }catch{ $$same=$$false }$\r$\n"
+  FileWrite $9 "    if($$same){ L ('leftover check: pid '+$$script:oldPid+' is still the uninstaller this hook started, killing that pid and its tree'); & taskkill /T /F /PID $$script:oldPid 2>&1 | ForEach-Object { L ('leftover kill: '+$$_) } }$\r$\n"
+  FileWrite $9 "    else{ L ('not killing pid '+$$script:oldPid+': alive, but its start time is not the one recorded, so it is not the process this hook started') }$\r$\n"
+  FileWrite $9 "  }$\r$\n"
+  FileWrite $9 "} else { L 'leftover check: no uninstaller pid was recorded, nothing to kill' }$\r$\n"
   FileWrite $9 "L ('migrate done in '+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s')$\r$\n"
   FileClose $9
 
