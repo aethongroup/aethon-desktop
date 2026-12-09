@@ -238,11 +238,6 @@
   },
   {
    "file": "cortex/desk-src/app/app.js",
-   "var": "l",
-   "reason": "frozen 2026-12-09: cortex owns this file and decides"
-  },
-  {
-   "file": "cortex/desk-src/app/app.js",
    "var": "m",
    "reason": "frozen 2026-12-09: cortex owns this file and decides"
   },

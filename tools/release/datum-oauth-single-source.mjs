@@ -96,7 +96,11 @@ const LOAD_RE = /(?:src\s*=\s*"|src\s*=\s*'|\.src\s*=\s*"|\.src\s*=\s*')([^"']*d
 export function checkTree(root, surfaces, pin, templatePath) {
   const fail = [];
   const canon = pinUrl(pin);
-  const template = fs.existsSync(templatePath) ? fs.readFileSync(templatePath) : null;
+  // Read, or say which file could not be read. An existence check that substitutes null leaves R6 to
+  // report a missing template as a mismatch it never measured; a read that throws names the file.
+  let template = null;
+  try { template = fs.readFileSync(templatePath); }
+  catch (e) { fail.push(`R6 the template ${path.relative(root, templatePath)} could not be read: ${e.code || e.message}`); }
 
   for (const s of surfaces) {
     const dir = path.join(root, s.dir);

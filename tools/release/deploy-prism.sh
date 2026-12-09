@@ -56,8 +56,23 @@ jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version=
 # Anything else that differs, even one byte of one pack, runs the old check and fails the deploy.
 VERSION_ONLY=0
 LIVE_BASE="https://${PROJECT}-axd.pages.dev"
-if [ "$(curl -fsS "$LIVE_BASE/" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$OUT/index.html" | cut -d' ' -f1)" ] \
-   && [ "$(curl -fsS "$LIVE_BASE/sw.js" | sha256sum | cut -d' ' -f1)" = "$(sha256sum "$OUT/sw.js" | cut -d' ' -f1)" ]; then
+# The live bytes are read once into files and asserted non-empty before anything is compared. An empty
+# read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
+# decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
+# that was never fetched. An empty read here falls through to the full check, which fails the deploy.
+_got_live_index="$(curl -fsS "$LIVE_BASE/" || true)"
+_got_live_sw="$(curl -fsS "$LIVE_BASE/sw.js" || true)"
+_live_ok=0
+if [ -n "$_got_live_index" ] && [ -n "$_got_live_sw" ]; then
+  _live_index_hash="$(printf '%s' "$_got_live_index" | sha256sum | cut -d' ' -f1)"
+  _live_sw_hash="$(printf '%s' "$_got_live_sw" | sha256sum | cut -d' ' -f1)"
+  _built_index_hash="$(sha256sum "$OUT/index.html" | cut -d' ' -f1)"
+  _built_sw_hash="$(sha256sum "$OUT/sw.js" | cut -d' ' -f1)"
+  if [ "$_live_index_hash" = "$_built_index_hash" ] && [ "$_live_sw_hash" = "$_built_sw_hash" ]; then _live_ok=1; fi
+else
+  echo "the live site did not answer with both index.html and sw.js, so the version-only exception cannot be judged"
+fi
+if [ "$_live_ok" = 1 ]; then
   PZ=$(mktemp -d)
   if gh release download "prism-web-${B}" --repo "$REPO" -p "prism-${B}-web.zip" -D "$PZ" >/dev/null 2>&1 \
      && unzip -q "$PZ/prism-${B}-web.zip" -d "$PZ/z" 2>/dev/null; then

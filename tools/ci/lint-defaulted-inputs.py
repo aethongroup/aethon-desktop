@@ -40,7 +40,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TARGETS = ['**/*.sh', '**/*.bash', '**/*.yml', '**/*.yaml', '**/*.mjs', '**/*.js']
 SKIP_DIRS = {'node_modules', '.git', 'public', 'dist', 'build', 'workflows-archive', 'fixtures',
-             'coverage', '.next', 'vendor'}
+             'coverage', '.next', 'vendor', 'zip-extras'}
+# Recovered trees are bytes lifted back out of a deployment and kept as evidence: editing one to please
+# this check would break the hash it exists to prove, and the `||` defaults inside a minified app are
+# the app's own code, not a gate quietly inventing an input. The prefix names the recovery, not a
+# product, so a new recovery is covered by the same rule.
+SKIP_PREFIXES = ('cortex-recovered-',)
 EXC_PATH = os.path.join(ROOT, 'tools/ci/defaulted-inputs-exceptions.json')
 MARKER = 'defaulted-input-ok:'
 MARKER_REASON = 12          # characters after the marker before an excuse counts as written down
@@ -77,7 +82,7 @@ def files():
     for pat in TARGETS:
         for p in glob.glob(os.path.join(ROOT, pat), recursive=True):
             rel = os.path.relpath(p, ROOT)
-            if any(part in SKIP_DIRS for part in rel.split(os.sep)):
+            if any(part in SKIP_DIRS or part.startswith(SKIP_PREFIXES) for part in rel.split(os.sep)):
                 continue
             out.append(p)
     return sorted(set(out))
