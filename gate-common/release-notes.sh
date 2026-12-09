@@ -141,6 +141,7 @@ cmd_write() {
 
   local body="$product desktop $version, built from the shell $stamp that $site was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
   [ -n "${EXTRA_NOTE:-}" ] && body="$body $EXTRA_NOTE"
+  rm -rf "$tmp"
   gh release edit "$tag" --notes "$body"
   echo "note written from the payload ($n asset(s) read, stamp $stamp):"
   printf '%s\n' "$body"
@@ -171,6 +172,7 @@ cmd_check() {
     fi
   done
   [ "$n" -gt 0 ] || { echo "FAIL: $tag carries no package to check"; exit 1; }
+  rm -rf "$tmp"
   [ "$bad" -eq 0 ] || { echo "FAIL: $tag's body does not describe its payload"; exit 1; }
   echo "PASS: every one of $n asset(s) carries the shell the body names ($body_stamp)"
 }
