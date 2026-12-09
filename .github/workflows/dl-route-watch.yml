@@ -60,44 +60,46 @@ jobs:
         run: |
           set -euo pipefail
           rm -f /tmp/route-failures.txt /tmp/route-checked.txt
-          # Each rule, read from the generator's own output: path and the asset it must land on.
-          grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects \
-            | awk '{print $1" "$2}' > /tmp/rules.txt
-          # A release published after the site's own last build cannot be in the site yet, and the
-          # rebuild that puts it there runs on the release event and every fifteen minutes. Judging the
-          # site against a rule set derived from a feed newer than the site is a check that reports
-          # failure for a condition that is by design - it fired on EON 1.12.11 and on REDLINE 0.8.41
-          # and CORTEX 5.86.0 before that. So the window is made explicit: any rule whose expected
-          # asset was published after the site's build time is reported as lagging and is not a failure,
-          # and every other rule is still checked exactly as before. This does not widen a timeout; a
-          # route that is wrong for any other reason still fails.
-          # The build time is read with curl, not from python: the Pages host answers python's default
-          # user agent with 403, and on 9 Dec that made this whole tolerance a no-op - it read an empty
-          # build time, held nothing back, and failed two PRISM routes that were a rebuild behind.
-          BUILT=$(curl -sS --max-time 20 "$SITE/build.json" 2>/dev/null | jq -r '.generated // empty' 2>/dev/null || true)
-          export BUILT
+          # The expected rules come from the site's OWN feed, not from the releases. One comparison was
+          # answering two questions - is the site consistent with the feed it serves, and is that feed
+          # current - and mixing them reddened eight EON routes on 9 Dec: a deploy stamped its build
+          # time forty-one seconds after the release its feed had been generated before, so the site
+          # was a release behind while being perfectly consistent with the feed it actually served.
+          # Freshness is its own step now, judged on its own clock.
+          curl -fsS --max-time 20 "$SITE/versions.json" -o /tmp/site-feed.json
           python3 - <<'PY'
-          import json, os
-          built = os.environ.get('BUILT', '').strip()
-          if not built:
-              print('could not read the site build time; every rule is checked')
-          feed = json.load(open('/tmp/dl/versions.json'))
-          published = {}
-          # The urls live under platforms, not directly under the product: reading prod.values() walked
-          # the product name and label and found no urls at all, so nothing could ever be held back.
-          for prod in (feed.get('products') or {}).values():
-              for v in (prod.get('platforms') or {}).values():
-                  if isinstance(v, dict) and v.get('url'):
-                      published[v['url']] = v.get('published') or ''
-          keep, lag = [], []
-          for line in open('/tmp/rules.txt'):
-              path, want = line.split()
-              pub = published.get(want, '')
-              (lag if (built and pub and pub > built) else keep).append((path, want, pub))
-          open('/tmp/rules.txt', 'w').write(''.join('%s %s\n' % (p, w) for p, w, _ in keep))
-          print('site built %s; %d rule(s) to check, %d held back because the asset was published after that build' % (built, len(keep), len(lag)))
-          for p, w, pub in lag:
-              print('  lagging (not a failure): %s published %s' % (p, pub))
+          import json, re
+          d = json.load(open('/tmp/site-feed.json'))
+          # The feed keys products by their canonical name, but the site also publishes a route under
+          # each historical alias (sentrix -> ident), and an install from before the rename calls that
+          # name. Read the alias table from the router itself so a new alias cannot be silently
+          # unchecked, and copy the canonical product's rules under it.
+          src = open('tools/release/datum-dl-worker/worker.js').read()
+          m = re.search(r'var ALIASES = \{([^}]*)\}', src)
+          aliases = dict(re.findall(r'([A-Za-z0-9_]+)\s*:\s*"([A-Za-z0-9_-]+)"', m.group(1))) if m else {}
+          out = []
+          by_product = {}
+          for prod, body in (d.get('products') or {}).items():
+              rows = []
+              for os_, v in (body.get('platforms') or {}).items():
+                  u = str(v.get('url') or '')
+                  if not u.startswith('https://aethon-dl.aethongroup.workers.dev/gh/'):
+                      continue
+                  rows.append((os_, u))
+                  out.append('/dl/%s/%s %s' % (prod, os_, u))
+                  out.append('/latest/%s/%s %s' % (prod, os_, u))
+              by_product[prod] = rows
+          alias_rules = 0
+          for alias, target in aliases.items():
+              for os_, u in by_product.get(target, []):
+                  out.append('/dl/%s/%s %s' % (alias, os_, u))
+                  out.append('/latest/%s/%s %s' % (alias, os_, u))
+                  alias_rules += 1
+          open('/tmp/rules.txt', 'w').write(''.join(l + '\n' for l in out))
+          print('rules the site says it serves: %d, of which %d under %d alias name(s)' % (len(out), alias_rules, len(aliases)))
+          PY
+          RULES=$(wc -l < /tmp/rules.txt)
+          test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
           PY
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           check_route() {
@@ -143,6 +145,49 @@ jobs:
             echo "::error::the deployed router has drifted from this repo, or a release matches no family prefix"
           fi
           exit $rc
+
+      - name: The site's feed is current with the releases
+        run: |
+          set -euo pipefail
+          # A different question from the route check above, and the reason they were split: the site
+          # can be perfectly consistent with a feed that is itself behind. Two exact rules and one
+          # clock. A release published after the site's feed was generated cannot be in it - that is
+          # lag, bounded by the refresh (fifteen-minute cron, plus a dispatch on every publish). A
+          # release published before it and missing is a failure, no window involved. And a feed
+          # older than thirty minutes with newer releases waiting means the refresh itself is broken.
+          python3 - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          site = json.load(open('/tmp/site-feed.json'))
+          fresh = json.load(open('/tmp/dl/versions.json'))
+          gen = site.get('generated') or ''
+          if not gen:
+              print('FAIL: the site feed carries no generated stamp, so nothing can be dated')
+              raise SystemExit(1)
+          when = datetime.fromisoformat(gen.replace('Z', '+00:00'))
+          age_min = (datetime.now(timezone.utc) - when).total_seconds() / 60
+          missing, waiting = [], []
+          for prod, body in (fresh.get('products') or {}).items():
+              for os_, v in (body.get('platforms') or {}).items():
+                  s = ((site.get('products') or {}).get(prod) or {}).get('platforms', {}).get(os_) or {}
+                  if s.get('url') == v.get('url'):
+                      continue
+                  pub = v.get('published') or ''
+                  (waiting if pub and pub > gen else missing).append(
+                      '%s/%s: site serves %s, newest %s published %s' % (prod, os_, s.get('version'), v.get('version'), pub or 'unknown'))
+          print('site feed generated %s (%.1f min ago); %d platform(s) waiting on a newer release' % (gen, age_min, len(waiting)))
+          for w in waiting:
+              print('  lagging: ' + w)
+          if missing:
+              print('FAIL: these releases were already published when the site feed was generated, so the site is missing them:')
+              for m in missing:
+                  print('  ' + m)
+              raise SystemExit(1)
+          if waiting and age_min > 30:
+              print('FAIL: the feed is %.0f minutes old with releases waiting, so the refresh is not running' % age_min)
+              raise SystemExit(1)
+          print('ok: the site feed is current, or waiting on releases it cannot have yet')
+          PY
 
       - name: The feeds are the documents they claim to be
         run: |
