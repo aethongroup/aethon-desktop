@@ -146,7 +146,7 @@ jobs:
           PKG_SHELL=$(grep -oE '<meta name="build" content="[^"]*"' work/app/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
           [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
             echo "FAIL: the assembled app carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE was serving when it was fetched"; exit 1; }
-          echo "shell: $SITE served $SHELL_BUILD at fetch time, and the assembled app carries $PKG_SHELL"
+          echo "shell: ${FETCHED_FROM:-$SITE} served $SHELL_BUILD at fetch time, and the assembled app carries $PKG_SHELL"
           # A caller may also demand a particular shell, and that is not a second source of truth: the
           # site still says what it served, and this only refuses to ship when what it served is not what
           # the caller was told to build. Empty is the default, so no existing caller changes, and the
@@ -290,7 +290,17 @@ jobs:
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          npx electron-builder@25.1.8 --mac --arm64 --x64 --publish never
+          # One invocation per arch, each with its own volume name. Both dmgs used to be built in a
+          # single invocation with one dmg.title, so the arm64 image was created while the x64 volume
+          # "Nur 0.1.2" was still mounted and every hdiutil detach of that name failed - twice on 9 Dec,
+          # at 600 s and again on the re-run, both at the same line. A distinct volume per arch is two
+          # strings; splitting into two jobs would be a second runner for the same defect.
+          npx electron-builder@25.1.8 --mac --x64 --publish never --config.dmg.title="$PRODUCT $VERSION x64"
+          hdiutil detach "/Volumes/$PRODUCT $VERSION x64" 2>/dev/null \
+            || echo "note: the x64 volume was not mounted after its build, which is the normal case"
+          npx electron-builder@25.1.8 --mac --arm64 --publish never --config.dmg.title="$PRODUCT $VERSION arm64"
+          hdiutil detach "/Volumes/$PRODUCT $VERSION arm64" 2>/dev/null \
+            || echo "note: the arm64 volume was not mounted after its build, which is the normal case"
           ls -la dist
           ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
       - name: Read the app back and prove what shipped
