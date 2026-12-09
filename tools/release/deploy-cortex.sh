@@ -48,8 +48,21 @@ case "$MASK" in
 esac
 
 echo "== 5/5 the build ids and /auth on the host"
-curl -fsS "$BASE/version.json" | jq -e --arg b "$V" '.build==$b' >/dev/null || fail "the host's version.json is not build $V"
-curl -fsS "$BASE/sw.js" | grep -q "cortex-${V}" || fail "the host's sw.js is not at cortex-$V"
+# The host answers from an edge that switches its alias per location, so a deploy that has landed can
+# still be read as the previous build for a few seconds. On 2026-12-09 run 48297777051 reported itself
+# failed while the site was already serving the new id - a good deploy calling itself broken, which costs
+# more trust than a real failure. Retry with a bounded budget and fail with the last answer actually seen.
+tries=0
+while :; do
+  HOSTV=$(curl -fsS "$BASE/version.json" 2>/dev/null | jq -r '.build // "none"' 2>/dev/null || echo unreadable)
+  HOSTW=$(curl -fsS "$BASE/sw.js" 2>/dev/null | grep -o 'cortex-[0-9a-z]*' | head -1 || true)
+  [ -n "$HOSTW" ] || HOSTW=none
+  [ "$HOSTV" = "$V" ] && [ "$HOSTW" = "cortex-$V" ] && break
+  tries=$((tries + 1))
+  [ "$tries" -lt 12 ] || fail "after $((tries * 5))s the host still says version.json=$HOSTV and sw.js=$HOSTW, not build $V"
+  echo "   host not switched yet: version.json=$HOSTV sw.js=$HOSTW (attempt $tries of 12)"
+  sleep 5
+done
 SERVED_AUTH=$(curl -fsS "$BASE/auth" | sha256sum | cut -d' ' -f1)
 WANT_AUTH=$(sha256sum tools/release/datum-auth-page.html | cut -d' ' -f1)
 [ "$SERVED_AUTH" = "$WANT_AUTH" ] || fail "/auth serves $SERVED_AUTH, not the template $WANT_AUTH"
