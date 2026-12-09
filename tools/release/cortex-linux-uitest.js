@@ -126,6 +126,31 @@ const conn = async (page) => {
   ok('dots', dots.map((d) => ({ id: d.id, label: d.label, size: d.w + 'x' + d.h, bg: d.bg, kids: d.kids, text: d.text, before: d.before, after: d.after })));
   if (dots.length !== 3) fail('the title bar has ' + dots.length + ' window dots, expected 3');
   if (dots.map((d) => d.label.toLowerCase()).join(',') !== 'close,minimize,maximize') fail('the dots are not close, minimize, maximize in that order: ' + dots.map((d) => d.label).join(','));
+  /* Which chrome the platform draws decides what can be true here. On linux and win32 the window
+     manager draws close/minimize/maximize in the top-right corner, so titlebar.html hides our own
+     dot group (html[data-os="linux"] .wcs, html[data-os="win32"] .wcs { display:none }) and keeps
+     150px clear for the system buttons. A display:none element keeps its computed style and loses
+     its box: the dots measure 0x0 and no pointer event can reach them, so a hover proof there can
+     only ever fail, and it would be asserting something the app is right to make impossible.
+     The proof is therefore per platform and stronger than before, not looser: where the OS draws the
+     buttons, assert the group is hidden and the corner is reserved; where we draw them, the hover,
+     press and no-glyph proof is unchanged. */
+  const chrome = JSON.parse(await T.ev(`(()=>{const w=document.querySelector('.wcs');const b=document.getElementById('bar');
+    const bs=w?[...w.querySelectorAll('button')]:[];
+    return JSON.stringify({os:document.documentElement.dataset.os||'',hasWcs:!!w,dots:bs.length,
+      shown:bs.filter(x=>getComputedStyle(x).display!=='none'&&x.getClientRects().length>0).length,
+      wcsDisplay:w?getComputedStyle(w).display:'',pad:b?parseFloat(getComputedStyle(b).paddingInlineEnd||getComputedStyle(b).paddingRight||'0'):-1})})()`));
+  ok('window-chrome', chrome);
+  if (!chrome.hasWcs) fail('the title bar has no .wcs group, so there is no window-dot group at all');
+  const os = chrome.os || '(none)';
+  const nativeChrome = os === 'linux' || os === 'win32';
+  if (nativeChrome) {
+    if (chrome.shown !== 0) fail('this platform draws its own caption buttons (os=' + os + ') but the app still draws ' + chrome.shown + ' dot(s) of its own, so two sets of controls would share that corner');
+    else ok('dots-hidden', 'os=' + os + ': the window manager draws the caption buttons and the app draws none of its own');
+    if (chrome.wcsDisplay !== 'none') fail('the dot group is display:' + chrome.wcsDisplay + ' on ' + os + ', where the window manager owns that corner');
+    if (chrome.pad !== 150) fail('the title bar reserves ' + chrome.pad + 'px for the system caption buttons; it must keep exactly 150px clear or the CORTEX title sits under them');
+    else ok('caption-corner', 'the bar keeps 150px clear for the system caption buttons');
+  }
   const noGlyph = (d, when) => {
     if (d.kids !== 0) fail('the ' + d.label + ' dot holds ' + d.kids + ' element(s) ' + when + ': the dot must carry no glyph');
     if (d.text) fail('the ' + d.label + ' dot holds the text "' + d.text + '" ' + when);
@@ -135,6 +160,9 @@ const conn = async (page) => {
   for (const d of dots) {
     const rest = await stateOf(d.id);
     noGlyph(rest, 'at rest');
+    /* A hidden dot cannot be hovered or pressed by a pointer; its colours are the window manager's
+       business on those platforms. What must still hold, and does, is that the dot carries no glyph. */
+    if (nativeChrome) continue;
     await T.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
     await sleep(450);
     const hov = await stateOf(d.id);
@@ -155,6 +183,15 @@ const conn = async (page) => {
   }
   const clickDot = async (label) => {
     const d = dots.find((x) => x.label.toLowerCase() === label);
+    if (!d) fail('there is no ' + label + ' dot to click');
+    if (nativeChrome) {
+      /* The pointer cannot reach a display:none dot, so the click is dispatched to the element itself.
+         It runs the same handler a real click runs (z.onclick = () => tb.max()), and every assertion
+         after it still reads the window manager's own state - only the route to the handler changed. */
+      const fired = await T.ev(`(()=>{const b=document.getElementById('${d.id}');if(!b)return 'NO-DOT';b.click();return 'CLICKED'})()`);
+      if (fired !== 'CLICKED') fail('the ' + label + ' dot could not be clicked (' + fired + ')');
+      return;
+    }
     await T.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: d.x, y: d.y });
     await sleep(120);
     await T.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: d.x, y: d.y, button: 'left', clickCount: 1 });
@@ -162,6 +199,7 @@ const conn = async (page) => {
     await T.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: d.x, y: d.y, button: 'left', clickCount: 1 });
   };
 
+  ok('click-route', nativeChrome ? 'element click: the dots are hidden on ' + os + ' and the window manager owns that corner' : 'pointer at the dot coordinates');
   /* The three controls really act. Width is a poor witness - the window opens nearly as wide as the
      1280px screen - so the window manager's own state is read before and after. */
   await clickDot('maximize'); await sleep(2000);

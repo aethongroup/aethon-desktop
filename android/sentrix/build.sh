@@ -29,8 +29,17 @@ SITE=${SITE:-}
 if [ -n "$SITE" ]; then
   sh ../../tools/release/gate/web-parity.sh "$SITE" assets || exit 1
 fi
-VC=${VC:-$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)}
-VN=${VN:-$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)}
+# VC and VN are inputs, not defaults. Reading them out of AndroidManifest.xml when they were unset
+# looked convenient and is how a build gets stamped with whatever number was last written there: the
+# manifest sat at 2.2.13 / 21 while the live releases were 2.2.24 / 33, so a build without VC and VN
+# produced the older number in silence and the only thing that caught it was the publish guard.
+# Refuse instead, the same way this script refuses to run without the keystore.
+VC=${VC:-}
+VN=${VN:-}
+[ -n "$VC" ] || { echo "FAIL: VC is not set. The versionCode is an input - a default goes stale and ships a number that installs over nothing. Example: VC=34 VN=2.2.25 ./build.sh"; exit 1; }
+[ -n "$VN" ] || { echo "FAIL: VN is not set. The versionName is an input for the same reason. Example: VC=34 VN=2.2.25 ./build.sh"; exit 1; }
+case "$VC" in *[!0-9]*|'') echo "FAIL: VC='$VC' is not a whole number"; exit 1;; esac
+case "$VN" in *[!0-9.]*|'') echo "FAIL: VN='$VN' is not a dotted version"; exit 1;; esac
 OUT=${OUT:-Sentrix-Android-$VN.apk}
 # STORE=1 builds the store submission: no REQUEST_INSTALL_PACKAGES, and the updater compiled with
 # STORE_BUILD=true so it never checks, downloads or installs. STORE=0 (the default) is the channel
