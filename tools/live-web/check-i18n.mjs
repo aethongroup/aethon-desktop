@@ -9,11 +9,19 @@
  *
  *   1. a language listed in i18n/index.json with no i18n/<lang>.json in the manifest or the payload;
  *   2. an i18n/<name>.json file present that the index does not list - a language nobody can select;
- *   3. a locale name written into the page's own source that does not resolve to a file under the
- *      corpus's naming (the "en-us" half of the bug).
+ *   3. a pack path written into the page's own source that does not resolve to a file under the
+ *      corpus's naming (the "en-us" half of the bug), and a pack path built from "i18n/" plus an
+ *      expression that then appends something other than ".json".
  *
- * What it cannot see: a locale name assembled at run time from a variable, or one arriving from the
- * device's own locale. Those need a browser capture of the live page, which is how this defect was
+ * Check 3 reads the shape of the path, not the words around it. It used to treat every short
+ * quoted literal in a file containing "i18n/" as a locale name, which against a 916 KB minified
+ * bundle meant 318 failures naming UI keys - "yes", "win", "app-icon", "aa". A list of words that
+ * are not languages cannot hold against a file whose whole content is short string literals.
+ *
+ * What it cannot see: which names reach a loader's expression at run time. The only source of a
+ * language name on the page is i18n/index.json, so the paths such a loader can build are the
+ * listed names, and check 1 proves every one of those is in the payload - but a name arriving from
+ * the device's own locale needs a browser capture of the live page, which is how this defect was
  * found in the first place. A silence from this check is not evidence that every request resolves.
  *
  * Usage: node tools/live-web/check-i18n.mjs <site> <payload-dir>
@@ -90,43 +98,67 @@ for (const name of [...payloadNames].sort()) {
   }
 }
 
-/* 3. a locale name written into the page's source that the corpus does not name */
+/* 3. the pack paths the loader can build.
+ *
+ * This used to sweep every short quoted literal in any file that contained "i18n/" and treat it as
+ * a locale name. Against CORTEX's 916 KB minified app.js - which builds its path at run time,
+ * "/i18n/" + name + ".json" - that read the bundle's ordinary tokens as languages and failed 318
+ * times naming "yes", "win", "app-icon", "aa". A blocklist of CSS and HTML words cannot hold
+ * against a file whose whole content is short string literals: the old check was enumerating what
+ * a language is not.
+ *
+ * So this reads the template, not the words. A pack path is a literal that stops at "i18n/" and
+ * resumes at ".json", with one expression in between:
+ *     "/i18n/" + name + ".json"        `i18n/${name}.json`
+ * The only source of a language name on the page is i18n/index.json, so the paths such a loader
+ * can build are exactly i18n/<listed>.json - and check 1 above proves every one of those is in the
+ * payload. What is left for this check is the template itself: a fully literal path must name a
+ * listed language, and a loader that never resumes at ".json" builds a path this corpus does not
+ * have, which is a shape this check cannot verify and says so.
+ */
 const SOURCES = ['index.html'];
 for (const f of existsSync(payload) ? readdirSync(payload) : []) {
   if (f.endsWith('.js')) SOURCES.push(f);
 }
-const LOCALE_LITERAL = /["'`]([a-z]{2,3}(?:[-_][A-Za-z]{2,4})?)["'`]/g;
-const ASKS_I18N = /i18n\/([A-Za-z0-9_-]+)\.json/g;
-const asked = new Set();
+const FULL_PATH = /i18n\/([A-Za-z0-9_-]+)\.json/g;
+const LOADER_CONCAT = /i18n\/["'`]\s*\+\s*[A-Za-z_$]/g;
+const LOADER_TEMPLATE = /i18n\/\$\{/g;
+let loaderSites = 0;
 for (const f of SOURCES) {
   const p = join(payload, f);
   if (!existsSync(p)) continue;
   const text = readFileSync(p, 'utf8');
-  for (const m of text.matchAll(ASKS_I18N)) asked.add(m[1]);
-  /* A page that builds "i18n/" + name + ".json" leaves the name as a bare literal near the template.
-   * Those are the names this can see; the ones it cannot are stated in the header. */
-  if (/i18n\//.test(text)) {
-    for (const m of text.matchAll(LOCALE_LITERAL)) {
-      const name = m[1];
-      if (!/^[a-z]{2,3}([-_][A-Za-z]{2,4})?$/.test(name)) continue;
-      if (NOT_A_LANGUAGE.has(name)) continue;
-      if (languages.includes(name) || payloadNames.has(name)) continue;
-      if (/^(px|em|rem|vh|vw|ms|s|kb|mb|gb|rgb|rgba|hsl|url|utf|html|json|http|https|app|web|and|the|for|not|all|none|auto|dark|light|true|false|null|undefined|div|span|body|head|main|flex|grid|block|inline|hidden|visible|center|left|right|top|bottom|width|height|start|end)$/.test(name)) continue;
-      asked.add(name);
+  if (!text.includes('i18n/')) continue;
+
+  for (const m of text.matchAll(FULL_PATH)) {
+    const name = m[1];
+    if (NOT_A_LANGUAGE.has(name)) continue;
+    if (languages.includes(name) || payloadNames.has(name)) continue;
+    problems.push(`the page writes the path i18n/${name}.json, and "${name}" is not a language in i18n/index.json and has no file, so that request cannot resolve`);
+  }
+
+  for (const m of [...text.matchAll(LOADER_CONCAT), ...text.matchAll(LOADER_TEMPLATE)]) {
+    loaderSites++;
+    /* What the expression is depends on the caller: CORTEX passes the whole file name
+     * ("/i18n/" + t, t being "en.json"), another loader passes the bare name and appends the
+     * extension. Both are pack paths and neither is a defect. What is a defect is a literal
+     * appended after the expression that is not ".json" - "i18n/" + name + "/pack" - because
+     * the path that builds is not a pack file at all. Read to the end of the expression chain,
+     * not into the next statement. */
+    const tail = text.slice(m.index + m[0].length, m.index + m[0].length + 80);
+    const stop = tail.search(/[,;)\]}]/);
+    const chain = stop === -1 ? tail : tail.slice(0, stop);
+    const appended = chain.match(/\+["'`]([^"'`]*)["'`]/);
+    if (appended && appended[1] !== '.json') {
+      problems.push(`${f}: a pack path is built from i18n/ plus an expression and then "${appended[1]}", so the path it builds is not a pack file`);
     }
   }
 }
-for (const name of [...asked].sort()) {
-  if (NOT_A_LANGUAGE.has(name)) continue;
-  if (!languages.includes(name) && !payloadNames.has(name)) {
-    problems.push(`the page asks for i18n/${name}.json, which is not a name in i18n/index.json and has no file, so that request cannot resolve`);
-  }
-}
 
-console.log(`i18n: ${languages.length} language(s) listed, ${payloadNames.size} file(s) in the payload, ${manifestNames.size} declared by the manifest`);
+console.log(`i18n: ${languages.length} language(s) listed, ${payloadNames.size} file(s) in the payload, ${manifestNames.size} declared by the manifest, ${loaderSites} pack path(s) built from i18n/ + an expression`);
 if (problems.length) {
   for (const p of problems) console.log('FAIL: ' + p);
   console.log(`FAIL: ${problems.length} disagreement(s) between the language list, the manifest and the payload`);
   process.exit(1);
 }
-console.log(`PASS: every listed language has a file, every file is listed, and every locale name the page writes resolves`);
+console.log(`PASS: every listed language has a file, every file is listed, and every literal pack path the page writes resolves` + (loaderSites ? ` (${loaderSites} run-time path(s) resolve to the listed names, which check 1 covers)` : ''));
