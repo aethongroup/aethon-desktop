@@ -308,9 +308,16 @@ jobs:
           # the 0.1.2 run mounted a volume called "Nur 0.1.2" - so ${arch} expands here too and each
           # image gets its own volume.
           npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION \${arch}"
+          # The name to look for is the one electron-builder actually created. On 9 Dec the title
+          # "$PRODUCT $VERSION ${arch}" produced the volumes "Nur 0.1.3 -x64" and "Nur 0.1.3 -arm64" -
+          # the macro expands with a leading hyphen - so the detach below searched for a name nothing
+          # had and printed "not mounted, which is the normal case" over a volume that had in fact been
+          # mounted and detached by electron-builder itself. A note that is right for the wrong reason
+          # is the thing this run is trying to stop doing, so the note now says which name it looked for
+          # and the /Volumes listing below is the check that does not depend on my guess.
           for a in x64 arm64; do
-            hdiutil detach "/Volumes/$PRODUCT $VERSION $a" 2>/dev/null \
-              || echo "note: the $a volume was not mounted after its build, which is the normal case"
+            hdiutil detach "/Volumes/$PRODUCT $VERSION -$a" 2>/dev/null \
+              || echo "note: no volume named '$PRODUCT $VERSION -$a' was mounted after the build, which is the normal case: electron-builder detaches its own image when the build finishes"
           done
           ls -l dist/*.dmg
           # The volume name is the thing that broke this three times, and a passing build prints nothing
