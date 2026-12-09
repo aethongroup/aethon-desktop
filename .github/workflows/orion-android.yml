@@ -438,6 +438,14 @@ jobs:
         timeout-minutes: 45
         uses: ./.github/actions/android-emu
         with:
+          # The composite action launches with -noaudio by default, so the emulator has no audio
+          # device, and something in the app asks for one when the shell boots: the request fails
+          # as NotReadableError ("Could not start audio source") and takes the gate with it, with
+          # the layout assertion never reached. This gate proves the layout, so it gets a working
+          # audio device rather than a removed assertion - the emulator answers the way a phone
+          # does and the proof still proves what it says. If a run dies here on audio again, the
+          # code asking for it is the defect, not this flag.
+          audio: true
           script: bash orion-android-src/gate/run.sh
 
       - name: Publish the APK to its release
