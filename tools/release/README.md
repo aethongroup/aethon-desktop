@@ -203,3 +203,48 @@ The fix is `tools/release/ask-feed-rebuild.sh`, called by every publish path: it
 rebuild and fails the run if it cannot, so a publish cannot go green while the feed stays behind. The
 daily 03:37 UTC cron remains the backstop. A new publishing workflow gets one line calling it.
 
+
+## A tag is a promise about bytes, so the name carries both sides
+
+Two rules, decided 2026-12-09, for every release path in the fleet.
+
+**1. Bytes never change under an existing tag.** If the build changes, or the server half changes
+under the same build, cut a NEW tag. Never replace an asset under a tag that already exists. A feed
+that records hashes is worthless if an asset can move underneath its tag, and the download worker
+refuses a reused tag precisely because every hash it recorded for that name would then be a lie.
+
+The naming convention is `<product>-web-v<build>-s<server>`, with the server's leading `v` dropped
+and "none" spelled out when the tree has no host files:
+
+    build vf1764be + server v72227a6  ->  lucid-web-vf1764be-s72227a6
+    build vf1764be + no host files    ->  lucid-web-vf1764be-snone
+
+A caller that passes no server gets no tag at all: an incomplete pair cannot be named.
+`webTag()` in `publish-web-release.mjs` already does this and its selftest drives all four shapes,
+so a web publisher should call it rather than build a tag string by hand.
+
+The replacement path is deleted, not guarded. A publish that finds its tag already carrying
+different bytes refuses and tells the caller to cut a new tag; it does not overwrite.
+
+Measured on 2026-12-09, the paths that still replace rather than re-cut: 93 `--clobber` arguments
+across 54 workflow files - `eon-mac` (6), `eon-desk` (6), `prism-desk` (4), `sentrix-mac` (2),
+`forge-mac` (2), `forge-desk` (2), and singles in `prism-web-release`, `prism-build-desktop`,
+`prism-build-android`, `prism-apk`, `prism-android`, `omniverse-*`, `wrapper-console-gate`,
+`retired-eon-android` and `release-payload`. Each of those needs the clobber removed and the new tag
+cut on a change, not a guard added in front of the clobber. `prism-build-desktop.yml` also builds
+its web tag by hand as `prism-web-v${N}`, with no server side in the name.
+
+**2. A release step authenticates with `RELEASE_TOKEN`.** A repository secret holding the token the
+lane already pushes with, exported as `GH_TOKEN` only on the release create/upload steps. Never
+print it, never pass it between agents.
+
+The reason this rule was proposed - that the default workflow token is refused even when the
+workflow declares `contents: write` - did not survive measurement on 2026-12-09. Run 48356668762
+created a draft release in `aethon-desktop` with `${{ github.token }}` and `permissions: contents:
+write`, got release id 475536063, deleted it, and left no tag behind. What does fail with
+`Resource not accessible by integration` is the same token with **read** scope: the repository
+default is `read` (`default_workflow_permissions: read` in both `aethon-desktop` and `orion-os`), so
+a workflow that never declares `contents: write` gets a read token and cannot create a release, and
+a *draft* release's asset cannot be read at all without write (measured in `orion-os`, runs
+48354774579 and 48355035785). So the first fix is to declare the scope on the job that releases,
+and `RELEASE_TOKEN` is for the cases a repository token cannot cover at all.
