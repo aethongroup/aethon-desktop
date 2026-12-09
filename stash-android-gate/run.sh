@@ -237,28 +237,43 @@ PY
     # format row is tapped; on 9 Dec this gate waited sixty seconds for a file that needed a second
     # tap, then said "the download never started" - the app's failure in the app's voice, when the
     # harness was the thing that stopped. So: tap the row, and say so when there is no row.
-    ui 04-sheet
     # What is on the device before the tap that asks for a file. The check at the end diffs this
     # against a listing taken afterwards, so a landed file is a file that was not there before.
     BEFORE_CODE=$(listing before | tail -1)
-    # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
-    # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
-    # rows are the extensions; the headings are not tappable actions.
-    # A 1080p row first when the sheet offers one: 1.0.5 downloads two streams and joins them, and the
-    # proof this gate exists for is that the joined file reports 1920x1080. A row that is not 1080p
-    # cannot answer that question.
-    FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-          | grep -iE '1080' | head -1)
-    if [ -z "$FMT" ]; then
+    # The sheet is read every five seconds for up to sixty, and every reading is printed. The probe
+    # took 8.2 s on 9 Dec - started 04:43:46.533, "probe line" at 04:43:54.744 - and this script gave
+    # the sheet five seconds and then said no format row had appeared, which was the harness measuring
+    # too early rather than the app failing to list formats. A sheet that never lists a row still
+    # fails; a slow probe no longer does.
+    FMT=''
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      ui "04-sheet-$i"
+      cp "ev/ui-04-sheet-$i.xml" ev/ui-04-sheet.xml 2>/dev/null || true
+      # A concrete format first. "Video" and "Audio" are section headings on that sheet, and the first
+      # run with this tap chose "Video" - the heading, not the row - and the sheet just sat there. The
+      # rows are the extensions; the headings are not tappable actions.
+      # A 1080p row first when the sheet offers one: 1.0.5 downloads two streams and joins them, and
+      # the proof this gate exists for is that the joined file reports 1920x1080. A row that is not
+      # 1080p cannot answer that question.
       FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-            | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
-    fi
+            | grep -iE '1080' | head -1)
+      if [ -z "$FMT" ]; then
+        FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
+              | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+      fi
+      if [ -z "$FMT" ]; then
+        FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
+              | grep -iE '^(best|highest|original)$' | head -1)
+      fi
+      if [ -n "$FMT" ]; then
+        note "format sheet reading $i: a row to tap, $FMT"
+        break
+      fi
+      note "format sheet reading $i: no format row yet"
+      sleep 5
+    done
     if [ -z "$FMT" ]; then
-      FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-            | grep -iE '^(best|highest|original)$' | head -1)
-    fi
-    if [ -z "$FMT" ]; then
-      fail "the gate tapped \"$BTN\", the engine was asked to probe, and no format row (MP4, Best, M4A) appeared on the sheet within five seconds: this run stopped at the sheet and never asked for a file"
+      fail "the gate tapped \"$BTN\", the engine was asked to probe, and no format row (MP4, Best, M4A) appeared on the sheet in 60 s: this run stopped at the sheet and never asked for a file"
     fi
     FCOORD=$(python3 - "ev/ui-04-sheet.xml" "$FMT" <<'PY'
 import re, sys
