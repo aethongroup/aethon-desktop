@@ -71,7 +71,9 @@ jobs:
           ls -l work/dist
           # The package has to carry the bytes that were fetched, not the ones the tree held: prove it by
           # reading the page back out of the asar and comparing it to the fetch, and print both numbers.
-          ASAR=$(ls work/dist/*-unpacked/resources/app.asar 2>/dev/null | head -1)
+          # || true is load-bearing: without it a failed glob ends the step here under set -e, and the
+          # run reports exit 2 with no FAIL line saying why (first run of this check, 48215229689).
+          ASAR=$(ls work/dist/*-unpacked/resources/app.asar 2>/dev/null | head -1 || true)
           test -n "$ASAR" || { echo "FAIL: no app.asar under work/dist/*-unpacked/resources, so the package cannot be read back"; exit 1; }
           rm -rf rb && npx --yes @electron/asar extract "$ASAR" rb
           GOT=$(sha256sum rb/app/index.html | cut -d' ' -f1)
