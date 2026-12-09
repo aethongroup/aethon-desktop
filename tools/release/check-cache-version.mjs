@@ -13,7 +13,14 @@
  *                 The build id is checked against the served sw.js; the fingerprint against the served
  *                 page, worker and one pack. Checking the version with a fingerprint, or the bytes with a
  *                 version, gives a confident wrong answer to whichever question was actually asked.
- * Usage: node tools/release/check-cache-version.mjs --pre|--post <built-dir> [live-base-url] */
+ * Usage: node tools/release/check-cache-version.mjs --pre|--post <built-dir> [live-base-url]
+ *
+ * WHY THIS ONE STILL LOADS THE DEPLOYED SITE, when the other gates were moved to a local server: the
+ * question here is what the edge serves after a deploy - which version is live, and whether the bytes a
+ * phone fetches are the bytes that were built. A local server answers both out of the directory it was
+ * pointed at, so it would pass by construction and the check would stop existing. Do not convert it: the
+ * handful of fetches per run is the price of the only gate that can catch a deploy that published nothing.
+ * (Same reasoning for health-gate, mirror-live, verify-site, assert-published and verify-published.) */
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
