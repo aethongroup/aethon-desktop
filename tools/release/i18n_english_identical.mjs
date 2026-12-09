@@ -58,7 +58,11 @@ for (const f of fs.readdirSync(dir)) {
   try { fleet[code] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); }
   catch (e) { console.error(`FAIL: ${f} does not parse`); process.exit(1); }
 }
-const allow = fs.existsSync(ALLOW) ? JSON.parse(fs.readFileSync(ALLOW, 'utf8')) : {};
+if (!fs.existsSync(ALLOW)) {
+  console.error(`FAIL: the identical-string allowlist was not read: ${ALLOW} does not exist, so this pass would have compared against nothing`);
+  process.exit(1);
+}
+const allow = JSON.parse(fs.readFileSync(ALLOW, 'utf8'));
 const EFFECTS = JSON.parse(fs.readFileSync('tools/release/i18n-effect-names.json', 'utf8'));
 const KEEP = new Set(Object.keys(EFFECTS.keep));
 

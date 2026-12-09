@@ -159,7 +159,9 @@ if (REPO) {
 if (live(pUp)) {
   ok('update path is live: ' + pUp.name + ' = ' + pUp.url + ', read ' + pUp.references + ' time(s) besides its declaration, update:check and update:apply both handled');
 } else {
-  const reg = existsSync(REG) ? JSON.parse(readFileSync(REG, 'utf8')) : {};
+  let reg = {};
+  if (existsSync(REG)) reg = JSON.parse(readFileSync(REG, 'utf8'));
+  else fail('the updater registry was not read: ' + REG + ' does not exist, so any "no registry entry" below would be a guess, not a reading');
   const entry = reg[PRODUCT];
   if (!entry) fail('no working update path and no registry entry: ' + PRODUCT + ' cannot update itself and nobody wrote that down');
   else if (entry.status !== 'no-updater') fail('registry says ' + entry.status + ' for ' + PRODUCT + ' but this payload has no live updater');

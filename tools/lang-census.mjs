@@ -64,7 +64,9 @@ function haveList() {
   const m = t.match(/window\.LUCID_HAVE\s*=\s*\[([^\]]*)\]/s);
   return m ? m[1].split(',').map(x => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : [];
 }
-const fromFile = existsSync(completeFile) ? (JSON.parse(readFileSync(completeFile, 'utf8')).languages || []) : [];
+let fromFile = [];
+if (existsSync(completeFile)) fromFile = JSON.parse(readFileSync(completeFile, 'utf8')).languages || [];
+else console.log(`note: ${completeFile} does not exist, so this run counts only the languages i18n.js offers`);
 const declared = [...new Set([...fromFile, ...haveList()])];
 if (has('gate') && declared.filter(c => c !== 'en').length === 0) {
   console.log('FAIL: nothing is claimed complete and no pack is offered - this gate would pass on an empty reading');

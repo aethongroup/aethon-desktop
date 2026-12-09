@@ -108,7 +108,13 @@ for (const [product, fams] of Object.entries(PRODUCTS)) {
 // 11208 and it clears 11207, and a cut at 1.12.7 would have been 11207 and refused. That floor is a
 // file the Android workflow writes on publish; print it here so a parity run cannot miss it.
 const FLOOR_FILE = resolve(dirname(fileURLToPath(import.meta.url)), '../../tools/published-versioncode.txt');
-const floor = existsSync(FLOOR_FILE) ? readFileSync(FLOOR_FILE, 'utf8').trim().split(/\s/)[0] : null;
+let floor = null;
+if (existsSync(FLOOR_FILE)) {
+  floor = readFileSync(FLOOR_FILE, 'utf8').trim().split(/\s/)[0] || null;
+} else {
+  console.error(`FAIL: the Android versionCode floor was not read: ${FLOOR_FILE} does not exist, so this run cannot say what the next cut has to clear`);
+  process.exitCode = 1;
+}
 
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify({ rows, problems, android_versioncode_floor: floor }, null, 2));

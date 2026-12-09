@@ -16,7 +16,9 @@ import path from 'node:path';
 
 const roots = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync('.').filter((d) => /-android-src$/.test(d));
 const EXC = 'tools/release/i18n-surface-exceptions.json';
-const exceptions = fs.existsSync(EXC) ? JSON.parse(fs.readFileSync(EXC, 'utf8')) : {};
+let exceptions = {};
+if (fs.existsSync(EXC)) exceptions = JSON.parse(fs.readFileSync(EXC, 'utf8'));
+else console.log(`note: no exceptions file at ${EXC}, so this gate excuses nothing - the file is absent, which is not the same as empty`);
 const keysOf = (file) => new Set([...fs.readFileSync(file, 'utf8').matchAll(/<string\s+name="([^"]+)"/g)].map((m) => m[1]));
 
 let failed = 0;

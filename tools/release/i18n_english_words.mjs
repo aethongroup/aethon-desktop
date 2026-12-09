@@ -78,7 +78,11 @@ const codes = Object.keys(found).sort();
 const total = codes.reduce((n, c) => n + found[c].length, 0);
 console.log(`english function words in ${codes.length} non-English locale(s): ${total} string(s)`);
 
-const baseline = fs.existsSync(BASE) ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : null;
+if (!fs.existsSync(BASE)) {
+  console.error(`FAIL: the English-word baseline was not read: ${BASE} does not exist, so this pass would have compared against nothing`);
+  process.exit(1);
+}
+const baseline = JSON.parse(fs.readFileSync(BASE, 'utf8'));
 if (!baseline && !write) {
   for (const c of codes) {
     console.log(`  ${c}: ${found[c].length}`);
