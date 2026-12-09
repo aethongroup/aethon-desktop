@@ -79,20 +79,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the older build, let the app update itself, read the version back
         uses: ./.github/actions/android-emu
+        # The values go through env, not through the script text. The emulator action substitutes its
+        # `script` input into a shell step of its own, so a $VAR written there is expanded before the
+        # script runs. The first dispatch of this workflow died exactly that way: three empty arguments
+        # to ls, "ls: cannot access ''" three times, exit code 2 - while the variables it exported were
+        # never empty. Env on the step is inherited by the action's processes and cannot be pre-expanded.
+        env:
+          PKG: ${{ inputs.package }}
+          INSTALL_APK: ${{ inputs.install_apk }}
+          UPDATE_APK: ${{ inputs.update_apk }}
+          FEED_JSON: ${{ inputs.feed_json }}
+          EXPECT_VCODE: ${{ inputs.expect_vcode }}
+          EXPECT_VNAME: ${{ inputs.expect_vname }}
+          ACTIVITY: ${{ inputs.activity }}
+          LOGCAT_TAG: ${{ inputs.logcat_tag }}
+          FEED_PORT: ${{ inputs.feed_port }}
+          EV: ev
         with:
           api-level: '33'
           script: |
-            set -uo pipefail
-            export PKG='${{ inputs.package }}'
-            export INSTALL_APK='${{ inputs.install_apk }}'
-            export UPDATE_APK='${{ inputs.update_apk }}'
-            export FEED_JSON='${{ inputs.feed_json }}'
-            export EXPECT_VCODE='${{ inputs.expect_vcode }}'
-            export EXPECT_VNAME='${{ inputs.expect_vname }}'
-            export ACTIVITY='${{ inputs.activity }}'
-            export LOGCAT_TAG='${{ inputs.logcat_tag }}'
-            export FEED_PORT='${{ inputs.feed_port }}'
-            export EV=ev
             ls -l "$INSTALL_APK" "$UPDATE_APK" "$FEED_JSON"
             bash tools/android/self-update-proof.sh
       - name: The verdict, in a word the run list can show
