@@ -1,0 +1,60 @@
+name: CORTEX Arabic cold start (the first painted frame, in the wrapper)
+# The web layer is proven to paint Arabic first (Chrome screencast: first frame with ink is Arabic, no
+# English frame before it). That is the page, not the wrapper. This asks the APK the same question: the
+# first frame that carries ink must sit on the side Arabic puts it, with no English frame in the strip.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The build run whose artifact holds the APK
+        required: true
+        type: string
+      artifact:
+        description: Artifact name from that run
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cortex-arabic-coldstart-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  arabic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The APK that was built
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Name it the way the capture looks for it
+        run: |
+          set -e
+          found=$(ls apk/CORTEX-*Android-*.apk 2>/dev/null | head -1)
+          test -n "$found" || { echo "FAIL: the artifact holds no CORTEX APK"; exit 1; }
+          cp "$found" .
+          sha256sum CORTEX-*Android-*.apk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pillow for the frame measurement
+        run: python3 -m pip install --quiet pillow
+      - name: Arabic cold start, then English as the control
+        uses: ./.github/actions/android-emu
+        with:
+          script: |
+            APK=$(ls CORTEX-*Android-*.apk | head -1) bash cortex-android-src/gate-port/arabic-coldstart.sh
+      - name: The frames, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-arabic-coldstart
+          path: |
+            ev/
+            /tmp/capture-*.txt
+          if-no-files-found: warn
