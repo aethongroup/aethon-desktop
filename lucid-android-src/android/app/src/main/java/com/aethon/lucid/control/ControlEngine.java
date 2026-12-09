@@ -481,6 +481,40 @@ public final class ControlEngine {
     }
 
     /** What the service's own window list holds right now, written to the log for the gate to read. */
+    /* Diagnostic only, log lines and nothing else: it works on copies, so what the task reads is not
+       touched. A Settings screen that is drawn but whose root reads null has two explanations - the tree
+       was empty when it was read (a later read or a refresh fills it) or the window is not readable to
+       this service at all (nothing fills it). This writes the numbers that tell them apart: the event
+       source's child count before and after a refresh, whether a refreshed active root is non-null, and
+       how long ago the last event arrived. */
+    private void diagnoseEmptyRoot(LucidControlService s, AccessibilityWindowInfo w, AccessibilityNodeInfo ev) {
+        try {
+            String src = "none";
+            if (ev != null) {
+                int before = ev.getChildCount();
+                AccessibilityNodeInfo copy = AccessibilityNodeInfo.obtain(ev);
+                boolean refreshed = false;
+                try { refreshed = copy.refresh(); } catch (Throwable t) { }
+                src = "childCount " + before + " -> " + copy.getChildCount() + " after refresh (refresh returned " + refreshed + ")";
+            }
+            AccessibilityNodeInfo act = s.getRootInActiveWindow();
+            String actTxt = "null";
+            if (act != null) {
+                AccessibilityNodeInfo c2 = AccessibilityNodeInfo.obtain(act);
+                boolean r2 = false;
+                try { r2 = c2.refresh(); } catch (Throwable t) { }
+                actTxt = String.valueOf(act.getPackageName()) + " children " + act.getChildCount() + " -> " + c2.getChildCount() + " (refresh " + r2 + ")";
+            }
+            AccessibilityNodeInfo wr = null;
+            try { wr = w.getRoot(); } catch (Throwable t) { }
+            long ago = LucidControlService.lastEventAt == 0 ? -1 : android.os.SystemClock.elapsedRealtime() - LucidControlService.lastEventAt;
+            Log.i(TAG, "    diagnose: eventSource " + src + "; activeRoot " + actTxt + "; windowRoot " + (wr == null ? "null" : "present")
+                    + "; last event " + ago + "ms ago");
+        } catch (Throwable t) {
+            Log.i(TAG, "    diagnose threw " + t);
+        }
+    }
+
     private void logWindows(String why) {
         LucidControlService s = LucidControlService.get();
         if (s == null) { Log.i(TAG, "windows(" + why + "): the service is not bound"); return; }
@@ -517,6 +551,7 @@ public final class ControlEngine {
                     AccessibilityNodeInfo ev = LucidControlService.lastOtherSource();
                     String evPkg = "null";
                     try { if (ev != null) evPkg = String.valueOf(ev.getPackageName()); } catch (Throwable t) { }
+                    diagnoseEmptyRoot(s, w, ev);
                     Log.i(TAG, "    reread +" + wait + "ms window " + i + " root=" + (again == null ? "null" : againPkg)
                             + " activeRoot=" + (act == null ? "null" : actPkg) + " lastEvent=" + evPkg
                             + " ours=" + (again != null && isOurs(again)));

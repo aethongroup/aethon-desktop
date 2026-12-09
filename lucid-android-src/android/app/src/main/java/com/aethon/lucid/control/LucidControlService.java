@@ -71,6 +71,9 @@ public class LucidControlService extends AccessibilityService {
        the engine's search runs on its own thread and a node freed under it would throw there. */
     public static void clearLastOtherSource() { lastOtherSource = null; }
 
+    /** When the last accessibility event of any kind arrived. Diagnostic only: read by the engine's log. */
+    public static volatile long lastEventAt;
+
     private static int connects;
     private static long lastBoundAt;
 
@@ -103,6 +106,7 @@ public class LucidControlService extends AccessibilityService {
            window and only 24 nodes across everything it walked. The event source comes from the window
            the system is actually reporting on, so it is the one root that is known to be current. */
         if (event == null) return;
+        lastEventAt = android.os.SystemClock.elapsedRealtime();
         /* Every event is logged before anything else decides whether it matters. The 1.9.76 gate ends
            with the focused window's root null at every re-read and no event source ever kept, and that
            leaves two possibilities: the system delivers nothing to this service, or it delivers events
