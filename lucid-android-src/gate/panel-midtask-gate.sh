@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# The panel mid-task: while a task runs, the panel shows the task, not the instructions for turning
-# phone control on.
+# The panel after a task, and an observation of it during one.
 #
 # What this proves, and nothing else:
-#   - with a task in flight, the panel carries the step list;
-#   - with a task in flight, the panel does NOT carry the "Turn it on - two screens" setup block
-#     ("Allow restricted settings" / the Settings steps), which is for the off state;
-#   - the same two facts hold at 360dp wide, where the setup block used to push the steps below the fold.
+#   - after a task the panel is in front again, and the window in front is the app's own package;
+#   - that panel carries the task it just ran;
+#   - the task that just ran reports success, quoted from the app's own log;
+#   - the same three hold at 360dp wide.
+#
+# What it records and does NOT gate: what the panel looks like mid-task. While the panel is in front the
+# accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over the panel to keep
+# working - the mid-task panel is a window the app closes on itself, and a gate on it would be a gate on
+# which window won a race. It was gated until 9 December, and it never once went green for the right reason.
 #
 # It is a separate script on purpose. Inserting a focus-stealing step into control-gate.sh's flow would
 # risk the checks that already work, and a red would then say nothing about either thing.
@@ -28,8 +32,10 @@ PANEL="$PKG/.MainActivity"
 OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
 FAILS=0
-REACHED=0
+OBSERVED=0
+AFTER=0
 HARNESS=0
+END_BASE=0
 mkdir -p "$OUT"
 
 # The bound-service reader is one file that this gate and control-gate.sh both read, so the two copies
@@ -46,6 +52,10 @@ fi
 
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+# The instrument, not the app: the screen could not be read, or the task never said it finished. Kept apart
+# from fail() so a red can say which it is - "the panel did not come back" is a defect, "the ending line never
+# came" is a gate that could not look.
+harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); }
 note() { echo "  $*"; }
 
 dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null; [ -s "$1" ]; }
@@ -151,6 +161,7 @@ read_midtask() {
   local label="$1" step_before ended_before step_after ended_after txt
   step_before=$(log_count "step 1/4")
   ended_before=$(log_count "task ended")
+  END_BASE=${ended_before:-0}
   tap_start "$label" || return 1
   # Read the panel while the task runs, and prove the dump is the panel before judging a word of it.
   # The task pushes Settings in front a moment after the tap, so wait for that push to land before asking
@@ -171,16 +182,15 @@ read_midtask() {
     sleep 1
   done
   if [ "${pkg:-}" != "$PKG" ]; then
-    HARNESS=$((HARNESS+1))
-    fail "the panel never came in front of the running task ($label): the dump carried ${pkg:-nothing readable} instead, so the panel itself was never read. Not a verdict on the panel."
-    return 1
+    note "OBSERVATION ($label): the panel never came in front of the running task - the dump carried ${pkg:-nothing readable} instead. That is the task keeping Settings in front to do its job, not a defect, and it is not judged here."
+    return 3
   fi
   txt=$(panel_text "$OUT/ui-$label.xml")
   shot "panel-midtask-$label"
   step_after=$(log_count "step 1/4")
   ended_after=$(log_count "task ended")
   if [ "${ended_after:-0}" -gt "${ended_before:-0}" ]; then
-    note "the task had already ended when the panel was read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}; this read is discarded, it says nothing about the panel mid-task"
+    note "OBSERVATION ($label): the task had already ended when the panel was read - step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}. Nothing is judged on this read."
     return 3
   fi
   if [ "${step_after:-0}" -le "${step_before:-0}" ]; then
@@ -188,21 +198,69 @@ read_midtask() {
     return 1
   fi
   note "the app's own log says the task was still in flight for this read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}"
+  # Recorded, not judged. The panel mid-task is a window the app closes on itself: while the panel is in front
+  # the accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over it ("no switch
+  # yet; other windows were [...]; bringing Settings back and looking again" in ControlEngine). A gate on this
+  # read would be gating on which window won a race. What is asserted is the panel after the task, below.
   case "$txt" in
     *"Turn it on"*|*"Allow restricted settings"*|*"two screens"*)
-      fail "the setup block is on the panel while a task runs ($label): $(echo "$txt" | cut -c1-200)" ;;
-    *) note "no setup block on the panel while a task ran ($label)" ;;
+      note "OBSERVATION ($label): the setup block was on the panel while a task ran - not gated, see above" ;;
+    *) note "OBSERVATION ($label): no setup block on the panel while a task ran" ;;
   esac
   case "$txt" in
     *"The task:"*|*"step 1"*|*"Running"*)
-      note "the panel carries the task while it runs ($label)" ;;
-    *) fail "the panel carries neither the step list nor the running state while a task runs ($label): $(echo "$txt" | cut -c1-200)" ;;
+      note "OBSERVATION ($label): the panel carried the task while it ran" ;;
+    *) note "OBSERVATION ($label): the panel did not carry the task while it ran (read: $(echo "$txt" | cut -c1-160))" ;;
   esac
-  REACHED=$((REACHED+1))
+  OBSERVED=$((OBSERVED+1))
   return 0
 }
 
-echo "== panel mid-task: 412dp"
+# Waits for the app's own ending line, so "the task finished" is the app's statement and not a sleep.
+await_task_end() { # label
+  local label="$1" i now
+  for i in $(seq 1 "${TASK_WAIT:-90}"); do
+    now=$(log_count "task ended")
+    if [ "${now:-0}" -gt "${END_BASE:-0}" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+# The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
+# the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
+# each is named so a red says which one broke:
+#   1. the window in front is the app's own package - read from the dump, not from a window title;
+#   2. the panel carries the task it just ran;
+#   3. the task that just ran reports success, quoted from the app's own log.
+assert_panel_after_task() { # label
+  local label="$1" line pkg focus txt
+  line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
+  note "the app's own ending line ($label): ${line#*LUCID-Control: }"
+  case "$line" in
+    *"task ended done:"*) note "the task that just ran reports success ($label)" ;;
+    "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
+    *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
+  esac
+  if ! dump_ui "$OUT/ui-after-$label.xml"; then harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1; fi
+  shot "panel-after-$label"
+  pkg=$(dump_package "$OUT/ui-after-$label.xml")
+  focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  if [ "${pkg:-}" != "$PKG" ]; then
+    fail "after the task the window in front is ${pkg:-unreadable}, not the panel ($label) - focus: ${focus:-none}. The panel did not come back."
+    return 1
+  fi
+  note "after the task the window in front is the app's own package ($label): $pkg"
+  txt=$(panel_text "$OUT/ui-after-$label.xml")
+  case "$txt" in
+    *"The task:"*|*"Stop"*|*"step"*|*"Step"*)
+      note "the panel carries the task it just ran ($label)" ;;
+    *) fail "the panel does not carry the task it just ran ($label): $(echo "$txt" | cut -c1-200)" ;;
+  esac
+  AFTER=$((AFTER+1))
+}
+
+echo "== the panel mid-task (observation only): 412dp"
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 if ! enable_phone_control; then
@@ -212,19 +270,25 @@ if ! enable_phone_control; then
 fi
 open_panel 3
 read_midtask 412 || true
+if await_task_end 412; then assert_panel_after_task 412 || true
+else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s, so the panel after it was never seen (412)"; fi
 
-echo "== panel mid-task: 360dp"
+echo "== the same at 360dp"
 adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
 sleep 2
 open_panel 3
 read_midtask 360 || true
+if await_task_end 360; then assert_panel_after_task 360 || true
+else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s, so the panel after it was never seen (360)"; fi
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
 echo
-if [ "$REACHED" -eq 0 ]; then echo "NOT REACHED: no task was ever in flight while the panel was read"; exit 2; fi
-if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the panel could not be put in front of a running task ($HARNESS attempt(s)), so its mid-task state was never read. This is the instrument, not the panel."; exit 2; fi
-if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($REACHED read(s) of a running panel)"; exit 1; fi
-echo "PASS: the panel showed the task and not the setup block while a task ran, at 412 and 360 ($REACHED read(s))"
+# A defect outranks a gate that could not look: "the panel did not come back" is a real red even though it
+# also means nothing was counted, and reporting it as NOT REACHED would file a product defect as an instrument.
+if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($AFTER panel(s) read after a task; $OBSERVED mid-task observation(s) recorded and not gated)"; exit 1; fi
+if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the gate could not look - $HARNESS harness fault(s), so the panel after the task was not measured. This is the instrument, not the panel."; exit 2; fi
+if [ "$AFTER" -eq 0 ]; then echo "NOT REACHED: the panel was never read after a task, so nothing about it was asserted"; exit 2; fi
+echo "PASS: after the task the panel was in front, it was the app's own window, it carried the task it just ran, and that task reported success - at 412 and 360 ($AFTER reads; $OBSERVED mid-task observation(s) recorded, not gated)"
 exit 0

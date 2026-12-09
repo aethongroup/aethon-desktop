@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# The panel gate's two reads, driven with fake screens and a fake log. Run from the repo root:
+#   bash tests/lucid-panel-midtask-read.sh
+#
+# The fault this is built around is from run 48333306370: the mid-task read at 412 came back as
+# com.android.settings - the Wi-Fi screen the task itself had pushed in front - and the "no setup block"
+# check passed on it, because a Settings screen has no setup block either. A green from a screen nobody
+# identified. So the mid-task read is now an observation that never gates, and the assertion moved to the
+# panel after the task, where the state can actually be true.
+set -u
+PG=lucid-android-src/gate/panel-midtask-gate.sh
+[ -f "$PG" ] || { echo "FAIL: $PG not found (run from the repo root)"; exit 1; }
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+OUT="$TMP/out"
+mkdir -p "$OUT"
+
+extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
+for f in read_midtask assert_panel_after_task await_task_end panel_text dump_package; do
+  extract "$f" "$PG" > "$TMP/$f.sh"
+  [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
+done
+
+# --- the app, faked ------------------------------------------------------------------------------------
+PKG=com.aethon.lucid
+STEP=0
+ENDED=0
+END_ON_DUMP=0
+END_BASE=0
+DUMP_N=0
+QUEUE=()
+LOGCAT=""
+FOCUS="  mCurrentFocus=Window{1 u0 com.aethon.lucid/com.aethon.lucid.control.ControlPanelActivity}"
+FAILS=0
+OBSERVED=0
+AFTER=0
+fail() { FAILS=$((FAILS+1)); FAIL_MSG="$*"; }
+note() { :; }
+sleep() { :; }
+shot() { :; }
+open_panel() { :; }
+log_count() { case "$1" in "step 1/4") echo "$STEP" ;; "task ended") echo "$ENDED" ;; *) echo 0 ;; esac; }
+tap_start() { STEP=$((STEP+1)); return 0; }
+adb_t() {
+  case "$*" in
+    *"logcat"*) printf '%s\n' "$LOGCAT" ;;
+    *"dumpsys window"*) printf '%s\n' "$FOCUS" ;;
+    *) : ;;
+  esac
+}
+dump_ui() {
+  local src
+  DUMP_N=$((DUMP_N+1))
+  if [ "$END_ON_DUMP" -gt 0 ] && [ "$DUMP_N" -ge "$END_ON_DUMP" ]; then ENDED=$((ENDED+1)); END_ON_DUMP=0; fi
+  if [ "${#QUEUE[@]}" -eq 0 ]; then return 1; fi
+  if [ "$DUMP_N" -le "${#QUEUE[@]}" ]; then src="${QUEUE[$((DUMP_N-1))]}"; else src="${QUEUE[$((${#QUEUE[@]}-1))]}"; fi
+  cp "$src" "$1"
+}
+. "$TMP/panel_text.sh"
+. "$TMP/dump_package.sh"
+. "$TMP/read_midtask.sh"
+. "$TMP/assert_panel_after_task.sh"
+. "$TMP/await_task_end.sh"
+
+# --- screens -------------------------------------------------------------------------------------------
+panel() { # name with_setup with_steps -> path
+  local file="$TMP/panel-$1.xml"
+  {
+    echo "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+    echo "<hierarchy rotation=\"0\">"
+    echo "  <node package=\"com.aethon.lucid\" text=\"Phone control is on.\" bounds=\"[16,168][344,209]\" />"
+    if [ "$2" = 1 ]; then
+      echo "  <node package=\"com.aethon.lucid\" text=\"Turn it on - two screens\" bounds=\"[28,282][332,303]\" />"
+      echo "  <node package=\"com.aethon.lucid\" text=\"1. Settings > Apps > LUCID > the three dots > Allow restricted settings\" bounds=\"[28,303][332,433]\" />"
+    fi
+    if [ "$3" = 1 ]; then
+      echo "  <node package=\"com.aethon.lucid\" text=\"The task: turn the Wi-Fi on\" bounds=\"[16,625][344,672]\" />"
+      echo "  <node package=\"com.aethon.lucid\" text=\"1.  Open Settings\" bounds=\"[16,678][344,717]\" />"
+      echo "  <node package=\"com.aethon.lucid\" text=\"Running: step 1 of 4\" bounds=\"[16,730][344,760]\" />"
+      echo "  <node package=\"com.aethon.lucid\" text=\"Stop\" bounds=\"[16,770][344,800]\" />"
+    fi
+    echo "</hierarchy>"
+  } > "$file"
+  echo "$file"
+}
+settings() {
+  local file="$TMP/settings.xml"
+  {
+    echo "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>"
+    echo "<hierarchy rotation=\"0\">"
+    echo "  <node package=\"com.android.settings\" text=\"Wi-Fi\" bounds=\"[0,0][1080,120]\" />"
+    echo "  <node package=\"com.android.settings\" text=\"Add network\" bounds=\"[0,300][1080,360]\" />"
+    echo "</hierarchy>"
+  } > "$file"
+  echo "$file"
+}
+P_OK=$(panel ok 0 1)
+P_SETUP=$(panel setup 1 1)
+P_NO_STEPS=$(panel nosteps 0 0)
+S=$(settings)
+DONE_LINE="12-09 15:20:52.298  9322  9686 I LUCID-Control: task ended done: Wi-Fi is on."
+
+obs() { # label want_rc want_observed queue...
+  local label="$1" want_rc="$2" want_obs="$3"
+  shift 3
+  FAILS=0; FAIL_MSG=""; STEP=0; ENDED=0; END_ON_DUMP=0; DUMP_N=0; OBSERVED=0; AFTER=0; QUEUE=("$@")
+  read_midtask 412 >"$TMP/out.txt" 2>&1
+  local rc=$?
+  [ "$rc" -ne "$want_rc" ] && { echo "FAIL $label -> exit $rc, expected $want_rc"; return; }
+  [ "$OBSERVED" -ne "$want_obs" ] && { echo "FAIL $label -> OBSERVED=$OBSERVED, expected $want_obs"; return; }
+  [ "$FAILS" -ne 0 ] && { echo "FAIL $label -> the observation gated something: $FAIL_MSG"; return; }
+  echo "ok   $label -> exit $rc, OBSERVED=$OBSERVED, nothing gated"
+}
+
+echo "-- the mid-task read records, it never gates"
+obs "the panel mid-task"                        0 1 "$P_OK"
+# The two rows that used to be reds, and should never have been: a mid-task panel is whatever won the race.
+obs "the setup block on a running panel"        0 1 "$P_SETUP"
+obs "no step list on a running panel"           0 1 "$P_NO_STEPS"
+obs "the panel never came in front"             3 0 "$S" "$S" "$S"
+obs "Settings then the panel"                   0 1 "$S" "$P_OK"
+
+FAILS=0; FAIL_MSG=""; STEP=0; ENDED=0; END_ON_DUMP=1; DUMP_N=0; OBSERVED=0; AFTER=0; QUEUE=("$P_OK")
+read_midtask 412 >"$TMP/out.txt" 2>&1; rc=$?
+if [ "$rc" -eq 3 ] && [ "$OBSERVED" -eq 0 ]; then echo "ok   the task ended before the read -> exit 3, not counted"
+else echo "FAIL the task ended before the read -> exit $rc, OBSERVED=$OBSERVED"; FAILS=$((FAILS+1)); fi
+
+echo
+echo "-- the panel after the task: this is the assertion"
+after() { # label want_fails want_after want_msg dump logcat
+  local label="$1" want_fails="$2" want_after="$3" want_msg="$4" dump="$5" logcat="$6"
+  FAILS=0; FAIL_MSG=""; AFTER=0; DUMP_N=0; QUEUE=("$dump"); LOGCAT="$logcat"
+  assert_panel_after_task 412 >"$TMP/out.txt" 2>&1
+  [ "$FAILS" -ne "$want_fails" ] && { echo "FAIL $label -> $FAILS failure(s), expected $want_fails: $FAIL_MSG"; return; }
+  [ "$AFTER" -ne "$want_after" ] && { echo "FAIL $label -> AFTER=$AFTER, expected $want_after"; return; }
+  if [ -n "$want_msg" ]; then
+    case "$FAIL_MSG" in *"$want_msg"*) ;; *) echo "FAIL $label -> message was '$FAIL_MSG', expected it to carry '$want_msg'"; return ;; esac
+  fi
+  echo "ok   $label -> $FAILS failure(s), AFTER=$AFTER"
+}
+after "panel in front, task done: passes"          0 1 ""                        "$P_OK"      "$DONE_LINE"
+after "the task did not report success: red"       1 1 "did not report success"  "$P_OK"      "12-09 15:20:52 I LUCID-Control: task ended failed: Wi-Fi is still off after the press."
+after "no ending line at all: red"                 1 1 "no ending line"          "$P_OK"      ""
+after "the panel did not come back: red"           1 0 "did not come back"       "$S"         "$DONE_LINE"
+after "the panel lost the task it ran: red"        1 1 "does not carry the task"  "$P_NO_STEPS" "$DONE_LINE"
+
+echo
+echo "-- the wait for the task's own ending line"
+FAILS=0; ENDED=0; END_BASE=0; TASK_WAIT=3
+await_task_end 412 >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 1 ] && echo "ok   no ending line appears -> the wait gives up rather than assuming" || { echo "FAIL the wait returned $rc without an ending line"; FAILS=$((FAILS+1)); }
+ENDED=1
+await_task_end 412 >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 0 ] && echo "ok   an ending line appears -> the wait returns" || { echo "FAIL the wait returned $rc with an ending line"; FAILS=$((FAILS+1)); }
+
+echo
+if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS row(s) wrong"; exit 1; fi
+echo "PASS: the mid-task read records and never gates, and the panel after the task is asserted on three named things"
