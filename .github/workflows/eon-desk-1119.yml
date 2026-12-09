@@ -114,7 +114,13 @@ jobs:
             gate-dots-linux.png
           if-no-files-found: warn
           retention-days: 3
+      - name: "Gate: this version is not lower than the highest already published"
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 toolsrc/tools/release/guard-version.py --tag eon-desktop-v1.11.9
       - name: Publish Linux
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -209,7 +215,13 @@ jobs:
             gate-dots-win.png
           if-no-files-found: warn
           retention-days: 3
+      - name: "Gate: this version is not lower than the highest already published"
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python toolsrc/tools/release/guard-version.py --tag eon-desktop-v1.11.9
       - name: Publish Windows
+        if: inputs.publish
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

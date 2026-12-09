@@ -1,0 +1,53 @@
+name: Release version guard (proof run)
+# Runs the guard that refuses to publish a version lower than the highest already published for
+# its product and platform. This workflow exists so the guard can be proven against real releases
+# without publishing anything: dispatch it with a tag and it either passes or refuses.
+#
+# Written from 2026-12-09: eon-desktop-v1.11.9 was published at 12:21:16Z, three hours after
+# eon-desktop-v1.12.11 at 09:07:35Z. The feed takes the newest release by publish time, so the
+# install page and the download routes served 1.11.9 for windows, linux and linux-deb while mac
+# and android stayed on 1.12.11, and anyone on 1.12.11 was offered a downgrade.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to test, e.g. eon-desktop-v1.11.9'
+        required: true
+        type: string
+      version:
+        description: 'The build''s own version, for a hash tag such as prism-web-v92be51a'
+        required: false
+        type: string
+        default: ''
+      scan:
+        description: 'How many recent artifacts to read when the tags are hashes'
+        required: false
+        type: string
+        default: '3'
+      override_reason:
+        description: 'Only to prove the override path; leave empty for a real check'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: The guard's own self-test
+        run: python3 tools/release/guard-version.py --self-test
+      - name: Compare the tag against what is already published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          args=(--tag "${{ inputs.tag }}" --scan "${{ inputs.scan }}")
+          if [ -n "${{ inputs.version }}" ]; then args+=(--version "${{ inputs.version }}"); fi
+          if [ -n "${{ inputs.override_reason }}" ]; then args+=(--override-reason "${{ inputs.override_reason }}"); fi
+          echo "guard on ${{ inputs.tag }} against ${{ github.repository }}"
+          python3 tools/release/guard-version.py "${args[@]}"
