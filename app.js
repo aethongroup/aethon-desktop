@@ -130,6 +130,36 @@
       (cls === 'q-fav' ? (on ? '\u2605' : '\u2606') : '\u2605') + '</button>';
   }
 
+  /* ---------- share a link to a story, a surah, a verse ---------- */
+  function flash(msg) {
+    var d = document.getElementById('nurFlash');
+    if (!d) { d = document.createElement('div'); d.id = 'nurFlash'; d.className = 'nur-flash'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
+    d.textContent = msg;
+    d.classList.add('is-on');
+    clearTimeout(flash._t);
+    flash._t = setTimeout(function () { d.classList.remove('is-on'); }, 1900);
+  }
+  function legacyCopy(txt, done) {
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    if (done) done();
+  }
+  function copyText(txt, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, function () { legacyCopy(txt, done); });
+      return;
+    }
+    legacyCopy(txt, done);
+  }
+  function shareLink(path, title) {
+    var url = location.origin + location.pathname + path;
+    if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+    copyText(url, function () { flash(state.lang === 'ar' ? 'تم نسخ الرابط' : 'Link copied'); });
+  }
+
   /* ---------- a verse as an image ---------- */
   function verseImage(k, a, txt, ref) {
     var W = 1080, H = 1350, pad = 104;
@@ -475,7 +505,8 @@
         '<span class="q-txt">' + v.ar + (state.qtrans ? '<span class="q-en">' + v.en + '</span>' : '') + '</span>' +
         (window.MK_HIFZ ? window.MK_HIFZ.rowHTML(n, v.a) : '') + '</li>';
     });
-    html += '</ul><div class="q-nav">' +
+    html += '</ul><div class="share-row"><button class="btn btn-secondary js-sharelink" type="button" data-path="#/q/' + n + '" data-title="' + ((state.lang === 'ar' ? d.name.ar : d.name.en) + ' — ' + L(state.data.meta.name)).replace(/"/g, '') + '">' +
+      '<svg class="ic ic-xs" aria-hidden="true"><use href="#i-share"/></svg> ' + (state.lang === 'ar' ? 'مشاركة السورة' : 'Share this surah') + '</button></div><div class="q-nav">' +
       (n > 1 ? '<button class="btn btn-secondary" type="button" data-go="#/q/' + (n - 1) + '">' + (state.lang === 'ar' ? 'السورة السابقة' : 'Previous surah') + '</button>' : '<span></span>') +
       (n < 114 ? '<button class="btn btn-secondary" type="button" data-go="#/q/' + (n + 1) + '">' + (state.lang === 'ar' ? 'السورة التالية' : 'Next surah') + '</button>' : '<span></span>') +
       '</div>';
@@ -1058,7 +1089,9 @@
       '<li><b>' + t('tafsirLbl') + ':</b> ' + L(m.tafsir) + '</li>' +
       '<li><b>' + t('transl') + ':</b> ' + L(m.translation) + '</li>' +
       '<li><b>' + t('reciter') + ':</b> ' + L(m.reciter) + '</li>' +
-      '</ul></section>';
+      '</ul></section>' +
+      '<div class="share-row"><button class="btn btn-secondary js-sharelink" type="button" data-path="#/s/' + story.id + '" data-title="' + (L(story.title) + ' — ' + L(state.data.meta.name)).replace(/"/g, '') + '">' +
+      '<svg class="ic ic-xs" aria-hidden="true"><use href="#i-share"/></svg> ' + (state.lang === 'ar' ? 'مشاركة القصة' : 'Share this story') + '</button></div>';
 
     $('#main').innerHTML = html;
     document.title = L(story.title) + ' — ' + L(state.data.meta.name);
@@ -1263,6 +1296,12 @@
       state.kh = null;
       ls('mk-khatma', '');
       renderKhatma();
+      return;
+    }
+    var sl = e.target.closest('.js-sharelink');
+    if (sl) {
+      e.preventDefault(); e.stopPropagation();
+      shareLink(sl.getAttribute('data-path'), sl.getAttribute('data-title') || document.title);
       return;
     }
     var sh = e.target.closest('.js-share');
