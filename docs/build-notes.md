@@ -514,3 +514,31 @@ one character apart, one with a space and one without, would have answered it in
 Anything that counts, filters or decides on `assets` from the list response is deciding on a different
 field from the one it names. When the question is what a release holds, read the release, one tag at a
 time. The scan that answered "no release on this repo has zero assets" cost 764 reads for that reason.
+## Present, non-empty, plausible, wrong
+
+Every gate in the fleet asks whether a value is there. Almost none ask whether it is right. So a value can
+sit in the correct file, in the correct shape, read plausibly at a glance, and be wrong, and every check
+passes. Three on 2026-12-09, all counted as complete:
+
+- an Arabic zero form that also carried the plural, so an empty Desktop read "٠ عنصر".
+- the Shona pack carrying "Vadivelu Comedy Studio" where it should say Studio.
+- 93 of 97 language packs holding a baked English path inside a templated string, so German read
+  "Fotos in ~/Pictures" while the pack's own word for that folder was never substituted.
+
+None of them is a missing value. Each one is a value that passed every presence check we own.
+
+What catches it: compare against the real thing rather than counting. A package compared byte for byte to
+the tree it should match, a rendered string compared to the same string rendered from another pack's own
+inputs, a number recomputed from its source. The parity gate is the shape to copy - it compares against
+something real.
+
+What does not catch it: presence, non-emptiness, length, a parse, or "it looks like a path". All four of
+those pass the three cases above.
+
+A narrower, honest case: byte-identical to the artifact you measured is stronger than present. If the
+bytes match the file whose pixels were measured, the measured values are the shipped values. That covers
+"the thing I tested is the thing that ships" and says nothing about whether the value itself is right -
+which is why the gate has to compare to the source of truth, not to a copy of itself.
+
+Rule: say "present and identical to X", never "correct", unless something independent of the value says
+it is right.
