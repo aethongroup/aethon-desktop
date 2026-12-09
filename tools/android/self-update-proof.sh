@@ -171,6 +171,13 @@ for tag in re.findall(r'<node[^>]*>', xml):
         clickable = a.get('clickable', '') == 'true'
         if mode == 'clickable' and not clickable:
             continue
+        # Only the installer's own windows, when that is what is being driven. The app's sheet carries a
+        # "Download and install" button that matches the install labels, and tapping it while the system
+        # installer waits behind the app is how a run drove the wrong window for sixty seconds.
+        if mode == 'installer':
+            pkg = a.get('package', '').lower()
+            if 'packageinstaller' not in pkg and 'permissioncontroller' not in pkg:
+                continue
         rank = 0 if (clickable and a.get('class', '').endswith('Button')) else (1 if clickable else 2)
         hits.append((rank, x, y))
 if not hits:
@@ -313,18 +320,35 @@ sleep 4
 
 # 6. The system installer, then the update. Its dialog is the one place a user could refuse, so it has
 #    to be driven the way a user drives it.
-FRONT=$(adb shell dumpsys window 2>/dev/null | grep -i mCurrentFocus | head -1 || true)
-case "$FRONT" in
-  *ackageinstaller*|*PermissionController*) pass "system-installer-in-front" "$FRONT" ;;
-  *) couldnot "system-installer-in-front" "focus was '$FRONT', not the installer; the update may have been refused or the dialog is drawn differently" ;;
-esac
-INSTALL_LABELS=${INSTALL_LABELS:-Update|Install|تحديث|تثبيت|OK}
-for _ in $(seq 1 20); do
-  tap_label "$INSTALL_LABELS"; rc=$?
-  if [ "$rc" -eq 0 ]; then break; fi
-  if [ "$rc" -eq 2 ]; then echo "  refused '$INSTALL_LABELS': matched only nodes with no area on screen, so the installer dialog was never tapped"; break; fi
+#
+#    Wait for it. Run 48316409821 checked four seconds after the offer was tapped and found the app
+#    still in front, then spent sixty seconds tapping the app's own "Download and install" button - the
+#    installer arrived at 13:51:35, ten seconds after the tap, by which time the loop had been tapping
+#    the app for six seconds and never looked at the installer again. A download, a hash check and an
+#    install intent do not fit in four seconds, and the harness has to wait for the thing it is about to
+#    drive rather than assume it.
+FRONT=""
+INSTALLER_UP=0
+for _ in $(seq 1 40); do
+  FRONT=$(adb shell dumpsys window 2>/dev/null | grep -i mCurrentFocus | head -1 || true)
+  case "$FRONT" in
+    *ackageinstaller*|*PermissionController*) INSTALLER_UP=1; break ;;
+  esac
   sleep 3
 done
+if [ "$INSTALLER_UP" -eq 1 ]; then pass "system-installer-in-front" "$FRONT"
+else couldnot "system-installer-in-front" "focus was '$FRONT' after 120 s, not the installer; the update may have been refused or the dialog is drawn differently"; fi
+INSTALL_LABELS=${INSTALL_LABELS:-Update|Install|تحديث|تثبيت|OK}
+# Only the installer's own windows are tapped. Without that, the app's "Download and install" button
+# matches "install" and the harness drives the app while the installer waits behind it.
+if [ "$INSTALLER_UP" -eq 1 ]; then
+  for _ in $(seq 1 20); do
+    tap_label "$INSTALL_LABELS" installer; rc=$?
+    if [ "$rc" -eq 0 ]; then break; fi
+    if [ "$rc" -eq 2 ]; then echo "  refused '$INSTALL_LABELS': matched only nodes with no area on screen, so the installer dialog was never tapped"; break; fi
+    sleep 3
+  done
+fi
 
 # 7. The verdict, from the package manager and nowhere else.
 GOT=""
