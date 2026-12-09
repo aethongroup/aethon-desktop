@@ -175,8 +175,22 @@ Check 'type-arabic-and-read-back' {
   Start-Sleep -Milliseconds 500
   $clip = & (Join-Path $psDir 'clipboard.ps1') -Mode 'get' | ConvertFrom-Json
   $got = ([string]$clip.text).Trim()
+  # Pass needs all three: events actually sent, SendInput reporting success, and the sentence read back
+  # out of the app. The read-back alone was the old rule, and it could pass on a lucky or stale clipboard
+  # while nothing was typed - the counters were "context, not a result", so a zero-event session was not
+  # able to fail the check it exists to be. Any one of the three failing fails the row, and the row says
+  # which one broke instead of leaving a reader to compare fields.
+  $fails = @()
+  if ($got -ne $phrase) { $fails += "the clipboard read back '$got', not '$phrase'" }
+  if (-not ($typed.sent_events -gt 0)) { $fails += "sent_events is $($typed.sent_events): nothing was sent" }
+  if ($typed.ok -ne $true) {
+    $why = [string]$typed.input_reason
+    if ([string]::IsNullOrWhiteSpace($why)) { $why = 'no reason given' }
+    $fails += "input_ok is false ($why)"
+  }
   $row = @{
-    ok = ($got -eq $phrase)
+    ok = ($fails.Count -eq 0)
+    why_failed = ($fails -join '; ')
     expected = $phrase
     got = $got
     shot = $shot
@@ -186,7 +200,7 @@ Check 'type-arabic-and-read-back' {
     copy_key_reason = $copied.input_reason
     clipboard_ok = $clip.ok
     window = $hwnd
-    note = 'verdict is the clipboard read-back; the counters and diagnostics are context, not a result'
+    note = 'pass requires sent_events > 0, input_ok true and the clipboard read-back equal to the expected text; the counters and diagnostics are part of the verdict, not context'
   }
   foreach ($k in $facts.Keys) { $row[$k] = $facts[$k] }
   return $row
