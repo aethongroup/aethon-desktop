@@ -248,7 +248,7 @@ window.LUCIDTR["mr-IN"] = {
  "/diff — show the last change": "/diff — शेवटचा बदल दाखवा",
  "/undo — take the last change back": "/undo — शेवटचा बदल परत घ्या",
  "/save — save to this device": "/save — या डिव्हाइसवर जतन करा",
- "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "बाकी सर्व सूचना आहेत: ती संपूर्ण फाइल म्हणून, diff आणि Undo सह परत येते.",
+ "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
  "No project open. Start one in Code Canvas.": "प्रकल्प उघडलेला नाही. कोड कॅनव्हासमध्ये एक सुरू करा.",
  "lines": "ओळी",
  "Name a file: /open index.html": "फाइलचे नाव: /open index.html",

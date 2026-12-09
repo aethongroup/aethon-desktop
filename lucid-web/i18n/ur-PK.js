@@ -246,7 +246,7 @@ window.LUCIDTR['ur-PK'] = {
   "/diff — show the last change": "/diff - آخری تبدیلی دکھائیں۔",
   "/undo — take the last change back": "/واپس کریں - آخری تبدیلی واپس لیں۔",
   "/save — save to this device": "/save — اس ڈیوائس میں محفوظ کریں۔",
-  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "کوئی بھی چیز ایک ہدایت ہے: یہ ایک پوری فائل کے طور پر واپس آتی ہے، ایک فرق اور Undo کے ساتھ۔",
+  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
   "No project open. Start one in Code Canvas.": "کوئی پروجیکٹ نہیں کھلا۔ کوڈ کینوس میں ایک شروع کریں۔",
   "lines": "لائنیں",
   "Name a file: /open index.html": "فائل کا نام دیں: /open index.html",

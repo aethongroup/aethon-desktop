@@ -288,7 +288,7 @@ window.LUCIDTR["ne-NP"] = {
  "Listening in Arabic": "अरबीमा सुन्दै",
  "Listening in English": "अंग्रेजीमा सुन्दै",
  "Warning: {n} file(s) could not be cached for offline use.": "चेतावनी: {n} फाइल(हरू) अफलाइन प्रयोगको लागि क्यास गर्न सकिएन।",
- "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})": "माफ गर्नुहोस्, अहिले जवाफ दिन सकिनँ। निःशुल्क प्रदायक व्यस्त छ वा नेटवर्क विच्छेद भयो। केही सेकेन्डपछि फेरि प्रयास गर्नुहोस्।\n\nबारम्बार यस्तो भएमा, Settings → Advanced मा निःशुल्क Gemini वा Groq कुञ्जी थप्नुहोस्।\n\n(प्राविधिक विवरण: {error})",
+ "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})": "Sorry, I could not answer just now. The free provider is busy or the network dropped. Try again in a couple of seconds.\n\nIf it keeps happening, add a free Gemini or Groq key in Settings → Advanced.\n\n(Technical details: {error})",
  "Sorry, I could not find a clear answer to that. What would you like me to clarify?": "माफ गर्नुहोस्, मैले यसको स्पष्ट जवाफ पाउन सकिन। तपाईं मलाई के स्पष्ट पार्न चाहनुहुन्छ?",
  "This file type cannot be read in the browser. Send it as text or CSV.": "यो फाइल प्रकार ब्राउजरमा पढ्न सकिँदैन। यसलाई पाठ वा CSV को रूपमा पठाउनुहोस्।",
  "Delete {name}?": "{name} मेट्ने हो?",

@@ -246,7 +246,7 @@ window.LUCIDTR['sd-PK'] = {
   "/diff — show the last change": "/diff - آخري تبديلي ڏيکاريو",
   "/undo — take the last change back": "/undo - آخري تبديلي واپس وٺو",
   "/save — save to this device": "/ محفوظ ڪريو - هن ڊوائيس تي محفوظ ڪريو",
-  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "ٻيو ڪجهه به هڪ هدايت آهي: اهو واپس اچي ٿو مڪمل فائل جي طور تي، هڪ فرق سان ۽ Undo سان.",
+  "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
   "No project open. Start one in Code Canvas.": "ڪوبه پروجيڪٽ کليل ناهي. ڪوڊ ڪنوس ۾ ھڪڙو شروع ڪريو.",
   "lines": "لائينون",
   "Name a file: /open index.html": "ھڪڙي فائل جو نالو ڏيو: /open index.html",

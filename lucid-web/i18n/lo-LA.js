@@ -248,7 +248,7 @@ window.LUCIDTR["lo-LA"] = {
  "/diff — show the last change": "/diff — ສະແດງການປ່ຽນແປງຫຼ້າສຸດ",
  "/undo — take the last change back": "/undo — ຍົກເລີກການປ່ຽນແປງຫຼ້າສຸດ",
  "/save — save to this device": "/save — ບັນທຶກໃສ່ອຸປະກອນນີ້",
- "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "ອັນອື່ນນອກຈາກນັ້ນເປັນຄຳສັ່ງ: ມັນຈະກັບມາເປັນໄຟລ໌ເຕັມ, ພ້ອມ diff ແລະ Undo.",
+ "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
  "No project open. Start one in Code Canvas.": "ບໍ່ໄດ້ເປີດໂຄງການ. ເລີ່ມໃໝ່ໃນແຜ່ນແຕ້ມໂຄດ.",
  "lines": "ແຖວ",
  "Name a file: /open index.html": "ຕັ້ງຊື່ໄຟລ໌: /open index.html",

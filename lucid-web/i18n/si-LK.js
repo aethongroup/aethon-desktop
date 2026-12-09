@@ -169,7 +169,7 @@ window.LUCIDTR["si-LK"] = {
  "Blocked. Change it from the lock icon in your browser address bar, then tap Refresh.": "අවහිර කර ඇත. ඔබගේ බ්‍රවුසර ලිපින තීරුවේ ඇති අගුළු නිරූපකයෙන් එය වෙනස් කරන්න, ඉන්පසු නැවුම් කරන්න තට්ටු කරන්න.",
  "Saved to": "වෙත සුරැකිණි",
  "Could not save the file": "ගොනුව සුරැකීමට නොහැකි විය",
- "Blocked by the system. Open settings and allow LUCID, then tap Refresh.": "පද්ධතිය මගින් අවහිර කර ඇත. සැකසීම් විවෘත කර LUCID වලට ඉඩ දෙන්න, ඉන්පසු Refresh තට්ටු කරන්න.",
+ "Blocked by the system. Open settings and allow LUCID, then tap Refresh.": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
  "Your system asks for microphone access only when a call starts.": "ඔබේ පද්ධතිය මයික්‍රෆෝන ප්‍රවේශය ඉල්ලා සිටින්නේ ඇමතුමක් ආරම්භ වූ විට පමණි.",
  "Copied": "පිටපත් කර ඇත",
  "Regenerate": "නැවත උත්පාදනය කරන්න",

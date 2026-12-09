@@ -248,7 +248,7 @@ window.LUCIDTR["ml-IN"] = {
  "/diff — show the last change": "/diff — അവസാന മാറ്റം കാണിക്കുക",
  "/undo — take the last change back": "/undo — അവസാന മാറ്റം പിൻവലിക്കുക",
  "/save — save to this device": "/save — ഈ ഉപകരണത്തിൽ സേവ് ചെയ്യുക",
- "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "ബാക്കിയെല്ലാം നിർദ്ദേശങ്ങളാണ്: അത് ഒരു പൂർണ്ണ ഫയലായി, diff-ഉം Undo-യും സഹിതം തിരികെ വരും.",
+ "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.": "Anything else is an instruction: it comes back as a whole file, with a diff and Undo.",
  "No project open. Start one in Code Canvas.": "പ്രോജക്റ്റ് തുറന്നിട്ടില്ല. കോഡ് ക്യാൻവാസിൽ ഒന്ന് തുടങ്ങുക.",
  "lines": "വരികൾ",
  "Name a file: /open index.html": "ഒരു ഫയലിന്റെ പേര്: /open index.html",
