@@ -123,7 +123,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855073832" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855079840" -o kit.tgz
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
@@ -149,6 +149,19 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      # The payload faulted with 0xC0000005 twice inside this job and never in a quiet job, so the
+      # next time it happens the dump has to exist. LocalDumps writes a full dump per faulting process;
+      # the Application Error event next to it names the module and the offset.
+      - name: Record what Windows says if the payload faults
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name DumpFolder -Value "C:\dumps" -Type ExpandString
+          Set-ItemProperty -Path $k -Name DumpType -Value 2 -Type DWord
+          New-Item -ItemType Directory -Force C:\dumps | Out-Null
+          $v = Get-ItemProperty $k
+          Write-Host "local dumps: folder $($v.DumpFolder) type $($v.DumpType)"
       # A user who picks "C:\Program Files\IDENT", and every user whose Windows profile name is
       # Arabic, hits these two shapes. Measured on 2026-12-09: an unquoted /D= stopped at the first
       # space and installed into the prefix, exited 0, and left the folder it was given empty. This is
@@ -252,6 +265,15 @@ jobs:
           }
           Write-Host ("styles: " + ($styles -join ", "))
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
+      - name: What Windows says about a fault
+        if: always()
+        shell: pwsh
+        run: |
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 10 -ErrorAction SilentlyContinue)
+          Write-Host "application error events: $($ev.Count)"
+          foreach ($e in $ev) { Write-Host "=== $($e.TimeCreated)"; Write-Host $e.Message }
+          Write-Host "--- dumps"
+          Get-ChildItem C:\dumps -ErrorAction SilentlyContinue | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
       - name: The rename - the last Sentrix build creates his data, then IDENT installs over it
         shell: pwsh
         timeout-minutes: 8
@@ -906,6 +928,8 @@ jobs:
           path: |
             ${{ matrix.p }}-Setup.exe
             evidence
+            C:\dumps
+          if-no-files-found: warn
           compression-level: 0
   linux:
     strategy:
