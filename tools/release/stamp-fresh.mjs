@@ -34,14 +34,20 @@ function judge(payload, atPack, live) {
   /* A content-addressed id (LUCID's, since 1.9.97) cannot be ordered: it names the bytes, not a moment.
      For those the property is identity, and it is stricter than the ordering it replaces - the payload
      must carry exactly the build the site was serving when it packed and the build it serves now, or it
-     ships a shell nobody is serving. Numeric ids keep the ordering rule they were written for. */
+     ships a shell nobody is serving.
+
+     The numeric branch below is COMPATIBILITY, not a second rule: it exists only for ids that predate
+     content addressing, and it can be deleted once no numeric id can still be in flight. As of
+     2026-12-09 that means once no payload, release or APK carrying a vNNN id is one a build could be
+     cut from - the LUCID 1.9.96 payload v872 and the numeric web releases before it are the last of
+     them. Two rules for one question is how the version-in-five-places problem started. */
   const isNum = (v) => /^v?\d+$/.test(String(v ?? ''));
   if (!isNum(payload) || !isNum(atPack) || !isNum(live)) {
     if (!String(payload || '').trim()) return { ok: false, why: 'the payload records no web build at all' };
     if (!String(atPack || '').trim()) return { ok: false, why: `the payload records no site build at pack time ('${atPack}')` };
     if (!String(live || '').trim()) return { ok: false, why: 'the live site reports no build, so freshness is unmeasured' };
-    if (payload !== atPack) return { ok: false, why: `the payload carries ${payload} and the site was serving ${atPack} when it was packed, so the pack read a site that had already moved past it` };
-    if (payload !== live) return { ok: false, why: `the payload carries ${payload} and the site is serving ${live}, so this APK would ship a shell the site has already replaced` };
+    if (payload !== atPack) return { ok: false, why: `the payload carries ${payload} but was packed against ${atPack} (expected ${payload}): the pack read a site that had already moved past it` };
+    if (payload !== live) return { ok: false, why: `the payload carries ${payload} but the site now serves ${live} (expected ${payload}): this APK would ship a shell the site has already replaced` };
     return { ok: true, note: `the site is serving ${live}, the exact build this payload carries` };
   }
   const p = num(payload), a = num(atPack), l = num(live);
