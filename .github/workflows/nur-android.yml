@@ -230,6 +230,23 @@ jobs:
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
           echo "PASS: the APK says it is $S from $SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: Where the eight .gz names change, stage by stage
+        shell: bash
+        run: |
+          set -e
+          # 1.0.3's package held data/hd/*.json where the manifest names data/hd/*.json.gz. The mirror
+          # verified all 289 at the manifest's own sha256, so the .gz files were in assets/www; the
+          # question is which stage between that directory and the APK changes the name. Printed at
+          # each of the three stages rather than inferred from the two ends.
+          echo "--- stage 1, the assets directory the mirror wrote:"
+          ls -l nur-android-src/app/src/main/assets/www/data/hd | head -14
+          echo "--- stage 2, the merged assets in the build directory:"
+          find nur-android-src/app/build/intermediates -type d -name hd 2>/dev/null | head -3 | while read -r d; do
+            echo "  $d"; ls -l "$d" | head -14
+          done
+          echo "--- stage 3, inside the APK:"
+          APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
+          if [ -n "$APK" ]; then unzip -l "$APK" | grep 'assets/www/data/hd/' | head -14; else echo "  no APK in the workspace"; fi
       - name: The APK carries every file the manifest describes
         shell: bash
         run: |

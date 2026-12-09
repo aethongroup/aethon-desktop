@@ -267,6 +267,44 @@ adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 L=$(wait_layout)
 echo "  back at the native screen ($NATIVE_SIZE at $NATIVE_DENSITY dpi): ${L:-no layout line}"
 
+# The dock at the size the app actually runs on. The 732x412 reading said the row was 223 px wide
+# with Files not reachable, while ORION driving the same v338 tree in Chrome measured 708 px, so the
+# numbers that could name the difference have to come from inside the app: the row's identity and
+# computed style, the viewport the page was given, and the build string it reports. Printed before
+# the judge so a red verdict carries its own explanation.
+NAT=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+printf '%s' "$NAT" > ev/fit-native-probe.json
+python3 - "$NAT" <<'PYNAT'
+import json, sys
+raw = sys.argv[1]
+d = None
+try:
+    d = json.loads(raw)
+except Exception:
+    for line in reversed(raw.splitlines()):
+        line = line.strip()
+        if line.startswith('{'):
+            try:
+                d = json.loads(line)
+                break
+            except Exception:
+                pass
+if not isinstance(d, dict):
+    print('  no probe reading at the native screen; what arrived was: %s' % raw[:200].replace('\n', ' | '))
+    raise SystemExit(0)
+print('  the page reports build %r at %sx%s CSS, dpr %s' % (d.get('pageBuild'), d.get('vw'), d.get('vh'), d.get('dpr')))
+r = d.get('dockRow') or {}
+print('  dock row: id=%r class=%r scrollLeft=%s scrollWidth=%s clientWidth=%s'
+      % (r.get('id'), r.get('cls'), r.get('scrollLeft'), r.get('scrollWidth'), r.get('clientWidth')))
+print('  dock row style: display=%s flex-wrap=%s overflow-x=%s gap=%s padding=%s'
+      % (r.get('display'), r.get('flexWrap'), r.get('overflowX'), r.get('gap'), r.get('padding')))
+o = d.get('dockOverflow') or {}
+print('  dock overflow: scrollWidth=%s clientWidth=%s' % (o.get('sw'), o.get('cw')))
+pins = d.get('dockPins') or []
+print('  pins: %s' % (', '.join('%s %s' % (p.get('t'), 'visible' if p.get('visible') else 'NOT VISIBLE') for p in pins) or 'none'))
+PYNAT
+adb logcat -d 2>/dev/null | grep -o '\[insets\].*' | tail -1 | sed 's/^/  the page insets line: /'
+
 check_fit "the native phone screen" ev/fit-native.json
 
 # Planted control for the chevron rule. The chevron's opacity is animated, so the probe now

@@ -244,7 +244,11 @@ JS = {
             "if(cx>=0&&cy>=0&&cx<window.innerWidth&&cy<window.innerHeight){"
             "var at=document.elementFromPoint(cx,cy);hit=!!(at&&(at===pe||pe.contains(at)));}"
             "out.dockPins.push({t:pl,visible:vis,hit:hit,cx:Math.round(cx),cy:Math.round(cy)});}"
-            "out.dockRow={selector:'.tb-pins',scrollLeft:pinsRow.scrollLeft,scrollWidth:pinsRow.scrollWidth,clientWidth:pinsRow.clientWidth};"
+            "var cs=getComputedStyle(pinsRow);"
+            # ORION could not reproduce a 223 px dock row from the same v338 tree in Chrome, so the
+            # row's identity and the properties that could make it narrow travel with the reading:
+            # which element it is, and what the browser says its display, wrapping, overflow and gap are.
+            "out.dockRow={selector:'.tb-pins',id:(pinsRow.id||''),cls:(pinsRow.className||''),scrollLeft:pinsRow.scrollLeft,scrollWidth:pinsRow.scrollWidth,clientWidth:pinsRow.clientWidth,display:cs.display,flexWrap:cs.flexWrap,overflowX:cs.overflowX,gap:cs.gap,padding:cs.padding};"
             "}}}"
             "out.theme=document.documentElement.classList.contains('light')?'light':'dark';"
             "out.wallpaper=null;out.labels=[];"
