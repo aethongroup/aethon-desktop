@@ -215,6 +215,81 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PAGE_PLATFORMS) resolved[product][os] = resolveOne(product, os);
 }
 
+// ---- the web line --------------------------------------------------------------------------
+// A web release tag numbers a payload build (prism-web-v275), not the product. Read as a version it
+// put "Web 275" on a card next to "1.0.104" on the same product, which is a build counter wearing a
+// version's clothes: it rises with every deploy and says nothing about what the app is. So the web
+// line's version is not taken from the tag. It is asked of the app itself, which is the only thing
+// that knows, and when the app does not carry one the field is null with the reason written next to
+// it rather than a number invented from the tag.
+const WEB_APPS = {
+  prism: 'https://prism-axd.pages.dev/',
+  lucid: 'https://lucid-aethon.pages.dev/',
+  eon: 'https://aethon-eon.pages.dev/',
+  ident: 'https://sentrix.aethongroup.workers.dev/'
+};
+
+async function webAppVersion(app) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const res = await fetch(app + 'version.json', { signal: ctrl.signal, redirect: 'follow' });
+    if (!res.ok) return { ok: false, why: `version.json answered ${res.status}` };
+    const j = await res.json();
+    return { ok: true, json: j };
+  } catch (e) {
+    return { ok: false, why: String((e && e.message) || e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const webLines = {};
+for (const product of Object.keys(WEB_APPS)) {
+  if (!resolved[product]) continue;
+  const app = WEB_APPS[product];
+  const got = await webAppVersion(app);
+  const declared = got.ok && typeof got.json.version === 'string' && got.json.version.trim() ? got.json.version.trim() : null;
+  const build = got.ok && got.json.build ? String(got.json.build) : null;
+  webLines[product] = { app, declared, build, ok: got.ok, why: got.ok ? null : got.why, versionSource: app + 'version.json' };
+  const w = resolved[product].web;
+  if (w && w.ok) {
+    // There is a published web build: keep its tag (that is the immutable thing) and replace the
+    // build number in the version field with the app's own version, or with null.
+    w.build = build;
+    w.version = declared;
+    w.versionSource = app + 'version.json';
+    if (!declared) {
+      w.versionNote = got.ok
+        ? 'The web build declares a build id but no product version of its own, so version is null rather than the build number.'
+        : `The live web app did not answer version.json (${got.why}), so there is no version to report.`;
+    }
+  }
+}
+// A product with a live web app but no published web release still gets a web line in the feed, with
+// tag null and the reason written down, so the site can report "no build tag" instead of baking a
+// number into its own HTML. It does not get a download route: there is no file to serve.
+function webLineFor(product) {
+  const wl = webLines[product];
+  if (!wl) return null;
+  return {
+    version: wl.declared,
+    tag: null,
+    build: wl.build,
+    file: null,
+    url: wl.app,
+    size: 0,
+    published: null,
+    sha256: null,
+    notes: null,
+    versionSource: wl.versionSource,
+    versionNote: (wl.declared
+      ? 'The version comes from the live app, which reports it itself. '
+      : (wl.ok ? 'The live app declares a build id but no product version. ' : `The live app did not answer version.json (${wl.why}). `))
+      + 'No web release is published for this product, so there is no immutable build tag to point at: the app is deployed from source.'
+  };
+}
+
 // ---- outputs ------------------------------------------------------------------------------
 
 mkdirSync(OUT, { recursive: true });
@@ -256,10 +331,12 @@ function productSection(product) {
     if (!r.ok) {
       return `<li class="none"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="why">no build published</span></li>`;
     }
-    const meta = [bytes(r.size), day(r.published)].filter(Boolean).join(' · ');
-    // A web build is tagged by build number (lucid-web-v816), so the parsed version is just "816".
-    // Show the tag there and the version everywhere else: a bare number reads like a typo.
-    const shown = /^\d+$/.test(r.version) ? r.tag : r.version;
+    const meta = [r.size ? bytes(r.size) : '', day(r.published)].filter(Boolean).join(' · ');
+    // A web build is tagged by build number (lucid-web-v816), and its version field is either the
+    // app's own version or null when the app does not carry one. Show the tag when there is no
+    // version to show: a bare build number reads like a version, which is exactly the thing that was
+    // wrong, and an empty cell reads like a bug.
+    const shown = r.version ? (/^\d+$/.test(r.version) ? r.tag : r.version) : (r.tag || 'no version');
     return `<li><a href="${esc(r.url)}" rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span><span class="meta">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a></li>`;
   }).join('\n');
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
@@ -326,7 +403,16 @@ for (const product of Object.keys(PRODUCTS)) {
   for (const os of PLATFORMS) {
     const r = resolved[product][os] || resolveOne(product, os);
     resolved[product][os] = r;
-    if (r.ok) platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+    if (r.ok) {
+      platforms[os] = { version: r.version, tag: r.tag, file: r.file, url: r.url, size: r.size, published: r.published, sha256: r.sha256, notes: r.notes };
+      if (os === 'web') {
+        platforms[os].build = r.build === undefined ? null : r.build;
+        platforms[os].versionSource = r.versionSource || null;
+        if (r.versionNote) platforms[os].versionNote = r.versionNote;
+      }
+    } else if (os === 'web' && webLineFor(product)) {
+      platforms.web = webLineFor(product);
+    }
   }
   // No product-level version, on purpose. "The version of LUCID" is not a thing that exists: the
   // desktop, Android and web lines move independently, and a single number here answered whichever
