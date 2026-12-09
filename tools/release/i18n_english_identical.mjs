@@ -106,24 +106,41 @@ if (paintedFile) {
   const pack = fleet[code];
   if (!pack) { console.error(`FAIL: the painted page is ${code || '(no language)'} and no pack carries it`); process.exit(1); }
   const collapse = (s) => String(s).replace(/\s+/g, ' ').trim();
-  const byValue = new Map();
-  for (const [k, v] of Object.entries(pack)) {
-    if (typeof v !== 'string' || !v.trim()) continue;
-    const c = collapse(v);
-    if (!byValue.has(c)) byValue.set(c, []);
-    byValue.get(c).push(k);
-  }
+  /* Two matchers, and both numbers are printed on every run.
+   *
+   * An exact match (a painted line that is a pack value and nothing else) is certain, and on a real
+   * screen it covered three lines out of eighty-nine: the phone paints a label beside its value, so
+   * most lines are not a pack string on their own. A contains match widens that without becoming a
+   * guess. A line qualifies only when exactly one pack value appears in it and what is left over
+   * carries no letters at all - digits, punctuation and spaces are fine, any word is not, because that
+   * word is prose the pack does not own and the line may be about something else. Two pack values, or
+   * a value plus a word, is undecided: counted, printed, never asked. */
+  const values = Object.entries(pack)
+    .filter(([, v]) => typeof v === 'string' && v.trim())
+    .map(([k, v]) => ({ k, c: collapse(v) }))
+    .filter((x) => x.c.length >= 3)
+    .sort((a, b) => b.c.length - a.c.length);
+  let exact = 0, contains = 0;
   for (const line of (page.lines || [])) {
     const c = collapse(line);
     if (!c) continue;
     paintedLines += 1;
-    const keys = byValue.get(c);
-    if (!keys) continue;
-    paintedMatched += 1;
-    if (keys.length === 1) paintedAsked.add(keys[0]);
-    else undecided += 1;
+    const same = values.filter((x) => x.c === c);
+    if (same.length === 1) { paintedAsked.add(same[0].k); exact += 1; continue; }
+    if (same.length > 1) { undecided += 1; continue; }
+    const hits = new Set();
+    let rest = c;
+    for (const x of values) {
+      if (rest.includes(x.c)) { hits.add(x.k); rest = rest.split(x.c).join(' '); }
+    }
+    if (hits.size === 1 && !/\p{L}/u.test(rest)) {
+      paintedAsked.add([...hits][0]);
+      contains += 1;
+    } else if (hits.size > 1) {
+      undecided += 1;
+    }
   }
-  console.log(`painted page: ${paintedLocale || code} ${paintedDir || ''}, ${paintedLines} visible line(s), ${paintedMatched} matched a pack value, ${paintedAsked.size} key(s) asked by what was painted, ${undecided} undecided (a line matching more than one key)`);
+  console.log(`painted page: ${paintedLocale || code} ${paintedDir || ''}, ${paintedLines} visible line(s), ${exact} exact match(es), ${contains} contains-match(es), ${paintedAsked.size} key(s) asked by what was painted, ${undecided} undecided (a line carrying more than one pack value, or a value plus a word)`);
 }
 
 const holes = {}, backlog = {}, outside = {};
