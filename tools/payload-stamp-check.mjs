@@ -28,6 +28,28 @@ import { fileURLToPath } from 'node:url';
 
 const CACHE_RE = /var CACHE = '([^']*)'/;
 
+/* The ceiling, written down so it cannot be raised by accident.
+
+   Every entry here is a difference between the tree and the package that this gate agrees to ignore.
+   The list is finite on purpose: a gate whose allowance list keeps growing is a gate being taught to
+   pass, and this one is worth more than that. Main's rule, 2026-12-09: four substitutions are allowed,
+   and a fifth means the build changes so the stamped output IS the tree being compared.
+
+   The fingerprint meta is the fifth line below and is not one of the four - it came with the original
+   parity tool (index.html is stamped with the site's content fingerprint, and that predates this
+   build). It is listed anyway, because a list that hides the difference it inherits is the same lie as
+   one that grows quietly.
+
+   If a sixth is ever needed: stop. Change the build. */
+export const SUBSTITUTIONS = [
+  'index.html: the fingerprint meta value (inherited from the original parity tool)',
+  'index.html: the build meta value',
+  'index.html and sw.js: the ?v= values',
+  'sw.js: the worker cache name',
+  'sw.js: the order of the precache entries (never their contents)',
+];
+const SUBSTITUTION_CEILING = 5;
+
 function walk(dir, base = dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const f = path.join(dir, e.name);
@@ -180,6 +202,12 @@ if (process.argv.includes('--self-test')) {
   };
   let failures = 0;
   let cases = 0;
+  console.log(`allowed substitutions: ${SUBSTITUTIONS.length} of a ceiling of ${SUBSTITUTION_CEILING}`);
+  for (const x of SUBSTITUTIONS) console.log(`  - ${x}`);
+  if (SUBSTITUTIONS.length > SUBSTITUTION_CEILING) {
+    failures++;
+    console.log(`  FAIL  the allowed-substitution list has grown to ${SUBSTITUTIONS.length}; a new difference means changing the build, not widening this gate`);
+  }
   const check = (name, pkgFiles, expectFail, ver = V) => {
     cases++;
     const t = mk(tree);
@@ -224,4 +252,4 @@ if (problems.length) {
   console.error('\nThe only permitted differences are the worker cache name, the ?v= values and the fingerprint meta. Run: node tools/sync-builds.mjs');
   process.exit(1);
 }
-console.log(`${label} parity: ${walk(tree).length} files compared against the tree, 0 differ outside the build stamp, stamp present (eon-${version}-*)`);
+console.log(`${label} parity: ${walk(tree).length} files compared against the tree, 0 differ outside the build stamp, stamp present (eon-${version}-*); ${SUBSTITUTIONS.length} allowed substitutions of ${SUBSTITUTION_CEILING}`);
