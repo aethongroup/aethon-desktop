@@ -1,0 +1,45 @@
+name: i18n source gate
+
+# Every key a pack carries must exist in the product's English source, and every English key must
+# exist in at least one pack.
+#
+# The defect this exists to stop: three CORTEX packs had a translated KEY ("CREATOR e MARKET"
+# instead of "CREATOR and MARKET"). The app looks up the English string, misses, and falls back to
+# English, so those strings served English forever while every value check said the packs were fine.
+# The mirror image is just as quiet: LUCID's source list was 22 strings behind the app, so the gate
+# it fed was measuring a smaller surface than the product has and came back green.
+#
+# A product that cannot be checked is reported as NOT CHECKED, never as a pass. Known gaps are
+# counted from tools/i18n/known-gaps.json and printed with their reason; the job fails on a new
+# finding, and also when a recorded gap disappears, because a stale entry means nobody is looking.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-web/i18n/**'
+      - 'lucid-web/i18n-src.json'
+      - 'cortex/desk-src/app/i18n/**'
+      - 'prism/desk-src/app/i18n/**'
+      - 'eon-android-src/www/i18n/**'
+      - 'tools/i18n/source-gate.py'
+      - 'tools/i18n/known-gaps.json'
+      - '.github/workflows/i18n-source-gate.yml'
+  pull_request:
+    paths:
+      - 'lucid-web/i18n/**'
+      - 'lucid-web/i18n-src.json'
+      - 'cortex/desk-src/app/i18n/**'
+      - 'prism/desk-src/app/i18n/**'
+      - 'eon-android-src/www/i18n/**'
+      - 'tools/i18n/source-gate.py'
+      - 'tools/i18n/known-gaps.json'
+      - '.github/workflows/i18n-source-gate.yml'
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: every pack key must exist in the product's English source
+        run: python3 tools/i18n/source-gate.py
