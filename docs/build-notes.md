@@ -7,6 +7,36 @@ the one that tells you whether a path works, and it has to be green before the c
 fleet that hands a path from a shell line to `python3`, `node` or `pwsh` is one Windows runner away from
 failing on a file that was written successfully; see the last entry here for the worked case (EON, 9 Dec).
 
+## Agreement is not ordering: three checks agreeing on a version says nothing about whether it is the newest
+
+Symptom, 2026-12-09: the install page and every download route served EON desktop 1.11.9 for windows,
+linux and linux-deb from 14:26, while mac served 1.12.11. Nothing was mislabelled. The page had verified
+1.11.9 against the file it actually served, the feed named 1.11.9, and the router answered 1.11.9: three
+things agreeing three ways, all of them on a build that was behind.
+
+What it was: the feed picks, for each product and platform, the release published last. `eon-desktop-v1.11.9`
+was published at 12:21:16Z, three hours after `eon-desktop-v1.12.11` at 09:07:35Z, so publish time put the
+older build on top. The 1.12.11 release's own verification had failed ten minutes earlier - "the linux
+routes still do not offer 1.12.11" - because it waited ten minutes for a feed that regenerates on a
+fifteen-minute clock. That check could not pass, so its red meant nothing and nobody read it.
+
+The sentence to keep: **three things agreeing on a version says nothing about whether that version is the
+newest.** Agreement is not ordering, exactly as a push is not a change and a single run is not a
+measurement.
+
+What now catches it, in three places:
+
+- `tools/release/derive-downloads.mjs` compares every row it would publish against the deployed feed and
+  never moves a row backwards: the previous numbers are kept and a `regression` field names the release
+  that was skipped. A tag whose size or sha256 changed under the same name is fatal, because it
+  invalidates every recorded hash pointing at it. Comparison is numeric, segment by segment, and a hash
+  tag is recorded as `unparsed` rather than guessed - a hash has no order.
+- `tools/release/wait-for-route.sh` waits for a feed *generation* at or after the release's publish time,
+  read from the feed's own `generated` field, instead of waiting a fixed ten minutes for a fifteen-minute
+  clock. Its failure names the generation it waited for and the newest one it saw.
+- `workflow-hygiene` runs the generator's `--self-test`, which replays this exact shape: a lower version
+  published later must not win.
+
 ## A queued macOS job that dies at 15 minutes is a label no runner carries
 
 Symptom: the mac job sits in `queued` with `runner_name` empty and zero steps, then dies at exactly
