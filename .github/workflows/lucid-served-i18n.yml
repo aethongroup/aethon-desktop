@@ -32,16 +32,40 @@ jobs:
           node-version: '22'
       - name: No pack holds a half-translated sentence
         run: node tools/release/i18n-english-words.mjs --selftest
+      # The site is served from this checkout. The packs, i18n.js, app.js and i18n-src.json are static
+      # files under lucid-web/, so this hands the gate the same bytes production hands a browser without
+      # spending the shared free plan's Function quota on every run - ten pack fetches a run took every
+      # Function on this project down once already. check-cache-version stays on the live site on
+      # purpose: it asks what the edge does with cache headers across a deploy, and a local server would
+      # invent its own answer.
+      - name: Serve the checkout the way the site serves it
+        run: |
+          set -e
+          python3 -m http.server 8788 --directory lucid-web > /tmp/http.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8788/i18n.js -o /dev/null 2>/dev/null; then
+              echo "the checkout is served on 127.0.0.1:8788"; exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::no local server answered on 127.0.0.1:8788, so nothing was measured"
+          cat /tmp/http.log; exit 1
       - name: The served packs carry every string the app asks for
-        run: node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev --selftest
+        run: node tools/release/i18n-served-gate.mjs --selftest
       - name: The same gate must go red where there is no LUCID pack
         run: |
           set +e
-          node tools/release/i18n-served-gate.mjs --base https://example.com > /tmp/control.log 2>&1
+          EMPTY=$(mktemp -d)
+          python3 -m http.server 8789 --directory "$EMPTY" > /tmp/http-empty.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8789/ -o /dev/null 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          node tools/release/i18n-served-gate.mjs --base http://127.0.0.1:8789 > /tmp/control.log 2>&1
           rc=$?
           cat /tmp/control.log
           if [ "$rc" -eq 0 ]; then
-            echo "::error::the gate passed on a site with no LUCID packs, so a pass means nothing"
+            echo "::error::the gate passed where there is no LUCID pack, so a pass means nothing"
             exit 1
           fi
           echo "control ok: the gate went red where there is no pack (exit $rc)"

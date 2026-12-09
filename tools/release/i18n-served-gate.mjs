@@ -8,9 +8,17 @@
  * strings. So this fetches the live page's own i18n.js and app.js, builds the list of strings the
  * interface asks for, fetches each served pack, and fails naming the locale and the exact keys.
  *
+ * What it reads is the site's own files, and the site is served from this checkout: the packs, i18n.js,
+ * app.js and i18n-src.json are all static files under lucid-web/, so a local server over that directory
+ * hands the gate exactly the bytes production hands a browser. Reading them from the live site instead
+ * cost ten Function invocations per run against the shared free plan, which took every Function on this
+ * project down once already. The live site is still reachable, on purpose and never by default.
+ *
  * Usage:
+ *   python3 -m http.server 8788 --directory lucid-web &     # the site, as the workflow serves it
  *   node tools/release/i18n-served-gate.mjs
- *   node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev
+ *   node tools/release/i18n-served-gate.mjs --base http://127.0.0.1:8790
+ *   node tools/release/i18n-served-gate.mjs --base https://lucid-aethon.pages.dev --allow-remote
  *   node tools/release/i18n-served-gate.mjs --all            # report every served pack, not only the ones the picker offers
  *
  * "Every locale the app offers" is LUCID_HAVE plus LUCID_MACHINE: the picker lists both, so a machine pack that is
@@ -24,7 +32,19 @@ import { tmpdir } from 'node:os';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const flag = (k) => args.includes('--' + k);
-const BASE = opt('base', 'https://lucid-aethon.pages.dev').replace(/\/+$/, '');
+const BASE = opt('base', 'http://127.0.0.1:8788').replace(/\/+$/, '');
+
+/* A gate that reads the live site spends the shared free quota on every run: the page, i18n.js, app.js,
+ * i18n-src.json and ten packs. The free plan took every Function on this project down once already, so
+ * the default is a local server over lucid-web/ and the live site has to be asked for by name. */
+const LOCAL_BASE = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(BASE);
+if (!LOCAL_BASE && !flag('allow-remote')) {
+  console.error('REFUSING: --base ' + BASE + ' is not a local server.');
+  console.error('This gate reads the page, two scripts, the key space and ten packs. Serve the checkout');
+  console.error('instead:  python3 -m http.server 8788 --directory lucid-web &');
+  console.error('If you really mean the live site, pass --allow-remote with the reason in the commit.');
+  process.exit(2);
+}
 
 
 /* Which script a language must be written in, and which scripts mean the generator was handed the
