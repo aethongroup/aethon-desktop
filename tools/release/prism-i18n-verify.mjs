@@ -59,7 +59,18 @@ async function back(code, text) {
 }
 
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'en.json').sort();
-const sidecar = fs.existsSync(SIDECAR) ? JSON.parse(fs.readFileSync(SIDECAR, 'utf8')) : {};
+/* The sidecar is what turns a provenance claim into a record: per locale, per exact string, which route
+   produced the value, which model, and when. A run that cannot read it has not checked the thing it
+   reports on, so it stops and names the path it looked for instead of substituting an empty object that
+   makes every locale look unchecked-but-fine. The one run allowed to start without it is --write, which
+   is the run that creates it, and even that says so out loud. */
+let sidecar;
+if (fs.existsSync(SIDECAR)) sidecar = JSON.parse(fs.readFileSync(SIDECAR, 'utf8'));
+else if (WRITE) { sidecar = {}; console.log(`note: no sidecar at ${SIDECAR} yet; this --write run creates it`); }
+else {
+  console.error(`FAIL: the i18n provenance sidecar was not read: ${SIDECAR} does not exist, so this run would have reported on provenance it never read`);
+  process.exit(1);
+}
 const save = () => { if (WRITE) fs.writeFileSync(SIDECAR, JSON.stringify(sidecar, null, 1) + '\n'); };
 let requests = 0, kept = 0, rejected = 0, fallbacks = 0;
 const rejectedList = [], fallbackList = [];
