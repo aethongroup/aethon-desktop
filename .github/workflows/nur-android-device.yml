@@ -1,0 +1,73 @@
+name: Nur Android device gate - install, open with no network, and play
+# The three things the person actually does with the APK, measured on a wiped emulator image from
+# the published release, downloaded the way anybody's phone would download it: no token, straight
+# from the release URL. The Nur agent has no adb, no SDK and no KVM, so this runs here.
+#
+# What a green run means, and no more: it installs and opens, it opens with no network at all, and a
+# recitation plays with its clock advancing against the wall clock. It does not mean the app works on
+# his phone - an emulator has no vendor skin, no battery saver and no OEM WebView.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag holding the APK (e.g. nur-android-v1.0.2)
+        required: true
+        type: string
+      asset:
+        description: Asset name on that release
+        required: false
+        default: 'Nour.apk'
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough). Empty measures whatever the release serves, and says so.
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the APK from its release, the way a phone would
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/${{ inputs.asset }}"
+          CODE=$(curl -sSL -o "${{ inputs.asset }}" -w '%{http_code}' "$URL" || true)
+          echo "download: HTTP $CODE from $URL"
+          [ "$CODE" = "200" ] || { echo "FAIL: the release URL answered $CODE, so there is nothing to install"; exit 1; }
+          ls -l "${{ inputs.asset }}"
+          GOT=$(sha256sum "${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "apk: $(stat -c%s "${{ inputs.asset }}") bytes sha256 $GOT"
+          # The sidecar the build wrote, if the release carries one, is the independent number.
+          curl -sSL -o sidecar.txt "$URL.txt" || true
+          if [ -s sidecar.txt ] && grep -qE '^[0-9a-f]{64}' sidecar.txt; then
+            WANT_SIDE=$(head -1 sidecar.txt | cut -d' ' -f1)
+            if [ "$WANT_SIDE" = "$GOT" ]; then echo "PASS: the downloaded APK matches the sidecar the build wrote ($WANT_SIDE)";
+            else echo "FAIL: the downloaded APK is $GOT and the sidecar says $WANT_SIDE"; exit 1; fi
+          else
+            echo "NOT MEASURED: the release carries no readable sha256 sidecar, so the download was not held to one"
+          fi
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -n "$WANT" ]; then
+            case "$GOT" in "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT"; exit 1 ;; esac
+          fi
+
+      - name: Install, open, go offline, and play
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash nur-android-gate/device.sh
+          api-level: '33'
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-android-device-evidence
+          path: ev
+          compression-level: 0
