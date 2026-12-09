@@ -21,7 +21,7 @@ fi
 case "$APK" in /*) ;; *) APK="$PWD/$APK" ;; esac
 cd "$ROOT" || exit 1
 mkdir -p ev/anr
-RUNS=${RUNS:-3}
+RUNS=${RUNS:?anr-probe.sh needs RUNS - how many cold starts}
 SUMMARY=ev/anr/summary.txt
 : > "$SUMMARY"
 
@@ -42,11 +42,14 @@ for i in $(seq 1 "$RUNS"); do
   # Long enough to cover the page's own first paint on this emulator (measured 1.5-3 s) with margin.
   sleep 12
   adb logcat -d > "/tmp/logcat-$i.txt" 2>/dev/null || true
+  # grep -c prints 0 and exits 1 when nothing matches, so the count is read from its output and
+  # never defaulted: an empty count would be a probe that read nothing.
   anr=$(grep -c 'ANR in \|am_anr.*'"$PKG" /tmp/logcat-"$i".txt 2>/dev/null || true)
+  [ -n "$anr" ] || { echo "FAIL: logcat gave no count at all for run $i, so nothing was measured"; exit 1; }
   paint=$(grep -o 'pagepaint ms=[0-9]*' /tmp/logcat-"$i".txt 2>/dev/null | tail -1)
   crash=$(grep -c 'FATAL EXCEPTION' /tmp/logcat-"$i".txt 2>/dev/null || true)
-  echo "run $i: am start TotalTime=${total:-?} ms WaitTime=${waited:-?} ${paint:-pagepaint: none} anr-lines=${anr:-0} crashes=${crash:-0}" | tee -a "$SUMMARY"
-  if [ "${anr:-0}" -gt 0 ]; then
+  echo "run $i: am start TotalTime=${total:-?} ms WaitTime=${waited:-?} ${paint:-pagepaint: none} anr-lines=$anr crashes=${crash:-0}" | tee -a "$SUMMARY"
+  if [ "$anr" -gt 0 ]; then
     fail=1
     {
       echo "  the ANR lines, as logcat wrote them:"
