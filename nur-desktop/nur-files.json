@@ -14,13 +14,13 @@
   },
   {
    "path": "app.css",
-   "bytes": 57159,
-   "sha256": "ce53915dc5394cceebd565f6bd9ac217dafe74648cae75b9b91334c8fda2c42c"
+   "bytes": 57461,
+   "sha256": "85e3236bdf68ce80fe4f3e48be39f6c008b7cb8af49e18437708a0503ea22d8a"
   },
   {
    "path": "app.js",
-   "bytes": 50689,
-   "sha256": "6ab6786ee2802e7399f3a8b23faa27a42e3d86971d4766a1af48b71019488c72"
+   "bytes": 51795,
+   "sha256": "26b01429e21cc3420e6d49aa7df0e44863856f71ffd88e07d8fc74f5f5dd07e6"
   },
   {
    "path": "data/adhkar.js",
@@ -1395,7 +1395,7 @@
   {
    "path": "index.html",
    "bytes": 68631,
-   "sha256": "944a96d377bea79e91ad3afde3f1ba16fb5fde74ef1b096e5fc79e79f98256db"
+   "sha256": "8bd7e3934b845af69a7e7d23f26b0638b2a9cf624b71908cf5da96ee6d5d3c35"
   },
   {
    "path": "look.html",
@@ -1449,6 +1449,6 @@
   }
  ],
  "count": 289,
- "bytes": 14654978,
+ "bytes": 14656386,
  "note": "generated from the built bundle by desktop_manifest.py; the fetcher refuses any file whose length or sha256 differs"
 }
