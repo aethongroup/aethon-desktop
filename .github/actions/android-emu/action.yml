@@ -210,6 +210,13 @@ runs:
           # the image never gave it, which is what cost LUCID a morning on 9 December. This line puts that
           # fact in the log of every 34 run. It changes nothing a caller tests: moving a caller off 34 is
           # its owner's decision, not something a shared action should do behind their back.
+          #
+          # On the record, 9 December: 72 workflows in this repo pin api-level 34 explicitly and so bypass
+          # the 33 default - prism 16, sentrix 13, cortex 8, retired 8, eon 5, forge 5, styled 5,
+          # omniverse 4, lucid 2, and one each in almahdy, wrapper, splash, gate, apk and android. None of
+          # the 72 reads a screen through the accessibility service, so none of them can hit this trap:
+          # they are not broken, they simply never ask the service for a window. A new screen-reading gate
+          # added at 34 would, which is the one thing to check before pinning it.
           case "${{ inputs['api-level'] }}" in
             34) echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)." ;;
           esac
