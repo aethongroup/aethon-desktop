@@ -82,6 +82,12 @@ public final class ControlEngine {
     private volatile State state = new State(false, 0, TOTAL_STEPS, "Ready", null);
     private volatile boolean stopRequested;
     private volatile Thread worker;
+    /* Why the running task is being stopped, so the ending line can name it instead of saying only
+       that something ended. */
+    private volatile String stopWhy;
+    /* One ending line per task. Both the task thread and the stop watchdog can reach the end, and two
+       "task ended" lines for one task is the same lie as none. */
+    private volatile boolean ended;
 
     private ControlEngine(Context app) { this.app = app; }
 
@@ -106,6 +112,8 @@ public final class ControlEngine {
         synchronized (ControlEngine.class) {
             if (isRunning()) return;
             stopRequested = false;
+            stopWhy = null;
+            ended = false;
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     if (!awaitService(10000)) {
@@ -136,16 +144,36 @@ public final class ControlEngine {
        Stop that queues behind the task it is stopping is the one thing that must not happen. */
     public void stop(String why) {
         if (worker == null) return;
+        if (stopWhy == null) stopWhy = why;
         stopRequested = true;
         LucidControlService.clearLastOtherSource();
         Log.i(TAG, "stop requested: " + why);
+        /* The task thread checks for stop between actions, which is fast when it is working and not at
+           all when it is inside a system call that never returns: run 48211462480 sat for sixty seconds
+           with a task that had been stopped and no ending line, because the thread was in a look while
+           the accessibility service went away. So the end is also written from the main thread, after
+           a wait long enough for a working thread to end the task itself. */
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override public void run() {
+                if (ended) return;
+                endTask("stopped", "Stopped: " + reason() + " (the task thread did not come back within 6s)");
+            }
+        }, 6000);
+    }
+
+    private String reason() {
+        String w = stopWhy;
+        return w == null ? "it was stopped" : w;
     }
 
     public void onServiceState(boolean on) {
         if (on) {
             if (!isRunning()) publish(new State(false, 0, TOTAL_STEPS, "Phone control is on", null));
         } else {
-            stop("the user turned phone control off");
+            /* An unbind is the system taking the service away - a rebind, a crash in another service,
+               an OEM's power policy - and it is not something he did. Saying he turned it off would be
+               a sentence that lies about his own action. */
+            stop("the phone's accessibility service was unbound by the system");
             publish(new State(false, 0, TOTAL_STEPS,
                     "Phone control is off. Turn it on in Settings first.", null));
         }
@@ -209,12 +237,18 @@ public final class ControlEngine {
     }
 
     private void finish(String outcome, String text) {
+        endTask(outcome, text);
+    }
+
+    /** The one place a task ends, whatever ended it: it finished, he stopped it, or the connection
+        dropped out from under it. The outcome names which, and the line is written exactly once. */
+    private synchronized void endTask(String outcome, String text) {
+        if (ended) return;
+        ended = true;
         Log.i(TAG, "task ended " + outcome + ": " + text);
         lastFinished = new State(false, TOTAL_STEPS, TOTAL_STEPS, text, outcome);
         publish(lastFinished);
-        Thread t = worker;
         worker = null;
-        if (t != null && t != Thread.currentThread()) { /* the thread ends by itself */ }
     }
 
     /** Sleeps in small pieces so stop is honoured within a fraction of a second. */
@@ -229,7 +263,7 @@ public final class ControlEngine {
 
     private boolean halted() {
         if (!stopRequested) return false;
-        publish(new State(false, 0, TOTAL_STEPS, "Stopped.", "stopped"));
+        endTask("stopped", "Stopped: " + reason());
         return true;
     }
 

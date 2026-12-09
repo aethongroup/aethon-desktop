@@ -43,6 +43,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn, offBtn;
     private static final int REQ_NOTIFY = 7401;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
+    /** The permission instructions: needed while control is off, in the way while a task runs. */
+    private LinearLayout setup;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -140,7 +142,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         col.addView(outcome, olp);
 
         /* --- the permission block, shown while it is off --- */
-        LinearLayout setup = new LinearLayout(this);
+        setup = new LinearLayout(this);
         setup.setOrientation(LinearLayout.VERTICAL);
         setup.setBackgroundColor(CARD);
         setup.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -378,6 +380,11 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
            is nothing to stop teaches a person the button does nothing. */
         stopBtn.setEnabled(s.running);
         stopBtn.setVisibility(s.running ? View.VISIBLE : View.GONE);
+        /* Those two screens are for the state where control is off. While a task runs they are the one
+           thing on the panel nobody needs, and they were what pushed the live step below the fold: a
+           person watching a task needs the step list, not the instructions for turning control on.
+           They come back the moment the task ends. */
+        setup.setVisibility(s.running ? View.GONE : View.VISIBLE);
         ControlEngine.State last = ControlEngine.get(this).lastFinished();
         outcome.setText(last == null ? "" : last.text);
         outcome.setVisibility(last == null ? View.GONE : View.VISIBLE);
