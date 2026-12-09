@@ -76,4 +76,24 @@ if [ "$restored" != "$id2" ]; then
   exit 1
 fi
 echo "stamp-twice: the id moves when the page changes: $id2 -> $moved -> $id2"
+
+# The same case for the file whose exclusion is the widest: index.html has its meta and its ?v= queries
+# blanked, and a test that only ever changes app.css cannot see an exclusion that is too wide there.
+# A comment in the body is not a carrier, so it must move the id.
+cp public/index.html /tmp/stamp-twice-index.bak
+printf '<!-- stamp-twice: one comment, so the page has changed -->\n' >> public/index.html
+moved2=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-moved2.log | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
+cp /tmp/stamp-twice-index.bak public/index.html
+restored2=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
+case "$moved2" in v[0-9a-z][0-9a-z]*) ;; *)
+  echo "stamp-twice: FAIL - the build after the index.html change printed no id:"; tail -4 /tmp/stamp-twice-moved2.log; exit 1;; esac
+if [ "$moved2" = "$id2" ]; then
+  echo "stamp-twice: FAIL - a comment in index.html's body left the id at $id2, so the page's exclusion is too wide"
+  exit 1
+fi
+if [ "$restored2" != "$id2" ]; then
+  echo "stamp-twice: FAIL - restoring index.html did not restore the id ($restored2, expected $id2)"
+  exit 1
+fi
+echo "stamp-twice: the id moves when the page's own body changes: $id2 -> $moved2 -> $id2"
 echo "stamp-twice: PASS - $id2, $(printf '%s\n' "$third" | wc -l) files byte-identical across three builds"
