@@ -9,6 +9,14 @@
  *
  *   node tools/release/lucid-pack-align.mjs            # check
  *   node tools/release/lucid-pack-align.mjs --write     # rebuild every pack from its object pack
+ *
+ * --write IS DESTRUCTIVE WHEN THE TWO SIDES DISAGREE, AND THE DISAGREEMENT IS USUALLY THE
+ * TRANSLATION. It rebuilds the positional array FROM the object pack, so any slot where the array
+ * carries a real translation and the object pack still carries English comes back as English. On
+ * 2026-12-09 four packs were exactly that (mn-MN slot 6, my-MM slot 9, si-LK and ta-IN slot 166) and
+ * running --write would have deleted a Mongolian, a Burmese, a Sinhala and a Tamil translation with
+ * no error and no diff anyone would read. The repair is the other direction: put the translation into
+ * the object pack so both sides agree. Read every slot it reports before you type --write.
  *   node tools/release/lucid-pack-align.mjs --fault     # plant a fault and prove the check fails
  */
 import fs from 'node:fs';
