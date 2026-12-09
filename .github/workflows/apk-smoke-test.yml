@@ -58,6 +58,11 @@ on:
         required: false
         default: pixel_2
         type: string
+      drive:
+        description: Optional adb steps to run after the first capture (a tap, a keystroke, a relaunch), so a flow that needs input is exercised on a device instead of described. A second screenshot is taken afterwards.
+        required: false
+        default: ''
+        type: string
       expected_sha256:
         description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
         required: false
@@ -205,6 +210,8 @@ jobs:
 
       - name: Install, launch, and read what it did
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DRIVE: ${{ inputs.drive }}
         with:
           api-level: 34
           target: google_apis
@@ -257,6 +264,22 @@ jobs:
 
             adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
             adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /'
+
+            # The caller's own steps, run against the app that is now on screen: a tap, a keystroke,
+            # a force-stop and a relaunch. A flow that needs input cannot be judged from one
+            # screenshot, and describing it instead of running it is how "it goes straight in next
+            # time" becomes a claim. Whatever this does, a second whole-screen capture is taken
+            # afterwards so the state it reached is evidence and not a report.
+            if [ -n "${DRIVE:-}" ]; then
+              echo "--- driving the app"
+              printf '%s\n' "$DRIVE" > ev/drive.sh
+              bash ev/drive.sh 2>&1 | sed 's/^/drive: /' || echo "drive: (a step returned non-zero; the capture still happens)"
+              sleep 3
+              adb exec-out screencap -p > ev/screen2.png 2>/dev/null || true
+              echo "--- second capture: ev/screen2.png"
+              adb shell wm size | tr -d '\r' | sed 's/^/--- screen after drive: /'
+              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -2 || true
+            fi
 
             echo "--- what it wrote (its own data dir, if it is debuggable)"
             adb shell run-as "$PKG" ls -R /data/data/"$PKG" > ev/data-dir.txt 2>&1 || echo "(not readable: not debuggable)" | tee ev/data-dir.txt
