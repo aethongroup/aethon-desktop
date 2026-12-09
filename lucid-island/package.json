@@ -1,0 +1,21 @@
+{
+  "name": "lucid-island",
+  "productName": "LUCID Island",
+  "version": "1.0.0",
+  "description": "LUCID Island - the LUCID surface that lives at the top of the screen",
+  "main": "main.js",
+  "author": "LUCID",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:mock": "LUCID_ISLAND_MOCK=1 electron .",
+    "shots": "node tools/shots.mjs",
+    "build:win": "node tools/build-win.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^19.0.0",
+    "electron": "^45.7.0",
+    "resedit": "^2.0.3"
+  }
+}
