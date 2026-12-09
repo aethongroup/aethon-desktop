@@ -29,7 +29,18 @@ a() { timeout "${ADB_TIMEOUT:-120}" "$ADB" "$@"; }
 note() { echo "  $*"; }
 shot() { a exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
 dump() { a shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; a shell cat /sdcard/d.xml > "$OUT/$1.xml" 2>/dev/null; }
-text() { sed -e 's/<[^>]*>/ /g' "$OUT/$1.xml" 2>/dev/null; }
+# The dump is one long line, and stripping tags with sed returned an empty string on it - which made
+# this script report "the panel offered Stop: no" about a panel whose dump carried the button. Read it
+# with a parser, so a verdict about the app is never produced by a broken reader.
+text() { python3 - "$OUT/$1.xml" <<'PYEOF'
+import sys, xml.etree.ElementTree as ET
+try:
+    t = ET.parse(sys.argv[1])
+except Exception:
+    print(""); raise SystemExit
+print(" | ".join((n.get('text') or '').strip() for n in t.iter('node') if (n.get('text') or '').strip()))
+PYEOF
+}
 pkgs() { grep -o 'package="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sort -u | tr '\n' ' '; }
 front() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
 ended_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: task ended' || true; }
