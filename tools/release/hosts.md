@@ -79,6 +79,17 @@ deliberately: removing it is the owner's decision, not ours.
 shell is therefore code somebody wrote, not the asset server's default, and it is worth reading before
 anyone routes it.
 
+**aethon-eon.pages.dev cannot be attributed by time.** Created 2026-11-30 09:28:23 UTC but
+undeployed until 2026-12-08 03:24:48 UTC, then 25 deployments in two days, the last at
+2026-12-09 03:08:39 UTC (commit 52504b95, "1.12.9"). Every other host in this file can be named by
+the minute it was made; this one cannot, because the project sat empty for eight days and there is no
+creation-minute to read.
+
+It is also the site that disagrees with its own product: EON shipped 1.12.9 on all five platforms
+while aethon-eon.pages.dev serves build 0.84, and the repo holds only its Android bundle (1.12.11),
+not the tree the site was deployed from. Recorded here rather than assumed; the owner is being asked
+what the site claims.
+
 **datum-button-sheet and datum-marks are single-sitting design pages.** The button sheet: created
 2026-12-06 23:59:06 UTC, six deployments in eighteen minutes, nothing since. The marks page: created
 2026-12-05 18:07:15 UTC, two deployments, one file of 409,114 bytes with no scripts and 261 in-page
