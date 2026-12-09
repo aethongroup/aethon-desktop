@@ -804,16 +804,52 @@ jobs:
             const wid=wf&&(wf.id||(wf.workflow&&wf.workflow.id));
             if(!wid){console.log('OLDPROBE create failed: '+JSON.stringify(wf).slice(0,200));process.exit(1);}
             console.log('OLDPROBE created '+wid);
+            // The create returns an id before the row is on disk - the store flushes on a 50 ms timer -
+            // so an id is the API's opinion, not a row. This reads the list back from the same app.
+            const back=await ev('fetch("/api/workflows").then(r=>r.text())');
+            let names=[];try{names=(JSON.parse(back).workflows||[]).map(w=>w.name);}catch(e){}
+            console.log('OLDPROBE readback names='+names.join(',')+' has='+(names.indexOf("RenameGate")>=0));
             process.exit(0);
           })();
           '@
           $oldApp = Start-Process -FilePath "$dir\Sentrix.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
           $o = node oldprobe.js
           Write-Host $o
-          Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4
           if ($o -notmatch '^OLDPROBE created ') { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not create a workflow: $o. The 2.2.25 decision stays open." }
+          if ($o -notmatch 'has=true') { throw "NOT A VERDICT ON THE RENAME - the old build accepted the workflow but its own list does not contain it, so the fixture has nothing to preserve: $o. The 2.2.25 decision stays open." }
           $oldDb = "$env:APPDATA\Sentrix\data\sentrix.db"
           if (-not (Test-Path $oldDb)) { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build created no database at $oldDb. The 2.2.25 decision stays open." }
+          # A workflow the API accepted is not yet a row on disk: the engine writes the object in memory and
+          # store.save() flushes it on a 50 ms timer. Run 48330467940 killed the old app about 40 ms after the
+          # create, so the row was still in memory, the database the rename carried had an empty workflows
+          # table, and the step reported a rename that lost data when the fixture had never stored any. This
+          # waits until the row is readable from the old build's own file, and says so plainly if it never is.
+          $pyWait = @(
+            'import sqlite3,sys,os',
+            'p=sys.argv[1]',
+            'try:',
+            '    d=sqlite3.connect(p,timeout=10)',
+            '    rows=d.execute("select id from workflows").fetchall()',
+            '    wal=os.path.getsize(p+"-wal") if os.path.exists(p+"-wal") else "none"',
+            '    print("rows=%d ids=%s db=%d wal=%s" % (len(rows), ",".join(r[0] for r in rows), os.path.getsize(p), wal))',
+            'except Exception as e:',
+            '    print("unreadable: %s" % e)'
+          ) -join "`n"
+          Set-Content -Path "$env:TEMP\dbwait.py" -Value $pyWait -Encoding utf8
+          $durable = "not read"
+          for ($i = 0; $i -lt 40; $i++) {
+            $durable = python "$env:TEMP\dbwait.py" $oldDb
+            if ($durable -match '^rows=1') { break }
+            Start-Sleep -Milliseconds 250
+          }
+          Write-Host "old build's own file before the kill: $durable"
+          "the old build's own file, read before anything moved: $durable" | Set-Content evidence\ident-rename\old-db-before-kill.txt
+          if ($durable -notmatch '^rows=1') { throw "NOT A VERDICT ON THE RENAME - the old build never put a workflow row in $oldDb, so the rename has nothing to carry: $durable. The 2.2.25 decision stays open." }
+          $killedAt = (Get-Date).ToString('o')
+          Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "old build killed at $killedAt"
+          "the old build was stopped at $killedAt, after its workflow row had been read back from its own file" | Set-Content evidence\ident-rename\old-killed-at.txt
+          Start-Sleep 4
           $oldDbSize = (Get-Item $oldDb).Length
           Write-Host "old database: $oldDb $oldDbSize bytes"
           $beforeLine = "entries=$($before.Count) name=$($before[0].DisplayName) version=$($before[0].DisplayVersion) exe=$(Test-Path "$dir\Sentrix.exe") db=$oldDbSize"
@@ -1008,11 +1044,55 @@ jobs:
           # and the workspace the new app opens, which newprobe printed above. The database itself goes
           # into the evidence so the question can be answered from the artifact.
           $movedDb = "$env:APPDATA\IDENT\data\sentrix.db"
-          $py = 'import sqlite3,sys' + "`n" + 'd=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)' + "`n" + 'print("user_version",d.execute("pragma user_version").fetchone()[0])' + "`n" + 'print("tables",[r[0] for r in d.execute("select name from sqlite_master where type=''table'' order by name")])' + "`n" + 'try: print("workspaces",d.execute("select id,name from workspaces").fetchall())' + "`n" + 'except Exception as e: print("workspaces unreadable:",e)' + "`n" + 'try: print("workflows",d.execute("select id,workspace_id from workflows").fetchall())' + "`n" + 'except Exception as e: print("workflows unreadable:",e)' + "`n" + 'try: print("kv",d.execute("select workspace_id,k from kv").fetchall()[:20])' + "`n" + 'except Exception as e: print("kv unreadable:",e)'
+          # The app runs PRAGMA journal_mode = WAL, so a freshly written database is one 4096-byte page and
+          # every table and row lives in sentrix.db-wal until a checkpoint. Run 48330467940 copied the .db
+          # alone, so the evidence bundle held a file with no tables in it, and the rows could only be read
+          # while the -wal still sat beside the live file. The snapshot below is taken through SQLite itself,
+          # which folds the WAL in, so the artifact answers the question on its own; the raw files go in
+          # beside it for anyone who wants to check the snapshot against them.
+          $py = @(
+            'import sqlite3,sys,os',
+            'p=sys.argv[1]',
+            'd=sqlite3.connect(p,timeout=10)',
+            'wal=os.path.getsize(p+"-wal") if os.path.exists(p+"-wal") else "none"',
+            'shm="yes" if os.path.exists(p+"-shm") else "none"',
+            'print("file",p,os.path.getsize(p),"bytes; wal",wal,"; shm",shm)',
+            'print("user_version",d.execute("pragma user_version").fetchone()[0],"<- this app does not use it; the schema version is schema_meta below")',
+            'try:',
+            '    print("schema_meta",d.execute("select version,updated_at from schema_meta where id=1").fetchall())',
+            'except Exception as e:',
+            '    print("schema_meta unreadable:",e)',
+            'print("tables",[r[0] for r in d.execute("select name from sqlite_master where type=?",("table",)).fetchall()])',
+            'for t in ("workspaces","workflows","records","kv","runs","users"):',
+            '    try:',
+            '        print(t,"count",d.execute("select count(*) from "+t).fetchone()[0])',
+            '    except Exception as e:',
+            '        print(t,"unreadable:",e)',
+            'try:',
+            '    print("workspaces",d.execute("select id,name,created_at from workspaces").fetchall())',
+            'except Exception as e:',
+            '    print("workspaces unreadable:",e)',
+            'try:',
+            '    print("workflows",d.execute("select id,workspace_id from workflows").fetchall())',
+            'except Exception as e:',
+            '    print("workflows unreadable:",e)',
+            'try:',
+            '    print("kv",d.execute("select workspace_id,k from kv").fetchall()[:20])',
+            'except Exception as e:',
+            '    print("kv unreadable:",e)',
+            'if len(sys.argv) > 2:',
+            '    snap=sqlite3.connect(sys.argv[2])',
+            '    d.backup(snap)',
+            '    snap.close()',
+            '    print("snapshot",sys.argv[2],os.path.getsize(sys.argv[2]),"bytes, taken through SQLite so the WAL is folded in")'
+          ) -join "`n"
           if (Test-Path $movedDb) {
-            Copy-Item $movedDb evidence\ident-rename\sentrix.db -Force
+            foreach ($f in @($movedDb, "$movedDb-wal", "$movedDb-shm")) {
+              if (Test-Path $f) { Copy-Item $f "evidence\ident-rename\$(Split-Path $f -Leaf)" -Force; Write-Host "copied $(Split-Path $f -Leaf) $((Get-Item $f).Length) bytes" }
+              else { Write-Host "no $(Split-Path $f -Leaf) beside the database" }
+            }
             Set-Content -Path "$env:TEMP\dbrows.py" -Value $py -Encoding utf8
-            python "$env:TEMP\dbrows.py" $movedDb 2>&1 | Tee-Object -FilePath evidence\ident-rename\db-rows.txt
+            python "$env:TEMP\dbrows.py" $movedDb "evidence\ident-rename\sentrix-snapshot.db" 2>&1 | Tee-Object -FilePath evidence\ident-rename\db-rows.txt
           } else {
             "no database at $movedDb after the rename, so the rows could not be read" | Tee-Object -FilePath evidence\ident-rename\db-rows.txt
           }
