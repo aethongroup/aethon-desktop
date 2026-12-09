@@ -535,7 +535,7 @@ FADE_STEP_SPREAD=""
 if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STEPS" != UNREADABLE ] && [ "$FADE_STEPS" -gt 1 ]; then
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
-echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
+echo "fade: removal span ${FADE_SPAN:-UNREADABLE} ms, $FADE_STEPS per-frame alpha step(s) logged by the app (a compositor animation draws its own frames and logs none)"
 # The wait between asking for the fade and the first frame the app could draw is its own number:
 # run 48308014316 ran all six steps in one millisecond 487 ms late, which is a blocked main thread,
 # and a blocked thread at launch is a defect whether or not the fade ever becomes visible.
@@ -595,20 +595,21 @@ esac
 # and the same run has to be spent again to learn anything else. The numbers are the same numbers,
 # read from the same lines; only the order of the assertions changed, and the run still ends red.
 if [ "$ANIM_SCALES" = "zero" ]; then
-  # The span is the whole point of this run. The ramp replaced an Animator precisely so that
-  # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
-  # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
-  # here means the ramp is being scaled after all, or its six steps are coalescing into one frame,
-  # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
-  # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
-  # to catch.
+  # The device's animation scales are at 0.0: its owner told the system they do not want animation.
+  # An instant cut is then the setting being honoured, not a defect, and asserting a 120 to 400 ms
+  # fade here would demand that the app ignore the person holding the phone. What is asserted instead
+  # is that the app obeyed the setting - the cover left at once - and that it left at all.
   in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
-  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
-    fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover left when animations were off' was never measured"
+  if [ "$FADE_SPAN" -gt 120 ]; then
+    fail "with the device's animation scales at 0.0 the cover took ${FADE_SPAN} ms to leave: the device asked for no animation and the app drew one anyway"
   fi
-  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
+  echo "PASS: with the device's animation scales at 0.0 the cover left in ${FADE_SPAN} ms and the app is up - the setting was honoured"
 else
+  # This number is the duration of the fade. It is not a measurement of main-thread load: the
+  # animation runs on the render thread, so a busy main thread cannot stretch it. A span outside 120
+  # to 400 ms here is the fade itself being wrong - a cut, a stall, or a duration that is not the one
+  # asked for.
   [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
   if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
     fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"

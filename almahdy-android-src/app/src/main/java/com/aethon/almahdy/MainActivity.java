@@ -935,79 +935,49 @@ public class MainActivity extends Activity {
         // are logged on elapsedRealtime - the same clock, counted from boot, suspend included - and
         // the clock is named in the line. uptimeMillis, which every other number here uses, stops
         // during deep sleep and would be off by however long the device slept.
-        // The ramp is this view's own posts, not an Animator. An Animator is scaled by
-        // animator_duration_scale, so on a device whose owner has turned animations off the 180 ms
-        // fade ran in one frame - run 48302081117 measured 21 ms and the cover was gone before any
-        // strip could photograph it. A fade that exists only on phones with animations on is a cut
-        // with a setting attached, and that setting is nobody's here. Six posts of 30 ms set the
-        // alpha directly, and no setting scales them.
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
-        // The ramp follows the clock, not a fixed number of posts. A post scheduled every 30 ms
-        // measures the device's frame rate rather than the fade: run 48305302516 held the cover for
-        // 1644 ms because a composited frame on that emulator costs about a quarter of a second.
-        // Here each animation frame reads how long the fade has actually been running and draws the
-        // alpha that belongs to that moment, so the cover is gone in COVER_FADE_MS of real time on a
-        // fast phone and on a slow one - with more frames on the fast one. A frame callback is not
-        // an Animator, and no animation scale touches it.
-        // The ramp starts on the first frame the app can actually draw, not when it asked to fade.
-        // Run 48308014316 showed why: the six posts of the previous version all ran in the same
-        // millisecond, 487 ms after the fade was asked for, because the main thread was busy for
-        // that long after the page committed. Measuring from the request would have called that a
-        // 487 ms fade; measuring from the first frame says what the person sees, which is a fade
-        // that begins when the app can draw.
-        final long[] rampStart = {0L};
-        c.postOnAnimation(new Runnable() {
-            @Override
-            public void run() {
-                long now = SystemClock.elapsedRealtime();
-                if (rampStart[0] == 0L) {
-                    rampStart[0] = now;
-                    Log.i(TAG, "cover ramp starts ms=" + (SystemClock.uptimeMillis() - createdMs)
-                            + " clock=elapsedRealtime at=" + now);
-                }
-                long dt = now - rampStart[0];
-                if (dt >= COVER_FADE_MS) {
-                    removeCover(c);
-                    return;
-                }
-                float alpha = 1f - (dt / (float) COVER_FADE_MS);
-                c.setAlpha(alpha);
-                // Every frame says when it ran and what it drew. Spread frames mean a slow
-                // compositor; one frame that arrives long after it was asked for means the thread
-                // was busy. Those are different faults and the gate needs to tell them apart.
-                Log.i(TAG, "cover alpha=" + String.format(java.util.Locale.US, "%.2f", alpha)
-                        + " after=" + dt + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
-                c.postOnAnimation(this);
-            }
-        });
-        // Removing the cover does not depend on the ramp finishing. This post is scheduled here,
-        // beside the ramp rather than at its end, so a ramp that is interrupted - a frame that never
-        // comes, an activity that is finishing - still leaves the cover removed at the same moment
-        // the old single post removed it.
-        c.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                // Only if the ramp never began. Once it has, the ramp owns the removal, and a timed
-                // post that fired first would cut the fade it is there to protect.
-                if (rampStart[0] == 0L) {
-                    Log.i(TAG, "cover removed before any frame: the ramp never started ms="
-                            + (SystemClock.uptimeMillis() - createdMs));
-                    removeCover(c);
-                }
-            }
-        }, COVER_FADE_MS);
-        // And a backstop for the case where that post itself never runs: a cover stranded over the
-        // page is worse than a cut, and the gate's zero-scale run asserts it cannot happen.
+        // The fade belongs to the compositor, not to this thread.
+        // A ramp posted frame by frame from here draws only when this thread delivers a frame, and at
+        // launch this thread is loading the page. Run 48314334372 asked for the fade on the same
+        // instant the page committed (cover fade starts ms=2249, pagepaint ms=2249), the next frame
+        // callback arrived 1170 ms later, and the cover sat at full opacity for that whole second and
+        // then vanished. That is the complaint the cover exists to answer, and a ramp on this thread
+        // cannot answer it on any launch where the thread is busy.
+        // A property animation on alpha is run by the render thread, so it draws through a busy main
+        // thread. It is also scaled by animator_duration_scale, and that is correct rather than a
+        // fault: a phone whose owner turned animations off has asked for no animation, and an instant
+        // cut on that phone is the setting being honoured. The gate asserts a 120 to 400 ms span only
+        // with the scale at 1.0; with the scale at 0.0 it asserts that the cover left at once.
+        // The number this produces is the duration of the fade. It is not a measurement of
+        // main-thread load.
+        c.animate().alpha(0f).setDuration(COVER_FADE_MS)
+                .withStartAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        // When the animation actually begins, not when it was asked for. The two are
+                        // the same instant unless the thread is busy, and the gap is worth seeing.
+                        Log.i(TAG, "cover ramp starts ms=" + (SystemClock.uptimeMillis() - createdMs)
+                                + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+                    }
+                })
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        removeCover(c);
+                    }
+                })
+                .start();
+        // A backstop for the case where the animation never runs at all: a cover stranded over the
+        // page is worse than a cut. It is scheduled well past the fade so it can never cut one, and it
+        // says when it fired, because a backstop that fires silently is a cut nobody can see.
         c.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (c.getParent() != null) {
-                    Log.i(TAG, "cover removed by the backstop ms=" + (SystemClock.uptimeMillis() - createdMs));
-                    try {
-                        root.removeView(c);
-                    } catch (Throwable ignored) {
-                    }
+                    Log.i(TAG, "cover removed by the backstop ms=" + (SystemClock.uptimeMillis() - createdMs)
+                            + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+                    removeCover(c);
                 }
             }
         }, COVER_FADE_MS * 4);
