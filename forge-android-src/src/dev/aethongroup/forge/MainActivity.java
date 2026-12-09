@@ -305,13 +305,13 @@ public class MainActivity extends Activity {
         android.util.Log.i("FORGE", "viewport w=" + v.getWidth() + " h=" + v.getHeight()
           + " dp=" + d + " vw_dp=" + Math.round(v.getWidth() / d) + " vh_dp=" + Math.round(v.getHeight() / d));
         v.evaluateJavascript(
-          "(function(){var d=document.createElement('div');"
-          + "d.style.cssText='position:fixed;top:env(safe-area-inset-top);left:env(safe-area-inset-left);"
-          + "bottom:env(safe-area-inset-bottom);right:env(safe-area-inset-right);width:1px;height:1px;visibility:hidden';"
+          "(function(){function m(side){var d=document.createElement('div');"
+          + "d.style.cssText='position:fixed;top:0;left:0;visibility:hidden;'+(side=='top'||side=='bottom'"
+          + "?'width:1px;height:env(safe-area-inset-'+side+')':'height:1px;width:env(safe-area-inset-'+side+')');"
           + "document.body.appendChild(d);var r=d.getBoundingClientRect();"
-          + "var out='insets top='+Math.round(r.top)+' left='+Math.round(r.left)"
-          + "+' bottom='+Math.round(innerHeight-r.bottom)+' right='+Math.round(innerWidth-r.right)"
-          + "+' iw='+innerWidth+' ih='+innerHeight;d.remove();return out;})()",
+          + "var n=Math.round(side=='top'||side=='bottom'?r.height:r.width);d.remove();return n;}"
+          + "return 'insets top='+m('top')+' left='+m('left')+' bottom='+m('bottom')+' right='+m('right')"
+          + "+' iw='+innerWidth+' ih='+innerHeight;})()",
           new android.webkit.ValueCallback<String>() {
             public void onReceiveValue(String val) { android.util.Log.i("FORGE", "probe " + val); }
           });

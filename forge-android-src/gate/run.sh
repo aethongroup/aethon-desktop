@@ -112,7 +112,7 @@ adb logcat -d -b crash | tail -20 || true
 # until it answers rather than failing on one slow sample.
 PROBE=""
 for i in $(seq 1 15); do
-  PROBE=$(adb logcat -d -s FORGE:I | grep -o 'probe insets[^"]*' | tail -1)
+  PROBE=$(adb logcat -d -s FORGE:I | grep -o 'probe "\?insets[^"]*' | sed 's/^probe "\?//' | tail -1)
   if [ -n "$PROBE" ]; then break; fi
   if ! timeout 15 "$ADB_BIN" get-state 2>/dev/null | grep -qx device; then
     hostmem "the device stopped answering while the page was loading"
@@ -215,7 +215,14 @@ fi
 if [ -n "$PROBE" ]; then
   echo "PASS: insets and viewport read from the running page: $PROBE"
 else
-  echo "NOT MEASURED: the page never answered the safe-area probe (logcat FORGE:I had no 'probe insets' line)"
+  # An unmeasured safe area is not a pass with a footnote: the gate's own summary line would say the
+  # layout was checked when one of its readings never happened. (On 9 Dec the app had answered all along
+  # and this grep missed the JSON quotes around the value, so the footnote hid a gate bug for a whole run.)
+  if [ "$FAILED" = 0 ]; then
+    verdict "GATE: NOT RUN - the page never answered the safe-area probe (logcat FORGE:I had no insets line), so the layout against the system bars was not measured. Launch, frame and crash buffer were fine; this is not a product failure."
+    exit 78
+  fi
+  echo "NOT MEASURED: the page never answered the safe-area probe (logcat FORGE:I had no insets line)"
 fi
 
 if [ "$FAILED" = 0 ]; then
