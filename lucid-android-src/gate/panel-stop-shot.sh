@@ -209,13 +209,24 @@ for n in 1 2 3; do
     continue
   fi
   RUNNING_STATE=yes
-  if text "running-$n" | grep -q 'Stop'; then
-    STOP_OFFERED=yes; note "the panel offers Stop while the task runs"
+  # Which dump to judge: the early one (1s after the tap) is where the panel was caught, and by the
+  # later one Settings has usually taken the screen back. Run 48234995914 reported "Stop: no" while
+  # running-early-3 held "إيقاف" - the reader was an English-only grep of the wrong dump, so a panel
+  # that offered Stop was called a panel that did not. Read the first dump whose package list is
+  # LUCID's, and accept the button in either language.
+  PANEL_DUMP=""
+  for cand in "running-early-$n" "running-$n"; do
+    if pkgs "$cand" | grep -q 'com.aethon.lucid'; then PANEL_DUMP="$cand"; break; fi
+  done
+  if [ -z "$PANEL_DUMP" ]; then
+    STOP_OFFERED=no; note "neither early nor late dump was LUCID's panel, so Stop was not judged"
+  elif text "$PANEL_DUMP" | grep -qE 'Stop|إيقاف'; then
+    STOP_OFFERED=yes; note "the panel offers Stop while the task runs (read from $PANEL_DUMP)"
     if tap_label "stop-tap" "Stop" "إيقاف"; then
       PRESSED=yes; note "pressed Stop from the panel"
     fi
   else
-    STOP_OFFERED=no; note "the panel does not offer Stop while the task runs"
+    STOP_OFFERED=no; note "the panel does not offer Stop while the task runs (read from $PANEL_DUMP)"
   fi
   break
 done
@@ -316,12 +327,56 @@ fi
 a root >/dev/null 2>&1
 ANR=$(a logcat -d 2>/dev/null | grep -E "ANR in |am_anr" | tail -3 | tr '\r\n' '  ')
 note "ANR: ${ANR:-none in the log}"
+# The service dropping and coming back is the other half of the same story: when the binding goes,
+# the engine has nothing to read the screen with, and a step that could not find its target fails.
+UNBOUND=$(grep -c 'LUCID-Control: service unbound' "$OUT/full-control.log" 2>/dev/null || echo 0)
+note "accessibility service unbound/reconnected $UNBOUND time(s) in this run"
 if [ -n "${ANR:-}" ]; then
+  # Keeping only LUCID-Control lines is why the 1.9.90 ANR could not be named: the blocked thread and
+  # its stack live in the frames nobody kept. A run with an ANR keeps the whole buffer.
+  a logcat -d > "$OUT/full-logcat.txt" 2>/dev/null || true
+  note "full logcat kept: $(wc -l < "$OUT/full-logcat.txt" 2>/dev/null || echo 0) line(s)"
+  a logcat -d -b events 2>/dev/null | grep -E 'am_anr' | tail -5 > "$OUT/anr-events.txt" 2>/dev/null || true
   TR=$(a shell "ls -t /data/anr/ 2>/dev/null | head -1" | tr -d '\r')
   note "the newest ANR trace on the device: ${TR:-none readable}"
   if [ -n "${TR:-}" ]; then
-    a shell "cat /data/anr/$TR" 2>/dev/null | grep -E "^Cmd line:|^Subject:|\"main\" prio|at com.aethon.lucid" | head -20 > "$OUT/anr.txt"
-    note "ANR trace lines kept: $(wc -l < "$OUT/anr.txt" 2>/dev/null || echo 0) in anr.txt"
+    a shell "cat /data/anr/$TR" 2>/dev/null > "$OUT/anr-trace.txt"
+    note "ANR trace kept whole: $(wc -l < "$OUT/anr-trace.txt" 2>/dev/null || echo 0) line(s) in anr-trace.txt"
+    python3 - "$OUT/anr-trace.txt" > "$OUT/anr.txt" <<'PYEOF'
+import re, sys
+lines = open(sys.argv[1], errors='replace').read().splitlines()
+out = []
+for ln in lines:
+    if ln.startswith('Cmd line:') or ln.startswith('Subject:') or ln.startswith('----- pid'):
+        out.append(ln)
+# The thread header lines: "main" prio=5 tid=1 Blocked
+hdr = re.compile(r'^"(?P<name>[^"]+)" (?:daemon )?prio=\d+ tid=\d+ (?P<state>.+)$')
+blocks, cur = [], None
+for ln in lines:
+    m = hdr.match(ln)
+    if m:
+        cur = [ln]; blocks.append(cur); continue
+    if cur is not None:
+        if ln.strip() == '' or ln.startswith('-----'):
+            cur = None
+        else:
+            cur.append(ln)
+named = []
+for b in blocks:
+    m = hdr.match(b[0])
+    name, state = m.group('name'), m.group('state')
+    # main always; any other thread that is blocked or waiting on a monitor it cannot get
+    if name == 'main' or 'Blocked' in state or 'waiting to lock' in b[0] or any('waiting to lock' in x or 'held by' in x for x in b):
+        named.append(b)
+for b in named:
+    out.append('')
+    out.extend(b[:60])
+if not named:
+    out.append('no main or blocked thread found in the trace')
+print('\n'.join(out))
+PYEOF
+    note "ANR thread report: $(grep -c . "$OUT/anr.txt" 2>/dev/null || echo 0) line(s) in anr.txt"
+    head -40 "$OUT/anr.txt" | cut -c1-180
   fi
 fi
 
@@ -343,6 +398,7 @@ note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) li
   echo "SHOT: bottom edge: ${BOTTOM_EDGE:-unmeasured}"
   echo "SHOT: the panel is speaking Arabic: ${PANEL_ARABIC:-not asked}"
   echo "SHOT: ANR: ${ANR:-none in the log}"
+  echo "SHOT: accessibility service unbind count: ${UNBOUND:-0}"
   echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/shot-verdict.txt"
