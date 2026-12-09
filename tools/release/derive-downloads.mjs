@@ -70,6 +70,11 @@ const LABEL = {
 // A product that is reachable but not advertised says why in one sentence, on the page,
 // next to its link. A second CORTEX download sitting beside the first with no explanation
 // is how someone installs the wrong one.
+// Published and routable, but not listed anywhere on the page - not in the product list and
+// not under "reachable, not advertised". Whether CORTEX Full appears on the site is the
+// user's call and it is still open; until he answers, the page stays as it was, and the
+// sentence to show when he says yes is in HIDDEN_NOTE below.
+const UNLISTED = new Set(['cortex-full']);
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
@@ -216,8 +221,8 @@ function productSection(product) {
   return `<section><h2>${esc(label)}</h2>${any ? '' : '<p class="empty">No release published yet.</p>'}<ul>${items}</ul></section>`;
 }
 
-const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden);
-const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden);
+const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden && !UNLISTED.has(p));
+const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden && !UNLISTED.has(p));
 
 const html = `<!doctype html>
 <html lang="en">
