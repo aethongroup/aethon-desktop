@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# Not a gate. One photograph of the control panel while a task is genuinely running, and one number
+# the gate has never measured: how long a task takes to reach its own "task ended" line.
+#
+# Why the photograph: the panel sends itself to the back the moment a task starts (a panel in front
+# makes the service blind, and it would cover the app it is working on at 360 wide), so no gate
+# screenshot has ever caught the panel in its running state. Run 48210208144 then judged "the panel
+# offered no Stop control" while its own dumps were of com.android.settings - the gate opens the
+# panel, taps Start, and then reads whatever the Start tap left on screen, which is Settings. The
+# fix for that is the gate's ordering, not the app's layout; this script does the read in the order
+# the gate should: tap Start, then bring the panel forward, then read and photograph it.
+#
+# Why the timing: that same run reported a task that never logged "task ended" and read wifi_on 0,
+# and that was called a hang. The gate judged 23 seconds after the tap and then stopped watching, so
+# nothing had waited. This waits, and prints the elapsed seconds and the app's own last line, so
+# "hangs" becomes a number instead of an impression.
+#
+# It publishes nothing and exits 0 whatever it found. The evidence is the point.
+set -u
+PKG=com.aethon.lucid
+SVC="$PKG/com.aethon.lucid.control.LucidControlService"
+PANEL="$PKG/.MainActivity"
+APK="${APK:?set APK to the apk path}"
+OUT="${OUT:-/tmp/lucid-stop-shot}"
+ADB="${ADB:-adb}"
+WAIT_END="${WAIT_END:-60}"
+mkdir -p "$OUT"
+a() { timeout "${ADB_TIMEOUT:-120}" "$ADB" "$@"; }
+note() { echo "  $*"; }
+shot() { a exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; note "shot $1.png ($(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes)"; }
+dump() { a shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; a shell cat /sdcard/d.xml > "$OUT/$1.xml" 2>/dev/null; }
+# The dump is one long line, and stripping tags with sed returned an empty string on it - which made
+# this script report "the panel offered Stop: no" about a panel whose dump carried the button. Read it
+# with a parser, so a verdict about the app is never produced by a broken reader.
+text() { python3 - "$OUT/$1.xml" <<'PYEOF'
+import sys, xml.etree.ElementTree as ET
+try:
+    t = ET.parse(sys.argv[1])
+except Exception:
+    print(""); raise SystemExit
+print(" | ".join((n.get('text') or '').strip() for n in t.iter('node') if (n.get('text') or '').strip()))
+PYEOF
+}
+pkgs() { grep -o 'package="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sort -u | tr '\n' ' '; }
+front() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+ended_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: task ended' || true; }
+step_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: step 1/4' || true; }
+open_panel() { a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1; sleep 2; }
+# The 1.9.85 run kept the app's log, and it shows the bring-forward produced no ActivityTaskManager
+# START for the panel at all: the app's own Settings launch raced it and won, so the dump was of
+# Settings and the verdict called it the panel. Ask until the window manager agrees, bounded, and say
+# so when it never does.
+panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
+  _i=0
+  while [ "$_i" -lt 10 ]; do
+    # The 1.9.86 run made ten of these during a live task and ActivityTaskManager logged no START at
+    # all, while the same command after the task produced one. Keep the answer instead of discarding
+    # it: an am start that says why it did nothing is the only way to stop guessing at this.
+    _out=$(a shell am start -n "$PANEL" --ez aethon_control_panel true 2>&1 | tr -d '\r' | tr '\n' ' ')
+    note "am start attempt $_i: $_out"
+    # am start is the shell's route, not his. The question that matters is whether a person can get the
+    # panel back while a task is running, because if the OS refuses that too, Stop does not exist at the
+    # moment it is needed. The launcher icon is the route he would actually use.
+    if [ "$_i" -eq 0 ]; then
+      _lm=$(a shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 2>&1 | tr -d '\r' | tr '\n' ' ')
+      note "launcher route: $_lm"
+      sleep 1
+      note "after the launcher route: $(front)"
+    fi
+    sleep 0.5
+    if front | grep -q 'com.aethon.lucid'; then return 0; fi
+    _i=$((_i+1))
+  done
+  return 1
+}
+
+note "installing $(basename "$APK")"
+a install -r -g "$APK" >/dev/null 2>&1 || { echo "FAIL: the APK did not install"; exit 1; }
+a shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+a shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+a shell appops set "$PKG" android:access_restricted_settings allow >/dev/null 2>&1
+sleep 3
+note "image: $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-70)"
+
+set_locale
+write_ui_lang
+
+# The user runs this on a phone, and the panel has only ever been photographed on the emulator's own
+# width (about 412dp). WIDTH_DP sets the screen to that many dp wide before the panel is opened, so a
+# frame can say which width it shows instead of implying it covers every phone. 1080px at 480dpi is
+# 360dp, which is the width the step list has to survive.
+if [ -n "${WIDTH_DP:-}" ]; then
+  a shell wm size "$((WIDTH_DP*3))x$((WIDTH_DP*3*16/9))" >/dev/null 2>&1
+  a shell wm density 480 >/dev/null 2>&1
+  sleep 3
+fi
+
+# The panel is native, so its language comes from the app's own choice or the phone's locale. LOCALE
+# sets the phone's locale and restarts the framework so Java sees it, and UI_LANG writes the app's
+# stored choice the way the web layer's bridge would - that is "he set LUCID to Arabic on an English
+# phone", which the phone's locale cannot produce on its own.
+set_locale() {
+  [ -n "${LOCALE:-}" ] || return 0
+  a root >/dev/null 2>&1
+  sleep 2
+  a shell "setprop persist.sys.locale $LOCALE" >/dev/null 2>&1
+  note "locale asked for: $LOCALE"
+  a shell stop >/dev/null 2>&1
+  a shell start >/dev/null 2>&1
+  for i in $(seq 1 40); do
+    [ "$(a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+    sleep 3
+  done
+  note "phone locale in force: $(a shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')"
+}
+
+write_ui_lang() {
+  [ -n "${UI_LANG:-}" ] || return 0
+  uid=$(a shell dumpsys package "$PKG" 2>/dev/null | grep -m1 userId= | tr -d '\r' | sed 's/.*userId=//')
+  case "$uid" in ''|*[!0-9]*) note "the app's uid was unreadable, so the stored language was not written"; return 0;; esac
+  printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"ui_lang\">%s</string>\n</map>\n" "$UI_LANG" > /tmp/lucid_control.xml
+  a push /tmp/lucid_control.xml /data/local/tmp/lucid_control.xml >/dev/null 2>&1
+  a shell "mkdir -p /data/data/$PKG/shared_prefs" >/dev/null 2>&1
+  a shell "cp /data/local/tmp/lucid_control.xml /data/data/$PKG/shared_prefs/lucid_control.xml" >/dev/null 2>&1
+  a shell "chown $uid:$uid /data/data/$PKG/shared_prefs/lucid_control.xml" >/dev/null 2>&1
+  a shell "chmod 660 /data/data/$PKG/shared_prefs/lucid_control.xml" >/dev/null 2>&1
+  note "stored interface language: $(a shell cat /data/data/$PKG/shared_prefs/lucid_control.xml 2>/dev/null | tr -d '\r\n' | sed 's/.*ui_lang.>//;s/<.*//')"
+}
+
+screen_dp() { # "WxHdp", read from the device rather than from the number asked for
+  local px dn
+  # tail -1, because an override prints a second line ("Physical density: 420" then "Override density:
+  # 480"). Reading the whole output made this say "unreadable" on the run that was in fact 360dp wide,
+  # and the dp arithmetic downstream silently used the physical density instead of the one in force.
+  px=$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tail -1 | cut -dx -f1)
+  dn=$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tail -1)
+  case "$px" in ''|*[!0-9]*) echo "unreadable"; return;; esac
+  case "$dn" in ''|*[!0-9]*) echo "unreadable"; return;; esac
+  echo "$((px*160/dn))dp wide ($(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tr '\n' ' ') at $(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //' | tr '\n' ' ')dpi)"
+}
+note "screen: $(screen_dp)"
+
+tap_label() { # dumpname label
+  local name="$1" label="$2" xy i
+  for i in 0 1 2 3 4; do
+    dump "$name"
+    xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/$name.xml" "$label" 2>/dev/null)
+    if [ -n "${xy:-}" ]; then a shell input tap $xy; note "tapped '$label' at $xy (scroll $i)"; return 0; fi
+    a shell input swipe 540 1500 540 700 250 >/dev/null 2>&1
+    sleep 1
+  done
+  note "'$label' was never on screen"
+  return 1
+}
+
+RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown; PANEL_FRONT=unknown; BOTTOM_EDGE=; PANEL_ARABIC=
+
+for n in 1 2 3; do
+  a logcat -c >/dev/null 2>&1
+  a shell svc wifi disable >/dev/null 2>&1
+  sleep 3
+  open_panel
+  dump "before-$n"
+  note "before: $(front)"
+  tap_label "before-$n" "Start the task" || continue
+  STARTED_AT=$(date +%s)
+  # The Start tap sent the panel to the back, so bring it forward before reading it. This is the step
+  # run 48210208144 does not do: it reads the screen the tap left behind, which is Settings.
+  # No settle here: on this image the accessibility service unbinds within about five seconds of the
+  # tap and the task ends, so the panel is only readable in flight for a couple of seconds. Bring it
+  # forward and read at once.
+  if panel_front; then
+    note "the panel is in front after $((_i+1)) attempt(s)"
+  else
+    note "the panel never came to the front; the dump below is whatever was there"
+  fi
+  dump "running-$n"
+  shot "panel-running-$n"
+  FRONT_LINE=$(front)
+  note "running: $FRONT_LINE"
+  note "packages in the running dump: $(pkgs "running-$n")"
+  # The 1.9.84 photograph is why this exists. That run said the panel had been read while a task was
+  # running, and the dump was the Settings screen, because the task had re-opened Settings over the
+  # panel. A verdict about the panel has to prove the panel was the front-most window, not assume it.
+  if echo "$FRONT_LINE" | grep -q 'com.aethon.lucid'; then
+    PANEL_FRONT=yes
+  else
+    PANEL_FRONT=no; note "the front-most window was not LUCID's panel: $FRONT_LINE"
+  fi
+  if [ "$(ended_count)" -gt 0 ]; then
+    note "the app's log already has 'task ended' - the task finished before the panel could be read (attempt $n)"
+    continue
+  fi
+  RUNNING_STATE=yes
+  if text "running-$n" | grep -q 'Stop'; then
+    STOP_OFFERED=yes; note "the panel offers Stop while the task runs"
+    if tap_label "stop-tap" "Stop"; then
+      PRESSED=yes; note "pressed Stop from the panel"
+    fi
+  else
+    STOP_OFFERED=no; note "the panel does not offer Stop while the task runs"
+  fi
+  break
+done
+
+# The number nobody has: how long from the Start tap to the app's own "task ended", or that it never
+# came inside the window. Read from the app's log, not from a guess about how long a task should take.
+if [ "${STARTED_AT:-}" != "" ]; then
+  END_AT=""
+  for i in $(seq 1 "$WAIT_END"); do
+    if [ "$(ended_count)" -gt 0 ]; then END_AT=$(date +%s); break; fi
+    sleep 1
+  done
+  if [ -n "$END_AT" ]; then
+    ELAPSED=$(( END_AT - STARTED_AT ))
+    LASTLINE=$(a logcat -d 2>/dev/null | grep 'LUCID-Control: task ended' | tail -1 | sed 's/.*LUCID-Control: //' | cut -c1-140)
+    note "task ended ${ELAPSED}s after the Start tap: $LASTLINE"
+  else
+    ELAPSED="never within ${WAIT_END}s"
+    note "no 'task ended' within ${WAIT_END}s of the Start tap - that is the definition of a task that hangs"
+    a logcat -d 2>/dev/null | grep 'LUCID-Control' | tail -8 | cut -c1-160 | tee "$OUT/last-log.txt"
+  fi
+  sleep 2
+  open_panel
+  dump stopped; shot panel-stopped
+  # The 1.9.86 frame showed the closing paragraph reaching the bottom edge with a line cut mid-height.
+  # That is either the scroll position or the bottom inset not taking effect, and one frame cannot tell
+  # them apart. Scroll to the end and record whether the last sentence is fully readable and how low the
+  # lowest text sits against the display height.
+  for _s in 1 2 3 4; do a shell input swipe 540 1500 540 400 250 >/dev/null 2>&1; sleep 1; done
+  dump panel-bottom; shot panel-bottom
+  note "display: $(a shell wm size 2>/dev/null | tr -d '\r')"
+  if text panel-bottom | grep -q 'you turn it back on in Settings'; then
+    note "the closing sentence is fully readable after scrolling: yes"
+  else
+    note "the closing sentence is still not readable after scrolling: no"
+  fi
+  # Measure the nodes that carry text, not every node. The first version of this took the largest
+  # bottom of any node in the dump and printed 1920 - the display height - because the ScrollView
+  # itself has no text and fills the screen. That number describes a container, and read as a verdict
+  # it would have said the last line touches the bottom edge no matter where the last line was.
+  BOTTOM_EDGE=$(python3 - "$OUT/panel-bottom.xml" \
+      "$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //')" \
+      "$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')" <<'PYEOF'
+import sys, re, xml.etree.ElementTree as ET
+try:
+    t = ET.parse(sys.argv[1])
+except Exception as e:
+    print("the dump could not be parsed, so the bottom edge is unmeasured (%s)" % e); raise SystemExit
+def num(s):
+    # The last number, not the first: a density override adds a second line, and the first number is
+    # the physical density the override replaced.
+    m = re.findall(r"(\d+)", s or "")
+    return int(m[-1]) if m else 0
+disp = num((sys.argv[2] or "").split("x")[-1])
+dens = num(sys.argv[3]) or 160
+best = None
+for n in t.iter("node"):
+    txt = (n.get("text") or "").strip()
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+    if not txt or not m: continue
+    bottom = int(m.group(4))
+    if best is None or bottom > best[0]: best = (bottom, txt)
+if best is None:
+    print("no node in the dump carried text, so the bottom edge is unmeasured")
+elif disp:
+    print("lowest text bottom %d of %d px, leaving %d px (%.0f dp) of screen below it: %r"
+          % (best[0], disp, disp - best[0], (disp - best[0]) * 160.0 / dens, best[1][:60]))
+else:
+    print("lowest text bottom %d px, display height unreadable: %r" % (best[0], best[1][:60]))
+PYEOF
+)
+  note "bottom edge: $BOTTOM_EDGE"
+  if [ -n "${LOCALE:-}${UI_LANG:-}" ]; then
+    PANEL_ARABIC=$(python3 - "$OUT/panel-bottom.xml" <<'PYEOF'
+import sys, re, xml.etree.ElementTree as ET
+try: t = ET.parse(sys.argv[1])
+except Exception: print("unmeasured"); raise SystemExit
+txt = " ".join((n.get("text") or "") for n in t.iter("node"))
+ar = len(re.findall(r"[\u0600-\u06FF]", txt))
+print("yes" if ar >= 20 else "no (%d Arabic character(s) in the dump)" % ar)
+PYEOF
+)
+    note "the panel is speaking Arabic: $PANEL_ARABIC"
+  fi
+  note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
+fi
+
+# The app's own lines, kept with the frames. Without them a verdict about the panel cannot say which
+# code path ran: 1.9.84 and 1.9.85 both produced a Settings dump and the log is what tells them apart.
+a logcat -d 2>/dev/null | grep -E 'LUCID-Control|ActivityTaskManager.*aethon.lucid' > "$OUT/full-control.log" || true
+note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) line(s) in full-control.log"
+
+{
+  echo "SHOT: panel read while a task was running: $RUNNING_STATE"
+  echo "SHOT: the panel was the front-most window mid-task: $PANEL_FRONT"
+  echo "SHOT: the panel offered Stop in that state: $STOP_OFFERED"
+  echo "SHOT: Stop was pressed from the panel: $PRESSED"
+  echo "SHOT: seconds from the Start tap to the app's own 'task ended': $ELAPSED"
+  echo "SHOT: the app's own last line: $LASTLINE"
+  echo "SHOT: wifi_on at the end: $(a shell settings get global wifi_on 2>/dev/null | tr -d '\r')"
+  echo "SHOT: steps started in this run: $(step_count)"
+  echo "SHOT: screen $(screen_dp)"
+  echo "SHOT: bottom edge: ${BOTTOM_EDGE:-unmeasured}"
+  echo "SHOT: the panel is speaking Arabic: ${PANEL_ARABIC:-not asked}"
+  echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
+  echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
+} | tee "$OUT/shot-verdict.txt"
+exit 0

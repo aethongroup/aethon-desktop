@@ -1,0 +1,103 @@
+name: LUCID panel Stop photograph
+# Not a gate and it publishes nothing. It starts a task, brings the control panel forward while the
+# app's log still shows no "task ended", and photographs the panel in that state, so the placement of
+# the Stop control under the status line can be looked at rather than argued about.
+#
+# Runs on the API 33 image, the one 1.9.83 ships against, because the second thing it measures is time:
+# how long from the Start tap to the app's own "task ended". That number is what separates a task that
+# is still working from a task that hangs, and only an image where the task can actually finish can
+# produce it.
+on:
+  push:
+    branches: [diag/stop-panel]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to test (default: the newest LUCID android release)"
+        required: false
+        default: ""
+        type: string
+      locale:
+        description: "Phone locale for the run, e.g. ar-EG (empty = the image's own)"
+        required: false
+        default: ""
+        type: string
+      ui_lang:
+        description: "The app's stored interface language, written before launch (empty = no choice made)"
+        required: false
+        default: ""
+        type: string
+      width:
+        description: "Screen width in dp (empty = the image's own width, about 412dp)"
+        required: false
+        default: ""
+        type: string
+
+# A draft release is only visible to a token that could also publish it, so this needs write even
+# though the job itself only downloads and reads.
+permissions:
+  contents: write
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the draft asset and say which bytes these are
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # The tag is not a constant here any more. Both harnesses were pinned to 1.9.83, so a run
+          # after 1.9.84 existed tested the older bytes and printed the older sha - the harness would
+          # have certified a build it never ran. Ask for a tag, or take the newest android release.
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "${{ github.repository }}" --limit 20 --json tagName,createdAt -q '[.[]|select(.tagName|startswith("lucid-android-v"))]|sort_by(.createdAt)|last|.tagName')
+          fi
+          [ -n "$TAG" ] || { echo "FAIL: there is no LUCID android release to test"; exit 1; }
+          ASSET="LUCID-${TAG#lucid-android-v}-release.apk"
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/$ASSET" | cut -d' ' -f1)
+          echo "downloaded $ASSET from $TAG: $(stat -c%s "$RUNNER_TEMP/dl/$ASSET") bytes, sha256 $GOT"
+          cp "$RUNNER_TEMP/dl/$ASSET" "$GITHUB_WORKSPACE/release.apk"
+          echo "APK_SHA256=$GOT" >> "$GITHUB_ENV"
+
+      - name: Photograph the panel with a task in flight
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/stop-shot
+          WIDTH_DP: ${{ inputs.width }}
+          LOCALE: ${{ inputs.locale }}
+          UI_LANG: ${{ inputs.ui_lang }}
+        with:
+          api-level: '33'
+          script: "set +e; bash lucid-android-src/gate/panel-stop-shot.sh; echo SHOT_EXIT=$? >> \"$GITHUB_ENV\""
+
+      - name: What this run is
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "SHOT_EXIT=${SHOT_EXIT:-missing}"
+            echo "apk sha256 ${APK_SHA256:-unknown}"
+            echo
+            echo "This is a photograph of the control panel in its running state, plus the seconds from the"
+            echo "Start tap to the app's own 'task ended'. It is not a release verdict: nothing here publishes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the photograph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-stop-shot
+          path: |
+            stop-shot
+            stop-shot/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
