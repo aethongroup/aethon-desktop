@@ -69,8 +69,14 @@ function floorFixture(value) {
 const floor = Number(readFileSync(floorFile, 'utf8').trim());
 console.log(`published-versioncode.txt holds ${floor}`);
 
-// The next release after the one that is out has to clear the floor it sits on.
-expect('1.12.8 -> 11208 clears the 11207 floor', ['--version', '1.12.8', '--code', '11208', '--floor', floorFile], 0);
+// The next release after the one that is out has to clear the floor it sits on. Derived from the
+// floor file rather than written down: this case named 11208 against a 11207 floor, and the moment
+// 11208 became the floor it failed - a fixture pinned to a number that moves, which is the same
+// fault the floor itself exists to prevent. Run 48218637545 died here, not on the build.
+const nextCode = floor + 1;
+const nextVersion = `${Math.floor(nextCode / 10000)}.${Math.floor((nextCode % 10000) / 100)}.${nextCode % 100}`;
+expect(`${nextVersion} -> ${nextCode} clears the ${floor} floor`,
+  ['--version', nextVersion, '--code', String(nextCode), '--floor', floorFile], 0);
 // The tree in main is the release that went out, so it sits exactly on the floor:
 // its code must still derive from its own versionName, and a rebuild of it must not
 // pass as a new release. Both are checked here rather than one standing in for the other.
