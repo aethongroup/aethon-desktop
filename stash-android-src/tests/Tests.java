@@ -53,6 +53,12 @@ public class Tests {
         eq("merge", Progress.merged("[Merger] Merging formats into \"/sdcard/Download/STASH/a.mp4\""), "/sdcard/Download/STASH/a.mp4");
         ok("pct-100", Progress.percent("[download] 100% of 5.00MiB in 00:03") == 100f, "100");
         ok("pct-none", Progress.percent("[youtube] extracting") < 0, "none");
+        // The engine names its own stages. A conversion that reports no percentage must not read
+        // as a download stuck at zero.
+        eq("phase-download", Progress.phase("[download]  45.3% of 12.34MiB at 1.23MiB/s ETA 00:12"), "downloading");
+        eq("phase-convert", Progress.phase("[ExtractAudio] Destination: /sdcard/Download/STASH/a.mp3"), "converting");
+        eq("phase-merge", Progress.phase("[Merger] Merging formats into \"/x/a.mp4\""), "converting");
+        eq("phase-none", Progress.phase("[youtube] extracting URL"), "");
 
         // 4. formatting
         eq("bytes-kb", Fmt.bytes(1536), "1.5 KB");
@@ -189,6 +195,21 @@ public class Tests {
             "where=" + SheetLogic.where("/storage/emulated/0/Download/STASH"));
         ok("sheet-where-other", "STASH".equals(SheetLogic.where("/data/x/STASH")), "fallback=" + SheetLogic.where("/data/x/STASH"));
         ok("sheet-queued-not-finished", !SheetLogic.finished(SheetLogic.RUNNING) && !SheetLogic.finished(SheetLogic.WAITING), "running is not finished");
+        // A bar that never moves is the defect this replaces: with no figure the sheet says what
+        // it is doing, and when the engine goes quiet the sheet can say that too.
+        Store.Task hz = new Store.Task();
+        ok("headline-none", "".equals(SheetLogic.headline(hz)), "headline=" + SheetLogic.headline(hz));
+        hz.pct = 42.4f;
+        ok("headline-pct", "42%".equals(SheetLogic.headline(hz)), "headline=" + SheetLogic.headline(hz));
+        hz.pct = 0f;
+        ok("headline-zero", "".equals(SheetLogic.headline(hz)), "zero is not a figure to print");
+        ok("stalled-never-spoke", !SheetLogic.stalled(hz, System.currentTimeMillis()), "no word yet is not a stall");
+        hz.touched = 1000L;
+        ok("stalled-quiet", SheetLogic.stalled(hz, 61000L), "quiet for a minute");
+        ok("stalled-fresh", !SheetLogic.stalled(hz, 6000L), "spoke five seconds ago");
+        ok("said-empty", "".equals(SheetLogic.said(hz)), "nothing said yet");
+        hz.line = "[download] 12.0% of 3.00MiB";
+        ok("said-line", SheetLogic.said(hz).startsWith("[download]"), "said=" + SheetLogic.said(hz));
 
         // "done" is only shown when the file is really there
         java.io.File tf = java.io.File.createTempFile("stash-landed", ".mp4");
