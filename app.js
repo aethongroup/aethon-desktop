@@ -317,7 +317,8 @@
     q = (q || '').trim().toLowerCase();
     var cur = reciterDir();
     var list = RECITERS.filter(function (r) {
-      return !q || r.ar.indexOf(q) > -1 || r.en.toLowerCase().indexOf(q) > -1 || r.dir.toLowerCase().indexOf(q) > -1;
+      return !q || r.ar.indexOf(q) > -1 || r.en.toLowerCase().indexOf(q) > -1 || r.dir.toLowerCase().indexOf(q) > -1 ||
+        !!(r.alt && r.alt.some(function (x) { return x.indexOf(q) > -1; }));
     });
     var tick = '<svg class="ic ic-sm" aria-hidden="true"><use href="#i-check"/></svg>';
     var html = list.map(function (r) {

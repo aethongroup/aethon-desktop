@@ -20,10 +20,12 @@
   var T = {
     ar: { dl: 'تنزيل للاستماع بلا إنترنت', dlRest: 'تنزيل الباقي', rm: 'حذف التنزيل', cancel: 'إلغاء', offline: 'متاحة بلا إنترنت',
       partial: 'جزء منها محفوظ', verses: 'آية', of: 'من', fail: 'توقف التنزيل عند الآية', failEnd: '. ما نزل يبقى محفوظًا، ويمكنك المتابعة.', hint: 'التلاوة بصوت ',
-      noCache: 'هذا المتصفح لا يحفظ الصوت على الجهاز.', noQ: 'تعذّر تحميل بيانات السورة.' },
+      noCache: 'هذا المتصفح لا يحفظ الصوت على الجهاز.', noQ: 'تعذّر تحميل بيانات السورة.',
+      norec: 'هذه السورة غير مسجّلة بصوت هذا القارئ.', pick: 'اختر قارئًا آخر' },
     en: { dl: 'Download for offline listening', dlRest: 'Download the rest', rm: 'Remove download', cancel: 'Cancel', offline: 'Available offline',
       partial: 'Partly saved', verses: 'verses', of: 'of', fail: 'Download stopped at verse', failEnd: '. What was saved is kept, and you can carry on.', hint: 'Recitation by ',
-      noCache: 'This browser cannot keep audio on the device.', noQ: 'Could not load this surah\'s data.' }
+      noCache: 'This browser cannot keep audio on the device.', noQ: 'Could not load this surah\'s data.',
+      norec: 'This surah is not recorded by this reciter.', pick: 'Choose another reciter' }
   };
 
   function parse(s) { return String(s).split(',').map(function (x) { var p = x.split(':'); return [+p[0], +p[1]]; }); }
@@ -100,8 +102,24 @@
     });
   }
 
+  /* EveryAyah folders are not all the whole mushaf - Mustafa Ismail carries 71 surahs - so the
+     download card says what the player says instead of offering a fetch that cannot finish. */
+  function missOf(k) {
+    var list = window.MK_RECITERS || [], d = dir(), i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].dir === d) return !!(list[i].miss && list[i].miss.indexOf(+k) > -1);
+    }
+    return false;
+  }
   function paint(el, st, running, note) {
     var L = T[lang()], id = el.getAttribute('data-off');
+    var qn = +(el.getAttribute('data-qn') || 0);
+    if (qn && missOf(qn)) {
+      el.setAttribute('data-state', 'none');
+      el.innerHTML = '<div class="off-top"><b>' + L.norec + '</b></div>' +
+        '<div class="off-acts"><button type="button" class="mini-btn" data-off-act="pick">' + L.pick + '</button></div>';
+      return;
+    }
     var state = running ? 'run' : (st.have >= st.total ? 'done' : (st.have > 0 ? 'part' : 'idle'));
     el.setAttribute('data-state', state);
     var who = '<span class="off-who">' + L.hint + recName() + '</span>';
@@ -187,7 +205,8 @@
     var el = b.closest('.off-row'); if (!el) return;
     e.preventDefault(); e.stopPropagation();
     var act = b.getAttribute('data-off-act');
-    if (act === 'get') get(el);
+    if (act === 'pick') { var rb = document.getElementById('recBtn'); if (rb) rb.click(); }
+    else if (act === 'get') get(el);
     else if (act === 'remove') remove(el);
     else if (act === 'cancel') { var j = jobs[el.getAttribute('data-off') + '|' + dir()]; if (j) j.cancel = true; }
   }, true);
