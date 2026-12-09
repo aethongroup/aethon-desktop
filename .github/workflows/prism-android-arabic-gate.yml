@@ -1,0 +1,90 @@
+name: PRISM Android Arabic gate (device language and the saved choice)
+# The page picks its language as URL parameter, then localStorage "prism-lang", then the device language
+# matched by base tag. The shell adds nothing of its own, so the only way to know what a phone does is to
+# install the APK on a phone set to Arabic and read the page's own lang, dir and visible labels.
+# State from the page, not a screenshot.
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: Release tag holding the APK to test (for example prism-android-v1.0.105)
+        required: true
+        type: string
+      expected_sha256:
+        description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
+      device_locale:
+        description: Device locale to boot with
+        required: false
+        default: ar-EG
+        type: string
+
+jobs:
+  arabic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh release download "${{ inputs.apk_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir apk
+          APK=$(find apk -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: ${{ inputs.apk_tag }} carries no APK"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "--- $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            [ "$GOT" = "${{ inputs.expected_sha256 }}" ] || { echo "FAIL: the download is not the verified file"; exit 1; }
+            echo "PASS: the downloaded bytes are the verified bytes"
+          fi
+          # The gate is told the package its artifact declares, read from the binary manifest, rather than
+          # given one: a wrong id still runs, and every install, force-stop and page read below would then be
+          # about an app nobody built while the verdict read like a measurement.
+          PKG=$(python3 cortex-android-src/gate-port/apk-package.py "$APK")
+          test -n "$PKG" || { echo "FAIL: the package id could not be read from $(basename "$APK")'s manifest, so nothing below can say which app it measured"; exit 1; }
+          echo "the APK declares $PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot in Arabic, install, and read the page's own language
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            python3 -m pip install --quiet websocket-client
+            echo "--- emulator api level $(adb shell getprop ro.build.version.sdk), requested locale ${{ inputs.device_locale }}"
+            adb root || true
+            sleep 3
+            adb shell "settings put system system_locales ${{ inputs.device_locale }}"
+            adb shell "setprop persist.sys.locale ${{ inputs.device_locale }}"
+            adb shell "setprop ctl.restart zygote" || true
+            sleep 25
+            echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
+            adb install -r apk/*.apk
+            python3 tools/device/arabic_check.py | tee arabic.txt
+            grep -q 'VERDICT PASS \[arabic\]' arabic.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-arabic-gate
+          path: arabic.txt
