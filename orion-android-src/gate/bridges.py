@@ -296,13 +296,58 @@ def adb(*args):
     return subprocess.run(['adb', *args], capture_output=True, text=True).stdout
 
 
-def pid():
+def pid(quiet=False):
+    """The app's pid, waiting for it to appear and saying how long that took.
+
+    The wait is not the same as an answer: a start that needs two seconds is fine, and a process
+    that never appears is a different finding. So the wait is bounded, its length is printed, and
+    the number of process rows read is printed too - a ps that returned nothing at all and a ps
+    that returned rows with no match are not the same failure, and the old code could not tell
+    them apart.
+    """
+    t0 = time.time()
+    rows = 0
     for _ in range(40):
-        for ln in adb('shell', 'ps', '-A').splitlines():
+        # pidof first: it answers with the pid and nothing to parse. ps -A is the fallback, because a
+        # pidof that is missing or refuses on this image must not read as "the app is not running".
+        direct = (adb('shell', 'pidof', PKG) or '').split()
+        if direct and direct[0].isdigit():
+            waited = time.time() - t0
+            if not quiet:
+                print('the app process was running after %.1f s (pidof %s)' % (waited, direct[0]))
+            return direct[0]
+        out = adb('shell', 'ps', '-A')
+        lines = [ln for ln in out.splitlines() if ln.strip()]
+        rows = max(rows, len(lines))
+        for ln in lines:
             parts = ln.split()
             if len(parts) >= 9 and parts[-1] == PKG:
+                waited = time.time() - t0
+                if not quiet:
+                    print('the app process was running after %.1f s (pid %s from ps -A)' % (waited, parts[1]))
                 return parts[1]
         time.sleep(3)
+    waited = time.time() - t0
+    print('the app process did not appear in %.0f s of polling ps -A (%d rows read at most)' % (waited, rows))
+    # What the phone says happened, printed before the verdict: an exit-info kind names a crash or
+    # an ANR, and the crash buffer carries the exception. "Not running" on its own is not evidence.
+    exit_info = adb('shell', 'dumpsys', 'activity', 'exit-info', PKG)
+    print('--- dumpsys activity exit-info %s' % PKG)
+    for ln in (exit_info or '').strip().splitlines()[:40]:
+        print('  %s' % ln.rstrip())
+    crash = adb('shell', 'logcat', '-d', '-b', 'crash')
+    print('--- logcat -b crash')
+    for ln in (crash or '').strip().splitlines()[-60:]:
+        print('  %s' % ln.rstrip())
+    kind = ''
+    for ln in (exit_info or '').splitlines():
+        u = ln.upper()
+        if 'REASON' in u or 'CRASH' in u or 'ANR' in u:
+            if 'CRASH' in u and 'CRASH' not in kind:
+                kind = 'CRASH'
+            elif 'ANR' in u and not kind:
+                kind = 'ANR'
+    print('the app is not running: %s' % (kind or 'exit-info named no crash and no ANR'))
     return ''
 
 
@@ -363,7 +408,8 @@ def main():
         return 2
     pid_ = pid()
     if not pid_:
-        print('FAIL: the app process is not running, so the page has nothing to ask from')
+        print('FAIL: the app process is not running, so the page has nothing to ask from; '
+              'the exit-info and crash lines above say whether it crashed, hung, or never started')
         return 1
     target = page(pid_)
     if target is None:

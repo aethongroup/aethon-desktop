@@ -43,6 +43,17 @@ where = '%sx%s' % (d.get('vw'), d.get('vh'))
 bad = []
 notes = []
 
+# What surface this reading came from, printed on every run. Two harnesses disagreed at 1280x740 -
+# one measured 770 px of scroll in 462 px of grid with the chevron hidden, the other 554 of 462 with
+# it shown, on the same alias - and neither report named the viewport, the pixel ratio or the user
+# agent it was measuring, so the two could not be compared. Now each reading says where it came from.
+_chev = d.get('chevronSettled') or {}
+print('measured: viewport %sx%s, dpr %s, lang %s' % (d.get('vw'), d.get('vh'), d.get('dpr'), d.get('lang') or '?'))
+print('measured: grid #%s, clientHeight %s, scrollHeight %s' % (d.get('gridId') or '?', d.get('gridClientH'), d.get('gridScrollH')))
+print('measured: #gmore %s (display %s, opacity %s, rect %s, in screen %s)'
+      % (d.get('chevron'), _chev.get('display'), _chev.get('opacity'), _chev.get('rect'), d.get('chevronInScreen')))
+print('measured: ua %s' % (d.get('ua') or '?'))
+
 if not d.get('gridFound'):
     bad.append('no #homegrid on the screen, so no launcher grid was measured')
 else:
@@ -105,8 +116,10 @@ else:
     page_build = (d.get('pageBuild') or '').strip() or '(the page names no build)'
     if d.get('scrollable'):
         if d.get('chevron') != 'visible':
-            bad.append('the grid scrolls (%s px of %s) but the chevron is %s; page build %s; groups: %s'
-                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'), page_build,
+            bad.append('the grid scrolls (%s px of %s) but the chevron is %s at viewport %s dpr %s, '
+                       '#gmore display %s; page build %s; groups: %s'
+                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'),
+                          where, d.get('dpr'), _chev.get('display'), page_build,
                           ', '.join(heads) if heads else 'not measured'))
         if not d.get('lastTileReachable'):
             bad.append('the grid scrolls but its last tile cannot be brought into view')

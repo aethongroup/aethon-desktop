@@ -522,7 +522,22 @@ for i in $(seq 1 8); do
 done
 adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -8 || true
 if [ "$ANSWERED" != yes ]; then
-  echo "FAIL: the wrapper never granted the page's camera and microphone request"
+  # Which half failed, said with evidence. "The wrapper never granted" used to be printed without
+  # saying whether the page asked, whether Android's dialog was on screen, or whether the tap landed:
+  # a blocked dialog and a handler that never answered read the same from that one line.
+  echo "  the page asked: $ASKED (the 'page asks for' line $( [ "$ASKED" = yes ] && echo appeared || echo never appeared ))"
+  echo "  the grant came back: $ANSWERED"
+  echo "--- what is on screen now"
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp|GrantPermissions|permissioncontroller' | head -6 || true
+  echo "--- every wrapper line about this request"
+  adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission|page getUserMedia' | tail -12 || true
+  echo "--- the page's own answer"
+  python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
+  if adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
+    echo "FAIL: Android's permission dialog was still on screen when the grant was expected, so the tap never answered it"
+  else
+    echo "FAIL: the page asked for the camera and microphone and no dialog was left on screen, so the wrapper never answered the request"
+  fi
   exit 1
 fi
 STREAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
