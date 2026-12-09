@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# First device evidence for STASH: does it launch and stay up, does one download land, what did the engine log.
+#
+# Nothing in this file decides whether the app is good. It records what the screen showed, what the process
+# did, and what the engine said, and every line is PASS, FAIL or NOT MEASURED with the value it read. A run
+# that cannot answer says NOT MEASURED rather than passing.
+set -uo pipefail
+mkdir -p ev
+FAILS=0; UNMEASURED=0
+fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
+unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
+note() { echo "  $*"; }
+shot() { # $1 = name
+  adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
+  local sz; sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
+  note "shot ev/$1.png ($sz bytes)"
+  [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
+}
+ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true
+  local n; n=$(grep -o 'text="' "ev/ui-$1.xml" 2>/dev/null | wc -l)
+  note "ui dump ev/ui-$1.xml: $(stat -c%s "ev/ui-$1.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
+  grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
+}
+
+APK=$(ls -1 stash.apk 2>/dev/null | head -1)
+[ -n "$APK" ] || { echo "FAIL: no stash.apk in the workspace, so there is nothing to install"; exit 1; }
+note "apk: $APK $(stat -c%s "$APK") bytes sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+PKG=""; ACT=""
+if [ -n "${AAPT:-}" ]; then
+  "$AAPT" dump badging "$APK" > ev/badging.txt 2>&1 || true
+  PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+  ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+  head -6 ev/badging.txt | sed 's/^/  /'
+else
+  unmeasured "no aapt2 on this runner, so the package id and launch activity were not read from the APK"
+fi
+[ -n "$PKG" ] || { echo "FAIL: the APK does not say what package it is, so nothing can be launched"; exit 1; }
+note "package: $PKG, launch activity: ${ACT:-unknown}"
+echo "  abis in the apk: $(unzip -l "$APK" 2>/dev/null | grep -o 'lib/[^/]*/' | sort -u | tr -d ' ' | tr '\n' ' ')"
+
+echo "=== install"
+adb install -r "$APK" > ev/install.txt 2>&1
+sed 's/^/  /' ev/install.txt
+grep -q 'Success' ev/install.txt || { echo "FAIL: the APK did not install, so nothing about the app was measured"; exit 1; }
+adb logcat -c 2>/dev/null || true
+
+echo "=== launch"
+adb shell am start -W -n "$PKG/${ACT:-.MainActivity}" > ev/start.txt 2>&1
+sed 's/^/  /' ev/start.txt
+sleep 10
+shot 01-launch
+ui 01-launch
+PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+if [ -n "$PID" ]; then note "process alive after 10 s: pid $PID"; else fail "the process was gone 10 s after launch"; fi
+adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -2 | sed 's/^/  /' | tee ev/resumed.txt
+
+echo "=== is it a real screen or a blank one"
+python3 - <<'PY' | tee ev/screen-content.txt
+import zlib, struct, sys
+# Read the PNG without any library: the app draws its own background, so a screenshot of a blank screen has
+# almost no distinct colours. This is a coarse test and it is reported as one, not as a verdict on the UI.
+path = 'ev/01-launch.png'
+data = open(path, 'rb').read()
+try:
+    # minimal PNG decode of the IDAT stream
+    import binascii
+    pos = 8; w = h = 0; idat = b''
+    while pos < len(data):
+        ln = struct.unpack('>I', data[pos:pos+4])[0]; typ = data[pos+4:pos+8]
+        if typ == b'IHDR':
+            w, h, bd, ct = struct.unpack('>IIBB', data[pos+8:pos+18])
+        elif typ == b'IDAT':
+            idat += data[pos+8:pos+8+ln]
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    bpp = {0:1, 2:3, 3:1, 4:2, 6:4}.get(ct, 4)
+    stride = w*bpp
+    prev = bytearray(stride); rows = []
+    i = 0
+    for y in range(h):
+        f = raw[i]; i += 1
+        line = bytearray(raw[i:i+stride]); i += stride
+        if f == 1:
+            for x in range(bpp, stride): line[x] = (line[x] + line[x-bpp]) & 0xff
+        elif f == 2:
+            for x in range(stride): line[x] = (line[x] + prev[x]) & 0xff
+        elif f == 3:
+            for x in range(stride):
+                a = line[x-bpp] if x >= bpp else 0
+                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 0xff
+        elif f == 4:
+            for x in range(stride):
+                a = line[x-bpp] if x >= bpp else 0
+                b = prev[x]; c = prev[x-bpp] if x >= bpp else 0
+                p = a + b - c; pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pr) & 0xff
+        rows.append(bytes(line)); prev = line
+    cols = set()
+    for y in range(0, h, 7):
+        r = rows[y]
+        for x in range(0, w, 7):
+            o = x*bpp
+            cols.add(r[o:o+3])
+    print('screenshot %dx%d, %d distinct sampled colours' % (w, h, len(cols)))
+    print('VERDICT: ' + ('a real screen with content on it' if len(cols) > 12 else 'nearly one colour, which reads as a blank or failed screen'))
+except Exception as e:
+    print('NOT MEASURED: the screenshot could not be read (%s), so blank versus content was not decided' % e)
+PY
+
+echo "=== crash check"
+adb logcat -d > ev/logcat-full.txt 2>/dev/null || true
+grep -nE 'FATAL EXCEPTION|AndroidRuntime.*FATAL|Force finishing|ANR in ' ev/logcat-full.txt | head -20 | sed 's/^/  /' || true
+if grep -qE 'FATAL EXCEPTION|ANR in ' ev/logcat-full.txt; then fail "the app crashed or stopped responding, and the log says where"; else note "no FATAL EXCEPTION and no ANR in the log so far"; fi
+
+echo "=== the engine's own log"
+adb logcat -d -s STASH:V STASH-Engine:V stash:V yt:V ytdlp:V *:S > ev/logcat-stash.txt 2>/dev/null || true
+note "ev/logcat-stash.txt: $(wc -l < ev/logcat-stash.txt 2>/dev/null || echo 0) lines"
+tail -30 ev/logcat-stash.txt 2>/dev/null | sed 's/^/    /' || true
+
+echo "=== the all-files toggle (sideload has to be granted in Settings)"
+adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | sed 's/^/  /' | tee ev/allfiles-before.txt
+shot 02-allfiles-before
+
+echo "=== one download, from whichever source answers this emulator's IP"
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+ui 02-home
+# The URL is entered where the app offers a field. The field is found by its class, not by a guessed id, and a
+# missing field is NOT MEASURED rather than a failed download.
+FIELD=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-02-home.xml 2>/dev/null | head -1)
+if [ -z "$FIELD" ]; then
+  unmeasured "no text field on the screen after launch, so no URL could be entered and no download was attempted"
+else
+  B=$(printf '%s' "$FIELD" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  set -- $B
+  X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
+  adb shell input tap "$X" "$Y"; sleep 2
+  adb shell input text 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 2
+  shot 03-url-entered
+  ui 03-url-entered
+  BTN=$(grep -o 'text="[^"]*"' ev/ui-03-url-entered.xml | sed 's/text="//;s/"$//' | grep -iE 'download|تحميل|fetch|grab|paste' | head -1)
+  if [ -z "$BTN" ]; then
+    unmeasured "no button whose text reads as download was on the screen, so the tap was never made"
+  else
+    note "tapping the control that reads: $BTN"
+    COORD=$(python3 - "ev/ui-03-url-entered.xml" "$BTN" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if want in m.group(1):
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+    set -- $COORD
+    adb shell input tap "${1:-0}" "${2:-0}"; sleep 5
+    shot 04-after-tap
+    for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; done
+  fi
+fi
+
+echo "=== did anything land"
+adb shell 'find /sdcard -type f \( -name "*.mp4" -o -name "*.mkv" -o -name "*.webm" -o -name "*.m4a" -o -name "*.mp3" \) -newermt "-10 minutes" 2>/dev/null' > ev/landed-files.txt 2>/dev/null || true
+sed 's/^/  /' ev/landed-files.txt
+N=$(grep -c . ev/landed-files.txt 2>/dev/null || echo 0)
+if [ "$N" -eq 0 ]; then
+  unmeasured "no media file appeared under /sdcard in the last ten minutes, so no download landed and none was proven"
+else
+  F=$(head -1 ev/landed-files.txt | tr -d '\r')
+  adb pull "$F" ev/landed-media 2>/dev/null || true
+  ls -l ev/ | sed 's/^/  /'
+  SZ=$(stat -c%s ev/$(basename "$F") 2>/dev/null || echo 0)
+  note "pulled $(basename "$F"): $SZ bytes"
+  [ "$SZ" -gt 100000 ] || fail "the file that landed is $SZ bytes, which is not a media file"
+fi
+shot 06-final
+ui 06-final
+adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
+
+echo "=== summary: $FAILS failed, $UNMEASURED not measured"
+[ "$FAILS" -eq 0 ] || exit 1
+[ "$UNMEASURED" -eq 0 ] || { echo "the run did not answer every question it asked; the NOT MEASURED lines above say which"; exit 1; }
+echo "PASS: launched, stayed up, and every question this script asks was answered"

@@ -1,0 +1,63 @@
+name: STASH emulator gate - first launch, one real download, and what the engine logged
+# STASH has never been launched on a device or an emulator: no source has ever been proven and no download
+# has ever landed. This is the first instrument that asks. It answers four questions and says NOT MEASURED
+# for any it could not: does it launch and stay up, does one download land somewhere findable, what do the
+# screens look like, and what does the engine's own STASH log say.
+#
+# It installs one APK by asset id and holds it to a digest before installing, because a wrong build
+# photographed and read as compliance is worse than no photograph. The digest is a prefix argument on
+# purpose: the file name on the release carries it too.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: Release asset id of the x86_64 APK to measure
+        required: true
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough, e.g. 90168440). Empty measures whatever the asset is, and says so.
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK and hold it to its digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/octet-stream" \
+            "/repos/${{ github.repository }}/releases/assets/${{ inputs.asset_id }}" > stash.apk
+          GOT=$(sha256sum stash.apk | cut -d' ' -f1)
+          echo "apk: $(stat -c%s stash.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -z "$WANT" ]; then
+            echo "NOT MEASURED: no want_sha256 was given, so the APK was not held to a digest - this run measures whatever the asset carried, and that is not a run of a chosen build"
+          else
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT. Refusing to install and photograph a build nobody chose."; exit 1 ;;
+            esac
+          fi
+
+      - name: Install, launch, download and photograph on an emulator
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash stash-android-gate/run.sh
+          api-level: '33'
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stash-emulator-evidence
+          path: ev
+          compression-level: 0
