@@ -31,6 +31,15 @@ jobs:
         shell: pwsh
         run: node --test "test/**/*.test.js"
 
+      # The step summary is the only place a row can be read without downloading an
+      # artifact, so the renderer gets its own proof: it parses all five scripts and
+      # builds six synthetic rows with no Windows API and nothing to install. A
+      # renderer that silently drops a row is what this catches, and it is checked
+      # before the Windows checks so a broken page is never the last thing learned.
+      - name: The step summary renders (self-test, no Windows APIs)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-step-summary.ps1
+
       # Measured even when the unit tests are red: the tests and the primitives are
       # separate evidence, and a red test must not hide what the machine could say
       # about capture, input, UIA and the clipboard. The job still fails on either.

@@ -15,6 +15,8 @@ $psDir = Join-Path $root 'ps'
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $results = New-Object System.Collections.ArrayList
+# Rows to the step summary as well, so the run page shows what this run measured.
+. (Join-Path $here 'step-summary.ps1')
 
 function Check($name, $body) {
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -129,11 +131,13 @@ $summary = [ordered]@{
   passed = $passed
   failed = $failed
   could_not_run = $cnr
-  green = ($failed -eq 0)
+  green = ($failed -eq 0 -and $cnr -eq 0)
   results = $results
 }
 $json = $summary | ConvertTo-Json -Depth 6
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'excel-results.json'), $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Output $json
+Write-StepSummary -Title 'excel-check' -Summary $summary -Note 'Exit 0 all pass, 1 at least one fail, 2 at least one could_not_run (the machine could not run it, so nothing was measured).'
 if ($failed -gt 0) { exit 1 }
+if ($cnr -gt 0) { exit 2 }
 exit 0

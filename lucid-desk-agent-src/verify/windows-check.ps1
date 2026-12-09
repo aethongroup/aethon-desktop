@@ -14,6 +14,11 @@ param(
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $psDir = Join-Path (Split-Path -Parent $here) 'ps'
+# Every row also goes to the run page's step summary, so a result can be read
+# without downloading an artifact. Loaded before the preflight branch, because a
+# check that dies before its first row is exactly the one that needs to be read.
+# This never touches the exit code.
+. (Join-Path $here 'step-summary.ps1')
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 $shotsDir = Join-Path $OutDir 'shots'
 New-Item -ItemType Directory -Path $shotsDir -Force | Out-Null
@@ -46,6 +51,7 @@ if (-not $work -or -not (Test-Path $work)) {
   $noBom = New-Object System.Text.UTF8Encoding($false)
   [System.IO.File]::WriteAllText((Join-Path $OutDir 'results.json'), $preJson, $noBom)
   Write-Output $preJson
+  Write-StepSummary -Title 'windows-check' -Summary $pre -Note 'The check could not create a working directory, so no row ran.'
   exit 1
 }
 
@@ -284,4 +290,5 @@ if (-not $target) { $target = Join-Path $OutDir 'results.json' }
 $noBomOut = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($target, $json, $noBomOut)
 Write-Output $json
+Write-StepSummary -Title 'windows-check' -Summary $summary
 if (-not $summary.green) { exit 1 }
