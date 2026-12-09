@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>EON</title>
+<meta name="build" content="1.12.7+b5248795">
+<meta name="fingerprint" content="497b2924">
+<title>EON by DATUM</title>
 <meta name="theme-color" content="#030c1b">
-<meta name="build" content="1.12.7+d81db7ee">
 <script>(function(){try{var t=localStorage.getItem('eon_theme')||'dark';if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';var d=document.documentElement;d.setAttribute('data-theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='light'?'#eef8fc':'#030c1b')}catch(e){}})();</script>
 <style>html,body{background:#030c1b}html[data-theme=light],html[data-theme=light] body{background:#eef8fc}</style>
 <style>/* The opening screen, in the document itself.
@@ -28,28 +29,20 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<!-- iOS honours the manifest only from 16.4; the legacy meta is what opens this full screen on
-     anything older, and what names the home screen icon. -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="EON">
-<meta name="application-name" content="EON">
-<link rel="stylesheet" href="eon.css?v=0f1188a5">
+<link rel="stylesheet" href="eon.css?v=16af8ff5">
 </head>
 <body>
 <div id="eonopen" aria-hidden="true"></div>
 <!-- The opening screen is in the parsed HTML, before the app, so no frame can show the
      interface without it. eon-open.js adopts this node; the inline style above paints it. -->
 
-<script src="eon-open.js?v=f11ad26f"></script>
+<script src="eon-open.js?v=d1fe4772"></script>
 <div id="app"></div>
 <script src="i18n/index.js"></script>
 <script src="i18n/provenance.js"></script>
 <script src="federation-crypto.js?v=3f1e247d"></script>
-<script src="native-shim.js"></script>
-<script src="eon.js?v=634778f5"></script>
-<!-- One auth path: the shared DATUM account modal. EON's local aethon-auth.js is not loaded any more, so
-     there is no second copy of the sign-in logic to drift from the shared one. -->
+<script src="eon.js?v=ed9cc0e9"></script>
+<!-- The account control comes from https://datumhq.pages.dev/datum-account.js. Change it there, not in a copy here. -->
 <script src="https://datumhq.pages.dev/datum-account.js" defer></script>
 </body>
 </html>
