@@ -1,0 +1,131 @@
+name: STASH emulator gate - first launch, one real download, and what the engine logged
+# STASH has never been launched on a device or an emulator: no source has ever been proven and no download
+# has ever landed. This is the first instrument that asks. It answers four questions and says NOT MEASURED
+# for any it could not: does it launch and stay up, does one download land somewhere findable, what do the
+# screens look like, and what does the engine's own STASH log say.
+#
+# It installs one APK by asset id and holds it to a digest before installing, because a wrong build
+# photographed and read as compliance is worse than no photograph. The digest is a prefix argument on
+# purpose: the file name on the release carries it too.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: Release asset id of the x86_64 APK to measure. Leave empty when build_run_id is given.
+        required: false
+        default: ''
+        type: string
+      build_run_id:
+        description: Run id of a stash-build.yml run whose APK artifact to measure instead of a release asset. The source is that run's tree and the digest is that run's own, so anyone can rebuild it.
+        required: false
+        default: ''
+        type: string
+      build_artifact:
+        description: Artifact name the CI build uploaded
+        required: false
+        default: 'stash-test-apk'
+        type: string
+      want_sha256:
+        description: sha256 the APK must have (a prefix is enough, e.g. 90168440). Empty measures whatever the asset is, and says so.
+        required: false
+        default: ''
+        type: string
+      audio_url:
+        description: Audio-only source for the conversion sample. The gate taps the MP3 row by name, and asks for M4A as a second audio download when the sheet offers one.
+        required: false
+        default: 'https://soundcloud.com/forss/flickermood'
+        type: string
+      published_asset_id:
+        description: Release asset id of the published APK to install before the new one. The run installs it, then installs the new APK over it, because only an over-install proves an update works.
+        required: false
+        default: '853476234'
+        type: string
+permissions:
+  # The test APK lives on a draft release, and a draft's assets are only readable with write access:
+  # with read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
+  contents: write
+  # and a CI-built APK is read out of the run that built it
+  actions: read
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      # Both of the gate's own samples are video. This one is audio-only, so the conversion path and
+      # the container are asked for by name instead of being passed over by a first-row tap.
+      AUDIO_URL: ${{ inputs.audio_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK and hold it to its digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ASSET="${{ inputs.asset_id }}"
+          RUNID="${{ inputs.build_run_id }}"
+          if [ -n "$ASSET" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: give one source, not two - asset_id and build_run_id are both set"; exit 1
+          fi
+          if [ -z "$ASSET" ] && [ -z "$RUNID" ]; then
+            echo "FAIL: neither asset_id nor build_run_id was given, so there is no APK to measure"; exit 1
+          fi
+          if [ -n "$RUNID" ]; then
+            # A CI-built APK, taken from the run that built it rather than from a release. The source
+            # is the repo tree at that run's sha and the digest is the run's own, so anyone can
+            # rebuild it and check the same number - which a binary built in one sandbox is not.
+            rm -rf /tmp/ci-build; mkdir -p /tmp/ci-build
+            gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build
+            APK=$(find /tmp/ci-build -name '*.apk' | head -1)
+            [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head; exit 1; }
+            cp "$APK" stash.apk
+            echo "apk from CI run $RUNID: $(basename "$APK")"
+          else
+            gh api -H "Accept: application/octet-stream" \
+              "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk
+          fi
+          GOT=$(sha256sum stash.apk | cut -d' ' -f1)
+          echo "apk: $(stat -c%s stash.apk) bytes sha256 $GOT"
+          WANT="${{ inputs.want_sha256 }}"
+          if [ -z "$WANT" ] && [ -n "$RUNID" ]; then
+            echo "FAIL: this run measures a CI build and was given no want_sha256, so the APK was not held to the digest that build produced - a build nobody chose is not worth photographing"; exit 1
+          fi
+          if [ -z "$WANT" ]; then
+            echo "NOT MEASURED: no want_sha256 was given, so the APK was not held to a digest - this run measures whatever the asset carried, and that is not a run of a chosen build"
+          else
+            case "$GOT" in
+              "$WANT"*) echo "PASS: the APK is the build asked for ($WANT)" ;;
+              *) echo "FAIL: the APK is $GOT, not $WANT. Refusing to install and photograph a build nobody chose."; exit 1 ;;
+            esac
+          fi
+
+      - name: Fetch the published app, so the update path can be asked about
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PUB_ID="${{ inputs.published_asset_id }}"
+          if [ -z "$PUB_ID" ]; then
+            echo "FAIL: no published_asset_id was given, so the install-over-the-published-app question cannot be asked and this run is not a gate"; exit 1
+          fi
+          gh api -H "Accept: application/octet-stream" \
+            "/repos/${{ github.repository }}/releases/assets/$PUB_ID" > published.apk
+          [ -s published.apk ] || { echo "FAIL: published asset $PUB_ID came back empty"; exit 1; }
+          echo "published apk: $(stat -c%s published.apk) bytes sha256 $(sha256sum published.apk | cut -d' ' -f1)"
+          echo "PUBLISHED_APK=$PWD/published.apk" >> "$GITHUB_ENV"
+
+      - name: Install, launch, download and photograph on an emulator
+        uses: ./.github/actions/android-emu
+        with:
+          script: bash stash-android-gate/run.sh
+          api-level: '33'
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stash-emulator-evidence
+          path: ev
+          compression-level: 0
