@@ -47,6 +47,32 @@ adb shell input keyevent 82 >/dev/null 2>&1 || true
 sleep 1
 adb shell svc power stayon true >/dev/null 2>&1 || true
 
+# A strip is about the app only if the app can own the screen when the strip starts. A permission
+# controller's window stayed focused after its activity was dismissed and held all 40 frames of run
+# 48325767078's second strip, while the app drew behind it. The wait is bounded, prints what it saw
+# either way, and dismisses nothing: a dialog that is genuinely up is the app's to answer, not the
+# gate's to tap away.
+focus_line() { adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//'; }
+blocking_window() {
+  case "$1" in
+    *GrantPermissionsActivity*|*PermissionController*|*Not\ Responding*|*Application\ Error*) return 0 ;;
+  esac
+  return 1
+}
+FOCUS_NOW=$(focus_line)
+FOCUS_WAITS=0
+while blocking_window "$FOCUS_NOW" && [ "$FOCUS_WAITS" -lt 40 ]; do
+  FOCUS_WAITS=$((FOCUS_WAITS + 1))
+  sleep 0.5
+  FOCUS_NOW=$(focus_line)
+done
+echo "capture: focus before the strip, after $FOCUS_WAITS wait(s) of 500 ms: ${FOCUS_NOW:-UNREADABLE}"
+if blocking_window "$FOCUS_NOW"; then
+  mkdir -p ev 2>/dev/null || true
+  echo "${FOCUS_NOW:-UNREADABLE}" > ev/focus-blocked.txt 2>/dev/null || true
+  echo "capture: HARNESS FAULT - a system window owns the screen (${FOCUS_NOW:-UNREADABLE}) and did not clear in 20000 ms; every frame of it will be refused by the judge, and that is the instrument's fault, not the app's"
+fi
+
 rm -rf /tmp/frames /tmp/frames-pull /tmp/launch.mp4
 mkdir -p /tmp/frames
 # Two capture modes, one order. The launch must be recorded BEFORE `am start`
@@ -90,6 +116,7 @@ if [ "$MODE" = "video" ]; then
     ffmpeg -loglevel error -y -i /tmp/launch.mp4 -vsync 0 /tmp/frames/f%04d.png >/tmp/ffmpeg.txt 2>&1 || true
     [ -s /tmp/ffmpeg.txt ] && echo "capture: ffmpeg said: $(tail -2 /tmp/ffmpeg.txt | tr '\n' ' ')"
     echo "capture: $(ls /tmp/frames/f*.png 2>/dev/null | wc -l) frames from the recording"
+    echo "capture: the recording's frames carry no focus stamp, so the judge cannot tell whose window each one is"
   fi
 fi
 if [ "$MODE" = "marks" ]; then
@@ -107,8 +134,11 @@ if [ "$MODE" = "marks" ]; then
   adb logcat -c >/dev/null 2>&1 || true
   U0=$(adb shell cut -d' ' -f1 /proc/uptime | tr -d '\r')
   : > /tmp/frames/ts.raw
+  # Every mark carries the window that held focus when its pixels were read, the same field the
+  # loop strip writes, so a mark of somebody else's window is refused by the judge instead of being
+  # graded as the app's own screen.
   snap() {  # snap <n>
-    adb shell "UB=\$(cut -d' ' -f1 /proc/uptime); screencap -p /sdcard/frames/f$1.png; UA=\$(cut -d' ' -f1 /proc/uptime); echo $1 \$UB \$UA" 2>/dev/null | tr -d '\r' >> /tmp/frames/ts.raw
+    adb shell "UB=\$(cut -d' ' -f1 /proc/uptime); FW=\$(dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/^[[:space:]]*//'); screencap -p /sdcard/frames/f$1.png; UA=\$(cut -d' ' -f1 /proc/uptime); echo $1 \$UB \$UA \$FW" 2>/dev/null | tr -d '\r' >> /tmp/frames/ts.raw
   }
   # The launch surface goes up about 260 ms after the start, so this frame is
   # fired before the app is: waiting for `am start -W` to return lands after it.

@@ -293,7 +293,12 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 # this emulator, so the strip was failing the launch for the instrument's cost, twice over. What it
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
-if [ "$FRAME_RC" = "3" ]; then
+if [ "$FRAME_RC" = "4" ]; then
+  # Not a verdict about the launch: the strip never had the app on screen. Kept as a fault of the
+  # instrument so it cannot be read as a product result, and so the next run's fix is aimed here.
+  STRIP_NOTE="the strip photographed a window that was not the app's for every frame (frames.py exit 4)"
+  echo "strip: HARNESS FAULT - $STRIP_NOTE; this strip says nothing about the launch"
+elif [ "$FRAME_RC" = "3" ]; then
   STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
   echo "strip: UNMEASURED - $STRIP_NOTE"
 elif [ "$FRAME_RC" != "0" ]; then
@@ -600,6 +605,7 @@ COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
 case "$SECOND_VERDICT" in
   0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) echo "strip: NOT MEASURED on the second launch (frames.py exit 3) - either the launch surface could not be settled, or the cover's fade is finer than this instrument can sample; what could not be settled is printed above, and nothing here is a pass" ;;
+  4) echo "strip: HARNESS FAULT on the second launch - every frame was taken while a window that is not the app's held the focus, so the second strip is a fault of the instrument and not a result about the launch; the app's own timing lines above stand on their own" ;;
   *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were

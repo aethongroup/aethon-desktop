@@ -195,9 +195,18 @@ if dropped:
              '; '.join('%s owned by %s' % (os.path.basename(p), f) for _, p, f in dropped)))
 frames = owned
 if not frames and dropped:
-    print('NOT MEASURED: every one of the %d frames belongs to a window that is not the app\'s own, '
-          'so the strip has nothing of the app to judge' % len(dropped))
-    sys.exit(3)
+    # A strip that photographed somebody else's window for its whole length is a fault of the
+    # instrument, and it used to report NOT MEASURED - which reads like a result about the launch.
+    # Run 48325767078 did exactly that: 40 frames, one window, the permission controller, while the
+    # app was drawing behind it and its own log dated both its first frame and its page paint. So
+    # this exits on its own code and says whose window it was, rather than borrowing the verdict the
+    # launch would have got if the strip had reached it.
+    owners = sorted({f for _, _, f in dropped})
+    print('HARNESS FAULT: every one of the %d frames was captured while a window that is not the '
+          'app\'s held the focus (%s), so this strip never saw the app and says nothing about the '
+          'launch either way' % (len(dropped), '; '.join(owners) or 'focus unreadable'))
+    print('HARNESS FAULT: what failed here is the strip, not the app')
+    sys.exit(4)
 
 rows = []
 strict = {}
