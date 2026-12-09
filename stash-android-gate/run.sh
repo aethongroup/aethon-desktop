@@ -94,10 +94,27 @@ adb install -r "$APK" > ev/install.txt 2>&1
 sed 's/^/  /' ev/install.txt
 grep -q 'Success' ev/install.txt || { echo "FAIL: the APK did not install, so nothing about the app was measured"; exit 1; }
 adb logcat -c 2>/dev/null || true
+# The engine is now asked for --verbose, and one verbose probe prints hundreds of lines. The device's
+# ring buffer is finite and evicts from the front, so the first lines to go are the ones written at
+# launch - "engine unpack start", "ffmpeg unpack returned", "engine ready" - which are exactly the
+# lines this gate reads. A line that was evicted looks identical to a line the app never wrote, so
+# two things guard it: a larger buffer, and a continuous host-side capture that does not depend on
+# the buffer at all. Neither replaces a reading; both are printed with the source that supplied it.
+adb logcat -G 16M > ev/logcat-buffer.txt 2>&1 || true
+if [ -s ev/logcat-buffer.txt ]; then
+  note "logcat buffer: the device answered: $(tr '\n' ' ' < ev/logcat-buffer.txt)"
+else
+  note "logcat buffer: asked for 16M, the device said nothing"
+fi
+LIVE=ev/logcat-live.txt
+: > "$LIVE"
+adb logcat -v threadtime -s STASH:V STASH-Engine:V stash:V yt:V ytdlp:V > "$LIVE" 2>&1 &
+LIVE_PID=$!
+note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to the app's own tags"
 # Whatever happens from here on, keep the app's own log. This script exits at the first failure, and
 # the 1.0.4 run lost the two minutes after the probe for exactly that reason: the final dump sat at
 # the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
-trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true' EXIT
+trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
 
 echo "=== launch"
 adb shell am start -W -n "$PKG/${ACT:-.MainActivity}" > ev/start.txt 2>&1
@@ -170,8 +187,18 @@ if grep -qE 'FATAL EXCEPTION|ANR in ' ev/logcat-full.txt; then fail "the app cra
 
 echo "=== the engine's own log"
 adb logcat -d -s STASH:V STASH-Engine:V stash:V yt:V ytdlp:V *:S > ev/logcat-stash.txt 2>/dev/null || true
-note "ev/logcat-stash.txt: $(wc -l < ev/logcat-stash.txt 2>/dev/null || echo 0) lines"
+note "ev/logcat-stash.txt: $(wc -l < ev/logcat-stash.txt 2>/dev/null || echo 0) lines from the device ring buffer; ev/logcat-live.txt: $(wc -l < ev/logcat-live.txt 2>/dev/null || echo 0) lines from the continuous capture"
 tail -30 ev/logcat-stash.txt 2>/dev/null | sed 's/^/    /' || true
+# The launch lines are the ones a verbose run evicts first, so each one is printed from whichever
+# source still has it, and the source is named. Absent from both is the only reading that says the
+# app did not write it.
+for pat in 'engine unpack start' 'engine unpack returned in' 'ffmpeg unpack returned in' 'ffmpeg unpack failed after' 'engine ready' 'no executable in the payload'; do
+  b=$(grep -m1 -F "$pat" ev/logcat-live.txt 2>/dev/null || true)
+  a=$(grep -m1 -F "$pat" ev/logcat-stash.txt 2>/dev/null || true)
+  if [ -n "$b" ]; then note "launch line [continuous capture]: $b"
+  elif [ -n "$a" ]; then note "launch line [ring buffer]: $a"
+  else note "launch line absent from both sources: \"$pat\""; fi
+done
 
 echo "=== the all-files toggle (sideload has to be granted in Settings)"
 adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | sed 's/^/  /' | tee ev/allfiles-before.txt
