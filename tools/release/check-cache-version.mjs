@@ -37,7 +37,13 @@ const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const builtSw = fs.readFileSync(`${dir}/sw.js`, 'utf8');
 const mine = pick(builtSw);
 if (!mine) { console.error('FAIL: no CACHE constant in the built sw.js'); process.exit(1); }
-const num = (v) => Number((String(v).match(/(\d+)$/) || [])[1] || NaN);
+/* A counter id is a bare number after the v (v272). A content id is a hash (v147e584), and a hash has no
+ * order: reading its trailing digits as a number is how v147e584 became "584" against live "8733" and a
+ * legitimate deploy was refused as a rollback. Only a bare-number id is compared as a number. */
+const num = (v) => {
+  const tail = (String(v).match(/v([0-9a-z]+)$/) || [])[1] || '';
+  return /^\d+$/.test(tail) ? Number(tail) : NaN;
+};
 
 const get = async (path) => {
   const r = await fetch(`${base}${path}`, { cache: 'no-store' });
