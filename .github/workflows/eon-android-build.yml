@@ -236,7 +236,15 @@ jobs:
           # held to the tree the payload came from,
           # with the one permitted difference - index.html's fingerprint, normalised on both sides.
           node tools/desktop-parity-check.mjs --self-test
-          node tools/desktop-parity-check.mjs --web eon-tree/web/public --package eon-android-src/android/app/src/main/assets/public --label "the APK's assets/public"
+          # Held to the stamped payload, not to the raw tree. sync-builds rewrites the worker's cache
+          # name and the page's ?v= values in eon-android-src/www - that is what it is for - so a
+          # comparison against the unstamped eon-tree/web/public can never pass: run 48320870104
+          # failed with "index.html (web 25384 B, the APK's assets/public 25396 B)" and the same for
+          # sw.js, and both packaged files are byte-identical to www, which is the tree after
+          # stamping. The tree-to-www copy is cp -a in the same step and the six-file cmp loop above
+          # holds the shell files byte for byte; what this adds is every other file in the payload,
+          # packs included, compared against the copy the APK actually packages.
+          node tools/desktop-parity-check.mjs --web eon-android-src/www --package eon-android-src/android/app/src/main/assets/public --label "the APK's assets/public"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
