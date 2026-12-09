@@ -19,8 +19,8 @@
  },
  {
   "file": "004-require_explain.mjs",
-  "bytes": 141098,
-  "sha256": "b09ce0ad3e40220a57c7bd68c3937eb8996f24400484b116518664e80e88fdcc",
+  "bytes": 141024,
+  "sha256": "25e91f67509b5f1b4caebbc8c856668a00718913e86447a1593aeb68722bcebe",
   "starts_with": "var require_explain = __commonJS({\n  \"src/explain.js\"(export"
  },
  {
