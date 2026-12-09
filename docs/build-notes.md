@@ -200,3 +200,37 @@ tell a working deploy from one that took the backend down. If a deploy ever must
 in the run log, because the API going away is the consequence.
 
 Rule: every deploy gate asks the service a question only the service can answer.
+## A page that displays a secret hands it straight back to whoever reads it (9 Dec)
+
+Setting `FORGE_ORG_READ_TOKEN` on aethon-desktop went fine and then went wrong. The name was typed, the
+vault filled the value, and the next step read the page to confirm the name field had taken. The read
+came back with the Secret field's value in it: GitHub renders that input in the accessibility tree
+unmasked, so the token was in the tool output of a page read that was only meant to check a text box.
+
+Two rules from it:
+
+- Read the page before a secret field is filled, never after. Confirm the secret was set with the API,
+  which returns the name and the timestamp and never the value.
+- GitHub's secret form encrypts the value client-side from real input events. A value written into the
+  field by JavaScript leaves their encrypted field empty, the submit posts nothing, and the page simply
+  redraws with no error. Fill it from the vault or type it with a real input action; a JS-set field
+  looks correct and cannot be submitted.
+
+## Accepted state: the aethon CI PAT is exposed once, and stays in use (9 Dec)
+
+A classic PAT belonging to the aethongroup account, scopes `repo` and `workflow`, appeared in an agent
+tool-output record on 2026-12-09 because of the page read above. It did not reach a message, a file, a
+commit, or the web.
+
+Decision, taken by the user's agent the same day: keep it in use and rotate it at a natural moment
+rather than immediately. The reason: rotation needs a new value to go from a browser into the vault
+without an agent reading it, and neither available path does that. The vault fill page cannot be opened
+by an agent at all, and the clipboard-to-form path needs a typed value. Reading the value to store it
+would recreate the exposure it was meant to end.
+
+The natural moment is the account's 2FA enrolment: GitHub requires 2FA on that account by 2027-01-15,
+so the user will be on that screen once, and a fresh PAT pasted into a vault link takes a minute there.
+
+One token was created during the attempt ("aethon-ci-agent rotate 2026-12-09") and revoked the same
+minute, since nothing depended on it and its value was reachable only from a browser clipboard. The
+existing token, the two repo secrets that use it, and every CI path are unchanged.
