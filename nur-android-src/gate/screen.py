@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Read a UI dump the way a driver needs it: what the screen is, what to tap, and what changed.
+
+Three questions, three modes, one parser:
+
+  --signature <dump>   a stable fingerprint of the text on screen, so "did back return to the home
+                       page" is a comparison rather than a guess. Prints `n=<texts> sha=<8 hex>`.
+  --first-card <dump>  the topmost thing worth tapping in the body of the page, as `x y text`.
+                       The header and the bottom bar are excluded by geometry, not by name.
+  --play <dump>        a play control if the page names one, otherwise the first tappable control in
+                       the upper third, as `x y text`.
+
+Nothing here decides a verdict. It reports what is on screen so the gate can assert on it, and it
+prints nothing (and exits 0) when it cannot answer, so the caller says NOT MEASURED rather than
+reading an empty string as a result.
+"""
+import hashlib
+import sys
+import xml.etree.ElementTree as ET
+
+PLAY_WORDS = ("play", "استمع", "تشغيل", "سماع", "▶", "ابدأ")
+
+
+def parse(path):
+    root = ET.parse(path).getroot()
+    nodes = []
+    height = 0
+    for n in root.iter("node"):
+        box = bounds(n)
+        if not box:
+            continue
+        height = max(height, box[3])
+        text = (n.get("text") or "").strip() or (n.get("content-desc") or "").strip()
+        nodes.append(
+            {
+                "text": text,
+                "class": n.get("class") or "",
+                "clickable": (n.get("clickable") or "") == "true",
+                "box": box,
+            }
+        )
+    return nodes, height
+
+
+def bounds(n):
+    b = n.get("bounds") or ""
+    try:
+        l, t = b.split("][")[0].strip("[").split(",")
+        r, bo = b.split("][")[1].strip("]").split(",")
+        return int(l), int(t), int(r), int(bo)
+    except Exception:
+        return None
+
+
+def centre(box):
+    l, t, r, bo = box
+    return (l + r) // 2, (t + bo) // 2
+
+
+def signature(nodes):
+    texts = sorted({n["text"] for n in nodes if n["text"]})
+    digest = hashlib.sha1("\n".join(texts).encode("utf-8")).hexdigest()[:8]
+    return f"n={len(texts)} sha={digest}"
+
+
+def in_body(node, height):
+    """Below the header and above the bottom bar, so a card is not the title and not a tab."""
+    top = node["box"][1]
+    bottom = node["box"][3]
+    return top >= height * 0.12 and bottom <= height * 0.88
+
+
+def first_card(nodes, height):
+    candidates = [
+        n
+        for n in nodes
+        if n["text"] and in_body(n, height) and not n["class"].endswith("EditText")
+    ]
+    if not candidates:
+        return None
+    # A tappable node wins over a label; among equals, the highest one on the page.
+    candidates.sort(key=lambda n: (0 if n["clickable"] else 1, n["box"][1]))
+    return candidates[0]
+
+
+def play_control(nodes, height):
+    for n in nodes:
+        low = n["text"].lower()
+        if n["text"] and any(w.lower() in low for w in PLAY_WORDS):
+            return n
+    upper = [n for n in nodes if n["clickable"] and n["box"][3] <= height * 0.45]
+    upper.sort(key=lambda n: n["box"][1])
+    return upper[0] if upper else None
+
+
+def main():
+    mode, path = sys.argv[1], sys.argv[2]
+    try:
+        nodes, height = parse(path)
+    except Exception as exc:  # an unreadable dump must say so, not look like an empty screen
+        print(f"# unreadable dump: {exc}", file=sys.stderr)
+        return
+    if mode == "--signature":
+        print(signature(nodes))
+        return
+    found = first_card(nodes, height) if mode == "--first-card" else play_control(nodes, height)
+    if not found:
+        return
+    x, y = centre(found["box"])
+    print(f"{x} {y} {found['text']}")
+
+
+if __name__ == "__main__":
+    main()

@@ -11,6 +11,9 @@ LOG=/tmp/nur-gate.log
 mkdir -p ev
 fail() { echo "FAIL: $1"; adb logcat -d -s ${TAG}:I 2>/dev/null | tail -40 || true; exit 1; }
 note() { echo "$*"; }
+dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+sig() { python3 nur-android-src/gate/screen.py --signature "$1" 2>/dev/null; }
+in_front() { adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; }
 
 APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
 [ -n "$APK" ] || fail "no APK to install in ${GITHUB_WORKSPACE:-.}"
@@ -69,11 +72,36 @@ if [ "$REMOTE_N" -ne 0 ]; then
 fi
 
 AUDIO=""
-for i in $(seq 1 20); do
+for i in $(seq 1 5); do
   adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
   if grep -q "probe=audio t1=" "$LOG"; then AUDIO=1; break; fi
   sleep 2
 done
+if [ -z "$AUDIO" ]; then
+  # A check that waits forty seconds for a probe nothing triggers can never go green, which is the
+  # same fault as a gate whose default state is pass, pointed at the harness. Nothing has asked the
+  # page to play, so the drive opens the first story and presses play before deciding anything.
+  echo "--- nothing is playing yet: opening a story and pressing play"
+  dump_ui ev/audio-home.xml
+  CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/audio-home.xml 2>/dev/null)
+  if [ -n "$CARD" ]; then
+    set -- $CARD; echo "    opening the card at $1,$2 (\"$3\")"; adb shell input tap "$1" "$2"; sleep 5
+    dump_ui ev/audio-story.xml
+    PLAY=$(python3 nur-android-src/gate/screen.py --play ev/audio-story.xml 2>/dev/null)
+    if [ -n "$PLAY" ]; then
+      set -- $PLAY; echo "    pressing play at $1,$2 (\"$3\")"; adb shell input tap "$1" "$2"
+    else
+      echo "    no play control was found in ev/audio-story.xml"
+    fi
+  else
+    echo "    no story card was found in ev/audio-home.xml"
+  fi
+  for i in $(seq 1 10); do
+    adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
+    if grep -q "probe=audio t1=" "$LOG"; then AUDIO=1; break; fi
+    sleep 2
+  done
+fi
 grep -E "probe=audio" "$LOG" | tail -4 || true
 if [ -n "$AUDIO" ]; then
   if grep -q "probe=audio t1=.*moved=true" "$LOG" \
@@ -83,19 +111,67 @@ if [ -n "$AUDIO" ]; then
     fail "the audio element exists but did not play from the app's own origin"
   fi
 else
-  echo "NOT MEASURED: the page reported no audio element at all, so nothing here proves the sound"
+  echo "NOT MEASURED: no probe=audio line was printed even after a story was opened and play was"
+  echo "             pressed, so nothing here proves the sound. What the page said instead:"
+  grep -E "console|page build|loaded=" "$LOG" | tail -5 || true
 fi
 
-echo "--- back"
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
-grep -E "history=|back" "$LOG" | tail -3 || true
-if adb shell dumpsys window 2>/dev/null | grep -q "$PKG/$PKG.MainActivity"; then
-  echo "PASS: the app is still in front after back"
+echo "--- back: from a story, twice, and then at the root"
+# This row used to assert that back never leaves the app, and on 10 Dec it failed a build whose app
+# was behaving exactly as written: MainActivity:1074 goes back while the WebView has history and
+# otherwise calls super.onBackPressed(), so at the root the activity finishes, as any Android app
+# does. The product decision is that the root leaves the app. What is worth asserting is a back from
+# inside a story - it must return to the home page, the app must stay in front, and it must work
+# twice, because a history stack that works once is a defect a single round trip cannot see.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 10
+dump_ui ev/home.xml
+HOME_SIG=$(sig ev/home.xml)
+echo "    home page: $HOME_SIG"
+BACK_RC=0
+for round in 1 2; do
+  CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
+  if [ -z "$CARD" ]; then
+    echo "  round $round: NOT MEASURED - no story card could be found in ev/home.xml"
+    BACK_RC=3; break
+  fi
+  set -- $CARD; CX=$1; CY=$2; shift 2
+  echo "  round $round: opening the card at $CX,$CY (\"$*\")"
+  adb shell input tap "$CX" "$CY"; sleep 5
+  dump_ui "ev/story-$round.xml"
+  if [ "$(sig "ev/story-$round.xml")" = "$HOME_SIG" ]; then
+    echo "  round $round: FAIL - the tap opened nothing; the screen is still the home page"
+    BACK_RC=1; break
+  fi
+  adb shell input keyevent KEYCODE_BACK; sleep 4
+  dump_ui "ev/back-$round.xml"
+  if ! in_front; then
+    echo "  round $round: FAIL - back from a story left the app"
+    BACK_RC=1; break
+  fi
+  if [ "$(sig "ev/back-$round.xml")" != "$HOME_SIG" ]; then
+    echo "  round $round: FAIL - back from a story did not return to the home page"
+    BACK_RC=1; break
+  fi
+  echo "  round $round: PASS - the card opened a story and back returned to the same home page"
+done
+case $BACK_RC in
+  0) echo "PASS: two round trips into a story and back, with the app in front both times" ;;
+  3) echo "NOT MEASURED: the drive found no story to open, so back from a story was not proven" ;;
+  *) fail "back from a story did not work" ;;
+esac
+
+echo "--- back at the root, recorded and not asserted"
+adb shell input keyevent KEYCODE_BACK; sleep 3
+if in_front; then
+  echo "RECORDED: back at the root left the app in front"
 else
-  fail "back left the app"
+  echo "RECORDED: back at the root finished the activity - MainActivity:1074 calls"
+  echo "          super.onBackPressed() when the WebView cannot go back, which is the app's design"
 fi
+adb shell am start -n "$ACT" >/dev/null 2>&1 || true
+sleep 8
 
 echo "--- both bars"
 if grep -q "insets status=" "$LOG"; then
