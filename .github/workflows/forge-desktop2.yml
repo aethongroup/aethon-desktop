@@ -18,7 +18,8 @@ permissions:
 env:
   # One number for both legs and the release title, so a release cannot be named after a build
   # that packaged a different version. Sits above the macOS 1.0.16 already published.
-  VER: 1.0.17
+  VER: 1.0.18
+  SITE: https://aethonforge.pages.dev
 jobs:
   installers:
     strategy:
@@ -49,11 +50,33 @@ jobs:
           test -f forge-desk-src/package.json || { echo "forge-desk-src is missing from this checkout"; exit 1; }
           mkdir -p work out
           cp -r forge-desk-src/. work/
+          # FORGE's page ships from aethonforge.pages.dev; the copy in this repo is whatever someone last
+          # refreshed it to (369,973 bytes, and no build stamp in it at all), while the live page is a
+          # different size and shape. A package is only current if it wraps what the site serves now, so
+          # fetch it here, once per build, and record which site build it was: the stamp out of the page's
+          # own meta tag and the sha256 of the exact bytes wrapped. Both are printed, and both go into the
+          # package as app/BUILD-STAMP.json, so "is this app current?" is two printed values compared.
+          curl -fsS --retry 4 --retry-all-errors "$SITE/" -o work/app/index.html
+          curl -fsS --retry 4 --retry-all-errors "$SITE/sw.js" -o work/app/sw.js
+          SHELL_STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' work/app/index.html | head -1)
+          test -n "$SHELL_STAMP" || { echo "FAIL: the fetched page carries no build stamp, so the package cannot say which site build it holds"; exit 1; }
+          SHELL_SHA=$(sha256sum work/app/index.html | cut -d' ' -f1)
+          SHELL_BYTES=$(stat -c%s work/app/index.html)
+          echo "fetch: $SITE -> $SHELL_BYTES byte index.html, shell stamp $SHELL_STAMP, sha256 $SHELL_SHA"
+          printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$SHELL_STAMP" "$SHELL_SHA" "$SHELL_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > work/app/BUILD-STAMP.json
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version=process.env.VER;j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};j.build.linux.maintainer='DATUM <hello@aethongroup.pages.dev>';require('fs').writeFileSync(f,JSON.stringify(j,null,2));console.log('packaging version '+j.version)"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json written for '+v)"
           (cd work && npx --yes electron-builder@25.1.8 ${{ matrix.flag }} --publish never)
           ls -l work/dist
+          # The package has to carry the bytes that were fetched, not the ones the tree held: prove it by
+          # reading the page back out of the asar and comparing it to the fetch, and print both numbers.
+          ASAR=$(ls work/dist/*-unpacked/resources/app.asar 2>/dev/null | head -1)
+          test -n "$ASAR" || { echo "FAIL: no app.asar under work/dist/*-unpacked/resources, so the package cannot be read back"; exit 1; }
+          rm -rf rb && npx --yes @electron/asar extract "$ASAR" rb
+          GOT=$(sha256sum rb/app/index.html | cut -d' ' -f1)
+          echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP)"
+          test "$GOT" = "$SHELL_SHA" || { echo "FAIL: the package does not carry the page that was fetched"; exit 1; }
           case "${{ matrix.name }}" in
             win) cp work/dist/*.exe out/ ;;
             linux) cp work/dist/*.AppImage out/; cp work/dist/*.deb out/ ;;
