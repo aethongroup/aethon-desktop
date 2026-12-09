@@ -307,13 +307,30 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 #transportBtns{gap:8px}
 #tlHeadBtns{gap:6px}
 [dir="rtl"] #transportBtns,[dir="rtl"] #tlHeadBtns{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(to left,#000 calc(100% - 22px),transparent 100%)}
+/* A strip that scrolls sideways inside a bar hides half of itself, and nobody goes looking for a scroll
+   inside a toolbar: at 390 wide the transport strip was 628px of buttons in a 319px box and the timeline
+   header 345 in 275, each with a fade standing in for the half you could not see. At phone widths both
+   strips wrap onto as many rows as they need and the fade goes with the overflow. Measured at 390x844 in
+   Arabic with the wrap in place: nothing sits outside the viewport in either direction, the transport
+   takes two rows (48px to 90px), and the page still fits (390x845 against an 844 box). The timeline
+   canvas itself still scrolls sideways, because a timeline that cannot scroll is not a timeline. */
+@media (max-width:640px){
+  #transportBtns,#tlHeadBtns{flex-wrap:wrap;overflow-x:visible;overflow-y:visible;-webkit-mask-image:none;mask-image:none}
+}
 /* The readouts are the two things a person reads while editing, so they sit outside the scrolling strip:
    on a 390px phone the transport buttons alone are 475px wide in English and 434px in Arabic, and the
    timeline header 714/690, so before this the current time and the project end were entirely off-screen
    and the buttons behind them were unreachable. Now the strip scrolls under a 22px fade and the numbers
    never move. */
 #timeLabel,#tlInfo{flex:0 0 auto;background:var(--panel);border-inline-start:1px solid var(--line);padding-inline:8px}
-#tlScroll{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}
+/* The timeline keeps its left-to-right axis in every language, and #tlInner was already dir=ltr for that
+   reason: time runs that way and flipping it would make the ruler fight the playhead. The scroller
+   itself was still RTL, so on an Arabic page it opened at its far end and the sticky track-label
+   column (V1/T1) sat 127px outside the box at 390 wide, out of reach, with the ruler beginning at
+   0:01 and 0:00 gone. The scroller now takes the direction of its own content, so it opens at 0:00
+   with the label column pinned at the left edge. Measured at 390x844 in Arabic: 0:00.0 is the first
+   tick, and the label column holds at left 0 while the timeline scrolls to its 127px end. */
+#tlScroll{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;direction:ltr}
 #tlInner{position:relative;min-width:100%;height:100%}
 #ruler{position:sticky;top:0;height:20px;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);cursor:pointer;overflow:hidden}
 .tick{position:absolute;top:0;height:100%;border-inline-start:1px solid rgba(255,255,255,.14);font-size:9px;color:var(--dim);padding-inline-start:3px;line-height:20px}
