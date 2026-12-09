@@ -31,6 +31,7 @@ SENTINEL = {
     'prism-cur': 'gate-sentinel',
     'prism-lang': 'de',
 }
+FLUSH_WAIT_S = 12
 IDB_NAME, IDB_STORE, IDB_KEY, IDB_VAL = 'update-gate-db', 'kv', 'sentinel', 'kept-across-update'
 
 PLANT_JS = """(async function(){
@@ -92,9 +93,26 @@ def plant():
     vc, vn, sg = installed()
     print('installed before: versionCode=%s versionName=%s signer=%s' % (vc, vn, sg))
     ws.close()
-    ac.sh('adb shell am force-stop %s' % ac.PKG)  # the data has to be on disk, not only in memory
+    # Chromium commits localStorage to disk a few seconds after a write; IndexedDB commits when its
+    # transaction completes. A force-stop inside that window loses the localStorage write, and the first
+    # run of this gate (run 48275523034) read exactly that as "data lost over the update": the IndexedDB
+    # record survived, the localStorage keys did not, and the page's own earlier keys were intact. So the
+    # data is given time to reach disk, and then a CONTROL proves it did: force-stop and reopen the SAME
+    # version and read it back. If the control fails the test is invalid and says so; the update is not
+    # blamed for what a plain restart also loses.
+    time.sleep(FLUSH_WAIT_S)
+    ac.sh('adb shell am force-stop %s' % ac.PKG)
     time.sleep(1)
-    print('PLANT %s' % ('OK' if ok else 'FAILED'))
+    st2, ws2 = ac.launch(clear_saved=False)
+    ctl = read_data(ws2) if ws2 else None
+    ctl_ok = bool(ctl) and ctl['ls'] == SENTINEL and ctl['idb'] == IDB_VAL
+    print('control, same version after a force-stop and reopen: %s' % ('data kept' if ctl_ok else 'DATA NOT KEPT %r' % (ctl,)))
+    if ws2:
+        ws2.close()
+    ac.sh('adb shell am force-stop %s' % ac.PKG)
+    time.sleep(1)
+    ok = ok and ctl_ok
+    print('PLANT %s' % ('OK' if ok else 'FAILED (the test could not hold its own data across a restart, so it says nothing about the update)'))
     return 0 if ok else 1
 
 
