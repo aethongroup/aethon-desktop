@@ -325,6 +325,28 @@ fi
 # when, and the trace if the image will give it up. Run 48234415544 ended with a Wait dialog on screen
 # and nothing in the kept log said which process had stopped answering.
 a root >/dev/null 2>&1
+# The whole buffer on every run, not only on an ANR: LUCID's own lines say that the service unbound,
+# never why. The reason is in the system's lines around that second, and a run that keeps only
+# LUCID-Control lines can only describe the churn, not name it.
+a logcat -d > "$OUT/full-logcat.txt" 2>/dev/null || true
+note "full logcat kept: $(wc -l < "$OUT/full-logcat.txt" 2>/dev/null || echo 0) line(s) in full-logcat.txt"
+python3 - "$OUT/full-logcat.txt" > "$OUT/unbind-context.txt" 2>/dev/null <<'PYEOF' || true
+import sys, re
+try:
+    lines = open(sys.argv[1], errors='replace').read().splitlines()
+except Exception:
+    raise SystemExit
+out = []
+for i, ln in enumerate(lines):
+    if 'LUCID-Control: service unbound' in ln or 'LUCID-Control: service connected' in ln:
+        out.append('== ' + ln.strip()[:150])
+        for prev in lines[max(0, i-6):i]:
+            if 'LUCID-Control' in prev:
+                continue
+            out.append('   ' + prev.strip()[:170])
+print('\n'.join(out))
+PYEOF
+note "unbind context: $(grep -c . "$OUT/unbind-context.txt" 2>/dev/null || echo 0) line(s) in unbind-context.txt"
 ANR=$(a logcat -d 2>/dev/null | grep -E "ANR in |am_anr" | tail -3 | tr '\r\n' '  ')
 note "ANR: ${ANR:-none in the log}"
 # The service dropping and coming back is the other half of the same story: when the binding goes,
@@ -332,10 +354,8 @@ note "ANR: ${ANR:-none in the log}"
 UNBOUND=$(grep -c 'LUCID-Control: service unbound' "$OUT/full-control.log" 2>/dev/null || echo 0)
 note "accessibility service unbound/reconnected $UNBOUND time(s) in this run"
 if [ -n "${ANR:-}" ]; then
-  # Keeping only LUCID-Control lines is why the 1.9.90 ANR could not be named: the blocked thread and
-  # its stack live in the frames nobody kept. A run with an ANR keeps the whole buffer.
-  a logcat -d > "$OUT/full-logcat.txt" 2>/dev/null || true
-  note "full logcat kept: $(wc -l < "$OUT/full-logcat.txt" 2>/dev/null || echo 0) line(s)"
+  # The blocked thread and its stack live in the frames nobody kept before 2e639237, which is why the
+  # 1.9.90 ANR could only be called "an ANR" and not named.
   a logcat -d -b events 2>/dev/null | grep -E 'am_anr' | tail -5 > "$OUT/anr-events.txt" 2>/dev/null || true
   TR=$(a shell "ls -t /data/anr/ 2>/dev/null | head -1" | tr -d '\r')
   note "the newest ANR trace on the device: ${TR:-none readable}"
