@@ -378,6 +378,9 @@ body::after { background: var(--blob2); bottom: -35vmax; left: -30vmax; opacity:
   body::before { background-color: var(--blob1); top: -56.25vmax; right: -51.25vmax; }
   body::after { background-color: var(--blob2); bottom: -61.25vmax; left: -56.25vmax; }
 }
+/* FLOOR TEST ONLY, never merged: the wallpaper is gone so the gate can measure what is left of
+   the first composite without it. */
+body::before, body::after { display: none !important; }
 @keyframes drift1 { to { transform: translate(-12vmax, 10vmax) scale(1.1); } }
 @keyframes drift2 { to { transform: translate(10vmax, -8vmax) scale(1.15); } }
 #root { position: relative; z-index: 1; }
