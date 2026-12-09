@@ -241,11 +241,13 @@ public final class ControlEngine {
                 if (halted()) return;
             }
         }
-        if (sw == null && lastMineWindows > 0 && lastOtherWindows == 0) {
-            /* The look had LUCID's own panel and nothing else, so there was no screen to search. A
-               person opening the panel mid-task does exactly this, and the panel has to be safe to
-               open. Bring Settings back to the front and look again, bounded. */
-            Log.i(TAG, "the search saw only LUCID's own panel; bringing Settings back and looking again");
+        if (sw == null) {
+            /* Run 48218944385 is the evidence against gating this on the window count: the forward tasks
+               had one window from another app (other=1) whose walk found 0 checkables, so the earlier
+               "only our own panel" branch never fired and the task failed without ever bringing the
+               screen back. Whatever that window was, the answer is the same - put the Wi-Fi screen in
+               front again and look. Re-issuing the intent is idempotent and bounded. */
+            Log.i(TAG, "no switch yet; other windows were [" + lastOtherPackages + "]; bringing Settings back and looking again");
             publish(new State(true, 2, TOTAL_STEPS, "Bringing Settings back to the front...", null));
             for (int attempt = 0; attempt < 2 && sw == null; attempt++) {
                 bringSettingsForward();
@@ -257,7 +259,7 @@ public final class ControlEngine {
         if (sw == null) {
             /* Say which of the two things happened. "No switch on this screen" about a screen the
                service never saw is the kind of green-adjacent sentence this project keeps paying for. */
-            if (lastMineWindows > 0 && lastOtherWindows == 0) {
+            if (lastOtherWindows == 0) {
                 finish("failed", "Could not see the screen: LUCID's own panel was in front of Settings.");
             } else {
                 finish("failed", "Could not find the Wi-Fi switch on this screen.");
@@ -391,6 +393,11 @@ public final class ControlEngine {
        never had. Zero windows from another app is not the same fact as a screen without a switch. */
     private int lastOtherWindows;
     private int lastMineWindows;
+    /* Which apps the other windows belonged to, in the order they were walked. Run 48218944385 is the
+       reason: the forward tasks saw other=1 and still found nothing, and the log could not say whether
+       that one window was Settings, the launcher or SystemUI. A count without a name is what left the
+       next step to a guess. */
+    private String lastOtherPackages = "";
 
     /** The Wi-Fi toggle, searched across every window the service can see. */
     private AccessibilityNodeInfo findSwitch() {
@@ -517,6 +524,15 @@ public final class ControlEngine {
             diag.append(" active threw ").append(t.getClass().getSimpleName());
         }
         diag.append(" other=").append(other.size()).append(" mine=").append(mine.size());
+        StringBuilder otherPkgs = new StringBuilder();
+        for (AccessibilityNodeInfo r : other) {
+            try {
+                CharSequence p = r.getPackageName();
+                otherPkgs.append(p == null ? "?" : p.toString()).append(',');
+            } catch (Throwable t) { otherPkgs.append("?,"); }
+        }
+        lastOtherPackages = otherPkgs.toString();
+        if (lastOtherPackages.length() > 0) diag.append(" otherPackages=").append(lastOtherPackages);
         lastOtherWindows = other.size();
         lastMineWindows = mine.size();
         /* Settled means the system has told the service which window is active, or has handed it a
