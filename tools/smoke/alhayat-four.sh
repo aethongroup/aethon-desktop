@@ -68,15 +68,49 @@ tap_any() {
   return 1
 }
 
+# Every tab, tapped at the centre of its own bounds in the tree that is about to be pressed, with
+# the gap under the bar printed each time. The gap is the number the gesture-inset fix is judged
+# on, and reading the tab's own bounds is what stops a layout change leaving a stale tap behind.
+tabs_pass() {
+  local tag="$1" here en cx cy l t r b gap
+  here=$(dirname "$0")
+  dump "ev/g-ui-tabs-$tag.xml"
+  python3 "$here/tabs.py" "ev/g-ui-tabs-$tag.xml" > "ev/g-tabs-$tag.txt" 2>/dev/null || true
+  cat "ev/g-tabs-$tag.txt"
+  while read -r en cx cy l t r b gap; do
+    [ -n "$en" ] || continue
+    if [ "${cx:-}" = MISS ]; then
+      echo "  -- $en: NOT IN THE TREE, so it was not tapped"
+      continue
+    fi
+    echo "  -- $en: tapping its own centre $cx,$cy (bounds [$l,$t][$r,$b], gap under the bar $gap px)"
+    adb shell input tap "$cx" "$cy"
+    sleep 3
+    adb exec-out screencap -p > "ev/g-3-tab-$tag-$en.png" 2>/dev/null || true
+    dump "ev/g-ui-tab-$tag-$en-after.xml"
+    echo "     focused window after the tap: $(focus)"
+    python3 "$here/tabs.py" "ev/g-ui-tab-$tag-$en-after.xml" 2>/dev/null | sed 's/^/     now: /'
+  done < "ev/g-tabs-$tag.txt"
+}
+
 echo "=== 1. GESTURE NAVIGATION"
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
 sleep 3
 echo "    navigation_mode is now: $(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r') (2 = gesture)"
 
+# The notifications dialog fires on entering the room and then sits in front of everything that
+# follows. It is not one of the four questions, so it must not exist in this run: grant it up front
+# and prove it is gone before the first capture, because every answer below is void if it stays.
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>&1 | head -1
 adb shell am force-stop "$PKG"; sleep 2
 adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status' | head -1
 sleep 8
 adb exec-out screencap -p > ev/g-1-first.png 2>/dev/null || true
+if focus | grep -q GrantPermissionsActivity; then
+  echo "      NOTE: a system permission dialog is in front before anything was asked for."
+  echo "      Its text is in ev/g-ui-first-dialog.xml; it is not one of the four questions."
+  dump ev/g-ui-first-dialog.xml
+fi
 say ev/g-ui-first.xml
 
 echo "--- enter the room"
@@ -91,46 +125,33 @@ echo "    focused window: $(focus)"
 say ev/g-ui-room.xml
 
 echo "--- the four tabs, each tapped at its own centre, on gesture navigation"
-for pair in "Code:الكود" "Class:الفصل" "Chat:الشات" "Explain:اشرح"; do
-  en=${pair%%:*}; ar=${pair##*:}
-  echo "  -- $en"
-  if tap_any "$en" "$ar" "ev/g-ui-tab-$en.xml"; then
-    sleep 4
-    adb exec-out screencap -p > "ev/g-3-tab-$en.png" 2>/dev/null || true
-    echo "     focused window after the tap: $(focus)"
-    say "ev/g-ui-tab-$en-after.xml"
-  fi
-done
+# The tab bar used to sit inside the gesture inset, so this is the step the whole run exists for:
+# read the bar out of the tree, tap each tab's own centre, and print the gap under it every time.
+tabs_pass "1"
 
 echo "=== 2. THE MICROPHONE DIALOG"
+# A permission that an earlier install of the same package was granted never asks again, so the
+# dialog this step looks for would be missing for a reason that has nothing to do with the app.
+# Revoking force-stops the app, so relaunch after it and print what the permission now reads.
+adb shell pm revoke "$PKG" android.permission.RECORD_AUDIO 2>&1 | head -1
+adb shell pm clear-permission-flags "$PKG" android.permission.RECORD_AUDIO user-set user-fixed 2>&1 | head -1
+echo "    RECORD_AUDIO now: $(adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 'RECORD_AUDIO' | tr -d '\r')"
+adb shell am force-stop "$PKG"; sleep 2
+adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status' | head -1
+sleep 10
 echo "--- back to the code tab and press the mic"
 tap_any 'Code' 'الكود' ev/g-ui-back-code.xml || true
 sleep 4
 say ev/g-ui-code.xml
 MICOK=0
-for label in 'mic' 'Mic' 'المايك' 'record' 'voice' 'الصوت'; do
+for label in 'الصوت' 'mic' 'Mic' 'المايك' 'record' 'voice'; do
   if tap_any "$label" ev/g-ui-mic.xml; then MICOK=1; break; fi
 done
 if [ "$MICOK" = 0 ]; then
-  # The button is in the top bar; if it has no accessible name, press the top bar's right-hand
-  # button rather than give up, and say that is what happened.
-  echo "      no named mic control; pressing the top bar's last button"
+  # The last run pressed the top bar's last button when it found no named mic control. That button
+  # is the menu, so it opened a menu and then reported on the menu. Nothing is pressed now.
+  echo "      NOT PROVEN: no control named for the microphone was found, and nothing else was pressed"
   dump ev/g-ui-topbar.xml
-  XY=$(python3 - <<'PY'
-import xml.etree.ElementTree as ET
-best=None
-for n in ET.parse('ev/g-ui-topbar.xml').getroot().iter('node'):
-    if n.get('class') != 'android.widget.Button':
-        continue
-    b=n.get('bounds') or ''
-    try:
-        l,t=b.split('][')[0].strip('[').split(','); r,bo=b.split('][')[1].strip(']').split(',')
-    except Exception: continue
-    if int(t) < 700 and (best is None or int(l) > best[0]): best=(int(l),int(t),int(r),int(bo))
-if best: print(best[0],best[1],best[2],best[3])
-PY
-)
-  if [ -n "$XY" ]; then set -- $XY; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); fi
 fi
 sleep 3
 adb exec-out screencap -p > ev/g-4-mic-dialog.png 2>/dev/null || true
@@ -139,7 +160,12 @@ adb shell dumpsys window 2>/dev/null | grep -E "GrantPermissionsActivity|permiss
 say ev/g-ui-dialog.xml
 
 echo "=== 3. REFUSAL"
-tap_any 'class:android.widget.Button' ev/g-ui-refuse.xml -1 2>/dev/null || tap_any "Don't allow" 'رفض' ev/g-ui-refuse.xml || true
+if tap_any "Don't allow" "Don’t allow" 'رفض' ev/g-ui-refuse.xml; then
+  echo "      refused with the dialog's own refuse button"
+else
+  echo "      REFUSAL NOT PROVEN: no refuse button was found, and nothing else was pressed."
+  echo "      (tapping the first Button in the dialog is the Allow button - that is what the last run did)"
+fi
 sleep 5
 adb exec-out screencap -p > ev/g-5-refused.png 2>/dev/null || true
 echo "    focused window after refusing: $(focus)"
@@ -167,7 +193,12 @@ sleep 10
 tap_any 'Code' 'الكود' ev/g-ui-allow-code.xml || true
 sleep 3
 for label in 'mic' 'Mic' 'المايك' 'voice' 'الصوت'; do tap_any "$label" ev/g-ui-allow-mic.xml && break; done || true
-sleep 5
+# A strip that exists only while listening is gone by the time a five second wait is over, so the
+# first read is early and the second is late: absence at both is the finding, absence at one is not.
+sleep 0.4
+adb exec-out screencap -p > ev/g-8-strip-early.png 2>/dev/null || true
+say ev/g-ui-strip-early.xml
+sleep 3
 adb exec-out screencap -p > ev/g-8-strip.png 2>/dev/null || true
 say ev/g-ui-strip.xml
 for pair in "Class:الفصل" "Chat:الشات" "Explain:اشرح"; do
@@ -176,9 +207,11 @@ for pair in "Class:الفصل" "Chat:الشات" "Explain:اشرح"; do
   sleep 4
   adb exec-out screencap -p > "ev/g-9-strip-$en.png" 2>/dev/null || true
   echo "  -- strip on $en:"; say "ev/g-ui-strip-$en-after.xml"
+  # the strip must not move the bar: the gap is measured again with the strip up
+  python3 tools/smoke/tabs.py "ev/g-ui-strip-$en-after.xml" 2>/dev/null | sed 's/^/     gap: /'
 done
 echo "--- press the mic again: the strip should go"
-for label in 'mic' 'Mic' 'المايك' 'voice' 'الصوت'; do tap_any "$label" ev/g-ui-strip-off.xml && break; done || true
+for label in 'الصوت' 'mic' 'Mic' 'المايك' 'voice'; do tap_any "$label" ev/g-ui-strip-off.xml && break; done || true
 sleep 4
 adb exec-out screencap -p > ev/g-10-strip-off.png 2>/dev/null || true
 say ev/g-ui-strip-off-after.xml
