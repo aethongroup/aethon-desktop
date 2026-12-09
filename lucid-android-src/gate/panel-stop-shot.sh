@@ -420,12 +420,12 @@ for b in blocks:
     # main always; any other thread that is blocked or waiting on a monitor it cannot get
     if name == 'main' or 'Blocked' in state or 'waiting to lock' in b[0] or any('waiting to lock' in x or 'held by' in x for x in b):
         named.append(b)
-for b in named:
-    out.append('')
-    out.extend(b[:60])
 if not named:
     out.append('no main or blocked thread found in the trace')
-print('\n'.join(out))
+# Threads first. The pid list runs to dozens of Cmd lines on a full device dump, and the harness only
+# prints the first forty lines into the run log, so the stacks landed below the cut and run 48235696340
+# read as "the summarizer printed no stacks" when it had printed twenty-two of them.
+print('\n'.join(out[:2] + [''] + [l for b in named for l in ([''] + b[:60])] + [''] + out[2:4]))
 PYEOF
     note "ANR thread report: $(grep -c . "$OUT/anr.txt" 2>/dev/null || echo 0) line(s) in anr.txt"
     head -40 "$OUT/anr.txt" | cut -c1-180
