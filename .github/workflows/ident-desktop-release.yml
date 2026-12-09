@@ -178,6 +178,9 @@ jobs:
           # fault. The build either produced the installer or this step fails.
           if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
           test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
+          psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
+          echo "payload bytes: $psize"
+          [ "$psize" -ge 20000000 ] || { echo "payload is too small to be an installer: $psize bytes"; exit 1; }
           # What shipped is the claim that counts, so the version is read back out of the app that
           # was actually packed rather than out of the input it was built from.
           apv=$(node -p "require('./work/dist/win-unpacked/resources/app/package.json').version")
@@ -218,10 +221,12 @@ jobs:
           } else {
             Write-Host "ROUTE: the payload alone fails the same way, so the defect is in the payload build and the wrapper is not the cause."
           }
-          psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
-          echo "payload bytes: $psize"
-          if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
-          ls -l work/dist
+          # Nothing else here: this step is pwsh, and the bash tail that used to sit below these
+          # lines (stat -c%s, [ ... -lt ... ]) is not PowerShell. On run 48425426738 it took the
+          # whole step down with a parser error after the routing line had already been printed,
+          # which reads in the step list as the measurement failing rather than the harness being
+          # written in two languages. The payload's size is checked in the bash payload step, where
+          # it is a verdict, not here.
       - name: The packaged pages carry a stamp that verifies
         run: node work/scripts/check-stamp.js work ${{ matrix.ver }}
       - name: Build the styled setup host
