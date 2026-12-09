@@ -205,5 +205,13 @@ runs:
           echo "=== guest egl: $(adb shell getprop ro.hardware.egl | tr -d '\r')"
           echo "=== guest vulkan: $(adb shell getprop ro.hardware.vulkan | tr -d '\r')"
           echo "=== guest gles: $(adb shell getprop ro.opengles.version | tr -d '\r')"
+          # API 34 cannot hand a newly added window to an accessibility service (see the api-level input).
+          # A gate that reads the screen through the service then reports the app as broken for a window
+          # the image never gave it, which is what cost LUCID a morning on 9 December. This line puts that
+          # fact in the log of every 34 run. It changes nothing a caller tests: moving a caller off 34 is
+          # its owner's decision, not something a shared action should do behind their back.
+          case "${{ inputs['api-level'] }}" in
+            34) echo "=== WARNING: api-level 34. A newly added window may have no accessibility root on this image, so a gate that reads the screen through an accessibility service can report FAIL for a window it was never given. Use 33 for those gates (LUCID's control gate is 33 for this reason)." ;;
+          esac
           bash tools/release/gate/device-setup.sh
           ${{ inputs.script }}
