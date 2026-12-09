@@ -71,6 +71,7 @@ jobs:
           PV=$(node -p "require('./work/package.json').version")
           [ -n "$PV" ] || { echo "FAIL: nothing was read: the payload package.json gave no version"; exit 1; }
           echo "VERSION=$PV" >> "$GITHUB_ENV"
+          export VERSION="$PV"
           echo "TAG=cortex-desktop-v$PV" >> "$GITHUB_ENV"
           echo "building CORTEX $PV as cortex-desktop-v$PV"
           # The payload's package.json is the only copy of what ships, so the build must not write a
