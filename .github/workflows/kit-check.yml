@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/839052604" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855070575" -o kit.tgz
           tar -xzf kit.tgz
           ls -l
           echo "--- silent mode present:"
