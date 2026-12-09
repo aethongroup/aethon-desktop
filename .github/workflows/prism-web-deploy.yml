@@ -103,6 +103,20 @@ jobs:
           # deploy without its Functions bundle and a green run.
           bash tools/release/assert-pages-api.sh "https://prism-axd.pages.dev" /api/health --expect-json
 
+      - name: The whole site, read back through the shared gate
+        shell: bash
+        # Four questions, not one: the API answers as data, the sign-in page loads the canonical
+        # handler, a path that once served a local handler does not serve it now, and the served
+        # document is the file the release expects. PRISM builds its published tree in the run from the
+        # payload, so --document is empty on purpose and the gate says it compared no document; the
+        # step below still compares the published page to the release's own hash. See tools/SITE-GATE.md.
+        run: |
+          python3 tools/site-gate.py --site https://prism-axd.pages.dev \
+            --health /api/health --auth /auth.html \
+            --canonical datumhq.pages.dev/datum-oauth.v1.js \
+            --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
+            --document ''
+
       - name: The published page is the page this release expects
         shell: bash
         env:

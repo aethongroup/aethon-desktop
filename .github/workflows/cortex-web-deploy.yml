@@ -63,3 +63,16 @@ jobs:
         # deploy-cortex.sh asserts the site's own files. It does not assert the API, and a deploy that
         # drops the Functions bundle would leave a site that looks right and answers nothing.
         run: bash tools/release/assert-pages-api.sh "https://cortex-datum.pages.dev" /api/health --expect-json
+
+      - name: The whole site, read back through the shared gate
+        shell: bash
+        # The health step above asks one question. This asks the four the fleet settled on: the API
+        # answers as data, the sign-in page loads the canonical handler, a path that once served a local
+        # handler does not serve it now, and the served document is the file in the tree. See
+        # tools/SITE-GATE.md.
+        run: |
+          python3 tools/site-gate.py --site https://cortex-datum.pages.dev \
+            --health /api/health --auth /auth.html \
+            --canonical datumhq.pages.dev/datum-oauth.v1.js \
+            --stale /datum-oauth.v1.js --handler /api/auth/oauth/datum/token \
+            --document cortex/site-src/public/index.html

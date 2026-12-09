@@ -20,6 +20,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 # Everything a project can differ on is an argument, with this project's values as the defaults, so
@@ -53,10 +54,25 @@ def options(argv):
     return True
 
 
+class Follow308(urllib.request.HTTPRedirectHandler):
+    """urllib does not follow 308 on every Python it runs on, and a Pages directory answers with one
+    (/auth.html -> /auth/), so a gate that cannot follow it reports a redirect as a failure."""
+
+    def http_error_308(self, req, fp, code, msg, headers):
+        loc = headers.get('location') or headers.get('uri')
+        if not loc:
+            return None
+        return self.parent.open(urllib.request.Request(
+            urllib.parse.urljoin(req.full_url, loc), headers=dict(req.headers)))
+
+
+OPENER = urllib.request.build_opener(Follow308)
+
+
 def get(path):
-    req = urllib.request.Request(SITE + path, headers={'User-Agent': 'eon-site-gate',
+    req = urllib.request.Request(SITE + path, headers={'User-Agent': 'site-gate',
                                                        'Cache-Control': 'no-cache'})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with OPENER.open(req, timeout=30) as r:
         return r.status, r.read()
 
 
@@ -115,16 +131,21 @@ def main():
     except Exception as exc:
         bad.append((STALE, 'could not be checked: %s' % exc))
 
-    page = DOCUMENT
-    want = hashlib.sha256(open(page, 'rb').read()).hexdigest()
-    try:
-        _s, body = get('/?cb=%d' % int(time.time()))
-        if hashlib.sha256(body).hexdigest() != want:
-            bad.append(('/index.html', 'is served with a different sha256 than %s' % page))
-        else:
-            print('document: served bytes match %s (%s)' % (page, want[:16]))
-    except Exception as exc:
-        bad.append(('/index.html', 'did not answer: %s' % exc))
+    if not DOCUMENT:
+        # Some projects build the published tree inside the run (PRISM does), so there is no committed
+        # file to compare. Say so rather than passing quietly.
+        print('document: not compared, because this run was told there is no committed tree to compare')
+    else:
+        page = DOCUMENT
+        want = hashlib.sha256(open(page, 'rb').read()).hexdigest()
+        try:
+            _s, body = get('/?cb=%d' % int(time.time()))
+            if hashlib.sha256(body).hexdigest() != want:
+                bad.append(('/index.html', 'is served with a different sha256 than %s' % page))
+            else:
+                print('document: served bytes match %s (%s)' % (page, want[:16]))
+        except Exception as exc:
+            bad.append(('/index.html', 'did not answer: %s' % exc))
 
     if bad:
         print('FAIL: %d check(s) do not hold:' % len(bad))
@@ -135,9 +156,9 @@ def main():
         for path, why in bad:
             print('  %-24s %s' % (path, why))
         return 1
-    print('PASS: %s, %s loads the canonical handler, %s does not serve the handler, and the served '
-          'document is %s' % ('%s answers as data' % HEALTH if HEALTH else 'health skipped',
-                              AUTH, STALE, page))
+    print('PASS: %s, %s loads the canonical handler, %s does not serve the handler, and %s' % (
+        '%s answers as data' % HEALTH if HEALTH else 'health skipped', AUTH, STALE,
+        'the served document is %s' % DOCUMENT if DOCUMENT else 'no document was compared'))
     return 0
 
 

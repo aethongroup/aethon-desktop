@@ -58,13 +58,24 @@ question for that project's owner rather than a settled answer.
 | PRISM | prism-axd.pages.dev | /api/health | /auth.html | none known |
 | Al-Mahdi | almahdy-store.pages.dev | /api/health (answers 401 JSON) | unknown | unknown |
 | Nur | nur-bpc.pages.dev | /data.json (no /api/health) | unknown | unknown |
-| datumhq | datumhq.pages.dev | none found | hosts the canonical handler | n/a |
+| datumhq | datumhq.pages.dev | /api/auth/providers (answers the provider flags as JSON) | hosts the canonical handler | n/a |
 | ORION web | orion-2t5.pages.dev | none found | unknown | unknown |
 | datum-legal | datum-legal.pages.dev | none found | n/a | n/a |
 | datum-dl | datum-dl.pages.dev | none found | n/a | n/a |
 | omniverse | omniverse-6av.pages.dev | unreachable from the machine that probed it | unknown | unknown |
 
 `aethongroup.pages.dev` is a 301 to datumhq.
+
+The datumhq row is the table's own lesson: the first probe looked for /api/health, found a 404 and
+wrote "none found", and datumhq does have Functions - its health path is /api/auth/providers. A
+project's health path is the route its own Functions serve, not the route the fleet happens to use.
+
+## When there is no committed tree to compare
+
+PRISM builds its published tree inside the deploy run from the payload, so there is no committed
+index.html to hash. Pass `--document ''` there: the gate prints "document: not compared, because this
+run was told there is no committed tree to compare" and its other three checks still run. Say why in
+the workflow step, so the empty argument reads as a decision rather than an oversight.
 
 For a project on the "none found" rows, run the gate with `--health ''` only after confirming from that
 project's deploy that it publishes no `functions/` - and leave the auth and stale checks out entirely
