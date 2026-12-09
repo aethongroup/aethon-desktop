@@ -116,7 +116,9 @@ jobs:
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
             tail -30 "$FETCH_LOG"
-            echo "probe: $SITE -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$SITE" || echo 'no answer')"
+            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
+            # this runner could not reach it. A later attempt succeeding is the finding - see gate-common.
+            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
             exit 1
           fi
           cat "$FETCH_LOG"
@@ -247,6 +249,9 @@ jobs:
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
             tail -30 "$FETCH_LOG"
+            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
+            # this runner could not reach it. A later attempt succeeding is itself the finding.
+            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
             exit 1
           fi
           cat "$FETCH_LOG"
@@ -363,6 +368,9 @@ jobs:
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
             echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
             tail -30 "$FETCH_LOG"
+            # Which of the three it was, from this machine: the site answered an error, answered nothing, or
+            # this runner could not reach it. A later attempt succeeding is itself the finding.
+            bash "$GITHUB_WORKSPACE/gate-common/probe-site.sh" "$SITE" 3 5 || true
             exit 1
           fi
           cat "$FETCH_LOG"
