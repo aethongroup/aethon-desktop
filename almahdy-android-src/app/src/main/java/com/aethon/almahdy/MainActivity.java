@@ -915,11 +915,17 @@ public class MainActivity extends Activity {
         // and the fade runs over it. It turns the cut into a hand-over a person can see, and it gives
         // the strip a run of frames in which the app's own mark is the visible surface. A regression
         // back to a cut shows up as those frames disappearing, which is a fault nothing could see before.
-        Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs));
+        // The burst that photographs this fade stamps its frames from /proc/uptime, so the two ends
+        // are logged on elapsedRealtime - the same clock, counted from boot, suspend included - and
+        // the clock is named in the line. uptimeMillis, which every other number here uses, stops
+        // during deep sleep and would be off by however long the device slept.
+        Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
+                + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
         c.animate().alpha(0f).setDuration(COVER_FADE_MS).withEndAction(new Runnable() {
             @Override
             public void run() {
-                Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs));
+                Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs)
+                        + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
                 try {
                     root.removeView(c);
                 } catch (Throwable ignored) {

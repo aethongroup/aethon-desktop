@@ -485,6 +485,45 @@ case "$SECOND_VERDICT" in
   3) echo "strip: NOT MEASURED on the second launch as well - frames.py could not settle the launch surface (exit 3), so the splash-to-app-mark comparison was not made on this run either" ;;
   *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
 esac
+
+# The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
+# so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on
+# the app's own log stream and takes its frames the moment "cover fade starts" is written, and the
+# verdict is arithmetic on one clock rather than a reading of the picture: during a fade the frame is
+# the page with a semi-transparent cover over it, so any trim "to the ink" measures the page's header
+# and edges (310 dp and 317 dp on real frames, against an 83 dp mark) and cannot tell a cover from a
+# page. The burst's stamps and the app's two log lines are the same clock, named in both outputs.
+echo "--- the cover fade, from the app's own line"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
+adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
+adb shell "sh /sdcard/fadeburst.sh 4" >/tmp/fadeburst.txt 2>&1 &
+FB=$!
+i=0
+while [ "$i" -lt 80 ]; do
+  if adb shell "[ -f /sdcard/frames-fade/ready ]" >/dev/null 2>&1; then break; fi
+  i=$((i + 1))
+  sleep 0.25
+done
+echo "fadeburst: listening after ${i} waits of 250 ms"
+adb shell am start -W -n "$ACT" >/tmp/amstart-fade.txt 2>&1 || true
+grep -E "Status|TotalTime|WaitTime" /tmp/amstart-fade.txt | tr '\n' ' ' | sed 's/^/fadeburst: am start said: /' || true
+echo
+wait $FB 2>/dev/null || true
+cat /tmp/fadeburst.txt 2>/dev/null || true
+adb pull /sdcard/frames-fade /tmp/frames-fade-pull >/dev/null 2>&1 || true
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
+FADE_VERDICT=0
+FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
+FADE_LOG=/tmp/almahdy-fade-log.txt \
+  python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull || FADE_VERDICT=$?
+case "$FADE_VERDICT" in
+  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
+  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
+  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
+  *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
+esac
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
