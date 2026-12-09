@@ -10,7 +10,12 @@
 import puppeteer from 'puppeteer';
 import fs from 'node:fs';
 
-const URL_ARG = process.argv[2] || 'https://prism-axd.pages.dev/';
+/* Local by default. This gate asks about paint order inside a page, not about the edge: it used to load the
+ * deployed site, and each of those loads runs the Pages Function once per asset against a shared free
+ * allowance. Serving prism/desk-src/app from disk answers the same question; the CDP throttle applies to
+ * the local connection too, so the cold load is still a cold load. Pass a URL to measure a deployed page on
+ * purpose. */
+const URL_ARG = process.argv[2] || 'http://127.0.0.1:8788/';
 const W = Number(process.argv[3] || 390);
 const H = Number(process.argv[4] || 844);
 const OUT = process.argv[5] || 'frames';

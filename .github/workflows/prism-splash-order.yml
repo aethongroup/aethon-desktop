@@ -23,11 +23,20 @@ jobs:
           npm init -y >/dev/null 2>&1
           npm i --no-audit --no-fund puppeteer@23
           npx puppeteer browsers install chrome
+      - name: Serve PRISM's built page locally
+        # Local, not deployed: this gate loads the page twice and each load of the deployed site runs the Pages
+        # Function once per asset, against an allowance shared by every product. The throttle is applied by the
+        # browser, so a cold load from disk is still a cold load.
+        run: |
+          set -e
+          python3 -m http.server 8788 --directory prism/desk-src/app > /tmp/prism-static.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8788/ && break; sleep 1; done
+          curl -sf -o /dev/null http://127.0.0.1:8788/ || { echo 'FAIL: the static server never answered'; cat /tmp/prism-static.log; exit 1; }
       - name: Cold load, throttled, frame by frame
         run: |
           set -e
-          node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 390 844 frames-phone
-          node tools/release/splash-order.mjs "https://prism-axd.pages.dev/?cold=$GITHUB_RUN_ID" 1280 800 frames-desktop
+          node tools/release/splash-order.mjs "http://127.0.0.1:8788/?cold=$GITHUB_RUN_ID" 390 844 frames-phone
+          node tools/release/splash-order.mjs "http://127.0.0.1:8788/?cold=$GITHUB_RUN_ID" 1280 800 frames-desktop
       - name: The very first painted frame is not white
         run: |
           pip install --quiet pillow
