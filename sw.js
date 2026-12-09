@@ -1,4 +1,4 @@
-const VERSION = 'mk-v53';
+const VERSION = 'mk-v54';
 const AUD = 'mk-audio-v4';
 
 /* Offline test switch. The cloud browser has no airplane mode, so the only honest way to prove

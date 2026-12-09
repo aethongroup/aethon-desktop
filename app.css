@@ -404,7 +404,7 @@ body.has-player #main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 .mp-frame:before{content:"";position:absolute;inset:6px;border:1px solid rgba(161,116,45,.45);border-radius:calc(var(--radius) - 7px);pointer-events:none}
 html[data-theme="dark"] .mp-frame:before{border-color:rgba(214,164,100,.35)}
 /* the mushaf keeps its own paper in dark mode (decision at 02:08) */
-html[data-theme="dark"] .mp-frame{background:#f4ecd9;border-color:#e2d5b6;--ink:#1b1a15;--ink-2:#3b362c;--muted:#736a58;--line:#e2d7c1;--line-2:#efe6d3;--gold:#8a6220;box-shadow:0 10px 30px -18px rgba(0,0,0,.85)}
+html[data-theme="dark"] .mp-frame{background:#f4ecd9;border-color:#e2d5b6;color:#1b1a15;--ink:#1b1a15;--ink-2:#3b362c;--muted:#736a58;--line:#e2d7c1;--line-2:#efe6d3;--gold:#8a6220;box-shadow:0 10px 30px -18px rgba(0,0,0,.85)}
 html[data-theme="dark"] .mp-frame:before{border-color:rgba(138,98,32,.45)}
 html[data-theme="dark"] .mp-surah{color:#8a6220;border-color:rgba(138,98,32,.4);background:rgba(138,98,32,.07)}
 html[data-theme="dark"] .mp-hdr{color:#8a6220}
@@ -436,20 +436,9 @@ html[data-theme="dark"] .mp-hdr span{border-color:rgba(214,164,100,.45);backgrou
 .mp-line .tj[data-r="w"]{color:#58b800}
 .mp-line .tj[data-r="d"],.mp-line .tj[data-r="b"]{color:#a1a1a1}
 .mp-line .tj[data-r="q"]{color:#dd0008}
-html[data-theme="dark"] .mp-line .tj[data-r="h"],html[data-theme="dark"] .mp-line .tj[data-r="s"],html[data-theme="dark"] .mp-line .tj[data-r="l"]{color:#8b938d}
-html[data-theme="dark"] .mp-line .tj[data-r="n"]{color:#7ea3ff}
-html[data-theme="dark"] .mp-line .tj[data-r="p"]{color:#7c8bff}
-html[data-theme="dark"] .mp-line .tj[data-r="o"]{color:#6a86ff}
-html[data-theme="dark"] .mp-line .tj[data-r="m"]{color:#8a93ff}
-html[data-theme="dark"] .mp-line .tj[data-r="g"]{color:#ffa04d}
-html[data-theme="dark"] .mp-line .tj[data-r="f"]{color:#d97ae8}
-html[data-theme="dark"] .mp-line .tj[data-r="c"]{color:#ff6ee4}
-html[data-theme="dark"] .mp-line .tj[data-r="i"]{color:#68d8ff}
-html[data-theme="dark"] .mp-line .tj[data-r="a"]{color:#49d6b0}
-html[data-theme="dark"] .mp-line .tj[data-r="u"]{color:#5ac45c}
-html[data-theme="dark"] .mp-line .tj[data-r="w"]{color:#9ade55}
-html[data-theme="dark"] .mp-line .tj[data-r="d"],html[data-theme="dark"] .mp-line .tj[data-r="b"]{color:#bdbdbd}
-html[data-theme="dark"] .mp-line .tj[data-r="q"]{color:#ff6a6f}
+/* the mushaf page is a paper object in both themes: in dark mode .mp-frame is still #f4ecd9,
+   so it keeps the light-ink tajweed palette above. The bright-on-black variants that used to sit
+   here painted #7ea3ff and friends onto cream (2.08:1 on the page) - the paper never goes dark. */
 .mp-legend{background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
 .mp-legend summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .mp-legend ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
