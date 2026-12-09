@@ -8,7 +8,14 @@ inputs:
     description: commands to run once the emulator is booted
     required: true
   gpu:
-    description: emulator -gpu mode (swiftshader_indirect is software; angle_indirect tries the host GPU)
+    description: >
+      emulator -gpu mode. swiftshader_indirect is software and is the default here because it is
+      deterministic across hosts. auto lets the emulator choose, which on these runners is ANGLE over
+      Vulkan on SwiftShader - usable, and the mode the cold-start probe measured - but the choice is
+      the emulator's, so a gate that compares numbers across runs should name a mode or record which
+      one it got (the script below prints it). angle_indirect is NOT a usable value: the emulator
+      refuses it ("Selected GPU option 'angle_indirect' is not valid, switching to 'auto' mode") and
+      silently runs auto, so a run that asks for it measures auto while its log says otherwise.
     required: false
     default: swiftshader_indirect
   audio:
@@ -191,5 +198,12 @@ runs:
         # system window that holds focus over the top of the screen, and a tap aimed at the page lands
         # on it instead (PRISM lost a file picker, a menu and a new-window link to it in one run).
         script: |
+          # Say which renderer the guest actually got, not which one was asked for. The emulator
+          # replaces a -gpu value it does not accept without failing, so the input is a claim and this
+          # is the reading. Every gate that prints its numbers prints them next to this line.
+          echo "=== gpu asked for: ${{ inputs.gpu }}"
+          echo "=== guest egl: $(adb shell getprop ro.hardware.egl | tr -d '\r')"
+          echo "=== guest vulkan: $(adb shell getprop ro.hardware.vulkan | tr -d '\r')"
+          echo "=== guest gles: $(adb shell getprop ro.opengles.version | tr -d '\r')"
           bash tools/release/gate/device-setup.sh
           ${{ inputs.script }}

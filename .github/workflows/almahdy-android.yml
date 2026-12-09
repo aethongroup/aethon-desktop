@@ -50,9 +50,9 @@ on:
         default: 'true'
         type: string
       emu_gpu:
-        description: "the emulator's -gpu mode, passed to the shared action's gpu input: swiftshader_indirect (software, the action's own default) or angle_indirect"
+        description: "the emulator's -gpu mode, passed to the shared action's gpu input. auto is the default because the emulator itself refuses angle_indirect ('Selected GPU option 'angle_indirect' is not valid, switching to 'auto' mode') and silently runs auto anyway, so naming angle_indirect measured auto while the log said otherwise. swiftshader_indirect is still a valid explicit choice."
         required: true
-        default: 'swiftshader_indirect'
+        default: 'auto'
         type: string
       emu_memory:
         description: "the emulator's guest memory in MB, appended to its launch line after the shared action's own -memory 3072; the run prints the MemTotal the guest reports so the log shows which one took"

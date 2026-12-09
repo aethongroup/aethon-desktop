@@ -339,7 +339,15 @@ jobs:
           # happens at that exact moment is the WebView asking for its first hardware-accelerated
           # surface, and the software GL stack runs inside the emulator process - so a GL fault there
           # takes qemu down silently, which is the shape of every one of these deaths. One variable.
-          gpu: angle_indirect
+          # auto, not angle_indirect. This line used to say angle_indirect, and the emulator refused it:
+          # "ERROR | gpuChoiceBasedOnGpuOptions: Selected GPU option 'angle_indirect' is not valid,
+          # switching to 'auto' mode." So the run that was meant to isolate ANGLE as the one variable
+          # measured auto, and the log said angle_indirect while the guest ran something else. What auto
+          # resolves to here is ANGLE over Vulkan on SwiftShader, which is the mode the cold-start probe
+          # measured at 1,121-1,849 ms of blocked main thread with zero ANRs against 4,702-6,783 ms and
+          # three ANRs on swiftshader_indirect (runs 48281440030 and 48281444577, same APK, same runner).
+          # The value now names what actually runs.
+          gpu: auto
           # Memory stays at the action's 3072, deliberately. Run 48265397456 was meant to test 4096
           # and instead composed "-memory 3072 ... -memory 4096", so it tested a launch line nobody
           # chose; the emulator still survived the launch ("device state after the launch: 'device'")
