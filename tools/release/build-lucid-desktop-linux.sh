@@ -208,6 +208,15 @@ test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the pac
 # reached this line: run 48279399697 passed the UI check and then died with exit 143, and the Windows
 # run sat waiting for an AppImage that never arrived. One pattern, the one the app actually carries.
 pkill -f 'appimage_extracted' || true
+# Prove the cleanup instead of trusting it: an instance left behind holds Electron's single-instance
+# lock, the next launch exits, and the gate that needs a page then reports no page at all. This pattern
+# does not match this script's own command line, so it can only match the app.
+for _ in 1 2 3 4 5; do pgrep -f 'appimage_extracted' >/dev/null || break; sleep 1; done
+if pgrep -f 'appimage_extracted' >/dev/null; then
+  echo "FAIL: the launched app is still running after cleanup, so the next launch would hit the single-instance lock"
+  pgrep -af 'appimage_extracted' | head -3
+  exit 1
+fi
 sleep 3
 (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
 TAG="$TAG"
