@@ -1006,3 +1006,4 @@ html[data-theme="dark"] .mp-frame{--gold-ink:#8a6220}
 .rec-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 45%,transparent);border-radius:4px}
 .rec-list::-webkit-scrollbar-track{background:transparent}
 .sheet-head .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-color:transparent}
+.rec-list::-webkit-scrollbar-button{display:none;width:0;height:0}
