@@ -643,25 +643,73 @@ jobs:
           # A published release is what makes the feed name this version, so first check that the
           # release exists at all: if the android job did not publish, waiting is pointless and the
           # reason is that, not a stale list.
-          if ! curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" \
-                | jq -e '.tag_name' >/dev/null 2>&1; then
-            # Three states, not two, and the third one is only safe because of the pairing written here.
-            # A run that passed publish=false published nothing, so there is no newer build for the
-            # installed one to find and this assertion had no subject. Nothing was attempted, so the
-            # honest word is NOT MEASURED, not a pass and not a failure. What keeps that from quietly
-            # becoming the permanent state: the release-gate job requires this proof to be MEASURED and
-            # passing on every run that publishes, and fails the run when it is not. The run that ships
-            # is the one that has to prove it, so this line can never be green in the run that matters.
-            if [ "${{ inputs.publish || 'false' }}" != "true" ]; then
-              echo "NOT MEASURED: this run passed publish=false, so orion-android-v$VERSION was never published"
-              echo "      and the installed build has no newer release to find. Nothing was attempted here."
-              echo "      Paired rule: a run that publishes must have this MEASURED and passing, enforced by"
-              echo "      the release-gate job, so this state cannot become permanent."
-              exit 0
+          # Three states, not two, and the third one is only safe because of the pairing written here.
+          # A run that passed publish=false published nothing, so there is no newer build for the
+          # installed one to find and this assertion had no subject. Nothing was attempted, so the
+          # honest word is NOT MEASURED, not a pass and not a failure. What keeps that from quietly
+          # becoming the permanent state: the release-gate job requires this proof to be MEASURED and
+          # passing on every run that publishes, and fails the run when it is not. The run that ships
+          # is the one that has to prove it, so this line can never be green in the run that matters.
+          if [ "${{ inputs.publish || 'false' }}" != "true" ]; then
+            echo "NOT MEASURED: this run passed publish=false, so orion-android-v$VERSION was never published"
+            echo "      and the installed build has no newer release to find. Nothing was attempted here."
+            echo "      Paired rule: a run that publishes must have this MEASURED and passing, enforced by"
+            echo "      the release-gate job, so this state cannot become permanent."
+            exit 0
+          fi
+          # This job has no dependency on the android job, so it starts while that job is still
+          # building and the release it needs does not exist yet. Reading once, as it used to, meant it
+          # could only pass when the release already existed before the run began: on 9 Dec run
+          # 48343732603 failed here with "orion-android-v0.5.2 was never published" while the android
+          # job was still building it. The dependency had been doing the work of a wait, badly. So it
+          # waits, and says what it is waiting for.
+          #
+          # The bound is evidence, not a round number. The longest android job on record is 9m48s (run
+          # 48311891393, 13:24:19Z to 13:34:07Z; 48326903764 was 9m23s, and 48329922473 was 2m02s
+          # because it failed early). No run has yet completed build + publish + verify, so the true
+          # full length is unmeasured; 20 minutes is that longest job doubled, which leaves room for a
+          # slow runner and for the publish step no run has reached yet. Re-derive it the first time a
+          # run publishes end to end, and write the number and its runs here when you do.
+          # 80 attempts of 15 s is the 20 minutes above, counted rather than read off the clock, so
+          # that nothing here depends on the runner's time agreeing with anything.
+          got=0
+          for attempt in $(seq 1 80); do
+            JSON=$(curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+                     "https://api.github.com/repos/${{ github.repository }}/releases/tags/orion-android-v$VERSION" || true)
+            DRAFT=$(printf '%s' "$JSON" | jq -r 'if .tag_name then (.draft|tostring) else empty end' 2>/dev/null || true)
+            # The tag is not the artifact. A release object appears before the APK finishes uploading,
+            # so this waits for a non-draft release carrying an APK of non-zero size AND the sha256 the
+            # publish step wrote beside it. A poll that stops at the tag passes on a release with no
+            # file in it, which is the empty-artifact failure we already treat as a fail.
+            ANAME=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .name' 2>/dev/null | head -1 || true)
+            AURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | test("^ORION-Android-.*\\.apk$")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
+            SURL=$(printf '%s' "$JSON" | jq -r '.assets[]? | select(.name | endswith(".apk.sha256")) | select(.size > 0) | .url' 2>/dev/null | head -1 || true)
+            if [ "$DRAFT" = "false" ] && [ -n "$ANAME" ] && [ -n "$AURL" ] && [ -n "$SURL" ]; then
+              curl -sSL --max-time 180 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream" -o /tmp/pub.apk "$AURL" || true
+              curl -sSL --max-time 60 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream" -o /tmp/pub.sha256 "$SURL" || true
+              GOT=$(sha256sum /tmp/pub.apk 2>/dev/null | cut -d' ' -f1 || true)
+              WANT=$(cut -d' ' -f1 /tmp/pub.sha256 2>/dev/null || true)
+              if [ -z "$GOT" ] || [ -z "$WANT" ]; then
+                echo "attempt $attempt: release and asset are there, but the download or its .sha256 did not arrive (got='${GOT:-none}' want='${WANT:-none}'); still waiting"
+              elif [ "$GOT" != "$WANT" ]; then
+                echo "FAIL: the published $ANAME hashes to $GOT and the .sha256 the build wrote beside it says $WANT."
+                echo "      Those two must be the same bytes. Waiting cannot fix a mismatch, so this stops here."
+                exit 1
+              else
+                echo "PASS: orion-android-v$VERSION is published with $ANAME, and its sha256 ($GOT) is the one written beside it"
+                got=1
+                break
+              fi
+            else
+              echo "attempt $attempt: release draft=${DRAFT:-missing}, apk=${ANAME:-none}, sha256 asset=$([ -n "$SURL" ] && echo present || echo none); still waiting"
             fi
-            echo "FAIL: orion-android-v$VERSION was never published, so there is no newer build for the"
-            echo "      installed one to find. The updater proof needs a published release first."
+            sleep 15
+          done
+          if [ "$got" -ne 1 ]; then
+            echo "FAIL: in 20 minutes orion-android-v$VERSION never appeared as a non-draft release with a"
+            echo "      non-zero APK and the sha256 written beside it (last seen: draft=${DRAFT:-missing}, apk=${ANAME:-none})."
+            echo "      The updater proof needs a published release first, and the android job's own log"
+            echo "      says whether it published at all."
             exit 1
           fi
           # The static feed regenerates on a fifteen-minute cron, and since 9 Dec a published release
