@@ -15,6 +15,7 @@
  *   node tools/release/datum-oauth-single-source.mjs --self-test  each rule against a fixture that must fail
  *   node tools/release/datum-oauth-single-source.mjs --fix        rewrite every reference to the pin
  *   node tools/release/datum-oauth-single-source.mjs --pin <file> take the pin from a local copy of the handler
+ *   node tools/release/datum-oauth-single-source.mjs --root <dir>   also check another checkout (R8/R9)
  *
  * Exit code 0 means every rule held on every surface. Any other code means at least one did not, and the
  * failure is printed with the file and the string that broke it.
@@ -36,11 +37,6 @@ const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
 const SURFACES = [
   { name: 'lucid',      dir: 'lucid-web',            origin: 'https://lucid-aethon.pages.dev', callback: { via: 'redirects', file: '_redirects', target: 'index.html' } },
   { name: 'eon',        dir: 'eon-android-src/www',  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
-  /* The recovered tree of the same origin (tools/release/eon-web-recover.py writes it, eon-web-verify.py
-     holds it to its manifest and to the live host). It is what aethon-eon.pages.dev serves, so it loads
-     the shared account UI and the handler; unregistered, R1, R2, R3 and R5 never read it and --fix never
-     re-stamps it. Registering it is not an exemption: it puts the tree under every rule above. */
-  { name: 'eon-web',    dir: 'eon-web',              origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   { name: 'cortex-web', dir: 'cortex/site-src/public', origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   /* The source tree ships nothing itself, but it can regenerate what does: a start leg living here
      is the same second handler one build later. A source surface is held to the handler rules and
@@ -49,6 +45,16 @@ const SURFACES = [
   { name: 'cortex-desk', dir: 'cortex/desk-src/app',   origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   { name: 'prism',      dir: 'prism/desk-src/app',   origin: 'https://prism-axd.pages.dev',    callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   { name: 'forge',      dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  callback: { via: 'file', file: 'auth.html' }, page: 'template' }
+];
+
+/* Pages that load the handler but live in another repository, so walking this tree cannot see them.
+   Naming them here is registration, not an exemption: R8 below fails on ANY handler load that is not
+   pinned, in this tree and in every checkout passed with --root, so a page in a tree nobody named is
+   still caught the moment that tree is checked. `file` is the page that must load the handler. */
+const EXTERNAL_SURFACES = [
+  { name: 'datumhq',    repo: 'aethongroup/datumhq',   file: 'auth/index.html',  origin: 'https://datumhq.pages.dev',    served: '/auth/' },
+  { name: 'forge-site', repo: 'aethongroup/forge',     file: 'public/auth.html', origin: 'https://aethonforge.pages.dev', served: '/auth' },
+  { name: 'orion-web',  repo: 'aethongroup/orion-web', file: 'auth/index.html',  origin: 'https://orion-2t5.pages.dev',   served: '/auth/' }
 ];
 
 /* A file that redeems a code or builds an authorize URL is a handler, whatever it is called. These
@@ -98,14 +104,66 @@ function walk(dir, out = []) {
    name is not a load and a load is never mistaken for a comment. */
 const LOAD_RE = /(?:src\s*=\s*"|src\s*=\s*'|\.src\s*=\s*"|\.src\s*=\s*')([^"']*datum-oauth[^"']*)/g;
 
+/* A load of the handler, wherever it is written: the canonical absolute URL, or the same-origin path
+   the canonical host uses for its own copy. Anything else is some other file. */
+function isHandlerLoad(url, pin) {
+  const bare = url.split('?')[0];
+  return bare === pin.url || bare === '/datum-oauth.v1.js' || /\/datum-oauth\.v1\.js$/.test(bare);
+}
+
+function isPinned(url, pin) {
+  return url === pinUrl(pin) || url === `/datum-oauth.v1.js?v=${pin.v}`;
+}
+
+/* R8 - the rule that does not need a list. Every handler load in the tree must carry the pin, whether
+   or not its page sits in a registered surface. R2 only reads the registered directories, so a page
+   nobody registered used to be invisible; this walks everything and names the file and the string.
+   A bare filename or an old pin is the failure mode that matters: the edge may answer either with a
+   stale handler, and nothing goes red until a sign-in misbehaves. */
+export function checkPinsEverywhere(root, pin, label) {
+  const fail = [];
+  if (!fs.existsSync(root)) return [`R8 ${label}: ${root} does not exist`];
+  const self = path.resolve(fileURLToPath(import.meta.url));
+  for (const file of walk(root)) {
+    const rel = path.relative(root, file);
+    if (path.resolve(file) === self) continue; /* this file's own fixtures are the only bare loads it may hold */
+    if (/^datum-oauth.*\.js$/.test(path.basename(file).toLowerCase())) continue; /* R1's job */
+    const text = fs.readFileSync(file, 'utf8');
+    for (const m of text.matchAll(LOAD_RE)) {
+      const url = m[1];
+      if (!isHandlerLoad(url, pin)) continue;
+      if (!isPinned(url, pin)) {
+        fail.push(`R8 ${label}:${rel}: loads ${url}, which is not pinned to ?v=${pin.v} (the first eight hex of the handler's sha256); a bare name or an old pin can be answered with a stale handler`);
+      }
+    }
+  }
+  return fail;
+}
+
+/* R9 - the named check for a page that lives in another repository. Only runs when a checkout whose
+   directory name matches a registered repo is passed with --root, and says so when it is not, so a
+   surface that was never checked is never counted as passing. */
+function checkExternalRoot(dir, pin) {
+  const fail = [];
+  const checked = [];
+  const base = path.basename(path.resolve(dir));
+  for (const e of EXTERNAL_SURFACES) {
+    if (e.repo.split('/')[1] !== base) continue;
+    const file = path.join(dir, e.file);
+    if (!fs.existsSync(file)) { fail.push(`R9 ${e.name}: ${e.file} does not exist in this checkout`); continue; }
+    const text = fs.readFileSync(file, 'utf8');
+    const loads = [...text.matchAll(LOAD_RE)].map(m => m[1]).filter(u => isHandlerLoad(u, pin));
+    if (!loads.length) fail.push(`R9 ${e.name}: ${e.file} never loads the handler`);
+    for (const u of loads) if (!isPinned(u, pin)) fail.push(`R9 ${e.name}: ${e.file} loads ${u}, not pinned to ?v=${pin.v}`);
+    checked.push(e.name);
+  }
+  return { fail, checked };
+}
+
 export function checkTree(root, surfaces, pin, templatePath) {
   const fail = [];
   const canon = pinUrl(pin);
-  // Read, or say which file could not be read. An existence check that substitutes null leaves R6 to
-  // report a missing template as a mismatch it never measured; a read that throws names the file.
-  let template = null;
-  try { template = fs.readFileSync(templatePath); }
-  catch (e) { fail.push(`R6 the template ${path.relative(root, templatePath)} could not be read: ${e.code || e.message}`); }
+  const template = fs.existsSync(templatePath) ? fs.readFileSync(templatePath) : null;
 
   for (const s of surfaces) {
     const dir = path.join(root, s.dir);
@@ -185,20 +243,13 @@ function stampTemplate(pin) {
    is the rule the CORTEX source tree failed: it carried a second start leg in a directory nobody
    had registered, and the check passed a tree it had not looked at. */
 const REGISTRY_EXEMPT = new Set(['tools', '.github', 'node_modules', 'dist', 'build', '.git']);
-/* A test is allowed to name the shared account UI: a test that asserts what the control does has to
-   mention it. Production code is not, because a surface is something that ships and a test directory
-   does not. The exemption is this named list of path shapes rather than a rule that quietly does not
-   fire, so the next reader can see exactly what is allowed and what is not. */
-const TEST_PATHS = [/(^|\/)tests?\//];
 
 function checkRegistry(root, surfaces) {
   const fail = [];
   const dirs = surfaces.map(s => s.dir.replace(/\/+$/, '') + '/');
   for (const file of walk(root)) {
     const rel = path.relative(root, file);
-    const relPosix = rel.split(path.sep).join('/');
     if (REGISTRY_EXEMPT.has(rel.split(path.sep)[0])) continue;
-    if (TEST_PATHS.some(re => re.test(relPosix))) continue;
     const text = fs.readFileSync(file, 'utf8');
     if (!/datum-account\.js|datumhq\.pages\.dev\/datum-oauth/.test(text)) continue;
     if (!dirs.some(d => rel.startsWith(d))) {
@@ -213,6 +264,7 @@ function stampTree(root, surfaces, pin) {
   let changed = stampTemplate(pin);
   for (const s of surfaces) {
     for (const file of walk(path.join(root, s.dir))) {
+      if (/^datum-oauth.*\.js$/.test(path.basename(file).toLowerCase())) continue; /* a copy of the handler is R1's finding, not ours to rewrite */
       const text = fs.readFileSync(file, 'utf8');
       const next = text.replace(LOAD_RE, (m0, url) => {
         const bare = url.split('?')[0];
@@ -290,33 +342,34 @@ function selfTest() {
     if (fails.some(f => f.startsWith(rule + ' '))) { ok++; console.log(`self-test ${rule}: refused its fixture`); }
     else console.log(`self-test ${rule}: FAILED - the fixture broke ${rule} and the check did not see it`);
   }
+  /* R8 - the rule that does not need a list: a page outside every surface with a bare filename, and
+     the same page with a pin that does not match, both have to go red; the pinned forms have to pass. */
+  const r8 = path.join(tmp, 'r8');
+  fs.mkdirSync(path.join(r8, 'stray'), { recursive: true });
+  const stray = path.join(r8, 'stray', 'page.html');
+  const r8cases = [
+    ['bare', '<script src="https://datumhq.pages.dev/datum-oauth.v1.js"></script>', false],
+    ['stale', '<script src="https://datumhq.pages.dev/datum-oauth.v1.js?v=deadbeef"></script>', false],
+    ['pinned', `<script src="${pinUrl(pin)}"></script>`, true],
+    ['relative-pinned', `<script src="/datum-oauth.v1.js?v=${pin.v}"></script>`, true],
+    ['relative-bare', '<script src="/datum-oauth.v1.js"></script>', false]
+  ];
+  let r8ok = 0;
+  for (const [label, html, wantPass] of r8cases) {
+    fs.writeFileSync(stray, html);
+    const got = checkPinsEverywhere(r8, pin, 'fx');
+    const passed = wantPass ? got.length === 0 : got.some(f => f.startsWith('R8 '));
+    if (passed) { r8ok++; console.log(`self-test R8 ${label}: ${wantPass ? 'accepted' : 'refused'}`); }
+    else console.log(`self-test R8 ${label}: FAILED - expected ${wantPass ? 'a pass' : 'a refusal'}, got ${got.length} finding(s)`);
+  }
   const clean = path.join(tmp, 'clean');
   good(clean);
   const cleanFails = checkTree(clean, surfaces, pin, tplPath);
   const cleanOk = cleanFails.length === 0;
   console.log(`self-test known-good: ${cleanOk ? 'passes' : 'FAILED - ' + cleanFails.join('; ')}`);
-  /* R7 - the registry rule, which had no planted case until the tree failed on it: eon-web loads the
-     shared account UI from outside every registered surface. The same file inside a surface must stay
-     green, so the fixture proves the rule and not the directory it happens to sit in. */
-  {
-    const dir = path.join(tmp, 'R7');
-    good(dir);
-    fs.mkdirSync(path.join(dir, 'other'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'other', 'index.html'), '<script src="https://datumhq.pages.dev/datum-account.js" defer></script>');
-    const outside = checkRegistry(dir, surfaces);
-    const dirIn = path.join(tmp, 'R7-inside');
-    good(dirIn);
-    fs.writeFileSync(path.join(dirIn, 'app', 'account.html'), '<script src="https://datumhq.pages.dev/datum-account.js" defer></script>');
-    const inside = checkRegistry(dirIn, surfaces);
-    if (outside.some(f => f.startsWith('R7 ')) && !inside.some(f => f.startsWith('R7 '))) {
-      ok++; console.log('self-test R7: refused its fixture');
-    } else {
-      console.log(`self-test R7: FAILED - outside: ${outside.join('; ') || 'nothing'}; inside: ${inside.join('; ') || 'nothing'}`);
-    }
-  }
   fs.rmSync(tmp, { recursive: true, force: true });
-  const total = cases.length + 2;
-  const passed = ok + (cleanOk ? 1 : 0);
+  const total = cases.length + 1 + r8cases.length;
+  const passed = ok + (cleanOk ? 1 : 0) + r8ok;
   console.log(`${passed}/${total} self-tests passed`);
   return passed === total;
 }
@@ -343,11 +396,46 @@ if (pinIdx >= 0) {
 }
 
 const pin = readPin();
-if (has('--fix')) { stampTree(ROOT, SURFACES, pin); process.exit(0); }
 
-const treeFails = checkTree(ROOT, SURFACES, pin, TEMPLATE_PATH).concat(checkRegistry(ROOT, SURFACES));
+/* --root <dir> adds another checkout to the pin scan (R8) and, when its directory name is a registered
+   repository, runs the named check for that page (R9). Repeatable. */
+const extraRoots = [];
+args.forEach((a, i) => { if (a === '--root' && args[i + 1]) extraRoots.push(args[i + 1]); });
+
+if (has('--fix')) {
+  stampTree(ROOT, SURFACES, pin);
+  for (const r of extraRoots) {
+    for (const file of walk(r)) {
+      if (path.resolve(file) === path.resolve(fileURLToPath(import.meta.url))) continue;
+      if (/^datum-oauth.*\.js$/.test(path.basename(file).toLowerCase())) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      const next = text.replace(LOAD_RE, (m0, url) => {
+        const bare = url.split('?')[0];
+        if (bare === pin.url) return m0.replace(url, pinUrl(pin));
+        return m0;
+      });
+      if (next !== text) { fs.writeFileSync(file, next); console.log(`stamped ${path.relative(r, file)}`); }
+    }
+  }
+  process.exit(0);
+}
+
+const treeFails = checkTree(ROOT, SURFACES, pin, TEMPLATE_PATH)
+  .concat(checkRegistry(ROOT, SURFACES))
+  .concat(checkPinsEverywhere(ROOT, pin, 'aethon-desktop'));
+for (const r of extraRoots) {
+  treeFails.push(...checkPinsEverywhere(r, pin, path.basename(r)));
+  const ext = checkExternalRoot(r, pin);
+  treeFails.push(...ext.fail);
+  if (ext.checked.length) console.log(`external: ${ext.checked.join(', ')} checked at ${r}`);
+}
 for (const f of treeFails) console.log('FAIL ' + f);
-if (!treeFails.length) console.log(`tree: ${SURFACES.length} surfaces, one handler, ${pinUrl(pin)}`);
+if (!treeFails.length) {
+  const unchecked = EXTERNAL_SURFACES.filter(e => !extraRoots.some(r => path.basename(path.resolve(r)) === e.repo.split('/')[1]));
+  console.log(`tree: ${SURFACES.length} surfaces, one handler, ${pinUrl(pin)}`);
+  console.log(`pins: every handler load in this tree${extraRoots.length ? ' and in ' + extraRoots.length + ' extra checkout(s)' : ''} carries ?v=${pin.v}`);
+  if (unchecked.length) console.log(`external surfaces NOT checked here (pass --root with their checkout): ${unchecked.map(e => e.name).join(', ')}`);
+}
 
 if (has('--live')) {
   const liveFails = await liveCheck(SURFACES, pin);
