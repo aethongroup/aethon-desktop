@@ -50,7 +50,20 @@
   FileWrite $9 "L ('identity: APPDATA '+$$env:APPDATA)$\r$\n"
   FileWrite $9 "L ('identity: whoami /user '+((whoami /user 2>&1) -join ' '))$\r$\n"
   FileWrite $9 "$$bits='32'; if([Environment]::Is64BitProcess){ $$bits='64' }; L ('identity: process bitness '+$$bits)$\r$\n"
-  FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  ; Which process asks is only half of it: a 32-bit reader is shown WOW6432Node for HKLM\SOFTWARE even
+  ; when it asks the same path, and a 64-bit reader never sees that view at all. So every read below is
+  ; made through an explicit RegistryView for both hives, and each view prints its own count. The path
+  ; form is kept only for the human-readable dump; the answers come from the views.
+  FileWrite $9 "$$sub='Software\Microsoft\Windows\CurrentVersion\Uninstall'$\r$\n"
+  FileWrite $9 "function KeysIn([string]$$hive,[int]$$view){$\r$\n"
+  FileWrite $9 "  if($$hive -eq 'HKCU'){ $$h=[Microsoft.Win32.RegistryHive]::CurrentUser } else { $$h=[Microsoft.Win32.RegistryHive]::LocalMachine }$\r$\n"
+  FileWrite $9 "  if($$view -eq 64){ $$v=[Microsoft.Win32.RegistryView]::Registry64 } else { $$v=[Microsoft.Win32.RegistryView]::Registry32 }$\r$\n"
+  FileWrite $9 "  $$b=[Microsoft.Win32.RegistryKey]::OpenBaseKey($$h,$$v); $$out=@()$\r$\n"
+  FileWrite $9 "  $$k=$$b.OpenSubKey($$sub)$\r$\n"
+  FileWrite $9 "  if($$k){ foreach($$n in $$k.GetSubKeyNames()){ $$sk=$$k.OpenSubKey($$n); if($$sk){ $$out+=[pscustomobject]@{Hive=$$hive;View=$$view;Name=$$n;DisplayName=$$sk.GetValue('DisplayName');Un=$$sk.GetValue('UninstallString')}; $$sk.Close() } }; $$k.Close() }$\r$\n"
+  FileWrite $9 "  $$b.Close(); return ,$$out }$\r$\n"
+  FileWrite $9 "function AllEntries(){ $$o=@(); foreach($$hv in 'HKCU','HKLM'){ foreach($$vw in 64,32){ $$o+=@(KeysIn $$hv $$vw) } }; return ,$$o }$\r$\n"
+  FileWrite $9 "function SentrixKeys(){ return ,@(AllEntries | Where-Object { $$_.DisplayName -like 'Sentrix*' }) }$\r$\n"
   ; The count alone cannot say why a reader saw nothing: the same query can be answered from two
   ; registry views, and a filter can reject an entry that is right there. So every root is printed
   ; with how many subkeys it returned and every DisplayName in brackets, by a reader that names its
@@ -58,14 +71,13 @@
   ; installed the old build and read one entry from HKCU, and nothing in the log could say which of
   ; those explanations it was.
   FileWrite $9 "L ('powershell: '+(Get-Host).Version+' 64bit-process '+[Environment]::Is64BitProcess+' user '+(whoami))$\r$\n"
-  FileWrite $9 "foreach($$r in $$roots){ $$k=@(Get-ChildItem $$r -ErrorAction SilentlyContinue); L ('root '+$$r+' : '+$$k.Count+' subkey(s)')$\r$\n"
-  FileWrite $9 "  foreach($$s in $$k){ $$p=Get-ItemProperty $$s.PSPath -ErrorAction SilentlyContinue; L ('  '+$$s.PSChildName+' DisplayName=['+$$p.DisplayName+']') } }$\r$\n"
+  FileWrite $9 "foreach($$hv in 'HKCU','HKLM'){ foreach($$vw in 64,32){ $$ks=@(KeysIn $$hv $$vw); L ('view '+$$hv+' '+$$vw+'-bit : '+$$ks.Count+' subkey(s)'); foreach($$s in $$ks){ L ('  '+$$s.Name+' DisplayName=['+$$s.DisplayName+']') } } }$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'sentrix processes stopped'$\r$\n"
   FileWrite $9 "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
   FileWrite $9 "L ('this installer: '+$$self)$\r$\n"
   FileWrite $9 "$$found=@()$\r$\n"
-  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$found+=[pscustomobject]@{Key=$$_.PSPath;Name=$$p.DisplayName;Un=$$p.UninstallString} } } }$\r$\n"
+  FileWrite $9 "$$found=@(SentrixKeys | ForEach-Object { [pscustomobject]@{Hive=$$_.Hive;View=$$_.View;Name=$$_.Name;Key=($$_.Hive+' '+$$_.View+'-bit '+$$_.Name);Un=$$_.Un} })$\r$\n"
   FileWrite $9 "L ('old entries found: '+$$found.Count)$\r$\n"
   FileWrite $9 "foreach($$e in $$found){ L ('entry: '+$$e.Name+' | '+$$e.Un) }$\r$\n"
   FileWrite $9 "if($$found.Count -gt 0){$\r$\n"
@@ -94,11 +106,15 @@
   FileWrite $9 "  } else { L 'entry has no UninstallString, nothing to run' }$\r$\n"
   FileWrite $9 "} else { L 'no old entry, nothing to uninstall' }$\r$\n"
   FileWrite $9 "$$left=@()$\r$\n"
-  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$left+=$$_.PSPath } } }$\r$\n"
+  FileWrite $9 "$$left=@(SentrixKeys | ForEach-Object { $$_.Hive+' '+$$_.View+'-bit '+$$_.Name })$\r$\n"
   FileWrite $9 "L ('entries left after uninstaller: '+$$left.Count)$\r$\n"
-  FileWrite $9 "foreach($$k in $$left){ L ('removing stale key directly: '+$$k); Remove-Item -LiteralPath $$k -Recurse -Force -ErrorAction SilentlyContinue }$\r$\n"
+  FileWrite $9 "foreach($$e in @(SentrixKeys)){ L ('removing stale key directly: '+$$e.Hive+' '+$$e.View+'-bit '+$$e.Name)$\r$\n"
+  FileWrite $9 "  if($$e.Hive -eq 'HKCU'){ $$h=[Microsoft.Win32.RegistryHive]::CurrentUser } else { $$h=[Microsoft.Win32.RegistryHive]::LocalMachine }$\r$\n"
+  FileWrite $9 "  if($$e.View -eq 64){ $$v=[Microsoft.Win32.RegistryView]::Registry64 } else { $$v=[Microsoft.Win32.RegistryView]::Registry32 }$\r$\n"
+  FileWrite $9 "  $$b=[Microsoft.Win32.RegistryKey]::OpenBaseKey($$h,$$v); $$k2=$$b.OpenSubKey($$sub,$$true)$\r$\n"
+  FileWrite $9 "  if($$k2){ try{ $$k2.DeleteSubKeyTree($$e.Name); L ('deleted '+$$e.Hive+' '+$$e.View+'-bit '+$$e.Name) }catch{ L ('delete failed: '+$$_.Exception.Message) }; $$k2.Close() } else { L 'key not openable for delete' }; $$b.Close() }$\r$\n"
   FileWrite $9 "$$left2=@()$\r$\n"
-  FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$left2+=$$_.PSPath } } }$\r$\n"
+  FileWrite $9 "$$left2=@(SentrixKeys | ForEach-Object { $$_.Hive+' '+$$_.View+'-bit '+$$_.Name })$\r$\n"
   FileWrite $9 "L ('entries left after direct removal: '+$$left2.Count)$\r$\n"
   FileWrite $9 "$$old=$$env:APPDATA+'\Sentrix'; $$new=$$env:APPDATA+'\IDENT'$\r$\n"
   FileWrite $9 "if(Test-Path $$old){$\r$\n"
@@ -130,7 +146,20 @@
   FileOpen $9 "$TEMP\ident-hook.log" a
   FileWrite $9 "script written to $TEMP\ident-migrate.ps1, running it$\r$\n"
   FileClose $9
-  nsExec::ExecToLog 'cmd /c powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1" >> "$TEMP\ident-ps.log" 2>&1 < NUL'
+  ; A 32-bit setup process resolves `powershell` through a redirected System32 and gets the 32-bit
+  ; PowerShell, which reads the 32-bit registry view. Sysnative exists only for a 32-bit process and
+  ; resolves to the real System32, so the hook runs 64-bit where that is possible and falls back to
+  ; System32 where it is already 64-bit. The choice is made in a wrapper script so it is made at run
+  ; time by the process that is actually running, not guessed here.
+  FileOpen $8 "$TEMP\ident-run.cmd" w
+  FileWrite $8 "@echo off$\r$\n"
+  FileWrite $8 "set $\"PSEXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe$\"$\r$\n"
+  FileWrite $8 "if exist $\"%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe$\" set $\"PSEXE=%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe$\"$\r$\n"
+  FileWrite $8 "echo launching %PSEXE% >> $\"%TEMP%\ident-ps.log$\"$\r$\n"
+  FileWrite $8 "$\"%PSEXE%$\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File $\"%TEMP%\ident-migrate.ps1$\" >> $\"%TEMP%\ident-ps.log$\" 2>&1 < NUL$\r$\n"
+  FileWrite $8 "exit /b %ERRORLEVEL%$\r$\n"
+  FileClose $8
+  nsExec::ExecToLog 'cmd /c "$TEMP\ident-run.cmd"'
   Pop $0
 
   FileOpen $9 "$TEMP\ident-hook.log" a
@@ -151,6 +180,7 @@
   FileClose $9
 
   Delete "$TEMP\ident-migrate.ps1"
+  Delete "$TEMP\ident-run.cmd"
   Pop $9
   Pop $8
   Pop $1
