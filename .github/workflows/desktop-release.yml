@@ -51,10 +51,6 @@ on:
         required: false
         default: '#05070f'
         type: string
-      serve_scheme:
-        description: 'Serve the packaged shell from a privileged custom scheme instead of file://, so the page can fetch() its own files and start a Worker. Empty (the default) keeps file:// exactly as every product has it today. A product opts in only when its own gate proves the scheme works for it.'
-        required: false
-        default: ''
       expected_shell:
         description: Optional. The shell build the page must carry (v326). Empty means print it.
         required: false
