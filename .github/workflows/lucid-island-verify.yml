@@ -1,0 +1,77 @@
+# LUCID Island - Windows verification.
+#
+# Separate from any build workflow on purpose: a red verification must never
+# block a build, and a green build must never be read as verification.
+#
+# Every check writes pass / fail / could-not-run into results.json. A check
+# that could not run fails the job: a green run that skipped the thing it was
+# named for is worse than a red one.
+
+name: lucid-island-verify
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lucid-island/**'
+      - '.github/workflows/lucid-island-verify.yml'
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: lucid-island
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Package (win32-x64)
+        run: node tools/build-win.mjs
+
+      - name: Verify on Windows
+        shell: pwsh
+        env:
+          LUCID_ISLAND_DEBUG: '1'
+        run: |
+          $sha = (git rev-parse --short HEAD)
+          pwsh -NoProfile -File verify/verify-island.ps1 -OutDir "verify-out/$sha" -AppPath "dist/LUCID Island-win32-x64/LUCID Island.exe"
+
+      - name: Show results
+        if: always()
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse --short HEAD)
+          $f = "verify-out/$sha/results.json"
+          if (Test-Path $f) { Get-Content $f -Raw } else { Write-Host "results.json was not written" }
+
+      - name: Upload verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-island-verify-${{ github.sha }}
+          path: lucid-island/verify-out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Fail when a check did not pass
+        if: always()
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse --short HEAD)
+          $f = "verify-out/$sha/results.json"
+          if (-not (Test-Path $f)) { throw "no results.json: verification did not run" }
+          $r = Get-Content $f -Raw | ConvertFrom-Json
+          $bad = $r.checks | Where-Object { $_.status -ne 'pass' }
+          if ($bad) {
+            $bad | ForEach-Object { Write-Host ("{0}: {1} - {2}" -f $_.name, $_.status, $_.detail) }
+            throw "$($bad.Count) check(s) did not pass"
+          }
+          Write-Host "all checks passed"
