@@ -63,7 +63,14 @@ FILES = {
     'version.json': (b'{', 0),
     'icon.svg': (b'<svg', 0),
     'icon-192.png': (b'\x89PNG', 0),
+    'icon-256.png': (b'\x89PNG', 0),
     'icon-512.png': (b'\x89PNG', 0),
+    # The page asks its own bundle for these two by name, and the bundle did not carry them: run
+    # 48218735667 packaged v332 and failed with "the page asked for 3 files it did not get -
+    # favicon-16.png, favicon-32.png, icon-256.png - 3 of the 39 files missing". The live site serves
+    # all three (200 each), so the list was short, not the site.
+    'favicon-16.png': (b'\x89PNG', 0),
+    'favicon-32.png': (b'\x89PNG', 0),
     # The opening screen: the page's first frame is the launch drawable's own
     # mark, so the APK must carry both files or the start is a blank window.
     'orion-open.js': (b'', 3000),
