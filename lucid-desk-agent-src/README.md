@@ -109,3 +109,42 @@ PowerShell 7.4.6's own parser.
 Not verified: every Windows API call at runtime - UI Automation, SendInput,
 screen capture, Windows OCR, Start-menu launching, Word/LibreOffice conversion.
 No Windows machine was available to this lane.
+
+## Pipe contract (what the island reads)
+
+Two shapes go over `\\.\pipe\lucid-agent-v1`, and the card never invents a third.
+
+The agent's own events (`plan`, `step`, `permission`, `ask`, `result`, `state`, `stopped`) carry the detail. After every one of them it also emits the island lane's shape, so the strip and the card can only ever show the same thing:
+
+```json
+{
+  "v": 1, "op": "agent", "event": "agent",
+  "id": "pl1a2b3c4", "title": "...",
+  "state": "running | done | stopped | waiting",
+  "steps": [{ "n": 1, "id": "s1", "label": "...", "detail": "...", "status": "done", "gated": false, "summary": "..." }],
+  "progress": { "value": 3, "max": 10, "label": "3 / 10" },
+  "footer": "...", "notice": "...", "canStop": true,
+  "dir": "rtl",
+  "orb": { "state": "working", "asset": "assets/orb/orb-working.png" }
+}
+```
+
+The orb is the island's own four files, copied unchanged into `assets/orb/` (128x128, idle/listening/working/done). The card picks the file from the state, it never draws a character: `waiting` shows listening because the agent is waiting on him, `stopped` falls back to idle because nothing is running.
+
+Inbound, the same op takes an action: `{"v":1,"op":"agent","action":"stop"}`, plus `approve`/`deny` with `id`, and `decide` with `request_id` and `decision`.
+
+The confirm card has no home in the plan shape, so it rides on the same op as an optional `confirm` object emitted with `state: "waiting"`: `{title, lines[], irreversible, irreversible_text, action_hint, answers[{key,decision,label}], default_decision, focus}`. Three answers, default deny, focus on cancel, and `decide` is the only way to answer it. It is cleared the moment it is answered or stopped.
+
+## Compose-only sending
+
+`send_message` prepares the message and stops. It resolves the name to a real contact, shows the exact words, binds the approval to the SHA-256 of those words and the attachment list, then opens the user's own app with the words ready. The last press is his, and the card says so: the confirm card for this path reads "أجهّز الرسالة لـ…؟" with "أيوه، جهّزها", `irreversible: false`, and a line telling him he presses send himself. The step line reads "الرسالة جاهزة في WhatsApp، دوس إرسال"، never "اتبعتت".
+
+- `src/compose.js` builds the request and holds no key path at all: it cannot press send, so "it sent something" is not a thing this module can do.
+- A WhatsApp contact with a number gets `whatsapp://send?phone=…&text=…`; with no number it opens WhatsApp and says he picks the chat. No number is ever invented, and a three-digit number is not a number.
+- An email contact gets `mailto:` with the body encoded exactly. A malformed address falls back to the clipboard instead of opening the wrong thing.
+- A file never rides in a link. It is flagged `manual_attach` and the card names it.
+- The words always go to the clipboard first, so nothing is lost if the app opens somewhere else.
+- `send.CHANNELS[x].sends` decides the sentence: only a channel that really delivers may say "اتبعتت". A composer that fails fails the step; it never reports a delivery.
+- `verify/compose-check.ps1` proves the three things that can be proven on Windows: which handlers exist, that the exact Arabic words survive into the clipboard, and that `ps/compose.ps1` contains no key or click path at all.
+
+Contacts come from a JSON file (`LUCID_CONTACTS`) today. There is no Windows address book yet, so "send to a person by name" works only for names in that file.

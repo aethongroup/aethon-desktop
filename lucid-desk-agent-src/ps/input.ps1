@@ -1,5 +1,14 @@
 # Clicks and keystrokes. Text is sent as Unicode scan codes so Arabic lands
 # exactly as written, whatever keyboard layout is active.
+#
+# Two things here are load-bearing, and both were wrong once:
+#   1. SendInput reports the events it accepted, not the characters that landed.
+#      A session-2 desktop can accept every key and deliver none, so the caller
+#      must judge by reading the text back out of the app. This script reports
+#      what SendInput returned and never claims more.
+#   2. Keys only arrive if the target window really holds the input focus. So
+#      -TargetHwnd makes this script establish focus and prove it before a
+#      single key is sent, and refuse to type if it cannot.
 param(
   [string]$Mode = 'click',
   [int]$X = 0,
@@ -8,7 +17,9 @@ param(
   [int]$Count = 1,
   [string]$Text = '',
   [string]$TextFile = '',
-  [string]$Key = ''
+  [string]$Key = '',
+  [long]$TargetHwnd = 0,
+  [string]$FocusClass = 'Edit'
 )
 if ($TextFile) { $Text = [System.IO.File]::ReadAllText($TextFile, [System.Text.Encoding]::UTF8) }
 $ErrorActionPreference = 'Stop'
@@ -25,31 +36,114 @@ public class LucidInput {
   public const uint INPUT_KEYBOARD = 1;
   public const uint KEYEVENTF_KEYUP = 0x0002;
   public const uint KEYEVENTF_UNICODE = 0x0004;
-  public static void SendUnicode(char c) {
+  public static uint SendUnicode(char c) {
     INPUT[] a = new INPUT[2];
     a[0].type = INPUT_KEYBOARD; a[0].ki.wScan = (ushort)c; a[0].ki.dwFlags = KEYEVENTF_UNICODE;
     a[1].type = INPUT_KEYBOARD; a[1].ki.wScan = (ushort)c; a[1].ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
-    SendInput(2, a, Marshal.SizeOf(typeof(INPUT)));
+    return SendInput(2, a, Marshal.SizeOf(typeof(INPUT)));
   }
-  public static void SendVk(ushort vk) {
+  public static uint SendVk(ushort vk) {
     INPUT[] a = new INPUT[2];
     a[0].type = INPUT_KEYBOARD; a[0].ki.wVk = vk;
     a[1].type = INPUT_KEYBOARD; a[1].ki.wVk = vk; a[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, a, Marshal.SizeOf(typeof(INPUT)));
+    return SendInput(2, a, Marshal.SizeOf(typeof(INPUT)));
   }
-  public static void SendVkDown(ushort vk) {
+  public static uint SendVkDown(ushort vk) {
     INPUT[] a = new INPUT[1];
     a[0].type = INPUT_KEYBOARD; a[0].ki.wVk = vk;
-    SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+    return SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
   }
-  public static void SendVkUp(ushort vk) {
+  public static uint SendVkUp(ushort vk) {
     INPUT[] a = new INPUT[1];
     a[0].type = INPUT_KEYBOARD; a[0].ki.wVk = vk; a[0].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+    return SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
   }
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetFocus();
+  [DllImport("user32.dll")] public static extern IntPtr SetFocus(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 }
 "@
   $LEFTDOWN = 0x0002; $LEFTUP = 0x0004; $RIGHTDOWN = 0x0008; $RIGHTUP = 0x0010
+
+  # Establish keyboard focus on the window we are about to type into, and prove
+  # it. Returns what actually happened, so a person can tell "focus was never
+  # there" from "the app ignored the keys".
+  function Ensure-Focus([long]$target, [string]$childClass) {
+    $r = [ordered]@{
+      ok = $false
+      target = $target
+      foreground_before = 0
+      foreground_after = 0
+      focus_after = 0
+      child_focused = $false
+      method = 'none'
+      reason = ''
+    }
+    if ($target -eq 0) { $target = [int64][LucidInput]::GetForegroundWindow(); $r.target = $target }
+    if ($target -eq 0) { $r.reason = 'no_foreground_window'; return $r }
+    if (-not [LucidInput]::IsWindow([IntPtr]$target)) { $r.reason = 'target_is_not_a_window'; return $r }
+    $r.foreground_before = [int64][LucidInput]::GetForegroundWindow()
+    if ($r.foreground_before -eq $target) {
+      $r.ok = $true; $r.method = 'already_foreground'
+    } else {
+      [void][LucidInput]::ShowWindow([IntPtr]$target, 9)
+      [void][LucidInput]::SetForegroundWindow([IntPtr]$target)
+      for ($i = 0; $i -lt 12; $i++) {
+        Start-Sleep -Milliseconds 60
+        if ([int64][LucidInput]::GetForegroundWindow() -eq $target) { $r.ok = $true; $r.method = 'set_foreground'; break }
+      }
+      if (-not $r.ok) {
+        # A window owned by another thread can refuse the foreground; joining its
+        # input queue is what lets SetForegroundWindow and SetFocus through.
+        $owner = 0
+        $tid = [LucidInput]::GetWindowThreadProcessId([IntPtr]$target, [ref]$owner)
+        $cur = [LucidInput]::GetCurrentThreadId()
+        $attached = $false
+        try {
+          if ($tid -ne 0 -and $tid -ne $cur) { $attached = [LucidInput]::AttachThreadInput($cur, $tid, $true) }
+          [void][LucidInput]::BringWindowToTop([IntPtr]$target)
+          [void][LucidInput]::SetForegroundWindow([IntPtr]$target)
+          [void][LucidInput]::SetFocus([IntPtr]$target)
+          for ($i = 0; $i -lt 15; $i++) {
+            Start-Sleep -Milliseconds 60
+            if ([int64][LucidInput]::GetForegroundWindow() -eq $target) { $r.ok = $true; $r.method = 'attach_thread_input'; break }
+          }
+        } finally {
+          if ($attached) { [void][LucidInput]::AttachThreadInput($cur, $tid, $false) }
+        }
+      }
+    }
+    if ($r.ok -and $childClass) {
+      $child = [LucidInput]::FindWindowEx([IntPtr]$target, [IntPtr]::Zero, $childClass, $null)
+      if ($child -ne [IntPtr]::Zero) {
+        $owner = 0
+        $tid = [LucidInput]::GetWindowThreadProcessId([IntPtr]$target, [ref]$owner)
+        $cur = [LucidInput]::GetCurrentThreadId()
+        $attached = $false
+        try {
+          if ($tid -ne 0 -and $tid -ne $cur) { $attached = [LucidInput]::AttachThreadInput($cur, $tid, $true) }
+          [void][LucidInput]::SetFocus($child)
+          Start-Sleep -Milliseconds 80
+          $r.focus_after = [int64][LucidInput]::GetFocus()
+          $r.child_focused = ($r.focus_after -eq [int64]$child)
+        } finally {
+          if ($attached) { [void][LucidInput]::AttachThreadInput($cur, $tid, $false) }
+        }
+      }
+    }
+    $r.foreground_after = [int64][LucidInput]::GetForegroundWindow()
+    if ($r.focus_after -eq 0) { $r.focus_after = [int64][LucidInput]::GetFocus() }
+    if (-not $r.ok) { $r.reason = 'focus_not_established' }
+    return $r
+  }
 
   if ($Mode -eq 'click') {
     [void][LucidInput]::SetCursorPos($X, $Y)
@@ -69,21 +163,48 @@ public class LucidInput {
   }
 
   if ($Mode -eq 'type') {
-    $n = 0
+    $focus = Ensure-Focus $TargetHwnd $FocusClass
+    if (-not $focus.ok) {
+      # Refuse rather than type into nothing: a healthy-looking key count is
+      # worse than an honest refusal.
+      @{ ok = $false; reason = $focus.reason; typed_chars = 0; sent_events = 0; expected_events = 0; chars_requested = $Text.Length; focus = $focus } | ConvertTo-Json -Compress -Depth 5
+      exit 0
+    }
+    $accepted = 0
+    $expected = 0
     foreach ($ch in $Text.ToCharArray()) {
-      if ($ch -eq "`n") { [LucidInput]::SendVk(0x0D) }
-      elseif ($ch -eq "`t") { [LucidInput]::SendVk(0x09) }
-      else { [LucidInput]::SendUnicode($ch) }
-      $n++
+      $n = 0
+      if ($ch -eq "`n") { $n = [LucidInput]::SendVk(0x0D) }
+      elseif ($ch -eq "`t") { $n = [LucidInput]::SendVk(0x09) }
+      else { $n = [LucidInput]::SendUnicode($ch) }
+      $accepted += [int]$n
+      $expected += 2
       Start-Sleep -Milliseconds 3
     }
-    @{ ok = $true; chars = $n } | ConvertTo-Json -Compress
+    # typed_chars is what SendInput accepted, not what the app received. The
+    # caller's read-back decides; this number is context beside it.
+    @{
+      ok = ($expected -gt 0 -and $accepted -eq $expected)
+      typed_chars = [int][math]::Floor($accepted / 2)
+      sent_events = $accepted
+      expected_events = $expected
+      chars_requested = $Text.Length
+      focus = $focus
+    } | ConvertTo-Json -Compress -Depth 5
     exit 0
   }
 
   if ($Mode -eq 'key') {
     # "ctrl+shift+s", "enter", "f5", "a". Modifiers are held down around the key
     # so combinations actually reach the app instead of a bare letter.
+    $focus = $null
+    if ($TargetHwnd -ne 0) {
+      $focus = Ensure-Focus $TargetHwnd ''
+      if (-not $focus.ok) {
+        @{ ok = $false; reason = $focus.reason; key = $Key; focus = $focus } | ConvertTo-Json -Compress -Depth 5
+        exit 0
+      }
+    }
     $map = @{ enter = 0x0D; tab = 0x09; esc = 0x1B; escape = 0x1B; space = 0x20; backspace = 0x08; delete = 0x2E; insert = 0x2D; up = 0x26; down = 0x28; left = 0x25; right = 0x27; home = 0x24; end = 0x23; pageup = 0x21; pagedown = 0x22; f1 = 0x70; f2 = 0x71; f3 = 0x72; f4 = 0x73; f5 = 0x74; f6 = 0x75; f7 = 0x76; f8 = 0x77; f9 = 0x78; f10 = 0x79; f11 = 0x7A; f12 = 0x7B }
     $mods = @{ ctrl = 0x11; control = 0x11; shift = 0x10; alt = 0x12; win = 0x5B; meta = 0x5B }
     $parts = @($Key.ToLower().Split('+') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
@@ -98,11 +219,11 @@ public class LucidInput {
     if ($map.ContainsKey($name)) { $vk = [uint16]$map[$name] }
     elseif ($name.Length -eq 1 -and $name -match '^[a-z0-9]$') { $vk = [uint16][char]::ToUpper($name) }
     if ($null -eq $vk) { @{ ok = $false; reason = 'unknown_key'; key = $Key } | ConvertTo-Json -Compress; exit 0 }
-    foreach ($m in $modVks) { [LucidInput]::SendVkDown($m) }
-    [LucidInput]::SendVkDown($vk)
-    [LucidInput]::SendVkUp($vk)
-    for ($i = $modVks.Count - 1; $i -ge 0; $i--) { [LucidInput]::SendVkUp([uint16]$modVks[$i]) }
-    @{ ok = $true; key = $Key; vk = $vk; modifiers = $modVks.Count } | ConvertTo-Json -Compress
+    foreach ($m in $modVks) { [void][LucidInput]::SendVkDown($m) }
+    [void][LucidInput]::SendVkDown($vk)
+    [void][LucidInput]::SendVkUp($vk)
+    for ($i = $modVks.Count - 1; $i -ge 0; $i--) { [void][LucidInput]::SendVkUp([uint16]$modVks[$i]) }
+    @{ ok = $true; key = $Key; vk = $vk; modifiers = $modVks.Count; focus = $focus } | ConvertTo-Json -Compress -Depth 5
     exit 0
   }
 

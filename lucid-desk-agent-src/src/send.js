@@ -36,11 +36,13 @@ function assertApproved(d, approval) {
 // it opens the user's own app with the words ready and stops short of sending.
 const CHANNELS = {
   compose: {
+    sends: false,
     available: () => true,
     // Opens WhatsApp Desktop / Mail with the draft prefilled. The user presses send.
     prepare: async (d, deps) => deps.compose(d)
   },
   telegram: {
+    sends: true,
     available: (deps) => Boolean(deps && deps.telegramBotToken),
     // A bot can only DM people who started it, so the contact must carry a chat_id.
     prepare: async (d, deps) => {
@@ -52,4 +54,10 @@ const CHANNELS = {
   }
 };
 
-module.exports = { draft, assertApproved, hashText, CHANNELS, SendError };
+// Only a channel that really delivers counts as sending. Everything else
+// prepares and hands the last press to the user.
+function sends(channel) {
+  return Boolean(CHANNELS[channel] && CHANNELS[channel].sends);
+}
+
+module.exports = { draft, assertApproved, hashText, CHANNELS, SendError, sends };

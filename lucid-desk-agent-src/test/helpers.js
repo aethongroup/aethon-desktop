@@ -52,7 +52,10 @@ class Harness {
       llm: cfg.llm || null,
       vision: cfg.vision || null,
       convert: cfg.convert || (async () => ({ ok: true, out: '/tmp/out.pdf', via: 'word' })),
-      compose: async (d) => { this.composed.push(d); return { ok: true, prepared: true }; },
+      compose: async (d) => {
+        this.composed.push(d);
+        return { ok: true, sent: false, prepared: true, app: 'WhatsApp', manual_attach: d.attachments.length > 0 };
+      },
       telegramBotToken: null,
       telegramSend: async (id, text) => { this.sent.push({ id, text }); return { ok: true }; },
       win: cfg.win || fakeWin()

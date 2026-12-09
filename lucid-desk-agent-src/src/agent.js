@@ -11,6 +11,7 @@ const send = require('./send');
 const contactsMod = require('./contacts');
 const files = require('./files');
 const card = require('./card');
+const agentCard = require('./agent-card');
 
 function deferred() {
   let resolve;
@@ -27,10 +28,28 @@ class Agent {
     this.abort = null;
     this.planWaiter = null;
     this.askWaiter = null;
+    this.lastResult = null;
+    this.pendingConfirm = null;
+    this.stopAnywhere = Boolean(this.deps.stopAnywhere);
     if (this.deps.perms) this.deps.perms.onRequest = (req) => this.emitPermission(req);
   }
 
-  emit(evt) { this.deps.emit(Object.assign({ v: 1 }, evt)); }
+  emit(evt) {
+    // Every result path, including the ones that never reach finish(), leaves
+    // the terminal state the card shows. Capture it here so none can be missed.
+    if (evt.event === 'result') this.lastResult = evt;
+    this.deps.emit(Object.assign({ v: 1 }, evt));
+    if (evt.event !== 'agent') this.emitAgent();
+  }
+
+  // The island lane's contract shape, emitted after every event so the strip and
+  // the card always show the same thing. Written straight to the sink so it can
+  // never recurse, and it must never break the task it describes.
+  emitAgent() {
+    try {
+      this.deps.emit(agentCard.project(this, { lang: this.deps.lang, stopAnywhere: this.stopAnywhere }));
+    } catch (e) { /* projection failure is not task failure */ }
+  }
   emitState(extra) { this.emit(Object.assign({ event: 'state', state: this.state }, extra || {})); }
 
   publicSteps(steps) {
@@ -59,6 +78,14 @@ class Agent {
       case 'answer': return this.onAnswer(msg);
       case 'stop': return this.onStop();
       case 'state': this.emitState(); return;
+      case 'agent': {
+        // The island lane's inbound shape: one op, an action.
+        if (msg.action === 'stop') return this.onStop();
+        if (msg.action === 'decide' && msg.request_id) return this.deps.perms.decide(msg.request_id, msg.decision);
+        if (msg.action === 'approve' && msg.id) return this.onPlanDecision({ planId: msg.id }, true);
+        if (msg.action === 'deny' && msg.id) return this.onPlanDecision({ planId: msg.id }, false);
+        return;
+      }
       case 'permissions.list': this.emit({ event: 'permissions', grants: this.deps.perms.list() }); return;
       case 'permissions.revoke': {
         const done = this.deps.perms.revoke(msg.id || msg.key);
@@ -159,6 +186,7 @@ class Agent {
 
   onStop() {
     this.stopFlag = true;
+    this.pendingConfirm = null;
     this.deps.perms.denyAllPending();
     if (this.abort) this.abort.abort();
     if (this.planWaiter) { this.planWaiter.resolve('deny'); this.planWaiter = null; }
@@ -168,6 +196,7 @@ class Agent {
 
   emitPermission(req) {
     const cons = describe.consequence(req.step);
+    this.pendingConfirm = card.confirmCard({ step: req.step, lang: this.deps.lang });
     const was = this.state;
     this.state = 'awaiting_permission';
     this.emitState({ requestId: req.requestId });
@@ -187,7 +216,10 @@ class Agent {
       focus: 'cancel',
       card: card.confirmCard({ step: req.step, lang: this.deps.lang })
     });
-    const restore = () => { if (this.state === 'awaiting_permission') { this.state = was; this.emitState(); } };
+    const restore = () => {
+      this.pendingConfirm = null;
+      if (this.state === 'awaiting_permission') { this.state = was; this.emitState(); }
+    };
     const origDecide = this.deps.perms.decide.bind(this.deps.perms);
     this.deps.perms.decide = (id, decision) => {
       const r = origDecide(id, decision);
@@ -344,6 +376,7 @@ class Agent {
     } else {
       finished.message_ar = 'خلصت ' + done.length + ' خطوة.';
     }
+    this.lastResult = finished;
     if (wasRunning) this.emitState();
     this.emit(finished);
     return finished;

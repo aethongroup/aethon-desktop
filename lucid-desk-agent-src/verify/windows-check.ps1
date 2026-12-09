@@ -123,21 +123,50 @@ Check 'uia-dump' {
 }
 
 Check 'type-arabic-and-read-back' {
-  # Types an Arabic sentence with SendInput unicode, then copies it back out of
-  # the app and reads the clipboard. Proves typing and the clipboard together.
+  # Types an Arabic sentence with SendInput unicode into a window this check
+  # opens itself, then copies it back out and reads the clipboard. The verdict
+  # is the read-back: a session can accept every key event and deliver none, so
+  # a healthy event count proves nothing about what a person would see.
   $phrase = 'لوسيد جاهز 123'
   $textFile = Join-Path $work 'phrase.txt'
   [System.IO.File]::WriteAllText($textFile, $phrase, [System.Text.Encoding]::UTF8)
-  $typed = & (Join-Path $psDir 'input.ps1') -Mode 'type' -TextFile $textFile | ConvertFrom-Json
-  Start-Sleep -Milliseconds 400
+  $np = Start-Process notepad -PassThru
+  $hwnd = 0
+  for ($i = 0; $i -lt 40; $i++) {
+    Start-Sleep -Milliseconds 150
+    try { $np.Refresh() } catch { }
+    if ($np.MainWindowHandle -ne 0) { $hwnd = [int64]$np.MainWindowHandle; break }
+  }
+  if ($hwnd -eq 0) {
+    return @{ status = 'could_not_run'; reason = 'no_notepad_window'; note = 'notepad did not present a window in this session'; pid = $np.Id }
+  }
+  $typed = & (Join-Path $psDir 'input.ps1') -Mode 'type' -TextFile $textFile -TargetHwnd $hwnd | ConvertFrom-Json
+  Start-Sleep -Milliseconds 500
   $shot = Shot '04-arabic-typed'
-  [void](& (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+a')
-  Start-Sleep -Milliseconds 150
-  [void](& (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+c')
-  Start-Sleep -Milliseconds 400
+  $sel = & (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+a' -TargetHwnd $hwnd | ConvertFrom-Json
+  Start-Sleep -Milliseconds 200
+  $copied = & (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+c' -TargetHwnd $hwnd | ConvertFrom-Json
+  Start-Sleep -Milliseconds 500
   $clip = & (Join-Path $psDir 'clipboard.ps1') -Mode 'get' | ConvertFrom-Json
   $got = ([string]$clip.text).Trim()
-  @{ ok = ($got -eq $phrase); typed_chars = $typed.chars; expected = $phrase; got = $got; shot = $shot }
+  @{
+    ok = ($got -eq $phrase)
+    expected = $phrase
+    got = $got
+    typed_chars = $typed.typed_chars
+    sent_events = $typed.sent_events
+    expected_events = $typed.expected_events
+    chars_requested = $typed.chars_requested
+    input_ok = $typed.ok
+    input_reason = $typed.reason
+    focus = $typed.focus
+    select_key_ok = $sel.ok
+    copy_key_ok = $copied.ok
+    clipboard_ok = $clip.ok
+    window = $hwnd
+    shot = $shot
+    note = 'verdict is the clipboard read-back; typed_chars is context, not a result'
+  }
 }
 
 Check 'ocr' {

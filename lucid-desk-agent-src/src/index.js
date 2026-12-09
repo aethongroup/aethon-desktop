@@ -15,6 +15,8 @@ const uia = require('./win/uia');
 const input = require('./win/input');
 const clipboard = require('./win/clipboard');
 const apps = require('./win/apps');
+const composeMod = require('./compose');
+const winCompose = require('./win/compose');
 
 const VERSION = '0.1.0';
 const DEFAULT_PIPE = process.platform === 'win32' ? '\\\\.\\pipe\\lucid-agent-v1' : path.join(os.tmpdir(), 'lucid-agent-v1.sock');
@@ -53,7 +55,11 @@ function createAgent(config) {
     llm: c.llm || null,
     vision: c.vision || null,
     convert: c.convert || makeConverter(),
-    compose: c.compose || (async (d) => ({ ok: true, prepared: true, note: 'compose adapter not configured' })),
+    // Compose-only sending is the default because it is the only one that needs
+    // nothing from the user's accounts. It opens the app with the approved words
+    // ready and stops; the last press is his. A missing opener is a failure, not
+    // a quiet success.
+    compose: c.compose || composeMod.makeComposer({ open: winCompose.open }),
     telegramBotToken: c.telegramBotToken || null,
     telegramSend: c.telegramSend || (async () => ({ ok: false, reason: 'no_telegram' })),
     win: c.win || { screen, uia, input, clipboard, apps }

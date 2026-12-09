@@ -9,6 +9,9 @@ function humanSize(bytes) {
   return (b / (1024 * 1024 * 1024)).toFixed(2) + ' جيجا';
 }
 
+const compose = require('./compose');
+const sendMod = require('./send');
+
 const CHANNEL_AR = { compose: 'هفتح البرنامج والكلام جاهز', telegram: 'بوت لوسيد على تليجرام', whatsapp: 'واتساب', mail: 'الإيميل' };
 
 function consequence(step) {
@@ -41,13 +44,37 @@ function consequence(step) {
   }
   if (s.kind === 'send_message') {
     const d = s.prepared && s.prepared.draft;
+    const contact = (d && d.contact) || s.contact || {};
+    const channel = (d && d.channel) || s.channel || 'compose';
+    const req = compose.buildRequest({
+      text: (d && d.text) || '',
+      contact,
+      attachments: (d && d.attachments) || []
+    });
+    const words = ['الكلام: ' + JSON.stringify((d && d.text) || '')];
+    if (d && d.attachments && d.attachments.length) {
+      words.push('مرفق: ' + d.attachments.join(', ') + ' (هترفعه بنفسك، مفيش لينك بيشيل ملف)');
+    }
+    if (!sendMod.sends(channel)) {
+      // Nothing leaves the machine on this path: LUCID opens the app with the
+      // words ready and the user presses send. Calling that irreversible would
+      // be a lie, and calling it sent would be a worse one.
+      return {
+        title_ar: 'أجهّز الرسالة لـ' + (contact.name || '؟') + '؟',
+        lines_ar: [
+          'الطريقة: ' + (req.app ? ('هفتح ' + req.app + ' والكلام جاهز') : (CHANNEL_AR[channel] || channel)),
+          ...words,
+          'الكلام هيتحط جاهز في البرنامج، وأنت اللي تدوس إرسال بنفسك.'
+        ],
+        irreversible: false,
+        irreversible_ar: '',
+        confirm_label_ar: 'أيوه، جهّزها',
+        cancel_label_ar: 'إلغاء'
+      };
+    }
     return {
-      title_ar: 'أبعت لـ' + ((d && d.contact && d.contact.name) || (s.contact && s.contact.name) || '؟') + '؟',
-      lines_ar: [
-        'الطريقة: ' + (CHANNEL_AR[(d && d.channel) || s.channel] || (d && d.channel) || 'compose'),
-        'الكلام: ' + JSON.stringify((d && d.text) || ''),
-        ...(d && d.attachments && d.attachments.length ? ['مرفق: ' + d.attachments.join(', ')] : [])
-      ],
+      title_ar: 'أبعت لـ' + (contact.name || '؟') + '؟',
+      lines_ar: ['الطريقة: ' + (CHANNEL_AR[channel] || channel), ...words],
       irreversible: true,
       irreversible_ar: 'بعد ما تتبعت مش هينفع تسحبها.',
       confirm_label_ar: 'أيوه، ابعت',

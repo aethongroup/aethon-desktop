@@ -36,7 +36,11 @@ test('sending stops at the card, and a deny sends nothing', async () => {
   assert.strictEqual(evt.event, 'permission');
   assert.match(evt.title_ar, /سارة/);
   assert.ok(evt.lines_ar.join(' ').includes('التقرير.pdf'));
-  assert.strictEqual(evt.irreversible, true);
+  // Compose-only: the words are prepared, nothing leaves the machine, so the
+  // card must not claim it is irreversible.
+  assert.strictEqual(evt.irreversible, false);
+  assert.match(evt.title_ar, /أجهّز/);
+  assert.ok(evt.lines_ar.join(' ').includes('دوس إرسال'));
   assert.deepStrictEqual(evt.answers, ['deny', 'once', 'always']);
   assert.strictEqual(evt.default_answer, 'deny');
   assert.strictEqual(evt.focus, 'cancel');
@@ -47,7 +51,7 @@ test('sending stops at the card, and a deny sends nothing', async () => {
   assert.strictEqual(h.composed.length, 0, 'nothing was composed, let alone sent');
 });
 
-test('allow once sends exactly the approved words and file', async () => {
+test('allow once prepares exactly the approved words and file, and sends nothing', async () => {
   const h = new Harness({ contacts: book });
   const plan = await h.task('ابعت لسارة التقرير.pdf');
   let evt = await h.approve(plan.planId);
@@ -58,6 +62,12 @@ test('allow once sends exactly the approved words and file', async () => {
   assert.strictEqual(h.composed[0].contact.name, 'سارة أحمد');
   assert.strictEqual(h.composed[0].attachments.length, 1);
   assert.ok(h.composed[0].attachments[0].endsWith('التقرير.pdf'));
+  // Compose-only: the agent prepared it and sent nothing, and the step line the
+  // card shows says exactly that.
+  const sendStep = h.steps().filter((e) => e.kind === 'send_message' && e.status === 'done').pop();
+  assert.ok(sendStep, 'the send step finished');
+  assert.match(sendStep.summary_ar, /دوس إرسال/);
+  assert.ok(!sendStep.summary_ar.includes('اتبعتت'), 'nothing was sent, so nothing may say it was');
 });
 
 test('always asks once for that person and not again', async () => {

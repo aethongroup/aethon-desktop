@@ -150,7 +150,15 @@ async function run(step, deps, ctx) {
       if (!ch) return fail('طريقة الإرسال دي مش موجودة.', 'no_channel');
       if (!ch.available(deps)) return fail('طريقة الإرسال دي مش متظبطة على الجهاز.', 'channel_unavailable');
       const r = await ch.prepare(d, deps);
-      return ok('اتبعتت لـ' + ((d.contact && d.contact.name) || '؟'), r);
+      const name = (d.contact && d.contact.name) || '؟';
+      if (!r || r.ok === false) {
+        const why = (r && (r.reason || r.error)) || 'unknown';
+        return fail('ما قدرتش أجهّز الرسالة (' + why + ')، ومفيش حاجة اتبعتت.', 'compose_failed', r || null);
+      }
+      if (ch.sends && r.sent) return ok('اتبعتت لـ' + name, r);
+      const app = r.app || 'البرنامج';
+      const attach = r.manual_attach ? '، والملف ارفعه بنفسك' : '';
+      return ok('الرسالة جاهزة في ' + app + '، دوس إرسال' + attach, r);
     }
 
     case 'run_command': {
