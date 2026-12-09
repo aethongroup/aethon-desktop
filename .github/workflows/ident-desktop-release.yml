@@ -123,7 +123,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855001016" -o kit.tgz
+          curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" "https://api.github.com/repos/aethongroup/aethon-desktop/releases/assets/855073832" -o kit.tgz
           tar -xzf kit.tgz
           cd host
           dotnet build -c Release -o out0 2>&1 | tail -15
@@ -149,6 +149,40 @@ jobs:
           dotnet build -c Release -o out1 2>&1 | tail -8
           cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
+      # A user who picks "C:\Program Files\IDENT", and every user whose Windows profile name is
+      # Arabic, hits these two shapes. Measured on 2026-12-09: an unquoted /D= stopped at the first
+      # space and installed into the prefix, exited 0, and left the folder it was given empty. This is
+      # the first install in the job so there is no earlier registration to hide behind, and it asserts
+      # the file and the uninstall entry inside the exact folder, not the exit code.
+      - name: A folder with a space and a folder with an Arabic letter
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" })) {
+            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $c.d | Out-Null
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            $env:AETHON_SETUP_DIR = $c.d
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = "ar"
+            $p = Start-Process -FilePath "$PWD\${{ matrix.p }}-Setup.exe" -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "$($c.n): TIMED OUT"; $bad++; continue }
+            $exe = Test-Path (Join-Path $c.d "${{ matrix.p }}.exe")
+            $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+            $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "${{ matrix.p }}*" })
+            $where = ($e | ForEach-Object { "$($_.InstallLocation)$($_.UninstallString)" }) -join " "
+            $named = $where.IndexOf($c.d, [StringComparison]::OrdinalIgnoreCase) -ge 0
+            Write-Host "$($c.n): dir=$($c.d) exit=$($p.ExitCode) exe=$exe entry-names-the-folder=$named entries=$where"
+            if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 6 | ForEach-Object { Write-Host "    $_" } }
+            if (-not $exe -or -not $named) { $bad++ }
+            $un = Join-Path $c.d "Uninstall ${{ matrix.p }}.exe"
+            if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
+            Start-Sleep -Seconds 3
+          }
+          if ($bad -gt 0) { throw "$bad of 2 odd-path installs did not land in the folder they were given" }
       - name: Probe the payload directly, without the styled host
         shell: pwsh
         run: |
