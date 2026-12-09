@@ -4,7 +4,11 @@
 # the app shell there, which is where datum-oauth.js runs and spends the code.
 #
 # 200, not a 301: the address bar has to stay on /auth. The token exchange sends redirect_uri back to the
-# provider and it must match the registered string character for character, so a redirect to / or /index
-# would break the exchange. Relative asset paths in index.html still resolve to the site root from /auth,
-# because the base directory of "/auth" is "/".
-/auth /index.html 200
+# provider and it must match the registered string character for character, so a redirect would break the
+# exchange - and the code the provider appended lives in the query string, which a 308 to "/" drops.
+#
+# The target is "/" and not "/index.html" on purpose: Pages answers /index.html with a 308 to "/", and a
+# rewrite that lands there comes back as that redirect (measured at 12:00 UTC, deploy 48276543513: /auth
+# answered 308 location "/" and the code was gone). "/" is already canonical, so the rewrite is served as
+# the shell with a 200 and the path stays /auth.
+/auth / 200

@@ -72,8 +72,15 @@ jobs:
           # is https://lucid-aethon.pages.dev/auth. Before this deploy that path answered 404 and every
           # authorization code the provider sent there was lost. The change being shipped is that path:
           # what must now be present is a 200 carrying the app shell, and what must be gone is the 404.
-          CODE=$(curl -sS -o /tmp/auth.html -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/auth?prove=$GITHUB_RUN_ID" || echo 000)
-          echo "/auth -> $CODE, $(stat -c%s /tmp/auth.html 2>/dev/null || echo 0) bytes"
+          # A deployment is live a moment before the domain serves it: the first read after the upload
+          # took 0.2 s and answered 404 on a deploy that had already shipped the file. So this waits.
+          CODE=000
+          for i in $(seq 1 12); do
+            CODE=$(curl -sS -o /tmp/auth.html -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/auth?prove=$GITHUB_RUN_ID" || echo 000)
+            echo "read $i: /auth -> $CODE"
+            [ "$CODE" = 200 ] && break
+            sleep 5
+          done
           test "$CODE" = 200 || { echo "FAIL: /auth answers $CODE, so the registered redirect_uri still has no page and a sign-in loses its code"; exit 1; }
           # It has to be the app shell itself: datum-oauth.js is loaded by index.html and is what spends
           # the code. Anything else at that path leaves the callback unrun.
