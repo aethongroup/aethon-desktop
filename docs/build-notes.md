@@ -497,9 +497,23 @@ moved with them - `C:\Temp\nso2E23.tmp\System.dll`, against
 `C:\Users\RUNNER~1\AppData\Local\Temp\nsr728A.tmp\System.dll` in the plain run - and the same two of three
 installs still failed. The fault follows the temp directory; it is not caused by which directory that is.
 
-Still open, and not to be closed by assumption: in the same run a plain path with no space and no Arabic,
-`<temp>\proof`, faulted on the first attempt and installed on the second. So a race sits on top of the
-space, and a 2 of 3 result has to be read as a race with a bias, not as a rule.
+Still open at the time of writing, and not to be closed by assumption: in the same run a plain path with
+no space and no Arabic, `<temp>\proof`, faulted on the first attempt and installed on the second.
+
+**Then it was tested and the space reading was withdrawn too (run 48306266796, 9 Dec).** The criterion
+was fixed and printed into the log before the first attempt, so the result could not be reinterpreted
+afterwards: the space is the trigger only if the spaced path fails 3 of 3 and an unspaced ASCII path at
+the same depth and length fails 0 of 3. Measured through the shipped setup host: **spaced 1 of 3 failed,
+plain 1 of 3 failed.** The criterion was not met, so a space in the path is not the trigger and the
+surviving explanation is a race with no path dependence. Two readings of this fault - the Arabic one and
+the space one - are both wrong, and both are recorded here rather than quietly dropped.
+
+The same run measured something that matters for anyone reading these gates: driving the payload
+directly, with `/D=` unquoted as NSIS documents it, failed **3 of 3**, and the two mode runs
+(`/currentuser`, `/allusers`), also unquoted, failed 3 of 3 - while the shipped host's quoted form failed
+1 of 3. Bypassing the styled host therefore fails deterministically, which is a different fault from the
+intermittent one that shipped. The direct-payload probe is not measuring the same thing as the install
+step, and a direct-probe result must not be read as an install result.
 
 The lesson is the one about ordering: a shape that differs in two ways proves neither. The three shapes
 were designed to tell a space from a letter and they could not, because the third mixed them. Two paths

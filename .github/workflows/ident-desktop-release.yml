@@ -43,6 +43,11 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      flake_probe:
+        description: 'Experiment: the same plain-path install twenty times, to turn the intermittent payload fault into a rate. Adds about 20 installs to the run.'
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
 permissions:
   contents: write
 jobs:
@@ -306,7 +311,50 @@ jobs:
           }
           Write-Host "MEASURED the payload on the spaced path: /currentuser $cuFails of 3 failed, /allusers $auFails of 3 failed (allusers without elevation falls back to the current user, so read its exit codes)"
           throw "EXPERIMENT RESULT - host: spaced $spacedFails/3 failed, plain $plainFails/3 failed; payload on the spaced path: /D= quoted $qFails/3, unquoted $uqFails/3, /currentuser $cuFails/3, /allusers $auFails/3. CRITERION: $criterion"
+      - name: "The flake count: the same plain-path install, twenty times"
+        if: always() && inputs.flake_probe == 'true'
+        shell: pwsh
+        run: |
+          # The space experiment (run 48306266796) ruled out the path shape: 1 of 3 failed on a spaced
+          # path and 1 of 3 on a plain one. What is left is a race, and a race needs a rate before it can
+          # be compared with anything. Same payload, same machine, same driver as the install step, and
+          # the result is reported as a fraction - "4 of 20" tells the next person more than "20%".
+          # Nothing here changes how the product installs.
+          $d = "$env:RUNNER_TEMP\flake\inst"
+          $fails = 0
+          $codes = @()
+          for ($i = 1; $i -le 20; $i++) {
+            Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $d | Out-Null
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            $env:AETHON_SETUP_DIR = $d
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = "ar"
+            $p = Start-Process -FilePath "$PWD\IDENT-Setup.exe" -PassThru
+            if (-not $p.WaitForExit(180000)) {
+              $p.Kill(); $fails++; $codes += "timeout"; Write-Host "attempt $i TIMED OUT"
+              continue
+            }
+            $ok = Test-Path (Join-Path $d "IDENT.exe")
+            $codes += "$($p.ExitCode)"
+            if (-not $ok) { $fails++ }
+            Write-Host "attempt $i exit=$($p.ExitCode) exe=$ok"
+            $un = Join-Path $d "Uninstall IDENT.exe"
+            if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
+            Start-Sleep -Seconds 2
+          }
+          Write-Host "FLAKE COUNT: $fails of 20 plain-path installs failed. Exit codes: $($codes -join ',')"
+          throw "FLAKE COUNT - $fails of 20 plain-path installs failed, exit codes: $($codes -join ','). Same payload, same machine, same driver as the install step; this is the rate to compare a fix against."
+
       - name: Probe the payload directly, without the styled host
+        # NOT THE INSTALL PATH, and not interchangeable with the step above. Measured on 9 Dec in run
+        # 48306266796: the payload driven directly with /D= unquoted failed 3 of 3, and with /currentuser
+        # or /allusers (also unquoted) 3 of 3, while the shipped host - which quotes /D= - failed 1 of 3.
+        # A direct-probe failure is therefore a statement about driving the payload by hand, not about
+        # what the product does when a person runs the setup. Read this step's verdict as its own thing.
         shell: pwsh
         run: |
           # Two possibilities look identical from the host: a payload that refuses to install, and a
