@@ -46,7 +46,14 @@ SEEN=""
 # of the animation it was meant to photograph. A shell read of a file spawns nothing: the loop below
 # opens the file, reads it and sleeps, so a look costs the sleep and nothing else.
 while :; do
-  while read -r ln; do SEEN="$ln"; done < $M 2>/dev/null
+  # Guarded, because the shell's own "cannot open" for a missing file is not silenced by the
+  # redirection: an unarmed run printed 661 of them into the device's log in eight seconds when the
+  # loop was replayed locally, and each line costs the loop time it does not have. The marker is
+  # armed by run.sh before this script is pushed, so a missing file means the arming failed, and
+  # that is what the timeout line below reports.
+  if [ -f $M ]; then
+    while read -r ln; do SEEN="$ln"; done < $M
+  fi
   case "$SEEN" in *"fade start at="*) break ;; esac
   i=$((i + 1))
   NOW=$(nowms)
