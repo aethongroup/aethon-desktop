@@ -305,6 +305,43 @@ read_midtask() {
 }
 
 # Waits for the app's own ending line, so "the task finished" is the app's statement and not a sleep.
+# Whether the app started a task since a mark. This is the fact that separates the instrument from the
+# build: no step line means the app was never driven, and a step line with no ending line means the app
+# started a task and never finished it. Runs 48428063751 and 48429872812 both ended with the app silent for
+# 103 seconds while this leg reported a harness fault, which filed a product defect as a broken instrument.
+task_started_since() { # base
+  local now
+  now=$(log_count "step " 2>/dev/null) || return 2
+  case "$now" in ''|*[!0-9]*) return 2 ;; esac
+  [ "$now" -gt "$1" ]
+}
+
+# The ending line, or the reason there is none, named as the build or as the instrument. A task that
+# started and never ended is a failure of the build and is counted as one - it must never land in the
+# harness count, because then the total says "could not look" about a task the app had in flight.
+await_task_end_named() { # label base
+  local label="$1" base="$2" started laststep
+  if await_task_end "$label"; then return 0; fi
+  task_started_since "$base"
+  started=$?
+  case "$started" in
+    0)
+      laststep=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: step " | tail -1 | tr -d '\r')
+      fail "task_never_ended ($label): the app's own log shows a task in flight and no ending line within ${TASK_WAIT:-90}s. Last step it reached: ${laststep#*LUCID-Control: }"
+      state_now "$label"
+      return 1
+      ;;
+    1)
+      harness_fail "no task started on this leg ($label): the app's log shows no step line within ${TASK_WAIT:-90}s, so the app was never driven and nothing about the panel could be measured"
+      return 1
+      ;;
+    *)
+      harness_fail "the app's log could not be read on this leg ($label), so whether a task started or ended is unknown"
+      return 1
+      ;;
+  esac
+}
+
 await_task_end() { # label
   local label="$1" i now
   local blind=0
@@ -344,7 +381,31 @@ if [ "${1:-}" = "--selftest" ]; then
     && { echo "SELFTEST FAIL: a setup screen with no task on it was read as carrying one"; rc=1; }
   panel_carries_task "Phone control is on. | Allow notifications - so Stop works from other apps | Open Accessibility settings" \
     && { echo "SELFTEST FAIL: the setup block was read as carrying a task because it contains the word Stop"; rc=1; }
-  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen"
+  # The leg classifier: three facts, three different answers. A build that started a task and never
+  # finished it is a failure of the build, not a harness fault - runs 48428063751 and 48429872812 both
+  # filed 103 seconds of app silence as a broken instrument, which is a product defect wearing the
+  # instrument's name. Break the classifier and one of these three lines flips.
+  cls() { # want_build_failures want_harness_faults steps_in_log log_broken
+    FAILS=0; HARNESS=0
+    local want_f="$1" want_h="$2" steps="$3" broken="$4"
+    log_count() { [ "$broken" = "yes" ] && return 1; printf '%s' "$steps"; }
+    await_task_end() { return 1; }
+    adb_t() { printf '12-09 23:20:26 I LUCID-Control: step 2/4: Looking for the Wi-Fi switch\n'; }
+    state_now() { :; }
+    await_task_end_named leg 5 >/dev/null 2>&1
+    [ "$FAILS" -eq "$want_f" ] || { echo "SELFTEST FAIL: steps=$steps log_broken=$broken gave $FAILS build failure(s), wanted $want_f"; rc=1; }
+    [ "$HARNESS" -eq "$want_h" ] || { echo "SELFTEST FAIL: steps=$steps log_broken=$broken gave $HARNESS harness fault(s), wanted $want_h"; rc=1; }
+  }
+  cls 1 0 9 no
+  cls 0 1 5 no
+  cls 0 1 5 yes
+  # and the named reason has to reach the line, or the page shows a count with no name on it
+  clsout=$( ( log_count() { printf '9'; }; await_task_end() { return 1; }; adb_t() { printf ''; }; state_now() { :; }; await_task_end_named svc 5 ) 2>&1 )
+  case "$clsout" in
+    *task_never_ended*) ;;
+    *) echo "SELFTEST FAIL: the fail line does not name task_never_ended: $clsout"; rc=1 ;;
+  esac
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen, and a task that never ended is the build's failure"
   exit "$rc"
 fi
 
@@ -415,9 +476,10 @@ if ! enable_phone_control; then
   exit 2
 fi
 open_panel 3
+STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
+case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
 read_midtask 412 || true
-if await_task_end 412; then assert_panel_after_task 412 || true
-else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s, so the panel after it was never seen (412)"; fi
+if await_task_end_named 412 "$STEP_BASE"; then assert_panel_after_task 412 || true; fi
 
 echo "== the same at 360dp"
 STATE_LABEL="360"
@@ -425,9 +487,10 @@ adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
 sleep 2
 open_panel 3
+STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
+case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
 read_midtask 360 || true
-if await_task_end 360; then assert_panel_after_task 360 || true
-else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s, so the panel after it was never seen (360)"; fi
+if await_task_end_named 360 "$STEP_BASE"; then assert_panel_after_task 360 || true; fi
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
@@ -437,12 +500,12 @@ STATE_LABEL="service"
 # path any other entry point would take - and requires that the panel does NOT take the screen when it ends.
 END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
 case "$END_BASE" in ''|*[!0-9]*) END_BASE=0 ;; esac
+STEP_BASE=$(log_count "step " 2>/dev/null) || STEP_BASE=0
+case "$STEP_BASE" in ''|*[!0-9]*) STEP_BASE=0 ;; esac
 adb_t shell am start-foreground-service -n "$PKG/com.aethon.lucid.control.ControlTaskService" -a com.aethon.lucid.control.RUN >/dev/null 2>&1
-if await_task_end service; then
+if await_task_end_named service "$STEP_BASE"; then
   sleep 2
   assert_screen_left_alone service || true
-else
-  harness_fail "the service-started task never wrote an ending line within ${TASK_WAIT:-90}s, so whether the panel took the screen was not measured"
 fi
 
 echo
