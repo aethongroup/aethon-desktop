@@ -111,39 +111,10 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           gpu: ${{ inputs.gpu }}
+          # One line, on purpose: the emulator runner gives each line of this input to /usr/bin/sh -c
+          # separately, so a block with if/fi in it fails before the gate starts. The driver is a file.
           script: |
-            set -u
-            export APK="$(realpath app-under-test.apk)" PKG="$(cat apk-package.txt)" RUNS='${{ inputs.runs }}'
-            # REFAPK and REFPKG come from GITHUB_ENV. They are checked here rather than interpolated as
-            # ${{ env.REFAPK }}, which reads the workflow-level env and would be empty: an empty
-            # reference path would have the gate compare the app against nothing and call it a pass.
-            : "${REFAPK:?the reference APK path did not reach this step}"
-            : "${REFPKG:?the reference package id did not reach this step}"
-            echo "reference: $REFPKG at $REFAPK"
-            mode='${{ inputs.mode }}'
-            rc=0
-            if [ "$mode" = ratio ] || [ "$mode" = both ]; then
-              echo "=== mode: ratio"
-              bash tools/release/gate/launch-ratio.sh || rc=$?
-            fi
-            if [ "$mode" = legacy ] || [ "$mode" = both ]; then
-              echo "=== mode: legacy (the ANR check as it is today, unchanged)"
-              if [ -x cortex-android-src/gate-port/anr-probe.sh ]; then
-                APK="$APK" PKG="$PKG" RUNS="$RUNS" bash cortex-android-src/gate-port/anr-probe.sh || true
-                echo "NOTE: the legacy mode is reported, not gated, in this workflow: its pass rate is the host's speed"
-              else
-                echo "NOTE: legacy mode not present in this tree"
-              fi
-            fi
-            if [ '${{ inputs.known_bad }}' = 'true' ]; then
-              if [ "$rc" -eq 0 ]; then
-                echo "FAIL: the gate PASSED a build that is 4 s slower than the reference. A gate that cannot fail proves nothing."
-                exit 1
-              fi
-              echo "EXPECTED RED CONFIRMED: the gate failed the known-bad build, exit $rc"
-              exit 0
-            fi
-            exit "$rc"
+            MODE='${{ inputs.mode }}' KNOWN_BAD='${{ inputs.known_bad }}' bash tools/release/gate/launch-ratio-ci.sh
       - name: The numbers, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
