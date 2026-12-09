@@ -747,3 +747,8 @@ html[data-fs] .ayah-text{font-size:calc(clamp(1.42rem, 6.4vw, 1.72rem) * var(--q
   box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px var(--accent),0 14px 26px -18px rgba(0,0,0,.9);
 }
 .player{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 14px}
+
+/* the reference puts the play triangle at the trailing edge of the primary pill (09:34) */
+.btn-primary,.play-all{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-direction:row-reverse}
+/* a short mushaf page starts under its header instead of leaving blank lines above the text */
+.mp-lines{grid-template-rows:repeat(15,auto);align-content:start}
