@@ -177,10 +177,22 @@ def probe_absent(path, claim):
     return True
 
 
+# A project stamps its deploy into the page, and the tree cannot carry that value: LUCID writes
+# name="lucid-build" and eleven ?v= query strings at deploy time, so a raw comparison against the
+# committed file can never be green there and the document check gets switched off - which is a check
+# nobody has. The stamp's value and each ?v= value are substituted, never dropped: dropping the meta
+# line or the query string would compare two different files and call the difference a match.
+META_STAMP = re.compile(rb'(<meta\s+name="(?:[\w-]*-)?build"\s+content=")[^"]*(")', re.I)
+META_STAMP_REVERSED = re.compile(rb'(<meta\s+content=")[^"]*("\s+name="(?:[\w-]*-)?build")', re.I)
+ASSET_VERSION = re.compile(rb"(\?v=)[^\"'\s&>]+")
+
+
 def document_hash(body):
-    """sha256 of a document, with the build stamp's value normalised when --stamp-meta is set."""
+    """sha256 of a document, with build stamps and ?v= values normalised when --stamp-meta is set."""
     if STAMP_META:
-        body = re.sub(rb'(<meta name="build" content=")[^"]*(")', rb'\g<1>BUILD\g<2>', body)
+        body = META_STAMP.sub(lambda m: m.group(1) + b'BUILD' + m.group(2), body)
+        body = META_STAMP_REVERSED.sub(lambda m: m.group(1) + b'BUILD' + m.group(2), body)
+        body = ASSET_VERSION.sub(rb'\1V', body)
     return hashlib.sha256(body).hexdigest(), len(body)
 
 

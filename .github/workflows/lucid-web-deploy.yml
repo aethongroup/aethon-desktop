@@ -229,11 +229,12 @@ jobs:
         # loads the canonical handler, that the old local handler path serves nothing (read with a
         # cache-buster, because the edge keeps answering a removed file from its own copy), and that
         # the served document is the file in the tree by sha256.
-        # --document '' because LUCID's deploy stamps the build id into index.html and into every
-        # asset query string, so the served document legitimately differs from the tree in the repo
-        # and this comparison can only ever be red for LUCID. The per-file comparison in the step
-        # above walks the deployed tree file by file and is LUCID's byte proof; the gate prints that
-        # it compared no document rather than passing quietly.
+        # The document is compared, with --stamp-meta: LUCID's deploy stamps the build id into
+        # index.html (name="lucid-build" and name="build") and into every ?v= asset query string, so
+        # the served page legitimately differs from the tree in the repo. The gate substitutes those
+        # values on both sides before hashing - substitute, never drop - which makes the comparison
+        # meaningful again instead of switching it off. Measured on the live site: 55,778 bytes,
+        # sha256 0c5832e9, matching the tree once normalised.
         shell: bash
         run: |
           set -euo pipefail
@@ -243,7 +244,7 @@ jobs:
             --auth /auth \
             --canonical https://datumhq.pages.dev/datum-oauth.v1.js \
             --stale /datum-oauth.js \
-            --document ''
+            --document lucid-web/index.html --stamp-meta
 
       - name: The voice, measured, with the tail in the gate
         # A gate that records only the median passes while one request in twenty takes twelve seconds,

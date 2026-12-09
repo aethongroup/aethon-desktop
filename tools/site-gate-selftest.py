@@ -22,6 +22,7 @@ TMP = tempfile.mkdtemp()
 TMP_INDEX = os.path.join(TMP, 'index.html')
 TMP_OTHER = os.path.join(TMP, 'other.html')
 TMP_STAMPED = os.path.join(TMP, 'stamped.html')
+TMP_LUCID = os.path.join(TMP, 'lucid.html')
 
 NOT_FOUND = (b'<!doctype html><html><head><title>404</title></head><body>' + b'x' * 600 +
              b'<p>This page does not exist.</p></body></html>')
@@ -29,6 +30,11 @@ HANDLER = b'fetch("/api/auth/oauth/datum/token", {method: "POST"})  // the old h
 CANON = b'<script src="https://datumhq.pages.dev/datum-oauth.v1.js"></script>'
 INDEX = b'<!doctype html><html><body><h1>site</h1></body></html>'
 STAMP = b'<meta name="build" content="%s">'
+# The LUCID shape: a second build stamp with its own name, and cache-busted asset references. The
+# served page carries the deploy's values; the committed file carries the placeholders.
+LUCID_PAGE = (b'<!doctype html><html><head><meta name="lucid-build" content="%s">'
+              b'<link rel="stylesheet" href="/app.css?v=%s"></head><body><h1>LUCID</h1>'
+              b'<p>%s</p><script src="/app.js?v=%s"></script></body></html>')
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -81,6 +87,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if mode == 'healthjson':
             if p == '/api/health':
                 return self.send(200, b'{"status":"ok"}', 'application/json')
+            return self.send(404, NOT_FOUND)
+        if mode == 'lucidstamped':
+            if p in ('/', '/index.html'):
+                return self.send(200, LUCID_PAGE % (b'6f2a1c9b', b'abc123', b'the same words', b'def456'))
+            return self.send(404, NOT_FOUND)
+        if mode == 'lucidchanged':
+            if p in ('/', '/index.html'):
+                return self.send(200, LUCID_PAGE % (b'6f2a1c9b', b'abc123', b'different words', b'def456'))
             return self.send(404, NOT_FOUND)
         if mode == 'stamped':
             if p in ('/', '/index.html'):
@@ -142,11 +156,18 @@ CASES = [
      NONE + ['--document', ''], 0, 'the same page a path that never existed answers'),
     ('PLANTED a rewrite answers 200 everywhere, so absence is unproven', 'norewrite',
      NONE + ['--document', ''], 1, 'has no 404 page to recognise an absent path by'),
+    ('a second *-build meta and ?v= values are normalised', 'lucidstamped',
+     NONE + ['--document', TMP_LUCID, '--stamp-meta'], 0, 'stamp value normalised'),
+    ('PLANTED the same page without --stamp-meta is a mismatch', 'lucidstamped',
+     NONE + ['--document', TMP_LUCID], 1, 'is served with a different sha256'),
+    ('PLANTED a real content change still fails with --stamp-meta', 'lucidchanged',
+     NONE + ['--document', TMP_LUCID, '--stamp-meta'], 1, 'is served with a different sha256'),
 ]
 
 open(TMP_INDEX, 'wb').write(INDEX)
 open(TMP_OTHER, 'wb').write(b'<html>different</html>')
 open(TMP_STAMPED, 'wb').write(INDEX + STAMP % b'BUILD')
+open(TMP_LUCID, 'wb').write(LUCID_PAGE % (b'BUILD', b'V', b'the same words', b'V'))
 
 bad = 0
 for name, mode, args, want, text in CASES:
