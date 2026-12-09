@@ -446,6 +446,14 @@ jobs:
           # does and the proof still proves what it says. If a run dies here on audio again, the
           # code asking for it is the defect, not this flag.
           audio: true
+          # audio: true gives the emulator an audio device; it does not give it an audio INPUT. Run
+          # 48311891393 recorded the split exactly: the camera passed ("the page asked for the camera and
+          # the wrapper answered with a video track") and the microphone came back
+          # NotReadableError "Could not start audio source", because there was nothing to read from.
+          # -allow-host-audio is what lets the guest open a microphone input. The camera needs no flag:
+          # the same run shows a camera device and a video track, so adding -camera-back would change a
+          # path that already works.
+          extra-emulator-options: -allow-host-audio
           script: bash orion-android-src/gate/run.sh
 
       - name: Publish the APK to its release
