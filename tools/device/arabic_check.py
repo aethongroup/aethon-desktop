@@ -114,14 +114,23 @@ def connect(p):
 
 
 def ev(ws, js, ident=[0]):
+    """Evaluate one expression in the page, or return None if the socket will not answer.
+
+    A devtools socket that dies mid-read used to raise out of here and take a whole frames run with it
+    (run 48429394468 took no captures at all). Every caller already treats an empty answer as "could not
+    read", so a dead socket belongs there: a lost measurement, never a crash.
+    """
     ident[0] += 1
-    ws.send(json.dumps({'id': ident[0], 'method': 'Runtime.evaluate',
-                        'params': {'expression': js, 'returnByValue': True,
-                                   'awaitPromise': True, 'userGesture': True}}))
-    while True:
-        m = json.loads(ws.recv())
-        if m.get('id') == ident[0]:
-            return (m.get('result') or {}).get('result', {}).get('value')
+    try:
+        ws.send(json.dumps({'id': ident[0], 'method': 'Runtime.evaluate',
+                            'params': {'expression': js, 'returnByValue': True,
+                                       'awaitPromise': True, 'userGesture': True}}))
+        while True:
+            m = json.loads(ws.recv())
+            if m.get('id') == ident[0]:
+                return (m.get('result') or {}).get('result', {}).get('value')
+    except Exception:
+        return None
 
 
 def read_once(ws):
@@ -268,7 +277,23 @@ def launch(clear_saved=False):
     ws = connect(p)
     if not ws:
         return None, None
-    return settled(ws), ws
+    st = settled(ws)
+    if not st:
+        # The socket answered when it was opened and then went quiet, which is what the webview does while
+        # it is still coming up. One reconnect, then the empty state the caller already handles.
+        try:
+            ws.close()
+        except Exception:
+            pass
+        time.sleep(1.5)
+        p2 = pid_of()
+        if p2:
+            ws2 = connect(p2)
+            if ws2:
+                st2 = settled(ws2)
+                if st2:
+                    return st2, ws2
+    return st, ws
 
 
 def write_painted(st, lines):
