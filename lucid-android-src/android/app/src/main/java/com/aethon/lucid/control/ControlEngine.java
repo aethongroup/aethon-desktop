@@ -222,7 +222,12 @@ public final class ControlEngine {
     private static final long PANEL_LEAVE_MS = 12000;
 
     /** How long a running task waits for the accessibility service to come back before it is stopped. */
-    private static final long SERVICE_GRACE_MS = 6000;
+    /* The shot run on 1.9.85 is the evidence: the accessibility service was away for 9.7 seconds on that
+       image, the six-second grace expired, and the task ended "unbound by the system" - the same
+       failure 1.9.82 was rejected for. On the churn image the same unbind lasts about a second, which is
+       why six looked generous. A task that is mid-flight and blind should wait for its eyes, not give up
+       while the system is still rebinding; the wait is bounded and Stop is honoured throughout. */
+    private static final long SERVICE_GRACE_MS = 30000;
 
     /* --------------------------------------------------------------- task */
 
