@@ -92,18 +92,33 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The build workflow leaves its release as a draft so nothing can reach the download link before
-      # this gate has run. Passing the gate is what makes it the file a person downloads.
-      - name: Publish the release, now that the gate has passed
+      # this gate has run. Passing this gate is what makes it the file a person downloads - and only
+      # together with the other gate this build needs: the sign-in gate must have passed for the same tag
+      # first. A publish step that lives in one gate can release a build on that gate alone, which is how
+      # 1.9.97 went public on a sign-in pass with the control gate never run against it.
+      - name: Publish the release, now that this gate and the sign-in gate have both passed
         if: success() && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          # Both gates, or neither. The evidence artifact carries the tag in its name and the id of the
+          # run that produced it, so this reads that run's conclusion rather than trusting a filename.
+          ART="/repos/${{ github.repository }}/actions/artifacts?name=${{ inputs.tag }}-signin-evidence&per_page=100"
+          RUNS=$(gh api "$ART" --jq '.artifacts[].workflow_run.id' 2>/dev/null | sort -u || true)
+          [ -n "${RUNS:-}" ] || { echo "REFUSING to publish: no sign-in gate run has produced evidence for ${{ inputs.tag }}, so the other gate this build needs has not been seen."; exit 1; }
+          GREEN=no
+          for r in $RUNS; do
+            c=$(gh api "/repos/${{ github.repository }}/actions/runs/$r" --jq '.conclusion' 2>/dev/null || echo unknown)
+            echo "sign-in gate run $r: conclusion ${c:-unknown}"
+            [ "$c" = "success" ] && GREEN=yes
+          done
+          [ "$GREEN" = yes ] || { echo "REFUSING to publish: every sign-in gate run for ${{ inputs.tag }} failed, so this build has not passed both gates."; exit 1; }
           gh release edit "${{ inputs.tag }}" --repo ${{ github.repository }} --draft=false --latest
           gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
             | grep -qx "${{ inputs.tag }}" || { echo "FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads"; exit 1; }
-          echo "${{ inputs.tag }} is published: the gate passed, so this is what the download link serves"
+          echo "${{ inputs.tag }} is published: both gates passed, so this is what the download link serves"
 
       - name: Ask the download feed to rebuild
         if: success()

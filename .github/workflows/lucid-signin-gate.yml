@@ -27,8 +27,8 @@ permissions:
   # Write, because the APK this gate exists to test is a DRAFT: the Android build leaves it a draft
   # until a gate passes, and a read-only token cannot see a draft at all - the first run died in 36
   # seconds with "release not found", having proved nothing about the APK. This does not loosen the
-  # check: the gate still downloads by tag, still refuses an asset whose sha256 is not the one it was
-  # told, and only this last step uses the write, to publish the release the gate just passed.
+  # check: the gate still downloads by tag and still refuses an asset whose sha256 is not the one it was
+  # told. Nothing in this workflow publishes: the publish decision belongs to the control gate.
   contents: write
 
 concurrency:
@@ -65,15 +65,23 @@ jobs:
         with:
           script: "set +e; timeout 900 bash lucid-android-src/gate/signin-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
-      - name: The release stops being a draft, because the gate it was waiting on has passed
-        # The Android build says the draft "becomes latest only when the gate passes". Nothing made that
-        # true until this step: a draft nobody publishes is an APK nobody can install.
+      - name: What this run is evidence of, and nothing more. This gate does not publish.
+        # This step used to take the release out of draft, and that was wrong twice over. It let a gate
+        # that covers sign-in alone make a build public, and it put the publish decision in a workflow
+        # that does not test the thing being shipped. On 9 December it published 1.9.97 with the control
+        # gate - the only gate that covers phone control - never run against it.
+        # Publishing now lives only in the control gate, only on its exit 0, and only once the sign-in
+        # gate has passed for the same tag. A build that only this gate has seen stays a draft.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
-          gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --draft=false
-          gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" --json isDraft --jq .isDraft | sed 's/^/draft after publish: /' 
+          {
+            echo "Sign-in gate: PASS on this build."
+            echo
+            echo "This run is not a publish decision and it does not change the release. The return leg - the account control showing a real email after a real sign-in - is NOT VERIFIED here: it needs a password, and a password does not go into CI."
+            echo "The release after this run: $(gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" --json isDraft --jq 'if .isDraft then "still a draft" else "published" end')"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the evidence, whatever happened
         if: always()
