@@ -412,10 +412,12 @@ jobs:
           # The tag has to start with the prefix the router matches, prism-web-v, and the build name does
           # not: prism-web-prism-static-v271 sat in a release the resolver could not see, and /latest/prism/web
           # stayed on prism-web-v270 for fourteen hours with the right zip already uploaded. So the tag is
-          # built from the number the build name ends in, and the prefix is asserted rather than assumed.
+          # built from the id the build name ends in, and the prefix is asserted rather than assumed. The id
+          # is a content hash now (v92be51a), so what is required is a non-empty id of hex characters, not
+          # a number: a digits-only rule here refused the shape the deploy itself now publishes.
           N="${BUILD##*v}"
           case "$N" in
-            ''|*[!0-9]*) echo "FAIL: the build name '$BUILD' does not end in a number, so there is no prism-web-v<N> tag to make"; exit 1 ;;
+            ''|*[!0-9a-f]*) echo "FAIL: the build name '$BUILD' carries no content id after its last 'v', so there is no prism-web-v<id> tag to make"; exit 1 ;;
           esac
           TAG="prism-web-v${N}"
           case "$TAG" in

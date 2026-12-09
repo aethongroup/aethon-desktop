@@ -92,11 +92,22 @@ if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
   console.error(`FAIL [stamp-build]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
   process.exit(1);
 }
-const version = { product: 'prism', build, version: productVersion };
+/* The commit these bytes were built from. A content id is a hash, so it carries no order: publish time
+ * says which deploy came last, not which tree is newer, and a cut that wraps an older tree would then
+ * become latest by being pushed last. The commit is the only thing that can answer "is this newer than
+ * what is published", so a build that cannot name it fails here instead of publishing a row nothing can
+ * order. */
+let buildCommit = '';
+try { buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
+if (!/^[0-9a-f]{40}$/.test(buildCommit)) {
+  console.error(`FAIL [stamp-build]: could not read the commit these bytes were built from (got ${JSON.stringify(buildCommit)}), so a later deploy could not tell whether it moves the site forward`);
+  process.exit(1);
+}
+const version = { product: 'prism', build, version: productVersion, commit: buildCommit };
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion) {
+if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion || reread.commit !== buildCommit) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }

@@ -65,7 +65,10 @@ jobs:
           curl -fsSL --retry 4 --retry-all-errors https://prism-axd.pages.dev/ -o /tmp/live.html
           LIVE=$(sha256sum /tmp/live.html | cut -d' ' -f1)
           WANT=$(sha256sum /tmp/out/index.html | cut -d' ' -f1)
-          LB=$(grep -o 'name="build" content="v[0-9]*"' /tmp/live.html | head -1 | grep -o 'v[0-9]*')
+          # The id is a content hash (v92be51a), so the stamp is read whole. A digits-only pattern read
+          # it as "v92" and failed a correct build with "the live site serves v92, not v92be51a".
+          LB=$(grep -o 'name="build" content="[^"]*"' /tmp/live.html | head -1 | sed 's/.*content="//; s/"$//')
+          [ -n "$LB" ] || { echo "FAIL: the live page carries no build stamp, so nothing was compared"; exit 1; }
           echo "live build $LB; this zip is $B; live index sha $LIVE; zip index sha $WANT"
           test "$LB" = "$B" || { echo "FAIL: the live site serves $LB, not $B, so this release would not be the build people get"; exit 1; }
           test "$LIVE" = "$WANT" || { echo "FAIL: the zip's index.html is not byte-identical to the live page"; exit 1; }
@@ -86,6 +89,14 @@ jobs:
         run: |
           set -e
           B="${{ inputs.build }}"; TAG="prism-web-$B"; ZIP="/tmp/prism-$B-web.zip"
+          # Same bytes twice is one row, not two: the id is a hash of the tree, so a build whose id is
+          # already published has nothing to publish. The run says so and stops green instead of adding a
+          # second row for content the feed already serves.
+          PUBLISHED=$(curl -s "https://aethon-dl.aethongroup.workers.dev/version/prism/web?refresh=1" | jq -r '.version // empty' 2>/dev/null || true)
+          if gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 && [ "$PUBLISHED" = "${B#v}" ]; then
+            echo "no-op: prism/web already publishes $B (tag $TAG exists and the route answers ${B#v}); no row was added"
+            exit 0
+          fi
           ( cd /tmp && sha256sum "prism-$B-web.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt )
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "PRISM web $B" \

@@ -56,6 +56,57 @@ jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version=
 # Anything else that differs, even one byte of one pack, runs the old check and fails the deploy.
 VERSION_ONLY=0
 LIVE_BASE="https://${PROJECT}-axd.pages.dev"
+
+# ---- forward only: the deploy compares stamps, and a stamp with no order needs a commit -----------
+# A content id is a hash of the tree, so it says nothing about which of two builds is newer. Publish time
+# answers "which deploy came last", not "which tree is newer", so an older tree pushed later would become
+# latest by being pushed last. The order comes from the commit each build was made from: version.json
+# carries it, and GitHub answers whether this tree's commit is ahead of the published one. Same bytes is a
+# no-op that says so; older or unrelated bytes stops here and names both builds; a rollback has to be said
+# out loud with PRISM_ALLOW_OLDER=rollback, which is the only way past this.
+_livevj="$(curl -fsS "$LIVE_BASE/version.json" || true)"
+_liveb="$(printf '%s' "$_livevj" | jq -r '.build // empty' 2>/dev/null || true)"
+_livec="$(printf '%s' "$_livevj" | jq -r '.commit // empty' 2>/dev/null || true)"
+if [ -z "$_livevj" ] || ! printf '%s' "$_livevj" | jq -e . >/dev/null 2>&1; then
+  echo "FAIL: the live /version.json did not answer JSON, so there is no published build to compare $B against"; exit 1
+fi
+if [ "$_liveb" = "$B" ]; then
+  echo "no-op: the site already publishes $B, the same bytes this tree builds; nothing was deployed and no row was added"
+  exit 0
+fi
+case "$_liveb" in
+  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+    # The published side is content addressed, so this deploy has to be too, and it has to be ahead of it.
+    # A tree that still builds a counter id is a tree from before the change, so deploying it would put the
+    # site back on older bytes; that is the same refusal as an older commit, for the same reason.
+    _refuse=""
+    case "$B" in
+      v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) _refuse="this tree builds '$B', which is not a content id, so it predates the content-addressed deploy and would move the site backwards" ;;
+    esac
+    [ -n "$_livec" ] || { echo "FAIL: the published build $_liveb carries no commit in /version.json, so there is no way to tell whether $B moves the site forward"; exit 1; }
+    _head="$(git rev-parse HEAD)"
+    if [ -z "$_refuse" ]; then
+      if [ "$_livec" = "$_head" ]; then
+        echo "FAIL: the published build $_liveb names this very commit ($_head) and yet its id differs from $B, so one of the two ids is wrong"; exit 1
+      fi
+      _cmp="$(gh api "repos/$REPO/compare/$_livec...$_head" --jq .status 2>/dev/null || echo unknown)"
+      case "$_cmp" in
+        ahead) echo "   forward: $B is built from $_head, ahead of the published $_liveb ($_livec)" ;;
+        *) _refuse="the published build $_liveb ($_livec) is not behind this tree ($_head, compare said '$_cmp'), so this deploy would move the site to older or unrelated bytes" ;;
+      esac
+    fi
+    if [ -n "$_refuse" ]; then
+      if [ "${PRISM_ALLOW_OLDER:-}" = "rollback" ]; then
+        echo "   override: publishing $B although $_refuse, because PRISM_ALLOW_OLDER=rollback"
+      else
+        echo "FAIL: $_refuse. If that is the intent, say so: PRISM_ALLOW_OLDER=rollback"
+        exit 1
+      fi
+    fi ;;
+  *)
+    echo "   note: the published build '$_liveb' is not a content id (the counter shape), so it carries no commit to compare; this deploy is the first content-addressed one" ;;
+esac
 # The live bytes are read once into files and asserted non-empty before anything is compared. An empty
 # read hashes to the same value every time, so a comparison taken straight off a failed fetch can be
 # decided by nothing: two empty reads agree, and the exception below would then be granted on evidence
@@ -114,7 +165,11 @@ VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
 printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
   || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
 VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
-PAGEB=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | grep -o 'name="build" content="[^"]*"' | head -1 | grep -o 'v[0-9]*')
+# The build id is a content hash now (v92be51a), so the stamp is read whole rather than through a
+# digits-only pattern: `grep -o 'v[0-9]*'` turned v92be51a into v92 and then reported the page as
+# disagreeing with /version.json about a build that was in fact correct.
+PAGEB=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | grep -o 'name="build" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//')
+[ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build stamp, so there is nothing to compare with /version.json"; exit 1; }
 [ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
 [ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
 echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"

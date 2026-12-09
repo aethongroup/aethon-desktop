@@ -27,6 +27,11 @@ on:
         required: false
         default: ''
         type: string
+      allow_older:
+        description: 'the word rollback, and nothing else, to publish a build whose commit is not ahead of the published one. Any other value leaves the forward-only guard in place'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -81,6 +86,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           BUILD: ${{ env.BUILD }}
+          # The deploy refuses a build whose commit is not ahead of the published one, and this is the only
+          # way past it. It is a word rather than a checkbox so that a rollback is a decision someone made,
+          # not a default someone forgot to turn off.
+          PRISM_ALLOW_OLDER: ${{ inputs.allow_older }}
         run: |
           set -euo pipefail
           bash tools/release/deploy-prism.sh "$BUILD"
