@@ -377,6 +377,7 @@ jobs:
           # so a code that does not rise above the one already installed is refused at install time
           # whatever the version name says.
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/$NAME"
+          python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/$NAME"
           gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
             --repo "$GITHUB_REPOSITORY" --target main \
             --title "CORTEX$( [ "$EDITION" = full ] && echo ' Full') Android $VERSION" --notes-file /tmp/notes.md

@@ -517,6 +517,10 @@ jobs:
           # is 10xx, so a phone holding 1.0.18 refuses all of them with "App not installed" while the
           # in-app updater keeps offering them by name. This refuses that build here instead.
           python3 tools/check-versioncode.py --apk "$APK"
+          # And the signing schemes: an APK signed only with v1 at targetSdk 30+ is refused by Android
+          # 11 and later with no useful message. Nothing here signs v1-only today; this is the line
+          # that keeps it that way if a builder or a build-tools default changes under us.
+          python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "المهدي Android $VERSION" --notes-file "$NOTES"
           gh release upload "$TAG" "$APK" "$APK.sha256" --repo ${{ github.repository }} --clobber

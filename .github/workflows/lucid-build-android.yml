@@ -379,6 +379,7 @@ jobs:
           else
             # versionCode derived from the version name, on LUCID's own derivation, floored per package.
             python3 tools/check-versioncode.py --apk "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)"
+            python3 tools/release/apk-signing-audit.py --require-installable "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)"
             gh release create "$TAG" --repo ${{ github.repository }} --draft --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} on a GitHub runner."
           fi
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber

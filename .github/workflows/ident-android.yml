@@ -125,6 +125,16 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-store.md
+          # The versionCode is derived from the version name and floored per package: vc_store and
+          # vc_full are inputs here, so this is the line that turns them from a claim into a check
+          # against the APK's own manifest. app.sentrix is shared with Sentrix, so the floor is theirs
+          # too - one install slot, one floor.
+          python3 tools/check-versioncode.py --apk "$F"
+          # The versionCode is derived from the version name and floored per package: vc_store and
+          # vc_full are inputs here, so this is the line that turns them from a claim into a check
+          # against the APK's own manifest. app.sentrix is shared with Sentrix, so the floor is theirs
+          # too - one install slot, one floor.
+          python3 tools/check-versioncode.py --apk "$F"
           if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --yes --cleanup-tag; fi
           gh release create "$TAG" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"

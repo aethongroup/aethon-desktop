@@ -109,6 +109,9 @@ def verdict(target, v1, v2, v3):
 
 
 def main(argv):
+    require = '--require-installable' in argv
+    argv = [a for a in argv if a != '--require-installable']
+    bad = []
     print('\t'.join(['verdict', 'package', 'versionName', 'code', 'target', 'v1', 'v2', 'v3', 'v3.1',
                      'stored', 'unaligned', 'so', 'so-unaligned', 'apk']))
     for path in argv:
@@ -117,8 +120,11 @@ def main(argv):
             ids = signing_block_ids(path)
             stored, unaligned, so, bad_so = alignment(path)
             v1 = v1_present(path)
+            v = verdict(target, v1, V2 in ids, V3 in ids)
+            if require and v != 'OK':
+                bad.append('%s %s: %s' % (pkg, vn, v))
             print('\t'.join(map(str, [
-                verdict(target, v1, V2 in ids, V3 in ids),
+                v,
                 pkg, vn, code, target,
                 'v1' if v1 else '-',
                 'v2' if V2 in ids else '-',
@@ -126,7 +132,15 @@ def main(argv):
                 'v3.1' if V31 in ids else '-',
                 stored, unaligned, so, bad_so, path])))
         except Exception as e:  # an APK that cannot be read is a row, not a crash
+            bad.append('%s: unreadable' % path)
             print('\t'.join(['ERROR', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', path, str(e)]))
+    if require:
+        if bad:
+            for b in bad:
+                print('FAIL: %s cannot be installed on Android 11 or later as signed' % b)
+            print('FAIL: %d of %d APKs would be refused at install time' % (len(bad), len(argv)))
+            return 1
+        print('PASS: %d APK(s) carry a v2 or v3 signature (or are v1-only below targetSdk 30)' % len(argv))
     return 0
 
 
