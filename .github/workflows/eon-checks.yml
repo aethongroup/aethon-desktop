@@ -84,7 +84,12 @@ jobs:
         # The row is one line and it names the commit, so a reading can never be attached to the wrong
         # tree. The script's own output stays above it; the exit status is the script's, not this echo's.
         run: |
+          # GitHub runs this with bash -e, so a failing parity script aborts the step before the row is
+          # printed - run 48433875337 failed exactly that way: the verdict was right (DRIFT, app packs
+          # 1fc77289 against the site's 912740801835a2cb) and the row naming the commit never appeared.
+          # set +e is what makes the row unconditional.
           set -uo pipefail
+          set +e
           cd eon
           node tools/parity-check.mjs --apk-url https://datum-dl.pages.dev/latest/eon/android
           rc=$?
