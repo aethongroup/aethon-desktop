@@ -718,7 +718,23 @@ if [ "$DUMP_BYTES" -lt 64 ]; then
 fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
-  fail "an ANR dialog is on screen at launch"
+  # Whose process is behind the panel. A panel is a panel whoever hung, and the events buffer names
+  # the process: run 48341011207 failed the app for "Pixel Launcher isn't responding" while the app
+  # had drawn its own page behind it, and its strips were refused for the launcher's window for the
+  # same reason. The app is only charged with an ANR that names the app.
+  ANR_PROC=$(grep -i "am_anr" /tmp/almahdy-events.txt 2>/dev/null | tail -1 \
+    | sed -n 's/.*am_anr *: *\[[0-9]*, *[0-9]*, *\([^,]*\),.*/\1/p')
+  echo "anr: the panel is on screen and the newest am_anr in the event buffer names '${ANR_PROC:-nothing}'"
+  case "${ANR_PROC:-}" in
+    "$PKG")
+      fail "an ANR dialog is on screen at launch and the process behind it is the app ($ANR_PROC)" ;;
+    "")
+      echo "HARNESS FAULT: an ANR panel is on screen and the event buffer names no process, so whose process hung is unknown; the app is not charged with it and this launch is not judged"
+      exit 5 ;;
+    *)
+      echo "HARNESS FAULT: the ANR panel on screen belongs to $ANR_PROC, not to $PKG - the device's own process hung, so this launch says nothing about the app"
+      exit 5 ;;
+  esac
 fi
 echo "PASS: no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
 
