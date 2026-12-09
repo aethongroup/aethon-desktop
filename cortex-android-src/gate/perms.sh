@@ -323,6 +323,66 @@ else
   note "no crash and no ANR in the app's own process in $(wc -l < ev/logcat.txt) lines"
 fi
 
+echo "=== the notification listener: the allowance is on, and it receives"
+# CORTEX Full is the only product that declares a notification listener, so this is the only product where
+# a listener can ship broken. Two ways it looks fine and does nothing: the restricted-settings allowance was
+# never given, so the listener cannot be enabled at all; or it is enabled, bound, and receives nothing. The
+# first is a state that can be read. The second is only visible in something that says a notification
+# arrived, so nothing below is allowed to pass on "it is bound".
+ui_dump listener
+UI_LOWER=$( { grep -o 'text="[^"]*"' ev/ui-open.xml ev/ui-listener.xml 2>/dev/null | sed 's/text="//;s/"$//'; } | tr 'A-Z' 'a-z' | tr '\n' '|')
+case "$UI_LOWER" in
+  *"restricted settings"*) note "the setup screen names the restricted-settings step" ;;
+  *) fail "the setup screen does not name 'restricted settings', so a person installing this from a file is never told the step that makes the listener work" ;;
+esac
+case "$UI_LOWER" in
+  *"notification access"*) note "the setup screen names Notification access" ;;
+  *) fail "the setup screen does not name Notification access, so the listener can bind and receive nothing while the setup looks complete" ;;
+esac
+RS=$(adb shell appops get "$PKG" ACCESS_RESTRICTED_SETTINGS 2>/dev/null | tr -d '\r')
+note "restricted settings app-op before the walk: ${RS:-none}"
+case "$RS" in
+  *allow*) note "the restricted-settings allowance is already on for this package" ;;
+  *)
+    # The user's tap in App info sets this app-op. The gate sets the same one and says so, because a gate
+    # cannot walk Android's own App info screens reliably; what it can do is refuse to call the state green
+    # without reading it back.
+    adb shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1 || true
+    RS=$(adb shell appops get "$PKG" ACCESS_RESTRICTED_SETTINGS 2>/dev/null | tr -d '\r')
+    case "$RS" in
+      *allow*) note "the gate set the restricted-settings app-op (the user's tap in App info does the same); it reads back as allow" ;;
+      *) fail "the restricted-settings app-op could not be turned on (read: ${RS:-none}), so no listener from this package can be enabled at all" ;;
+    esac ;;
+esac
+NL=$(adb shell settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r')
+case "$NL" in
+  *OmniNotifications*) note "the listener is enabled in enabled_notification_listeners" ;;
+  *)
+    adb shell settings put secure enabled_notification_listeners "$PKG/com.aethon.omniverse.OmniNotifications" >/dev/null 2>&1 || true
+    sleep 2
+    NL=$(adb shell settings get secure enabled_notification_listeners 2>/dev/null | tr -d '\r')
+    case "$NL" in
+      *OmniNotifications*) note "the gate enabled the listener (the user's tap in Notification access does the same)" ;;
+      *) fail "the listener could not be enabled (read: ${NL:-empty})" ;;
+    esac ;;
+esac
+adb shell dumpsys notification --noredact 2>/dev/null | grep -iE "OmniNotifications|listener" | head -10 > ev/listener-dump.txt || true
+sed -n 1,10p ev/listener-dump.txt | sed 's/^/  /'
+# Receipt, not binding. The shell posts a notification carrying a marker nothing else could have produced,
+# and the app has to say it saw it. Its listener currently hands the event to the page and logs no line of
+# its own, so this reports NOT MEASURED rather than green until the app names what it received.
+MARK="AETHONGATE-$(date +%s)"
+adb logcat -c >/dev/null 2>&1 || true
+POST=$(adb shell cmd notification post -t "AETHON gate" gate "$MARK" 2>&1 | tr -d '\r')
+sleep 4
+adb logcat -d > ev/logcat-listener.txt 2>/dev/null || true
+if grep -q "$MARK" ev/logcat-listener.txt 2>/dev/null; then
+  note "the listener received the gate's own notification: the marker $MARK appears in the log"
+else
+  unmeasured "nothing in the log says the listener received the notification marked $MARK (post said: ${POST:-nothing}), so the listener is enabled and bound and this gate cannot see a receipt - a bound listener that receives nothing looks exactly like this"
+fi
+adb shell cmd notification cancel gate >/dev/null 2>&1 || true
+
 echo "=== summary"
 echo "  failures: $FAILS, not measured: $UNMEASURED, frames: $(ls ev/*.png 2>/dev/null | wc -l)"
 if [ "$FAILS" -gt 0 ]; then echo "RESULT: $FAILS check(s) failed"; exit 1; fi
