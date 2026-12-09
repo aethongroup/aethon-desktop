@@ -145,6 +145,15 @@ echo "=== 3. the recitation plays and its position advances"
 adb shell settings put global airplane_mode_on 0 >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false >/dev/null 2>&1 || true
 adb shell svc wifi enable >/dev/null 2>&1 || true
+# The probe reports four seconds after the page finishes loading, so the log has to be read after
+# that and not once: this section used to grep a log written about two seconds after the page
+# appeared, found no probe lines, and called the audio NOT MEASURED while the probe was still due to
+# run. It waits for the t1 line now, and says so if it never comes.
+for _i in $(seq 1 20); do
+  adb logcat -d -s ${TAG}:I > "$LOG" 2>/dev/null || true
+  if grep -q 'probe=audio t1=' "$LOG" 2>/dev/null; then break; fi
+  sleep 2
+done
 POS=$(grep -E 'probe=audio t0=|probe=audio t1=' "$LOG" 2>/dev/null | tail -2 || true)
 T0L=$(printf '%s\n' "$POS" | grep 't0=' | tail -1)
 T1L=$(printf '%s\n' "$POS" | grep 't1=' | tail -1)
