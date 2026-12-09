@@ -7,7 +7,7 @@
 set -uo pipefail
 mkdir -p ev
 FAILS=0; UNMEASURED=0
-LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE='' 
+LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL='' 
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
@@ -64,27 +64,41 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
-  rm -f "ev/ui-$1.xml"
-  local out; out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tr -d '\r' | tail -1 || true)
-  adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true
-  local n; n=$(grep -o 'text="' "ev/ui-$1.xml" 2>/dev/null | wc -l)
-  local sha; sha=$(sha256sum "ev/ui-$1.xml" 2>/dev/null | cut -d' ' -f1 || true)
-  note "ui dump ev/ui-$1.xml: $(stat -c%s "ev/ui-$1.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
-  # uiautomator leaves the previous /sdcard/ui.xml in place when it cannot dump, and a screen that
-  # never goes idle - a progress bar sitting at 0%, say - is exactly when it gives up. On 9 Dec every
-  # dump from the sheet onward was the same 5359 bytes while the sheet log proved back had landed, and
-  # the harness read that stale file as the screen after the back press. A dump now has to say it
-  # dumped, and one byte-identical to the dump before it is reported as no evidence of a change.
+  local label="$1" dev out n sha
+  # A capture name that already exists cannot be told apart from the capture that wrote it first, and
+  # uiautomator leaves the previous /sdcard/ui.xml in place when it cannot dump - a screen that never
+  # goes idle, such as a progress bar sitting at 0%, is exactly when it gives up. On 9 Dec every dump
+  # from the sheet onward was the same 5359 bytes while the sheet log proved back had landed, and the
+  # harness read that stale file as the screen after the back press. So: a new device path per
+  # capture, no host name used twice, and the dump command has to say it dumped.
+  if [ -e "ev/ui-$label.xml" ]; then
+    fail "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it"
+  fi
+  UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
+  rm -f "ev/ui-$label.xml"
+  out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
+  adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
+  n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
+  sha=$(sha256sum "ev/ui-$label.xml" 2>/dev/null | cut -d' ' -f1 || true)
+  note "ui dump ev/ui-$label.xml from $dev: $(stat -c%s "ev/ui-$label.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
   UI_DUMP_TRUSTED=0
   if ! printf '%s' "$out" | grep -qi 'dumped to'; then
-    note "  the dump did not happen: uiautomator said [${out:-nothing}], so ev/ui-$1.xml is not evidence of this screen"
-  elif [ -n "$LAST_DUMP_SHA" ] && [ "$sha" = "$LAST_DUMP_SHA" ]; then
-    note "  byte-identical to the previous dump ($(printf '%s' "$sha" | cut -c1-12)), so it is no evidence that the screen changed"
+    note "  the dump did not happen: uiautomator said [${out:-nothing}], so ev/ui-$label.xml is not evidence of this screen"
   else
     UI_DUMP_TRUSTED=1
   fi
-  if [ -n "$sha" ]; then LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$1.xml"; fi
+  if [ -n "$sha" ]; then UI_LAST_SHA=$sha; UI_LAST_LABEL=$label; LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$label.xml"; fi
+  return 0
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
+}
+
+ui_changed() { # $1 = label; an action before this capture was supposed to change the screen
+  local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
+  ui "$label"
+  if [ -n "$before_sha" ] && [ "$UI_LAST_SHA" = "$before_sha" ]; then
+    fail "the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) after an action that was supposed to change the screen: one of those two captures is not the screen it claims"
+  fi
+  return 0
 }
 
 APK=$(ls -1 stash.apk 2>/dev/null | head -1)
@@ -455,7 +469,7 @@ PY
     done
     shot 06-after-back
     PREV_DUMP_FILE=$LAST_DUMP_FILE
-    ui 06-after-back
+    ui_changed 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
     if [ -n "$BACKED" ]; then
       note "the app's own log says the sheet closed by $BACKED: a new sheet line appeared after the back press"
@@ -473,14 +487,18 @@ PY
     # dump that had not been taken. Both readings are named now, and a dump that did not happen or
     # that repeats the previous one is not allowed to decide it.
     if [ -z "$FIELD2" ] && [ -z "$BACKED" ]; then
-      BEFORE_BYTES=$(stat -c%s "${PREV_DUMP_FILE:-/nonexistent}" 2>/dev/null || echo 'not taken')
       AFTER_BYTES=$(stat -c%s "ev/ui-06-after-back.xml" 2>/dev/null || echo 'not taken')
-      note "no URL field in the dump after back, and no sheet line in the app's log: the dump before it was ${BEFORE_BYTES} bytes (${PREV_DUMP_FILE:-none taken}) and the dump after it ${AFTER_BYTES}"
+      if [ -z "${PREV_DUMP_FILE:-}" ] || [ ! -s "${PREV_DUMP_FILE:-/nonexistent}" ]; then
+        fail "the gate took no capture before the back press, so there is no before-size and the screen after back cannot be judged"
+      else
+        BEFORE_BYTES=$(stat -c%s "$PREV_DUMP_FILE")
+        note "no URL field in the dump after back, and no sheet line in the app's log: the dump before it ($PREV_DUMP_FILE) was ${BEFORE_BYTES} bytes and the dump after it ${AFTER_BYTES}"
+      fi
       if [ "$UI_DUMP_TRUSTED" != "1" ]; then
         note "  that after-dump was not a fresh dump, so it cannot say the sheet stayed up - the screenshot is the evidence here, not the dump"
       fi
       adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
-      ui 06-outside-tap
+      ui_changed 06-outside-tap
       FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-outside-tap.xml 2>/dev/null | head -1)
       if [ -n "$FIELD2" ]; then
         note "the URL field came back after a tap outside the sheet, not after back"
@@ -500,7 +518,7 @@ PY
 )
           set -- $CC
           if [ -n "${1:-}" ]; then
-            adb shell input tap "$1" "$2"; sleep 2; ui 06-closed
+            adb shell input tap "$1" "$2"; sleep 2; ui_changed 06-closed
             FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-closed.xml 2>/dev/null | head -1)
             [ -n "$FIELD2" ] && note "the URL field came back after tapping \"$CLOSE\", not after back"
           fi
@@ -517,7 +535,7 @@ PY
       # counted twice under a name the app invented.
       adb shell input text 'https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'; sleep 2
       shot 06-second-url
-      ui 06-second-url
+      ui_changed 06-second-url
       BTN2=$(grep -o 'text="[^"]*"' ev/ui-06-second-url.xml | sed 's/text="//;s/"$//' \
              | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
       if [ -z "$BTN2" ]; then
@@ -547,7 +565,7 @@ PY
           fail "the second download was never started: \"$BTN2\" was tapped and the engine was not asked for a format a second time ($PBEFORE probe line(s) before, $PAFTER after)"
         else
           note "the engine was asked a second time while the first download was running: $(grep 'probe ' ev/logcat-second.txt | tail -1 | sed 's/.*STASH *: //')"
-          ui 06-second-sheet
+          ui_changed 06-second-sheet
           FMT2=$(grep -o 'text="[^"]*"' ev/ui-06-second-sheet.xml | sed 's/text="//;s/"$//' \
                  | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
           if [ -z "$FMT2" ]; then
@@ -831,7 +849,7 @@ else
     # owns that.
     note "the app came back with something in front of its home screen (no URL field): pressing back once and reading again"
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
-    ui 07-audio-home-back
+    ui_changed 07-audio-home-back
     AF=$(audio_field ev/ui-07-audio-home-back.xml)
   fi
   if [ -z "$AF" ]; then
@@ -841,7 +859,7 @@ else
     adb shell input tap "$1" "$2"; sleep 2
     adb shell input text "$AUDIO_URL"; sleep 2
     shot 07-audio-url
-    ui 07-audio-url
+    ui_changed 07-audio-url
     ABTN=$(audio_rows ev/ui-07-audio-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
     if [ -z "$ABTN" ]; then
       unmeasured "the audio URL was typed and no control reading as download was on the screen, so the conversion path was not measured"
@@ -890,7 +908,7 @@ else
           note "M4A unproven: the audio sheet offered no separate M4A row to ask for"
         else
           adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1; sleep 4
-          ui 07-m4a-home
+          ui_changed 07-m4a-home
           AF2=$(audio_field ev/ui-07-m4a-home.xml)
           if [ -z "$AF2" ]; then
             note "M4A unproven: the app's screen after a restart had no URL field, so the second audio download was never asked for"
@@ -898,11 +916,11 @@ else
             set -- $AF2
             adb shell input tap "$1" "$2"; sleep 2
             adb shell input text "$AUDIO_URL"; sleep 2
-            ui 07-m4a-url
+            ui_changed 07-m4a-url
             ABTN2=$(audio_rows ev/ui-07-m4a-url.xml | grep -iE 'download|formats|fetch|grab' | grep -viE '^paste$' | head -1)
             if [ -n "$ABTN2" ]; then tap_text ev/ui-07-m4a-url.xml "$ABTN2" || true; fi
             sleep 8
-            ui 07-m4a-sheet
+            ui_changed 07-m4a-sheet
             M4B=$(audio_rows ev/ui-07-m4a-sheet.xml | grep -iE 'm4a|aac' | head -1)
             if [ -z "$M4B" ]; then
               note "M4A unproven: the second audio sheet offered no M4A row"
