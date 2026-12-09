@@ -7,11 +7,21 @@ blank string: an unmeasured build and a build id must not look the same.
 
   build-id.py lucid https://lucid-aethon.pages.dev/sw.js
   build-id.py prism prism/desk-src/app/sw.js
+  build-id.py lucid --from-commit 404fa27f1c   (the derivation: v + the first 7 characters)
 """
 import json, os, re, sys, urllib.request
 
+if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
+    # The build id is derived here and nowhere else. A number kept by hand beside the page drifts from
+    # the page the first time someone edits it and forgets the number, and then every "same build"
+    # check agrees with itself about two different pages. A commit cannot leave its own id alone.
+    commit = sys.argv[3].strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        sys.exit("FAIL: not a commit sha: %r" % sys.argv[3])
+    print("v" + commit[:7])
+    sys.exit(0)
 if len(sys.argv) != 3:
-    sys.exit("usage: build-id.py <product> <url-or-path>")
+    sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-commit <sha>")
 product, src = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 products = json.load(open(os.path.join(here, "products.json"), encoding="utf-8"))

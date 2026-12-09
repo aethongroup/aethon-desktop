@@ -88,10 +88,10 @@ node tools/release/tree-parity.mjs --web /tmp/wp --app work/www --allow native.j
 # This is the sw.js cache version of the payload in hand, not the app version: a stale
 # number here fails the build on the next line, so it is written from the payload's own
 # sw.js instead of being typed in.
-echo "$(grep -oE 'const C = .v[0-9]+.' work/www/sw.js | grep -oE '[0-9]+' | head -1)" > work/expected-web.txt
+echo "$(grep -oE 'const C = "v[0-9a-z]+"' work/www/sw.js | grep -oE 'v[0-9a-z]+' | head -1)" > work/expected-web.txt
 node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/www/version.json',JSON.stringify({product:'LUCID',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/www/version.json','utf8').replace(/\\s+/g,' '))"
 WEB=$(cat work/expected-web.txt)
-grep -qE "const C = .v$WEB." work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
+grep -qF "const C = \"$WEB\"" work/www/sw.js || { echo "FAIL: bundled web is not the expected build"; exit 1; }
 python3 work/visible_check.py work/www || { echo "FAIL: visible uppercase AETHON in the packaged web"; exit 1; }
 grep -rq DATUM work/www || { echo "FAIL: packaged web does not say DATUM"; exit 1; }
 test -f work/www/lucid-open-360.mp4 && test -f work/www/lucid-open-512.mp4 || { echo "FAIL: the opening films are missing"; exit 1; }
@@ -173,10 +173,10 @@ VJ=$(cat rb/www/version.json)
 echo "version.json: $VJ"
 echo "$VJ" | grep -q '"product": "LUCID"' || { echo "FAIL: version.json does not name LUCID: $VJ"; exit 1; }
 echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
-WEBV=$(grep -oE 'const C = .v[0-9]+.' rb/www/sw.js | head -1)
+WEBV=$(grep -oE 'const C = "v[0-9a-z]+"' rb/www/sw.js | head -1)
 DAT=$(grep -rl DATUM rb/www | wc -l)
 echo "READBACK linux app=$APPV web=$WEBV datum_files=$DAT"
-grep -qE "const C = .v$WEB." rb/www/sw.js
+grep -qF "const C = \"$WEB\"" rb/www/sw.js
 grep -rq DATUM rb/www
 _got_rb_www_index_html="$(sha256sum rb/www/index.html | cut -d' ' -f1 || true)"
 _want_rb_www_index_html="$(jq -r '.desktop_files["www/index.html"]' /tmp/manifest.json || true)"

@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-/* Write LUCID's reported build from the build itself, the way stamp-build.mjs does for PRISM.
+/* Write LUCID's build id, cache name and asset numbers from one derivation: the commit.
  *
- * LUCID's service worker names its cache with `const C = "vNNN"` rather than a CACHE="prism-static-..."
- * line, so the shared stamp script cannot read it and the meta was left at whatever number was typed
- * the day it was added. That number is the one a person or a tool reads to ask "which build is live",
- * so it is written from the service worker at deploy time and never by hand.
+ * The id used to be a number typed into `const C = "vNNN"` and read back out of it, so a commit that
+ * changed the page without touching the number left content and its label apart. On 2026-12-09 that
+ * cost a whole web release: index.html started loading the shared sign-in handler while sw.js still
+ * said v868, the publish step found the tag already carrying different bytes and stopped, and the web
+ * download sat a change behind the live site. The id now comes from build-id.py --from-commit, the one
+ * place that derives it, and this script only writes what it is given.
  *
  * Usage:
- *   node tools/release/lucid-stamp.mjs --dir lucid-web          (stamps in place)
- *   node tools/release/lucid-stamp.mjs --dir lucid-web --out /tmp/deploy
+ *   node tools/release/lucid-stamp.mjs --dir lucid-web --build v1a2b3c4
+ *   node tools/release/lucid-stamp.mjs --dir lucid-web --build v1a2b3c4 --out /tmp/deploy
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +22,14 @@ const out = opt('out', '');
 const swPath = path.join(dir, 'sw.js');
 const htmlPath = path.join(dir, 'index.html');
 
+const build = (opt('build', '') || '').trim();
+if (!/^v[0-9a-z]+$/.test(build)) {
+  console.error(`FAIL [lucid-stamp]: --build is required and must be the id build-id.py --from-commit prints (read ${JSON.stringify(build)})`);
+  process.exit(1);
+}
 const sw = fs.readFileSync(swPath, 'utf8');
-const m = sw.match(/const C\s*=\s*"([^"]*)"/);
-if (!m) { console.error(`FAIL [lucid-stamp]: ${swPath} carries no const C = "vNNN" to read the build from`); process.exit(1); }
-const build = m[1];
+if (!/const C\s*=\s*"[^"]*"/.test(sw)) { console.error(`FAIL [lucid-stamp]: ${swPath} carries no const C = "..." for the cache name`); process.exit(1); }
+const swStamped = sw.replace(/const C\s*=\s*"[^"]*"/, `const C = "${build}"`);
 
 const html = fs.readFileSync(htmlPath, 'utf8');
 if (!/<meta name="build" content="[^"]*">/.test(html)) { console.error('FAIL [lucid-stamp]: index.html carries no <meta name="build"> to stamp'); process.exit(1); }
@@ -34,10 +40,10 @@ if (/<meta name="lucid-build" content="[^"]*">/.test(stamped)) stamped = stamped
    without its number changing is a file the edge can keep serving from before the change. That is
    how a CSS fix shipped and never reached a browser. So the numbers are written from the build too,
    and the check below refuses a page that still points at an old one. */
-const num = (build.match(/(\d+)/) || [])[1];
+const num = build.replace(/^v/, '');
 let bumped = 0;
 if (num) {
-  stamped = stamped.replace(/((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=\d+"/g, (m0, base) => {
+  stamped = stamped.replace(/((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=[0-9a-z]+"/g, (m0, base) => {
     /* No exemptions for this origin's own assets. There used to be one, for aethon-auth.js, held
        there as "the user's own instruction" long after the file was gone from the page: an exemption
        that outlives its reason reads as a standing rule and hides the next asset that fails to
@@ -47,7 +53,7 @@ if (num) {
     bumped++; return `${base}?v=${num}"`;
   });
 }
-const stale = [...stamped.matchAll(/(?:src|href)="((?!https?:)[^"?]+\.(?:js|css))\?v=(\d+)"/g)]
+const stale = [...stamped.matchAll(/(?:src|href)="((?!https?:)[^"?]+\.(?:js|css))\?v=([0-9a-z]+)"/g)]
   .filter(x => num && x[2] !== num).map(x => x[1] + '?v=' + x[2]);
 if (stale.length) { console.error(`FAIL [lucid-stamp]: ${stale.join(', ')} still point at another build`); process.exit(1); }
 
@@ -79,9 +85,11 @@ if (versionReread.build !== build || versionReread.version !== productVersion) {
 if (out) {
   fs.mkdirSync(out, { recursive: true });
   fs.cpSync(dir, out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'sw.js'), swStamped);
   fs.writeFileSync(path.join(out, 'index.html'), stamped);
   fs.writeFileSync(path.join(out, 'version.json'), versionJson);
 } else {
+  fs.writeFileSync(swPath, swStamped);
   fs.writeFileSync(htmlPath, stamped);
 }
-console.log(`stamped ${build}: ${found.join(' ')}, ${bumped} asset reference(s) cache-busted to v${num}, version.json carries ${productVersion}`);
+console.log(`stamped ${build} (from the commit, not from a number in the tree): ${found.join(' ')}, ${bumped} asset reference(s) cache-busted to v${num}, version.json carries ${productVersion}`);

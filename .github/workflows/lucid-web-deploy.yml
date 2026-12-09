@@ -40,8 +40,18 @@ jobs:
           node tools/release/lucid-pack-align.mjs
           node tools/release/lucid-union-literal-gate.mjs
 
-      - name: The stamp comes from the service worker, never from a hand
-        run: node tools/release/lucid-stamp.mjs --dir lucid-web
+      - name: The build id is the commit, and every stamp is written from it
+        # One derivation, in build-id.py --from-commit. The tree's own `const C` is overwritten rather
+        # than read, because a number kept beside the page is a number that can disagree with it: that
+        # is how index.html came to load the shared sign-in handler while sw.js still said v868.
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py lucid --from-commit "$GITHUB_SHA")
+          echo "BUILD=$B" >> "$GITHUB_ENV"
+          node tools/release/lucid-stamp.mjs --dir lucid-web --build "$B"
+          GOT=$(python3 tools/release/build-id.py lucid lucid-web/sw.js)
+          test "$GOT" = "$B" || { echo "FAIL: the tree stamps $GOT after being told $B"; exit 1; }
+          echo "this deploy is $B" 
 
       - name: version.json carries the product version, not only a build id
         # The download feed reads this field for its web row, and a version.json without it published a
@@ -60,9 +70,9 @@ jobs:
           EXPECT_PRESENT: ${{ inputs.expect_present }}
         run: |
           set -e
-          B=$(grep -o 'const C = "[^"]*"' lucid-web/sw.js | cut -d'"' -f2)
-          echo "BUILD=$B" >> "$GITHUB_ENV"
-          echo "deploying build $B"
+          GOT=$(python3 tools/release/build-id.py lucid lucid-web/sw.js)
+          test "$GOT" = "$BUILD" || { echo "FAIL: the tree stamps $GOT and this deploy is $BUILD"; exit 1; }
+          echo "deploying build $BUILD"
           test -n "$EXPECT_ABSENT" && test -n "$EXPECT_PRESENT" || { echo "FAIL: expect_absent and expect_present are both required (pass none to say a deploy adds or removes nothing in index.html)"; exit 1; }
           if [ "$EXPECT_ABSENT" = none ]; then echo "NOT CHECKED: expect_absent declared none, the tree is not asked to have removed anything from index.html"
           else ! grep -qF -- "$EXPECT_ABSENT" lucid-web/index.html || { echo "FAIL: the tree still carries '$EXPECT_ABSENT', so there is nothing to remove"; exit 1; }; fi

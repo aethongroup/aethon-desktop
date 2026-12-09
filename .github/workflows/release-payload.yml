@@ -104,20 +104,50 @@ jobs:
           # gets deleted. So the live build is written into the manifest, and the APK job holds the
           # payload to that number rather than to whatever is live at that later minute.
           LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js")
-          REPO=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
-          echo "live site build at pack time: $LIVE; repo tree build: $REPO"
-          test -n "$LIVE" -a -n "$REPO" || { echo "FAIL: could not read a build id from the site or the tree"; exit 1; }
-          LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
-          RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)
-          test -n "$LN" -a -n "$RN" || { echo "FAIL: could not read a numeric build from live '$LIVE' or repo '$REPO'"; exit 1; }
-          if [ "$RN" -lt "$LN" ]; then
-            echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
-            exit 1
-          fi
-          if [ "$RN" -gt "$LN" ]; then
-            echo "WARN: the tree is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+          if [ "$PRODUCT" = "lucid" ]; then
+            # LUCID's build id is derived from the commit (build-id.py --from-commit), so a payload must
+            # be packed from the commit the site is actually serving. The version bump this chain just
+            # pushed is a new commit and its deploy takes minutes, so wait for the edge to serve it
+            # rather than pack a shell that is not live yet. Strict on purpose: no override, and no
+            # warning path that packs a build nobody is serving.
+            WANT=$(python3 tools/release/build-id.py "$PRODUCT" --from-commit "$(git rev-parse HEAD)")
+            echo "this checkout is $(git rev-parse --short HEAD), whose build id is $WANT"
+            for i in $(seq 1 60); do
+              [ "$LIVE" = "$WANT" ] && break
+              echo "the site serves ${LIVE:-nothing}; waiting for $WANT (attempt $i of 60)"
+              sleep 15
+              LIVE=$(python3 tools/release/build-id.py "$PRODUCT" "$SITE/sw.js" || true)
+            done
+            test "$LIVE" = "$WANT" || { echo "FAIL: the site still serves ${LIVE:-nothing} and this checkout is $WANT after 15 minutes, so a payload packed now would bundle a shell that is not what is live. Deploy this commit, then pack again."; exit 1; }
+            REPO="$WANT"
+          else
+            REPO=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
+            echo "live site build at pack time: $LIVE; repo tree build: $REPO"
+            test -n "$LIVE" -a -n "$REPO" || { echo "FAIL: could not read a build id from the site or the tree"; exit 1; }
+            LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
+            RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)
+            test -n "$LN" -a -n "$RN" || { echo "FAIL: could not read a numeric build from live '$LIVE' or repo '$REPO'"; exit 1; }
+            if [ "$RN" -lt "$LN" ]; then
+              echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
+              exit 1
+            fi
+            if [ "$RN" -gt "$LN" ]; then
+              echo "WARN: the tree is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+            fi
           fi
           echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
+
+      - name: The bundled shell carries the id of the commit it is packed from
+        shell: bash
+        if: inputs.product == 'lucid'
+        run: |
+          set -e
+          B=$(python3 tools/release/build-id.py "$PRODUCT" --from-commit "$(git rev-parse HEAD)")
+          node tools/release/lucid-stamp.mjs --dir "$WEBDIR" --build "$B"
+          GOT=$(python3 tools/release/build-id.py "$PRODUCT" "$WEBDIR/sw.js")
+          test "$GOT" = "$B" || { echo "FAIL: the web tree stamps $GOT after being told $B"; exit 1; }
+          echo "$WEBDIR now carries $B, the id of $(git rev-parse --short HEAD)"
+
 
       - name: Make the payload
         shell: bash
