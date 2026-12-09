@@ -13,9 +13,16 @@
 #   B. the real update: the published APK installed, opened, then the new APK installed over it, and the
 #      migration line present on the launch after the update.
 #
-# env: PKG (required), ACT (required, full component pkg/.Activity), KEYS (default two known keys),
+# env: PKG (required), ACT (required, full component pkg/.Activity), KEYS (default two known keys,
+#      and a blank one is refused rather than restored),
 #      APK (default: the only *.apk in the workspace), VCODE (versionCode the APK must carry),
 #      OLDAPK (optional: the published APK to update from), TIMEOUT (default 90 s per line)
+#
+# One script serves every product's migration gate. android-migration-gate.yml passes PKG, ACT, VCODE and
+# the APK pair and nothing else, so the KEYS default below is what ORION, PRISM, ALMAHDY and EON all get,
+# and the guard under it protects every one of those updates - not just the product whose tree this file
+# happens to live in. The list cannot be empty: the carry loop would run zero times and the gate would
+# report a migration that carried nothing.
 set -uo pipefail
 : "${PKG:?migration.sh needs PKG}"
 : "${ACT:?migration.sh needs ACT}"
