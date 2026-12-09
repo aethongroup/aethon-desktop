@@ -48,8 +48,13 @@ if [ -z "$ACTUAL" ]; then
   exit 2
 fi
 
+/* */
 ALLOWED=$(printf '%s\n%s\n' $EXPECTED $MERGED | sed '/^$/d' | sort -u)
-EXTRA=$(comm -23 <(printf '%s\n' "$ACTUAL") <(printf '%s\n' "$ALLOWED"))
+# A permission in the app's own package namespace cannot be granted to anything else, so it is never a
+# dialog and never a capability: AndroidX Core generates com.aethon.eon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+# for its own registerReceiver bookkeeping. Allowed as a class, by the package name, not one by one.
+PRIVATE_NS=${PRIVATE_NS:-com.aethon.eon.}
+EXTRA=$(comm -23 <(printf '%s\n' "$ACTUAL") <(printf '%s\n' "$ALLOWED") | grep -v "^${PRIVATE_NS}" || true)
 MISSING=$(comm -13 <(printf '%s\n' "$ACTUAL") <(printf '%s\n' "$ALLOWED"))
 # DUMP and the two notification-plugin permissions are merges: missing ones are not the app's fault,
 # so only a missing permission EON itself declares is a failure.

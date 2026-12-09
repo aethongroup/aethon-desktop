@@ -37,6 +37,16 @@ uses-permission: name='android.permission.POST_NOTIFICATIONS'"
 mk lostnotif "Package 'com.aethon.eon' (abc):
 uses-permission: name='android.permission.INTERNET'"
 
+mk namespace "Package 'com.aethon.eon' (abc):
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='com.aethon.eon.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"
+
+mk foreign "Package 'com.aethon.eon' (abc):
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='com.somebody.else.READ_THEIR_DATA'"
+
 mk empty "Package 'com.aethon.eon' (abc):"
 
 fail=0
@@ -48,6 +58,8 @@ t() { # name expected-rc dump
 t "two permissions plus library merges pass" 0 two
 t "the six 1.12.8 shipped are refused"        1 six
 t "a permission EON needs cannot go missing"  1 lostnotif
+t "a permission in the app's own namespace passes" 0 namespace
+t "a foreign namespace permission is refused" 1 foreign
 t "an empty dump is not a pass"               2 empty
-[ "$fail" = 0 ] && echo "apk-perms: all four cases behave - the shipped six are refused, an empty read is its own failure"
+[ "$fail" = 0 ] && echo "apk-perms: all six cases behave - the shipped six are refused, an empty read is its own failure"
 exit "$fail"
