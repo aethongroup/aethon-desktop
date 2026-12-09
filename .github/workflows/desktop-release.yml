@@ -114,7 +114,16 @@ jobs:
           # status a single probe gets.
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            # The old wording said the fetch "did not complete", which read as a network failure every time
+            # the fetcher finished its work and refused one file for differing from the manifest. The
+            # fetcher's own lines say which happened, so this line no longer guesses.
+            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
+            elif grep -q 'request failed' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
+            else
+              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
+            fi
             tail -30 "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is the finding - see gate-common.
@@ -247,7 +256,16 @@ jobs:
           mkdir -p work/renderer
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            # The old wording said the fetch "did not complete", which read as a network failure every time
+            # the fetcher finished its work and refused one file for differing from the manifest. The
+            # fetcher's own lines say which happened, so this line no longer guesses.
+            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
+            elif grep -q 'request failed' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
+            else
+              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
+            fi
             tail -30 "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is itself the finding.
@@ -366,7 +384,16 @@ jobs:
           mkdir -p work/renderer
           FETCH_LOG=$(mktemp)
           if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
-            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            # The old wording said the fetch "did not complete", which read as a network failure every time
+            # the fetcher finished its work and refused one file for differing from the manifest. The
+            # fetcher's own lines say which happened, so this line no longer guesses.
+            if grep -q 'did not match the tested build\|sha256 differs\|served HTML under' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher reached $SITE and refused the tree it fetched - the site answered, and the files below differ from the manifest this build was pinned to. The fetcher said:"
+            elif grep -q 'request failed' "$FETCH_LOG"; then
+              echo "FAIL: the fetcher could not fetch some files from $SITE - the requests themselves failed. The fetcher said:"
+            else
+              echo "FAIL: the fetcher exited without saying which files it compared, so neither the site nor the tree can be blamed from this output. The fetcher said:"
+            fi
             tail -30 "$FETCH_LOG"
             # Which of the three it was, from this machine: the site answered an error, answered nothing, or
             # this runner could not reach it. A later attempt succeeding is itself the finding.

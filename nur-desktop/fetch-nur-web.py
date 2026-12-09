@@ -14,6 +14,7 @@ No third-party packages: python3 standard library only, so it runs on the runner
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -31,6 +32,18 @@ MANIFEST = os.path.join(HERE, 'nur-files.json')
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 nur-build')
+
+# The manifest's own "normalisation" field: index.html carries the cut stamp in its build meta line, and
+# deploy.sh rewrites that stamp at cut time, so the entry is taken with the stamp replaced by the literal
+# BUILD. The rule was written into the manifest and never applied here, so every cut compared the served
+# 69544 bytes against the normalised 69537 and refused index.html with "length 69544, expected 69537" -
+# seven bytes, which is exactly the difference between the stamp and BUILD. The served bytes are what go
+# into the package; only the comparison is normalised.
+BUILD_META = re.compile(rb'(<meta name="build" content=")[^"]*(")')
+
+
+def normalise(path, body):
+    return BUILD_META.sub(rb'\1BUILD\2', body) if path == 'index.html' else body
 
 
 class Follow308(urllib.request.HTTPRedirectHandler):
@@ -57,9 +70,10 @@ def take(item):
             ctype = r.headers.get('content-type', '')
     except Exception as exc:
         return path, None, 'request failed: %s' % exc
-    if len(body) != item['bytes']:
-        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(body), item['bytes'])
-    if hashlib.sha256(body).hexdigest() != item['sha256']:
+    check = normalise(path, body)
+    if len(check) != item['bytes']:
+        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(check), item['bytes'])
+    if hashlib.sha256(check).hexdigest() != item['sha256']:
         return path, None, 'sha256 differs from the tested build'
     if path.endswith('.js') or path.endswith('.json'):
         head = body[:200].lstrip()
@@ -69,7 +83,10 @@ def take(item):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'wb') as f:
         f.write(body)
-    return path, len(body), None
+    # The running total is the manifest's own measure, so index.html counts as its normalised length while
+    # the file written above keeps the served bytes. Summing the raw length here made the total miss by the
+    # same seven bytes the per-file check had just stopped missing.
+    return path, len(check), None
 
 
 def main():
@@ -107,6 +124,8 @@ def main():
     if got != man['bytes']:
         print('FAIL fetched %d bytes, expected %d' % (got, man['bytes']))
         sys.exit(1)
+    stamp = BUILD_META.search(open(os.path.join(DEST, 'index.html'), 'rb').read())
+    print('nur fetcher: index.html was compared with its build stamp normalised to BUILD, as the manifest says (%s); the file written to the package keeps its own stamp' % (stamp.group(0).decode() if stamp else 'no build meta line found, so the comparison was on the raw bytes'))
     index = os.path.join(DEST, 'index.html')
     if not os.path.exists(index):
         print('FAIL no index.html in %s' % DEST)
