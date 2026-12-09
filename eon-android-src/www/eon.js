@@ -7,20 +7,44 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
    it, ar-EG finds ar), then English only when nothing matches. A stored choice always wins, so anyone
    who picked a language keeps it. Direction is read off this same variable below (RTLS), never a flag. */
 var lang=(function(){
-  var stored=null; try{stored=localStorage.getItem(LK)}catch(e){}
-  if(stored) return stored;
-  var tags=[]; try{tags=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];}catch(e){tags=['en'];}
   var have={},i,k;
   try{var L=window.EONLANGS||[];for(i=0;i<L.length;i++){have[String(L[i][0]).toLowerCase()]=L[i][0];}}catch(e){}
   try{for(k in window.EONTR){if(Object.prototype.hasOwnProperty.call(window.EONTR,k))have[String(k).toLowerCase()]=k;}}catch(e){}
-  for(i=0;i<tags.length;i++){
-    var t=String(tags[i]||'').toLowerCase(); if(!t) continue;
+  /* Chinese is the one language whose script is not implied by the base tag: a request for zh-Hant or zh-HK is
+     Traditional, and the base-tag fallback would hand it the Simplified pack. These aliases are resolved before
+     the fallback, so a link written in any of the standard forms lands on the right script. */
+  var ALIAS={'zh-cn':'zh','zh-hans':'zh','zh-sg':'zh','zh-my':'zh','zh-hant':'zh-tw','zh-hk':'zh-tw','zh-mo':'zh-tw',
+    /* Tagalog is the canonical code for the language EON ships as fil, and a link written either way has to land. */
+    'tl':'fil','fil-ph':'fil'};
+  function canon(t){
+    t=String(t||'').toLowerCase(); if(!t) return null;
+    if(ALIAS[t]&&have[ALIAS[t]]) return have[ALIAS[t]];
     if(have[t]) return have[t];
-    var b=t.split('-')[0]; if(have[b]) return have[b];
+    var b=t.split('-')[0];
+    if(ALIAS[b]&&have[ALIAS[b]]) return have[ALIAS[b]];
+    if(have[b]) return have[b];
+    return null;
   }
+  /* A link can carry the language: ?lang=de opens the page in German. The URL wins over a stored choice,
+     because a shared link is what the reader came for, and the choice is stored so the session keeps it. */
+  var q=''; try{q=new URLSearchParams(location.search).get('lang')||''}catch(e){}
+  if(q){
+    var hit=canon(q);
+    if(hit){ try{localStorage.setItem(LK,hit)}catch(e){} return hit; }
+  }
+  var stored=null; try{stored=localStorage.getItem(LK)}catch(e){}
+  if(stored) return stored;
+  var tags=[]; try{tags=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||'en'];}catch(e){tags=['en'];}
+  for(i=0;i<tags.length;i++){ var t2=canon(tags[i]); if(t2) return t2; }
   return 'en';
 })();
 var RTLS=['ar','he','fa','ur','ps','sd','ug','yi','dv'];
+/* A value that is the English source again, only wrapped in bidi isolate marks, is not a translation.
+   The marks are stripped for the comparison, so an untranslated string falls back to the source instead
+   of passing as translated. The value itself keeps its marks: bidi() puts them there so mixed-direction
+   text renders in order, and stripping them from a real translation would break that order. */
+var ISOM=/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+function noIso(s){return String(s).replace(ISOM,'')}
 var RTLX=/^(ar|he|fa|ur|ps|sd|ug|yi|dv|ku|ckb)$/;
 /* Neutral for bidi means ASCII punctuation and the Unicode dashes: an en dash between two
    numbers is what makes "1-2" read as "2-1" in a right-to-left sentence. */
@@ -59,26 +83,37 @@ function isoV(x){var s=String(x);if(!RTLX.test(lang))return s;s=s.replace(NUMSEP
 function L(en){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[en];if(v){var s=bidi(v);if(noIso(s)!==noIso(en))return s}return fb(en)}
 /* a status pill: the dictionaries carry the enum keys in upper case (ACTIVE, PENDING, ...), so try the
    value as given and then its upper case before falling back to the raw word */
-/* The machine-translation notice is declared per language in i18n/provenance.js and shown only for a
-   language whose declaration says machine-assisted. */
+/* The notice about machine translation is not a translated string: it is declared per language in
+   i18n/provenance.js and shown only for a language whose declaration says machine-assisted. Arabic
+   declares hand-written, so the sheet says nothing about it. */
 function provNote(){var p=window.EONPROV&&window.EONPROV[lang];if(!p||p.mode!=='machine-assisted')return '';return '<p>'+bidi(p.notice||'')+'</p>'}
-function stT(s){var k=String(s==null?'':s);var t=window.EONTR&&window.EONTR[lang];if(t){var v=t[k]||t[k.toUpperCase()];if(v)return bidi(v)}
+function stT(s){var k=String(s==null?'':s);var t=window.EONTR&&window.EONTR[lang];if(t){var v=t[k]||t[k.toUpperCase()];if(v){var q=bidi(v);if(noIso(q)!==noIso(k))return q}}
   var w=k.toLowerCase().replace(/_/g,' ');return w.charAt(0).toUpperCase()+w.slice(1)}
-function T(x){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[x];return v?bidi(v):fb(x)}
-function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v=15';e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
+function T(x){var t=window.EONTR&&window.EONTR[lang];var v=t&&t[x];if(v){var s=bidi(v);if(noIso(s)!==noIso(x))return s}return fb(x)}
+/* The address bar carries the language, so a link opens in the language it was shared in. replaceState keeps
+   the router's hash and fires no hashchange, so the page does not re-render for it. */
+function syncLangUrl(c){
+  try{
+    var u=new URL(location.href), p=new URLSearchParams(u.search);
+    if(c)p.set('lang',c); else p.delete('lang');
+    var s=p.toString();
+    history.replaceState(history.state,'',u.pathname+(s?'?'+s:'')+u.hash);
+  }catch(e){}
+}
+function loadLang(c,cb){if(c==='en'||(window.EONTR&&window.EONTR[c])){cb();return}var e=document.createElement('script');e.src='i18n/'+c+'.js?v='+VER;e.onload=cb;e.onerror=cb;document.head.appendChild(e)}
 function openLangs(){if(document.getElementById('lgdlg'))return;var o=document.createElement('div');o.id='lgdlg';o.className='xo lo';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
  var LG=window.EONLANGS||[['en','English',0],['ar','العربية',1]];
  o.innerHTML='<div class="xs ls"><h3 aria-level="2">'+L('Language')+'</h3><p>'+provNote()+'</p><input id="lgq" type="search" placeholder="'+L('Search languages')+'" aria-label="'+L('Search languages')+'"><div class="ll" id="lgl"></div><div class="xb"><button class="xg" data-x="cancel">'+L('Cancel')+'</button></div></div>';
  function draw(q){q=(q||'').toLowerCase();document.getElementById('lgl').innerHTML=LG.filter(function(x){return !q||x[1].toLowerCase().indexOf(q)>=0||x[0].indexOf(q)>=0}).map(function(x){return '<button class="li'+(x[0]===lang?' on':'')+'" data-l="'+x[0]+'" lang="'+x[0]+'"><span>'+x[1]+'</span><em>'+x[0]+'</em></button>'}).join('')}
  function close(){o.classList.add('xc');setTimeout(function(){o.remove()},180)}
- o.addEventListener('click',function(e){var t=e.target,b=t.closest&&t.closest('[data-l]');if(b){var c=b.getAttribute('data-l');close();loadLang(c,function(){lang=c;localStorage.setItem(LK,c);render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){}});return}if(t===o||(t.closest&&t.closest('[data-x]')))close()});
+ o.addEventListener('click',function(e){var t=e.target,b=t.closest&&t.closest('[data-l]');if(b){var c=b.getAttribute('data-l');close();loadLang(c,function(){lang=c;localStorage.setItem(LK,c);syncLangUrl(c);render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){}});return}if(t===o||(t.closest&&t.closest('[data-x]')))close()});
  document.body.appendChild(o);draw('');var q=o.querySelector('#lgq');q.oninput=function(){draw(q.value)}}
 document.addEventListener('keydown',function(e){var o=document.getElementById('lgdlg');if(o&&e.key==='Escape')o.remove()});
 function theme(){var t=localStorage.getItem(TK)||'dark';return t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t}
 function applyTheme(){document.documentElement.setAttribute('data-theme',theme());document.documentElement.lang=lang;document.documentElement.dir=RTLS.indexOf(lang)>=0?'rtl':'ltr';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=theme()==='light'?'#f3f5fb':'#06080f'}
 /* ---------- store ---------- */
-var VER='0.83';
-var PRODUCT='1.12.7';   /* the release number; the build counter above is not one */
+var VER='0.84';
+var RELEASE='1.12.9';    /* the release number; the build counter above is not one */
 var DB;
 function load(){try{DB=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}if(!DB||!DB.entities)DB={entities:{},audit:[],msgs:[]};if(!DB.tomb)DB.tomb={};if(!DB.squads)DB.squads={};if(!DB.squpd)DB.squpd=0;DB.sig=DB.sig||{}}
 var SIGS={};
@@ -87,9 +122,21 @@ function save(){stamp();try{localStorage.setItem(SK,JSON.stringify(DB))}catch(e)
 function keys(){try{return JSON.parse(localStorage.getItem(PK)||'{}')}catch(e){return {}}}
 function saveKeys(k){localStorage.setItem(PK,JSON.stringify(k))}
 function rid(p){var a=new Uint8Array(5);crypto.getRandomValues(a);return p+'_'+Array.from(a,function(x){return x.toString(16).padStart(2,'0')}).join('')}
+/* Activity text and category words come from the pack like every other string. The patterns below
+   are shapes, not text: each names the English key the pack carries, and {0}/{1} are filled from the
+   match. Arabic lives in i18n/ar.js with everything else, so a translator sees it in one place. */
+var ATRULES=[[new RegExp("^created from starter \"(.+)\"$"),"created from starter \"{0}\""],[new RegExp("^derived from (.+)$"),"derived from {0}"],[new RegExp("^derived (.+)$"),"derived {0}"],[new RegExp("^created$"),"created"],[new RegExp("^validation passed$"),"validation passed"],[new RegExp("^by owner$"),"by owner"],[new RegExp("^identity (\\w+) (.+)$"),"identity {0} {1}"],[new RegExp("^failed: (.+)$"),"failed: {0}"],[new RegExp("^entity deleted$"),"entity deleted"],[new RegExp("^item deleted$"),"item deleted"],[new RegExp("^all memory deleted by owner$"),"all memory deleted by owner"],[new RegExp("^chat turn$"),"chat turn"],[new RegExp("^new version deployed$"),"new version deployed"],[new RegExp("^proposal created$"),"proposal created"],[new RegExp("^change rejected by tests: (.+)$"),"change rejected by tests: {0}"],[new RegExp("^testing (.+)$"),"testing {0}"],[new RegExp("^applied (.+) \u2192 v(.+)$"),"applied {0} \u2192 v{1}"],[new RegExp("^rejected (.+)$"),"rejected {0}"],[new RegExp("^rolled back v(.+) \u2192 v(.+)$"),"rolled back v{0} \u2192 v{1}"],[new RegExp("^added: (.+)$"),"added: {0}"],[new RegExp("^daily limit (.+)$"),"daily limit {0}"],[new RegExp("^daily limit reached$"),"daily limit reached"],[new RegExp("^daily brain limit reached$"),"daily brain limit reached"],[new RegExp("^installed from template \"(.+)\" by (.+)$"),"installed from template \"{0}\" by {1}"],[new RegExp("^sent (\\S+) to (.+)$"),"sent {0} to {1}"],[new RegExp("^received result (\\S+) \\((.+)\\)$"),"received result {0} \\({1}\\)"],[new RegExp("^accepted (\\S+) from (.+) \\(granted (.+)\\)$"),"accepted {0} from {1} \\(granted {2}\\)"],[new RegExp("^requested (.+)$"),"requested {0}"],[new RegExp("^squad \"(.+)\" created with (\\d+) members$"),"squad \"{0}\" created with {1} members"],[new RegExp("^mission run for \"(.+)\" finished \\((.+)\\)$"),"mission run for \"{0}\" finished \\({1}\\)"],[new RegExp("^rejected message with bad signature$"),"rejected message with bad signature"],[new RegExp("^EONP request refused: (.+)$"),"EONP request refused: {0}"]];
+function AK(k){return L(k)}
+/* Arabic counts a noun four ways - one, two, three to ten, and eleven and up - and the noun changes shape for
+   each. A pack that needs that writes the four forms pipe-separated in one value ("one|two|{n} few|{n} many"),
+   so the forms stay in the pack with the rest of the language instead of a table in here; a pack with one form
+   behaves exactly as before. */
+function arForm(n){n=Math.abs(Number(n)||0);if(n===1)return 0;if(n===2)return 1;if(n%100>=3&&n%100<=10)return 2;return 3}
+function cnt(n,key){var f=String(L(key)).split('|');if(f.length===4)return f[arForm(n)].split('{n}').join(n);return n+' '+L(key)}
+function AT(t){var s=String(t);for(var i=0;i<ATRULES.length;i++){var m=s.match(ATRULES[i][0]);if(m){var v=T(ATRULES[i][1]);if(v!==ATRULES[i][1]){v=v.replace(/\{n(\d):([A-Za-z .'-]+)\}/g,function(_,g,k){return cnt(m[+g],k)});for(var j=1;j<m.length;j++)v=v.split('{'+(j-1)+'}').join(m[j]);return v}}}return s}
 function audit(eid,kind,text){DB.audit.unshift({ts:Date.now(),e:eid,k:kind,t:text});if(DB.audit.length>400)DB.audit.length=400}
 function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},2600)}
-function ago(ts){var s=(Date.now()-ts)/1000;if(s<60)return L('now');if(s<3600)return Math.floor(s/60)+L('m');if(s<86400)return Math.floor(s/3600)+L('h');return Math.floor(s/86400)+L('d')}
+function ago(ts){var sp=(lang==='ar'?' ':''),s=(Date.now()-ts)/1000;if(s<60)return L('now');if(s<3600)return Math.floor(s/60)+sp+L('m');if(s<86400)return Math.floor(s/3600)+sp+L('h');return Math.floor(s/86400)+sp+L('d')}
 
 /* ---------- account + sync ---------- */
 function tok(){
@@ -122,10 +169,62 @@ function mountAccount(){
     b.style.background='';b.style.color='';b.style.backdropFilter='';
     host.appendChild(b);
   }catch(e){}
+  /* The pill's label and the legal row are EON's own strings, drawn from EON's dictionary. The shared control
+     is a host script: the packaged app fetches it from the shared account host, that fetch can fail, and
+     its own labels only exist in English and Arabic. A string that lives in a host-injected script does not
+     exist in a packaged app, so the visible words come from here and the shared control only adds identity. */
   /* The legal row is filled by the same shared script, and it fills whatever exists when it runs. render()
-     replaces the footer on every route change, so ask it again after each render. */
+     replaces the footer on every route change, so ask it again after each render - and then draw our own,
+     because the shared script only knows English and Arabic. */
   try{window.DatumAccount&&window.DatumAccount.legalRow&&window.DatumAccount.legalRow()}catch(e){}
+  keepOwnStrings();
 }
+/* The footer's legal row: the words come from EON's dictionary, the links stay the shared control's. The
+   shared script owns the two destinations and only knows English and Arabic, so this relabels the row it drew
+   rather than drawing one of its own - EON must not hard-code the legal host. */
+function legalRow(){
+  try{
+    var el=document.querySelector('[data-datum-legal]');if(!el)return;
+    var a=el.querySelectorAll('a');if(a.length<2)return;
+    var priv=L('Privacy'),terms=L('Terms');
+    if(a[0].textContent!==priv)a[0].textContent=priv;
+    if(a[1].textContent!==terms)a[1].textContent=terms;
+    el.setAttribute('dir',document.documentElement.dir||'ltr');
+  }catch(e){}
+}
+/* The shared control repaints its label when it learns the account state, in English or Arabic only, and it
+   does it after EON has drawn the header. This puts EON's own word back when it differs, and never touches the
+   label when it is the signed-in address, which is the user's own text. */
+function ownPillLabel(){
+  try{
+    var b=document.getElementById('datumAccountBtn')||accBtn;if(!b)return;
+    if((meEmail()||'').trim())return;
+    var want=L('Sign in'),lbl=b.querySelector('.lbl');
+    if(lbl&&lbl.textContent!==want)lbl.textContent=want;
+    var t=L('DATUM account');
+    if(b.title!==t)b.title=t;
+    if(b.getAttribute('aria-label')!==want)b.setAttribute('aria-label',want);
+  }catch(e){}
+}
+var ownQueued=0;
+function keepOwnStrings(){
+  try{legalRow()}catch(e){}
+  try{ownPillLabel()}catch(e){}
+  if(ownQueued)return;ownQueued=1;
+  setTimeout(function(){ownQueued=0;try{legalRow();ownPillLabel()}catch(e){}try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}
+  /* The header can lose room without a resize event: a system text scale, a font that finishes loading, or the
+     shared account control painting its label after this render. Watching the row itself catches all three. */
+  try{ if(window.ResizeObserver){ if(render._ro)render._ro.disconnect(); render._ro=new ResizeObserver(function(){try{fitAccount()}catch(e){}}); var tp=document.querySelector('.top'); if(tp)render._ro.observe(tp); } }catch(e){}},350);
+}
+try{
+  if(!window.__eonOwnStrings){
+    window.__eonOwnStrings=1;
+    var moT=0;
+    var mo=new MutationObserver(function(){if(moT)return;moT=setTimeout(function(){moT=0;keepOwnStrings()},120)});
+    var moRoot=document.getElementById('app');
+    if(moRoot)mo.observe(moRoot,{childList:true,subtree:true,characterData:true});
+  }
+}catch(e){}
 function meEmail(){try{var u=window.AethonAuth&&window.AethonAuth.user&&window.AethonAuth.user();return u&&u.email||''}catch(e){return ''}}
 function hdr(){var h={'content-type':'application/json'};var t=tok();if(t)h.authorization='Bearer '+t;return h}
 var pushT=null,syncing=false,syncState='';
@@ -137,7 +236,7 @@ async function sync(pull){
   try{
     var changed=false,srv={};
     var r=await fetch('/api/sync',{headers:hdr()});if(r.status===401){syncState='auth';syncing=false;return}if(!r.ok)throw 0;
-    var d=await r.json();(d.items||[]).forEach(function(it){srv[it.k]=it});
+    var d=await r.json();if(d&&d.session)setSess(Number(d.session.extra)||0,d.session.until||'');(d.items||[]).forEach(function(it){srv[it.k]=it});
     Object.keys(srv).forEach(function(k){var it=srv[k];
       if(k.indexOf('e:')===0){var id=k.slice(2),loc=DB.entities[id],lu=loc?(loc.upd||0):(DB.tomb[id]||0);
         if(it.upd>lu){if(it.v==null){if(loc){delete DB.entities[id];delete SIGS[id];changed=true}DB.tomb[id]=it.upd}else{try{var e=JSON.parse(it.v);e.upd=it.upd;DB.entities[id]=e;delete DB.tomb[id];SIGS[id]=undefined;changed=true}catch(x){}}}}
@@ -178,14 +277,29 @@ async function verify(eid,text,sig){
 /* ---------- brain ---------- */
 function gview(e){return {name:e.name,purpose:e.purpose,traits:e.traits,skills:e.skills,goals:e.goals,version:e.genome.version}}
 async function think(payload){payload.lang=lang;
-  var r=await fetch('/api/think',{method:'POST',headers:hdr(),body:JSON.stringify(payload)});
+  var r;try{r=await fetch('/api/think',{method:'POST',headers:hdr(),body:JSON.stringify(payload)})}catch(e){throw new Error('network')}
   var d={};try{d=await r.json()}catch(e){}
   if(!r.ok||!d.ok){if(d.error==='anon_limit'||d.error==='daily_limit')toast(d.error==='anon_limit'?L('Daily free limit reached on this network. Sign in for more.'):L('Daily account limit reached'));throw new Error(d.error||('http_'+r.status))}
+  if(typeof d.extra==='number')setSess(d.extra,d.until);
+  if(typeof d.cap==='number')setCap(d.cap);
   return d.out||{}
 }
+/* A demo session (docs/brain-session-allowance.md) raises the account wall for a fixed window and lapses on its own.
+   Two numbers bound a turn: the entity's own limit (a governance knob, 5 to 100) and the account cap the server
+   enforces, which already includes any open session. The smaller one is what the person can actually spend, so the
+   smaller one is what the line shows and what the gate checks. When the account cap was 100 and the entity's limit 30
+   the entity number always bound; now that the account cap is 14 it is the account that binds, and showing 30 while the
+   wall closes at 14 would leave the person reading "14 / 30" at the moment they are refused. */
+function sess(){var s=DB&&DB.session;if(!s||!s.until)return 0;if(Date.parse(s.until)<=Date.now())return 0;return Math.max(0,Number(s.extra)||0)}
+function setSess(extra,until){if(typeof extra!=='number')return;var next={extra:extra,until:until||''};
+  if(JSON.stringify(DB.session||{})===JSON.stringify(next))return;DB.session=next;save()}
+/* the server's effective cap, session included; 0 means "not known yet", and then the entity's own limit stands */
+function srvCap(){return Math.max(0,Number(DB&&DB.cap)||0)}
+function setCap(c){c=Number(c)||0;if(c<1)return;if(Number(DB.cap)===c)return;DB.cap=c;save()}
+function capOf(e){var c=srvCap();return c>0?Math.min(e.limits.daily_calls,c):e.limits.daily_calls}
 function budget(e){
   var day=new Date().toISOString().slice(0,10);if(!e.usage||e.usage.day!==day)e.usage={day:day,n:0};
-  return e.usage.n<e.limits.daily_calls
+  return e.usage.n<capOf(e)
 }
 function spend(e){budget(e);e.usage.n++}
 function memPick(e,n){return e.mem.slice(0,n).map(function(m){return {type:m.type,text:m.text}})}
@@ -228,7 +342,7 @@ function ver(v,part){var p=v.split('.').map(Number);p[part]++;for(var i=part+1;i
 /* ---------- ui helpers ---------- */
 function stPill(s){return '<span class="pill s-'+s+'">'+stT(s)+'</span>'}
 function chips(a){return (a||[]).map(function(x){return '<span class="chip">'+esc(x)+'</span>'}).join('')}
-var ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',eon:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>',plus:'<path d="M12 5v14M5 12h14"/>',net:'<circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7l10 1M6 8l5 10M18 10l-5 8"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>'};
+var ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',eon:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/>',plus:'<path d="M12 5v14M5 12h14"/>',net:'<circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7l10 1M6 8l5 10M18 10l-5 8"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',pulse:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',mem:'<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',msg:'<path d="M20 15a2 2 0 0 1-2 2H9l-4 3V6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2z"/>'};
 function ic(n){return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ICON[n]+'</svg>'}
 /* keyboard support for tabs (Enter/Space activate, arrows move) */
 document.addEventListener('keydown',function(ev){
@@ -247,11 +361,19 @@ function a11yFix(root){
   });
   Array.prototype.forEach.call(root.querySelectorAll('pre:not([tabindex])'),function(p){p.setAttribute('tabindex','0')})
 }
+/* The chip's label: one short token, never a truncated tag like "ZH-" and never longer than three characters.
+   Arabic keeps its own letter, as it always has. */
+function langChip(){
+  var l=String(lang||'en');
+  if(l==='ar')return '\u0639';
+  var b=l.split('-')[0].toUpperCase();
+  return b.length>3?b.slice(0,3):b;
+}
 function shell(inner,route){
   var auth=window.AethonAuth;
   var nav=[['#/','home',L('Home')],['#/entities','eon',L('Entities')],['#/new','plus',L('Create')],['#/net','net',L('Network')],['#/about','info',L('About')]];
   return '<div class="sft" aria-hidden="true"></div><div class="wrap" data-r="'+route+'"><header class="top"><div class="logo"></div><div class="brand"><b>EON</b><small><i class="dmk" aria-hidden="true"></i>'+'by DATUM'+'</small></div><div class="sp"></div><span class="dacc" data-datum-account></span>'+
-   '<button class="ib" id="bT" title="'+L('Theme')+'">'+(theme()==='light'?'☀':'☾')+'</button><button class="ib" id="bL">'+(lang==='ar'?'ع':lang.toUpperCase().slice(0,3))+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
+   '<button class="ib" id="bT" title="'+L('Theme')+'">'+(theme()==='light'?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>':'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a6.9 6.9 0 0 0 11 11z"/></svg>')+'</button><button class="ib'+(langChip().length>2?' s3':'')+'" id="bL" aria-label="'+L('Language')+'">'+langChip()+'</button></header><main class="pg" id="main">'+(/<h1[\s>]/.test(inner)?'':'<h1 class="sr">EON</h1>')+inner+'</main>'
    +'<footer class="ft"><span data-datum-legal="eon"></span></footer>'
    +'</div>'+
    '<nav class="nav" aria-label="'+L('Main navigation')+'">'+nav.map(function(n){return '<a href="'+n[0]+'" class="'+(route===n[0]?'on':'')+'"'+(route===n[0]?' aria-current="page"':'')+'>'+ic(n[1])+n[2]+'</a>'}).join('')+'</nav>'
@@ -259,7 +381,7 @@ function shell(inner,route){
 /* ---------- views ---------- */
 var ACC=['#5fe3f7','#38bdf8','#a5f3fc','#7dd3fc','#2dd4bf'];
 function accent(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return ACC[h%ACC.length]}
-function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/e.limits.daily_calls*100))}
+function loadOf(e){var d=new Date().toISOString().slice(0,10);return Math.min(100,Math.round((e.usage&&e.usage.day===d?e.usage.n:0)/capOf(e)*100))}
 var BRAIN='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.2a4.8 4.8 0 1 0 4.8 4.8"/></svg>';
 function tagOf(k){k=String(k||'');if(/quarant|fail|denied|block|reject|limit/i.test(k))return [T('WARN'),'warn'];if(/evol|propos|derive|spawn|sign|msg/i.test(k))return [T('TIP'),'tip'];if(/live|chat|think/i.test(k))return [T('LIVE'),'live'];return [T('INFO'),'info']}
 function ring(p,label,val){return '<div class="rg"><div class="ring" style="--p:'+p+'"><b>'+val+'</b></div><span>'+label+'</span></div>'}
@@ -275,18 +397,20 @@ function callsLine(n,cap){n=Number(n)||0;cap=Number(cap)||0;
   return 'طلبات اليوم: <span dir="ltr">'+n+' / '+cap+'</span> '+unit;}
 function vHome(){
   var es=list(),act=es.filter(function(e){return e.lifecycle==='ACTIVE'}).length,mems=es.reduce(function(a,e){return a+e.mem.length},0);
-  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+e.limits.daily_calls},0)||1;
+  var calls=es.reduce(function(a,e){return a+(e.usage&&e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0)},0),cap=es.reduce(function(a,e){return a+capOf(e)},0)||1;
   var quar=es.filter(function(e){return e.lifecycle!=='ACTIVE'&&e.lifecycle!=='PAUSED'}).length;
-  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</b><small>'+esc(a.t)+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
-  var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(a.k)+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
+  var feed=DB.audit.slice(0,6).map(function(a){var e=DB.entities[a.e],t=tagOf(a.k);return '<div class="fi"><span class="tg t-'+t[1]+'">'+t[0]+'</span><div><b>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</b><small>'+esc(AT(a.t))+'</small></div><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('Nothing yet. Create your first EON.')+'</div>';
+  var tl=DB.audit.slice(0,5).map(function(a,i){var e=DB.entities[a.e];return '<div class="tl"><i class="'+(i===0?'now':'')+'"></i><span>'+esc(e?e.name:'-')+' · '+esc(AK(a.k))+'</span><em>'+ago(a.ts)+'</em></div>'}).join('')||'<div class="mu sm">'+L('No events yet.')+'</div>';
   var cards=es.slice(0,6).map(agentCard).join('');
   var hasG=true;
-  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+(quar?'warn':'ok')+'"></i><span class="stl">'+L('SYSTEM STATUS')+'</span><b>'+(quar?L('ATTENTION'):L('OPTIMAL'))+'</b></span><span class="clk" id="clk">--:--</span></div>'+
-   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · build '+VER+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div></div>'+
-   '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('net')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('info')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('plus')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div></div>'+
-   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active consciousness')+'</h3><span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span></div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
+  var stV=es.length? (quar?L('ATTENTION'):(act?L('OPTIMAL'):L('PAUSED'))) : L('NO ENTITIES');
+  var stD=es.length? (quar?'warn':(act?'ok':'off')) : 'off';
+  return '<div class="dh"><div class="dh-top"><div class="stbar"><span class="chip"><i class="dot '+stD+'"></i><span class="stl">'+L('SYSTEM STATUS')+'</span><i class="stsep" aria-hidden="true">·</i><b>'+stV+'</b></span><span class="clk" id="clk">--:--</span></div>'+
+   '<div class="hero core"><div class="orb"><i></i><i></i><i></i><img src="arcs-192.png" alt="" class="orbi"></div><div class="ct">E O N</div><div class="cs">'+L('DIGITAL ENTITY CORE')+' · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div><div class="mu sm" style="margin-top:6px">'+L('Persistent entities with identity, memory and human governance.')+'</div></div>'+
+   '<div class="grid" style="margin:12px 0"><div class="stat"><span class="si">'+BRAIN+'</span><b>'+es.length+'</b><span>'+L('Entities')+'</span></div><div class="stat"><span class="si">'+ic('pulse')+'</span><b>'+act+'</b><span>'+L('Active')+'</span></div><div class="stat"><span class="si">'+ic('mem')+'</span><b>'+mems+'</b><span>'+L('Memories')+'</span></div><div class="stat"><span class="si">'+ic('msg')+'</span><b>'+DB.msgs.length+'</b><span>'+L('EONP messages')+'</span></div></div></div>'+
+   '<div class="dh-a"><div class="sec"><h3 aria-level="2">'+L('Active entities')+'</h3>'+(act?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('NONE ACTIVE')+'</span>')+'</div>'+(cards||'<div class="card mu sm">'+L('No entities yet. Create the first one.')+'</div>'+starterCards())+
    '<div class="row" style="margin:4px 0 12px"><a class="btn" href="#/new" style="text-decoration:none">'+L('Create an EON')+'</a><a class="btn g" href="#/net" style="text-decoration:none">'+L('Open network')+'</a></div>'+
-   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Live intelligence feed')+'</h3><span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span></div>'+feed+'</div>'+
+   '</div><div class="dh-b"><div class="card"><div class="sec" style="margin:0 0 8px"><h3 aria-level="2" style="margin:0">'+L('Live intelligence feed')+'</h3>'+(DB.audit.length?'<span class="live"><i class="dot ok"></i>'+L('LIVE')+'</span>':'<span class="live"><i class="dot off"></i>'+L('IDLE')+'</span>')+'</div>'+feed+'</div>'+
    '<div class="card"><h3 aria-level="2">'+L('System monitor')+'</h3><div class="rings">'+ring(Math.min(100,Math.round(calls/cap*100)),L('Brain calls'),Math.min(100,Math.round(calls/cap*100))+'%')+ring(es.length?Math.round(act/es.length*100):0,L('Active'),act+'/'+es.length)+ring(Math.min(100,mems*5),L('Memory'),mems)+'</div></div>'+
    dlCard()+'<div class="card"><h3 aria-level="2">'+L('Swarm activity')+'</h3>'+swarm()+'<div class="mu sm" style="margin-top:6px">'+L('Events per day, last 7 days')+'</div></div>'+'<div class="card"><h3 aria-level="2">'+L('Mission timeline')+'</h3>'+tl+'</div>'+
    '</div><div class="dh-c"><div class="card"><h3 aria-level="2">'+L('Quick commands')+'</h3><a class="qc" href="#/new">'+ic('plus')+L('Create a new entity')+'</a><a class="qc" href="#/entities">'+ic('eon')+L('Open all entities')+'</a><a class="qc" href="#/net">'+ic('net')+L('Show the network graph')+'</a><a class="qc" href="#/relations">'+ic('net')+L('Manage entity relationships')+'</a><a class="qc" href="#/federation">'+ic('net')+L('Federation inbox')+'</a><a class="qc" href="#/squads">'+ic('net')+L('Squads: teams of entities on a mission')+'</a><a class="qc" href="#/market">'+ic('plus')+L('Marketplace: community templates')+'</a><a class="qc" href="#/about" id="qdp">'+ic('info')+L('Device access and permissions')+'</a><a class="qc" href="#/dev">'+ic('info')+L('Developer API and keys')+'</a><a class="qc" href="#/about">'+ic('info')+L('What is built and what is not')+'</a></div>'+
@@ -320,8 +444,11 @@ var STARTERS=[
 {name:'Writer',purpose:'Drafts and edits short texts such as messages, posts and summaries in your voice.',traits:['clear','friendly','precise'],skills:['drafting','editing','tone matching'],goals:['Keep every draft under the length you ask for','Offer two versions with different tones']},
 {name:'Coach',purpose:'Helps you build one small habit at a time with daily check-ins and honest feedback.',traits:['supportive','honest','steady'],skills:['habit tracking','motivation','reflection'],goals:['Check in once a day with one question','Celebrate streaks and reset gently after a miss']},
 {name:'Analyst',purpose:'Reads numbers and tables you paste in and explains trends, outliers and next questions.',traits:['rigorous','skeptical','plain-spoken'],skills:['data reading','comparison','charts in words'],goals:['State the main trend in one sentence','List assumptions behind every conclusion']}];
+
 function stData(t){function m(a){return (a||[]).map(function(x){return T(x)})}
-  /* one source for every language: the english fields are the keys and the pack carries the words */
+  /* One source for every language: the english fields are the keys and the pack carries the words,
+     arabic included. There used to be a second, hand-written arabic table here, which meant the two
+     copies could drift and nothing compared them. */;
   return {name:T(t.name),purpose:T(t.purpose),traits:m(t.traits),skills:m(t.skills),goals:m(t.goals)}}
 function starterCards(){return '<div class="sec"><h3 aria-level="2">'+L('Starter EONs')+'</h3></div><div class="mu sm" style="margin-bottom:8px">'+L('Ready-made examples. One tap creates a real entity with its own keys, empty memory and all permissions off. You can edit it afterwards.')+'</div><div class="eg">'+STARTERS.map(function(t,i){var s=stData(t);return '<div class="card"><b>'+esc(s.name)+'</b><div class="mu sm desc" dir="auto" style="margin:4px 0 8px">'+esc(s.purpose)+'</div>'+chips(s.skills)+chips(s.traits)+'<div class="row" style="margin-top:10px"><button class="btn" data-st="'+i+'">'+L('Create this EON')+'</button><button class="btn g" data-stc="'+i+'">'+L('Customize first')+'</button></div></div>'}).join('')+'</div>'}
 document.addEventListener('click',async function(ev){var b=ev.target.closest&&ev.target.closest('[data-st],[data-stc]');if(!b)return;var c=b.hasAttribute('data-stc'),t=STARTERS[+b.getAttribute(c?'data-stc':'data-st')];if(!t)return;var d=stData(t);
@@ -351,7 +478,7 @@ var sqSel={name:'',mission:'',members:{},run:null,busy:false};
 function vSquads(){
   var es=list().filter(function(e){return e.lifecycle==='ACTIVE'}),sq=Object.keys(DB.squads).map(function(k){return DB.squads[k]}).sort(function(a,b){return b.ts-a.ts});
   var mem=es.map(function(e){return '<label class="mk"><input type="checkbox" data-m="'+e.id+'"'+(sqSel.members[e.id]?' checked':'')+'> <span>'+esc(e.name)+'</span></label>'}).join('');
-  var list_=sq.map(function(q){var last=q.runs&&q.runs[0];return '<div class="card"><div class="row"><b>'+esc(q.name)+'</b><span class="sp"></span><span class="chip">'+q.members.length+' '+L('members')+'</span></div><div class="mu sm" style="margin:4px 0 8px">'+esc(q.mission)+'</div>'+
+  var list_=sq.map(function(q){var last=q.runs&&q.runs[0];return '<div class="card"><div class="row"><b>'+esc(q.name)+'</b><span class="sp"></span><span class="chip">'+cnt(q.members.length,'members')+'</span></div><div class="mu sm" style="margin:4px 0 8px">'+esc(q.mission)+'</div>'+
     q.members.map(function(m){var e=DB.entities[m];return '<span class="chip" style="border-color:'+(e?accent(e.id):'var(--line)')+'">'+esc(e?e.name:'?')+(m===q.lead?' ★':'')+'</span>'}).join('')+
     (last?'<div class="sm" style="margin-top:10px"><b>'+L('Last result')+' · '+ago(last.ts)+'</b><div style="white-space:pre-wrap;margin-top:4px">'+esc(last.result)+'</div><details style="margin-top:6px"><summary class="mu sm">'+L('Steps')+' ('+last.steps.length+')</summary>'+last.steps.map(function(x){return '<div class="sm" style="margin-top:6px"><b>'+esc(x.name)+'</b> <span class="mu">'+(x.sig?'✓ '+L('signed'):'')+'</span><div style="white-space:pre-wrap">'+esc(x.text)+'</div></div>'}).join('')+'</details></div>':'')+
     '<div class="row" style="margin-top:10px"><button class="btn" data-run="'+q.id+'"'+(sqSel.busy?' disabled':'')+'>'+L('Run mission')+'</button><button class="btn d" data-del="'+q.id+'">'+L('Delete')+'</button><span class="mu sm" id="sqS_'+q.id+'"></span></div></div>'}).join('');
@@ -421,7 +548,8 @@ function bindDev(){
 var mkSt={items:null,mine:null,err:'',busy:false,sel:''};
 async function mkLoad(){try{var r=await fetch('/api/market');var d=await r.json();mkSt.items=d.ok?d.items:[]}catch(e){mkSt.items=[];mkSt.err='network'}
   if(tok()){try{var r2=await fetch('/api/market?mine=1',{headers:hdr()});var d2=await r2.json();mkSt.mine=d2.ok?d2.items:[]}catch(e){mkSt.mine=[]}}else mkSt.mine=[];render()}
-function mkCard(t,mine){return '<div class="card"><div class="row"><b>'+esc(t.name)+'</b><span class="sp"></span><span class="chip">'+t.installs+' '+L('installs')+'</span></div><div class="mu sm desc" dir="auto" style="margin:4px 0 8px">'+esc(t.purpose)+'</div>'+chips(t.skills.slice(0,4))+chips(t.traits.slice(0,3))+'<div class="mu sm" style="margin-top:6px">'+esc(t.author)+' · '+ago(t.created)+'</div><div class="row" style="margin-top:10px">'+(mine?'<button class="btn d" data-un="'+t.id+'">'+L('Unpublish')+'</button>':'<button class="btn" data-in="'+t.id+'">'+L('Install')+'</button>')+'</div></div>'}
+function MT(en,ar){return (lang==='ar'&&ar)?bidi(ar):L(en,en)}
+function mkCard(t,mine){var NM=MT(t.name,t.name_ar),PU=MT(t.purpose,t.purpose_ar),SK=(lang==='ar'&&t.skills_ar)||t.skills,TR=(lang==='ar'&&t.traits_ar)||t.traits;return '<div class="card"><div class="row"><b>'+esc(NM)+'</b><span class="sp"></span><span class="chip">'+t.installs+' '+L('installs')+'</span></div><div class="mu sm desc" dir="auto" style="margin:4px 0 8px">'+esc(PU)+'</div>'+chips(SK.slice(0,4))+chips(TR.slice(0,3))+'<div class="mu sm" style="margin-top:6px">'+esc(t.author)+' · '+ago(t.created)+'</div><div class="row" style="margin-top:10px">'+(mine?'<button class="btn d" data-un="'+t.id+'">'+L('Unpublish')+'</button>':'<button class="btn" data-in="'+t.id+'">'+L('Install')+'</button>')+'</div></div>'}
 function vMarket(){
   var si=!!tok(),mine=mkSt.mine||[],own=list().filter(function(e){return e.lifecycle==='ACTIVE'});
   var cards=(mkSt.items||[]).map(function(t){return mkCard(t,false)}).join('')||'<div class="card mu sm">'+(mkSt.items===null?L('Loading...'):L('No templates yet. Publish the first one.'))+'</div>';
@@ -442,7 +570,7 @@ function bindMarket(){
     mkSt.busy=false;if(mkSt.items===null)mkLoad();else render()};
   document.querySelectorAll('[data-in]').forEach(function(b){b.onclick=async function(){b.disabled=true;
     try{var r=await fetch('/api/market?install='+b.dataset.in,{method:'POST',headers:hdr(),body:'{}'});var d=await r.json();if(!d.ok){toast(d.error==='daily_limit'?L('Daily install limit reached'):L('Install failed'));b.disabled=false;return}
-      var g=d.genome,e=await createEntity({name:g.name,purpose:g.purpose,traits:g.traits,skills:g.skills,goals:g.goals});audit(e.id,'market','installed from template "'+g.name+'" by '+g.author);save();toast(L('Installed. Entity is ')+e.lifecycle);location.hash='#/e/'+e.id}catch(x){toast(L('Install failed'));b.disabled=false}}});
+      var g=d.genome,GN=MT(g.name,g.name_ar),GP=MT(g.purpose,g.purpose_ar),GT=(lang==='ar'&&g.traits_ar)||g.traits,GS=(lang==='ar'&&g.skills_ar)||g.skills,GG=(lang==='ar'&&g.goals_ar)||g.goals;var e=await createEntity({name:GN,purpose:GP,traits:GT,skills:GS,goals:GG});audit(e.id,'market','installed from template "'+GN+'" by '+g.author);save();toast(L('Installed. Entity is ')+e.lifecycle);location.hash='#/e/'+e.id}catch(x){toast(L('Install failed'));b.disabled=false}}});
   document.querySelectorAll('[data-un]').forEach(function(b){b.onclick=async function(){try{await fetch('/api/market?id='+b.dataset.un,{method:'DELETE',headers:hdr()})}catch(e){}mkSt.items=null;mkLoad()}})
 }
 var tab='chat',busy=false;
@@ -455,7 +583,7 @@ function vEntity(id){
   if(tab==='chat'){
     var can=e.lifecycle==='ACTIVE';
     body='<div class="card"><div class="chat" id="chat">'+(e.chat.slice(-30).map(function(m){return '<div class="m '+(m.role==='user'?'u':'e')+'">'+esc(m.text)+'</div>'}).join('')||'<div class="mu sm">'+L('Say hello. It will remember what matters.')+'</div>')+'</div>'+
-     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,e.limits.daily_calls)+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
+     (can?'<div class="composer"><div class="mu sm cnt">'+callsLine(e.usage.day===new Date().toISOString().slice(0,10)?e.usage.n:0,capOf(e))+'</div><div class="row"><input id="cm" placeholder="'+L('Message or task...')+'" style="flex:1"><button class="btn" id="cs">'+L('Send')+'</button></div></div>':'<div class="note">'+L('Entity is not ACTIVE. Activate it in Governance.')+'</div>')+'</div>'
   }
   if(tab==='mem'){
     var order=['semantic','episodic','procedural','working'];
@@ -485,14 +613,18 @@ function vEntity(id){
       '</div></div><div class="card"><button class="btn d" id="del">'+L('Delete entity and its keys')+'</button></div>'
   }
   if(tab==='aud'){
-    body='<div class="card"><div class="log">'+(DB.audit.filter(function(a){return a.e===e.id}).slice(0,50).map(function(a){return '<div><em>'+new Date(a.ts).toLocaleString((lang==='ar'?'ar-EG':lang==='en'?'en-GB':lang),{hour12:false,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</em> '+esc(a.k)+' · '+esc(a.t)+'</div>'}).join('')||'-')+'</div></div>'
+    body='<div class="card"><div class="log">'+(DB.audit.filter(function(a){return a.e===e.id}).slice(0,50).map(function(a){return '<div><em>'+new Date(a.ts).toLocaleString((lang==='ar'?'ar-EG':lang==='en'?'en-GB':lang),{hour12:false,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</em> '+esc(AK(a.k))+' · '+esc(AT(a.t))+'</div>'}).join('')||'-')+'</div></div>'
   }
   return '<div class="ed"><div class="ed-l">'+head+tabs+'</div><div class="ed-r">'+body+'</div></div>'
 }
 function bindEntity(id){
   var e=DB.entities[id];if(!e)return;
   document.querySelectorAll('[data-tab]').forEach(function(t){t.onclick=function(){tab=t.dataset.tab;render()}});
-  var ch=$('#chat');if(ch)ch.scrollTop=ch.scrollHeight;
+  /* The newest message is the one a person waited for, so the transcript opens at its end - after the DOM has
+     settled, not only synchronously, because a render that lands a frame later leaves scrollTop at 0 and the last
+     bubble half under the composer. Measured at 360 before this: chat 230px tall, 292px of content, scrollTop 0. */
+  var ch=$('#chat');
+  if(ch)pinChat(ch);
   if($('#cs')){var go=async function(){var v=$('#cm').value.trim();if(!v||busy)return;
     if(!budget(e)){audit(e.id,'limit','daily brain limit reached');save();toast(L('Daily limit reached for this entity'));return}
     busy=true;e.chat.push({role:'user',text:v,ts:Date.now()});e.usage.n++;save();render();
@@ -502,7 +634,16 @@ function bindEntity(id){
       (o.learn||[]).slice(0,2).forEach(function(l){addMem(e,l&&l.type,l&&l.text)});
       if(o.goal&&typeof o.goal==='string'&&e.goals.length<8){e.goals.push(o.goal.slice(0,120));audit(e.id,'goal','added: '+o.goal.slice(0,60))}
       audit(e.id,'task','chat turn')}
-    catch(x){e.chat.push({role:'entity',text:L('My brain is unreachable right now. Try again in a moment.'),ts:Date.now()});audit(e.id,'error','brain: '+x.message)}
+    catch(x){var code=String((x&&x.message)||'');var why=
+      (code==='anon_limit'||code==='daily_limit')?L('This entity has used its calls for today. It can answer again after midnight UTC.')
+      /* brain_allowance is the provider refusing because the shared daily pool is spent, not this entity running out
+         of its own turns. It gets the same plain line as our own account cap: "unreachable" reads like a glitch, and
+         during a filmed session it would look like the entity broke rather than the account being out. */
+      :(code==='account_allowance'||code==='brain_allowance')?L('Daily account limit reached')
+      :code==='brain_not_configured'?L('The brain is not set up on this build yet, so the entity cannot answer.')
+      :(code==='network'||code==='Failed to fetch'||code==='Load failed')?L('No connection. Your message is saved; send it again when you are back online.')
+      :L('My brain is unreachable right now. Try again in a moment.');
+      e.chat.push({role:'entity',text:why,ts:Date.now()});audit(e.id,'error','brain: '+code)}
     busy=false;save();render()};
     $('#cs').onclick=go;$('#cm').onkeydown=function(k){if(k.key==='Enter')go()}}
   document.querySelectorAll('[data-delm]').forEach(function(b){b.onclick=function(){e.mem=e.mem.filter(function(m){return m.id!==b.dataset.delm});audit(e.id,'memory','item deleted');save();render()}});
@@ -574,12 +715,41 @@ function bindNet(){
     addMem(S,'episodic','Asked '+R.name+': '+task.slice(0,100));addMem(R,'episodic','Did a task for '+S.name+': '+task.slice(0,100));
     lastEnv={sig:sigtxt+' / '+(ok2?'valid':'INVALID'),reply:reply,env:env};save();render()}
 }
+/* ---------- install prompt (v0.84) ----------
+   Same pattern as PRISM's About panel: capture beforeinstallprompt, keep the event, show the control only while
+   that event is held, and drop it once the app is installed or the choice has been made. The event never fires on
+   a browser that cannot install (desktop Firefox, an already-installed app, iOS Safari), so the control stays
+   hidden rather than offering something that does nothing. */
+var eonDP=null;
+function installStandalone(){try{return (matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)===true}catch(e){return false}}
+function vInstall(){
+  return '<div class="card" id="instCard" style="display:none"><h3 aria-level="2">'+L('Install app')+'</h3>'+
+    '<div class="mu sm">'+L('Add EON to this device so it opens from its own icon and starts without a network.')+'</div>'+
+    '<div class="row" style="margin-top:8px"><button class="btn" id="btnInstall">'+L('Install app')+'</button></div></div>'
+}
+function syncInstall(){
+  var c=document.getElementById('instCard');if(!c)return;
+  c.style.display=(!!eonDP&&!installStandalone())?'':'none';
+}
+addEventListener('beforeinstallprompt',function(e){e.preventDefault();eonDP=e;syncInstall()});
+addEventListener('appinstalled',function(){eonDP=null;syncInstall()});
+function instBind(){
+  var b=document.getElementById('btnInstall');
+  if(b)b.onclick=async function(){
+    if(!eonDP)return;
+    eonDP.prompt();
+    try{await eonDP.userChoice}catch(e){}
+    eonDP=null;syncInstall();
+  };
+  syncInstall();
+}
+
 function vAbout(){
   var layers=[['EXPERIENCE','dashboard, chat, network map','live'],['IDENTITY','Ed25519 keys, signed messages','live'],['GENESIS','genome, validation, lineage','live'],['COGNITION','free AI chain, bounded','live'],['MEMORY','4 types, export and delete','live'],['RUNTIME','per-entity limits, pause, quarantine','partial'],['NETWORK','EONP/1.0 tasks and results','live'],['EVOLUTION','proposals, tests, rollback','live'],['GOVERNANCE','permissions, audit, human approval','live'],['RELATIONSHIPS','account-scoped entity links and requests','live'],['FEDERATION','signed cross-server connection requests','partial']];
-  return '<h1>'+L('What is v0')+'</h1><div class="card"><div class="sm"><b>EON '+PRODUCT+'</b> · build '+VER+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
+  return '<h1>'+L('What is v0')+'</h1><div class="card"><div class="sm"><b>EON '+RELEASE+'</b> · '+L('build')+' <bdi>'+VER+'</bdi>'+'</div></div><div class="card"><div class="sm">'+L('EON turns an AI into a persistent entity: its own identity, a genome that defines it, memory that grows, and rules set by a human. This first version runs entirely in your browser and a small free cloud function.')+'</div></div>'+
   '<div class="card"><h3 aria-level="2">'+T('Eleven layers')+'</h3>'+layers.map(function(l,i){return '<div class="tg"><div><b class="sm">'+((i+1)<10?'0':'')+(i+1)+' '+T(l[0])+'</b><div class="mu sm">'+T(l[1])+'</div></div><span class="pill '+(l[2]==='live'?'s-ACTIVE':'s-PAUSED')+'">'+T(l[2])+'</span></div>'}).join('')+'</div>'+
   '<div class="card"><h3 aria-level="2">'+L('Not yet')+'</h3><div class="sm mu">'+L('Full federation remains partial: signed cross-server connection requests are supported, while direct messaging, ownership transfer, reputation scoring, real tool use by entities (all external actions are locked), and multi-user organizations are not yet implemented. The charter separates proven tech from research goals; so does this page: nothing here claims consciousness or real autonomy.')+'</div></div>'+
-  '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()
+  '<div class="card"><h3 aria-level="2">'+L('Your data')+'</h3><div class="sm mu">'+L('Entities, keys and memory live in this browser. Clearing site data deletes them. Messages you send to an entity go to the EON AI brain to get a reply.')+'</div></div>'+vPerm()+vBackup()+vInstall()
 }
 
 /* ---------- relationship center (v0.23) ---------- */
@@ -638,7 +808,7 @@ function vMessages(){
   var es=list(),opts=es.map(function(e){return '<option value="'+esc(e.id)+'" '+(e.id===msgState.entity?'selected':'')+'>'+esc(e.name)+'</option>'}).join('');
   var rels=msgState.relations.map(function(r){return r.source_id===msgState.entity?r.target_id:r.source_id}).filter(function(x,i,a){return a.indexOf(x)===i});
   var peerOpts=rels.map(function(id){return '<option value="'+esc(id)+'">'+esc(msgEntityName(id))+'</option>'}).join('');
-  var rows=msgState.items.map(function(m){var incoming=m.recipient_id===msgState.entity,unread=incoming&&!m.read_at;return '<div class="card"><div class="row"><b>'+esc(incoming?msgEntityName(m.sender_id):L('You / ')+msgEntityName(m.sender_id))+'</b><span class="sp"></span><span class="sm mu">'+new Date(m.created_at).toLocaleString()+'</span></div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.body)+'</p><div class="row"><span class="pill '+(unread?'s-ACTIVE':'')+'">'+(unread?L('Unread'):L('Read / sent'))+'</span>'+(unread?'<button class="btn g" data-msg-read="'+esc(m.id)+'">'+L('Mark read')+'</button>':'')+'</div></div>'}).join('');
+  var rows=msgState.items.map(function(m){var incoming=m.recipient_id===msgState.entity,unread=incoming&&!m.read_at;return '<div class="card"><div class="row"><b>'+esc(incoming?msgEntityName(m.sender_id):L('You / ')+msgEntityName(m.sender_id))+'</b><span class="sp"></span><span class="sm mu">'+new Date(m.created_at).toLocaleString()+'</span></div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.body)+'</p><div class="row"><span class="pill '+(unread?'s-ACTIVE':'')+'">'+(unread?L('Unread'):L('Read / sent'))+'</span>'+(unread?'<button class="btn g" data-msg-read="'+esc(m.id)+'">'+L('Read')+'</button>':'')+'</div></div>'}).join('');
   return '<h1>'+L('Entity Messages')+'</h1><p class="mu sm">'+L('Private messages between your entities with an accepted relationship.')+'</p>'+
     (!tok()?'<div class="card"><h3 aria-level="2">'+L('Sign in required')+'</h3><button class="btn" id="msg-sign">'+L('Sign in')+'</button></div>':'')+
     (msgState.error&&msgState.error!=='auth'?'<div class="note">'+L('Could not load messages: ')+esc(msgState.error)+'</div>':'')+
@@ -682,7 +852,16 @@ function permSettings(){
   toast(L('Open your browser site settings for this page and allow Notifications.'))
 }
 async function notify(title,body,force){
-  await permRead();if(PS.n!=='granted')return false;
+  await permRead();
+  /* The moment of use: if the dialog was never answered, ask it here instead of dropping the notification and
+     leaving the person to find a screen. A permanent refusal is not asked again; notify() just stays quiet. */
+  if(PS.n==='default'){
+    try{
+      if(isAnd()&&LN()){var rq=await LN().requestPermissions();PS.n=rq&&rq.display==='granted'?'granted':(rq&&rq.display==='denied'?'denied':'default')}
+      else if(window.Notification){PS.n=await Notification.requestPermission()}
+    }catch(e){}
+  }
+  if(PS.n!=='granted')return false;
   if(!force&&!document.hidden&&document.hasFocus())return false;
   try{if(isAnd()&&LN())await LN().schedule({notifications:[{id:Math.floor(Math.random()*2e9),title:title,body:body}]});else new Notification(title,{body:body,icon:'icon-192.png'});return true}catch(e){return false}
 }
@@ -810,7 +989,13 @@ function pxOpen(id){
 }
 function pxRows(){
   var app=!!(window.eonAndroid||isDesk());
-  return XD.filter(function(d){return d[3]==='web'||(d[3]==='and'&&!!window.eonAndroid)}).map(function(d){
+  var rows=XD.filter(function(d){return d[3]==='web'||(d[3]==='and'&&!!window.eonAndroid)});
+  /* In the app the shell is the authority on what the app can do: a row for a capability it does not declare
+     would be a button that cannot raise a dialog, which is the noise he asked us to stop. Camera, microphone
+     and location are gone from the Android manifest, so they have no row there; the browser and the desktop
+     still show them, because there they are real. */
+  if(window.eonAndroid)rows=rows.filter(function(d){return Object.prototype.hasOwnProperty.call(PX,d[0])});
+  return rows.map(function(d){
     var st=PX[d[0]]||'default';
     var chip='<span class="pill" style="color:var(--'+(st==='granted'?'ok':'mu')+')">'+(st==='granted'?L('ON'):st==='denied'?L('OFF (blocked)'):L('OFF'))+'</span>';
     var b=st==='granted'?'<button class="btn g" data-px="open:'+d[0]+'">'+L('Settings')+'</button>':
@@ -945,9 +1130,9 @@ function render(){
   var sc=window.scrollY;takeAccount();app.innerHTML=shell(inner,route);a11yFix(app);mountAccount();
   $('#bT').onclick=function(){var c=localStorage.getItem(TK)||'system';localStorage.setItem(TK,theme()==='light'?'dark':'light');render()};
   $('#bL').onclick=openLangs;
-  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
+  if($('#sgn'))$('#sgn').onclick=function(){window.AethonAuth&&window.AethonAuth.open()};if($('#sgo'))$('#sgo').onclick=function(){window.AethonAuth&&window.AethonAuth.signOut();toast(L('Signed out.'));render()};if($('#syn'))$('#syn').onclick=function(){sync(true)};if(h==='#/entities')bindEntities();if(h==='#/new')bindNew();if(h==='#/net')bindNet();if(h==='#/squads')bindSquads();if(h==='#/dev')bindDev();if(h==='#/market')bindMarket();if(h==='#/about'){bindPerm();pxBind();bkBind();instBind()}if(h==='#/relations')bindRelations();if(h==='#/messages')bindMessages();if(h==='#/governance')bindGovernance();if(h==='#/federation')bindFederation();if($('#qdp'))$('#qdp').onclick=function(){setTimeout(function(){var d=$('#dp');if(d)d.scrollIntoView()},300)};if(h.indexOf('#/e/')===0)bindEntity(h.slice(4));
   if(h==='#/relations'&&tok()&&!relState.loaded&&!relState.loading){relState.loading=true;relLoad().then(render)}if(h==='#/messages'&&tok()&&!msgState.loading&&!msgState.items.length){msgState.loading=true;msgLoad().then(render)}if(h==='#/governance'&&tok()&&!govState.loading&&!govState.reports.length){govState.loading=true;govLoad().then(render)}if(h==='#/federation'&&tok()&&!fedState.loading&&!fedState.profiles.length){fedState.loading=true;fedLoad().then(render)}
-  window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc)
+  window.scrollTo(0,h.indexOf('#/e/')===0?sc:sc);try{fitBottom()}catch(e){}try{fitAccount()}catch(e){}
 }
 document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('[data-go]');if(a){tab=a.getAttribute('data-go').split(':')[1]}});
 setInterval(function(){var c=document.getElementById('clk');if(c)c.textContent=isoV(new Date().toLocaleTimeString(lang==='en'?'en':lang+'-u-nu-latn', {hour:'2-digit',minute:'2-digit',second:'2-digit'}))},1000);
@@ -956,12 +1141,134 @@ setInterval(function(){var c=document.getElementById('clk');if(c)c.textContent=i
    know how much of the layout viewport the keyboard is covering. Android shrinks the layout
    viewport (adjustResize), so --kb stays 0 there; iOS only shrinks the visual viewport, and this
    is what stops the composer sitting under the keyboard. */
+/* The three heights the bottom stack needs, measured rather than typed: the tab bar's, the composer's and
+   the legal row's. CSS pins the row into the band above the composer, sits the composer on the tab bar's
+   measured top edge, and reserves all three heights in the page, so the row is never crossed by a control,
+   the composer is never under the tab bar, and no message hides beneath either. A hand-typed height here
+   would drift the moment a label wraps, the row gains a link or the tab bar's own line height changes. */
+/* The account control has two forms: the pill with its label, and an icon-only form when the label cannot be
+   read. The choice is measured against the room the header actually has, so a wide label on a narrow screen
+   gives the icon instead of a sliver, and the label comes back when the room does. The label itself is never
+   lost: the shared control keeps it in the button's aria-label and title. */
+function fitAccount(){
+  var host=document.querySelector('[data-datum-account]'),btn=host&&host.querySelector('.datum-account-btn'),top=document.querySelector('.top');
+  if(!host||!btn||!top)return;
+  if(!btn.classList.contains('compact')&&btn.scrollWidth>0)fitAccount.need=btn.scrollWidth;
+  var want=fitAccount.need||0;if(!want)return;
+  var others=0;
+  Array.prototype.forEach.call(top.children,function(c){
+    if(c===host||c===btn)return;
+    if(!c.offsetParent&&c!==top)return;
+    // A flexible spacer is slack, not a fixed neighbour: counting it would hide the room the pill can use.
+    if((parseFloat(getComputedStyle(c).flexGrow)||0)>0)return;
+    others+=c.getBoundingClientRect().width;
+  });
+  var gap=parseFloat(getComputedStyle(top).columnGap||getComputedStyle(top).gap||0)||0;
+  var avail=top.clientWidth-others-gap*Math.max(0,top.children.length-1)-2;
+  // No ellipsis tolerance: a label cut in half does not read, so the control takes the icon form instead.
+  var compact=avail<want-2;
+  if(compact!==btn.classList.contains('compact'))btn.classList.toggle('compact',compact);
+  /* Last resort, and measured rather than guessed: if the row still runs off the screen with the icon form in
+     place, the theme toggle is the one control that steps aside, because the brand, the language control and
+     the account control all have to stay. A header that scrolls sideways is the defect this avoids. */
+  top.classList.remove('tight');
+  try{if(document.documentElement.scrollWidth>innerWidth+0.5)top.classList.add('tight')}catch(e){}
+}
+/* One measurement, one number. The whole fixed bottom stack - tab bar, composer, legal row and the keyboard
+   inset - is measured here and published as --stack. The composer's offset, the row's offset, the toast's
+   offset and the space the page reserves are all that one number, so the sums cannot drift apart the way
+   three separate additions of the same heights could. The tab bar's own measured height already carries the
+   safe-area padding, which is why no chain adds it a second time. */
+function measureStack(){
+  var r=document.documentElement;
+  var n=document.querySelector('nav.nav'),c=document.querySelector('.composer'),f=document.querySelector('.ft');
+  var nh=n?n.offsetHeight:0, ch=c?c.offsetHeight:0;
+  /* The legal row is part of the fixed stack only where the composer pins it into one; in the flow it is the
+     document's own height, and counting it here would reserve it twice. */
+  var fh=(c&&f)?f.offsetHeight:0;
+  var kb=0; try{ kb=parseFloat(getComputedStyle(r).getPropertyValue('--kb'))||0; }catch(e){}
+  /* The measured stack is the chrome only. The keyboard inset stays a separate term the CSS adds, so the
+     composer moves on the same frame the keyboard does instead of waiting for a re-measure. */
+  var stack=Math.round(nh+ch+fh);
+  try{
+    r.style.setProperty('--nh',nh+'px');
+    r.style.setProperty('--ch',ch+'px');
+    r.style.setProperty('--fh',fh+'px');
+    r.style.setProperty('--stack',stack+'px');
+  }catch(e){}
+  return {nh:nh,ch:ch,fh:fh,kb:kb,stack:stack};
+}
+/* The parts change size without a window resize: a label wraps, the row gains a link, the composer grows a
+   line. Watch the three boxes themselves, so the one number is re-measured whenever any of them changes. */
+var stackRO=null,stackEls=[];
+function observeStack(){
+  try{
+    if(!window.ResizeObserver)return;
+    var els=[document.querySelector('nav.nav'),document.querySelector('.composer'),document.querySelector('.ft')].filter(Boolean);
+    if(stackRO&&els.length===stackEls.length&&els.every(function(e,i){return e===stackEls[i]}))return;
+    if(!stackRO)stackRO=new ResizeObserver(function(){try{fitBottom()}catch(e){}});
+    stackRO.disconnect();stackEls=els;els.forEach(function(e){stackRO.observe(e)});
+  }catch(e){}
+}
+var inFit=false;
+function fitBottom(){
+  if(inFit)return; inFit=true;
+  try{
+    observeStack();
+    var m=measureStack();
+    try{ fitChat(m); }catch(e){}
+  }finally{ inFit=false; }
+}
+/* The message list is the thing that scrolls. It ends above the fixed footer, and its own bottom padding
+   equals the footer's measured height, so the last message of a conversation can never be covered by the
+   footer or the composer - measured from the real heights, not a guessed number. The space it gets is the
+   same --stack the offsets use, so the list and the band it sits on can never disagree about where the
+   bottom of the screen is. */
+/* The transcript is pinned to its newest line, and it stays pinned when a layout pass lands after the timers have
+   run. Without the observer a fitChat or a keyboard change arriving 300ms late left the list exactly one line
+   short of its end: measured at 390, scrollHeight - clientHeight - scrollTop = 44 with the last bubble cut at the
+   list's own bottom edge, which reads as a broken message rather than as a scroll position. A person who has
+   scrolled up keeps their place; only a list already at its end is re-pinned. */
+var _chatEl=null,_chatRO=null;
+function pinChat(ch){
+  _chatEl=ch;ch.__want=true;
+  var toEnd=function(){if(_chatEl!==ch)return;if(ch.scrollHeight>ch.clientHeight)ch.scrollTop=ch.scrollHeight-ch.clientHeight};
+  toEnd();try{requestAnimationFrame(toEnd)}catch(x){}setTimeout(toEnd,60);setTimeout(toEnd,240);
+  ch.addEventListener('scroll',function(){ch.__want=(ch.scrollHeight-ch.clientHeight-ch.scrollTop)<=24},{passive:true});
+  try{ if(!_chatRO)_chatRO=new ResizeObserver(function(){var c=_chatEl;if(c&&c.__want&&c.scrollHeight>c.clientHeight)c.scrollTop=c.scrollHeight-c.clientHeight});
+       _chatRO.disconnect();_chatRO.observe(ch);}catch(x){}
+}
+function fitChat(m){
+  var chat=document.getElementById('chat'),pg=document.querySelector('.pg');
+  if(!chat){ if(pg)pg.style.paddingBottom=''; return; }
+  if(!m)m=measureStack();
+  var top=chat.getBoundingClientRect().top+(window.scrollY||0);
+  var avail=Math.round((window.innerHeight||0)-top-m.stack-m.kb-12);
+  /* With room above the footer, the list takes it and the page reserves nothing twice. Without room - the
+     keyboard is open, or the header and the tabs have eaten the screen - the list keeps its floor and the
+     PAGE moves instead, because a 120px list that still ends under the composer is the defect: measured on
+     the live build at 390x544, the last bubble ended 84px under the composer. The padding gives the document
+     somewhere to scroll to; the scroll then puts the list's own bottom edge above the footer, so the last
+     line is readable with the keyboard open at any width. */
+  var room=avail>=120;
+  if(pg)pg.style.paddingBottom=room?'0px':(m.stack+12)+'px';
+  chat.style.maxHeight=Math.max(120,avail)+'px';
+  chat.style.setProperty('--fh',m.fh+'px');
+  if(!room){
+    var c=document.querySelector('.composer');
+    if(c){
+      var cb=chat.getBoundingClientRect().bottom, ct=c.getBoundingClientRect().top;
+      if(cb>ct-6){ try{ window.scrollBy(0,Math.round(cb-ct+6)); }catch(e){} }
+    }
+  }
+}
 function kbTrack(){
   var vv=window.visualViewport;
   function set(){
     var kb=0;
     try{ if(vv) kb=Math.max(0,Math.round((window.innerHeight||0)-vv.height-(vv.offsetTop||0))); }catch(e){}
     try{ document.documentElement.style.setProperty('--kb',kb+'px'); }catch(e){}
+    try{ fitBottom(); }catch(e){}try{ fitAccount(); }catch(e){}
   }
   var lastScroll=0;
   function keepFocused(){
@@ -988,23 +1295,41 @@ function kbTrack(){
 load();kbTrack();window.addEventListener('hashchange',function(){window.scrollTo(0,0);render()});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',render);
 function d_has(d){return !!(d&&d.email)}
-window.addEventListener('datum-auth',function(e){try{var d=e&&e.detail;if(d&&!d.email){relState.loaded=false;msgState.items=[];fedState.profiles=[]}}catch(x){};if(d_has(d)){try{sync(true)}catch(x){}};render()});
-window.addEventListener('aethon-auth',function(){sync(true);if(location.hash==='#/relations'){relState.loaded=false;relLoad().then(render)}else if(location.hash==='#/messages'){msgState.items=[];msgLoad().then(render)}else if(location.hash==='#/federation'){fedState.profiles=[];fedLoad().then(render)}else render()});setTimeout(function(){if(tok())sync(true)},1200);
+/* the account control reports who is signed in on every load; that is not a reason to spend a
+   sync before the page has finished drawing. The first interaction (or the 20s fallback below)
+   pulls, and by then firstTouch is set, so a sign-in that happens later still pulls at once. */
+var firstTouch=false;
+window.addEventListener('datum-auth',function(e){try{var d=e&&e.detail;if(d&&!d.email){relState.loaded=false;msgState.items=[];fedState.profiles=[]}}catch(x){};if(d_has(d)&&firstTouch){try{sync(true)}catch(x){}};render()});
+/* The shared account control signals with datum-auth, handled on the line above; nothing fires the old
+   aethon-auth event now that EON keeps no copy of the sign-in module, so there is no listener for it. */
+/* no boot sync: the pull waits for the first interaction (or 20s), set up at the end of this file */
 
 /* translate the shared sign-in popup text (its own file only knows EN/AR) */
 (function(){var busy=0;function fix(){if(busy||lang==='en')return;busy=1;try{document.querySelectorAll('[class*="aeth"]').forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n;while(n=w.nextNode()){var v=n.textContent,k=v.trim();if(k){var t=T(k);if(t!==k)n.textContent=v.replace(k,t)}}r.querySelectorAll('[aria-label],[title]').forEach(function(e){['aria-label','title'].forEach(function(a){var v=e.getAttribute(a);if(v&&T(v)!==v)e.setAttribute(a,T(v))})})})}catch(e){}busy=0}
 new MutationObserver(function(){fix()}).observe(document.documentElement,{childList:true,subtree:true,characterData:false});window.addEventListener('eon-lang',fix);document.addEventListener('DOMContentLoaded',fix)})();
+/* Set from two places on purpose. The language pack's callback is the accurate path, but it is not the only
+   one: if that callback is late or never arrives, the app has still painted and the opening screen must be
+   told, or its recovery path waits on a mark that never comes. The parse-time floor below covers that. */
+function eonAnnounceUp(){if(window.__eonAppUpAt)return;try{window.__eonAppUpAt=Math.round(performance.now())}catch(e){}
+try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
+try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}}
 loadLang(lang,function(){firstOpen();render();try{window.dispatchEvent(new Event('eon-lang'))}catch(e){};
 /* The opening screen leaves when the app reports it is up. The report must not depend on a frame: during the
    Android launch hand-off the WebView stops producing frames while timers keep running, so a report that
    waits for two painted frames can arrive never - the mark then sits until the 8 s backstop, which looks like
    a hang. The frame callback still gives the accurate paint instant when frames do run; a timer is the floor,
    and it only fires if the frame path did not get there first. */
-function eonAnnounceUp(){if(window.__eonAppUpAt)return;try{window.__eonAppUpAt=Math.round(performance.now())}catch(e){}
-try{window.EONOpen&&window.EONOpen.ready&&window.EONOpen.ready()}catch(e){}
-try{window.eonAndroid&&window.eonAndroid.mark&&window.eonAndroid.mark('app-first-paint')}catch(e){}}
 try{requestAnimationFrame(function(){requestAnimationFrame(function(){try{eonAnnounceUp()}catch(e){}})})}catch(e){}
-setTimeout(function(){try{eonAnnounceUp()}catch(e){}},600);setTimeout(function(){try{firstOpen()}catch(e){}},140);setTimeout(function(){try{otaCheck()}catch(e){}},2500);setInterval(function(){try{otaCheck()}catch(e){}},216e5);document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+setTimeout(function(){try{eonAnnounceUp()}catch(e){}},600);setTimeout(function(){try{firstOpen()}catch(e){}},140);/* The open used to cost four Function calls before the first paint: session, sync, version and the account's
+   own identity read. The session numbers now ride with sync, sync waits until the person does something (or
+   twenty seconds pass), and the version check runs five minutes in, not two and a half seconds. */
+setTimeout(function(){try{otaCheck()}catch(e){}},3e5);setInterval(function(){try{otaCheck()}catch(e){}},216e5);(function(){var fired=0;function go(){if(fired)return;fired=1;firstTouch=true;try{if(tok())sync(true)}catch(e){}}
+['pointerdown','keydown','touchstart'].forEach(function(t){window.addEventListener(t,go,{once:true,passive:true})});
+setTimeout(go,2e4)})();document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-(OTA.checkedAt||0)>6e5){try{otaCheck()}catch(e){}}})});
+/* The floor: independent of the language pack and of painted frames. Timers keep running in the WebView while
+   frames do not, so this is the one path that cannot be starved by the launch hand-off. */
+try{setTimeout(function(){try{eonAnnounceUp()}catch(e){}},1500)}catch(e){}
+try{document.addEventListener('DOMContentLoaded',function(){try{setTimeout(function(){try{eonAnnounceUp()}catch(e){}},0)}catch(e){}})}catch(e){}
 window.__EON={DB:function(){return DB},create:createEntity,sign:sign,verify:verify};
 /* offline support: web only (the Android and desktop apps already ship their files) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!window.eonAndroid&&!isDesk()){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
