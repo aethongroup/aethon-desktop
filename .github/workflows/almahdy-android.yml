@@ -80,7 +80,7 @@ on:
         default: ''
         type: string
       mark_md5:
-        description: "md5 of the store's icon-512.png, the launcher icon source (the home-screen tile may carry its own plate)"
+        description: "md5 of the store's icon-512.png - the page's own tile. Nothing in the APK is built from it any more; it is checked so a build cannot be ordered against a page whose tile changed"
         required: true
         default: ''
         type: string
@@ -151,12 +151,14 @@ jobs:
           echo "remaining #2f8bff / #0f3b8c, each one printed with its line:"
           grep -n -o '.\{0,60\}\(2f8bff\|0f3b8c\).\{0,30\}' /tmp/page.html || echo "  (none)"
 
-          # Two files, because they are two different things and one file cannot
-          # be both. icon-512.png is the home-screen tile: it carries its own blue
-          # plate on purpose, so a plate is allowed there and nowhere else.
-          # mark-512.png is the one-tone opening mark the splash is built from,
-          # and it must be one solid colour, transparent at the corner, or the
-          # opening comes up as the blue square he complained about.
+          # mark-512.png is the mark: one solid tone, transparent at the corner. Every surface in the
+          # APK is cut from it now - the launcher tile, the round icon, the opening mark and the cover -
+          # because the app carried two marks until now (a blue plated tile for the launcher and a brown
+          # one-tone mark for the opening) and the hand-over showed blue, then brown, then blue inside a
+          # few hundred milliseconds. He asked for the brown one, so there is one file and it is brown.
+          # icon-512.png is still fetched and its digest still asserted, but nothing is built from it:
+          # it is the page's own tile, and a build ordered against a page whose tile changed is a build
+          # nobody checked.
           curl -fsS -o /tmp/icon.png "$SITE/icon-512.png"
           GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
           echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
@@ -167,18 +169,17 @@ jobs:
           echo "opening mark: $(stat -c%s /tmp/mark.png) bytes md5 $GOT"
           test "$GOT" = "$OPENING_MD5" || { echo "FAIL: the store served opening mark $GOT, not the $OPENING_MD5 this build was ordered with"; exit 1; }
 
-          # The launcher icon comes from the icon file and the opening screen from
+          # The launcher icon, the round icon and the opening screen all come from
           # the mark, every density, and every output is checked: the size, a
-          # transparent corner on the opening mark, and one solid tone with no
-          # second tone anywhere.
-          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288 /tmp/icon.png
-          # The opening mark and the cover come from the app's own icon, not from the store's one-tone
-          # mark: mark-512 is still brown while the page, the manifest, the favicons and the launcher
-          # are blue, so a cover cut from it showed blue, then brown, then blue within a few hundred
-          # milliseconds and read as two different apps. Passing mark-512 as the fifth argument here
-          # makes this step fail on purpose.
+          # transparent corner on each of them, and one solid tone with no second
+          # tone anywhere.
+          bash almahdy-android-src/gate/mark.sh /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
+          # The opening mark and the cover are cut from the same file the launcher tile is cut from, so
+          # the system splash, the app's cover and the page carry one mark. No fifth argument: that one
+          # asked this step to fail when the cover matched the old one-tone mark, and the old one-tone
+          # mark is now the only mark there is.
           bash almahdy-android-src/gate/cover-from-icon.sh \
-            /tmp/icon.png almahdy-android-src/app/src/main/res 83 288 /tmp/mark.png
+            /tmp/mark.png almahdy-android-src/app/src/main/res 83 288
 
       - name: Check the opening screen is the package's own
         shell: bash

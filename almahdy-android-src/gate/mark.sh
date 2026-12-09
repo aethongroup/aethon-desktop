@@ -7,9 +7,16 @@
 # made from it here, so the app cannot open on, or sit on his home screen with,
 # a different mark than the site he is looking at:
 #
-#   mipmap-<d>/ic_launcher.png   48/72/96/144/192 px, from the launcher source
-#                                (5th argument, defaults to the mark): the home-screen
-#                                icon may carry its own background, so a plate is allowed there
+#   mipmap-<d>/ic_launcher.png   48/72/96/144/192 px, the mark's own ink trimmed and
+#                                given a small margin, on nothing. There is no plate:
+#                                the mark and whatever the launcher puts behind it are
+#                                one surface, which is the rule the page's opening mark
+#                                already follows. The tile used to be a separate file
+#                                that carried its own pale plate, and that plate was the
+#                                blue square he complained about.
+#   mipmap-<d>/ic_launcher_round.png  the same ink masked to a circle, which is what many
+#                                launchers actually draw. It used to be a stale committed
+#                                file from before the mark changed.
 #   drawable-<d>/splash_mark.png <dp> of ink, full bleed
 #   drawable-<d>/splash_icon.png <canvas-dp> canvas, <dp> of ink centred
 #
@@ -20,7 +27,7 @@
 set -euo pipefail
 
 MAGICK=$(command -v magick || command -v convert) || { echo "FAIL: no ImageMagick"; exit 1; }
-src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}; icon=${5:-$src}
+src=${1:?source mark}; res=${2:?res dir}; dp=${3:-83}; canvas_dp=${4:-288}
 tmp=$(mktemp -d)
 
 one_colour() { # <file> <label>
@@ -70,8 +77,6 @@ dims() { # <file> <label> <w> <h>
 }
 
 echo "mark source: $src $("$MAGICK" identify -format '%wx%h' "$src") md5 $(md5sum "$src" | cut -d' ' -f1)"
-echo "launcher source: $icon $("$MAGICK" identify -format '%wx%h' "$icon") md5 $(md5sum "$icon" | cut -d' ' -f1)"
-[ "$("$MAGICK" "$icon" -format '%[fx:mean]' info:)" != "0" ] || { echo "FAIL: the launcher source is blank"; exit 1; }
 one_colour "$src" "the source mark"
 corner "$src" "the source mark"
 "$MAGICK" "$src" -trim +repage "$tmp/ink.png"
@@ -85,9 +90,24 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
 
   mkdir -p "$res/mipmap-$d" "$res/drawable-$d"
 
+  # The tile is the mark's own ink at 86 percent of the tile, so the brick fills the icon instead of
+  # sitting inside whatever empty canvas the source file happens to carry, and the corner is checked
+  # to be transparent: no plate, on any density.
+  inner=$(awk -v l="$lapx" 'BEGIN{printf "%d", l * 0.86 + 0.5}')
   p="$res/mipmap-$d/ic_launcher.png"
-  "$MAGICK" "$icon" -resize "${lapx}x${lapx}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
+  "$MAGICK" "$tmp/ink.png" -resize "${inner}x${inner}" -background none -gravity center -extent "${lapx}x${lapx}" "PNG32:$p"
   dims "$p" "ic_launcher $d" "$lapx" "$lapx"
+  corner "$p" "ic_launcher $d"
+  one_colour "$p" "ic_launcher $d"
+
+  # Many launchers draw the round icon and ignore the square one, and this file was left over from
+  # before the mark changed - so it is written here from the same ink, masked to a circle.
+  p="$res/mipmap-$d/ic_launcher_round.png"
+  "$MAGICK" "$tmp/ink.png" -resize "${inner}x${inner}" -background none -gravity center -extent "${lapx}x${lapx}" \
+    -channel A -fx "hypot(i-(w/2-0.5),j-(h/2-0.5)) <= (w/2-0.5) ? u : 0" +channel "PNG32:$p"
+  dims "$p" "ic_launcher_round $d" "$lapx" "$lapx"
+  corner "$p" "ic_launcher_round $d"
+  one_colour "$p" "ic_launcher_round $d"
 
   p="$res/drawable-$d/splash_mark.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${inkpx}x${inkpx}" "PNG32:$p"
@@ -96,7 +116,7 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   p="$res/drawable-$d/splash_icon.png"
   "$MAGICK" "$tmp/ink.png" -resize "${inkpx}x${inkpx}" -background none -gravity center -extent "${cvpx}x${cvpx}" "PNG32:$p"
   dims "$p" "splash_icon $d" "$cvpx" "$cvpx"; corner "$p" "splash_icon $d"; one_colour "$p" "splash_icon $d"
-  echo "  $d: launcher ${lapx}px, mark ${inkpx}px of ink, canvas ${cvpx}px"
+  echo "  $d: launcher ${lapx}px (round too), mark ${inkpx}px of ink, canvas ${cvpx}px"
 done
 
-echo "PASS: launcher icon from the launcher source and the opening mark from the store's mark at $dp dp of ink, one solid colour, transparent at the corner, every density"
+echo "PASS: launcher icon (square and round) and the opening mark are the store's own mark at $dp dp of ink, one solid colour, transparent at the corner, no plate, every density"
