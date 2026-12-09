@@ -249,22 +249,33 @@ jobs:
           echo "site page sha256: $SITE_SHA"
           echo "APK page sha256:  $APK_SHA"
           test "$SITE_SHA" = "$APK_SHA" || { echo "FAIL: the page inside the APK is not the page the site serves"; exit 1; }
+          test -s "$RUNNER_TEMP/langs.txt" || { echo "FAIL: the build left no language list to check the APK against"; exit 1; }
+          WANT=$(wc -l < "$RUNNER_TEMP/langs.txt")
+          echo "the site offers $WANT languages"
           echo "packs inside the APK: $(ls "$W/assets/i18n" | wc -l)"
-          python3 - "$W/assets/index.html" "$W/assets/i18n" <<'PY4'
+          python3 - "$W/assets/index.html" "$W/assets/i18n" "$WANT" <<'PY4'
           import json, os, sys
           page = open(sys.argv[1], encoding='utf-8', errors='replace').read()
           d = sys.argv[2]
+          want = int(sys.argv[3])
           en = json.load(open(os.path.join(d, 'en.json'), encoding='utf-8'))
           ar = json.load(open(os.path.join(d, 'ar.json'), encoding='utf-8'))
           packs = sorted(f for f in os.listdir(d) if f.endswith('.json'))
           carried = [k for k in en if k in page]
           absent = [k for k in en if k not in page]
-          print('packs inside the APK: %d' % len(packs))
+          print('packs inside the APK: %d, the site offers %d' % (len(packs), want))
           print('labels the page carries: %d of the %d keys the English pack translates' % (len(carried), len(en)))
           print('English pack keys the page does not carry: %d' % len(absent))
-          if len(ar) != len(en):
-              print('FAIL: the Arabic pack is short: %d keys against %d' % (len(ar), len(en)))
+          if len(packs) != want:
+              print('FAIL: the APK carries %d packs, the site serves %d; every language the page offers must be inside it' % (len(packs), want))
               sys.exit(1)
+          if want < 98:
+              print('FAIL: the page offers %d languages; the product ships 98' % want)
+              sys.exit(1)
+          if len(ar) != len(en):
+              print('FAIL: the Arabic pack inside the APK is short: %d keys against the English pack\'s %d' % (len(ar), len(en)))
+              sys.exit(1)
+          print('PASS: %d packs inside the APK, Arabic and English the same size (%d keys)' % (len(packs), len(en)))
           PY4
           echo "PASS: the APK carries the page and every pack the site serves"
 
