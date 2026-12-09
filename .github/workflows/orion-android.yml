@@ -76,6 +76,17 @@ jobs:
           python3 orion-android-src/gate/viewport.py "$WWW/index.html"
           grep -qi 'ORION' "$WWW/index.html" || { echo "FAIL: the fetched page is not ORION"; exit 1; }
           echo "index.html is $(stat -c%s "$WWW/index.html") bytes"
+          # Which site build an APK carries is a property of the artifact, not of the log: fetch-web
+          # pulls the live site at cut time, so the page inside the APK can differ from the tree the
+          # APK was cut beside, and nothing in the artifact used to say which one it got. The page's
+          # own stamp and the sha256 of the exact bytes fetched go into the bundle as
+          # assets/www/BUILD-STAMP.json and are printed here.
+          PAGE_STAMP=$(sed -n 's/.*<meta name="build" content="\([^"]*\)".*/\1/p' "$WWW/index.html" | head -1 || true)
+          test -n "$PAGE_STAMP" || { echo "FAIL: the fetched page carries no build stamp, so the APK could not say which site build it holds"; exit 1; }
+          PAGE_SHA=$(sha256sum "$WWW/index.html" | cut -d' ' -f1)
+          PAGE_BYTES=$(stat -c%s "$WWW/index.html")
+          printf '{"site":"%s","stamp":"%s","index_sha256":"%s","index_bytes":%s,"fetched_at":"%s"}\n' "$SITE" "$PAGE_STAMP" "$PAGE_SHA" "$PAGE_BYTES" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$WWW/BUILD-STAMP.json"
+          echo "apk page: $SITE -> $PAGE_BYTES byte index.html, shell stamp $PAGE_STAMP, sha256 $PAGE_SHA"
           # The picker promises every language the site offers. Inside the APK the
           # page cannot fetch, so the corpus has to be in the bundle or 96 of the
           # 98 languages silently answer in English.
@@ -216,6 +227,15 @@ jobs:
           # the file, so a match cannot be reported as a failure.
           unzip -p "$APK" assets/www/index.html > /tmp/apk-index.html
           test -s /tmp/apk-index.html || { echo "FAIL: the APK carries no page"; exit 1; }
+          # The stamp the build wrote, read back out of the installed artifact and held to the page
+          # that is actually in it: a stamp file that describes some other page is worse than none.
+          unzip -p "$APK" assets/www/BUILD-STAMP.json > /tmp/apk-stamp.json 2>/dev/null || true
+          test -s /tmp/apk-stamp.json || { echo "FAIL: the APK carries no assets/www/BUILD-STAMP.json, so which site build it holds cannot be answered from the artifact"; exit 1; }
+          echo "APK build stamp: $(cat /tmp/apk-stamp.json)"
+          STAMP_SHA=$(python3 -c "import json;print(json.load(open('/tmp/apk-stamp.json')).get('index_sha256',''))" 2>/dev/null || true)
+          APK_PAGE_SHA=$(sha256sum /tmp/apk-index.html | cut -d' ' -f1)
+          echo "APK page sha256 $APK_PAGE_SHA (the stamp file names $STAMP_SHA)"
+          test -n "$STAMP_SHA" && test "$STAMP_SHA" = "$APK_PAGE_SHA" || { echo "FAIL: the stamp file does not describe the page in this APK ($STAMP_SHA vs $APK_PAGE_SHA)"; exit 1; }
           grep -q 'device-width' /tmp/apk-index.html || { echo "FAIL: the bundled page lost its device-width viewport"; exit 1; }
           grep -q 'lang-bundle.js' /tmp/apk-index.html || { echo "FAIL: the APK's page does not load the language bundle"; exit 1; }
           APKLANGS=$(unzip -p "$APK" assets/www/lang-bundle.js | grep -o 'window.ORION_LANG\["' | wc -l)
