@@ -243,7 +243,31 @@ public final class ControlEngine {
 
     /* --------------------------------------------------------------- task */
 
+    /* Android 14 withholds protected windows such as Settings from a service that is not declared as an
+       accessibility tool (and Play restricts that declaration to disability apps), so the task no
+       longer reads the Wi-Fi screen. It opens the system's own Wi-Fi panel and says what to tap; the
+       person turns the switch. Nothing is pressed for him and nothing is read from another app. */
+    private void runWifiPanelTask() {
+        step(1, "Opening the Wi-Fi panel");
+        if (halted()) return;
+        try {
+            Intent i = new Intent(Settings.Panel.ACTION_WIFI);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startsAsked++;
+            Log.i(TAG, "asked the system for the Wi-Fi panel (task service foreground=" + ControlTaskService.isRunning() + ")");
+            app.startActivity(i);
+            Log.i(TAG, "the Wi-Fi panel start call returned without an exception");
+        } catch (Throwable t) {
+            finish("failed", "Could not open the Wi-Fi panel: " + t.getClass().getSimpleName());
+            return;
+        }
+        if (!pause(1500)) return;
+        step(2, "Waiting for you to tap the Wi-Fi switch");
+        finish("done", "The Wi-Fi panel is open. Tap the Wi-Fi switch to turn it on.");
+    }
+
     private void runWifiTask() {
+        if (true) { runWifiPanelTask(); return; }
         step(1, "Opening Settings");
         if (halted()) return;
         if (!bringSettingsForward()) return;

@@ -409,11 +409,23 @@ adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
 adb_t shell dumpsys notification 2>/dev/null | grep -qi "Stop" \
   && note "the notification carries a Stop action" \
   || fail "the notification has no Stop action, so stop is not reachable from another app"
-if wait_wifi 1 40; then
-  note "wifi_on after the task: $(wifi_state) - the task turned it on"
-else
-  fail "Wi-Fi never came on: the task did not do the thing it says it does (wifi_on=$(wifi_state))"
-fi
+# PANEL VARIANT (branch feat/wifi-panel-1.9.95): the app no longer turns Wi-Fi on by itself. It opens the
+# system's Wi-Fi panel from the foreground service and tells the person to tap. So the check is that the
+# panel really is the top resumed activity (read from the system, not from the app), and that the app did
+# not touch the Wi-Fi state itself.
+sleep 3
+PANEL_TOP=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|ResumedActivity:" | tr -d '\r' | cut -c1-200)
+[ -n "$PANEL_TOP" ] || fail "NOT MEASURED: no top resumed activity line after the task"
+note "top resumed after the task: $PANEL_TOP"
+case "$PANEL_TOP" in
+  *Panel*|*panel*) note "the system's Wi-Fi panel is the top resumed activity, opened from the foreground service" ;;
+  *) fail "the Wi-Fi panel did not come to the front (top resumed: $PANEL_TOP)" ;;
+esac
+[ "$(wifi_state)" = "0" ] && note "wifi_on is still 0: the app did not turn it on itself, as designed" \
+  || fail "wifi_on changed without a tap (now $(wifi_state)); the panel variant must not press anything"
+adb_t logcat -d 2>/dev/null | grep -q "the Wi-Fi panel start call returned without an exception" \
+  && note "the app's log: the panel start call returned without an exception" \
+  || fail "the app's log has no panel start line"
 sleep 2
 shot task-done-412
 # The whole logcat of the task, kept. Then the precondition the measurement needs: no UiAutomation
@@ -455,7 +467,7 @@ note "control log:"; sed -n 1,40p "$OUT/control-log.txt" | cut -c1-200
 # The task now says how it ended on its own line, and that line has to survive the service bouncing:
 # if it is missing, the phone has no answer to give a person about the task they just started.
 case "$(panel_text "$OUT/ui-after-task.xml")" in
-  *"Wi-Fi is on"*|*"Wi-Fi switch"*|*"Wi-Fi is still off"*|*"would not take a press"*|*"Could not open Settings"*)
+  *"Wi-Fi panel is open"*|*"Wi-Fi is on"*|*"Wi-Fi switch"*|*"Wi-Fi is still off"*|*"would not take a press"*|*"Could not open Settings"*)
     note "the panel carries the task's own last line" ;;
   *) fail "the panel does not carry how the task ended (read: $(panel_text "$OUT/ui-after-task.xml" | cut -c1-200))" ;;
 esac
