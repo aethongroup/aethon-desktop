@@ -7,6 +7,37 @@
    Pages answers /index.html with a 308 to the clean URL.
    Usage: node tools/live-web/check-manifest-hashes.mjs [base] */
 import { createHash } from 'node:crypto';
+/* A tree that is not the live site has the same property to prove: the list it publishes must describe
+   its own bytes. --local <dir> checks that with the same hashing rule, so the deployed check and the
+   local one cannot drift apart. Without it, a variant tree, a preview, or a build that never deploys
+   could carry a list whose hashes are false and nothing would say so - the id deliberately does not
+   cover this, because manifest-files.json is excluded from it as a derived file. */
+if (process.argv[2] === '--local') {
+  const dir = process.argv[3];
+  if (!dir) { console.log('FAIL: --local needs a directory'); process.exit(1); }
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  let manL;
+  try { manL = JSON.parse(fs.readFileSync(path.join(dir, 'manifest-files.json'), 'utf8')); }
+  catch (e) { console.log('FAIL: cannot read ' + dir + '/manifest-files.json (' + e.message + ')'); process.exit(1); }
+  const filesL = Object.keys((manL && manL.files) || {});
+  if (!filesL.length) { console.log('FAIL: ' + dir + '/manifest-files.json lists no files'); process.exit(1); }
+  const badL = [];
+  for (const f of filesL) {
+    let b;
+    try { b = fs.readFileSync(path.join(dir, f)); } catch { badL.push(f + ' -> missing'); continue; }
+    const got = createHash('sha256').update(b).digest('hex');
+    if (got !== manL.files[f]) badL.push(f + ' -> on disk ' + got.slice(0, 16) + ', list says ' + manL.files[f].slice(0, 16));
+  }
+  console.log('local hashes: ' + filesL.length + ' files listed, build ' + manL.build + ', ' + badL.length + ' wrong');
+  if (badL.length) {
+    for (const b of badL.slice(0, 10)) console.log('  ' + b);
+    console.log('FAIL: the file list does not describe the bytes in ' + dir);
+    process.exit(1);
+  }
+  console.log('OK: every hash in the list matches the bytes in ' + dir);
+  process.exit(0);
+}
 const base = (process.argv[2] || 'https://cortex-datum.pages.dev').replace(/\/+$/, '');
 const cb = () => '?cb=' + Date.now() + Math.random().toString(36).slice(2, 7);
 const man = await (await fetch(base + '/manifest-files.json' + cb())).json();

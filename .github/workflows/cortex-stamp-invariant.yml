@@ -32,3 +32,8 @@ jobs:
       - name: the check goes green on this tree
         working-directory: cortex/site-src
         run: ./tools/stamp-twice.sh
+      # The id deliberately excludes manifest-files.json, so it says nothing about whether the list's
+      # hashes are true. That has to be its own assertion, or the exclusion becomes a second silent lie.
+      - name: the file list describes this tree's own bytes
+        working-directory: cortex/site-src
+        run: node tools/live-web/check-manifest-hashes.mjs --local public
