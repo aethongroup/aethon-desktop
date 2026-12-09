@@ -849,6 +849,11 @@ jobs:
             Start-Sleep -Milliseconds 250
           }
           Write-Host "old build's own file before the kill: $durable"
+          # The evidence directory is created here, before the first write into it. It used to be created further
+          # down the same step, so on a fresh runner the first write met a directory that did not exist yet and
+          # the step died with "Could not find a part of the path ... old-db-before-kill.txt" - after printing the
+          # row it had just read, and before the kill, which is the one line this fixture exists to produce.
+          New-Item -ItemType Directory -Force evidence\ident-rename | Out-Null
           "the old build's own file, read before anything moved: $durable" | Set-Content evidence\ident-rename\old-db-before-kill.txt
           if ($durable -notmatch '^rows=1') { throw "NOT A VERDICT ON THE RENAME - the old build never put a workflow row in $oldDb, so the rename has nothing to carry: $durable. The 2.2.25 decision stays open." }
           $tKill = Get-Date
