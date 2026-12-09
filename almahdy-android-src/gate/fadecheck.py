@@ -118,6 +118,8 @@ def fill_image(path, out):
 # way, and it prints the floor it used so a drift is visible instead of being absorbed.
 PAGE_MARGIN = 2.0    # levels of 255 above the measured noise floor that still counts as the page
 FULL_MARGIN = 10.0   # levels above the floor that counts as the cover at full opacity
+MIN_SPAN = 20.0      # the cover and the page must be this far apart on the patch, or there is nothing to read
+MARGIN = 0.05        # of the coordinate, at each end, that the page's own variation is not allowed to fill
 
 
 def read_frames(d):
@@ -232,9 +234,30 @@ def main():
           'bare-page frames differ by %.1f'
           % (patch, cover_rgb[0], cover_rgb[1], cover_rgb[2], page_rgb[0], page_rgb[1], page_rgb[2],
              span, noise))
-    if span < 20.0:
-        print('NOT MEASURED: the cover and the page are only %.1f apart on this patch, which is inside '
-              'the noise, so a fade cannot be seen there' % span)
+    # The coordinate's two ends have to be far enough apart on this patch for the coordinate to mean
+    # anything. If the page's colour in that corner happened to match the cover's, every frame would
+    # read the same value, a cut would read as a stall at worst, and the judge would have quietly
+    # stopped measuring. So the pair is asserted before it is used: too close and this refuses.
+    if span < MIN_SPAN:
+        print('NOT MEASURED: the cover rgb(%.0f,%.0f,%.0f) and the page rgb(%.0f,%.0f,%.0f) are only '
+              '%.1f apart on patch %s, under the %.0f this judge needs to tell them apart - every frame '
+              'would read the same value there, so a cut could not be seen either'
+              % (cover_rgb[0], cover_rgb[1], cover_rgb[2], page_rgb[0], page_rgb[1], page_rgb[2],
+                 span, patch, MIN_SPAN))
+        print('FADE_BLEND=none')
+        return 2
+    # And the band between the two ends has to survive the page's own variation in that patch. Two
+    # bare-page frames of this burst give that variation. If it eats the band, the verdict would be
+    # decided by which frame the patch happened to be read from, not by the cover: that is a judge
+    # that cannot look, and it says so instead of picking an end.
+    band = 1.0 - 2.0 * (noise / span) - 2.0 * MARGIN
+    print('band: the page varies %.1f of the %.1f between the ends, leaving %.2f of the coordinate in '
+          'which a blend can be told from either end' % (noise, span, band))
+    if band < 0.5:
+        print('NOT MEASURED: two bare-page frames of this burst differ by %.1f on patch %s, which is '
+              '%.0f%% of the %.1f between the cover and the page - the band left for a blend is %.2f of '
+              'the coordinate, so nothing in these frames could be told from either end'
+              % (noise, patch, 100.0 * noise / span, span, band))
         print('FADE_BLEND=none')
         return 2
     seen = []
@@ -249,8 +272,8 @@ def main():
     for k, at, frac, m in seen:
         print('  f%02d began its capture +%d ms into the window, patch rgb(%.0f,%.0f,%.0f): %.2f of the '
               'way from the cover to the page' % (k, at, m[0], m[1], m[2], frac))
-    low = noise / span + 0.05
-    high = 1.0 - noise / span - 0.05
+    low = noise / span + MARGIN
+    high = 1.0 - noise / span - MARGIN
     at_page = [s for s in seen if s[2] >= high]
     if at_page:
         k, at, frac, _m = at_page[0]
