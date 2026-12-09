@@ -128,7 +128,7 @@ if (!LIVE_ONLY) {
   /* Tags that are deliberately not download routes. Each one has a reason, and a tag only gets in
    * here by matching the shape, so a new kind of tag is still reported until someone decides about it. */
   const NOT_A_ROUTE = [
-    [/-payload-v\d+$/, 'build payload bundle consumed by the app, not a download route'],
+    [/-payload-v[0-9a-z]+$/, 'build payload bundle consumed by the app, not a download route'],
     [/-android-store-v[\d.]+$/, 'store build, deliberately never offered as an update (AppGallery 3.9)'],
   ];
   const unclassified = [];
