@@ -14,6 +14,7 @@ shot() { # $1 = name
   adb exec-out screencap -p > "ev/$1.png" 2>/dev/null
   local sz; sz=$(stat -c%s "ev/$1.png" 2>/dev/null || echo 0)
   note "shot ev/$1.png ($sz bytes)"
+  [ "$sz" -gt 0 ] && sha256sum "ev/$1.png" >> ev/shots.sha256
   [ "$sz" -gt 1000 ] || fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that screen"
 }
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
@@ -173,14 +174,73 @@ if [ "$N" -eq 0 ]; then
   unmeasured "no media file appeared under /sdcard in the last ten minutes, so no download landed and none was proven"
 else
   F=$(head -1 ev/landed-files.txt | tr -d '\r')
-  adb pull "$F" ev/landed-media 2>/dev/null || true
-  ls -l ev/ | sed 's/^/  /'
-  SZ=$(stat -c%s ev/$(basename "$F") 2>/dev/null || echo 0)
-  note "pulled $(basename "$F"): $SZ bytes"
-  [ "$SZ" -gt 100000 ] || fail "the file that landed is $SZ bytes, which is not a media file"
+  # A line that is only a carriage return counts as a line to grep and as nothing to head, and the
+  # old code then measured `ev/` itself: the 4096 in "the file that landed is 4096 bytes" was the
+  # size of the evidence directory, not of anything the app wrote.
+  if [ -z "$F" ]; then
+    fail "the find listed a line that names no file, so nothing the app wrote can be measured"
+  else
+    BN=$(basename "$F")
+    adb pull "$F" "ev/$BN" 2>/dev/null || true
+    ls -l ev/ | sed 's/^/  /'
+    if [ -f "ev/$BN" ]; then
+      SZ=$(stat -c%s "ev/$BN")
+      note "pulled $BN: $SZ bytes"
+      [ "$SZ" -gt 100000 ] || fail "the file that landed ($BN) is $SZ bytes, which is not a media file"
+    else
+      fail "the find named $F and it could not be pulled, so what the app wrote cannot be measured"
+    fi
+  fi
 fi
 shot 06-final
 ui 06-final
+# What the person looking at the phone would say: the status line never changed and nothing arrived.
+# A byte count says a file is small; this says the screen was still saying "Starting..." an hour later.
+echo "=== did the screen change"
+python3 - <<'PY'
+import glob, hashlib, re, sys
+def texts(p):
+    try:
+        s = open(p, encoding='utf-8', errors='replace').read()
+    except Exception:
+        return None
+    return [t for t in re.findall(r'text="([^"]*)"', s) if t.strip()]
+def digest(p):
+    try:
+        return hashlib.sha256(open(p, 'rb').read()).hexdigest()[:8]
+    except Exception:
+        return None
+shots = sorted(glob.glob('ev/*.png'))
+hashes = {}
+for p in shots:
+    hashes.setdefault(digest(p), []).append(p.split('/')[-1])
+print('  %d screenshot files, %d distinct frames' % (len(shots), len(hashes)))
+for h, names in sorted(hashes.items(), key=lambda kv: kv[1][0]):
+    if len(names) > 1:
+        print('  identical frames (%s): %s' % (h, ', '.join(names)))
+for a, b in (('03-url-entered', '04-after-tap'),):
+    ha, hb = digest('ev/%s.png' % a), digest('ev/%s.png' % b)
+    if ha and ha == hb:
+        print('  the frames meant to show the screen before and after the tap are the same frame (%s): the tap changed nothing on screen' % ha)
+waits = sorted(glob.glob('ev/ui-05-wait-*.xml'))
+if len(waits) >= 2:
+    first, last = texts(waits[0]), texts(waits[-1])
+    if first is not None and first == last:
+        print('  the screen was the same at %s and %s: %d texts, including: %s'
+              % (waits[0].split('-')[-1].split('.')[0], waits[-1].split('-')[-1].split('.')[0],
+                 len(first), ' | '.join(first[:5])))
+        # The status line is the one the person watching reads: the line that says what the app is
+        # doing, not the subtitle that never moves anyway.
+        import re as _re
+        doing = [t for t in first if _re.search(r'start|engine|loading|prepar|download|%|wait', t, _re.I)]
+        line = doing[0] if doing else (first[1] if len(first) > 1 else (first[0] if first else 'the screen'))
+        print('  STATUS-UNCHANGED: %s' % line)
+        open('ev/status-unchanged.txt', 'w', encoding='utf-8').write(line)
+PY
+# The named reason, in the screen's own words: nothing landed and the status line never moved.
+if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
+  fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end of the run and no media file landed, so the download never started"
+fi
 adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
 
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
