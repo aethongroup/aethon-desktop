@@ -106,7 +106,22 @@ jobs:
           WANT=$(sha256sum "$ZIP" | cut -d' ' -f1)
           # The route is what a person's download follows, so the route is what gets read: cold, with the
           # edge cache bypassed. A tag page that exists is not a file that downloads.
-          GOT=$(curl -sL --retry 5 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1" | sha256sum | cut -d' ' -f1)
-          echo "published $TAG/$(basename "$ZIP") sha256 $WANT; the route answered $GOT"
-          test "$GOT" = "$WANT" || { echo "FAIL: prism/web does not hand back the zip just published ($GOT vs $WANT)"; exit 1; }
+          #
+          # The route is not instant. A release uploaded a second ago has been measured answering the
+          # previous bytes for 30-60 s while the edge caught up, so one read is a coin toss and its red
+          # means "the check was impatient", not "the bytes are wrong". A red that always means that is a
+          # red nobody reads, and the one time it means something real nobody looks. So the read polls for
+          # up to two minutes, breaks the moment the right bytes appear, and fails only if they never do -
+          # saying how long it waited, because "waited 120 s and still wrong" is a different fact from
+          # "wrong on the first read".
+          WAITED=0; GOT=""
+          while [ "$WAITED" -lt 120 ]; do
+            GOT=$(curl -sL --retry 5 --retry-all-errors "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1&cb=$WAITED" | sha256sum | cut -d' ' -f1)
+            if [ "$GOT" = "$WANT" ]; then break; fi
+            echo "  ${WAITED}s: the route still answers ${GOT:0:12}, waiting for ${WANT:0:12}"
+            sleep 10
+            WAITED=$((WAITED + 10))
+          done
+          echo "published $TAG/$(basename "$ZIP") sha256 $WANT; the route answered $GOT after ${WAITED}s"
+          test "$GOT" = "$WANT" || { echo "FAIL: prism/web does not hand back the zip just published after waiting ${WAITED}s ($GOT vs $WANT)"; exit 1; }
           echo "PASS: prism/web serves $B as a file, $WANT"
