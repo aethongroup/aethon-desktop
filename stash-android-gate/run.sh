@@ -183,6 +183,33 @@ PY
     else
       fail "the download was never started: \"$BTN\" was tapped, no probe line was written and the format sheet never opened, so this run asked for nothing"
     fi
+    # A probe is not a download either. The sheet lists formats and the download starts when a
+    # format row is tapped; on 9 Dec this gate waited sixty seconds for a file that needed a second
+    # tap, then said "the download never started" - the app's failure in the app's voice, when the
+    # harness was the thing that stopped. So: tap the row, and say so when there is no row.
+    ui 04-sheet
+    FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
+          | grep -iE '^(mp4|webm|mkv|best|video|m4a|mp3|audio)$' | head -1)
+    if [ -z "$FMT" ]; then
+      fail "the gate tapped \"$BTN\", the engine was asked to probe, and no format row (MP4, Best, M4A) appeared on the sheet within five seconds: this run stopped at the sheet and never asked for a file"
+    fi
+    FCOORD=$(python3 - "ev/ui-04-sheet.xml" "$FMT" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+    set -- $FCOORD
+    if [ -z "${1:-}" ]; then
+      fail "the gate found the format row \"$FMT\" in the dump and could not read its bounds, so it could not tap it: the harness stopped, not the app"
+    fi
+    adb shell input tap "$1" "$2"; sleep 3
+    shot 05-format-tapped
+    note "tapped the format row: $FMT"
     for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; done
   fi
 fi
@@ -271,10 +298,14 @@ PY
 ENGERR=$(grep -o 'ERROR: [^<"]*' ev/ui-06-final.xml 2>/dev/null | head -1 | cut -c1-240)
 [ -n "$ENGERR" ] && note "the engine's own error on screen: $ENGERR"
 if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
+  # What the gate did, in the gate's voice: the app's own words are quoted, and what the harness did
+  # and waited for is stated separately, so a harness that stops short cannot read as an app that
+  # failed.
+  DID="tapped \"${BTN:-no button}\", the sheet appeared, tapped \"${FMT:-no format row}\", then waited 60 s for a media file"
   if [ -n "$ENGERR" ]; then
-    fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end and no media file landed, and the engine's own error was: $ENGERR"
+    fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\" and the engine's own error was: $ENGERR"
   else
-    fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end of the run and no media file landed, so the download never started"
+    fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\""
   fi
 fi
 adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
