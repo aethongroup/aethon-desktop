@@ -359,3 +359,38 @@ test.
 
 Rule: measure the artifact the user receives, not the tool that makes it. A studio shell answering for
 its own output makes dead code and live code look identical.
+
+## A glow can pass at a glance and fail the ratio behind one line of text
+
+Symptom: FORGE's hero glow looks fine, and the headline over it looks fine. The subheadline under it does
+not, and nothing about the page says so.
+
+How it was measured, on 2026-12-09, so it can be repeated: build a default-style site (`build(form)` then
+`pageHtml(site,0,true)`), render at 412x915, pause the `fl` animation at 3000 ms, capture the page, then
+capture it again with `.hero h1,.hero .sub,.hero .acts{visibility:hidden}`. The difference between the two
+captures is the glyphs. For every pixel whose difference is at least 0.75 of the largest difference in the
+box (solid glyph interior, not antialiasing), take the WCAG ratio between the composited pixel and the
+background pixel behind it, and report the median, the 1st percentile and the minimum. Bar: 3:1 for text at
+24 px or 18.66 px bold, 4.5:1 for everything smaller.
+
+aurora (the default, `style:"dark"`), glow at the shipped `opacity:.5`:
+- hero h1, 38 px / 800: median 7.99, p1 4.90, minimum 4.90. At the brightest background pixel that has a
+  glyph over it, 5.75:1. The gradient word specifically (`.gt`, green over orange) is 6.98:1 there. Clears.
+- hero sub, 17 px / 400, `rgba(243,245,250,.68)`: median 3.44, p1 2.76, minimum 2.66. Fails 4.5:1.
+  With the glow removed: 10.79 / 7.90 / 7.67. In the default system the glow is what breaks this line.
+- hero buttons: the label sits on the button's own solid fill, so the glow cannot touch it.
+
+soft (`style:"warm"`): h1 median 10.98 and clears everywhere. The sub is 3.78 / 2.73 / 2.70 with the glow
+and 5.02 / 3.66 / 3.56 without it, so there the muted grey is marginal on its own and the glow makes it
+worse. Two contributors, not one.
+
+The lever that looks obvious does not work: dimming the glow alone never clears the bar. At the sub's
+shipped alpha, glow `opacity` .35 gives 4.56 median but p1 3.63, and .25 gives 5.58 / 4.29 / 4.07, by
+which point the glow is nearly gone. What does clear it, with the glow still doing visible work, is both
+knobs: glow .35 and the sub at alpha .9 gives 6.70 / 5.07 / 4.73. Fixing the text alone gets most of the
+way (sub at alpha 1.0 with the shipped glow: 5.43 / 4.10 / 3.91) but leaves the worst pixels under 4.5.
+
+Nothing was changed on the strength of this: it is a look decision for the owner, not a build fix.
+
+Rule: measure contrast on the composited pixels, per glyph, and quote the worst percentile rather than the
+average. An average ratio passes exactly where the page is unreadable.
