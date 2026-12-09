@@ -48,7 +48,7 @@ stamp_of() (
   # from the trap, in place of the reason its dmg could not be read. A name the trap can still see is a
   # name it cannot die on.
   dir=$(mktemp -d "${TMPDIR:-/tmp}/stamp.XXXXXX") || { echo "could not make a scratch directory under ${TMPDIR:-/tmp}" >&2; return 1; }
-  trap 'rm -rf "${dir:-}"' EXIT
+  trap 'rm -rf "$dir"' EXIT
   echo "reading a stamp out of $file (scratch $dir)" >&2
   case "$file" in
     *.deb)
