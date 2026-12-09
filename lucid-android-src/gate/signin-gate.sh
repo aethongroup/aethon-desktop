@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Does a DATUM sign-in stay inside the LUCID app?
+#
+# What this proves, and what it cannot. The app is a bundled WebView on its own local origin, the
+# provider's sign-in page is on another host, and the registered callback is on a third host that is not
+# the app's. Capacitor sends every one of those navigations to the system browser unless the host is in
+# server.allowNavigation, and the app's account control reads its session from the app's own origin. So
+# the failure this gate is built to catch is: the tap on "Se connecter" leaves the app.
+#
+#   check 1  the tap does not start another activity (no Chrome, no Custom Tab): the sign-in page is
+#            drawn inside the app, and the app is still the resumed activity after it
+#   check 2  the screen actually changed: a tap that missed is a failure, not a pass
+#
+# It cannot prove the last leg, that the control shows a real email, because that needs a real password
+# and a password does not go into CI. That leg is the user's own tap, and it is named as NOT VERIFIED in
+# the output so nobody reads this run as more than it is.
+#
+# Every check prints PASS or FAIL with what it saw. A screencap that comes back empty, a missing input
+# and a step that did not run are all failures: absence of evidence is never a pass here.
+set -u
+PKG=com.aethon.lucid
+APK="${APK:?set APK to the published apk path}"
+OUT="${OUT:-/tmp/lucid-signin}"
+ADB="${ADB:-adb}"
+mkdir -p "$OUT"
+FAILS=0
+fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
+ok() { echo "PASS: $*"; }
+adb_t() { timeout 90 "$ADB" "$@"; }
+shot() {
+  local sz
+  adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+  sz=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0)
+  echo "  shot $1.png ($sz bytes)"
+  if [ "$sz" -lt 1000 ]; then fail "the screencap for $1 came back empty ($sz bytes), so there is no photograph of that step"; fi
+}
+resumed() { adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -2 | tr -d '\r'; }
+focused() { adb_t shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
+# A browser started by this tap is the failure this gate exists for. Checked as an activity that is
+# resumed or visible, not as a package that merely exists.
+browser_in_front() {
+  adb_t shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" \
+    | grep -Ei "chrome|browser|webview_shell|customtabs" | tr -d '\r'
+}
+
+echo "== install"
+adb_t install -r "$APK" >/dev/null 2>&1 || { echo "FAIL: the apk did not install"; exit 1; }
+adb_t shell pm list packages | grep -q "$PKG" || { echo "FAIL: $PKG is not installed after install"; exit 1; }
+
+echo "== launch"
+adb_t shell am force-stop "$PKG"
+adb_t shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || { echo "FAIL: the app did not start"; exit 1; }
+for i in $(seq 1 20); do
+  case "$(focused)" in *"$PKG"*) break;; esac
+  sleep 2
+done
+sleep 8
+case "$(focused)" in *"$PKG"*) ok "the app is in front after launch";; *) fail "the app is not in front after launch ($(focused))";; esac
+shot signin-00-home
+
+echo "== tap the account control"
+SIZE=$(adb_t shell wm size | tr -d '\r' | awk -F'[: x]+' '{print $(NF-1)" "$NF}')
+W=$(echo "$SIZE" | awk '{print $1}'); H=$(echo "$SIZE" | awk '{print $2}')
+DENS=$(adb_t shell wm density | tr -d '\r' | awk -F': ' '{print $2}' | awk -F' ' '{print $1}')
+[ -n "${W:-}" ] && [ -n "${H:-}" ] || { echo "FAIL: the screen size did not come back, so no tap can be placed"; exit 1; }
+DENS=${DENS:-420}
+# The account control sits at the right end of the header, 40dp down: the header is drawn under the
+# status bar because the app runs fullscreen, so there is no inset to add.
+X=$(( W * 88 / 100 ))
+Y=$(( DENS * 40 / 160 ))
+echo "  tapping $X,$Y on ${W}x${H} at ${DENS}dpi"
+BEFORE=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+adb_t shell input tap "$X" "$Y"
+sleep 8
+shot signin-01-after-tap
+
+AFTER=$(md5sum "$OUT/signin-01-after-tap.png" | cut -d' ' -f1)
+BEFORE_FILE=$(md5sum "$OUT/signin-00-home.png" | cut -d' ' -f1)
+
+echo "== check 1: nothing else came to the front"
+B=$(browser_in_front)
+if [ -n "$B" ]; then
+  fail "a browser is in front after the tap, so the sign-in page left the app: $B"
+else
+  ok "no browser activity is in front"
+fi
+case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) fail "the app is not the resumed activity after the tap ($(resumed))";; esac
+
+echo "== check 2: the screen changed"
+if [ "$BEFORE_FILE" = "$AFTER" ]; then
+  fail "the screen is byte-identical before and after the tap, so the tap did not reach the account control and nothing was proven"
+else
+  ok "the screen changed after the tap"
+fi
+
+echo "== what the page logged"
+adb_t logcat -d 2>/dev/null | grep -Ei "datum|signin|CONSOLE|Chromium" | tail -20
+
+echo "NOT VERIFIED: the account control showing a real email after a real sign-in. That needs a password and a password does not go into CI."
+echo "RESULT: $([ "$FAILS" = 0 ] && echo PASS || echo FAIL) ($FAILS failure(s))"
+[ "$FAILS" = 0 ] || exit 1
