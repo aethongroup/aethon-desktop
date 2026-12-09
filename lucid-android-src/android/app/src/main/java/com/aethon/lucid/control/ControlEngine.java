@@ -208,12 +208,20 @@ public final class ControlEngine {
     /** Waits, bounded, for a connection that went away, and ends the task only if it stays away. */
     private void waitForServiceOrStop(final String why) {
         Log.i(TAG, "the connection went away mid-task; waiting up to " + SERVICE_GRACE_MS + "ms for it to come back");
-        publish(new State(true, state.step, TOTAL_STEPS, "Waiting for phone control to come back...", null));
+        publish(new State(true, state.step, TOTAL_STEPS,
+                "Waiting for the phone's accessibility service. The task picks up on its own when it comes back (up to "
+                        + (SERVICE_GRACE_MS / 1000) + "s).", null));
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 if (ended) return;
                 if (LucidControlService.isOn()) return;   /* it came back; the task is still running */
-                stop(why);
+                /* The phone took the service away and did not give it back. That is not him stopping the
+                   task, so it must not be reported as one: a system event named plainly, with the way
+                   back, is honest. "Stopped" for something he did not do teaches him the app is flaky. */
+                stopRequested = true;
+                if (stopWhy == null) stopWhy = why;
+                endTask("interrupted",
+                        "The phone's accessibility service was switched off or restarted, so the task could not continue. Turn phone control back on to pick up where it left off.");
             }
         }, SERVICE_GRACE_MS);
     }
