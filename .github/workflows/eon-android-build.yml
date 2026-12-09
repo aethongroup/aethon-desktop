@@ -42,6 +42,10 @@ on:
         description: The live build id this build must ship (for example 0.83). The page's content fingerprint is read and held to /version.json by the gate. Required - a build that cannot name it does not ship.
         required: true
         type: string
+      eon_ref:
+        description: The aethongroup/eon commit or tag the payload must come from. The tree's own version.json must equal version, and the live site must be serving that same version - otherwise the build stops.
+        required: true
+        type: string
 
 jobs:
   android:
@@ -117,19 +121,57 @@ jobs:
           fi
           echo "this APK must ship build $EON_EXPECT_STAMP"
 
-      - name: Take the live EON web, and record which payload this build ships
+      - name: Take the payload from the tree being built, and the pins from the live site
         shell: bash
         env:
           EON_EXPECT_STAMP: ${{ inputs.expect_stamp }}
+          EON_REF: ${{ inputs.eon_ref }}
+          ORG_TOKEN: ${{ secrets.FORGE_ORG_READ_TOKEN }}
         run: |
-          set -e
-          # The tree in eon-android-src/www is a copy and it drifted: the published
-          # 1.12.7 APK carried a 1,564-byte index.html with no build stamp while the
-          # live shell was 25 KB. Take the live bytes, refuse anything that is not
-          # what the page resolves, and record the hashes and the stamp this build
-          # ships so the APK's own page can be compared with them.
-          python3 eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev eon-android-src/www
+          set -euo pipefail
+          # The payload comes from the tree at the commit being built, never from the live site.
+          # A payload copied from the site can only be compared with the site, and a check whose two
+          # sides share one source agrees by construction: that is how 1.12.11 shipped a payload 35
+          # token-lines behind while every check was green.
+          #
+          # From the tree, the two checks are independent and say different things:
+          #   payload against the tree   the app carries this commit (the parity step below)
+          #   payload against the site   the site has actually shipped this commit (payload-check,
+          #                              against the live pins fetched here)
+          # and the version assertions hold both ends to the same number, so a build cannot ship an
+          # app ahead of its own site or behind it.
+          if [ -z "${ORG_TOKEN:-}" ]; then
+            echo "FAIL: no FORGE_ORG_READ_TOKEN, so the eon tree cannot be read and the payload cannot"
+            echo "      come from the tree. Falling back to the live site here is the defect this step"
+            echo "      exists to stop, so the build stops instead."
+            exit 1
+          fi
+          rm -rf eon-tree
+          git clone --quiet --filter=blob:none --no-checkout "https://x-access-token:${ORG_TOKEN}@github.com/aethongroup/eon" eon-tree
+          git -C eon-tree checkout --quiet "$EON_REF"
+          echo "tree: aethongroup/eon $EON_REF at $(git -C eon-tree rev-parse HEAD)"
+          TREEVER=$(python3 -c "import json;print(json.load(open('eon-tree/web/public/version.json')).get('version',''))")
+          echo "tree version: $TREEVER, this APK must carry $VERSION"
+          if [ "$TREEVER" != "$VERSION" ]; then
+            echo "FAIL: the tree at $EON_REF is version $TREEVER and this build would carry $VERSION."
+            echo "      Packaging it would put a version number on the app that the tree does not have."
+            exit 1
+          fi
+          rm -rf eon-android-src/www && mkdir -p eon-android-src/www
+          cp -a eon-tree/web/public/. eon-android-src/www/
+          echo "payload: $(find eon-android-src/www -type f | wc -l) files, copied from the tree"
+          # The live site is read only for the pins the APK is later held to, and to prove it has shipped
+          # this same tree. Its bytes land in site-copy and never in the package.
+          python3 eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev eon-android-src/site-copy
           cat eon-android-src/live-pins.json
+          SITEVER=$(python3 -c "import json;print(json.load(open('eon-android-src/site-copy/version.json')).get('version',''))")
+          echo "site version: ${SITEVER:-<unreadable>}, this APK must carry $VERSION"
+          if [ "$SITEVER" != "$VERSION" ]; then
+            echo "FAIL: the site serves version ${SITEVER:-<unreadable>} and this build would carry $VERSION."
+            echo "      Building now ships an app ahead of its own site - the mirror of the 1.12.11"
+            echo "      problem and just as confusing to debug. Publish the site at $VERSION first."
+            exit 1
+          fi
           # The site's own version, not only its build stamp. fetch-live holds the page to /version.json,
           # but both of those are the site talking about itself, and a check whose two sides agree is
           # presence, not correctness. On 2026-12-09 the site served 1.12.11 while the tree was on
@@ -178,10 +220,11 @@ jobs:
           # That is how 1.12.11 shipped an eon.js 35 token-lines behind the site: the About page printed
           # five English layer names in the Arabic UI, the header could paint "Sign in" over a
           # signed-in button, and the page read who is signed in from a second source. This is the same
-          # file-for-file comparison the desktop gate runs, pointed at the APK's own assets/public,
+          # file-for-file comparison the desktop gate runs, pointed at the APK's own assets/public and
+          # held to the tree the payload came from,
           # with the one permitted difference - index.html's fingerprint, normalised on both sides.
           node tools/desktop-parity-check.mjs --self-test
-          node tools/desktop-parity-check.mjs --web eon-android-src/www --package eon-android-src/android/app/src/main/assets/public --label "the APK's assets/public"
+          node tools/desktop-parity-check.mjs --web eon-tree/web/public --package eon-android-src/android/app/src/main/assets/public --label "the APK's assets/public"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
