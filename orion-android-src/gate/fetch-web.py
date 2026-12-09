@@ -54,58 +54,105 @@ def take(name):
         return name, None, str(exc)
 
 
-FILES = {
-    'index.html': (b'<!doctype html', 200_000),
-    'manifest.webmanifest': (b'{', 0),
-    # The service worker starts with a comment, not with 'const': the old magic
-    # dropped it on every build, so the APK shipped without its own worker.
-    'sw.js': (b'/*', 0),
-    'version.json': (b'{', 0),
-    'icon.svg': (b'<svg', 0),
-    'icon-192.png': (b'\x89PNG', 0),
-    'icon-256.png': (b'\x89PNG', 0),
-    'icon-512.png': (b'\x89PNG', 0),
-    # The page asks its own bundle for these two by name, and the bundle did not carry them: run
-    # 48218735667 packaged v332 and failed with "the page asked for 3 files it did not get -
-    # favicon-16.png, favicon-32.png, icon-256.png - 3 of the 39 files missing". The live site serves
-    # all three (200 each), so the list was short, not the site.
-    'favicon-16.png': (b'\x89PNG', 0),
-    'favicon-32.png': (b'\x89PNG', 0),
-    # The opening screen: the page's first frame is the launch drawable's own
-    # mark, so the APK must carry both files or the start is a blank window.
-    'orion-open.js': (b'', 3000),
-    'orion-mark.png': (b'\x89PNG', 0),
+# ---------- what the site says it serves ----------
+# This list used to be kept here by hand, and it went short: the 0.5.2 rebuild packaged the new
+# shell and failed with "the page asked for 3 files it did not get - favicon-16.png, favicon-32.png,
+# icon-256.png - 3 of the 39 files the page asked its own bundle for are missing from it". The site
+# now publishes manifest-files.json with a sha256 for every path, so the manifest is the list. It is
+# not a convenience: if it is missing or unusable the build stops, because a fallback to a hand copy
+# is exactly how the list drifts away from the site again.
+EXCLUDE = {
+    # Served by the site, deliberately not shipped inside the APK, with the reason so the next
+    # person reads a decision rather than a gap.
+    'tests/': 'build-time test pages, not app assets',
+    '_headers': 'Cloudflare Pages configuration, not a client file - the site answers 404 for it',
+    '_redirects': 'Cloudflare Pages configuration, not a client file - the site answers 404 for it',
 }
 
-ok, skipped = [], []
-for name, (magic, minimum) in FILES.items():
-    url = SITE.rstrip('/') + '/' + name
-    req = urllib.request.Request(url, headers={
-        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-                       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 ORION-build'),
-        'Accept': '*/*',
-    })
-    try:
-        with OPENER.open(req, timeout=30) as r:
-            body = r.read()
-    except Exception as exc:
-        skipped.append(name + ' (' + str(exc) + ')')
-        continue
-    if not body.startswith(magic) or len(body) < minimum:
-        skipped.append(name + ' (not the file it claims to be: '
-                       + str(len(body)) + ' bytes, starts ' + repr(body[:20]) + ')')
-        continue
-    with open(DEST + '/' + name, 'wb') as f:
-        f.write(body)
-    ok.append(name + ' (' + str(len(body)) + ' bytes)')
 
-print('took from the site:')
-for line in ok:
+def fetch_bytes(name):
+    req = urllib.request.Request(SITE.rstrip('/') + '/' + name,
+                                 headers={'User-Agent': UA, 'Accept': '*/*'})
+    with OPENER.open(req, timeout=30) as r:
+        return r.read()
+
+
+def excluded(path):
+    return any(path == k or path.startswith(k) for k in EXCLUDE)
+
+
+try:
+    SITE_MANIFEST = json.loads(fetch_bytes('manifest-files.json'))
+except Exception as exc:
+    print('FAIL: the site published no usable manifest-files.json (%s). The bundle list comes from the'
+          ' site now, so a build that cannot read it has nothing it can trust to package.' % exc)
+    sys.exit(1)
+SERVED_FILES = SITE_MANIFEST.get('files') or {}
+if not SERVED_FILES:
+    print('FAIL: manifest-files.json names no files')
+    sys.exit(1)
+print('the site publishes %d files, build %s' % (len(SERVED_FILES), SITE_MANIFEST.get('build')))
+
+# The page and the manifest verify each other. version.json names the sha256 of the index it serves,
+# and the manifest must agree with it - otherwise one of the two is describing a different build and
+# neither can be believed on its own.
+try:
+    VERSION_JSON = json.loads(fetch_bytes('version.json'))
+except Exception as exc:
+    print('FAIL: the site served no usable version.json (%s), so the index the manifest names cannot be'
+          ' checked against the build the site says it is' % exc)
+    sys.exit(1)
+WANT_INDEX = VERSION_JSON.get('indexSha256')
+if WANT_INDEX and SERVED_FILES.get('index.html') and SERVED_FILES['index.html'] != WANT_INDEX:
+    print('FAIL: version.json says index.html is %s and manifest-files.json says %s, so the page and'
+          ' the file list describe different builds' % (WANT_INDEX[:12], SERVED_FILES['index.html'][:12]))
+    sys.exit(1)
+
+ok, bad = [], []
+
+
+def grab(path):
+    try:
+        return path, fetch_bytes(path), None
+    except Exception as exc:
+        return path, None, str(exc)
+
+
+with ThreadPoolExecutor(max_workers=12) as pool:
+    for path, body, err in pool.map(grab, [p for p in SERVED_FILES if not excluded(p)]):
+        if err:
+            bad.append('%s (%s)' % (path, err))
+            continue
+        got = hashlib.sha256(body).hexdigest()
+        if got != SERVED_FILES[path]:
+            bad.append('%s (served %s, the manifest says %s)'
+                       % (path, got[:12], SERVED_FILES[path][:12]))
+            continue
+        full = os.path.join(DEST, path)
+        parent = os.path.dirname(full)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(full, 'wb') as f:
+            f.write(body)
+        ok.append('%s (%d bytes)' % (path, len(body)))
+
+print('packaged %d of %d files the manifest names, every one matching its published sha256'
+      % (len(ok), len(SERVED_FILES)))
+for line in ok[:12]:
     print('  ' + line)
-if skipped:
-    print('left out:')
-    for line in skipped:
+if len(ok) > 12:
+    print('  ... and %d more' % (len(ok) - 12))
+if bad:
+    print('FAIL: %d file(s) the manifest names did not arrive as published:' % len(bad))
+    for line in bad[:20]:
         print('  ' + line)
+    sys.exit(1)
+if EXCLUDE:
+    print('left out on purpose: ' + ', '.join('%s (%s)' % (k, v) for k, v in EXCLUDE.items()))
+
+# Every name the bundle now carries. The page-driven pass below uses this to tell "already packed"
+# from "the page wants something the manifest does not name".
+PACKAGED = set(SERVED_FILES)
 
 # ---------- everything else the page names ----------
 # The list above is what the build needs by name. The page also draws its taskbar
@@ -159,7 +206,7 @@ def names_in(text):
 
 
 page_text = open(DEST + '/index.html', encoding='utf-8', errors='replace').read()
-wanted = [n for n in names_in(page_text) if n not in FILES]
+wanted = [n for n in names_in(page_text) if n not in PACKAGED]
 
 served, not_served = [], []
 pending = list(wanted)
@@ -192,7 +239,7 @@ while pending:
     served.append('%s (%d bytes)' % (name, len(body)))
     if ext == '.css':
         for n in names_in(body.decode('utf-8', 'replace')):
-            if n not in seen and n not in FILES:
+            if n not in seen and n not in PACKAGED:
                 seen.add(n)
                 pending.append(n)
 
@@ -284,7 +331,7 @@ if manifest:
     # file: URL at all; packing the 98 tables again would double the bundle for nothing.
     inlined = [n for n in manifest if n.startswith('lang/')]
     todo = [n for n in manifest
-            if n not in FILES and not n.startswith('lang/')
+            if n not in PACKAGED and not n.startswith('lang/')
             and not os.path.isfile(DEST + '/' + n)]
     if inlined:
         print('%d language tables in the list are inlined into lang-bundle.js, not packed'
