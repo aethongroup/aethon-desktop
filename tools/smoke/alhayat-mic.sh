@@ -1,0 +1,138 @@
+#!/bin/bash
+# Al-Hayat 2.5.0 (c87b85fb): the microphone, at the moment the student presses the voice button.
+#
+# Three questions, three screens:
+#   1. When the voice control is pressed, is Android's own microphone dialog the first thing that
+#      appears, with nothing of the app's in front of it? (The app used to show its own explanation
+#      card first; that is the thing that was killed.)
+#   2. After refusing it, is there one line about what is off and one button that opens the app's
+#      settings, and no second dialog?
+#   3. After a relaunch, does pressing the same control raise no dialog at all?
+#
+# Every control is found by parsing the screen and tapped at its own centre, and every step captures
+# the screen and prints the focused window, so each answer is an image plus a line and not a claim.
+set -u
+PKG=com.datum.alhayat
+
+cat > /tmp/node.py <<'PY'
+import sys, xml.etree.ElementTree as ET
+want = sys.argv[2]
+root = ET.parse(sys.argv[1]).getroot()
+for n in root.iter('node'):
+    if want.startswith('class:'):
+        hit = n.get('class') == want[6:]
+    else:
+        w = want.lower()
+        hit = w in (n.get('text') or '').lower() or w in (n.get('content-desc') or '').lower()
+    if hit:
+        b = n.get('bounds') or ''
+        try:
+            l, t = b.split('][')[0].strip('[').split(',')
+            r, bo = b.split('][')[1].strip(']').split(',')
+        except Exception:
+            continue
+        print('%d %d' % ((int(l) + int(r)) // 2, (int(t) + int(bo)) // 2))
+        break
+PY
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null > "$1" || true; }
+
+tap_node() {
+  local want="$1" where="$2" xy
+  dump "$where"
+  xy=$(python3 /tmp/node.py "$where" "$want")
+  if [ -z "$xy" ]; then echo "    (nothing on this screen matches \"$want\")"; return 1; fi
+  echo "    tapping \"$want\" at ${xy% *},${xy#* }"
+  adb shell input tap ${xy% *} ${xy#* }
+}
+
+say_screen() {
+  dump "$1"
+  python3 - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    print('    (no screen to read)'); raise SystemExit(0)
+for n in root.iter('node'):
+    t = (n.get('text') or '') or (n.get('content-desc') or '')
+    if t.strip():
+        print('    %-46s %s' % (t.strip()[:46], n.get('bounds')))
+PY
+}
+
+focus() { adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
+
+echo "--- launch"
+adb shell am force-stop "$PKG"
+sleep 2
+adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status|TotalTime' | head -2
+sleep 8
+adb exec-out screencap -p > ev/ah2-1-first.png 2>/dev/null || true
+say_screen ev/ah2-ui-first.xml
+
+echo "--- enter the room with a name"
+tap_node 'class:android.widget.EditText' ev/ah2-ui-field.xml || tap_node 'Your name' ev/ah2-ui-field.xml || adb shell input tap 540 435
+sleep 2
+adb shell input text "Mina"
+sleep 2
+tap_node 'Enter' ev/ah2-ui-enter.xml || adb shell input tap 540 613
+sleep 12
+adb exec-out screencap -p > ev/ah2-2-room.png 2>/dev/null || true
+echo "--- focused window after Enter: $(focus)"
+say_screen ev/ah2-ui-room.xml
+
+echo "--- the notification dialog, if it is the first thing up"
+if adb shell dumpsys window 2>/dev/null | grep -q GrantPermissionsActivity; then
+  adb exec-out screencap -p > ev/ah2-3-notification-dialog.png 2>/dev/null || true
+  say_screen ev/ah2-ui-notification.xml
+  echo "    answering it so the microphone question is asked on a clean screen"
+  tap_node 'Allow' ev/ah2-ui-notification2.xml || adb shell input tap 540 1180
+  sleep 5
+  adb exec-out screencap -p > ev/ah2-4-room-clean.png 2>/dev/null || true
+fi
+
+echo "--- open the voice controls"
+if ! tap_node 'Voice' ev/ah2-ui-voice-tab.xml; then
+  echo "FAIL: no Voice control on this screen, so the microphone cannot be reached"
+  exit 1
+fi
+sleep 5
+adb exec-out screencap -p > ev/ah2-5-voice.png 2>/dev/null || true
+say_screen ev/ah2-ui-voice.xml
+
+echo "--- press the thing that needs the mic"
+BEFORE=$(focus)
+if ! tap_node 'Join voice' ev/ah2-ui-join.xml; then
+  if ! tap_node 'Hold to talk' ev/ah2-ui-hold.xml; then
+    tap_node 'Open mic' ev/ah2-ui-openmic.xml || echo "    (no voice control found to press)"
+  fi
+fi
+sleep 6
+adb exec-out screencap -p > ev/ah2-6-mic-request.png 2>/dev/null || true
+echo "--- focused window when the request went out: $(focus)"
+echo "--- was it the system's own dialog:"
+adb shell dumpsys window 2>/dev/null | grep -E "GrantPermissionsActivity|permissioncontroller" | head -2 | tr -d '\r'
+say_screen ev/ah2-ui-mic.xml
+
+echo "--- refuse it"
+tap_node "Don't allow" ev/ah2-ui-refuse.xml || tap_node 'Deny' ev/ah2-ui-refuse2.xml || echo "    (no refuse button found)"
+sleep 6
+adb exec-out screencap -p > ev/ah2-7-refused.png 2>/dev/null || true
+echo "--- focused window after refusing: $(focus)"
+say_screen ev/ah2-ui-refused.xml
+
+echo "--- relaunch, and press the same control again"
+adb shell am force-stop "$PKG"
+sleep 3
+adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status' | head -1
+sleep 10
+adb exec-out screencap -p > ev/ah2-8-relaunch.png 2>/dev/null || true
+say_screen ev/ah2-ui-relaunch.xml
+tap_node 'Voice' ev/ah2-ui-voice-tab2.xml || true
+sleep 4
+tap_node 'Join voice' ev/ah2-ui-join2.xml || tap_node 'Hold to talk' ev/ah2-ui-hold2.xml || tap_node 'Open mic' ev/ah2-ui-openmic2.xml || true
+sleep 6
+adb exec-out screencap -p > ev/ah2-9-after-relaunch.png 2>/dev/null || true
+echo "--- focused window after pressing it again: $(focus)"
+say_screen ev/ah2-ui-after-relaunch.xml
