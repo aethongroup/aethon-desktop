@@ -224,11 +224,17 @@ def check(pkg, page='index.html', manifest=None, expect_stamp=None):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('root', nargs='?')
+    ap.add_argument('--dir', dest='root_opt')
     ap.add_argument('--apk')
     ap.add_argument('--page', default='index.html')
     ap.add_argument('--manifest')
     ap.add_argument('--expect-stamp')
     args = ap.parse_args(argv[1:])
+
+    if args.root and args.root_opt:
+        print('NO CHECK: give the directory once, either positionally or with --dir')
+        return 2
+    args.root = args.root or args.root_opt
 
     if bool(args.root) == bool(args.apk):
         print('NO CHECK: give exactly one of a directory or --apk')

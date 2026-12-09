@@ -88,6 +88,11 @@ jobs:
       # tree it was cut from - so a partial tree passes all of them. 1.0.2 shipped 192 files stamped
       # nur-web-v94 against a v160 site: the page named thirteen scripts, twelve were absent, and the
       # app painted "the content could not load" and stopped. This is the check that asks the page.
+      - name: The asset gate can go red, and cannot go green on what it cannot read
+        shell: bash
+        run: |
+          set -e
+          python3 tools/release/selftest-check-www-refs.py
       - name: Every file the packaged page asks for is in the package
         shell: bash
         run: |
