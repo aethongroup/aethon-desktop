@@ -25,10 +25,27 @@ import java.util.UUID;
 public class FormatSheet {
     public interface Done { void onQueued(Store.Task t); }
 
+    /** The sheet on screen, if one is, so a second open cannot leave a sheet stacked under itself. */
+    private static Dialog openSheet = null;
+
     public static void show(final MainActivity a, final String url, final Done done) {
         Log.d("STASH", "sheet open: " + url);
-        final Dialog d = new Dialog(a);
+        if (openSheet != null && openSheet.isShowing()) {
+            Log.d("STASH", "sheet: closing the one already open");
+            try { openSheet.dismiss(); } catch (Throwable t) { }
+        }
+        // Back closes the sheet. Overriding it here rather than trusting the dialog's default means
+        // it does not matter which back the system delivers or what cancelable ends up being: back
+        // on a sheet that stays put is an app that looks stuck, because every next tap hits it.
+        final Dialog d = new Dialog(a) {
+            @Override public void onBackPressed() {
+                Log.d("STASH", "sheet back");
+                dismiss();
+            }
+        };
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setCancelable(true);
+        d.setCanceledOnTouchOutside(true);
         final LinearLayout card = UI.col(a);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Theme.dark ? 0xE6101B21 : 0xE6F4FAF8);
@@ -79,7 +96,11 @@ public class FormatSheet {
             lp.dimAmount = 0.35f;
             w.setAttributes(lp);
         }
+        d.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+            public void onCancel(android.content.DialogInterface di) { Log.d("STASH", "sheet cancelled outside"); }
+        });
         d.show();
+        openSheet = d;
 
         // The spinner must not be able to sit there forever: 30 s and the sheet says so.
         final boolean[] settled = {false};
@@ -129,6 +150,17 @@ public class FormatSheet {
                         title = info == null ? "" : (info.getTitle() == null ? "" : info.getTitle());
                         List<Plan.Option> built = Plan.options(info);
                         opts.addAll(built);
+                        // One line the gate and a person's log can both read: what the source
+                        // offered, and what the sheet made of it.
+                        int nf = info == null || info.getFormats() == null ? 0 : info.getFormats().size();
+                        StringBuilder rb = new StringBuilder();
+                        for (int i = 0; i < opts.size(); i++) {
+                            if (i > 0) rb.append(", ");
+                            rb.append(opts.get(i).tag).append("=").append(opts.get(i).format);
+                        }
+                        Log.d("STASH", "plan: formats=" + nf + " withAudio="
+                                + Plan.audioFormatCount(info == null ? null : info.getFormats())
+                                + " rows=" + opts.size() + " [" + rb + "]");
                     }
                 } catch (Throwable t) {
                     err = t.getMessage() == null ? t.toString() : t.getMessage();
