@@ -51,6 +51,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: ffmpeg, so the recording can be decoded into frames
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
       - name: Pillow for the frame measurement
         run: python3 -m pip install --quiet pillow
       - name: Arabic cold start, then English as the control

@@ -73,7 +73,12 @@ run_one() {
   # 260 CSS px viewport, narrower than any phone sold, and the home screen squeezes its search
   # field to 52 px there (measured in Chrome: 52 px at 260 wide, 182 px at 390) so the placeholder
   # reads "S...". A gate should photograph a phone, not a width no phone has.
-  ACT="$PKG/.MainActivity" FRAMES=40 CAPTURE_SIZE=390x844 CAPTURE_DENSITY=160 \
+  # video: screenrecord decoded to frames, because the on-device loop cannot see a flash. At 160 dpi
+  # the loop's own frames were 2-3 s apart on 5.16.18 (frame 1 took 2.07 s) and the Arabic strip
+  # spanned 143 s for 40 frames, so a white window of a few hundred milliseconds falls between two of
+  # them. The recording runs at about 4 fps, which is the resolution the answer needs. If it falls back
+  # to the loop, the capture log says so and no duration is claimed from it.
+  ACT="$PKG/.MainActivity" FRAMES=40 CAPTURE_SIZE=390x844 CAPTURE_DENSITY=160 CAPTURE_MODE=video \
     bash "$HERE/capture.sh" > "/tmp/capture-$lang.txt" 2>&1 || echo "capture exited $? (frames may still be there)"
   # The launch line in the capture log says whether anything was actually started.
   if grep -q 'does not exist' "/tmp/capture-$lang.txt"; then
