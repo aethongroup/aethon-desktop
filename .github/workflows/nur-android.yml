@@ -49,6 +49,23 @@ jobs:
       SITE: ${{ inputs.site || 'https://nur-bpc.pages.dev' }}
     steps:
       - uses: actions/checkout@v4
+
+      # The manifest describes bytes a deployment serves, so the deployment is what answers for it. When
+      # the site publishes one, it replaces the committed copy here and is checked against build.json and
+      # against the served bytes before anything is packaged. When it does not, the committed copy is used
+      # and the run says so: that is the state before the deploy writes its own manifest, not the goal.
+      - name: The manifest comes from the site being packaged
+        shell: bash
+        env:
+          S: ${{ env.SITE }}
+        run: |
+          set -euo pipefail
+          if curl -fsSL "$S/nur-files.json" -o /tmp/site-manifest.json; then
+            bash tools/release/nur-manifest-from-deploy.sh "$S" --sample 40
+          else
+            echo "the site publishes no nur-files.json; using the committed manifest, which is a copy a person updates by hand"
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

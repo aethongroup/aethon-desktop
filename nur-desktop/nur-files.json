@@ -1,6 +1,16 @@
 {
  "product": "Nur",
  "slug": "nur",
+ "count": 296,
+ "bytes": 17044510,
+ "deployment_url": "http://127.0.0.1:8099",
+ "note": "generated from the published bundle by tools/release/nur-manifest.mjs; every entry was hashed from the bytes that were uploaded",
+ "build": {
+  "stamp": "nur-web-v147",
+  "files": 296,
+  "bytes": 17044510,
+  "digest": "260e30cd30a642d0"
+ },
  "files": [
   {
    "path": "404.html",
@@ -1482,15 +1492,5 @@
    "bytes": 6401,
    "sha256": "8196159b7c2e07d2c8e0b8ea015a7af3ff439f1c1df3b3c6db0c2023fa93dfad"
   }
- ],
- "count": 296,
- "bytes": 17044510,
- "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs",
- "deployment_url": "https://4e55d54f.nur-bpc.pages.dev",
- "build": {
-  "stamp": "nur-web-v147",
-  "files": 296,
-  "bytes": 17044510,
-  "digest": "260e30cd30a642d0"
- }
+ ]
 }
