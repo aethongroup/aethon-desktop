@@ -17,6 +17,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.view.WindowInsets;
 import android.widget.TextView;
 
 /**
@@ -81,6 +82,16 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(16), dp(24), dp(16), dp(28));
+        /* The last paragraph was drawing under the navigation area on the API 33 frame: the scroll
+           view filled the display and nothing accounted for the bar. The bottom padding now carries
+           the system's own inset on top of the 28dp, so the text ends above the bar on every device
+           instead of only on the one it was looked at on. */
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                col.setPadding(dp(16), dp(24), dp(16), dp(28) + insets.getSystemWindowInsetBottom());
+                return insets;
+            }
+        });
         scroll.addView(col, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
@@ -376,6 +387,18 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
             stepRows[i].setBackgroundColor(current ? 0xFF241F45 : 0x00000000);
         }
         stepText.setText(TextUtils.isEmpty(s.text) ? "" : s.text);
+        /* One task at a time is enforced in the engine, but a disabled button that looks identical to
+           a live one reads as broken: the person taps it, nothing happens, and they conclude the app
+           failed. While a task runs this is the running state and Stop is the only live control. */
+        if (s.running) {
+            startBtn.setText("Running");
+            startBtn.setBackgroundColor(0xFF2A2440);
+            startBtn.setTextColor(MUTED);
+        } else {
+            startBtn.setText("Start the task");
+            startBtn.setBackgroundColor(VIOLET);
+            startBtn.setTextColor(Color.WHITE);
+        }
         /* Offered only while a task is running, and enabled only then: a Stop that is there when there
            is nothing to stop teaches a person the button does nothing. */
         stopBtn.setEnabled(s.running);
