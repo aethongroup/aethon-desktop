@@ -239,7 +239,13 @@ jobs:
         run: |
           set -e
           mkdir -p work/renderer
-          python3 "$FETCHER" "$SITE" work/renderer
+          FETCH_LOG=$(mktemp)
+          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
+            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            tail -30 "$FETCH_LOG"
+            exit 1
+          fi
+          cat "$FETCH_LOG"
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
@@ -247,6 +253,21 @@ jobs:
           test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           echo "shell fetched: $SHELL_BUILD"
+          # The tree moves under a build: 0.1.3 fetched v87 and v89 went live four minutes later,
+          # and a package fetched before a deploy and built after it looked exactly like one fetched
+          # after. The linux job has printed this since 16e89807; this copy was missed, which is a
+          # second list beside the first and the same defect. Read the address the fetcher actually
+          # used out of its own output, never the argument, and print the time this job fetched
+          # beside the deployed_at of the tree it got.
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          DEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
+            || DEPLOYED_AT=unknown
+          echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
+          if [ -n "$FETCHED_FROM" ] && [ "$FETCHED_FROM" != "$SITE" ]; then
+            echo "note: this job assembles with $SITE, not the $FETCHED_FROM it fetched from"
+          fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
@@ -301,7 +322,13 @@ jobs:
         run: |
           set -e
           mkdir -p work/renderer
-          python3 "$FETCHER" "$SITE" work/renderer
+          FETCH_LOG=$(mktemp)
+          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
+            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            tail -30 "$FETCH_LOG"
+            exit 1
+          fi
+          cat "$FETCH_LOG"
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
@@ -309,6 +336,21 @@ jobs:
           test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
           echo "shell fetched: $SHELL_BUILD"
+          # The tree moves under a build: 0.1.3 fetched v87 and v89 went live four minutes later,
+          # and a package fetched before a deploy and built after it looked exactly like one fetched
+          # after. The linux job has printed this since 16e89807; this copy was missed, which is a
+          # second list beside the first and the same defect. Read the address the fetcher actually
+          # used out of its own output, never the argument, and print the time this job fetched
+          # beside the deployed_at of the tree it got.
+          FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
+          FETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          DEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
+            || DEPLOYED_AT=unknown
+          echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
+          if [ -n "$FETCHED_FROM" ] && [ "$FETCHED_FROM" != "$SITE" ]; then
+            echo "note: this job assembles with $SITE, not the $FETCHED_FROM it fetched from"
+          fi
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
