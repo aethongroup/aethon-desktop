@@ -19,6 +19,7 @@ on:
       - 'tools/ci/lint-probe-guards.py'
       - 'tools/ci/lint-empty-verdict.py'
       - 'tools/ci/lint-defaulted-inputs.py'
+      - 'tools/ci/lint-checkout.py'
       - 'tools/ci/defaulted-inputs-exceptions.json'
       - 'tools/release/**'
   # Every pull request, with no paths filter on purpose: one list is one list. A second copy of the
@@ -127,3 +128,27 @@ jobs:
         run: python3 tools/ci/lint-defaulted-inputs.py --prove
       - name: No fallback turns a missing input into a plausible one
         run: python3 tools/ci/lint-defaulted-inputs.py
+
+  checkout:
+    # A job that runs a file out of the repository, in a workspace that never checked the repository
+    # out. On 2026-12-09 the Nur desktop finalize job ran `bash tools/release/ask-feed-rebuild.sh` and
+    # exited 127 "No such file or directory": three platforms had built, the release was published, and
+    # the only broken thing was the last step of the last job. The message read like a missing script,
+    # which is how it read to two of us before the job's step list was looked at.
+    #
+    # The rule is static: a `run:` step naming a repository path (bash/sh/node/python3/. on tools/,
+    # scripts/, .github/, a *-src or *-gate directory) or a `uses: ./...` local action needs an
+    # actions/checkout before it in the same job.
+    #
+    # Its blind spots are written in its header: a path built from a variable, a script fetched at run
+    # time, a job that clones inside a step, and a reusable workflow (which GitHub resolves from the
+    # repo, so it needs no checkout and is deliberately not flagged). It also does not check that the
+    # file named exists.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case, and the real finalize job when its checkout is removed
+        run: python3 tools/ci/lint-checkout.py --self-test
+      - name: No job runs a repository file before checking the repository out
+        run: python3 tools/ci/lint-checkout.py
