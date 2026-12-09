@@ -78,7 +78,7 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
-  local label="$1" dev out n sha
+  local label="$1" dev out n sha attempt
   # A capture name that already exists cannot be told apart from the capture that wrote it first, and
   # uiautomator leaves the previous /sdcard/ui.xml in place when it cannot dump - a screen that never
   # goes idle, such as a progress bar sitting at 0%, is exactly when it gives up. On 9 Dec every dump
@@ -89,9 +89,19 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
     fail "the capture for $label would overwrite an earlier capture of the same name, so nothing after it could be told apart from the one before it"
   fi
   UI_SEQ=$((UI_SEQ+1)); dev="/sdcard/ui-${UI_SEQ}.xml"
-  rm -f "ev/ui-$label.xml"
-  out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
-  adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
+  # uiautomator's idle wait gives up on a busy or still-animating window, and the same screen usually
+  # dumps on a second try. A transient refusal must cost a retry, not the measurement: three attempts
+  # two seconds apart, and only after the third does the capture count as one that did not happen.
+  for attempt in 1 2 3; do
+    rm -f "ev/ui-$label.xml"
+    out=$(adb shell uiautomator dump "$dev" 2>&1 | tr -d '\r' | tail -1 || true)
+    adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
+    if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
+    if [ "$attempt" -lt 3 ]; then
+      note "  uiautomator refused the dump for $label on attempt $attempt of 3: [${out:-nothing}]; trying again in 2 s"
+      sleep 2
+    fi
+  done
   n=$(grep -o 'text="' "ev/ui-$label.xml" 2>/dev/null | wc -l)
   sha=$(sha256sum "ev/ui-$label.xml" 2>/dev/null | cut -d' ' -f1 || true)
   note "ui dump ev/ui-$label.xml from $dev: $(stat -c%s "ev/ui-$label.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
