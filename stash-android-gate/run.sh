@@ -102,7 +102,13 @@ ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
     adb pull "$dev" "ev/ui-$label.xml" >/dev/null 2>&1 || true
     if printf '%s' "$out" | grep -qi 'dumped to'; then break; fi
     if [ "$attempt" -lt 3 ]; then
-      note "  uiautomator refused the dump for $label on attempt $attempt of 3: [${out:-nothing}]; trying again in 2 s"
+      # No default in the bracket: a refusal that printed nothing is said to have printed nothing,
+      # rather than being given a word by the harness that the device never said.
+      if [ -n "$out" ]; then
+        note "  uiautomator refused the dump for $label on attempt $attempt of 3: [$out]; trying again in 2 s"
+      else
+        note "  uiautomator refused the dump for $label on attempt $attempt of 3 and printed nothing; trying again in 2 s"
+      fi
       sleep 2
     fi
   done
@@ -838,8 +844,16 @@ echo "=== did anything land"
 AFTER_CODE=$(listing after | tail -1)
 clean_list() { grep -v '^device-exit=' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | grep -v '^$' | sort -u; }
 LISTFAIL=''
-[ "${BEFORE_CODE:-none}" = "0" ] || LISTFAIL="the before-listing exited ${BEFORE_CODE:-none}"
-[ "${AFTER_CODE:-none}" = "0" ] || LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing exited ${AFTER_CODE:-none}"
+if [ -z "$BEFORE_CODE" ]; then
+  LISTFAIL="the before-listing printed no exit code at all, so whether it ran cleanly was not measured"
+elif [ "$BEFORE_CODE" != "0" ]; then
+  LISTFAIL="the before-listing exited $BEFORE_CODE"
+fi
+if [ -z "$AFTER_CODE" ]; then
+  LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing printed no exit code at all, so whether it ran cleanly was not measured"
+elif [ "$AFTER_CODE" != "0" ]; then
+  LISTFAIL="${LISTFAIL:+$LISTFAIL; }the after-listing exited $AFTER_CODE"
+fi
 if [ -n "$LISTFAIL" ]; then
   unmeasured "the listing of /sdcard/Download did not run cleanly on the device ($LISTFAIL), so whether anything landed was not measured. The device said: $(grep -v '^device-exit=' ev/download-after.txt 2>/dev/null | head -3 | tr '\n' ' ')"
   : > ev/landed-files.txt
@@ -860,7 +874,7 @@ case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a n
 # Two downloads were asked for in this session. The requirement is two files, not two screens: a
 # directory that gained two files is something the app cannot fake, and a poller that stopped after
 # the first download would leave the second sheet looking finished over a file that never arrived.
-if [ "${SECOND_STARTED:-0}" = "1" ] && [ -z "$LISTFAIL" ]; then
+if [ "$SECOND_STARTED" = "1" ] && [ -z "$LISTFAIL" ]; then
   if [ "$N" -ge 2 ]; then
     note "two downloads were started in this session and the listing gained $N new media file(s)"
   else
@@ -941,7 +955,7 @@ PY
 # started, and saying so keeps a source refusing us from reading as an app that failed.
 ENGERR=$(grep -o 'ERROR: [^<"]*' ev/ui-06-final.xml 2>/dev/null | head -1 | cut -c1-240)
 [ -n "$ENGERR" ] && note "the engine's own error on screen: $ENGERR"
-if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
+if [ -s ev/status-unchanged.txt ] && [ "$N" -eq 0 ]; then
   # What the gate did, in the gate's voice: the app's own words are quoted, and what the harness did
   # and waited for is stated separately, so a harness that stops short cannot read as an app that
   # failed.
@@ -1124,7 +1138,11 @@ else
   printf '%s' '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorlPzw/9k=' | base64 -d > /tmp/gate-status.jpg 2>/dev/null || true
   adb push /tmp/gate-status.jpg "$STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
   PUT=$(adb shell "ls -1 $STATUS_DIR 2>/dev/null" | tr -d '\r' | grep -c "$STATUS_FILE" || true)
-  if [ "${PUT:-0}" -lt 1 ]; then
+  # No default here either: an empty count means the listing itself did not come back, which is a
+  # different answer from "the file is not there", and neither may be turned into a 0 by the harness.
+  if [ -z "$PUT" ]; then
+    unmeasured "the listing of $STATUS_DIR printed no count at all, so whether the gate's file landed was not measured"
+  elif [ "$PUT" -lt 1 ]; then
     unmeasured "the gate could not put a file in $STATUS_DIR (the device refused it), so the status read path was not measured"
   else
     note "the gate put $STATUS_DIR/$STATUS_FILE on the device; WhatsApp itself is not installed, so this is the folder shape and not WhatsApp's own write"
