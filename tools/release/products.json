@@ -8,7 +8,7 @@
         "sw.js",
         "app.js",
         "styles.css",
-        "aethon-auth.js",
+        "datum-oauth.js",
         "aethon-splash.js",
         "_worker.js"
       ],
