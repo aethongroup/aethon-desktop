@@ -46,6 +46,13 @@ Blind spots, written down so that silence means something:
 Usage:
   python3 tools/ci/lint-absent-input.py              # check the repo
   python3 tools/ci/lint-absent-input.py --self-test  # planted shapes, and the exit 3 run itself
+
+Exit codes, the same three the rule asks of the scripts it reads:
+  0  the rule ran and found nothing
+  1  the rule ran and found a check that can be skipped by an input that never arrived
+  3  the rule could not run - no tree to read, a file it could not open. NOT A PASS, and the job
+     summary has to say "did not run" rather than "failed", because a rule that reports its own
+     silence as a finding teaches people to ignore the finding.
 """
 import glob
 import os
@@ -264,8 +271,22 @@ fi
 ]
 
 
+def obeys_itself():
+    """The rule applies to this rule: with no tree to read, it says it did not run and exits 3."""
+    tmp = tempfile.mkdtemp(prefix='absent-input-empty-')
+    proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', tmp],
+                          capture_output=True, text=True)
+    said = 'NOT A PASS' in proc.stderr and 'did not run' in proc.stderr
+    if proc.returncode == 3 and said:
+        print('ok   %-58s exit 3, said NOT A PASS' % 'no tree to read: the rule did not run')
+        return 0
+    print('FAIL %-58s exit %d, said %r' % ('no tree to read: the rule did not run', proc.returncode,
+                                           (proc.stderr or proc.stdout).strip()[:90]))
+    return 1
+
+
 def self_test():
-    bad = behavioural()
+    bad = behavioural() + obeys_itself()
     tmp = tempfile.mkdtemp(prefix='absent-input-static-')
     static_bad = 0
     global ROOT
@@ -288,15 +309,31 @@ def self_test():
 
 
 def main(argv):
+    global ROOT
+    if '--root' in argv:
+        i = argv.index('--root')
+        if i + 1 >= len(argv):
+            sys.stderr.write('NOT A PASS: --root needs a directory, so this rule did not run\n')
+            return 3
+        ROOT = os.path.abspath(argv[i + 1])
     if '--self-test' in argv:
         return self_test()
+    paths = files()
+    if not paths:
+        sys.stderr.write('NOT A PASS: no shell script was found under %s, so this rule did not run\n'
+                         % ROOT)
+        return 3
     hits = []
-    for path in files():
-        hits.extend(scan(path))
+    try:
+        for path in paths:
+            hits.extend(scan(path))
+    except OSError as exc:
+        sys.stderr.write('NOT A PASS: %s, so this rule did not run\n' % exc)
+        return 3
     rc = report(hits)
     if not hits:
         print('absent-input: %d script(s) read, no check can be skipped by an input that never arrived'
-              % len(files()))
+              % len(paths))
     return rc
 
 

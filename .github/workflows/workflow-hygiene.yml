@@ -195,8 +195,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: The rule still catches a skipped check, and an absent input still exits 3 rather than 0
         run: python3 tools/ci/lint-absent-input.py --self-test
+      # The rule asks scripts to say they did not run and exit 3. The step has to do the same, or a
+      # rule that could not run reads in the job summary as a rule that found something - and after the
+      # third time that happens, people stop opening the run, which is the failure this whole file is
+      # about. Three exits, three summaries: ran and clean, ran and found a violation, did not run.
       - name: No check can be skipped by an input that never arrived
-        run: python3 tools/ci/lint-absent-input.py
+        run: |
+          rc=0
+          python3 tools/ci/lint-absent-input.py || rc=$?
+          case "$rc" in
+            0) echo "### absent-input: PASS - the rule ran, and no check can be skipped by an input that never arrived" >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "### absent-input: FAILED - the rule ran and found a check that exits 0 on an absent input" >> "$GITHUB_STEP_SUMMARY"
+               echo "::error title=absent-input::the rule ran and found a violation" ;;
+            *) echo "### absent-input: NOT MEASURED - the rule did not run (exit $rc), so this is not a pass" >> "$GITHUB_STEP_SUMMARY"
+               echo "::error title=absent-input::NOT MEASURED - the rule did not run, so this job is not a pass" ;;
+          esac
+          exit "$rc"
 
   workflow-shape:
     # The worst failure mode found so far, because it cannot describe itself. On 9 Dec a retention
