@@ -1,0 +1,29 @@
+apply plugin: 'com.android.application'
+
+/* The reference app for the launch-ratio gate: a WebView on about:blank, the same theme family and
+   the same window flags as the wrappers, and no page, no JS, no app code. It exists to answer one
+   question - how long does THIS emulator, on THIS host, take to put an empty WebView on screen -
+   so that the app's own launch can be judged against it instead of against a fixed millisecond
+   number the host speed decides. Nothing here ships to a user. */
+/* -PrefStall=<ms> builds a deliberately slow reference. It exists so the ratio gate can be shown
+   going RED on a build that is known-bad, with real measured numbers rather than a hand-fed verdict:
+   run the gate with this APK as the app under test and it must fail, because S is the reference plus
+   the stall. It gets its own applicationId so both references can be installed at once. */
+def refStall = (project.findProperty('refStall') ?: '0').toInteger()
+
+android {
+    namespace 'com.aethon.refgate'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.aethon.refgate"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "int", "STALL_MS", "$refStall"
+        if (refStall > 0) { applicationIdSuffix ".slow" }
+    }
+    buildFeatures { buildConfig true }
+    buildTypes { debug { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

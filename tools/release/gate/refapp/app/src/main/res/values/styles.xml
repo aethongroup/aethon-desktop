@@ -1,0 +1,9 @@
+<resources>
+    <!-- The same parent as the wrappers' AppTheme: a platform splash exists on API 31+ and the
+         starting window is built from this style before any of the app's code runs. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ref_bg</item>
+        <item name="android:colorBackground">@color/ref_bg</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
