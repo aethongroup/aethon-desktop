@@ -90,7 +90,7 @@ jobs:
           test "$STAMP" = "$MSTAMP" || { echo "FAIL: the page in this bundle says $STAMP and the manifest pins $MSTAMP"; exit 1; }
           test "$SITE" = "$MDEP" || { echo "FAIL: this run packaged $SITE and the manifest pins $MDEP"; exit 1; }
           cat > "$WWW/build-stamp.json" <<JSON
-          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$(jq -r '.build.files' "$M"),"bytes":$(jq -r '.build.bytes' "$M"),"digest":"$(jq -r '.build.digest' "$M"),"deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
+          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$(jq -r '.build.files' "$M"),"bytes":$(jq -r '.build.bytes' "$M"),"digest":"$(jq -r '.build.digest' "$M")","deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
           JSON
           echo "the package now carries:"; cat "$WWW/build-stamp.json"
 
@@ -166,6 +166,10 @@ jobs:
           # the page inside the package has to carry the same one - all three read out of the APK.
           unzip -p "$APK" assets/www/build-stamp.json > /tmp/apk-stamp.json 2>/dev/null || { echo "FAIL: the APK carries no assets/www/build-stamp.json"; exit 1; }
           echo "stamp file in the APK: $(cat /tmp/apk-stamp.json)"
+          # The stamp has to parse before anything is read out of it: the first build wrote a line with a
+          # comma inside a string, and the failure surfaced as jq's "Invalid numeric literal at line 1,
+          # column 166" rather than as a statement about the package.
+          jq -e . /tmp/apk-stamp.json >/dev/null || { echo "FAIL: the build stamp inside the APK is not valid JSON"; exit 1; }
           S=$(jq -r '.stamp // empty' /tmp/apk-stamp.json)
           PIN=$(jq -r '.build.stamp // empty' nur-desktop/nur-files.json)
           test -n "$S" || { echo "FAIL: the APK's stamp file carries no stamp"; exit 1; }
