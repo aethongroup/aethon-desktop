@@ -567,6 +567,14 @@ if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STE
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
 echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
+# The wait between asking for the fade and the first frame the app could draw is its own number:
+# run 48308014316 ran all six steps in one millisecond 487 ms late, which is a blocked main thread,
+# and a blocked thread at launch is a defect whether or not the fade ever becomes visible.
+FADE_START_AT=$(sed -n 's/.*cover fade starts .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null | tail -1)
+RAMP_START_AT=$(sed -n 's/.*cover ramp starts .*at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null | tail -1)
+if [ -n "${FADE_START_AT:-}" ] && [ -n "${RAMP_START_AT:-}" ]; then
+  echo "cover wait: the app asked for the fade at $FADE_START_AT and drew its first frame at $RAMP_START_AT, $((RAMP_START_AT - FADE_START_AT)) ms later"
+fi
 if [ "$ANIM_SCALES" = "zero" ]; then
   # The span is the whole point of this run. The ramp replaced an Animator precisely so that
   # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
