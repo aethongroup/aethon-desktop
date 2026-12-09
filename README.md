@@ -3,15 +3,21 @@ Desktop apps for Sentrix and AETHON (Windows, macOS, Linux). Unsigned builds.
 
 ## LUCID: which surface is on which number
 
-Updated 2026-12-07. Every surface is on 1.9.25, built from one payload (lucide-payload-v73r, web
-build v73p), so the number in the tree is the number the artifacts carry.
+Updated 2026-12-09. **This repository is the only LUCID source.** `aethongroup/lucid` was a second copy
+of the same three trees and it drifted 60 builds behind the deploy tree (v804 against v864) while looking
+like a source: it is archived, and nothing should be added there. Everything below is read from this tree.
 
 | Surface | Version | Served from |
 | --- | --- | --- |
-| Web, lucid-aethon.pages.dev | build `v73p` | Cloudflare Pages project `lucid-aethon`, deployed from `lucid-web` |
-| Windows and Linux | 1.9.25 | release `lucid-desktop-v1.9.25`, `/dl/windows`, `/dl/linux`, `/dl/linux-deb` |
-| macOS | 1.9.25 | release `lucid-mac-v1.9.25`, `/dl/mac`, `/dl/mac-intel` |
-| Android | 1.9.25, versionCode 26 | release `lucid-android-v1.9.25`; `/dl/android` serves 1.9.24 until that release is published, after the gate |
+| Web, lucid-aethon.pages.dev | build `v865` | Cloudflare Pages project `lucid-aethon`, deployed from `lucid-web` by `.github/workflows/lucid-web-deploy.yml`, which then compares the live bytes with the tree it just deployed |
+| Windows and Linux | 1.9.47 (draft) | release `lucid-desktop-v1.9.47`, `/dl/windows`, `/dl/linux` |
+| macOS | see `lucid-mac-*` | `/dl/mac`, `/dl/mac-intel` |
+| Android | 1.9.90 (draft) | release `lucid-android-v1.9.90`, built from `lucide-payload-v865`; it stays a draft until `lucid-control-gate.yml` passes on it, which is the only step that publishes an Android release |
+| Payload | `lucide-payload-v865` | the web tree this Android build was cut from |
+
+A draft is not a failure here: the Android chain deliberately leaves the release a draft so the download
+worker cannot serve a build whose control gate has not run. A draft that never leaves draft is a gate
+that never passed, and the run that says why is the gate's own.
 
 What 1.9.25 carries: the opening screen hides when LUCID's own chrome is in the frame, not on a paint
 signal. Both earlier versions of that rule were wrong in the same direction - a timer, then an Element
