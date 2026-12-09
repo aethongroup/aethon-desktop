@@ -1,0 +1,118 @@
+name: An app updates itself (shared proof)
+# One workflow for every product that ships an in-app updater, because the second copy of an emulator
+# workflow is how a fleet ends up with two of everything and one of them stale. The product-specific
+# part is data - package, APK, feed document, expected versionCode - not code.
+#
+# It runs on hosted Linux, which is where the KVM is; the emulator action is the fleet's own.
+#
+# The three outcomes, stated here rather than only in a comment, because a run list that shows two
+# states is how a gap reads as green:
+#   PASS           every check was attempted and held
+#   FAIL           a check was attempted and did not hold
+#   COULD-NOT-RUN  a check was never attempted - no emulator, no feed served, no installer dialog.
+#                  This is NOT a pass and it does not read as one: the evidence step below fails the
+#                  job with that word in it.
+#
+# Written 2026-12-09, after ORION's updater spent two days reported as "skipped" rather than untested,
+# and after an EON APK shipped green carrying a payload three defects behind the site.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package name, e.g. com.datum.alhayat'
+        required: true
+        type: string
+      install_apk:
+        description: 'Repo path of the older build to install first'
+        required: true
+        type: string
+      update_apk:
+        description: 'Repo path of the newer build the feed offers'
+        required: true
+        type: string
+      feed_json:
+        description: 'Repo path of the feed document to serve; it is validated before it is served'
+        required: true
+        type: string
+      expect_vcode:
+        description: 'versionCode the app must carry after updating, read from dumpsys package'
+        required: true
+        type: string
+      expect_vname:
+        description: 'versionName it must carry after updating (optional)'
+        required: false
+        default: ''
+        type: string
+      activity:
+        description: 'Launch component, e.g. com.datum.alhayat/.MainActivity (optional)'
+        required: false
+        default: ''
+        type: string
+      logcat_tag:
+        description: 'Logcat tag carrying the app-side persistence line (optional)'
+        required: false
+        default: ''
+        type: string
+      feed_port:
+        description: 'Port the feed is served on; the app must expect this port on 10.0.2.2'
+        required: false
+        default: '8799'
+        type: string
+  workflow_call:
+    inputs:
+      package: { required: true, type: string }
+      install_apk: { required: true, type: string }
+      update_apk: { required: true, type: string }
+      feed_json: { required: true, type: string }
+      expect_vcode: { required: true, type: string }
+      expect_vname: { required: false, default: '', type: string }
+      activity: { required: false, default: '', type: string }
+      logcat_tag: { required: false, default: '', type: string }
+      feed_port: { required: false, default: '8799', type: string }
+permissions:
+  contents: read
+jobs:
+  self-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the older build, let the app update itself, read the version back
+        uses: ./.github/actions/android-emu
+        with:
+          api-level: '33'
+          script: |
+            set -uo pipefail
+            export PKG='${{ inputs.package }}'
+            export INSTALL_APK='${{ inputs.install_apk }}'
+            export UPDATE_APK='${{ inputs.update_apk }}'
+            export FEED_JSON='${{ inputs.feed_json }}'
+            export EXPECT_VCODE='${{ inputs.expect_vcode }}'
+            export EXPECT_VNAME='${{ inputs.expect_vname }}'
+            export ACTIVITY='${{ inputs.activity }}'
+            export LOGCAT_TAG='${{ inputs.logcat_tag }}'
+            export FEED_PORT='${{ inputs.feed_port }}'
+            export EV=ev
+            ls -l "$INSTALL_APK" "$UPDATE_APK" "$FEED_JSON"
+            bash tools/android/self-update-proof.sh
+      - name: The verdict, in a word the run list can show
+        if: always()
+        run: |
+          if [ ! -f ev/verdict.txt ]; then
+            echo "::error::COULD-NOT-RUN - the proof never wrote a verdict, so it did not get far enough to test the updater. The step above says where it stopped."
+            exit 1
+          fi
+          cat ev/verdict.txt
+          case "$(cat ev/verdict.txt)" in
+            PASS*) exit 0 ;;
+            FAIL*) echo "::error::$(cat ev/verdict.txt)"; exit 1 ;;
+            *)     echo "::error::$(cat ev/verdict.txt)"; exit 1 ;;
+          esac
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-update-${{ inputs.package }}
+          path: ev
+          if-no-files-found: warn
+          retention-days: 14

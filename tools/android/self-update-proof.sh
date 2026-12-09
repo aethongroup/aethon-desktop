@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# Does this app update itself, on a real Android runtime?
+#
+# One script for every product that ships an in-app updater. It installs the older build, serves the
+# newer one and a feed pointing at it, lets the app find the update on its own, drives the system
+# installer, and then reads the installed versionCode back from the package manager.
+#
+# Two rules from Main, 2026-12-09, both learned the hard way:
+#   1. The version is read from `adb shell dumpsys package <pkg>`, never from anything the app says.
+#      An app that reports its own update succeeded is the app grading its own work.
+#   2. There are three outcomes, not two: PASS, FAIL, and COULD-NOT-RUN. A step that could not be
+#      attempted - no emulator, no feed served, an installer dialog that never appeared - is
+#      COULD-NOT-RUN and it is never a pass. A run list that only shows two states is how a gap
+#      reads as green.
+#
+# Usage (all from the environment):
+#   PKG              package name, e.g. com.datum.alhayat
+#   INSTALL_APK      the older build to install first
+#   UPDATE_APK       the newer build the feed offers
+#   FEED_JSON        the feed document to serve (validated before it is served)
+#   FEED_PORT        port to serve on, default 8799
+#   EXPECT_VCODE     the versionCode the app must carry after updating
+#   EXPECT_VNAME     the versionName it must carry (optional)
+#   ACTIVITY         launch component (optional; monkey launches the app otherwise)
+#   LOGCAT_TAG       logcat tag to read the persistence line from (optional)
+#   PERSISTENCE      "false" to skip the file-survives-the-update check (default: run it)
+set -uo pipefail
+
+PKG=${PKG:?PKG is required}
+INSTALL_APK=${INSTALL_APK:?INSTALL_APK is required}
+UPDATE_APK=${UPDATE_APK:?UPDATE_APK is required}
+FEED_JSON=${FEED_JSON:?FEED_JSON is required}
+FEED_PORT=${FEED_PORT:-8799}
+EXPECT_VCODE=${EXPECT_VCODE:?EXPECT_VCODE is required}
+EXPECT_VNAME=${EXPECT_VNAME:-}
+ACTIVITY=${ACTIVITY:-}
+LOGCAT_TAG=${LOGCAT_TAG:-}
+PERSISTENCE=${PERSISTENCE:-true}
+
+EV=${EV:-ev}
+mkdir -p "$EV"
+FAILS=0
+COULDNOT=0
+
+# The three states, in one place. Anything that cannot be attempted says so and is counted separately
+# from a failure, so the summary can never turn "we did not try" into "it worked".
+pass()      { echo "CHECK $1: PASS - $2"; }
+fail()      { echo "CHECK $1: FAIL - $2"; FAILS=$((FAILS+1)); }
+couldnot()  { echo "CHECK $1: COULD-NOT-RUN - $2"; COULDNOT=$((COULDNOT+1)); }
+
+finish() {
+  echo
+  echo "self-update proof for $PKG: ${FAILS} failed, ${COULDNOT} could not run"
+  if [ "$FAILS" -gt 0 ]; then
+    V="FAIL - ${FAILS} check(s) failed for $PKG; see the CHECK lines above"
+    echo "VERDICT: $V"
+    printf '%s\n' "$V" > "$EV/verdict.txt"
+    exit 1
+  fi
+  if [ "$COULDNOT" -gt 0 ]; then
+    V="COULD-NOT-RUN - ${COULDNOT} check(s) for $PKG were never attempted, so this proves nothing about the updater"
+    echo "VERDICT: $V"
+    printf '%s\n' "$V" > "$EV/verdict.txt"
+    exit 3
+  fi
+  V="PASS - $PKG updated itself to versionCode $EXPECT_VCODE and dumpsys package agrees"
+  echo "VERDICT: $V"
+  printf '%s\n' "$V" > "$EV/verdict.txt"
+  exit 0
+}
+
+# 1. The feed is validated before it is served. A feed the app silently ignores looks exactly like
+#    "nothing new", so a near miss in this document would be read as a product fault.
+validate_feed() {
+  python3 - "$FEED_JSON" <<'PY'
+import json, re, sys
+p = sys.argv[1]
+bad = []
+try:
+    d = json.load(open(p, encoding='utf-8'))
+except Exception as e:
+    print('the feed is not readable JSON: %s' % e); sys.exit(1)
+vc = d.get('versionCode')
+if not isinstance(vc, int) or isinstance(vc, bool) or vc <= 0:
+    bad.append('versionCode is not a positive integer: %r' % (vc,))
+sha = d.get('sha256')
+if not isinstance(sha, str) or not re.fullmatch(r'[0-9a-f]{64}', sha):
+    bad.append('sha256 is not 64 lowercase hex: %r' % (sha,))
+size = d.get('size')
+if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+    bad.append('size is not a positive integer: %r' % (size,))
+apk = d.get('apk') or ''
+if not re.match(r'^http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?/', apk):
+    bad.append('apk url is not on 127.0.0.1, localhost or 10.0.2.2: %r' % (apk,))
+if bad:
+    print('the feed would be ignored by the app, which reads as "no update" rather than as an error:')
+    for b in bad:
+        print('  ' + b)
+    sys.exit(1)
+print('feed validated: versionCode %d, %d bytes, %s' % (vc, size, apk))
+PY
+}
+
+serve() {
+  local dir=$1
+  ( cd "$dir" && exec python3 -m http.server "$FEED_PORT" --bind 0.0.0.0 ) >"$EV/http.log" 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:$FEED_PORT/version.json" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+}
+
+# Taps the first node whose text or content-desc matches one of the labels, case-insensitively.
+# Buttons win over plain text, because a dialog often shows the same word twice.
+tap_label() {
+  local labels=$1
+  dump_ui
+  local coords
+  coords=$(python3 - "$labels" <<'PY'
+import re, sys
+labels = [w.strip().lower() for w in sys.argv[1].split('|') if w.strip()]
+try:
+    xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
+except Exception:
+    sys.exit(0)
+hits = []
+for tag in re.findall(r'<node[^>]*>', xml):
+    a = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+    text = (a.get('text', '') + ' ' + a.get('content-desc', '')).strip().lower()
+    if not text or not a.get('bounds'):
+        continue
+    if any(l == text or l in text for l in labels):
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', a['bounds'])
+        if not m:
+            continue
+        x = (int(m.group(1)) + int(m.group(3))) // 2
+        y = (int(m.group(2)) + int(m.group(4))) // 2
+        hits.append((0 if a.get('class', '').endswith('Button') else 1, x, y))
+if not hits:
+    sys.exit(0)
+hits.sort()
+print('%d %d' % (hits[0][1], hits[0][2]))
+PY
+)
+  if [ -z "$coords" ]; then return 1; fi
+  echo "  tapping '$labels' at $coords"
+  adb shell input tap $coords
+  return 0
+}
+
+installed_vcode() {
+  adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionCode | tr -dc '0-9\n' | head -1
+}
+installed_vname() {
+  adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r' | head -1
+}
+
+# 2. Everything is staged before the app is opened, because the check runs at launch: an app opened
+#    before the feed is up records "nothing new" and never asks again in this pass.
+SERVEDIR=$(mktemp -d)
+cp "$FEED_JSON" "$SERVEDIR/version.json"
+cp "$UPDATE_APK" "$SERVEDIR/$(basename "$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['apk'])" "$FEED_JSON")")"
+if validate_feed; then pass "feed-is-one-the-app-can-read" "served from $SERVEDIR"; else fail "feed-is-one-the-app-can-read" "see the four rules above; a feed the app ignores looks like 'no update'"; finish; fi
+if serve "$SERVEDIR"; then pass "feed-served" "http://10.0.2.2:$FEED_PORT/version.json"; else couldnot "feed-served" "the local http server never answered on port $FEED_PORT"; finish; fi
+
+# 3. A clean install of the older build, so nothing about the update is confused with a downgrade.
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+if adb install -r "$INSTALL_APK" >"$EV/install.log" 2>&1; then
+  pass "older-build-installs" "$INSTALL_APK"
+else
+  fail "older-build-installs" "$(tail -3 "$EV/install.log" | tr '\n' ' ')"
+  finish
+fi
+# The unknown-apps screen is part of what this proves: without the grant the system installer refuses
+# to show, and that refusal is a real finding rather than a harness problem.
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || couldnot "unknown-apps-grant" "appops refused to grant REQUEST_INSTALL_PACKAGES"
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+
+# 4. Persistence: a file written before the update, read back after it, by the shell rather than by
+#    the app. The shell line does not involve the app at all, so together the two reads say the file
+#    and the grant survived.
+PUSHED_SHA=""
+if [ "$PERSISTENCE" = "true" ]; then
+  echo "written before the update, read back after it" > /tmp/persist-check.txt
+  adb push /tmp/persist-check.txt /sdcard/Download/self-update-check.txt >/dev/null 2>&1 \
+    && PUSHED_SHA=$(sha256sum /tmp/persist-check.txt | cut -d' ' -f1) \
+    && pass "persistence-file-written" "/sdcard/Download/self-update-check.txt $PUSHED_SHA" \
+    || couldnot "persistence-file-written" "adb push to /sdcard/Download failed"
+fi
+
+if [ -n "$ACTIVITY" ]; then adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || adb shell monkey -p "$PKG" 1 >/dev/null 2>&1 || true
+else adb shell monkey -p "$PKG" 1 >/dev/null 2>&1 || true; fi
+sleep 8
+
+# 5. The app has to offer the update on its own. Nothing here installs the new build by hand.
+LABELS=${UPDATE_LABELS:-Update|Update now|تحديث|تحديث الآن|Install|تثبيت}
+FOUND=0
+for _ in $(seq 1 30); do
+  if tap_label "$LABELS"; then FOUND=1; break; fi
+  sleep 3
+done
+if [ "$FOUND" -eq 1 ]; then pass "app-offers-the-update" "a control matching '$LABELS' was on screen without any help from the harness"
+else
+  dump_ui; cp /tmp/ui.xml "$EV/ui-no-prompt.xml" 2>/dev/null || true
+  adb logcat -d > "$EV/logcat-no-prompt.txt" 2>/dev/null || true
+  fail "app-offers-the-update" "no update control appeared in 90 s; ui-no-prompt.xml and logcat-no-prompt.txt are in the evidence - check the feed before the app"
+  finish
+fi
+sleep 4
+
+# 6. The system installer, then the update. Its dialog is the one place a user could refuse, so it has
+#    to be driven the way a user drives it.
+FRONT=$(adb shell dumpsys window 2>/dev/null | grep -i mCurrentFocus | head -1 || true)
+case "$FRONT" in
+  *ackageinstaller*|*PermissionController*) pass "system-installer-in-front" "$FRONT" ;;
+  *) couldnot "system-installer-in-front" "focus was '$FRONT', not the installer; the update may have been refused or the dialog is drawn differently" ;;
+esac
+INSTALL_LABELS=${INSTALL_LABELS:-Update|Install|تحديث|تثبيت|OK}
+for _ in $(seq 1 20); do
+  if tap_label "$INSTALL_LABELS"; then break; fi
+  sleep 3
+done
+
+# 7. The verdict, from the package manager and nowhere else.
+GOT=""
+for _ in $(seq 1 40); do
+  GOT=$(installed_vcode)
+  if [ -n "$GOT" ] && [ "$GOT" -eq "$EXPECT_VCODE" ] 2>/dev/null; then break; fi
+  sleep 3
+done
+GOTV=$(installed_vname)
+if [ -z "$GOT" ]; then
+  couldnot "versioncode-after-update" "dumpsys package $PKG returned no versionCode at all, so nothing was read"
+elif [ "$GOT" -eq "$EXPECT_VCODE" ] 2>/dev/null; then
+  pass "versioncode-after-update" "dumpsys package $PKG says versionCode $GOT"
+else
+  fail "versioncode-after-update" "dumpsys package $PKG says versionCode $GOT, expected $EXPECT_VCODE"
+fi
+if [ -n "$EXPECT_VNAME" ]; then
+  if [ "$GOTV" = "$EXPECT_VNAME" ]; then pass "versionname-after-update" "versionName $GOTV"
+  else fail "versionname-after-update" "versionName is '$GOTV', expected '$EXPECT_VNAME'"; fi
+fi
+
+# 8. The app came back, and the file survived it.
+sleep 5
+adb shell am start -n "${ACTIVITY:-}" >/dev/null 2>&1 || adb shell monkey -p "$PKG" 1 >/dev/null 2>&1 || true
+if [ -n "$PUSHED_SHA" ]; then
+  AFTER=$(adb shell sha256sum /sdcard/Download/self-update-check.txt 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
+  if [ "$AFTER" = "$PUSHED_SHA" ]; then pass "persistence-file-survived" "sha256 $AFTER, read by the shell, not by the app"
+  else fail "persistence-file-survived" "sha256 is '$AFTER', was '$PUSHED_SHA'"; fi
+fi
+if [ -n "$LOGCAT_TAG" ]; then
+  LINE=$(adb logcat -d -s "$LOGCAT_TAG" 2>/dev/null | tail -5 | tr '\n' ' ')
+  case "$LINE" in
+    *readable=true*kept=1*) pass "persistence-grant" "$LINE" ;;
+    "") couldnot "persistence-grant" "the app logged nothing under tag $LOGCAT_TAG" ;;
+    *) fail "persistence-grant" "$LINE" ;;
+  esac
+fi
+
+adb logcat -d > "$EV/logcat.txt" 2>/dev/null || true
+[ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null
+finish
