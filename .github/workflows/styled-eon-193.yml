@@ -72,6 +72,10 @@ jobs:
           ls -l ../${{ matrix.p }}-Setup.exe
       - name: Warm up the payload installer (direct silent run)
         shell: pwsh
+        # Allowed to fail, and what that costs: this only pre-warms the payload before the real
+        # measurement. The step after it, "Run the setup three times", does its own installs with its
+        # own retries and never reads this one's result, so a failure here costs the warm cache and
+        # nothing else - and a green run does not mean this step ran.
         continue-on-error: true
         run: |
           $d = "$env:RUNNER_TEMP\direct"
