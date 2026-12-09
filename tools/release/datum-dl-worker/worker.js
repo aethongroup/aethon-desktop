@@ -1083,7 +1083,13 @@ function countRequest(env, request, res, started) {
       String(request.method || "GET"),
       String(res && res.status),
       String(cf.asn || "").slice(0, 12),
-      String(cf.colo || "").slice(0, 8)
+      String(cf.colo || "").slice(0, 8),
+      // The caller's address, in blob10, added 2026-12-09 at the account owner's instruction. ASN and
+      // colo place a caller to a network; only the address names it. Without this the question "is the
+      // /latest traffic ours or somebody else's" could only be answered by inference - and inference
+      // is what produced a wrong answer once already. It is a personal identifier: it exists to
+      // attribute traffic to a caller and for nothing else, and the dataset keeps a week.
+      String(request.headers.get("cf-connecting-ip") || "").slice(0, 45)
     ],
     doubles: [route === "/other" ? 1 : SAMPLE, Date.now() - started]
   });

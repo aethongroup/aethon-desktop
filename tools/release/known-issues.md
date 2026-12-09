@@ -136,3 +136,29 @@ precedes the error, or compare the packaged `app/` tree against the references t
   installer with a bad folder (a missing drive, and a read-only folder) and require an error message on screen
   (screenshot plus the host log line "fail ...") within 20 seconds and a non-zero exit, in place of the timeout path.
 - Not fixed yet.
+
+## aethon-dl: every /latest check is a Worker invocation, and a static rule would not be
+
+Observed 2026-12-09 from the Worker's own Analytics Engine dataset: aethon-dl took 22,620 requests
+between 00Z and 15Z, of which /gh was 11,850 and /latest 11,050. Every /latest request is a 302 with
+an empty body - no file is served - so half the router's spend that day produced a redirect and
+nothing else. The caller was Node's default user agent, 10,250 requests, from AS AWS 16509 in PDX and
+SEA plus 6,400 rows written before the ASN column existed. Bursty, not steady: 2,350 in the 07Z hour,
+700 the next, 1,600 at 09Z. Attribution is still open - cf-connecting-ip now goes into blob10 of the
+dataset, so the next sweep can be named instead of inferred.
+
+The design, held and not built: /latest/<product>/<os> for the 12 products x 2 platforms that actually
+have an asset (24 rules) can be a static redirect rule in the Pages project rather than a Worker
+invocation. The pin already rewrites the feed on every release, so it writes those 24 exact rules at
+the same moment, and nothing else moves: a missing OS segment, an unknown product or an iOS ask still
+falls through to the Worker, so the helpful errors survive, and both HEAD and GET are served by the
+rule.
+
+Why it is not built tonight: aethon-dl has no assets directory, so a static _redirects rule cannot
+exist in that Worker without the project gaining one - a change to the deploy config, not a code
+change. And if the caller turns out to be our own code (the Sentrix every-minute cron is the open
+question), the first fix is to stop that, which makes the redirect an optimisation rather than a
+rescue.
+
+Build it when: the caller is anonymous and keeps calling, or /latest is still a fifth of the router's
+requests after the poller question is answered.
