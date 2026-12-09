@@ -6,11 +6,17 @@
      for nine seconds while the Settings Wi-Fi screen was plainly in front, and the task failed with
      "Could not find the Wi-Fi switch on this screen". Reading another app's screen is the whole job.
 
-     The re-bind churn that made the flag look guilty is real but is a separate thing: the log shows
-     the connect/unbind pairs clustering in the seconds after LUCID's own panel is opened, and the
-     service stayed bound for the 52 seconds the task ran. ControlEngine waits up to ten seconds for
-     a bound service before starting and retries the window read, so a re-bind mid-task is survivable;
-     a service that can see nothing is not.
+     The re-bind churn that made the flag look guilty is real, is a separate thing, and is NOT confined
+     to the seconds after the panel opens - an earlier version of this comment said it was, and said
+     the service stayed bound for the whole task. Both halves are wrong, measured on 1.9.90:
+       run 48234415544 unbound at 05:16:44, :46, :49, :53 and 05:17:03 - the last of them mid-step-2,
+       during the switch search - then connected again at 05:17:05;
+       run 48235708453 unbound at 05:22:11 (during step 1) and 05:22:17 (during step 2) and still
+       finished "done: Wi-Fi is on." in 38 seconds.
+     So the churn is a tax on every run, not the thing that loses one: a run with seven cycles and no
+     freeze passed. What loses a task is the main thread freezing - Android puts its "LUCID isn't
+     responding" dialog over the screen and the walk then reads the dialog's own nodes. Do not quiet
+     this comment by pointing at the churn.
 
      The event subscription is deliberately narrow. The task does not follow a stream of events: it
      reads the screen when it needs it. typeAllMask with a 50ms timeout asks the system to hand this

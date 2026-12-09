@@ -163,6 +163,32 @@ tap_label() { # dumpname label [label...]
   return 1
 }
 
+# Tap a button using the coordinates in a dump already on disk. tap_label dumps again before tapping,
+# and run 48235708453 shows what that costs: the panel was up in running-early-2.xml with "إيقاف" on
+# it, and the re-dump found LUCID's chat screen instead, so Stop was never pressed and the verdict said
+# "Stop was pressed: no" about a panel that had the button. The panel is only in front for a second;
+# read it and press it from the same frame.
+tap_in() { # dumpname label [label...]
+  local name="$1"; shift
+  local xy
+  xy=$(python3 - "$OUT/$name.xml" "$@" <<'PYEOF'
+import sys, re, xml.etree.ElementTree as ET
+try: t = ET.parse(sys.argv[1])
+except Exception: raise SystemExit
+labels = [l for l in sys.argv[2:]]
+for n in t.iter('node'):
+    if (n.get('text') or '').strip() in labels:
+        m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', n.get('bounds') or '')
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            print((x1+x2)//2, (y1+y2)//2); raise SystemExit
+PYEOF
+)
+  if [ -z "${xy:-}" ]; then note "no '$*' in $name.xml"; return 1; fi
+  note "tapping '$1' at $xy (read from $name.xml)"
+  a shell input tap $xy
+}
+
 RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown; PANEL_FRONT=unknown; BOTTOM_EDGE=; PANEL_ARABIC=
 
 for n in 1 2 3; do
@@ -199,7 +225,9 @@ for n in 1 2 3; do
   # The 1.9.84 photograph is why this exists. That run said the panel had been read while a task was
   # running, and the dump was the Settings screen, because the task had re-opened Settings over the
   # panel. A verdict about the panel has to prove the panel was the front-most window, not assume it.
-  if echo "$FRONT_LINE" | grep -q 'com.aethon.lucid'; then
+  # LUCID's package is not the panel: run 48235708453 passed this check while the front window was
+  # MainActivity, LUCID's chat screen, because both carry com.aethon.lucid. Ask for the activity.
+  if echo "$FRONT_LINE" | grep -q 'ControlPanelActivity'; then
     PANEL_FRONT=yes
   else
     PANEL_FRONT=no; note "the front-most window was not LUCID's panel: $FRONT_LINE"
@@ -222,8 +250,9 @@ for n in 1 2 3; do
     STOP_OFFERED=no; note "neither early nor late dump was LUCID's panel, so Stop was not judged"
   elif text "$PANEL_DUMP" | grep -qE 'Stop|إيقاف'; then
     STOP_OFFERED=yes; note "the panel offers Stop while the task runs (read from $PANEL_DUMP)"
-    if tap_label "stop-tap" "Stop" "إيقاف"; then
+    if tap_in "$PANEL_DUMP" "Stop" "إيقاف"; then
       PRESSED=yes; note "pressed Stop from the panel"
+      dump "stop-tap"; shot "panel-stop-tap"
     fi
   else
     STOP_OFFERED=no; note "the panel does not offer Stop while the task runs (read from $PANEL_DUMP)"
@@ -351,7 +380,10 @@ ANR=$(a logcat -d 2>/dev/null | grep -E "ANR in |am_anr" | tail -3 | tr '\r\n' '
 note "ANR: ${ANR:-none in the log}"
 # The service dropping and coming back is the other half of the same story: when the binding goes,
 # the engine has nothing to read the screen with, and a step that could not find its target fails.
-UNBOUND=$(grep -c 'LUCID-Control: service unbound' "$OUT/full-control.log" 2>/dev/null || echo 0)
+# Counted from the whole buffer, which is written above this line. The first version read
+# full-control.log, which is written further down, so it reported 0 unbinds on a run that had several:
+# a number that is zero because the reader is broken, again.
+UNBOUND=$(grep -c 'LUCID-Control: service unbound' "$OUT/full-logcat.txt" 2>/dev/null || echo 0)
 note "accessibility service unbound/reconnected $UNBOUND time(s) in this run"
 if [ -n "${ANR:-}" ]; then
   # The blocked thread and its stack live in the frames nobody kept before 2e639237, which is why the
