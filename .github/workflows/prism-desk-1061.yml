@@ -19,6 +19,7 @@ on:
         default: ''
 permissions:
   contents: write
+  actions: write   # to dispatch the download feed rebuild once the release is public
 jobs:
   build:
     runs-on: windows-2022
@@ -644,6 +645,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write   # to dispatch the download feed rebuild once the release is public
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -703,5 +705,10 @@ jobs:
           # Publishing is shipping, and it is the last action: until here the release is a draft and the
           # route cannot see it, so a failed or cancelled run leaves nothing unverified servable.
           gh release edit prism-v1.0.61 --repo ${{ github.repository }} --draft=false
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
           echo "prism-v1.0.61 is published"
           echo "every published artifact carries its own checksum"

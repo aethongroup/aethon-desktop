@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 on:
   workflow_dispatch:
@@ -274,6 +275,11 @@ jobs:
           if [ "$EXE$APP$DEB" != "111" ]; then echo "FAIL: the release never received every platform's assets; leaving it as a draft so nothing half-served is published"; exit 1; fi
           gh release edit "$TAG" --repo aethongroup/aethon-desktop --draft=false
           echo "$TAG is published"
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
       - name: Verify the route this platform serves
         shell: bash
         env:

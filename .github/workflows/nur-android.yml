@@ -9,6 +9,7 @@ concurrency:
   group: release-nur-${{ github.workflow }}-${{ github.run_id }}
   cancel-in-progress: false
 permissions:
+  actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 on:
   workflow_dispatch:
@@ -261,3 +262,10 @@ jobs:
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
+
+
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh

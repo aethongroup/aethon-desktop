@@ -19,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: write   # to dispatch the download feed rebuild once the release is public
   contents: write
 
 on:
@@ -252,3 +253,10 @@ jobs:
             --title "FORGE Android $VERSION" \
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest // "")"'
+
+
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
