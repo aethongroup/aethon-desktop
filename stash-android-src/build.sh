@@ -10,19 +10,30 @@ stage() { echo "=== stage: $*"; }
 die() { echo "FAILED: $*"; exit 1; }
 
 stage "toolchain"
+# Resolve everything relative to this script, so a checkout anywhere builds the same way.
+HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=$(ls -d "$HOME"/sdk/jdk-17* 2>/dev/null | head -1 || true)
+[ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/javac" ] && JDK="$JAVA_HOME"
 [ -n "${JDK:-}" ] || die "no JDK 17 under $HOME/sdk"
 [ -x "$JDK/bin/javac" ] || die "no javac in $JDK"
 export JAVA_HOME="$JDK"
 export PATH="$JAVA_HOME/bin:$PATH"
-SDK=$HOME/sdk/android-sdk; BT=$SDK/build-tools/34.0.0; PLAT=$SDK/platforms/android-34/android.jar
+SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/sdk/android-sdk}}
+BT=$(ls -d "$SDK"/build-tools/34.* 2>/dev/null | sort -V | tail -1)
+[ -n "$BT" ] || BT=$SDK/build-tools/34.0.0
+PLAT=$SDK/platforms/android-34/android.jar
 for t in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$PLAT"; do
   [ -e "$t" ] || die "missing $t"
 done
-echo "javac $(javac -version 2>&1 | tail -1), build-tools $(basename "$BT"), platform $(basename "$(dirname "$PLAT")")"
+JAVACV=$(javac -version 2>&1 | tail -1)
+echo "javac $JAVACV ($(command -v javac)), build-tools $(basename "$BT"), platform $(basename "$(dirname "$PLAT")")"
+case "$JAVACV" in
+  javac\ 17*) : ;;
+  *) die "javac is not 17 ($JAVACV from $(command -v javac)); a newer javac silently changes what -source 8 -bootclasspath produce" ;;
+esac
 
-APP=${1:-$HOME/mavix/app}
-OUT=${2:-$HOME/mavix/out}
+APP=${1:-$HERE/app}
+OUT=${2:-$HERE/out}
 AAR=${3:-/tmp/aar}
 [ -d "$APP" ] || die "no app at $APP"
 [ -d "$AAR" ] || die "no engine jars at $AAR"
@@ -92,15 +103,15 @@ done
 (cd "$OUT" && zip -q -r -X unaligned.apk lib)
 
 stage "gate (class resolution + engine payloads)"
-"$HOME/mavix/check-links.sh" "$OUT/unaligned.apk" $LIBS || die "gate refused this build - not signing"
+"$HERE/check-links.sh" "$OUT/unaligned.apk" $LIBS || die "gate refused this build - not signing"
 
 if [ "${RUN_TESTS:-1}" = "1" ]; then
   stage "unit tests"
   [ -f "$AAR/json.jar" ] || die "$AAR/json.jar missing; cannot run the tests (set RUN_TESTS=0 to skip, and then say the build proves nothing about behaviour)"
   TCP="$OUT/classes:$AAR/lib/classes.jar:$AAR/ffmpeg-classes.jar:$AAR/youtubedl-common.jar:$AAR/kotlin-stdlib.jar:$AAR/jackson-databind.jar:$AAR/jackson-core.jar:$AAR/jackson-annotations.jar:$AAR/commons-io.jar:$AAR/json.jar"
   mkdir -p "$OUT/tests"
-  javac -nowarn -encoding UTF-8 -source 8 -target 8 -classpath "$TCP" -d "$OUT/tests" "$HOME/mavix/tests/Tests.java" || die "the tests did not compile"
-  if ! ( cd "$HOME/mavix" && java -cp "$OUT/tests:$TCP" Tests ) > "$OUT/tests.log" 2>&1; then
+  javac -nowarn -encoding UTF-8 -source 8 -target 8 -classpath "$TCP" -d "$OUT/tests" "$HERE/tests/Tests.java" || die "the tests did not compile"
+  if ! ( cd "$HERE" && java -cp "$OUT/tests:$TCP" Tests ) > "$OUT/tests.log" 2>&1; then
     echo "TESTS FAILED"
     grep -E '^FAIL|^RESULT' "$OUT/tests.log" | head -30
     exit 1
@@ -115,19 +126,47 @@ $BT/zipalign -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 [ -s "$OUT/aligned.apk" ] || die "zipalign produced nothing"
 
 stage "sign"
-$BT/apksigner sign --ks "$HOME/mavix/keystore.jks" --ks-pass pass:stashkey2026 --key-pass pass:stashkey2026 \
+# The keystore passphrase is never kept in this script or in the repo: a public repo would
+# publish it. Set KS_PASS_FILE (a file only the build can read) or KS_PASS.
+KS=${KS:-$HERE/keystore.jks}
+KS_ALIAS=${KS_ALIAS:-stash}
+[ -f "$KS" ] || die "no keystore at $KS - set KS to the signing keystore"
+if [ -n "${KS_PASS_FILE:-}" ]; then
+  [ -f "$KS_PASS_FILE" ] || die "KS_PASS_FILE is set but $KS_PASS_FILE does not exist"
+  KS_PASS=$(tr -d '\r\n' < "$KS_PASS_FILE")
+elif [ -z "${KS_PASS:-}" ]; then
+  die "no keystore passphrase: set KS_PASS_FILE or KS_PASS. It is deliberately not stored here."
+fi
+[ -n "$KS_PASS" ] || die "the keystore passphrase is empty"
+$BT/apksigner sign --ks "$KS" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out "$OUT/stash.apk" "$OUT/aligned.apk"
 [ -s "$OUT/stash.apk" ] || die "apksigner produced nothing"
 
 stage "verify signature"
 $BT/apksigner verify "$OUT/stash.apk" || die "the signed APK does not verify"
-$BT/apksigner verify --print-certs "$OUT/stash.apk" | grep -m1 'SHA-256 digest' || die "no certificate digest"
+CERT=$($BT/apksigner verify --print-certs "$OUT/stash.apk" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
+[ -n "$CERT" ] || die "no certificate digest"
+# The one failure nobody sees until an update is refused: a build signed with a different key
+# installs fine on a fresh phone and refuses to install over anything already there. A shipping
+# build is held to the recorded certificate; a gate build may use another key but says so loudly.
+EXPECTED_CERT=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
+if [ "$TESTBUILD" = "1" ]; then
+  if [ "$CERT" = "$EXPECTED_CERT" ]; then
+    echo "signer: $CERT (the shipping key)"
+  else
+    echo "GATE KEY: signed with $CERT, not the shipping key $EXPECTED_CERT"
+    echo "          this build cannot install over an install signed with the shipping key"
+  fi
+else
+  [ "$CERT" = "$EXPECTED_CERT" ] || die "signed with $CERT, not the shipping key $EXPECTED_CERT - a build signed with another key cannot install over an existing install, so it must not ship"
+  echo "signer: $CERT (matches the shipping key)"
+fi
 
 if [ "$TESTBUILD" = "1" ]; then
   mv "$OUT/stash.apk" "$OUT/stash-test-$VNAME.apk"
   H=$(sha256sum "$OUT/stash-test-$VNAME.apk" | cut -d" " -f1)
   [ ${#H} -eq 64 ] || die "could not hash the test build"
-  { echo "TEST BUILD ONLY - not a shipping artifact."; echo "versionName $VNAME versionCode ${VCODE:-1}"; echo "sha256 $H"; echo "Publish on a test tag marked pre-release, never as a normal release next to the shipping app."; } > "$OUT/TEST-ONLY.txt"
+  { echo "TEST BUILD ONLY - not a shipping artifact."; echo "versionName $VNAME versionCode ${VCODE:-1}"; echo "sha256 $H"; echo "signer certificate $CERT"; echo "Publish on a test tag marked pre-release, never as a normal release next to the shipping app."; } > "$OUT/TEST-ONLY.txt"
   echo "TEST BUILD OK -> $OUT/stash-test-$VNAME.apk"; ls -lh "$OUT/stash-test-$VNAME.apk"; cat "$OUT/TEST-ONLY.txt"
 else
   H=$(sha256sum "$OUT/stash.apk" | cut -d" " -f1)

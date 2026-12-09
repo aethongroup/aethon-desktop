@@ -56,33 +56,6 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
             'platforms;android-34' 'build-tools;34.0.0' >/dev/null
           ls "$SDK/build-tools" "$SDK/platforms"
-      - name: The layout build.sh expects, and a throwaway key
-        shell: bash
-        run: |
-          set -e
-          mkdir -p "$HOME/mavix"
-          cp -a stash-android-src/app "$HOME/mavix/app"
-          cp -a stash-android-src/tests "$HOME/mavix/tests"
-          cp -a stash-android-src/build.sh "$HOME/mavix/build.sh"
-          # build.sh runs "$HOME/mavix/check-links.sh" as its gate stage and does not sign unless it
-          # passes. That script is not in stash-android-src/ and is not anywhere in this repo, so the
-          # build will stop at the gate. Say so here, by name, instead of letting a bare 127 look like
-          # a code defect - and do not write a substitute: a gate I invent is not the author's gate.
-          if [ -f stash-android-src/check-links.sh ]; then
-            cp -a stash-android-src/check-links.sh "$HOME/mavix/check-links.sh"
-            echo "gate: using the repo's check-links.sh ($(wc -l < "$HOME/mavix/check-links.sh") lines)"
-          else
-            echo "MISSING INPUT: build.sh calls \$HOME/mavix/check-links.sh, which is not in stash-android-src/."
-            echo "               The build will stop at the gate stage and will not sign. The compile, dex and package"
-            echo "               stages before it still run, so their output is still evidence."
-          fi
-          # The archive carries no keystore either: the author's key is not ours to have. This one is
-          # generated here, so the APK it signs is a different signer from the published app and can
-          # never be installed over it. build.sh names the path and password itself.
-          keytool -genkeypair -keystore "$HOME/mavix/keystore.jks" -storepass stashkey2026 -keypass stashkey2026 \
-            -alias stash -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=STASH CI test build, O=Aethon CI, C=EG' >/dev/null
-          keytool -list -keystore "$HOME/mavix/keystore.jks" -storepass stashkey2026 | grep -i 'Your keystore contains' || true
-          sha256sum "$HOME/mavix/keystore.jks" | sed 's/^/  throwaway keystore /'
       - name: The engine jars, by coordinate, so the set is written down
         shell: bash
         run: |
@@ -117,25 +90,60 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             echo "  $abi: lib $(ls "$AAR/lib/jni/$abi" 2>/dev/null | wc -l) so, ffm $(ls "$AAR/ffm/jni/$abi" 2>/dev/null | wc -l) so"
           done
+      - name: A throwaway key, and the jars named before javac runs
+        shell: bash
+        run: |
+          set -e
+          # The archive carries no keystore: the author's key is not ours to have. This one is
+          # generated here and its passphrase lives in a file, so the APK it signs is a different
+          # signer from the published app and can never install over it. build.sh prints the
+          # certificate digest and says "GATE KEY: signed with ... not the shipping key".
+          KS="$RUNNER_TEMP/keystore.jks"
+          head -c 32 /dev/urandom | base64 | tr -d '\n' > "$RUNNER_TEMP/ks.pass"
+          chmod 600 "$RUNNER_TEMP/ks.pass"
+          keytool -genkeypair -keystore "$KS" -storepass "$(cat "$RUNNER_TEMP/ks.pass")" \
+            -keypass "$(cat "$RUNNER_TEMP/ks.pass")" -alias stash -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname 'CN=STASH CI gate build, O=Aethon CI, C=EG' >/dev/null
+          echo "KS=$KS" >> "$GITHUB_ENV"
+          echo "KS_PASS_FILE=$RUNNER_TEMP/ks.pass" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KS" -storepass "$(cat "$RUNNER_TEMP/ks.pass")" | grep -i 'Your keystore contains' || true
+          # build.sh dies with "missing jar <path>" at the dex stage, which is one stage too late to
+          # read: by then the output is a wall of unresolved symbols from javac above it. Name each
+          # missing jar before javac runs, so a bad fetch reads as "youtubedl-common.jar missing".
+          missing=0
+          for j in lib/classes.jar ffmpeg-classes.jar youtubedl-common.jar kotlin-stdlib.jar \
+                   jackson-databind.jar jackson-core.jar jackson-annotations.jar commons-io.jar \
+                   commons-compress.jar json.jar; do
+            if [ -f "/tmp/aar/$j" ]; then
+              echo "  jar ok: $j ($(stat -c%s "/tmp/aar/$j") bytes)"
+            else
+              echo "MISSING JAR: /tmp/aar/$j - build.sh names it on its classpath"
+              missing=$((missing+1))
+            fi
+          done
+          [ "$missing" -eq 0 ] || { echo "FAIL: $missing jar(s) missing from /tmp/aar before javac ran"; exit 1; }
       - name: Build
         shell: bash
         run: |
           set -e
-          # A test build may not be written to the shipping output dir - build.sh refuses that on
-          # purpose - so it goes to out-test, which is also where the digest step looks.
+          # build.sh resolves everything relative to itself now, so a checkout builds the same way it
+          # did on the author's machine - no $HOME/mavix layout to recreate. A test build may not be
+          # written to the shipping output dir, which is why it goes to out-test.
+          OUT="$RUNNER_TEMP/out-test"
           VNAME='${{ inputs.version_name }}' VCODE='${{ inputs.version_code }}' RUN_TESTS='${{ inputs.run_tests }}' \
-          ABIS='${{ inputs.abis }}' \
-            bash "$HOME/mavix/build.sh" "$HOME/mavix/app" "$HOME/mavix/out-test" /tmp/aar
+          ABIS='${{ inputs.abis }}' KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
+            bash stash-android-src/build.sh stash-android-src/app "$OUT" /tmp/aar
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
       - name: The APK this run produced, and its digest
         shell: bash
         run: |
           set -e
-          APK=$(find "$HOME/mavix/out-test" -name '*.apk' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+          APK=$(find "$OUT" -name '*.apk' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
           test -n "$APK" || { echo "FAIL: the build printed no APK"; exit 1; }
           echo "APK: $APK"
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
-          echo "signer: $("$HOME/sdk/android-sdk/build-tools/34.0.0/apksigner" verify --print-certs "$APK" 2>/dev/null | grep -m1 'SHA-256 digest' || echo 'no certificate digest')"
+          echo "signer: $(apksigner verify --print-certs "$APK" 2>/dev/null | grep -m1 'SHA-256 digest' || echo 'no certificate digest')"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
