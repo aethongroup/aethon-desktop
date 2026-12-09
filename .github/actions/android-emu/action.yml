@@ -33,16 +33,16 @@ inputs:
     default: 'emulator'
   api-level:
     description: >
-      The Android API level the gate runs on. This was hardcoded to 34 for every accessibility gate until
-      9 Dec, when LUCID's control gate logged "wait for adding window timeout" seven times in one session
-      and the only window tree the service could read was the status bar, which existed before the service
-      connected. A window manager that cannot hand a newly added window to a service makes every
-      accessibility gate on that image meaningless, in both directions: reds that look like product faults
-      and greens that come from a surface that was already there. The default keeps every existing caller
-      exactly where it was; the input exists so one gate can be run on another image as a controlled
-      experiment, one variable at a time.
+      The Android API level the gate runs on. Default 33, not 34, from 9 Dec. On 34 a newly added
+      window had no accessibility root at all - twice in one session, with no UiAutomation anywhere
+      in the run - so a service could only read a window tree that already existed before it
+      connected. LUCID's control gate could not find a Wi-Fi switch that was on screen; the same APK,
+      same sha256, on 33 found it and turned Wi-Fi on. A gate that cannot see the screen is measuring
+      the image, in both directions: reds that look like product faults, and greens that come from a
+      surface that was already there. Raise this only with a run that shows a 34 image handing a newly
+      added window to a service.
     required: false
-    default: '34'
+    default: '33'
   target:
     description: >
       The emulator target, which decides whether Google Play Services is on the machine at all. It was
