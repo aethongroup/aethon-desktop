@@ -79,9 +79,11 @@ export function unstamp(rel, buf) {
     // The worker precaches a list the build writes in its own order (tree: ['./', 'eon.css', ...],
     // package: ['./', 'eon-open.js', ...]). Order is not content, so the list is sorted before the
     // comparison - but every entry is still compared, so a dropped or renamed file still fails.
-    s = s.replace(/Promise\.all\(\[([^\]]*)\]\)/g, (m, list) => {
+    // The list is followed by .map(...) in the real worker, so the closing bracket is matched on its
+    // own: run 48322718959 went red here because the first version of this line required "])".
+    s = s.replace(/Promise\.all\(\[([^\]]*)\]/g, (m, list) => {
       const items = list.split(',').map((x) => x.trim()).filter(Boolean).sort();
-      return `Promise.all([${items.join(', ')}])`;
+      return `Promise.all([${items.join(', ')}]`;
     });
   }
   return Buffer.from(s, 'utf8');
@@ -190,13 +192,13 @@ if (process.argv.includes('--self-test')) {
   const V = '1.12.12';
   const tree = {
     'index.html': '<meta name="build" content="0.85">\n<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=11111111"></script>\n',
-    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'])\n",
+    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'].map(function (u) { return u; }));\n",
     'eon.js': 'body',
     'eon.css': 'css',
   };
   const stamped = {
     'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=22222222"></script>\n',
-    'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.js?v=22222222', 'eon.css?v=22222222'])\n",
+    'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.js?v=22222222', 'eon.css?v=22222222'].map(function (u) { return u; }));\n",
     'eon.js': 'body',
     'eon.css': 'css',
   };
@@ -235,13 +237,20 @@ if (process.argv.includes('--self-test')) {
   process.exit(failures === 0 ? 0 : 1);
 }
 
-const tree = flag('--tree');
-const pkg = flag('--package');
-const version = flag('--version');
-if (!tree || !pkg || !version) {
+/* The CLI only runs when this file is the program, so a test can import unstamp and compare without
+   the module exiting on a usage message. */
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+const tree = isMain ? flag('--tree') : null;
+const pkg = isMain ? flag('--package') : null;
+const version = isMain ? flag('--version') : null;
+if (!isMain) {
+  // imported for its functions; nothing to do
+} else if (!tree || !pkg || !version) {
   console.error('usage: payload-stamp-check.mjs --tree <dir> --package <dir> --version <x.y.z> | --self-test');
   process.exit(2);
 }
+if (isMain) {
 const label = flag('--label') || 'the package';
 const { problems, stale } = compare(path.resolve(tree), path.resolve(pkg), version, label);
 if (stale.length) console.log(`${label} parity: ${stale.length} stale file(s) that index.html does not load: ${stale.join(', ')}`);
@@ -253,3 +262,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`${label} parity: ${walk(tree).length} files compared against the tree, 0 differ outside the build stamp, stamp present (eon-${version}-*); ${SUBSTITUTIONS.length} allowed substitutions of ${SUBSTITUTION_CEILING}`);
+}
