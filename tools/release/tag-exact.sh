@@ -28,6 +28,23 @@ done
 # back on stdout, which is how the 16:29 failure came to read "names refs/tags/...^{commit} none".
 read_tag() { git rev-parse --verify --quiet "refs/tags/$1^{commit}" || echo none; }
 
+# The ref is made through the API, not with git push: actions/checkout leaves the job's git remote
+# authenticated with GITHUB_TOKEN, which cannot push a ref, so a tag made locally and pushed there fails
+# with "could not be pushed" - which is exactly how the 17:07 build of 9 December stopped. The token in
+# GH_TOKEN is the one the caller chose for the release steps; it is used and never printed.
+REPO="${REPO:-${GITHUB_REPOSITORY:-}}"
+create_tag() {
+  local tag="$1" want="$2"
+  if [ -n "$REPO" ] && command -v gh >/dev/null 2>&1 && [ -n "${GH_TOKEN:-}" ]; then
+    gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$want" >/dev/null 2>&1 || return 1
+  else
+    git tag "$tag" "$want" 2>/dev/null || return 1
+    git push -q origin "refs/tags/$tag" 2>/dev/null || return 1
+  fi
+  git fetch -q --tags origin 2>/dev/null || true
+  return 0
+}
+
 judge() {
   local tag="$1" want="$2" create="$3" have
   if [ -z "$want" ] || [ "$want" = none ]; then
@@ -38,9 +55,8 @@ judge() {
   if [ "$have" = none ]; then
     if [ "$create" = yes ]; then
       git fetch -q --tags origin 2>/dev/null || true
-      git tag "$tag" "$want" 2>/dev/null || { echo "COULD NOT LOOK: git refused to create tag $tag at $want"; return 3; }
-      if ! git push -q origin "refs/tags/$tag" 2>/dev/null; then
-        echo "COULD NOT LOOK: tag $tag was made locally at $want but could not be pushed"
+      if ! create_tag "$tag" "$want"; then
+        echo "COULD NOT LOOK: tag $tag could not be created at $want with the token this step was given"
         return 3
       fi
       have=$(read_tag "$tag")
