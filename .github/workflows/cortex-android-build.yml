@@ -86,6 +86,19 @@ jobs:
           test -s cortex-android-src/app/src/main/assets/index.html || { echo "FAIL: no index.html in assets"; exit 1; }
           echo "assets: $(find cortex-android-src/app/src/main/assets -type f | wc -l) files, $(du -sh cortex-android-src/app/src/main/assets | cut -f1)"
 
+      - name: Every language the site promises is a file in this payload
+        # cortex-datum asked for /i18n/en-us.json and got a 404 on 2026-12-09. The payload was fine - it
+        # carries the i18n directory, because the site's own manifest declares 105 i18n files - and the
+        # defect was one layer in: English is listed in i18n/index.json with no file, and the page asks
+        # for "en-us" while the corpus names it "en". This holds the list, the manifest and the payload
+        # together, and it names the page's own locale literals that resolve to nothing.
+        #
+        # It fails the build on purpose: a package that offers 104 languages and cannot serve one of them
+        # is the same shape as every other silent absence tonight. Its blind spot is written in the
+        # script: a locale name assembled at run time is out of its sight, and that needs a browser
+        # capture of the live page.
+        run: node tools/live-web/check-i18n.mjs "$SITE" cortex-android-src/app/src/main/assets
+
       - name: The page did not move while it was being pulled
         # The APK carries a frozen copy of the site, so the only moment the two can be compared is here.
         # 8 Dec: the published package carried 20261207130532 while the live site served 20261208112600,

@@ -297,6 +297,42 @@ jobs:
                 "working set MB now: $(if ($alive) { [math]::Round($alive.WorkingSet64/1MB,1) } else { '' })",
                 "hook log lines read so far: $n"
               ) | Set-Content evidence\ident-rename\timeout-state.txt
+              # Two things that decide what a responding-but-idle process is doing, taken before the kill.
+              # The whole desktop, because a dialog or a UAC prompt that nobody can see is exactly the
+              # case a window-handle reading cannot distinguish from a hang; and the process tree with
+              # each child's command line, because a hook that never loaded is a child that never ran.
+              try {
+                Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+                $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                $gr = [System.Drawing.Graphics]::FromImage($bmp)
+                $gr.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                $bmp.Save("$PWD\evidence\ident-rename\timeout-screen.png")
+                $gr.Dispose(); $bmp.Dispose()
+                Write-Host "  whole desktop at the timeout: evidence\ident-rename\timeout-screen.png"
+              } catch {
+                "the whole desktop could not be captured at the timeout: $_" | Set-Content evidence\ident-rename\timeout-screen.missing
+                Write-Host "  whole desktop NOT CAPTURED: $_"
+              }
+              $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+              $lines = @("setup pid $($p.Id) - children and their children, with the command line each was started with")
+              foreach ($k in @($all | Where-Object { $_.ParentProcessId -eq $p.Id })) {
+                $lines += "child pid $($k.ProcessId) ppid $($k.ParentProcessId) name $($k.Name)"
+                $lines += "  cmd: $($k.CommandLine)"
+                foreach ($g in @($all | Where-Object { $_.ParentProcessId -eq $k.ProcessId })) {
+                  $lines += "  grandchild pid $($g.ProcessId) ppid $($g.ParentProcessId) name $($g.Name)"
+                  $lines += "    cmd: $($g.CommandLine)"
+                }
+              }
+              $lines += ""
+              $lines += "The four variables the setup is driven by, as this shell holds them and therefore as every"
+              $lines += "child inherits them. Windows does not expose another process's own environment block without"
+              $lines += "native code, so this is the parent's copy plus the command lines above, not the child's table:"
+              foreach ($v in "AETHON_SETUP_DIR","AETHON_SETUP_NOLAUNCH","AETHON_SETUP_AUTOCLOSE","AETHON_SETUP_AUTO") {
+                $lines += "  $v=$([Environment]::GetEnvironmentVariable($v))"
+              }
+              $lines | Set-Content evidence\ident-rename\process-tree-before-kill.txt
+              Write-Host "  process tree at the timeout: evidence\ident-rename\process-tree-before-kill.txt"
               Save-Evidence $dir "-before-kill"
               Show-Hook $dir
               $p.Kill()
