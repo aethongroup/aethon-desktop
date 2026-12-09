@@ -905,11 +905,14 @@ async function relList() {
 /* Every id the page can ask for has to be here. 'mac-intel' and 'linux-deb' were in the page's
    own list and in datum-dl, but not in this one, so both answered 404 'unknown platform': an Intel
    Mac user who was correctly routed to the Intel dmg got nothing at all. */
-/* 'android' is deliberately absent. No LUCID Android build has ever passed its control gate (every run
-   of lucid-control-gate.yml is a failure, through 1.9.72), and a link that serves the newest build
-   because every later one failed its gate is worse than a link that serves nothing. It goes back in
-   when a build passes, and the gated publish makes that automatic. */
-const DL_OS = new Set(['linux', 'linux-deb', 'windows', 'mac', 'mac-intel']);
+/* 'android' was absent until 9 December, and the rule it was waiting on is the one written here: a link
+   that serves the newest build because every later one failed its gate is worse than a link that serves
+   nothing. That rule is met - lucid-control-gate.yml run 48336633878 passed both legs, the control build
+   1.9.97 (sha b78fd774...) and the build under test 1.9.98 (sha dec0815a...) - and /latest/lucid/android
+   resolves to 1.9.97, the build that passed there. It goes back in now. 1.9.98 is the first build that
+   also has to clear the panel gate before it is published at all, so this route can only ever serve a
+   build that got through a gate. */
+const DL_OS = new Set(['linux', 'linux-deb', 'windows', 'mac', 'mac-intel', 'android']);
 /* The web build as a zip, for anyone who wants to run LUCID from their own folder. The shared download
    worker resolves /latest/lucid/web from releases tagged lucid-web-v<build>, and no LUCID web release
    had ever been published, so the route answered 404 while a good zip sat inside a payload release.

@@ -75,6 +75,24 @@ for (const os of ['windows', 'mac', 'mac-intel', 'linux', 'android']) {
   } catch (e) { record(false, `/dl/${os} is live or off as the site says`, `request failed: ${e.message}`); }
 }
 
+// 3b. Every download link the page itself offers has to be live. The loop above accepts a route the site
+//     has switched off, which is right for a platform the page no longer offers and wrong for one it does:
+//     /dl/android was absent from the site's own list while index.html still carried an Android button
+//     (hidden until the page's script reveals it), so the check printed "off, as the site says" and the
+//     Android visitor got a 404 from the one link built for them. The page's own links are the contract,
+//     so they are read out of the shell and every one of them has to resolve.
+try {
+  const shell = await get('/');
+  const ids = [...new Set([...shell.body.matchAll(/href="\/dl\/([a-z0-9-]+)"/g)].map((m) => m[1]))];
+  record(ids.length > 0, 'the shell carries download links to check', ids.length ? ids.join(', ') : 'no /dl/ links found in the shell');
+  for (const id of ids) {
+    const r = await get(`/dl/${id}`);
+    const loc = r.headers.get('location') || '';
+    const live = /^30[1278]$/.test(String(r.status)) && new RegExp(`^https://aethon-dl\\.aethongroup\\.workers\\.dev/latest/lucid/${id}$`).test(loc);
+    record(live, `/dl/${id} is live, because the page links to it`, `status ${r.status}, location ${loc || '(none)'}, body ${r.body.slice(0, 60).replace(/\s+/g, ' ')}`);
+  }
+} catch (e) { record(false, 'the shell carries download links to check', `request failed: ${e.message}`); }
+
 // 4. viewer.html must be the viewer, not the app shell Pages falls back to for a missing file.
 //    Pages answers /viewer.html with a 308 to the clean /viewer, so follow it and judge the body.
 try {
