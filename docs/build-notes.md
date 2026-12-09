@@ -247,7 +247,7 @@ the PNG mask versus with no mask, 784 pixels changed, max 5, which is nothing. A
 mask moved 512,503 pixels in the same harness, because a gradient carries its own alpha.
 
 **Conclusion for LUCID: route 1 cannot replace `blur(60px)` within tolerance without a free parameter,
-so the shipped rule stays.** The bar was max 58 and 15.2% of pixels past 8 against the shipped page at
+so the shipped rule stays. The bake was the right alternative to test and it is faithful, but it saves nothing measurable, so it is not being shipped either.** The bar was max 58 and 15.2% of pixels past 8 against the shipped page at
 412x915, measured glow-against-glow (page with the glow minus the same page with
 `.main::before,.main::after{display:none}`, one session, same paused frame).
 
@@ -266,11 +266,33 @@ so the disc centre stays put; the gradient must be pinned back to its original s
 (`center/62.5% 62.5% no-repeat`); and `radial-gradient(circle,...)` defaults to farthest-corner, so its
 zero sits at 0.96 of the half-width, not the 0.68 the `transparent 68%` stop suggests.
 
-What the blur actually costs, so this does not read as a defect we are living with: on the harness the
-first composite is 1311 ms with the filter and 896 ms with it removed and the glow still painted, so the
-blur is about a third of the first composite. The share is the number to quote; the absolutes moved
-between sessions (1311 vs 917 for the same page), so they are not. That is a cost a slow device feels,
-and it is the reason the attempt was made at all.
+**Outcome, not just the attempt.** The cost that motivated the attempt was not there. My first
+measurement of it was one cold run with the filter and one without: 1311 ms against 896 ms, which reads
+as "the blur is a third of LUCID's first composite". Repeated, that does not hold. Four cold runs per
+variant, a fresh browser each time, navigate to a completed full-viewport screenshot at 412x915: shipped
+1127 ms (runs 1200/1043/1127/1054), glow hidden 1028 (1047/1028/967/983), baked image 1072
+(924/1072/1317/1002). Warm, one browser, four loads: 512, 467, 444. The blur's share is 50 to 100 ms,
+inside the spread of the runs themselves. The 1311/896 pair was two single unpaired runs, which is the
+shape of measurement that cannot tell a filter from noise.
+
+**The bake, measured.** The baked glow is the shipped layer's own pixels: render the pseudo-element's
+computed style alone on a transparent background, capture it with the blur applied, keep the alpha. That
+gives 566x648 for the violet disc and 545x607 for the indigo one, 180 px of spread each side so the tail
+is inside the image (border alpha 0). Put it back as a background image anchored to the same box and the
+page is identical: max channel delta 2, zero pixels past 8, out of 376,980. A baked glow is a faithful
+replacement, and it is also free: the table above shows no difference from hiding the glow.
+
+**Why it is free, which is the part worth keeping.** Both glows animate with `transform` only (`glassA`,
+`glassB`), and a transform animation does not re-raster its layer. The blur is rastered once at first
+paint and composited after that. Measured with the animation running for two seconds: shipped median
+frame 16.7 ms, p95 19.7, worst 26.2; glow hidden 16.6 / 17.6 / 29.9; baked 16.7 / 17.5 / 36.7. Frame
+pacing is the same three ways. There is no per-frame cost to remove, and the one-time cost is one raster
+of a 566x648 texture.
+
+What this harness cannot say: it rasterizes in software on a desktop CPU (`--disable-gpu`), so its
+absolute is neither a phone number nor a GPU number, and the 50 to 100 ms above is only the difference
+between two software rasters. If a phone-class number is ever needed it has to come from the emulator
+harness, not from this page.
 
 Rule: a mask that does nothing and a mask that does the wrong thing look identical when you only look at
 the output. Every mask experiment gets a no-mask baseline in the same session, so "no change" is
@@ -298,3 +320,16 @@ else, which is how a change becomes unexplainable six hours later.
 
 Commit only the paths you touched: `git commit -- <path>` (or `git commit <path>`), never a bare
 `git add -A`. Do not rewrite main to fix a commit message; write the reasoning down where it belongs.
+
+## A push that exits 0 says nothing about which commit it pushed
+
+Symptom: the push printed success and the work was not on the remote. The loop was
+`git pull --rebase || true; git push`. The rebase hit a conflict, printed `Could not apply`, and the
+script carried on to push `HEAD` - which after a failed rebase is still upstream's own tip. The push
+succeeded, fast-forwarded nothing, and reported "pushed on try 2".
+
+What to do: after a push, verify the commit landed, not that the command exited 0. `git ls-remote <url>
+main` must equal `git rev-parse HEAD`, or the remote must contain a string the commit added. And a rebase
+that fails has to stop the loop, not fall through to the next command.
+
+Rule: a push proves a transfer, not a change. Check the remote holds the commit you meant to send.
