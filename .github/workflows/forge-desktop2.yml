@@ -73,11 +73,25 @@ jobs:
           # reading the page back out of the asar and comparing it to the fetch, and print both numbers.
           # || true is load-bearing: without it a failed glob ends the step here under set -e, and the
           # run reports exit 2 with no FAIL line saying why (first run of this check, 48215229689).
-          ASAR=$(ls work/dist/*-unpacked/resources/app.asar 2>/dev/null | head -1 || true)
-          test -n "$ASAR" || { echo "FAIL: no app.asar under work/dist/*-unpacked/resources, so the package cannot be read back"; exit 1; }
-          rm -rf rb && npx --yes @electron/asar extract "$ASAR" rb
-          GOT=$(sha256sum rb/app/index.html | cut -d' ' -f1)
-          echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP)"
+          # electron-builder can put the app in an app.asar or leave it as a plain resources/app
+          # directory, and FORGE's config has asar disabled ("asar usage is disabled" in the build
+          # log). Read the page out of whichever layout the package actually has, print which one it
+          # was, and only then compare: the first version of this check assumed the asar and failed a
+          # good package with "no app.asar ... cannot be read back" (run 48215596666).
+          RES=$(ls -d work/dist/*-unpacked/resources 2>/dev/null | head -1 || true)
+          test -n "$RES" || { echo "FAIL: no *-unpacked/resources under work/dist, so the package cannot be read back"; ls -l work/dist; exit 1; }
+          ASAR=$(ls "$RES"/app.asar 2>/dev/null | head -1 || true)
+          if [ -n "$ASAR" ]; then
+            echo "package layout: app.asar ($ASAR)"
+            rm -rf rb && npx --yes @electron/asar extract "$ASAR" rb
+            PAGE=rb/app/index.html
+          else
+            echo "package layout: plain resources/app, no app.asar"
+            PAGE="$RES/app/app/index.html"
+          fi
+          test -f "$PAGE" || { echo "FAIL: the package carries no app/index.html at $PAGE"; find "$RES" -name index.html | head -5; exit 1; }
+          GOT=$(sha256sum "$PAGE" | cut -d' ' -f1)
+          echo "packaged app/index.html sha256 $GOT (fetched $SHELL_SHA, stamp $SHELL_STAMP, from $PAGE)"
           test "$GOT" = "$SHELL_SHA" || { echo "FAIL: the package does not carry the page that was fetched"; exit 1; }
           case "${{ matrix.name }}" in
             win) cp work/dist/*.exe out/ ;;
