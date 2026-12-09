@@ -33,7 +33,7 @@ on:
       capture:
         description: 'Which capture script to run inside the emulator'
         type: choice
-        options: ['run', 'safearea', 'startseq', 'locale', 'web-openmark']
+        options: ['run', 'safearea', 'startseq', 'locale', 'web-openmark', 'dashboard']
         default: 'run'
 
 permissions:
