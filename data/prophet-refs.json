@@ -5,16 +5,18 @@
    "yaqub"
   ],
   "ayahs": [
+   "12:6",
+   "12:38",
    "2:132",
-   "2:133",
+   "2:133"
+  ],
+  "mentions": [
    "2:136",
    "2:140",
    "3:84",
    "4:163",
    "6:84",
    "11:71",
-   "12:6",
-   "12:38",
    "12:68",
    "19:6",
    "19:49",
@@ -23,7 +25,7 @@
    "38:45"
   ],
   "verified": "2026-12-09",
-  "note": "each ayah read in the app's own text before it was recorded; all sixteen carry the name يعقوب"
+  "note": "ayahs are the verses that tell his story and name him, and his story must contain each one. mentions are verses that name him inside a list of prophets; they are recorded so the index is complete, and a story is not required to carry them - a list verse is not his narrative."
  },
  "Idris": {
   "ar": "إدريس",

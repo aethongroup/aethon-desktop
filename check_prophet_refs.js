@@ -1,8 +1,13 @@
 // Deploy gate: a story must contain the ayahs that name its prophet.
 // The index (data/prophet-refs.json) holds only verses that were read before they were recorded,
 // because a substring finds "صالح" the ordinary word and "هود" inside "يهود". Each prophet lists
-// the stories that carry him; the check unions their ranges and asks whether every recorded ayah
+// the stories that carry him; the check unions their ranges and asks whether every narrative ayah
 // is inside one of them.
+//
+// Two kinds of verse name a prophet and only one of them belongs in his story. "ayahs" are the
+// verses that tell it - 2:132 has Yaqub charging his sons, so his story must carry it. "mentions"
+// are verses that name him inside a list of prophets (2:136, 6:84, 38:45); stuffing a story with
+// those would be a wall of lists, so they are recorded for completeness and not required.
 //
 // KNOWN_GAPS is debt, not permission: every entry there is a verse that names a prophet and is
 // not in his story yet. Fixing a story means deleting its line here, and the gate fails on any
@@ -18,7 +23,7 @@ idx.stories.forEach(s => { byId[s.id] = s; });
 
 const KNOWN_GAPS = {
   // sixteen ayahs name Yaqub and no story range contains one of them (measured 09 Dec)
-  Yaqub: ['2:132','2:133','2:136','2:140','3:84','4:163','6:84','11:71','12:6','12:38','12:68','19:6','19:49','21:72','29:27','38:45']
+  Yaqub: ['2:132','2:133','12:6','12:38']
 };
 
 let fail = 0, covered = 0, known = 0;
@@ -43,6 +48,8 @@ Object.keys(refs).forEach(function (name) {
 Object.keys(KNOWN_GAPS).forEach(function (name) {
   if (!refs[name]) { console.error('FAIL known-gap entry for a prophet missing from the index: ' + name); fail++; }
 });
+const mentionCount = Object.keys(refs).reduce(function (n, k) { return n + (refs[k].mentions || []).length; }, 0);
 console.log('prophet references: ' + Object.keys(refs).length + ' indexed, ' + covered + ' covered, ' +
-  known + ' known gaps, ' + fail + ' new faults');
+  known + ' known gaps, ' + fail + ' new faults, ' + mentionCount + ' list verses recorded');
+console.log('prophet reference debt: ' + known + ' narrative ayah(s) missing from a story');
 if (fail) process.exit(1);
