@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { createRestorePoint, listRestorePoints, restorePoint, deleteRestorePoint, exportBackup, validateBackup, importBackup, getRecoveryDiagnostics, resetRecoveryManagerForTests } from '../src/recovery.js';
+class MemoryStorage { data = new Map(); get length(){return this.data.size;} key(i){return [...this.data.keys()][i] ?? null;} getItem(k){return this.data.get(String(k)) ?? null;} setItem(k,v){this.data.set(String(k),String(v));} removeItem(k){this.data.delete(String(k));} }
+globalThis.localStorage = new MemoryStorage();
+resetRecoveryManagerForTests();
+const state = { theme: 'ocean', apps: [{ id: 'browser', x: 12, y: 20 }], settings: { sound: true } };
+const created = createRestorePoint('Before update', state);
+assert.equal(created.ok, true); assert.equal(created.persisted, true);
+assert.deepEqual(restorePoint(created.id).data, state);
+assert.equal(listRestorePoints().length, 1);
+const exported = exportBackup(state, { device: 'test' });
+assert.equal(exported.ok, true);
+assert.equal(validateBackup(exported.backup).ok, true);
+const imported = importBackup(exported.backup, 'Imported test'); assert.equal(imported.ok, true);
+const tampered = JSON.parse(exported.backup); tampered.data.theme = 'tampered';
+assert.equal(validateBackup(tampered).reason, 'integrity-check-failed');
+assert.equal(validateBackup('{bad').reason, 'invalid-json');
+assert.equal(validateBackup({ format: 'other' }).reason, 'unsupported-format');
+assert.equal(createRestorePoint('bad', undefined).ok, false);
+assert.equal(deleteRestorePoint(created.id), true);
+assert.equal(restorePoint(created.id).reason, 'not-found');
+assert.equal(getRecoveryDiagnostics().restorePoints, 1);
+resetRecoveryManagerForTests(); delete globalThis.localStorage;
+console.log('CORTEX v5.19 recovery tests: PASS');

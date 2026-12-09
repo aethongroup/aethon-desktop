@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const UA='Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setUserAgent(UA);await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:3});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('omni.lang','en');localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1');localStorage.setItem('omni.newApps','["calc","browser"]')});
+await p.goto('http://localhost:8899/?cb='+Date.now(),{waitUntil:'networkidle2',timeout:40000});await wait(2500);
+const el=await p.$('.app-icon[data-app="calc"]'); const el2=await p.$('.app-icon[data-app="browser"]');
+const r=await p.evaluate(()=>{const e=document.querySelector('.ai-new');const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}});
+console.log('dot rect',JSON.stringify(r));
+await el.screenshot({path:'/downloads/t141-tile.png'}); if(el2) await el2.screenshot({path:'/downloads/t141-tile2.png'});
+await p.screenshot({path:'/tmp/t141-home-dot3x.png'});
+await b.close();

@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); let posts=0;
+await p.setViewport({width:576,height:900,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>localStorage.setItem('aethon_splash_i','0'));
+await p.setRequestInterception(true); p.on('request',r=>{ if(r.url().includes('omniverse-api')){posts++; r.respond({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":false,"error":"x"}'})} else r.continue()});
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(2000);
+await p.evaluate(()=>window.__omni.wm.openApp('identity')); await wait(600);
+const t=async(h)=>{await p.evaluate(h=>{document.querySelector('#id-name').value='Ali';document.querySelector('#id-handle').value=h;document.querySelector('#id-save').click()},h);await wait(400);return p.evaluate(()=>document.querySelector('#id-save')?.textContent)};
+console.log('short',await t('ab'),'posts',posts);
+console.log('good',await t('ali_99'),'posts',posts, JSON.stringify(errs));
+await p.screenshot({path:'/tmp/id.png'}); await b.close();

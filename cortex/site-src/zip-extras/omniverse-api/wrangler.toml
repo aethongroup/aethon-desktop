@@ -1,0 +1,16 @@
+name = "omniverse-api"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+[[kv_namespaces]]
+binding = "OMNI_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"   # npx wrangler kv namespace create OMNI_KV
+
+# Recommended: Cloudflare's native rate limiter. When the RL binding exists the Worker
+# uses it instead of the KV counter (which costs a KV write per request).
+# Check the current Cloudflare docs for the exact binding syntax before enabling.
+# [[unsafe.bindings]]
+# name = "RL"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 20, period = 60 }

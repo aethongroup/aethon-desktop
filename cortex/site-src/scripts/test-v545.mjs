@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import worker,{__test} from '../api-d1/cortex-worker.js';
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+const api=await readFile(new URL('../api-d1/cortex-worker.js',import.meta.url),'utf8');
+const client=await readFile(new URL('../src/cloud-sync.js',import.meta.url),'utf8');
+const ui=await readFile(new URL('../src/apps/cloud-sync.js',import.meta.url),'utf8');
+const guide=await readFile(new URL('../BUILD-REQUIRED-v5.45.md',import.meta.url),'utf8');
+for(const x of ['signedAuditReport','REPORT_SIGNING_PRIVATE_JWK','REPORT_SIGNING_PUBLIC_JWK','ECDSA','audit_chain_must_be_fully_valid_before_report','/v1/security/audit/report','totalChainedEvents','maximumEvents'])assert.ok(api.includes(x),`worker missing ${x}`);
+for(const x of ['createCloudSignedAuditReport','/v1/security/audit/report'])assert.ok(client.includes(x),`client missing ${x}`);
+for(const x of ['cs-audit-signed-report','Generate signed audit report'])assert.ok(ui.includes(x),`UI missing ${x}`);
+for(const x of ['wrangler secret put REPORT_SIGNING_PRIVATE_JWK','REPORT_SIGNING_PUBLIC_JWK','keyId'])assert.ok(guide.includes(x),`guide missing ${x}`);
+const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+const privateJwk=await crypto.subtle.exportKey('jwk',pair.privateKey),publicJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
+const user={id:'signed-report-user'};const createdAt=1700000000000;const metadataJson='{}';
+const eventHash=await __test.auditEventHash(user.id,1,__test.AUDIT_CHAIN_GENESIS,'login',createdAt,metadataJson);
+class Stmt{constructor(sql){this.sql=sql;this.args=[];}bind(...a){this.args=a;return this;}async first(){if(this.sql.includes('COUNT(*) AS n')&&this.sql.includes('chain_seq IS NOT NULL'))return {n:1};if(this.sql.includes('COUNT(*) AS n')&&this.sql.includes('chain_seq IS NULL'))return {n:0};if(this.sql.includes('SELECT seq,hash FROM cortex_audit_chain_heads'))return {seq:1,hash:eventHash};return null;}async all(){if(this.sql.includes('chain_seq AS seq'))return {results:[{seq:1,prevHash:__test.AUDIT_CHAIN_GENESIS,eventHash,action:'login',createdAt,metadataJson}]};if(this.sql.includes('ORDER BY id DESC LIMIT 500'))return {results:[{id:1,action:'login',createdAt,metadata:metadataJson,sequence:1,previousHash:__test.AUDIT_CHAIN_GENESIS,eventHash}]};return {results:[]};}}
+const env={DB:{prepare:sql=>new Stmt(sql)},REPORT_SIGNING_PRIVATE_JWK:JSON.stringify(privateJwk),REPORT_SIGNING_PUBLIC_JWK:JSON.stringify(publicJwk)};
+const response=await __test.signedAuditReport(env,user,null);assert.equal(response.status,200);const envelope=await response.json();assert.equal(envelope.ok,true);assert.equal(envelope.report.eventCount,1);assert.equal(envelope.signatureAlgorithm,'ECDSA-P256-SHA256');
+const verifyKey=await crypto.subtle.importKey('jwk',envelope.publicKey,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+const verified=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},verifyKey,Uint8Array.from(atob(envelope.signature.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),new TextEncoder().encode(JSON.stringify(envelope.report)));
+assert.equal(verified,true,'signature must verify over serialized report');
+const tampered={...envelope.report,eventCount:2};
+const invalid=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},verifyKey,Uint8Array.from(atob(envelope.signature.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),new TextEncoder().encode(JSON.stringify(tampered)));
+assert.equal(invalid,false,'tampered report must fail signature verification');
+const missing=await __test.signedAuditReport({DB:env.DB},user,null);assert.equal(missing.status,503);
+const dir=await mkdtemp(join(tmpdir(),'cortex-report-'));try{const file=join(dir,'report.json');await writeFile(file,JSON.stringify(envelope));const verifiedCli=spawnSync(process.execPath,['scripts/verify-audit-report.mjs',file],{encoding:'utf8'});assert.equal(verifiedCli.status,0,verifiedCli.stderr);const cliResult=JSON.parse(verifiedCli.stdout);assert.equal(cliResult.signatureValid,true);assert.equal(cliResult.keyPinned,false);const tamperedFile=join(dir,'tampered.json');await writeFile(tamperedFile,JSON.stringify({...envelope,report:tampered}));const rejected=spawnSync(process.execPath,['scripts/verify-audit-report.mjs',tamperedFile],{encoding:'utf8'});assert.notEqual(rejected.status,0);}finally{await rm(dir,{recursive:true,force:true});}
+console.log('v5.45 signed audit report tests: PASS');

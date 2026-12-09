@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NOT the theme windowBackground: the system builds the starting window in its own process
+     and cannot load your class there (InflateException on API 30). Use this only as the
+     activity's own background, set in onCreate. class= must name SplashMarkDrawable in YOUR package. -->
+<drawable class="com.aethon.omniverse.SplashMarkDrawable"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/splash_mark"
+    fillColor="@color/splash_bg"
+    fraction="0.296" />

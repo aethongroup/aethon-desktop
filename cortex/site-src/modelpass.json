@@ -1,0 +1,370 @@
+{
+ "ug": {
+  "attempted": 91,
+  "accepted": 14,
+  "null": 77,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Arena (red and white)",
+    "ئارېنا (قىزىل ۋە ئاق)"
+   ],
+   [
+    "Loading...",
+    "يۈكلەۋاتىدۇ..."
+   ],
+   [
+    "Lap",
+    "تەختە"
+   ]
+  ]
+ },
+ "my": {
+  "attempted": 64,
+  "accepted": 13,
+  "null": 51,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "DEMO WORLD",
+    "ဒီမို ကမ္ဘာ"
+   ],
+   [
+    "Open in browser",
+    "ဘရောက်ဆာတွင် ဖွင့်ပါ"
+   ],
+   [
+    "Aurora (default)",
+    "အော်ရိုရာ (စံအနေအထား)"
+   ]
+  ]
+ },
+ "lo": {
+  "attempted": 79,
+  "accepted": 6,
+  "null": 73,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Open in browser",
+    "ເປີດໃນບຣາວເຊີ"
+   ],
+   [
+    "Set CORTEX as the default home app",
+    "ຕັ້ງ CORTEX ເປັນແພນໂຮມຫຼັກຂັ້ນຕົ້ນ"
+   ],
+   [
+    "Midnight Neon",
+    "ມິດໄນຕ໌ ເນອນ"
+   ]
+  ]
+ },
+ "or": {
+  "attempted": 85,
+  "accepted": 21,
+  "null": 64,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Anyone will be able to create a world ",
+    "ଯେ କୌଣସି ବ୍ୟକ୍ତି ସ୍ପଷ୍ଟ ବିଷୟବସ୍ତୁ ଏବଂ ସୁରକ୍෷ା ନୀତି ଅ"
+   ],
+   [
+    "LOCAL — no server account yet",
+    "ସ୍ଥାନୀୟ — ଏପର୍ଯ୍ୟନ୍ତ ସର୍ଭର ଖାତା ନାହିଁ"
+   ],
+   [
+    "LOCAL — saved on this device",
+    "ସ୍ଥାନୀୟ — ଏହି ଡିଭାଇସରେ ସଂରକ୍ଷିତ"
+   ]
+  ]
+ },
+ "ky": {
+  "attempted": 35,
+  "accepted": 14,
+  "null": 21,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Go",
+    "Жүргүзүү"
+   ],
+   [
+    "Hex gold",
+    "Гекс алтын"
+   ],
+   [
+    "Hex grid",
+    "Гексагональная решетка"
+   ]
+  ]
+ },
+ "km": {
+  "attempted": 25,
+  "accepted": 5,
+  "null": 20,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Orbit: floating cards on an endless ca",
+    "ផ្កាយរណប៖ ទង់កាតអណ្តែតនៅលើការវ៉ាក់អនន្ត ផ្លូវទឹក៖ បង"
+   ],
+   [
+    "Los Angeles",
+    "ឡូសអានជឺឡេស"
+   ],
+   [
+    "Install built-in apps onto your Home. ",
+    "ដំឡើង​កម្មវិធី​ដែល​បាន​ដំឡើង​ជា​លក្ខណៈ​ពិសេស​ទៅ​លើ​ទ"
+   ]
+  ]
+ },
+ "hy": {
+  "attempted": 23,
+  "accepted": 14,
+  "null": 9,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Single-device preview. Multiplayer, po",
+    "Միասնական սարքի նախադիտում։ Բազմախաղաց, դարպասներ աշ"
+   ],
+   [
+    "Arctic Blue",
+    "Արկտիկական Կապույտ"
+   ],
+   [
+    "Galaxy",
+    "Գալակտիկա"
+   ]
+  ]
+ },
+ "si": {
+  "attempted": 12,
+  "accepted": 7,
+  "null": 5,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Commerce world demo: storefronts and m",
+    "වාණිජ ලෝක ප්‍රදර්ශනය: වෙළඳ සැල් සහ වෙලඳ ස්ථාන. වෙළඳා"
+   ],
+   [
+    "Game Arena",
+    "ගේම් ඇරෙනා"
+   ],
+   [
+    "Arena (red and white)",
+    "අරෙනා (රතු සහ සුදු)"
+   ]
+  ]
+ },
+ "pa": {
+  "attempted": 3,
+  "accepted": 2,
+  "null": 1,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Retro",
+    "ਰੀਟਰੋ"
+   ],
+   [
+    "The same CORTEX on your phone as an in",
+    "ਉਹੀ CORTEX ਤੁਹਾਡੇ ਫੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟਾਲ ਕੀਤਾ ਐਪ ਵਜੋਂ। ਦ"
+   ]
+  ]
+ },
+ "mn": {
+  "attempted": 13,
+  "accepted": 6,
+  "null": 6,
+  "rejected_by_my_check": 1,
+  "samples": [
+   [
+    "Retro",
+    "Ретро"
+   ],
+   [
+    "Squircle",
+    "Сквиркл"
+   ],
+   [
+    "Synthwave",
+    "Синтвейв"
+   ]
+  ]
+ },
+ "ka": {
+  "attempted": 11,
+  "accepted": 3,
+  "null": 8,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "All CORTEX data in this build is store",
+    "CORTEX-ის ყველა მონაცემი ამ ვერსიაში შენახულია მხოლო"
+   ],
+   [
+    "Synthwave",
+    "სინთვეივი"
+   ],
+   [
+    "Quick Builder: pick a template and get",
+    "სწრაფი შემქმნელი: აირჩიეთ შაბლონი და მიიღეთ cortex:/"
+   ]
+  ]
+ },
+ "bg": {
+  "attempted": 10,
+  "accepted": 8,
+  "null": 2,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Education world demo: lecture halls an",
+    "Свет на образованието - демонстрация: лекционни зали"
+   ],
+   [
+    "Hex gold",
+    "Хекс злато"
+   ],
+   [
+    "Synthwave",
+    "Синтвейв"
+   ]
+  ]
+ },
+ "am": {
+  "attempted": 6,
+  "accepted": 3,
+  "null": 3,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Game Arena",
+    "ጌም አረና"
+   ],
+   [
+    "Crimson Arena",
+    "ክሪምሶን አረና"
+   ],
+   [
+    "The same CORTEX on your phone as an in",
+    "እንደ አፕሊኬሽን በ ስልኩ ላይ የተመሠረተ የኤርትክስ አንድ አይነት። ስላይን ሪሊዝ"
+   ]
+  ]
+ },
+ "tg": {
+  "attempted": 9,
+  "accepted": 3,
+  "null": 6,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Single-device preview. Multiplayer, po",
+    "Пешниги ягона дар ҳолати пешнамоиш. Бозиҳои бисёрозм"
+   ],
+   [
+    "Synthwave",
+    "Синтвейв"
+   ],
+   [
+    "The same CORTEX on your phone as an in",
+    "Хамин CORTEX дар телефони шумо чун як барномаи насбш"
+   ]
+  ]
+ },
+ "be": {
+  "attempted": 7,
+  "accepted": 5,
+  "null": 2,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Education world demo: lecture halls an",
+    "Адукацыйны сьвет дэма: лекцыйныя аўдыторыі і лябарат"
+   ],
+   [
+    "Synthwave",
+    "Сынтвэйв"
+   ],
+   [
+    "Browse phone storage in Files.",
+    "Праглядвайце тэлефоннае захоўванне ў Файлах"
+   ]
+  ]
+ },
+ "mk": {
+  "attempted": 5,
+  "accepted": 4,
+  "null": 1,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Visual Studio (drag and drop) and Deve",
+    "Visual Studio (влечење и ослободување) и Developer S"
+   ],
+   [
+    "Squircle",
+    "Сквајркл"
+   ],
+   [
+    "Quick Builder: pick a template and get",
+    "Брзо Градење: изберете шаблон и добијте делење corte"
+   ]
+  ]
+ },
+ "kk": {
+  "attempted": 4,
+  "accepted": 2,
+  "null": 2,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "CORTEX App Marketplace",
+    "CORTEX Қолданба Базары"
+   ],
+   [
+    "Genesis Plaza",
+    "Генезис Плаза"
+   ]
+  ]
+ },
+ "ne": {
+  "attempted": 2,
+  "accepted": 1,
+  "null": 0,
+  "rejected_by_my_check": 1,
+  "samples": [
+   [
+    "Choose CORTEX in the Home app screen, ",
+    "होम एप स्क्रीनमा CORTEX चयन गर्नुहोस्, त्यसपछि फर्कन"
+   ]
+  ]
+ },
+ "bn": {
+  "attempted": 2,
+  "accepted": 1,
+  "null": 1,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "To browse your phone storage, CORTEX n",
+    "আপনার ফোন স্টোরেজ ব্রাউজ করার জন্য, CORTEX-এর প্রয়ো"
+   ]
+  ]
+ },
+ "te": {
+  "attempted": 1,
+  "accepted": 1,
+  "null": 0,
+  "rejected_by_my_check": 0,
+  "samples": [
+   [
+    "Authenticator or recovery code (if ena",
+    "ధృవీకరణ కోడ్ లేదా పునరుద్ధరణ కోడ్ (ప్రారంభించబడితే)"
+   ]
+  ]
+ }
+}

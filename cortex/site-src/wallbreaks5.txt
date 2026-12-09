@@ -1,0 +1,6 @@
+card content width: 71 font: 400 11px "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", sans-serif cardW: 85
+languages with a caption that cannot fit: 2
+== de
+   Sunset waves -> "Abendwogen"  longest word "Abendwogen" 72px
+== et
+   Sunrise mesh -> "Hommikuvõrk"  longest word "Hommikuvõrk" 77px

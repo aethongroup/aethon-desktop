@@ -1,0 +1,24 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 900, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','it'); localStorage.removeItem('omni.intro'); });
+await p.goto('https://cortex-datum.pages.dev/?cb=it94', { waitUntil: 'networkidle2' }); await wait(2600);
+console.log('ver', await p.evaluate(()=>document.querySelector('script[src*="app.js"]')?.getAttribute('src')));
+console.log('first screen buttons', await p.evaluate(()=>[...document.querySelectorAll('button')].map(x=>x.textContent.trim()).filter(t=>/^(Entra|Sblocca|Entra in|Step in|Unlock)$/.test(t))));
+await p.evaluate(() => window.__omni.wm.openApp('settings')); await wait(2800);
+await p.screenshot({ path: '/downloads/cortex-594-live-settings-it.png' });
+const f = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); const h=[...w.querySelectorAll('*')].find(e=>e.children.length===0&&/^Autorizzazioni$/.test(e.textContent.trim())); if(!h) return false; h.scrollIntoView({block:'start'}); return true; });
+await wait(900); await p.screenshot({ path: '/downloads/cortex-594-live-settings-it-perms.png' });
+console.log('perms', f, 'ov', await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth));
+// welcome first-open in italian
+const p2 = await b.newPage();
+await p2.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p2.setViewport({ width: 360, height: 900, isMobile: true, hasTouch: true });
+await p2.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.lang','it'); });
+await p2.goto('https://cortex-datum.pages.dev/?cb=w94', { waitUntil: 'networkidle2' }); await wait(2600);
+console.log('welcome', await p2.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,140)));
+await p2.screenshot({ path: '/downloads/cortex-594-live-welcome-it.png' });
+await b.close();

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker,{__test} from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0008_login_attempt_protection.sql');
+const prior=await read('./test-v535.mjs');
+assert.equal(typeof worker.fetch,'function');
+assert.equal(__test.LOGIN_FAILURE_LIMIT,8);
+assert.equal(__test.LOGIN_FAILURE_WINDOW_MS,900000);
+for(const v of ['cortex_login_attempts','login-email:','login-ip:','login_temporarily_blocked','retryAfterSeconds','DELETE FROM cortex_login_attempts']) assert.ok(api.includes(v),`worker missing ${v}`);
+assert.ok(migration.includes('email_hash TEXT NOT NULL')&&migration.includes('ip_hash TEXT NOT NULL'));
+assert.ok(migration.includes('idx_cortex_login_attempts_pair_time'));
+assert.ok(prior.includes('MFA recovery tests'));
+console.log('v5.36 persistent login protection tests: PASS');

@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',userDataDir:'/tmp/sp4-'+Date.now(),args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setViewport({width:1280,height:800,deviceScaleFactor:1});
+const reqs=[]; p.on('request',r=>{const u=r.url(); if(/icon-512|aethon-splash/.test(u)) reqs.push(u.split('/').pop());});
+await p.goto('http://localhost:8899/__splash-test.html',{waitUntil:'domcontentloaded',timeout:30000});
+await wait(600);
+const st=await p.evaluate(()=>{const ls=[...document.querySelectorAll('div')].filter(d=>(getComputedStyle(d).backgroundImage||'').includes('url('));
+ return {layers:ls.length, inline:ls.length?ls[0].style.backgroundImage.indexOf('data:image/webp')>=0:false, root:!!document.querySelector('[data-aethon-splash]')};});
+await p.screenshot({path:'/tmp/splash-noattr.png'});
+console.log(JSON.stringify(st),'requests',JSON.stringify([...new Set(reqs)]));
+await b.close();

@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.clear(); localStorage.setItem('omni.lang','en'); localStorage.setItem('omni.welcome','1'); localStorage.setItem('omni.intro','{"about":1,"browser":1}'); localStorage.setItem('aethon_splash_i','0'); });
+await p.goto('https://cortex-datum.pages.dev/', { waitUntil:'networkidle2' }); await wait(1500);
+await p.evaluate(() => window.__omni.wm.openApp('about')); await wait(1200);
+await p.screenshot({ path:'/downloads/cortex-live-v5.72-about-copy-en.png' });
+await p.evaluate(() => window.__omni.wm.openApp('browser')); await wait(1400);
+await p.screenshot({ path:'/downloads/cortex-live-v5.72-browser-byline-en.png' });
+await b.close();

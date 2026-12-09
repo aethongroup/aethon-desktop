@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage(); await p.setViewport({width:390,height:800}); const e=[]; p.on('pageerror',x=>e.push(x.message));
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle0'}); await new Promise(r=>setTimeout(r,1000));
+await p.type('#hs-input','yout'); await new Promise(r=>setTimeout(r,300));
+console.log('home', await p.evaluate(()=>[...document.querySelectorAll('#hs-results .sr')].map(x=>x.innerText.replace(/\n/g,' | '))));
+await p.screenshot({path:'/downloads/omniverse/s-home.png'});
+await p.evaluate(()=>window.__omni.wm.openApp('browser')); await new Promise(r=>setTimeout(r,500));
+await p.click('#b-addr',{clickCount:3}); await p.type('#b-addr','git'); await new Promise(r=>setTimeout(r,300));
+console.log('browser', await p.evaluate(()=>[...document.querySelectorAll('.b-sug .sr')].map(x=>x.innerText.replace(/\n/g,' | '))));
+await p.screenshot({path:'/downloads/omniverse/s-browser.png'});
+await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await new Promise(r=>setTimeout(r,500));
+console.log('addr', await p.evaluate(()=>document.querySelector('#b-addr').value), e);
+await b.close();

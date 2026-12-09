@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { createResourceScope, disposeResourceScope, getResourceDiagnostics, recoverApp, registerAppRecovery, resetResourceManagerForTests } from '../src/resources.js';
+
+resetResourceManagerForTests();
+const scope = createResourceScope('browser', { id: 'test-browser' });
+assert.equal(scope.snapshot().active, true);
+let cleaned = 0;
+scope.addCleanup(() => { cleaned++; });
+scope.addCleanup(() => { cleaned++; });
+const target = new EventTarget();
+let hits = 0;
+scope.listen(target, 'ping', () => hits++);
+target.dispatchEvent(new Event('ping'));
+assert.equal(hits, 1);
+const timer = scope.timeout(() => { throw new Error('disposed timer ran'); }, 10000);
+assert.ok(timer);
+let d = getResourceDiagnostics();
+assert.equal(d.activeScopes, 1);
+assert.equal(d.timers, 1);
+assert.equal(d.listeners, 1);
+assert.equal(disposeResourceScope('test-browser', 'test'), true);
+assert.equal(disposeResourceScope('test-browser', 'again'), false);
+assert.equal(cleaned, 2);
+target.dispatchEvent(new Event('ping'));
+assert.equal(hits, 1, 'listener must be removed on dispose');
+assert.equal(getResourceDiagnostics().activeScopes, 0);
+
+registerAppRecovery('browser', async ({ value }) => value + 1);
+assert.deepEqual(await recoverApp('browser', { value: 4 }), { ok: true, result: 5 });
+assert.equal((await recoverApp('missing')).reason, 'no-recovery-handler');
+registerAppRecovery('broken', async () => { throw new Error('expected'); });
+const failed = await recoverApp('broken');
+assert.equal(failed.ok, false);
+assert.equal(failed.message, 'expected');
+resetResourceManagerForTests();
+console.log('CORTEX v5.14 resource manager tests: PASS');

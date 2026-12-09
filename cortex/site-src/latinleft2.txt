@@ -1,0 +1,292 @@
+non-Latin locales with Latin leftovers: 37 total hits: 859
+== ug (122)
+   [Pro] ياراتقۇچى Pro
+   [ago] d ago
+   [ago] h ago
+   [min] min ago
+   [ago] min ago
+   [Buffering] Buffering ...
+   [Loading] Loading ...
+   [Pin] Pin
+== or (90)
+   [Anyone] ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା
+   [basic] ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା
+   [basic] ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା
+   [saved] LOCAL - ଏହି ଉପକରଣରେ ସ saved ୍ଚୟ ହୋଇଛି |
+   [No] କ No ଣସି ବିଜ୍ଞପ୍ତି ନାହିଁ |
+   [results] କ results ଣସି ଫଳାଫଳ ନାହିଁ |
+   [world] ଏହି ଡିଭାଇସରେ ଏହି ଠିକଣାରେ କ world ଣସି ବିଶ୍ୱ, ଆପ୍ କିମ୍ବା ପରିଚୟ ପଞ୍ଜିକୃତ ହୋଇନାହିଁ |
+   [basic] ମାଗଣା ସ୍ତରରେ ସର୍ବଦା ମ basic ଳିକ ପ୍ରବେଶ ଅନ୍ତର୍ଭୁକ୍ତ ହେବ | ଦେୟ ଯୋଜନା ଅତିରିକ୍ତ ଉପକର
+== my (88)
+   [World] DEMO World
+   [Digital] နောက်တစ်ခုကတော့ Digital Civilization ပါ။
+   [Civilization] နောက်တစ်ခုကတော့ Digital Civilization ပါ။
+   [Aurora] Aurora (မူရင်း)
+   [Office] Office Hub
+   [Hub] Office Hub
+   [launcher] CORTEX သည် launcher shell အဖြစ် လုပ်ဆောင်နေသည်။
+   [shell] CORTEX သည် launcher shell အဖြစ် လုပ်ဆောင်နေသည်။
+== lo (86)
+   [Aurora] Aurora (ຄ່າເລີ່ມຕົ້ນ)
+   [Pro] ຜູ້ສ້າງ Pro
+   [scene] ແຕະເຄື່ອງມືໃດໜຶ່ງ, ຈາກນັ້ນແຕະຕາຂ່າຍເພື່ອວາງມັນ. ມັນສະແດງຢູ່ໃນ scene 3D ຂອງພື້ນທີ
+   [Space] Space ຈັດພີມມາ
+   [web] ໂໝດເດັສທັອບມີໜ້າຕ່າງທີ່ສາມາດເຄື່ອນຍ້າຍໄດ້, ເມນູເລີ່ມຕົ້ນ ແລະປຸ່ມລັດແປ້ນພິມ. ໂໝດໂ
+   [launcher] CORTEX ກໍາລັງແລ່ນເປັນ launcher shell.
+   [shell] CORTEX ກໍາລັງແລ່ນເປັນ launcher shell.
+   [home] ເປີດການຕັ້ງຄ່າ Android ເພື່ອໃຫ້ທ່ານສາມາດເລືອກ CORTEX ເປັນແອັບ home ໄດ້.
+== ky (51)
+   [Go] Go
+   [Space] Space жарыяланды
+   [Hex] Hex алтын
+   [Hex] Hex тор
+   [Pin] Pin
+   [youm7] Сайттын дареги, мисалы youm7.com
+   [com] Сайттын дареги, мисалы youm7.com
+   [Shared] Shared cortex:// каталогу түз; тышкы интеграция жана иштеп чыгуучу интерфейстери
+== el (41)
+   [Creator] Χρήση στο Creator
+   [App] App
+   [Aurora] Aurora (προεπιλογή)
+   [Commerce] Commerce world demo: βιτρίνες και πάγκοι αγοράς. Η συναλλαγή δεν είναι ενεργοποι
+   [world] Commerce world demo: βιτρίνες και πάγκοι αγοράς. Η συναλλαγή δεν είναι ενεργοποι
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Office] Office Hub
+== km (36)
+   [Aurora] Aurora (លំនាំដើម)
+   [Pro] អ្នកបង្កើត Pro
+   [All] ដើម្បីរកមើលទំហំផ្ទុកទូរសព្ទរបស់អ្នក CORTEX ត្រូវការការអនុញ្ញាតចូលប្រើឯកសារ Andro
+   [Aurora] កញ្ចក់ Aurora
+   [Cyber] Cyber ​​Yellow
+   [Yellow] Cyber ​​Yellow
+   [nebula] nebula ជ្រៅ
+   [Hex] មាស Hex
+== hy (27)
+   [Multiplayer] Մեկ սարքի նախադիտում: Multiplayer-ը, պորտալները աշխարհների միջև և օգտագործողների
+   [Creator] Օգտագործեք Creator-ում
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Deep] Deep Space
+   [Space] Deep Space
+   [Start] Սեղանի ռեժիմն ունի շարժական պատուհաններ, Start ընտրացանկ և ստեղնաշարի դյուրանցու
+   [Dock] Dock դիրքը
+== he (23)
+   [build] חזית חנות למוצרים. המסחר אינו מופעל ב-build זה.
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Office] Office Hub
+   [Hub] Office Hub
+   [All] כדי לעיין באחסון הטלפון שלך, CORTEX זקוק להרשאת הגישה ל-Android All files. אתה מ
+   [files] כדי לעיין באחסון הטלפון שלך, CORTEX זקוק להרשאת הגישה ל-Android All files. אתה מ
+   [Arctic] Arctic Blue
+== uk (23)
+   [Creator] Використовуйте в Creator
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Education] Демонстрація Education world: тут будуть жити аудиторії та лабораторії.
+   [world] Демонстрація Education world: тут будуть жити аудиторії та лабораторії.
+   [Office] Office Hub
+   [Hub] Office Hub
+   [Cyber] Cyber ​​Yellow
+== ka (21)
+   [build] ყველა CORTEX მონაცემი ამ build-ში ინახება მხოლოდ ამ ბრაუზერში.
+   [Aurora] Aurora (ნაგულისხმევი)
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Office] Office Hub
+   [Hub] Office Hub
+   [Start] დესკტოპის რეჟიმს აქვს მოძრავი ფანჯრები, Start მენიუ და კლავიატურის მალსახმობები.
+   [Aurora] Aurora Glass
+== mn (21)
+   [Pro] Бүтээгч Pro
+   [Office] Office Hub
+   [Hub] Office Hub
+   [Space] Space нийтлэгдсэн
+   [Start] Ширээний горим нь хөдлөх цонх, Start цэс, гарын товчлолтой. Утасны горим нь бүтэ
+   [Hex] Hex алт
+   [Hex] Hex сүлжээ
+   [Retro] Retro
+== si (21)
+   [world] Demo world: අන්තර්ගතය යනු නියැදියක් මිස සජීවී සේවාවක් නොවේ.
+   [drag] Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන 
+   [and] Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන 
+   [drop] Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන 
+   [Commerce] Commerce world demo: වෙළඳසැල් ඉදිරිපස සහ වෙළඳ කුටි. වෙළඳාම සබල කර නැත.
+   [world] Commerce world demo: වෙළඳසැල් ඉදිරිපස සහ වෙළඳ කුටි. වෙළඳාම සබල කර නැත.
+   [Pro] නිර්මාපක Pro
+   [Game] Game Arena
+== bg (19)
+   [Creator] Използвайте в Creator
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Education] Демонстрация на Education world: лекционните зали и лабораториите ще живеят тук.
+   [world] Демонстрация на Education world: лекционните зали и лабораториите ще живеят тук.
+   [Hex] Hex злато
+   [Squircle] Squircle
+   [Synthwave] Synthwave
+== pa (19)
+   [Retro] Retro
+   [youm7] ਸਾਈਟ ਦਾ ਪਤਾ, ਉਦਾਹਰਨ ਲਈ youm7.com
+   [com] ਸਾਈਟ ਦਾ ਪਤਾ, ਉਦਾਹਰਨ ਲਈ youm7.com
+   [auth] ਸਾਈਨ-ਇਨ ਸਰਵਰ ਕੰਟਰੈਕਟ POST /v1/auth/session ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ। ਵਾਪਸ ਕੀਤਾ ਐਕਸੈਸ ਟੋਕ
+   [session] ਸਾਈਨ-ਇਨ ਸਰਵਰ ਕੰਟਰੈਕਟ POST /v1/auth/session ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ। ਵਾਪਸ ਕੀਤਾ ਐਕਸੈਸ ਟੋਕ
+   [it] ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ
+   [installs] ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ
+   [over] ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ
+== be (18)
+   [Creator] Выкарыстоўвайце ў Creator
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Education] Дэманстрацыя Education world: лекцыйныя аўдыторыі і лабараторыі будуць жыць тут.
+   [world] Дэманстрацыя Education world: лекцыйныя аўдыторыі і лабараторыі будуць жыць тут.
+   [Arctic] Arctic Blue
+   [Blue] Arctic Blue
+   [Squircle] Squircle
+== tg (15)
+   [Multiplayer] Пешнамоиши як дастгоҳ. Multiplayer, порталҳои байни ҷаҳониён ва фазои 3D аз ҷони
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Office] Маркази Office
+   [Space] Space нашр шуд
+   [Uninstall] Uninstall
+   [Loading] Loading...
+   [Mint] Mint Fresh
+== fa (14)
+   [Creator] استفاده در Creator
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [next] جریان ناموفق بود. next را فشار دهید.
+   [youm7] آدرس سایت، برای مثال youm7.com
+   [com] آدرس سایت، برای مثال youm7.com
+   [Files] فضای ذخیره سازی تلفن را در Files مرور کنید.
+   [Secret] از ورود به سیستم با یک کد مبتنی بر زمان از یک برنامه احراز هویت محافظت کنید. قبل
+== mk (13)
+   [Creator] Користете во Creator
+   [drag] Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн
+   [and] Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн
+   [drop] Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Squircle] Squircle
+   [Synthwave] Synthwave
+== am (12)
+   [Start] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [and] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [search] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [close] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [window] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [next] አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር
+   [Squircle] Squircle
+   [youm7] የጣቢያ አድራሻ፣ ለምሳሌ youm7.com
+== kk (11)
+   [Creator] Creator қолданбасында пайдаланыңыз
+   [Creator] Creator Pro
+   [Pro] Creator Pro
+   [Office] Office хабы
+   [Synthwave] Synthwave
+   [Pin] Pin
+   [youm7] Сайт мекенжайы, мысалы youm7.com
+   [com] Сайт мекенжайы, мысалы youm7.com
+== sd (10)
+   [orb] پس منظر کي ڇڪيو پين ڏانھن. Ctrl + ويل زوم. orb کي رکو ۽ ھڪڙي ايپ ڏانھن ڇڪيو.
+   [Synthwave] Synthwave
+   [youm7] سائيٽ جو پتو، مثال طور youm7.com
+   [com] سائيٽ جو پتو، مثال طور youm7.com
+   [Shared] Shared cortex:// Directory live; خارجي انضمام ۽ ڊولپر انٽرفيس جي منصوبابندي ڪئي 
+   [multiplayer] دنيا هن ڊوائيس تي پيش ڪري ٿو. شيئر ڪيل ڊاريڪٽري برائوزر ۾ رهي ٿي؛ multiplayer مو
+   [auth] سائن ان سرور جو معاهدو استعمال ڪري ٿو POST /v1/auth/session. واپسي رسائي ٽوڪن مي
+   [session] سائن ان سرور جو معاهدو استعمال ڪري ٿو POST /v1/auth/session. واپسي رسائي ٽوڪن مي
+== ps (8)
+   [Lavender] Lavender
+   [squircle] squircle
+   [Synthwave] Synthwave
+   [youm7] د سایټ پته، د بیلګې په توګه youm7.com
+   [com] د سایټ پته، د بیلګې په توګه youm7.com
+   [auth] لاسلیک کول د سرور تړون POST /v1/auth/session کاروي. بیرته راستنیدونکي لاسرسي نښه
+   [session] لاسلیک کول د سرور تړون POST /v1/auth/session کاروي. بیرته راستنیدونکي لاسرسي نښه
+   [bit] وینډوز 10 یا 11، 64-bit. انسټالر لا تر اوسه کوډ لاسلیک شوی نه دی، نو د وینډوز سم
+== bn (7)
+   [All] আপনার ফোন স্টোরেজ ব্রাউজ করতে, CORTEX-এর Android All ফাইল অ্যাক্সেসের অনুমতি প্র
+   [Left] নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা
+   [Right] নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা
+   [youm7] সাইটের ঠিকানা, যেমন youm7.com
+   [com] সাইটের ঠিকানা, যেমন youm7.com
+   [auth] সাইন-ইন সার্ভার চুক্তি POST /v1/auth/session ব্যবহার করে। ফিরে আসা অ্যাক্সেস টোক
+   [session] সাইন-ইন সার্ভার চুক্তি POST /v1/auth/session ব্যবহার করে। ফিরে আসা অ্যাক্সেস টোক
+== th (7)
+   [Start] โหมดเดสก์ท็อปมีหน้าต่างที่เคลื่อนย้ายได้ เมนู Start และแป้นพิมพ์ลัด โหมดโทรศัพท์
+   [youm7] ที่อยู่ไซต์ เช่น youm7.com
+   [com] ที่อยู่ไซต์ เช่น youm7.com
+   [Worlds] Worlds เรนเดอร์บนอุปกรณ์นี้ ไดเร็กทอรีที่แชร์อยู่ในเบราว์เซอร์ การปรากฏตัวของผู้
+   [localhost] ข้อมูลรับรองไม่ได้รับการบันทึก ใช้ HTTPS ในการผลิต ข้อยกเว้นจุดสิ้นสุดเฉพาะที่จำ
+   [auth] การลงชื่อเข้าใช้ใช้สัญญาเซิร์ฟเวอร์ POST /v1/auth/session โทเค็นการเข้าถึงที่ส่ง
+   [session] การลงชื่อเข้าใช้ใช้สัญญาเซิร์ฟเวอร์ POST /v1/auth/session โทเค็นการเข้าถึงที่ส่ง
+== yi (7)
+   [Fajr] Fajr
+   [Prev] Prev
+   [youm7] מאַפּע אַדרעס, למשל youm7.com
+   [com] מאַפּע אַדרעס, למשל youm7.com
+   [events] לעצטע נעץ events
+   [auth] צייכן-אין ניצט די סערווער קאָנטראַקט POST /v1/auth/סעסיע. דער אומגעקערט אַקסעס ס
+   [Top] Top
+== ne (6)
+   [youm7] साइट ठेगाना, उदाहरण को लागी youm7.com
+   [com] साइट ठेगाना, उदाहरण को लागी youm7.com
+   [Home] Home एप स्क्रिनमा CORTEX छान्नुहोस्, त्यसपछि फर्कनुहोस्।
+   [auth] साइन-इनले सर्भर अनुबंध POST /v1/auth/session प्रयोग गर्दछ। फर्काइएको पहुँच टोकन 
+   [session] साइन-इनले सर्भर अनुबंध POST /v1/auth/session प्रयोग गर्दछ। फर्काइएको पहुँच टोकन 
+   [bit] Windows 10 वा 11, 64-bit। स्थापनाकर्ता अझै कोड-साइन गरिएको छैन, त्यसैले Windows 
+== ru (5)
+   [youm7] Адрес сайта, например youm7.com
+   [com] Адрес сайта, например youm7.com
+   [auth] Для входа используется контракт сервера POST /v1/auth/session. Возвращенный токе
+   [session] Для входа используется контракт сервера POST /v1/auth/session. Возвращенный токе
+   [Bluetooth] Bluetooth
+== te (5)
+   [youm7] సైట్ చిరునామా, ఉదాహరణకు youm7.com
+   [com] సైట్ చిరునామా, ఉదాహరణకు youm7.com
+   [auth] సైన్-ఇన్ సర్వర్ కాంట్రాక్ట్ POST /v1/auth/sessionని ఉపయోగిస్తుంది. తిరిగి వచ్చిన
+   [session] సైన్-ఇన్ సర్వర్ కాంట్రాక్ట్ POST /v1/auth/sessionని ఉపయోగిస్తుంది. తిరిగి వచ్చిన
+   [Authenticator] Authenticator లేదా రికవరీ కోడ్ (ప్రారంభించబడి ఉంటే)
+== ur (5)
+   [youm7] سائٹ کا پتہ، مثال کے طور پر youm7.com
+   [com] سائٹ کا پتہ، مثال کے طور پر youm7.com
+   [auth] سائن ان سرور کنٹریکٹ POST /v1/auth/session استعمال کرتا ہے۔ لوٹا ہوا رسائی ٹوکن 
+   [session] سائن ان سرور کنٹریکٹ POST /v1/auth/session استعمال کرتا ہے۔ لوٹا ہوا رسائی ٹوکن 
+   [Carousel] Carousel
+== ar (4)
+   [youm7] عنوان الموقع، على سبيل المثال youm7.com
+   [com] عنوان الموقع، على سبيل المثال youm7.com
+   [auth] يستخدم تسجيل الدخول عقد الخادم POST /v1/auth/session. يبقى رمز الوصول الذي تم إر
+   [session] يستخدم تسجيل الدخول عقد الخادم POST /v1/auth/session. يبقى رمز الوصول الذي تم إر
+== gu (4)
+   [youm7] સાઇટ સરનામું, ઉદાહરણ તરીકે youm7.com
+   [com] સાઇટ સરનામું, ઉદાહરણ તરીકે youm7.com
+   [auth] સાઇન-ઇન સર્વર કરાર POST /v1/auth/session નો ઉપયોગ કરે છે. પરત કરેલ એક્સેસ ટોકન મ
+   [session] સાઇન-ઇન સર્વર કરાર POST /v1/auth/session નો ઉપયોગ કરે છે. પરત કરેલ એક્સેસ ટોકન મ
+== hi (4)
+   [youm7] साइट का पता, उदाहरण के लिए youm7.com
+   [com] साइट का पता, उदाहरण के लिए youm7.com
+   [auth] साइन-इन सर्वर अनुबंध POST /v1/auth/session का उपयोग करता है। लौटाया गया एक्सेस ट
+   [session] साइन-इन सर्वर अनुबंध POST /v1/auth/session का उपयोग करता है। लौटाया गया एक्सेस ट
+== kn (4)
+   [youm7] ಸೈಟ್ ವಿಳಾಸ, ಉದಾಹರಣೆಗೆ youm7.com
+   [com] ಸೈಟ್ ವಿಳಾಸ, ಉದಾಹರಣೆಗೆ youm7.com
+   [auth] ಸೈನ್-ಇನ್ ಸರ್ವರ್ ಒಪ್ಪಂದ POST /v1/auth/session ಅನ್ನು ಬಳಸುತ್ತದೆ. ಹಿಂತಿರುಗಿದ ಪ್ರವೇಶ 
+   [session] ಸೈನ್-ಇನ್ ಸರ್ವರ್ ಒಪ್ಪಂದ POST /v1/auth/session ಅನ್ನು ಬಳಸುತ್ತದೆ. ಹಿಂತಿರುಗಿದ ಪ್ರವೇಶ 
+== ml (4)
+   [youm7] സൈറ്റ് വിലാസം, ഉദാഹരണത്തിന് youm7.com
+   [com] സൈറ്റ് വിലാസം, ഉദാഹരണത്തിന് youm7.com
+   [auth] സൈൻ ഇൻ ചെയ്യുന്നത് സെർവർ കരാർ POST /v1/auth/session ഉപയോഗിക്കുന്നു. മടങ്ങിയ ആക്‌
+   [session] സൈൻ ഇൻ ചെയ്യുന്നത് സെർവർ കരാർ POST /v1/auth/session ഉപയോഗിക്കുന്നു. മടങ്ങിയ ആക്‌
+== mr (4)
+   [youm7] साइट पत्ता, उदाहरणार्थ youm7.com
+   [com] साइट पत्ता, उदाहरणार्थ youm7.com
+   [auth] साइन-इन सर्व्हर कॉन्ट्रॅक्ट POST /v1/auth/session वापरते. परत केलेले प्रवेश टोकन
+   [session] साइन-इन सर्व्हर कॉन्ट्रॅक्ट POST /v1/auth/session वापरते. परत केलेले प्रवेश टोकन
+== ta (4)
+   [youm7] தள முகவரி, எடுத்துக்காட்டாக youm7.com
+   [com] தள முகவரி, எடுத்துக்காட்டாக youm7.com
+   [auth] உள்நுழைவு சேவையக ஒப்பந்தம் POST /v1/auth/session ஐப் பயன்படுத்துகிறது. திரும்பிய
+   [session] உள்நுழைவு சேவையக ஒப்பந்தம் POST /v1/auth/session ஐப் பயன்படுத்துகிறது. திரும்பிய

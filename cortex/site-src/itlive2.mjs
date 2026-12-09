@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 900, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','it'); localStorage.removeItem('omni.intro'); });
+await p.goto('https://cortex-datum.pages.dev/?cb=it94b', { waitUntil: 'networkidle2' }); await wait(3000);
+await p.screenshot({ path: '/downloads/cortex-594-live-welcome-it.png' });
+const clicked = await p.evaluate(() => { const btn=[...document.querySelectorAll('button')].find(x=>/^Entra$/.test(x.textContent.trim())); if(btn){btn.click();return true;} return false; });
+console.log('clicked Entra:', clicked);
+await wait(1600);
+await p.evaluate(() => window.__omni.wm.openApp('settings')); await wait(3000);
+await p.screenshot({ path: '/downloads/cortex-594-live-settings-it.png' });
+const f = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); const h=[...w.querySelectorAll('*')].find(e=>e.children.length===0&&/^Autorizzazioni$/.test(e.textContent.trim())); if(!h) return false; h.scrollIntoView({block:'start'}); return true; });
+await wait(900); await p.screenshot({ path: '/downloads/cortex-594-live-settings-it-perms.png' });
+console.log('perms', f, 'ov', await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth), 'top', await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,90)));
+await b.close();

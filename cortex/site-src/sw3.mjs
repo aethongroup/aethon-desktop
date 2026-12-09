@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','en'); localStorage.removeItem('omni.intro'); });
+await p.goto('https://cortex-datum.pages.dev/?cb=sw3', { waitUntil: 'networkidle2', timeout: 45000 });
+await wait(2500);
+await p.evaluate(() => window.__omni.wm.openApp('settings'));
+await wait(1800);
+await p.evaluate(() => document.getElementById('st-lang').click());
+await wait(1000);
+await p.evaluate(() => { const m = document.getElementById('lang-modal'); const de = [...m.querySelectorAll('[data-lang]')].find(x => x.getAttribute('data-lang') === 'de'); if (de) de.click(); });
+await wait(2500);
+await p.reload({ waitUntil: 'networkidle2' });
+await wait(2500);
+await p.evaluate(() => window.__omni.wm.openApp('settings'));
+await wait(2200);
+const afterReload = await p.evaluate(() => { const w = [...document.querySelectorAll('.window')].pop(); return { lang: document.documentElement.lang, text: w ? w.innerText.replace(/\s+/g, ' ').slice(0, 80) : 'none' }; });
+// sign-in: what does the button actually do
+await p.evaluate(() => window.__omni.wm.openApp('settings'));
+await wait(1500);
+await p.evaluate(() => { const el = document.getElementById('st-signin'); if (el) el.click(); });
+await wait(2500);
+const signin = await p.evaluate(() => ({ body: document.body.innerText.replace(/\s+/g, ' ').slice(0, 160), modal: !!document.querySelector('#auth-modal,.auth-modal,[id*="signin" i]'), keys: Object.keys(localStorage).filter(k => /auth|token|account|user/i.test(k)) }));
+console.log(JSON.stringify({ afterReload, signin }, null, 1));
+await b.close();

@@ -1,0 +1,6 @@
+import puppeteer from 'puppeteer-core'; import fs from 'fs';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage();
+const J=[['maskable',512,'public/icons/maskable-512.png',0],['icon',192,'public/icon-192.png',1],['icon',512,'public/icon-512.png',1],['maskable',192,'public/icons/maskable-192.png',0],['apple',180,'public/apple-touch-icon.png',0],['favicon',32,'public/favicon-32.png',1],['favicon',48,'public/favicon-48.png',1],['adaptive-fg',432,'/downloads/omniverse-icons/android-adaptive-foreground-432.png',1],['adaptive-bg',432,'/downloads/omniverse-icons/android-adaptive-background-432.png',0],['adaptive-mono',432,'/downloads/omniverse-icons/android-monochrome-432.png',1],['splash',512,'public/icon-splash.png',1],['favicon',1024,'/downloads/omniverse-icons/store-icon-1024.png',1]];
+for(const [n,s,out,t] of J){await p.setViewport({width:s,height:s});await p.setContent(`<body style="margin:0;background:transparent"><img src="data:image/svg+xml;base64,${fs.readFileSync(`public/icons/${n}.svg`).toString('base64')}" width=${s} height=${s} style="display:block">`);await p.screenshot({path:out,omitBackground:!!t});}
+await b.close();

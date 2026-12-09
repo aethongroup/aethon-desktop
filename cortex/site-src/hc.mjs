@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36');
+await p.setViewport({width:360,height:640,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>localStorage.setItem('aethon_splash_i','0'));
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(2000);
+await p.evaluate(()=>window.__omni.wm.openApp('browser')); await wait(800);
+console.log(JSON.stringify(await p.evaluate(()=>{const win=document.querySelector('.window');const W=win.getBoundingClientRect();return [...win.querySelectorAll('*')].filter(e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2&&r.right>W.right+3&&!e.closest('.pg-track,.ln-row,svg')}).map(e=>e.outerHTML.slice(0,200)+' PARENT '+e.parentElement.outerHTML.slice(0,200))})));
+await p.screenshot({path:'/tmp/b360.png'});await b.close();

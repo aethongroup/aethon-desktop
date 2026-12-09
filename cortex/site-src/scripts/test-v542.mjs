@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0014_security_execution_reliability.sql');
+const ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const token of ['APPROVAL_EXECUTION_LEASE_MS','execution_in_progress','executionState','executionAttempts','execution_result_json','security_action_execution_recovered','idempotentReplay','execution_state=\'succeeded\'','execution_state=\'failed\'']) assert.ok(api.includes(token),`worker missing ${token}`);
+for(const token of ['execution_state','execution_started_at','execution_attempts','executed_at','execution_result_json','idx_security_approvals_recovery',"execution_state='succeeded'"]) assert.ok(migration.includes(token),`migration missing ${token}`);
+for(const token of ['Retry interrupted execution','Execution:','Attempts:']) assert.ok(ui.includes(token),`UI missing ${token}`);
+console.log('v5.42 security execution reliability tests: PASS');

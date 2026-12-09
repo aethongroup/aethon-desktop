@@ -1,0 +1,2 @@
+card content width: 77 font: 400 11px "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", sans-serif cardW: 85
+languages with a caption that cannot fit: 0

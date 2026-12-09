@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const lang=process.argv[2]||'en', theme=process.argv[3]||'frost';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu','--use-gl=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const p = await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.setViewport({width:576,height:1100,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument((lang,theme)=>{localStorage.setItem('omni.lang',lang);localStorage.setItem('omni.theme',JSON.stringify(theme));localStorage.setItem('omni.homeScroll','"pages"'); const n = Array.from({ length: 30 }, (_, i) => 'App ' + i); window.OmniNative = { listApps: () => JSON.stringify(n.map((x,i) => ({ package: 'com.x.a' + i, label: x, system: false }))), getIcon: () => '', isLauncher: () => true, setImmersive: () => {}, getDeviceState: ()=>'{}' };},lang,theme);
+await p.goto('http://localhost:8765/?launcher=1',{waitUntil:'networkidle2'}); await wait(3000);
+const shot=async n=>{await wait(700); await p.screenshot({path:`/tmp/lm/ov-${lang}-${theme}-${n}.png`});};
+await shot('pages');
+await p.evaluate(()=>document.getElementById('tb-lang').click()); await shot('lang'); await p.evaluate(()=>document.getElementById('lang-modal').hidden=true);
+await p.evaluate(()=>document.getElementById('tb-notif').click()); await shot('notif'); await p.evaluate(()=>document.getElementById('tb-notif').click());
+await p.evaluate(()=>document.dispatchEvent(new CustomEvent('omni:start'))); await shot('start'); await p.keyboard.press('Escape');
+await p.evaluate(()=>document.dispatchEvent(new CustomEvent('omni:shade'))); await shot('shade');
+console.log(JSON.stringify(errs)); await b.close();

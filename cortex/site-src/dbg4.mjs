@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36');
+await p.setViewport({width:412,height:860,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('aethon_splash_i','0');localStorage.setItem('omni.lang','en');
+ localStorage.setItem('omni.homeScroll','"pages"'); localStorage.setItem('omni.pgCols','3'); localStorage.setItem('omni.pgRows','2');});
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(2200);
+const cdp=await p.createCDPSession();
+const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:(type==='touchEnd')?[]:[{x:Math.round(x),y:Math.round(y),id:1}]});
+const st=()=>p.evaluate(()=>{const t=document.querySelector('.pg-track');return {sl:Math.round(t.scrollLeft),w:t.clientWidth,pg:Math.round(Math.abs(t.scrollLeft)/(t.clientWidth||1)),drag:t.dataset.drag||''};});
+const ic=await p.evaluate(()=>{const e=document.querySelector('.pg-track .app-icon');const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
+console.log('start', JSON.stringify(await st()));
+await touch('touchStart',ic.x,ic.y); await wait(520);
+console.log('lifted', JSON.stringify(await st()));
+await touch('touchMove',406,400);
+const t0=Date.now(); const tl=[];
+for(let i=0;i<25;i++){ await wait(100); tl.push((Date.now()-t0)+'ms '+JSON.stringify(await st())); }
+console.log(tl.join('\n'));
+await touch('touchEnd',406,400);
+await b.close();

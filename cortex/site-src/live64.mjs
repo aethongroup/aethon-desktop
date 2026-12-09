@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'fs';
+const VER = JSON.parse(readFileSync(new URL('./package.json', import.meta.url))).version;
+const WANT = '/app.js?v=' + VER.replace(/\./g, '');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const out = []; const ok = (n,c,x='') => out.push(`${c?'ok  ':'FAIL'} ${n} ${x}`);
+const UA = 'Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+for (const lang of ['en','ar']) {
+  const p = await b.newPage();
+  const errs = [], csp = [];
+  p.on('pageerror', e => errs.push(String(e).slice(0,120)));
+  p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) csp.push(m.text().slice(0,120)); });
+  await p.setUserAgent(UA);
+  await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+  await p.evaluateOnNewDocument((l) => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang', l); }, lang);
+  await p.goto('https://cortex-datum.pages.dev/', { waitUntil: 'networkidle2', timeout: 30000 });
+  await wait(2500);
+  const s = await p.evaluate(() => ({ apps: Object.keys(window.__omni.APPS).length, ov: document.documentElement.scrollWidth - innerWidth, ver: document.querySelector('script[src*="app.js"]')?.getAttribute('src'), txt: document.body.innerText.replace(/\s+/g,' ').slice(0, 80) }));
+  ok(`live ${lang}: loads with ${s.apps} apps and no horizontal overflow`, s.apps >= 26 && s.ov <= 1, JSON.stringify(s).slice(0, 150));
+  ok(`live ${lang}: serves the v${VER} bundle`, s.ver === WANT, String(s.ver));
+  await p.evaluate(() => window.__omni.wm.openApp('search')); await wait(1000);
+  await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); const el=w.querySelector('#os-input'); if (el) { el.value = 'cre'; el.dispatchEvent(new Event('input',{bubbles:true})); } }); await wait(900);
+  const sr = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); return w ? w.innerText.replace(/\s+/g,' ').slice(0,100) : ''; });
+  ok(`live ${lang}: search runs on the live build`, /cortex:\/\/app/.test(sr), sr.slice(0, 80));
+  await p.screenshot({ path: `/downloads/cortex-live-v585-${lang}.png` });
+  ok(`live ${lang}: no page errors and no CSP refusals`, errs.length === 0 && csp.length === 0, JSON.stringify({ errs: errs.slice(0,2), csp: csp.slice(0,2) }));
+  await p.close();
+}
+console.log(out.join('\n'));
+await b.close();

@@ -1,0 +1,24 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const L = process.argv[2] || 'en';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(l => { localStorage.clear(); localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.welcome','1'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang',l); }, L);
+await p.goto('http://127.0.0.1:8899/?cb=c' + L, { waitUntil: 'networkidle2', timeout: 45000 });
+await wait(2600);
+await p.evaluate(() => window.__omni.wm.openApp('creator'));
+await wait(4300);
+await p.screenshot({ path: '/downloads/cortex-tpl-' + L + '-360.png' });
+const r = await p.evaluate(() => {
+  const t = document.querySelector('.vs-tools');
+  if (t) t.scrollIntoView({ block: 'center' });
+  const n = document.querySelectorAll('.tpl-mk, .vs-mk').length;
+  const emoji = [...document.querySelectorAll('.tpl-icon, .vs-tool')].filter(e => /[\u{1F000}-\u{1FAFF}]/u.test(e.textContent)).length;
+  return { marks: n, emojiLeft: emoji };
+});
+await wait(600);
+await p.screenshot({ path: '/downloads/cortex-tools-' + L + '-360.png' });
+console.log(L, JSON.stringify(r));
+await b.close();

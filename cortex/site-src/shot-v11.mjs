@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new',
+  args: ['--no-sandbox','--disable-gpu','--use-gl=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto('https://cortex-datum.pages.dev/', { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 3000));
+await page.evaluate(() => navigator.serviceWorker.ready);
+await page.reload({ waitUntil: 'networkidle2' });
+await page.setOfflineMode(true);
+await page.reload({ waitUntil: 'domcontentloaded' });
+await new Promise(r => setTimeout(r, 3000));
+await page.evaluate(() => window.__omni.wm.openApp('settings'));
+await new Promise(r => setTimeout(r, 600));
+const info = await page.evaluate(() => ({ off: !document.getElementById('tb-offline').hidden, keys: Object.keys(window.__omni.APPS).length, caches: 1 }));
+await page.screenshot({ path: '/downloads/omniverse/v11-offline-prod.png' });
+console.log(JSON.stringify({ errors: errors.slice(0,5), info }));
+await browser.close();

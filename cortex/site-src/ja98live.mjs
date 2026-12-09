@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+async function mk(){ const p=await b.newPage();
+  await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+  await p.setViewport({ width: 360, height: 900, isMobile: true, hasTouch: true });
+  await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','ja'); localStorage.removeItem('omni.intro'); });
+  await p.goto('https://cortex-datum.pages.dev/?cb=ja97', { waitUntil: 'networkidle2' }); await wait(2400); return p; }
+const p = await mk();
+const btns = await p.evaluate(()=>[...document.querySelectorAll('button')].map(x=>x.textContent.trim()).filter(t=>/^(はじめる|Разблокировать|Войти)$/.test(t)));
+console.log('RU first-screen verbs:', JSON.stringify(btns));
+await p.evaluate(() => { const btn=[...document.querySelectorAll('button')].find(x=>/^はじめる$/.test(x.textContent.trim())); if(btn) btn.click(); }); await wait(1400);
+await p.evaluate(() => window.__omni.wm.openApp('settings')); await wait(2600);
+await p.screenshot({ path: '/downloads/cortex-598-live-settings-ru.png' });
+const f = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); const h=[...w.querySelectorAll('*')].find(e=>e.children.length===0&&/^権限$/.test(e.textContent.trim())); if(!h) return false; h.scrollIntoView({block:'start'}); return true; });
+await wait(800); await p.screenshot({ path: '/downloads/cortex-598-live-settings-ru-perms.png' });
+console.log('ru perms found:', f, 'ov:', await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth));
+await p.evaluate(() => window.__omni.wm.openApp('calc')); await wait(300);
+console.log('RU calc overture:', await p.evaluate(()=>{const o=document.querySelector('.overture'); return o?o.innerText.replace(/\n+/g,' | '):'no overture';}));
+await p.screenshot({ path: '/downloads/cortex-598-live-overture-calc-ru.png' });
+await b.close();

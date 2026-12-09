@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',userDataDir:'/tmp/sp3-'+Date.now(),args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.setCacheEnabled(false);
+await p.setRequestInterception(true);
+p.on('request',async r=>{ if(r.url().includes('icon-512.png')) await wait(2000); r.continue().catch(()=>{}); });
+const nav=p.goto('http://localhost:8899/__splash-test.html',{waitUntil:'domcontentloaded',timeout:40000}).catch(()=>{});
+const snap=async()=>{for(let i=0;i<40;i++){try{return await p.evaluate(()=>{const ls=[...document.querySelectorAll('div')].filter(d=>(getComputedStyle(d).backgroundImage||'').includes('url('));
+ const first=ls[0]?(getComputedStyle(ls[0]).backgroundImage||''):null;
+ return {n:ls.length, inline:!!first&&first.indexOf('data:image/webp')>=0, file:!!first&&first.indexOf('icon-512')>=0, preload:!!document.querySelector('link[data-ae-splash-preload]'), t:Math.round(performance.now())};});}catch(e){await wait(50)}}};
+await wait(500);
+console.log('while the file is still in flight', JSON.stringify(await snap()));
+await p.screenshot({path:'/tmp/splash-inflight.png'});
+await wait(2200);
+console.log('after the file arrived', JSON.stringify(await snap()));
+await nav; await b.close();

@@ -1,0 +1,16 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const UA='Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e).slice(0,200)));
+await p.setUserAgent(UA);await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('omni.lang','en');localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1')});
+await p.goto('http://localhost:8899/?cb='+Date.now(),{waitUntil:'networkidle2',timeout:40000});await wait(2500);
+await p.evaluate(()=>window.__omni.wm.openApp('files'));await wait(1200);
+console.log('has #f-new-note', await p.evaluate(()=>!!document.querySelector('#f-new-note')));
+await p.evaluate(()=>document.querySelector('#f-new-note').click());await wait(500);
+console.log('has #f-ask', await p.evaluate(()=>!!document.querySelector('#f-ask')));
+console.log('windows', await p.evaluate(()=>[...document.querySelectorAll('.window')].map(w=>w.dataset.app||w.className).join(' | ')));
+console.log('html', await p.evaluate(()=>{const w=[...document.querySelectorAll('.window')].pop();return w.innerHTML.slice(0,600)}));
+console.log('errs',errs.slice(0,3));
+await b.close();

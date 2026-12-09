@@ -1,0 +1,27 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const U='https://cortex-datum.pages.dev';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.goto(U+'/manifest.webmanifest',{waitUntil:'domcontentloaded'});
+await p.evaluate(()=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('omni.lang','"en"');localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1')});
+await p.goto(U+'/?cb=store2',{waitUntil:'networkidle2'}); await wait(3000);
+const before=await p.evaluate(()=>document.querySelectorAll('#screen .itile').length);
+console.log(JSON.stringify(await p.evaluate(async()=>{
+  window.__omni.wm.openApp('store'); await new Promise(r=>setTimeout(r,1000));
+  const w=document.querySelector('.window');
+  const btn=w.querySelector('button[data-in]');
+  const id=btn&&btn.getAttribute('data-in');
+  if(btn)btn.click(); await new Promise(r=>setTimeout(r,1200));
+  const opens=w.querySelectorAll('button[data-open]').length;
+  const inss=w.querySelectorAll('button[data-in]').length;
+  return {clicked:id, opensAfter:opens, installLeft:inss, stored:localStorage.getItem('omni.installedApplets')};
+})));
+await p.evaluate(()=>{document.querySelectorAll('.window').forEach(w=>w.remove())}); await wait(800);
+const after=await p.evaluate(()=>document.querySelectorAll('#screen .itile').length);
+console.log('home tiles', before, '->', after);
+await p.reload({waitUntil:'networkidle2'}); await wait(2600);
+console.log('after reload tiles', await p.evaluate(()=>document.querySelectorAll('#screen .itile').length));
+await b.close();

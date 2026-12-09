@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage(); await p.setViewport({width:390,height:800}); const e=[]; p.on('pageerror',x=>e.push(x.message));
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle0'}); await new Promise(r=>setTimeout(r,1000));
+await p.evaluate(()=>document.dispatchEvent(new CustomEvent('omni:start'))); await new Promise(r=>setTimeout(r,500));
+await p.click('#sm-q'); await p.keyboard.type('yout'); await new Promise(r=>setTimeout(r,400));
+console.log(await p.evaluate(()=>[...document.querySelectorAll('#sm-grid .sr')].map(x=>x.innerText.replace(/\n/g,' | '))), e);
+await p.screenshot({path:'/downloads/omniverse/s-start.png'});
+await p.keyboard.press('Enter'); await new Promise(r=>setTimeout(r,800));
+console.log(await p.evaluate(()=>document.querySelector('#b-addr')&&document.querySelector('#b-addr').value));
+await b.close();

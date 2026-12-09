@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage(); await p.setViewport({width:360,height:780,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+await p.evaluateOnNewDocument(()=>{ window.__s=[]; const f=()=>{ const x=document.querySelector('#boot .s3d'); if(x) window.__s.push([Math.round(performance.now()), getComputedStyle(x).transform.slice(0,60), getComputedStyle(x).opacity]); if(performance.now()<1700) requestAnimationFrame(f); }; document.addEventListener('DOMContentLoaded',f); });
+await p.goto('http://localhost:8765/');
+await new Promise(r=>setTimeout(r,2500));
+const s = await p.evaluate(()=>window.__s); console.log(s.length, 'samples'); [0,Math.floor(s.length*.25),Math.floor(s.length*.5),Math.floor(s.length*.75),s.length-1].forEach(i=>console.log(JSON.stringify(s[i])));
+console.log('reduced', await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches));
+await b.close();

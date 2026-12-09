@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36');
+await p.setViewport({width:412,height:860,isMobile:true,hasTouch:true});
+const c=await p.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate',{rate:4});
+await p.evaluateOnNewDocument(()=>localStorage.setItem('aethon_splash_i','0'));
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(4000);
+console.log(JSON.stringify(await p.evaluate(async()=>{const r={};for(const id of ['notes','settings']){let t=performance.now();window.__omni.wm.openApp(id);r[id+'_sync']=Math.round(performance.now()-t);await new Promise(x=>requestAnimationFrame(()=>requestAnimationFrame(x)));r[id+'_2raf']=Math.round(performance.now()-t);t=performance.now();document.querySelector('.window.focus .w-close').click();r[id+'_closeSync']=Math.round(performance.now()-t);await new Promise(x=>requestAnimationFrame(()=>requestAnimationFrame(x)));r[id+'_close2raf']=Math.round(performance.now()-t);}return r})));
+await b.close();

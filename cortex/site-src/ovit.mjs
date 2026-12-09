@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 900, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','it'); localStorage.removeItem('omni.intro'); });
+await p.goto('http://127.0.0.1:8765/', { waitUntil: 'networkidle2' }); await wait(2200);
+await p.evaluate(() => { const btn=[...document.querySelectorAll('button')].find(x=>/^Entra$/.test(x.textContent.trim())); if(btn) btn.click(); }); await wait(1200);
+await p.evaluate(() => window.__omni.wm.openApp('calc')); await wait(300);
+console.log('IT calc overture:', await p.evaluate(()=>{const o=document.querySelector('.overture'); return o?o.innerText.replace(/\n+/g,' | '):'no overture';}));
+await p.screenshot({ path: '/downloads/cortex-595-overture-calc-it.png' });
+await wait(2800);
+await p.evaluate(() => window.__omni.wm.openApp('files')); await wait(300);
+console.log('IT files overture:', await p.evaluate(()=>{const o=document.querySelector('.overture'); return o?o.innerText.replace(/\n+/g,' | '):'no overture';}));
+await p.screenshot({ path: '/downloads/cortex-595-overture-files-it.png' });
+await b.close();

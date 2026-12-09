@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const p=await b.newPage(); await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+const dialogs=[]; p.on('dialog',async d=>{dialogs.push(d.message().slice(0,80)); await d.dismiss();});
+p.on('pageerror',e=>console.log('PAGEERROR',e.message.slice(0,100)));
+await p.goto('http://localhost:8899/?cb='+Date.now(),{waitUntil:'networkidle2'}); await new Promise(r=>setTimeout(r,1200));
+await p.evaluate(()=>{const e=[...document.querySelectorAll('button,a,div')].find(x=>/^Files$/i.test((x.textContent||'').trim())&&x.getBoundingClientRect().width>20); e&&e.click();}); await new Promise(r=>setTimeout(r,500));
+await p.evaluate(()=>{const c=[...document.querySelectorAll('button.chip')].find(x=>/Device storage/i.test(x.textContent||'')); c&&c.click();}); await new Promise(r=>setTimeout(r,400));
+const n0=await p.evaluate(()=>JSON.parse(localStorage.getItem('omni.files')||'[]').length);
+const inp=await p.$('#f-pickin'); console.log('input found:',!!inp);
+await inp.uploadFile('/tmp/big.bin'); await new Promise(r=>setTimeout(r,1500));
+const n1=await p.evaluate(()=>JSON.parse(localStorage.getItem('omni.files')||'[]').length);
+console.log('files before/after big.bin:',n0,n1,'dialogs:',JSON.stringify(dialogs));
+await b.close();

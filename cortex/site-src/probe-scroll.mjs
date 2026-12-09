@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+const ICON='data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#1f6fd0"/></svg>').toString('base64');
+await p.evaluateOnNewDocument((ICON)=>{ localStorage.clear();sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.lang','ar');  localStorage.setItem('omni.theme','"frost"');
+  window.OmniNative={ listApps:()=>JSON.stringify([{package:'a',label:'A app'},{package:'b',label:'B app'}]), getIcon:()=>ICON, launch(){}, appInfo(){}, uninstall(){}, isLauncher:()=>false }; }, ICON);
+await p.setViewport({width:360,height:800,isMobile:true,hasTouch:true});
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(2500);
+console.log(JSON.stringify(await p.evaluate(()=>{ const h=document.querySelector('.home.os'); const cs=getComputedStyle(h); return { scrollH:h.scrollHeight, clientH:h.clientHeight, overflow:cs.overflowY, canScroll:h.scrollHeight>h.clientHeight+2 }; })));
+await p.evaluate(()=>{ const h=document.querySelector('.home.os'); h.scrollTop = h.scrollHeight; }); await wait(500);
+console.log(JSON.stringify(await p.evaluate(()=>{ const t=document.querySelector('#home-native .app-icon'); const d=document.querySelector('.os-dock'); const tr=t.getBoundingClientRect(), dr=d.getBoundingClientRect(); return { tileBottom: Math.round(tr.bottom), dockTop: Math.round(dr.top), clear: tr.bottom <= dr.top + 2 }; })));
+await p.screenshot({path:'/tmp/native-scrolled-ar.png'});
+await b.close();

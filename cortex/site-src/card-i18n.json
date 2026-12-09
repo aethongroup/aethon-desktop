@@ -1,0 +1,80 @@
+{
+  "he": {
+    "Updates": "עדכונים",
+    "Check for updates": "בדיקת עדכונים",
+    "Checking for updates…": "בודק עדכונים…",
+    "You are on the latest version.": "יש לך את הגרסה העדכנית ביותר.",
+    "Version {v} is available.": "גרסה {v} זמינה.",
+    "Downloading… {pct}%": "מוריד… {pct}%",
+    "Downloaded. Install and restart.": "ההורדה הושלמה. התקן והפעל מחדש.",
+    "Install and restart": "התקן והפעל מחדש",
+    "Could not check for updates.": "לא ניתן היה לבדוק עדכונים.",
+    "No desktop release for this system.": "אין גרסת שולחן עבודה למערכת הזו.",
+    "The update could not be installed.": "לא ניתן היה להתקין את העדכון."
+  },
+  "fa": {
+    "Updates": "به‌روزرسانی‌ها",
+    "Check for updates": "بررسی به‌روزرسانی‌ها",
+    "Checking for updates…": "در حال بررسی به‌روزرسانی‌ها…",
+    "You are on the latest version.": "شما آخرین نسخه را دارید.",
+    "Version {v} is available.": "نسخه {v} در دسترس است.",
+    "Downloading… {pct}%": "در حال دانلود… {pct}%",
+    "Downloaded. Install and restart.": "دانلود کامل شد. نصب کنید و دوباره راه‌اندازی کنید.",
+    "Install and restart": "نصب و راه‌اندازی دوباره",
+    "Could not check for updates.": "بررسی به‌روزرسانی‌ها ممکن نشد.",
+    "No desktop release for this system.": "برای این سیستم نسخه رایانه موجود نیست.",
+    "The update could not be installed.": "نصب به‌روزرسانی ممکن نشد."
+  },
+  "ur": {
+    "Updates": "اپ ڈیٹس",
+    "Check for updates": "اپ ڈیٹس کی جانچ کریں",
+    "Checking for updates…": "اپ ڈیٹس کی جانچ ہو رہی ہے…",
+    "You are on the latest version.": "آپ تازہ ترین ورژن پر ہیں۔",
+    "Version {v} is available.": "ورژن {v} دستیاب ہے۔",
+    "Downloading… {pct}%": "ڈاؤن لوڈ ہو رہا ہے… {pct}%",
+    "Downloaded. Install and restart.": "ڈاؤن لوڈ مکمل۔ انسٹال کریں اور دوبارہ شروع کریں۔",
+    "Install and restart": "انسٹال کریں اور دوبارہ شروع کریں",
+    "Could not check for updates.": "اپ ڈیٹس کی جانچ نہیں ہو سکی۔",
+    "No desktop release for this system.": "اس سسٹم کے لیے ڈیسک ٹاپ ورژن موجود نہیں۔",
+    "The update could not be installed.": "اپ ڈیٹ انسٹال نہیں ہو سکا۔"
+  },
+  "sd": {
+    "Updates": "اپڊيٽس",
+    "Check for updates": "اپڊيٽس جي جاچ ڪريو",
+    "Checking for updates…": "اپڊيٽس جي جاچ ٿي رهي آهي…",
+    "You are on the latest version.": "توهان تازي ترين ورزن تي آهيو.",
+    "Version {v} is available.": "ورزن {v} موجود آهي.",
+    "Downloading… {pct}%": "ڊائون لوڊ ٿي رهيو آهي… {pct}%",
+    "Downloaded. Install and restart.": "ڊائون لوڊ مڪمل. انسٽال ڪريو ۽ ٻيهر شروع ڪريو.",
+    "Install and restart": "انسٽال ڪريو ۽ ٻيهر شروع ڪريو",
+    "Could not check for updates.": "اپڊيٽس جي جاچ نه ٿي سگهي.",
+    "No desktop release for this system.": "هن سسٽم لاءِ ڊيسڪ ٽاپ ورزن موجود ناهي.",
+    "The update could not be installed.": "اپڊيٽ انسٽال نه ٿي سگهي."
+  },
+  "ps": {
+    "Updates": "اپډيټونه",
+    "Check for updates": "د اپډيټونو کتنه",
+    "Checking for updates…": "د اپډيټونو کتنه روانه ده…",
+    "You are on the latest version.": "تاسو په وروستي نسخه یاست.",
+    "Version {v} is available.": "نسخه {v} شته.",
+    "Downloading… {pct}%": "ډاونلوډ کیږي… {pct}%",
+    "Downloaded. Install and restart.": "ډاونلوډ بشپړ شو. نصب یې کړئ او بیا پیل یې کړئ.",
+    "Install and restart": "نصب او بیا پیل",
+    "Could not check for updates.": "د اپډيټونو کتنه ونه شوه.",
+    "No desktop release for this system.": "د دې سیستم لپاره ډیسکټاپ نسخه نشته.",
+    "The update could not be installed.": "اپډيټ نصب نه شو."
+  },
+  "yi": {
+    "Updates": "דערהיינטיקונגען",
+    "Check for updates": "קאָנטראָלירן דערהיינטיקונגען",
+    "Checking for updates…": "מען קאָנטראָלירט דערהיינטיקונגען…",
+    "You are on the latest version.": "איר האָט די נייַסטע ווערסיע.",
+    "Version {v} is available.": "ווערסיע {v} איז פֿאַראַן.",
+    "Downloading… {pct}%": "אַראָפּלאָדירן… {pct}%",
+    "Downloaded. Install and restart.": "די אַראָפּלאָדונג איז פֿאַרטיק. אינסטאַלירט און סטאַרטערט נאָך אַמאָל.",
+    "Install and restart": "אינסטאַלירן און סטאַרטן נאָך אַמאָל",
+    "Could not check for updates.": "מען האָט נישט געקענט קאָנטראָלירן דערהיינטיקונגען.",
+    "No desktop release for this system.": "עס איז נישטאָ קיין דעסקטאָפּ ווערסיע פֿאַר דעם סיסטעם.",
+    "The update could not be installed.": "די דערהיינטיקונג האָט זיך נישט געקענט אינסטאַלירן."
+  }
+}

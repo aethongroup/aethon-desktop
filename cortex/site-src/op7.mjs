@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+const UA='Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+const BASE=process.env.BASE||'http://localhost:8899';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',userDataDir:'/tmp/p7-'+Date.now(),args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setUserAgent(UA);
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('omni.lang','en');localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1');localStorage.setItem('aethon_splash_i','0');});
+await p.setRequestInterception(true);
+p.on('request',async r=>{ if(r.url().includes('/app.js')) await wait(6000); r.continue().catch(()=>{}); });
+await p.goto(BASE+'/?cb='+Date.now(),{waitUntil:'domcontentloaded',timeout:60000});
+await wait(700);
+const d=await p.evaluate(async()=>{
+  const o=document.getElementById('cortexopen');
+  const out={overlay:!!o, t:Math.round(performance.now())};
+  if(!o) return out;
+  out.op=getComputedStyle(o).opacity; out.vis=getComputedStyle(o).visibility;
+  const kids=[...o.children].map(c=>({cls:(c.className||'')+'',w:Math.round(c.getBoundingClientRect().width),h:Math.round(c.getBoundingClientRect().height),op:getComputedStyle(c).opacity,bg:(getComputedStyle(c).backgroundImage||'').slice(0,40)}));
+  out.kids=kids;
+  const mk=[...o.querySelectorAll('div')].find(e=>(getComputedStyle(e).backgroundImage||'').startsWith('url("data:image/webp'));
+  if(mk){
+    const src=getComputedStyle(mk).backgroundImage.replace(/^url\("?/,'').replace(/"?\)$/,'');
+    out.mkFound=true; out.mkOp=getComputedStyle(mk).opacity; out.mkSize=[Math.round(mk.getBoundingClientRect().width),Math.round(mk.getBoundingClientRect().height)];
+    out.mkSrcLen=src.length;
+    out.decoded=await new Promise(res=>{const im=new Image();im.onload=()=>res([im.naturalWidth,im.naturalHeight]);im.onerror=()=>res('error');im.src=src;});
+  } else out.mkFound=false;
+  return out;
+});
+console.log(JSON.stringify(d));
+await b.close();

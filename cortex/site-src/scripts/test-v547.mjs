@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import worker from '../api-d1/cortex-worker.js';
+const api=await readFile('api-d1/cortex-worker.js','utf8'),client=await readFile('src/cloud-sync.js','utf8'),migration=await readFile('api-d1/migrations/0017_auditor_identity_rbac.sql','utf8');
+for(const x of ['cortex_auditor_users','cortex_auditor_invitations','cortex_auditor_memberships','cortex_auditor_report_grants','cortex_auditor_sessions','cortex_auditor_activity','CORTEX-AUDITOR-INVITE:','CORTEX-AUDITOR-SESSION:','/v1/auditor/invitations/accept','/v1/auditor/auth/session','auditorReportMatch','report_access_denied','auditor_membership_revoked','revokeAuditorInvitation','listAuditorActivity'])assert.ok(api.includes(x),`worker missing ${x}`);
+for(const x of ['createCloudAuditorInvitation','listCloudAuditors','revokeCloudAuditorMembership','acceptCloudAuditorInvitation','cloudAuditorSignIn','getCloudAuditorReport','revokeCloudAuditorInvitation','listCloudAuditorActivity'])assert.ok(client.includes(x),`client missing ${x}`);
+for(const x of ['role TEXT NOT NULL CHECK(role IN (\'auditor\',\'reviewer\'))','token_hash TEXT NOT NULL UNIQUE','can_view INTEGER NOT NULL DEFAULT 1','revoked_at INTEGER'])assert.ok(migration.includes(x),`migration missing ${x}`);
+let sql=[];class Stmt{constructor(s){this.s=s;this.a=[];}bind(...a){this.a=a;return this;}async first(){if(this.s.includes('SELECT * FROM cortex_auditor_users'))return null;if(this.s.includes('SELECT u.id,u.email,u.display_name AS displayName'))return null;return null;}async run(){sql.push(this.s);return {meta:{changes:1}};}async all(){return {results:[]};}}
+const env={ALLOWED_ORIGIN:'https://cortex.example',DB:{prepare:s=>new Stmt(s),batch:async xs=>{sql.push(...xs.map(x=>x.s));return [];}}};
+let r=await worker.fetch(new Request('https://api.example/v1/auditor/auth/session',{method:'POST',headers:{Origin:'https://cortex.example','Content-Type':'application/json'},body:JSON.stringify({email:'nobody@example.test',password:'incorrect-password'})}),env);assert.equal(r.status,401);assert.equal((await r.json()).error,'invalid_credentials');
+r=await worker.fetch(new Request('https://api.example/v1/auditor/reports/00000000-0000-4000-8000-000000000001',{headers:{Origin:'https://cortex.example',Authorization:'Bearer '+'A'.repeat(43)}}),env);assert.equal(r.status,401);
+const full=await readFile('api-d1/cortex-schema.sql','utf8');let q=spawnSync('python',['-c',`import sqlite3,sys\nc=sqlite3.connect(':memory:')\nc.executescript(sys.stdin.read())\nprint('schema-ok')`],{input:full,encoding:'utf8'});assert.equal(q.status,0,q.stderr);
+q=spawnSync('python',['-c',`import sqlite3,sys\nc=sqlite3.connect(':memory:')\nc.executescript('CREATE TABLE cortex_users(id TEXT PRIMARY KEY); CREATE TABLE cortex_audit_shares(id TEXT PRIMARY KEY);')\ns=sys.stdin.read();c.executescript(s);c.executescript(s);print('migration-repeat-ok')`],{input:migration,encoding:'utf8'});assert.equal(q.status,0,q.stderr);
+console.log('v5.47 auditor identity and RBAC tests: PASS');

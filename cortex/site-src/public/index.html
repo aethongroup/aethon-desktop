@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" style="background:#04100b">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://datumhq.pages.dev 'sha256-vKJDcVwcQF/KzRGsWgwGw4DfZqVmC/DIp6BYDEja2/k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: blob: data: https://datumhq.pages.dev https://aethongroup.pages.dev; frame-src https: http:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#04100b">
+<style>html{background:#04100b}</style>
+<!-- CORTEX opens with its own screen. Until 2026-12-09 the platform splash was the whole opening, on the
+     reasoning that an in-payload opening behind it would be two openings in a row (the wrapper agent's 5.16.9
+     frames, 2026-12-08 11:48). That reasoning held while there was nothing to open with; the CORTEX opening
+     now exists (public/cortex-open.js), and an opening that is written and never shown is worse than either
+     choice. The platform splash is being shortened by the wrapper so the two read as one opening: a brief
+     platform splash, then this one doing the work. The overlay paints from an inline 96px mark in its first
+     frame, never takes a tap (pointer-events:none for its whole life), and comes down on the app's own first
+     paint, with an 8.00s CSS backstop for a page that never paints. -->
+<title>CORTEX</title>
+<meta name="description" content="CORTEX — an integrated digital environment: CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.">
+<!-- A shared link has to unfurl with a title and a line of description, and an iOS home-screen
+     install has to carry the product name rather than whatever the system picks. Both are the
+     same words the page and the manifest already use; nothing here renames anything. -->
+<meta property="og:title" content="CORTEX">
+<meta property="og:description" content="CORTEX — an integrated digital environment: CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CORTEX">
+<meta property="og:image" content="https://cortex-datum.pages.dev/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:url" content="https://cortex-datum.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CORTEX">
+<meta name="twitter:description" content="CORTEX — an integrated digital environment: CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR, MARKET.">
+<meta name="twitter:image" content="https://cortex-datum.pages.dev/icon-512.png">
+<meta name="apple-mobile-web-app-title" content="CORTEX">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16">
+
+<!--PREPAINT--><script>(function(){var d=document;
+/* Language and direction before the first paint, in the shape PRISM now uses: the URL's ?lang=, then the
+   stored choice, then the device - matched the way src/i18n.js matches (exact tag, then base tag). Without
+   this the shell's <html lang="en"> paints left-to-right and only flips when app.js loads, so every Arabic
+   load showed a flash of the wrong layout with the Arabic already in the body. This decides nothing and
+   stores nothing: setLang still owns the real choice, and a language it cannot load still fails loudly. */
+try{var M={"en":"en","af":"af","am":"am","ar":"ar","az":"az","be":"be","bg":"bg","bn":"bn","bs":"bs","ca":"ca","ceb":"ceb","co":"co","cs":"cs","cy":"cy","da":"da","de":"de","el":"el","eo":"eo","es":"es","et":"et","eu":"eu","fa":"fa","fi":"fi","fr":"fr","fy":"fy","ga":"ga","gd":"gd","gl":"gl","gu":"gu","ha":"ha","haw":"haw","he":"he","hi":"hi","hr":"hr","ht":"ht","hu":"hu","hy":"hy","id":"id","ig":"ig","is":"is","it":"it","ja":"ja","jw":"jw","ka":"ka","kk":"kk","km":"km","kn":"kn","ko":"ko","ku":"ku","ky":"ky","la":"la","lo":"lo","lt":"lt","lv":"lv","mg":"mg","mi":"mi","mk":"mk","ml":"ml","mn":"mn","mr":"mr","ms":"ms","mt":"mt","my":"my","ne":"ne","nl":"nl","no":"no","ny":"ny","or":"or","pa":"pa","pl":"pl","ps":"ps","pt":"pt","ro":"ro","ru":"ru","rw":"rw","sd":"sd","si":"si","sk":"sk","sl":"sl","sm":"sm","sn":"sn","so":"so","sq":"sq","sr":"sr","su":"su","sv":"sv","sw":"sw","ta":"ta","te":"te","tg":"tg","th":"th","tl":"tl","tr":"tr","ug":"ug","uk":"uk","ur":"ur","uz":"uz","vi":"vi","xh":"xh","yi":"yi","yo":"yo","zh-cn":"zh-CN","zh-tw":"zh-TW","zu":"zu"},RT={"ar":1,"he":1,"fa":1,"ur":1,"ps":1,"ku":1,"sd":1,"yi":1,"ug":1};
+var hit=function(s){if(!s)return null;s=String(s).toLowerCase().trim();if(!s)return null;if(M[s])return M[s];var b=s.split("-")[0];return M[b]||null};
+var q=null;try{q=new URLSearchParams(location.search).get("lang")}catch(e){}
+var pick=hit(q);
+if(!pick){try{pick=hit(localStorage.getItem("omni.lang"))}catch(e){}}
+if(!pick){var tg=[];try{tg=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||""]}catch(e){}
+for(var i=0;i<tg.length&&!pick;i++)pick=hit(tg[i])}
+if(!pick)pick="en";
+d.documentElement.lang=pick;d.documentElement.dir=RT[pick]?"rtl":"ltr"}catch(e){}
+function go(){try{var b=d.body,g=function(k){try{var v=localStorage.getItem('omni.'+k);return v==null?null:JSON.parse(v)}catch(e){return null}};
+var A={ emerald: '#10b981', glass: '#5b8cff', neon: '#c04bff', frost: '#3b6bff', sunset: '#ff7a45', forest: '#2fd48a', ocean: '#2aa8ff', amoled: '#ffffff', sakura: '#ff6fa8', crimson: '#ff2d55', gold: '#ffcf4d', mint: '#2fe0b4', lavender: '#7a5ae0', graphite: '#8a93a8', cyber: '#fff200', desert: '#e0a85a', arctic: '#3a86c8' };
+var th=g('theme')||'emerald',ac=g('accent')||A[th]||'#10b981';
+b.className+=' nt boot';b.dataset.theme=th;d.documentElement.style.setProperty('--accent',ac);b.dataset.icons=g('iconShape')||'auto';
+/* The wallpaper is NOT painted here, and body[data-wallpaper] is NOT set here either. Painting it in the pre-paint step put a second full-screen
+   picture on the way to the app - a coloured screen before the opening screen. Only the flat theme
+   background is painted now, and app.js applies the wallpaper once the app is up, so the launch is
+   one continuous background and then the app. */
+var r=window.requestAnimationFrame||function(f){setTimeout(f,32)};r(function(){r(function(){b.classList.remove('nt')})})}catch(e){}}
+if(d.body)go();else{var mo=new MutationObserver(function(){if(d.body){mo.disconnect();go()}});mo.observe(d.documentElement,{childList:true})}})();</script><!--/PREPAINT-->
+<style>
+html,body{margin:0;background:#04100b}
+body.nt,body.nt *,body.nt *::before,body.nt *::after{transition:none!important}
+</style>
+<!-- The shell without its stylesheet. app.css is one file over the network and a fetch can fail:
+     offline, a captive portal, a proxy, a truncated cached body. When it does, the page used to be a
+     column of black text on the near-black background, because the only rule that survived was the
+     two-line background fill below. These rules are deliberately plain and sit BEFORE the link, so
+     app.css overrides every one of them at equal specificity when it does arrive. tests/fallback-css.mjs
+     loads the page with /app.css aborted and asserts what a person would see. -->
+<style>
+html,body{margin:0;background:#04100b;color:#e8f5ee;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
+#root{min-height:100vh}
+#topbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.04);color:#e8f5ee}
+/* A phone gets no desktop chrome. app.css hides the top bar and the taskbar for body[data-ui="phone"],
+   for tv, and below its 760px phone breakpoint (src/ui.js: desktop is width>760 and height>=460). Without
+   the same rules here, a failed stylesheet hands a phone a desktop window frame - a second design, in the
+   one state where something has already gone wrong. tests/fallback-css.mjs checks both widths. */
+body[data-ui="phone"] #topbar,body[data-ui="phone"] #taskbar,body.tv #topbar{display:none}
+@media (max-width:760px),(max-height:459px){#topbar,#taskbar{display:none}}
+.tb-btn,.hs-b{min-width:36px;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font:inherit}
+.home-search{display:flex;align-items:center;gap:6px;padding:10px 12px}
+.hs-btns{display:flex;gap:6px}
+#hs-input{flex:1;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:inherit}
+.app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;padding:12px}
+/* The longest label in the set is "Developer Accounts" and the widest single word is "Converter": the
+   tile is sized for those, not for the average, and the label wraps to two lines and shrinks rather than
+   running past the tile edge. tests/fallback-css.mjs measures every tile against its own box. */
+.app-icon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;padding:8px 5px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;font:600 12.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;text-align:center;overflow-wrap:break-word;word-break:normal;hyphens:auto}
+.os-dock{display:flex;gap:10px;justify-content:center;padding:10px;background:rgba(255,255,255,.04)}
+#lang-modal{background:#04100b;color:inherit}
+</style>
+<link rel="stylesheet" href="/app.css?v=5218-02edbfb8">
+<meta name="build" content="20261209084814">
+</head>
+<body>
+
+<script src="/cortex-open.js?v=1" data-open="1"></script>
+
+<div id="root" hidden>
+  <div id="topbar">
+    <button id="tb-home" class="tb-btn" title="OMNI HOME">◮</button>
+    <div id="tb-title">CORTEX</div>
+    <div id="tb-clock"></div>
+    <span id="tb-offline" class="badge local" hidden>OFFLINE</span>
+    <button id="tb-notif" class="tb-btn" title="Notifications"><svg class="mk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0111 0c0 4 1.5 5.5 1.5 5.5H5S6.5 14 6.5 10z"/><path d="M10 19a2 2 0 004 0"/></svg><i id="notif-dot" hidden></i></button>
+    <button id="tb-apps" class="tb-btn" title="All apps">⊞</button>
+    <button id="tb-switch" class="tb-btn" title="Open apps">▢</button>
+    <button id="tb-full" class="tb-btn" title="Fullscreen">⛶</button>
+  </div>
+  <div id="screen"></div>
+  <div id="taskbar" hidden></div>
+  <div id="lang-modal" hidden></div>
+  <div id="notif-panel" hidden></div>
+</div>
+<script src="https://datumhq.pages.dev/datum-account.js" defer></script>
+<script src="/app.js?v=5221-6c679b2f" defer></script>
+</body>
+</html>

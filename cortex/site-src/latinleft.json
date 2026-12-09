@@ -1,0 +1,4371 @@
+{
+ "am": [
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "Start",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "and",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "search",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "close",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "window",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "next",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የር"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "የጣቢያ አድራሻ፣ ለምሳሌ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "የጣቢያ አድራሻ፣ ለምሳሌ youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "መግባት የአገልጋይ ውል POST/v1/auth/sesion ይጠቀማል። የተመለሰው የመዳረሻ ቶከን በማህደረ ትውስታ ውስጥ ይቆያል እ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "sesion",
+   "መግባት የአገልጋይ ውል POST/v1/auth/sesion ይጠቀማል። የተመለሰው የመዳረሻ ቶከን በማህደረ ትውስታ ውስጥ ይቆያል እ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "ተመሳሳይ CORTEX በስልክዎ ላይ እንደ የተጫነ መተግበሪያ። የተፈረመ የመልቀቂያ ግንባታ ፣ በ emulator ላይ ምልክት የተ"
+  ]
+ ],
+ "ar": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "عنوان الموقع، على سبيل المثال youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "عنوان الموقع، على سبيل المثال youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "يستخدم تسجيل الدخول عقد الخادم POST /v1/auth/session. يبقى رمز الوصول الذي تم إر"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "يستخدم تسجيل الدخول عقد الخادم POST /v1/auth/session. يبقى رمز الوصول الذي تم إر"
+  ]
+ ],
+ "be": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Выкарыстоўвайце ў Creator"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "Education",
+   "Дэманстрацыя Education world: лекцыйныя аўдыторыі і лабараторыі будуць жыць тут."
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "world",
+   "Дэманстрацыя Education world: лекцыйныя аўдыторыі і лабараторыі будуць жыць тут."
+  ],
+  [
+   "Arctic Blue",
+   "Arctic",
+   "Arctic Blue"
+  ],
+  [
+   "Arctic Blue",
+   "Blue",
+   "Arctic Blue"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Orbit",
+   "Orbit: плаваюць карты на бясконцым палатне. Завулкі: вокны ў гарызантальных пало"
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Адрас сайта, напрыклад youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Адрас сайта, напрыклад youm7.com"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "Праглядзіце сховішча тэлефона ў Files."
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "Worker",
+   "Абараніце ўваход з дапамогай кода на аснове часу з праграмы аўтэнтыфікацыі. Нала"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Для ўваходу выкарыстоўваецца дагавор сервера POST /v1/auth/session. Вярнуты марк"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Для ўваходу выкарыстоўваецца дагавор сервера POST /v1/auth/session. Вярнуты марк"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ]
+ ],
+ "bg": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Използвайте в Creator"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "Education",
+   "Демонстрация на Education world: лекционните зали и лабораториите ще живеят тук."
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "world",
+   "Демонстрация на Education world: лекционните зали и лабораториите ще живеят тук."
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex злато"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Адрес на сайта, например youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Адрес на сайта, например youm7.com"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "Идентификационните данни не се запазват. Използвайте HTTPS в производството. Изк"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Входът използва договора за сървър POST /v1/auth/session. Върнатият маркер за до"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Входът използва договора за сървър POST /v1/auth/session. Върнатият маркер за до"
+  ],
+  [
+   "CORTEX Player",
+   "Player",
+   "CORTEX Player"
+  ],
+  [
+   "DATUM Campus",
+   "Campus",
+   "DATUM Campus"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "Fit",
+   "Fit",
+   "Fit"
+  ],
+  [
+   "AETHON Campus",
+   "Campus",
+   "AETHON Campus"
+  ]
+ ],
+ "bn": [
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "আপনার ফোন স্টোরেজ ব্রাউজ করতে, CORTEX-এর Android All ফাইল অ্যাক্সেসের অনুমতি প্র"
+  ],
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "Left",
+   "নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা"
+  ],
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "Right",
+   "নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "সাইটের ঠিকানা, যেমন youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "সাইটের ঠিকানা, যেমন youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "সাইন-ইন সার্ভার চুক্তি POST /v1/auth/session ব্যবহার করে। ফিরে আসা অ্যাক্সেস টোক"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "সাইন-ইন সার্ভার চুক্তি POST /v1/auth/session ব্যবহার করে। ফিরে আসা অ্যাক্সেস টোক"
+  ]
+ ],
+ "el": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Χρήση στο Creator"
+  ],
+  [
+   "App",
+   "App",
+   "App"
+  ],
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (προεπιλογή)"
+  ],
+  [
+   "Commerce world demo: storefronts and market stalls. Trading is not enabled.",
+   "Commerce",
+   "Commerce world demo: βιτρίνες και πάγκοι αγοράς. Η συναλλαγή δεν είναι ενεργοποι"
+  ],
+  [
+   "Commerce world demo: storefronts and market stalls. Trading is not enabled.",
+   "world",
+   "Commerce world demo: βιτρίνες και πάγκοι αγοράς. Η συναλλαγή δεν είναι ενεργοποι"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "Science Lab",
+   "Science",
+   "Science Lab"
+  ],
+  [
+   "Science Lab",
+   "Lab",
+   "Science Lab"
+  ],
+  [
+   "Return to hub",
+   "hub",
+   "Επιστροφή στο hub"
+  ],
+  [
+   "Identities are local in this build; only your own address resolves here.",
+   "build",
+   "Οι ταυτότητες είναι τοπικές σε αυτό το build. μόνο η δική σας διεύθυνση επιλύετα"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "web",
+   "Η λειτουργία επιφάνειας εργασίας έχει κινητά παράθυρα, μενού Έναρξη και συντομεύ"
+  ],
+  [
+   "Internet",
+   "Internet",
+   "Internet"
+  ],
+  [
+   "Pasted playlist",
+   "playlist",
+   "Επικολλήθηκε playlist"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Γυαλί Aurora"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Midnight Neon",
+   "Midnight",
+   "Midnight Neon"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "Midnight Neon"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Fajr",
+   "Fajr",
+   "Fajr"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Διεύθυνση τοποθεσίας, για παράδειγμα youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Διεύθυνση τοποθεσίας, για παράδειγμα youm7.com"
+  ],
+  [
+   "Handle (your cortex:// address)",
+   "Handle",
+   "Handle (η διεύθυνση cortex://)"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "web",
+   "Αυτό είναι ένα πρώιμο web build (PWA). Εκτελείται στη συσκευή σας. Οι χώροι που "
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "build",
+   "Αυτό είναι ένα πρώιμο web build (PWA). Εκτελείται στη συσκευή σας. Οι χώροι που "
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Update & Package Manager",
+   "Update",
+   "Update & Package Manager"
+  ],
+  [
+   "Update & Package Manager",
+   "Package",
+   "Update & Package Manager"
+  ],
+  [
+   "Update & Package Manager",
+   "Manager",
+   "Update & Package Manager"
+  ],
+  [
+   "Run in sandbox",
+   "sandbox",
+   "Εκτέλεση στο sandbox"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Η είσοδος χρησιμοποιεί τη σύμβαση διακομιστή POST /v1/auth/session. Το επιστρεφό"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Η είσοδος χρησιμοποιεί τη σύμβαση διακομιστή POST /v1/auth/session. Το επιστρεφό"
+  ],
+  [
+   "Avatar",
+   "Avatar",
+   "Avatar"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sandbox",
+   "Εκτελέστε το HTML προγραμματιστή σε ένα απομονωμένο sandbox και διαχειριστείτε τ"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "Hotspot",
+   "Hotspot",
+   "Hotspot"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 ή 11, 64-bit. Το πρόγραμμα εγκατάστασης δεν έχει υπογραφεί ακόμη με κ"
+  ]
+ ],
+ "fa": [
+  [
+   "Use in Creator",
+   "Creator",
+   "استفاده در Creator"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Stream failed. Press next.",
+   "next",
+   "جریان ناموفق بود. next را فشار دهید."
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "آدرس سایت، برای مثال youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "آدرس سایت، برای مثال youm7.com"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "فضای ذخیره سازی تلفن را در Files مرور کنید."
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "Secret",
+   "از ورود به سیستم با یک کد مبتنی بر زمان از یک برنامه احراز هویت محافظت کنید. قبل"
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "Worker",
+   "از ورود به سیستم با یک کد مبتنی بر زمان از یک برنامه احراز هویت محافظت کنید. قبل"
+  ],
+  [
+   "Refresh security center",
+   "Refresh",
+   "مرکز امنیتی Refresh"
+  ],
+  [
+   "Set up authenticator",
+   "Authenticator",
+   "Authenticator را تنظیم کنید"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ورود به سیستم از قرارداد سرور POST /v1/auth/session استفاده می کند. رمز دسترسی ب"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "ورود به سیستم از قرارداد سرور POST /v1/auth/session استفاده می کند. رمز دسترسی ب"
+  ],
+  [
+   "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "Edit",
+   "به CORTEX خوش آمدید. این یک یادداشت نمونه است: برای تغییر آن، روی Edit ضربه بزنی"
+  ]
+ ],
+ "gu": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "સાઇટ સરનામું, ઉદાહરણ તરીકે youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "સાઇટ સરનામું, ઉદાહરણ તરીકે youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "સાઇન-ઇન સર્વર કરાર POST /v1/auth/session નો ઉપયોગ કરે છે. પરત કરેલ એક્સેસ ટોકન મ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "સાઇન-ઇન સર્વર કરાર POST /v1/auth/session નો ઉપયોગ કરે છે. પરત કરેલ એક્સેસ ટોકન મ"
+  ]
+ ],
+ "he": [
+  [
+   "A shop front for products. Trading is not enabled in this build.",
+   "build",
+   "חזית חנות למוצרים. המסחר אינו מופעל ב-build זה."
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "כדי לעיין באחסון הטלפון שלך, CORTEX זקוק להרשאת הגישה ל-Android All files. אתה מ"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "files",
+   "כדי לעיין באחסון הטלפון שלך, CORTEX זקוק להרשאת הגישה ל-Android All files. אתה מ"
+  ],
+  [
+   "Arctic Blue",
+   "Arctic",
+   "Arctic Blue"
+  ],
+  [
+   "Arctic Blue",
+   "Blue",
+   "Arctic Blue"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "כתובת האתר, למשל youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "כתובת האתר, למשל youm7.com"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Create and manage CORTEX app manifests and starter projects. Project source is not executed by this build.",
+   "build",
+   "צור ונהל מניפסטים של אפליקציית CORTEX ופרויקטים למתחילים. מקור הפרויקט אינו מבוצ"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "האישורים אינם נשמרים. השתמש ב-HTTPS בייצור. חריגות נקודות קצה מקומיות מוגבלות לפ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "הכניסה משתמשת בחוזה השרת POST /v1/auth/session. אסימון הגישה שהוחזר נשאר בזיכרון"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "הכניסה משתמשת בחוזה השרת POST /v1/auth/session. אסימון הגישה שהוחזר נשאר בזיכרון"
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "Everything",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "you",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "open",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "stays",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "on",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "this",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ],
+  [
+   "This screen is yours. Everything you open stays on this device.",
+   "device",
+   "המסך הזה הוא שלך. Everything you open stays on this device."
+  ]
+ ],
+ "hi": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "साइट का पता, उदाहरण के लिए youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "साइट का पता, उदाहरण के लिए youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "साइन-इन सर्वर अनुबंध POST /v1/auth/session का उपयोग करता है। लौटाया गया एक्सेस ट"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "साइन-इन सर्वर अनुबंध POST /v1/auth/session का उपयोग करता है। लौटाया गया एक्सेस ट"
+  ]
+ ],
+ "hy": [
+  [
+   "Single-device preview. Multiplayer, portals between worlds and user-built 3D spaces are later milestones.",
+   "Multiplayer",
+   "Մեկ սարքի նախադիտում: Multiplayer-ը, պորտալները աշխարհների միջև և օգտագործողների"
+  ],
+  [
+   "Use in Creator",
+   "Creator",
+   "Օգտագործեք Creator-ում"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Deep Space",
+   "Deep",
+   "Deep Space"
+  ],
+  [
+   "Deep Space",
+   "Space",
+   "Deep Space"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "Սեղանի ռեժիմն ունի շարժական պատուհաններ, Start ընտրացանկ և ստեղնաշարի դյուրանցու"
+  ],
+  [
+   "Dock position",
+   "Dock",
+   "Dock դիրքը"
+  ],
+  [
+   "Arctic Blue",
+   "Arctic",
+   "Arctic Blue"
+  ],
+  [
+   "Arctic Blue",
+   "Blue",
+   "Arctic Blue"
+  ],
+  [
+   "Galaxy",
+   "Galaxy",
+   "Galaxy"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ոսկի"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex ցանց"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Կայքի հասցեն, օրինակ՝ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Կայքի հասցեն, օրինակ՝ youm7.com"
+  ],
+  [
+   "Handle needs 3 to 24 letters or numbers",
+   "Handle",
+   "Handle-ին անհրաժեշտ է 3-ից 24 տառ կամ թվեր"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Multiplayer",
+   "Աշխարհները ցուցադրվում են այս սարքում: Համօգտագործվող գրացուցակը ակտիվ է Browser"
+  ],
+  [
+   "Clipboard unavailable; select and copy the token manually.",
+   "Clipboard",
+   "Clipboard անհասանելի է; ընտրեք և պատճենեք նշանը ձեռքով:"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Մուտքն օգտագործում է սերվերի պայմանագիրը POST /v1/auth/sesion: Վերադարձված մուտք"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "sesion",
+   "Մուտքն օգտագործում է սերվերի պայմանագիրը POST /v1/auth/sesion: Վերադարձված մուտք"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "AETHON Campus",
+   "Campus",
+   "AETHON Campus"
+  ]
+ ],
+ "ka": [
+  [
+   "All CORTEX data in this build is stored in this browser only.",
+   "build",
+   "ყველა CORTEX მონაცემი ამ build-ში ინახება მხოლოდ ამ ბრაუზერში."
+  ],
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (ნაგულისხმევი)"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "დესკტოპის რეჟიმს აქვს მოძრავი ფანჯრები, Start მენიუ და კლავიატურის მალსახმობები."
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Aurora Glass"
+  ],
+  [
+   "Aurora Glass",
+   "Glass",
+   "Aurora Glass"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ოქრო"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex ბადე"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "საიტის მისამართი, მაგალითად youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "საიტის მისამართი, მაგალითად youm7.com"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Multiplayer",
+   "სამყაროების რენდერი ამ მოწყობილობაზე. გაზიარებული დირექტორია პირდაპირ ეთერშია ბრ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "შესვლა იყენებს სერვერის კონტრაქტს POST /v1/auth/session. დაბრუნებული წვდომის ჟეტ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "შესვლა იყენებს სერვერის კონტრაქტს POST /v1/auth/session. დაბრუნებული წვდომის ჟეტ"
+  ],
+  [
+   "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "Pin",
+   "კეთილი იყოს თქვენი მობრძანება CORTEX-ში. ეს არის შენიშვნის ნიმუში: შეეხეთ „რედაქ"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "build",
+   "იგივე CORTEX თქვენს ტელეფონზე, როგორც დაინსტალირებული აპლიკაცია. ხელმოწერილი გამ"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "builds",
+   "Windows 10 ან 11, 64 ბიტიანი. ინსტალერი ჯერ არ არის კოდით ხელმოწერილი, ამიტომ Wi"
+  ]
+ ],
+ "kk": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Creator қолданбасында пайдаланыңыз"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office хабы"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Сайт мекенжайы, мысалы youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Сайт мекенжайы, мысалы youm7.com"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Жүйеге кіру POST /v1/auth/session сервер келісімін пайдаланады. Қайтарылған қаты"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Жүйеге кіру POST /v1/auth/session сервер келісімін пайдаланады. Қайтарылған қаты"
+  ]
+ ],
+ "km": [
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (លំនាំដើម)"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "អ្នកបង្កើត Pro"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "ដើម្បីរកមើលទំហំផ្ទុកទូរសព្ទរបស់អ្នក CORTEX ត្រូវការការអនុញ្ញាតចូលប្រើឯកសារ Andro"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "កញ្ចក់ Aurora"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Deep nebula",
+   "nebula",
+   "nebula ជ្រៅ"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "មាស Hex"
+  ],
+  [
+   "Hex grid",
+   "hex",
+   "ក្រឡាចត្រង្គ hex"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "សំណាញ់ Lagoon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "mint",
+   "សំណាញ់ mint"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "អូសផ្ទៃខាងក្រោយទៅដាក់។ បញ្ជា (Ctrl) + ពង្រីកកង់។ សង្កត់ orb ហើយបក់ឆ្ពោះទៅរកកម្មវ"
+  ],
+  [
+   "Fajr",
+   "Fajr",
+   "Fajr"
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Lanes",
+   "គន្លង៖ សន្លឹកបៀអណ្តែតលើផ្ទាំងក្រណាត់គ្មានទីបញ្ចប់។ Lanes : បង្អួចនៅក្នុងផ្លូវផ្ដ"
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Deck",
+   "គន្លង៖ សន្លឹកបៀអណ្តែតលើផ្ទាំងក្រណាត់គ្មានទីបញ្ចប់។ Lanes : បង្អួចនៅក្នុងផ្លូវផ្ដ"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "អាសយដ្ឋានគេហទំព័រ ឧទាហរណ៍ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "អាសយដ្ឋានគេហទំព័រ ឧទាហរណ៍ youm7.com"
+  ],
+  [
+   "Los Angeles",
+   "Los",
+   "ទីក្រុង Los Angeles"
+  ],
+  [
+   "Los Angeles",
+   "Angeles",
+   "ទីក្រុង Los Angeles"
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "ជ្រើសរើស CORTEX នៅក្នុងអេក្រង់កម្មវិធី Home បន្ទាប់មកត្រលប់មកវិញ។"
+  ],
+  [
+   "Install built-in apps onto your Home. Free; everything runs on this device.",
+   "Home",
+   "ដំឡើងកម្មវិធីដែលភ្ជាប់មកជាមួយនៅលើ Home របស់អ្នក។ ឥតគិតថ្លៃ; អ្វីគ្រប់យ៉ាងដំណើរកា"
+  ],
+  [
+   "Create and manage CORTEX app manifests and starter projects. Project source is not executed by this build.",
+   "manifests",
+   "បង្កើត និងគ្រប់គ្រងកម្មវិធី CORTEX manifests និងគម្រោងចាប់ផ្តើម។ ប្រភពគម្រោងមិនត"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "នាំចេញ manifest"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback បានបរាជ័យ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ការចូលប្រើកិច្ចសន្យាម៉ាស៊ីនមេ POST /v1/auth/session ។ សញ្ញាសម្ងាត់នៃការចូលប្រើដែ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "ការចូលប្រើកិច្ចសន្យាម៉ាស៊ីនមេ POST /v1/auth/session ។ សញ្ញាសម្ងាត់នៃការចូលប្រើដែ"
+  ],
+  [
+   "Avatar",
+   "Avatar",
+   "Avatar"
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "endpoint",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "sign-in",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "devices",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "and",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "builds",
+   "Windows 10 ឬ 11, 64 ប៊ីត។ កម្មវិធីដំឡើងមិនទាន់បានចុះហត្ថលេខាលើកូដនៅឡើយទេ ដូច្នេះ"
+  ]
+ ],
+ "kn": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ಸೈಟ್ ವಿಳಾಸ, ಉದಾಹರಣೆಗೆ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ಸೈಟ್ ವಿಳಾಸ, ಉದಾಹರಣೆಗೆ youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ಸೈನ್-ಇನ್ ಸರ್ವರ್ ಒಪ್ಪಂದ POST /v1/auth/session ಅನ್ನು ಬಳಸುತ್ತದೆ. ಹಿಂತಿರುಗಿದ ಪ್ರವೇಶ "
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "ಸೈನ್-ಇನ್ ಸರ್ವರ್ ಒಪ್ಪಂದ POST /v1/auth/session ಅನ್ನು ಬಳಸುತ್ತದೆ. ಹಿಂತಿರುಗಿದ ಪ್ರವೇಶ "
+  ]
+ ],
+ "ky": [
+  [
+   "Go",
+   "Go",
+   "Go"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space жарыяланды"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex алтын"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex тор"
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Сайттын дареги, мисалы youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Сайттын дареги, мисалы youm7.com"
+  ],
+  [
+   "Shared cortex:// directory live; external integration and developer interfaces planned.",
+   "Shared",
+   "Shared cortex:// каталогу түз; тышкы интеграция жана иштеп чыгуучу интерфейстери"
+  ],
+  [
+   "AMOLED Black",
+   "Black",
+   "AMOLED Black"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Aurora Glass"
+  ],
+  [
+   "Aurora Glass",
+   "Glass",
+   "Aurora Glass"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Deep Space",
+   "Deep",
+   "Deep Space"
+  ],
+  [
+   "Deep Space",
+   "Space",
+   "Deep Space"
+  ],
+  [
+   "Desert Sand",
+   "Desert",
+   "Desert Sand"
+  ],
+  [
+   "Desert Sand",
+   "Sand",
+   "Desert Sand"
+  ],
+  [
+   "Dune",
+   "Dune",
+   "Dune"
+  ],
+  [
+   "Leaf",
+   "Leaf",
+   "Leaf"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Midnight Neon",
+   "Midnight",
+   "Midnight Neon"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "Midnight Neon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Royal Gold",
+   "Royal",
+   "Royal Gold"
+  ],
+  [
+   "Royal Gold",
+   "Gold",
+   "Royal Gold"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Developer Accounts",
+   "Accounts",
+   "Developer Accounts"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "Каттоо маалыматтары сакталган эмес. Өндүрүштө HTTPS колдонуңуз. Жергиликтүү акыр"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Кирүү POST /v1/auth/session сервер келишимин колдонот. Кайтарылган мүмкүндүк алу"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Кирүү POST /v1/auth/session сервер келишимин колдонот. Кайтарылган мүмкүндүк алу"
+  ],
+  [
+   "CORTEX Weather",
+   "Weather",
+   "CORTEX Weather"
+  ],
+  [
+   "Initialized",
+   "Initialized",
+   "Initialized"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "Emerald Gold"
+  ],
+  [
+   "Emerald Gold",
+   "Gold",
+   "Emerald Gold"
+  ],
+  [
+   "Classic",
+   "Classic",
+   "Classic"
+  ],
+  [
+   "Lanes",
+   "Lanes",
+   "Lanes"
+  ],
+  [
+   "Core",
+   "Core",
+   "Core"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "Fit",
+   "Fit",
+   "Fit"
+  ],
+  [
+   "Hotspot",
+   "Hotspot",
+   "Hotspot"
+  ],
+  [
+   "Ring",
+   "Ring",
+   "Ring"
+  ],
+  [
+   "Small",
+   "Small",
+   "Small"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 же 11, 64-бит. Орноткучко азырынча код кол коюла элек, андыктан Windo"
+  ]
+ ],
+ "lo": [
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (ຄ່າເລີ່ມຕົ້ນ)"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "ຜູ້ສ້າງ Pro"
+  ],
+  [
+   "Tap a tool, then tap the grid to place it. It shows up in the 3D scene of your space. Saved on this device.",
+   "scene",
+   "ແຕະເຄື່ອງມືໃດໜຶ່ງ, ຈາກນັ້ນແຕະຕາຂ່າຍເພື່ອວາງມັນ. ມັນສະແດງຢູ່ໃນ scene 3D ຂອງພື້ນທີ"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space ຈັດພີມມາ"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "web",
+   "ໂໝດເດັສທັອບມີໜ້າຕ່າງທີ່ສາມາດເຄື່ອນຍ້າຍໄດ້, ເມນູເລີ່ມຕົ້ນ ແລະປຸ່ມລັດແປ້ນພິມ. ໂໝດໂ"
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "launcher",
+   "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell."
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "shell",
+   "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell."
+  ],
+  [
+   "Opens Android settings so you can choose CORTEX as the home app.",
+   "home",
+   "ເປີດການຕັ້ງຄ່າ Android ເພື່ອໃຫ້ທ່ານສາມາດເລືອກ CORTEX ເປັນແອັບ home ໄດ້."
+  ],
+  [
+   "Set CORTEX as the default home app",
+   "home",
+   "ຕັ້ງ CORTEX ເປັນແອັບ home ເລີ່ມຕົ້ນ"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "ເພື່ອເອີ້ນເບິ່ງບ່ອນເກັບຂໍ້ມູນໂທລະສັບຂອງທ່ານ, CORTEX ຕ້ອງການສິດອະນຸຍາດເຂົ້າເຖິງໄຟ"
+  ],
+  [
+   "TV hero panel",
+   "hero",
+   "ແຜງໂທລະທັດ hero"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Ember mesh",
+   "Ember",
+   "ຕາຫນ່າງ Ember"
+  ],
+  [
+   "Galaxy",
+   "Galaxy",
+   "Galaxy"
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ຄໍາ"
+  ],
+  [
+   "Hex grid",
+   "hex",
+   "ຕາຂ່າຍ hex"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "ຕາຫນ່າງ Lagoon"
+  ],
+  [
+   "Low poly violet",
+   "poly",
+   "poly violet ຕໍ່າ"
+  ],
+  [
+   "Low poly violet",
+   "violet",
+   "poly violet ຕໍ່າ"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "ເວລາທ່ຽງຄືນ Neon"
+  ],
+  [
+   "Mint mesh",
+   "mint",
+   "ຕາຫນ່າງ mint"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "flick",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "app",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Flip through your windows",
+   "Flip",
+   "Flip ຜ່ານປ່ອງຢ້ຽມຂອງທ່ານ"
+  ],
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "app",
+   "ເປີດ app ຈາກແຖບຂ້າງລຸ່ມນີ້. ໃຊ້ Alt + ຊ້າຍແລະຂວາ, ຫຼືແຕະປ່ອງຢ້ຽມຂ້າງ, ເພື່ອພິກ."
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Orbit",
+   "Orbit: ບັດທີ່ລອຍຢູ່ເທິງຜ້າໃບທີ່ບໍ່ສິ້ນສຸດ. ເລນ: ປ່ອງຢ້ຽມໃນເລນຕາມລວງນອນ. Deck: ມື"
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Deck",
+   "Orbit: ບັດທີ່ລອຍຢູ່ເທິງຜ້າໃບທີ່ບໍ່ສິ້ນສຸດ. ເລນ: ປ່ອງຢ້ຽມໃນເລນຕາມລວງນອນ. Deck: ມື"
+  ],
+  [
+   "Import bookmarks file",
+   "bookmarks",
+   "ນໍາເຂົ້າໄຟລ໌ bookmarks"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "pins",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫ"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "bookmarks",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫ"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "bookmarks",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫ"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ທີ່ຢູ່ເວັບໄຊ, ຕົວຢ່າງ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ທີ່ຢູ່ເວັບໄຊ, ຕົວຢ່າງ youm7.com"
+  ],
+  [
+   "This page is outside CORTEX. For your safety it opens in your browser, not inside the app.",
+   "app",
+   "ໜ້ານີ້ຢູ່ນອກ CORTEX. ເພື່ອຄວາມປອດໄພຂອງທ່ານ, ມັນເປີດຢູ່ໃນຕົວທ່ອງເວັບຂອງທ່ານ, ບໍ່ແ"
+  ],
+  [
+   "Handle needs 3 to 24 letters or numbers",
+   "Handle",
+   "Handle ຕ້ອງການ 3 ຫາ 24 ຕົວອັກສອນ ຫຼືຕົວເລກ"
+  ],
+  [
+   "Los Angeles",
+   "Los",
+   "Los Angeles"
+  ],
+  [
+   "Los Angeles",
+   "Angeles",
+   "Los Angeles"
+  ],
+  [
+   "Mumbai",
+   "Mumbai",
+   "Mumbai"
+  ],
+  [
+   "Stopwatch with laps and a countdown timer.",
+   "laps",
+   "ໂມງຈັບເວລາດ້ວຍການ laps ແລະໂມງນັບຖອຍຫຼັງ."
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "ເລືອກ CORTEX ໃນໜ້າຈໍແອັບ Home, ຈາກນັ້ນກັບມາ."
+  ],
+  [
+   "Dock is full",
+   "Dock",
+   "Dock ເຕັມ"
+  ],
+  [
+   "Remove from dock",
+   "dock",
+   "ເອົາອອກຈາກ dock"
+  ],
+  [
+   "These apps were removed from the home screen. They are still in the app list and in search.",
+   "app",
+   "ແອັບເຫຼົ່ານີ້ຖືກລຶບອອກຈາກໜ້າຈໍຫຼັກແລ້ວ. ພວກເຂົາເຈົ້າຍັງຢູ່ໃນບັນຊີລາຍຊື່ app ແລະຊ"
+  ],
+  [
+   "Blocked. Open the site or app settings, allow it, then tap Retry.",
+   "app",
+   "ບລັອກ. ເປີດ​ການ​ຕັ້ງ​ຄ່າ​ເວັບ​ໄຊ​ຫຼື app, ອະ​ນຸ​ຍາດ​ໃຫ້​ມັນ, ຫຼັງ​ຈາກ​ນັ້ນ​ແຕະ​ທ"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "ຊອກຫາບ່ອນເກັບຂໍ້ມູນໂທລະສັບໃນ Files."
+  ],
+  [
+   "Search apps, windows, worlds, or type a cortex:// address",
+   "worlds",
+   "ຊອກຫາແອັບຯ, windows, worlds ຫຼືພິມ cortex:// address"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "spaces",
+   "ນີ້ແມ່ນການສ້າງເວັບໄຊຕ໌ຕົ້ນ (PWA). ມັນແລ່ນຢູ່ໃນອຸປະກອນຂອງທ່ານ; spaces ທີ່​ທ່ານ​ເຜ"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "render",
+   "ໂລກ render ໃນ ອຸ ປະ ກອນ ນີ້ . ໄດເລກະທໍລີທີ່ໃຊ້ຮ່ວມກັນແມ່ນມີຊີວິດຢູ່ໃນ Browser; ມ"
+  ],
+  [
+   "Bookmarks and history",
+   "Bookmarks",
+   "Bookmarks ແລະປະຫວັດສາດ"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "ສົ່ງອອກ manifest"
+  ],
+  [
+   "Manifest error",
+   "manifest",
+   "ຄວາມຜິດພາດ manifest"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback ລົ້ມເຫລວ"
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "opaque-origin",
+   "ດໍາເນີນການ HTML ຂອງຜູ້ພັດທະນາໃນ iframe ທີ່ໂດດດ່ຽວ, opaque-origin. ສະຄຣິບຖືກຈຳກັດ"
+  ],
+  [
+   "Run in sandbox",
+   "sandbox",
+   "ແລ່ນໃນ sandbox"
+  ],
+  [
+   "Show manifest example",
+   "manifest",
+   "ສະແດງຕົວຢ່າງ manifest"
+  ],
+  [
+   "API endpoint",
+   "endpoint",
+   "API endpoint"
+  ],
+  [
+   "API endpoint saved.",
+   "endpoint",
+   "ບັນທຶກ API endpoint ແລ້ວ."
+  ],
+  [
+   "Add this secret to your authenticator app: ",
+   "authenticator",
+   "ເພີ່ມຄວາມລັບນີ້ໃສ່ແອັບ authenticator ຂອງທ່ານ:"
+  ],
+  [
+   "Clipboard unavailable; select and copy the token manually.",
+   "Clipboard",
+   "Clipboard ບໍ່ສາມາດໃຊ້ໄດ້; ເລືອກແລະຄັດລອກ token ດ້ວຍຕົນເອງ."
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "ບໍ່ໄດ້ບັນທຶກຂໍ້ມູນປະຈຳຕົວ. ໃຊ້ HTTPS ໃນການຜະລິດ. ການຍົກເວັ້ນຈຸດສິ້ນສຸດໃນທ້ອງຖິ່ນ"
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "authenticator",
+   "ປົກປ້ອງການເຂົ້າສູ່ລະບົບດ້ວຍລະຫັດຕາມເວລາຈາກແອັບ authenticator. ຕັ້ງຄ່າຄວາມລັບຂອງຜ"
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "metadata",
+   "ຈັດຄິວຕົວຢ່າງການປ່ຽນແປງ metadata ເພື່ອກວດສອບການລວມເຂົ້າກັນ, ຈາກນັ້ນ synchronize "
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "synchronize",
+   "ຈັດຄິວຕົວຢ່າງການປ່ຽນແປງ metadata ເພື່ອກວດສອບການລວມເຂົ້າກັນ, ຈາກນັ້ນ synchronize "
+  ],
+  [
+   "Sync outbox",
+   "outbox",
+   "Sync outbox"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ການເຂົ້າສູ່ລະບົບໃຊ້ສັນຍາເຊີບເວີ POST /v1/auth/session. token ການເຂົ້າເຖິງທີ່ສົ່ງ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "ການເຂົ້າສູ່ລະບົບໃຊ້ສັນຍາເຊີບເວີ POST /v1/auth/session. token ການເຂົ້າເຖິງທີ່ສົ່ງ"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator ຫຼືລະຫັດການຟື້ນຕົວ (ຖ້າເປີດໃຊ້)"
+  ],
+  [
+   "A weather dashboard package.",
+   "dashboard",
+   "ຊຸດ dashboard ສະພາບອາກາດ."
+  ],
+  [
+   "App manifests, starter projects and validation.",
+   "manifests",
+   "ແອັບ manifests, ໂຄງການເລີ່ມຕົ້ນ ແລະການກວດສອບ."
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sandbox",
+   "ແລ່ນ HTML ຜູ້ພັດທະນາໃນ sandbox ທີ່ໂດດດ່ຽວ ແລະຈັດການເຊດຊັນຕ່າງໆ."
+  ],
+  [
+   "This page is outside CORTEX. It opens in a separate, sandboxed browser window.",
+   "sandboxed",
+   "ໜ້ານີ້ແມ່ນຢູ່ນອກ CORTEX. ມັນເປີດຢູ່ໃນປ່ອງຢ້ຽມຂອງຕົວທ່ອງເວັບ sandboxed ແຍກຕ່າງຫາກ"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "ຄໍາ Emerald"
+  ],
+  [
+   "Carousel",
+   "Carousel",
+   "Carousel"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "CORTEX ດຽວກັນຢູ່ໃນໂທລະສັບຂອງທ່ານເປັນແອັບຯທີ່ຕິດຕັ້ງ. ການລົງນາມໃນການປ່ອຍການກໍ່ສ້າ"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 ຫຼື 11, 64-bit. ຕົວຕິດຕັ້ງຍັງບໍ່ໄດ້ເຊັນລະຫັດເທື່ອ, ດັ່ງນັ້ນ Windows S"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 ຫຼື 11, 64-bit. ຕົວຕິດຕັ້ງຍັງບໍ່ໄດ້ເຊັນລະຫັດເທື່ອ, ດັ່ງນັ້ນ Windows S"
+  ]
+ ],
+ "mk": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Користете во Creator"
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drag",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн"
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "and",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн"
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drop",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) се планирани пресвртн"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Адреса на страницата, на пример youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Адреса на страницата, на пример youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Пријавувањето го користи договорот за серверот POST /v1/auth/сесија. Вратениот т"
+  ],
+  [
+   "CORTEX Player",
+   "Player",
+   "CORTEX Player"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ]
+ ],
+ "ml": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "സൈറ്റ് വിലാസം, ഉദാഹരണത്തിന് youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "സൈറ്റ് വിലാസം, ഉദാഹരണത്തിന് youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "സൈൻ ഇൻ ചെയ്യുന്നത് സെർവർ കരാർ POST /v1/auth/session ഉപയോഗിക്കുന്നു. മടങ്ങിയ ആക്‌"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "സൈൻ ഇൻ ചെയ്യുന്നത് സെർവർ കരാർ POST /v1/auth/session ഉപയോഗിക്കുന്നു. മടങ്ങിയ ആക്‌"
+  ]
+ ],
+ "mn": [
+  [
+   "Creator Pro",
+   "Pro",
+   "Бүтээгч Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space нийтлэгдсэн"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "Ширээний горим нь хөдлөх цонх, Start цэс, гарын товчлолтой. Утасны горим нь бүтэ"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex алт"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex сүлжээ"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Сайтын хаяг, жишээ нь youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Сайтын хаяг, жишээ нь youm7.com"
+  ],
+  [
+   "Countdown",
+   "Countdown",
+   "Countdown"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "Итгэмжлэх жуух бичиг хадгалагдаагүй. Үйлдвэрлэлд HTTPS ашиглах. Орон нутгийн эцс"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Нэвтрэхдээ POST /v1/auth/session серверийн гэрээг ашигладаг. Буцаагдсан хандалты"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Нэвтрэхдээ POST /v1/auth/session серверийн гэрээг ашигладаг. Буцаагдсан хандалты"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator эсвэл сэргээх код (идэвхжүүлсэн бол)"
+  ],
+  [
+   "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "Pin",
+   "CORTEX-д тавтай морил. Энэ бол жишээ тэмдэглэл юм: өөрчлөхийн тулд Засварлах, дэ"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ]
+ ],
+ "mr": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "साइट पत्ता, उदाहरणार्थ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "साइट पत्ता, उदाहरणार्थ youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "साइन-इन सर्व्हर कॉन्ट्रॅक्ट POST /v1/auth/session वापरते. परत केलेले प्रवेश टोकन"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "साइन-इन सर्व्हर कॉन्ट्रॅक्ट POST /v1/auth/session वापरते. परत केलेले प्रवेश टोकन"
+  ]
+ ],
+ "my": [
+  [
+   "DEMO WORLD",
+   "World",
+   "DEMO World"
+  ],
+  [
+   "The Next Digital Civilization.",
+   "Digital",
+   "နောက်တစ်ခုကတော့ Digital Civilization ပါ။"
+  ],
+  [
+   "The Next Digital Civilization.",
+   "Civilization",
+   "နောက်တစ်ခုကတော့ Digital Civilization ပါ။"
+  ],
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (မူရင်း)"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "launcher",
+   "CORTEX သည် launcher shell အဖြစ် လုပ်ဆောင်နေသည်။"
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "shell",
+   "CORTEX သည် launcher shell အဖြစ် လုပ်ဆောင်နေသည်။"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "သင့်ဖုန်းသိုလှောင်မှုအား ကြည့်ရှုရန်၊ CORTEX သည် Android All ဖိုင်များဝင်ရောက်ခွ"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "Add",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "to",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "home",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Aurora Glass"
+  ],
+  [
+   "Aurora Glass",
+   "Glass",
+   "Aurora Glass"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "wheel",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသ"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "zoom",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသ"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသ"
+  ],
+  [
+   "Fajr",
+   "Fajr",
+   "Fajr"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ရွှေ"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex ဇယားကွက်"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "Mint",
+   "Mint ကွက်"
+  ],
+  [
+   "Sakura",
+   "Sakura",
+   "Sakura"
+  ],
+  [
+   "Stream failed. Press next.",
+   "Next",
+   "ထုတ်လွှင့်မှု မအောင်မြင်ပါ။ Next ကိုနှိပ်ပါ။"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Windows tile themselves",
+   "tile",
+   "Windows tile များ ကိုယ်တိုင်လုပ်ပါ။"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ဆိုက်လိပ်စာ၊ ဥပမာ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ဆိုက်လိပ်စာ၊ ဥပမာ youm7.com"
+  ],
+  [
+   "No cities. Tap Add city.",
+   "Add",
+   "မြို့များမရှိပါ။ Add city ကိုနှိပ်ပါ။"
+  ],
+  [
+   "No cities. Tap Add city.",
+   "city",
+   "မြို့များမရှိပါ။ Add city ကိုနှိပ်ပါ။"
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "Home အက်ပ်စခရင်တွင် CORTEX ကို ရွေးပါ၊ ထို့နောက် ပြန်လာပါ။"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "Files တွင် ဖုန်းသိုလှောင်မှုကို ရှာဖွေပါ။"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "space",
+   "၎င်းသည် အစောပိုင်း ဝဘ်တည်ဆောက်မှု (PWA) ဖြစ်သည်။ ၎င်းသည် သင့်စက်ပစ္စည်းပေါ်တွင် "
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "directory",
+   "၎င်းသည် အစောပိုင်း ဝဘ်တည်ဆောက်မှု (PWA) ဖြစ်သည်။ ၎င်းသည် သင့်စက်ပစ္စည်းပေါ်တွင် "
+  ],
+  [
+   "CPU cores",
+   "cores",
+   "CPU cores များ"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "Update & Package Manager",
+   "Package",
+   "အပ်ဒိတ် & Package Manager"
+  ],
+  [
+   "Update & Package Manager",
+   "Manager",
+   "အပ်ဒိတ် & Package Manager"
+  ],
+  [
+   "Built-in catalog",
+   "Built-in",
+   "Built-in ကတ်တလောက်"
+  ],
+  [
+   "Export manifest",
+   "Export",
+   "Export manifest"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "Export manifest"
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "opaque-origin",
+   "ဆော့ဖ်ဝဲရေးသားသူ HTML ကို သီးခြား၊ opaque-origin iframe တွင် ဖွင့်ပါ။ Script မျာ"
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "Script",
+   "ဆော့ဖ်ဝဲရေးသားသူ HTML ကို သီးခြား၊ opaque-origin iframe တွင် ဖွင့်ပါ။ Script မျာ"
+  ],
+  [
+   "Run in sandbox",
+   "sandbox",
+   "sandbox တွင် run ပါ။"
+  ],
+  [
+   "Run in sandbox",
+   "run",
+   "sandbox တွင် run ပါ။"
+  ],
+  [
+   "Runtime sessions",
+   "sessions",
+   "Runtime sessions များ"
+  ],
+  [
+   "This release manages trusted built-in package metadata only. It does not download or execute third-party code, and update checks use the bundled catalog.",
+   "built-in",
+   "ဤထုတ်ဝေမှုသည် ယုံကြည်စိတ်ချရသော built-in ပက်ကေ့ချ် မက်တာဒေတာကိုသာ စီမံခန့်ခွဲပါသ"
+  ],
+  [
+   "Package record removed.",
+   "Package",
+   "Package မှတ်တမ်းကို ဖယ်ရှားခဲ့သည်။"
+  ],
+  [
+   "Authenticator code",
+   "Authenticator",
+   "Authenticator ကုဒ်"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "endpoint",
+   "အထောက်အထားများကို မသိမ်းဆည်းပါ။ ထုတ်လုပ်မှုတွင် HTTPS ကိုသုံးပါ။ Local endpoint "
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "အထောက်အထားများကို မသိမ်းဆည်းပါ။ ထုတ်လုပ်မှုတွင် HTTPS ကိုသုံးပါ။ Local endpoint "
+  ],
+  [
+   "Sign in to manage two-factor authentication.",
+   "two-factor",
+   "two-factor authentication ကို စီမံရန် ဝင်ရောက်ပါ။"
+  ],
+  [
+   "Sign in to manage two-factor authentication.",
+   "authentication",
+   "two-factor authentication ကို စီမံရန် ဝင်ရောက်ပါ။"
+  ],
+  [
+   "Configure account-scoped detection rules. Enforce mode is reserved for future response actions; current rules only monitor and alert.",
+   "Enforce",
+   "အကောင့်သတ်မှတ်ထားသော ထောက်လှမ်းခြင်းစည်းမျဉ်းများကို စီစဉ်သတ်မှတ်ပါ။ Enforce mod"
+  ],
+  [
+   "Configure account-scoped detection rules. Enforce mode is reserved for future response actions; current rules only monitor and alert.",
+   "mode",
+   "အကောင့်သတ်မှတ်ထားသော ထောက်လှမ်းခြင်းစည်းမျဉ်းများကို စီစဉ်သတ်မှတ်ပါ။ Enforce mod"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "လက်မှတ်ထိုးဝင်ခြင်းသည် ဆာဗာစာချုပ် POST /v1/auth/session ကို အသုံးပြုသည်။ ပြန်လည"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "လက်မှတ်ထိုးဝင်ခြင်းသည် ဆာဗာစာချုပ် POST /v1/auth/session ကို အသုံးပြုသည်။ ပြန်လည"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator သို့မဟုတ် ပြန်လည်ရယူရေးကုဒ် (ဖွင့်ထားလျှင်)"
+  ],
+  [
+   "Playlist format example",
+   "Playlist",
+   "Playlist ဖော်မတ် ဥပမာ"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sandbox",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "run",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sessions",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "This page is outside CORTEX. It opens in a separate, sandboxed browser window.",
+   "sandboxed",
+   "ဤစာမျက်နှာသည် CORTEX အပြင်ဘက်ဖြစ်သည်။ ၎င်းသည် သီးခြား sandboxed browser ဝင်းဒိုး"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Two-factor authentication (TOTP)",
+   "two-factor",
+   "two-factor authentication (TOTP)"
+  ],
+  [
+   "Two-factor authentication (TOTP)",
+   "authentication",
+   "two-factor authentication (TOTP)"
+  ],
+  [
+   "Two-factor authentication disabled.",
+   "two-factor",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication disabled.",
+   "authentication",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is disabled.",
+   "two-factor",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is disabled.",
+   "authentication",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is enabled",
+   "two-factor",
+   "two-factor authentication ကို ဖွင့်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is enabled",
+   "authentication",
+   "two-factor authentication ကို ဖွင့်ထားသည်။"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "package",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "signing",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "key",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "build",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "install",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆ"
+  ],
+  [
+   "Update now",
+   "Update",
+   "ယခု Update လုပ်ပါ။"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Win"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "More",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Win"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "info",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Win"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Win"
+  ]
+ ],
+ "ne": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "साइट ठेगाना, उदाहरण को लागी youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "साइट ठेगाना, उदाहरण को लागी youm7.com"
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "Home एप स्क्रिनमा CORTEX छान्नुहोस्, त्यसपछि फर्कनुहोस्।"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "साइन-इनले सर्भर अनुबंध POST /v1/auth/session प्रयोग गर्दछ। फर्काइएको पहुँच टोकन "
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "साइन-इनले सर्भर अनुबंध POST /v1/auth/session प्रयोग गर्दछ। फर्काइएको पहुँच टोकन "
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 वा 11, 64-bit। स्थापनाकर्ता अझै कोड-साइन गरिएको छैन, त्यसैले Windows "
+  ]
+ ],
+ "or": [
+  [
+   "Anyone will be able to create a world or a service under clear content and safety policies, with reporting and review. Freemium: the basic experience stays free; professional tools are paid later, never basic access.",
+   "Anyone",
+   "ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା"
+  ],
+  [
+   "Anyone will be able to create a world or a service under clear content and safety policies, with reporting and review. Freemium: the basic experience stays free; professional tools are paid later, never basic access.",
+   "basic",
+   "ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା"
+  ],
+  [
+   "Anyone will be able to create a world or a service under clear content and safety policies, with reporting and review. Freemium: the basic experience stays free; professional tools are paid later, never basic access.",
+   "basic",
+   "ରିପୋର୍ଟିଂ ଏବଂ ସମୀକ୍ଷା ସହିତ ଯେକ Anyone ଣସି ବ୍ୟକ୍ତି ସ୍ୱଚ୍ଛ ବିଷୟବସ୍ତୁ ଏବଂ ନିରାପତ୍ତା"
+  ],
+  [
+   "LOCAL — saved on this device",
+   "saved",
+   "LOCAL - ଏହି ଉପକରଣରେ ସ saved ୍ଚୟ ହୋଇଛି |"
+  ],
+  [
+   "No notifications.",
+   "No",
+   "କ No ଣସି ବିଜ୍ଞପ୍ତି ନାହିଁ |"
+  ],
+  [
+   "No results.",
+   "results",
+   "କ results ଣସି ଫଳାଫଳ ନାହିଁ |"
+  ],
+  [
+   "No world, app or identity is registered at this address on this device.",
+   "world",
+   "ଏହି ଡିଭାଇସରେ ଏହି ଠିକଣାରେ କ world ଣସି ବିଶ୍ୱ, ଆପ୍ କିମ୍ବା ପରିଚୟ ପଞ୍ଜିକୃତ ହୋଇନାହିଁ |"
+  ],
+  [
+   "The free tier will always include basic access. Paid plans buy extra tools and resources, never basic access.",
+   "basic",
+   "ମାଗଣା ସ୍ତରରେ ସର୍ବଦା ମ basic ଳିକ ପ୍ରବେଶ ଅନ୍ତର୍ଭୁକ୍ତ ହେବ | ଦେୟ ଯୋଜନା ଅତିରିକ୍ତ ଉପକର"
+  ],
+  [
+   "The free tier will always include basic access. Paid plans buy extra tools and resources, never basic access.",
+   "basic",
+   "ମାଗଣା ସ୍ତରରେ ସର୍ବଦା ମ basic ଳିକ ପ୍ରବେଶ ଅନ୍ତର୍ଭୁକ୍ତ ହେବ | ଦେୟ ଯୋଜନା ଅତିରିକ୍ତ ଉପକର"
+  ],
+  [
+   "This is an early web build (PWA). It runs fully on your device: no server accounts, no cloud sync, no payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "thing",
+   "ଏହା ଏକ ପ୍ରାରମ୍ଭିକ ୱେବ୍ ନିର୍ମାଣ (PWA) | ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ସମ୍ପୂର୍ଣ୍ଣ ରୂପେ ଚାଲିଥ"
+  ],
+  [
+   "Account, exploration, basic creation, community.",
+   "basic",
+   "ଖାତା, ଅନୁସନ୍ଧାନ, ମ basic ଳିକ ସୃଷ୍ଟି, ସମ୍ପ୍ରଦାୟ |"
+  ],
+  [
+   "Performance, geographic expansion, many languages, enterprise support, a standalone OS release when the platform matures.",
+   "ographic",
+   "କାର୍ଯ୍ୟଦକ୍ଷତା, ଭ ographic ଗୋଳିକ ବିସ୍ତାର, ଅନେକ ଭାଷା, ଉଦ୍ୟୋଗ ସମର୍ଥନ, ପ୍ଲାଟଫର୍ମ ପରି"
+  ],
+  [
+   "Welcome to CORTEX",
+   "Welcome",
+   "CORTEX କୁ ସ୍ Welcome ାଗତ |"
+  ],
+  [
+   "No published worlds yet. Create an identity and a space to be the first.",
+   "published",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ published ଣସି ପ୍ରକାଶିତ ଜଗତ ନାହିଁ | ପ୍ରଥମ ହେବାକୁ ଏକ ପରିଚୟ ଏବଂ ଏକ ସ୍ଥ"
+  ],
+  [
+   "Saved on this device; network publish will retry on the next edit.",
+   "ry",
+   "ଏହି ଉପକରଣରେ ସଞ୍ଚୟ ହୋଇଛି; ନେଟୱର୍କ ପ୍ରକାଶନ ପରବର୍ତ୍ତୀ ସଂପାଦନରେ ପୁନ ry ଚେଷ୍ଟା କରିବ |"
+  ],
+  [
+   "Saved on this device; the network was unreachable. It will retry on the next edit.",
+   "re",
+   "ଏହି ଉପକରଣରେ ସଞ୍ଚୟ ହୋଇଛି; ନେଟୱର୍କ ପହ re ୍ଚିଗଲା ନାହିଁ | ଏହା ପରବର୍ତ୍ତୀ ସଂପାଦନରେ ପୁନ"
+  ],
+  [
+   "Saved on this device; the network was unreachable. It will retry on the next edit.",
+   "ry",
+   "ଏହି ଉପକରଣରେ ସଞ୍ଚୟ ହୋଇଛି; ନେଟୱର୍କ ପହ re ୍ଚିଗଲା ନାହିଁ | ଏହା ପରବର୍ତ୍ତୀ ସଂପାଦନରେ ପୁନ"
+  ],
+  [
+   "This handle is registered on the network; your identity stays local.",
+   "registered",
+   "ଏହି ହ୍ୟାଣ୍ଡେଲ ନେଟୱର୍କରେ ପ registered ୍ଜିକୃତ ହୋଇଛି; ତୁମର ପରିଚୟ ସ୍ଥାନୀୟ ରହିଥାଏ |"
+  ],
+  [
+   "No notes yet.",
+   "notes",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ notes ଣସି ଟିପ୍ପଣୀ ନାହିଁ |"
+  ],
+  [
+   "Choose the style of the home screen and which app opens first.",
+   "style",
+   "ହୋମ ସ୍କ୍ରିନର ଶ style ଳୀ ବାଛନ୍ତୁ ଏବଂ କେଉଁ ଆପ୍ ପ୍ରଥମେ ଖୋଲିବ |"
+  ],
+  [
+   "No apps are open.",
+   "apps",
+   "କ apps ଣସି ଆପ୍ ଖୋଲା ନାହିଁ |"
+  ],
+  [
+   "Restart",
+   "Rest",
+   "ପୁନ Rest ଆରମ୍ଭ କରନ୍ତୁ |"
+  ],
+  [
+   "Could not read this folder.",
+   "read",
+   "ଏହି ଫୋଲ୍ଡର ପ read ିପାରିଲା ନାହିଁ"
+  ],
+  [
+   "Desktop style",
+   "style",
+   "ଡେସ୍କଟପ୍ ଶ style ଳୀ"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "order",
+   "ଏକ ଫୋନ୍ ଆପ୍ ଲଙ୍ଗ୍ ଦବାନ୍ତୁ ଏବଂ ଘରକୁ ଯୋଡନ୍ତୁ ଚୟନ କରନ୍ତୁ | ତା’ପରେ ଏହାକୁ ଧରି ପୁନ ord"
+  ],
+  [
+   "No channels found in this file.",
+   "channels",
+   "ଏହି ଫାଇଲରେ କ channels ଣସି ଚ୍ୟାନେଲ ମିଳିଲା ନାହିଁ |"
+  ],
+  [
+   "No channels here.",
+   "channels",
+   "ଏଠାରେ କ channels ଣସି ଚ୍ୟାନେଲ ନାହିଁ |"
+  ],
+  [
+   "Style",
+   "Style",
+   "ଶ Style ଳୀ"
+  ],
+  [
+   "The look of the panel that appears when you change the volume. It follows the home screen style.",
+   "style",
+   "ଯେତେବେଳେ ଆପଣ ଭଲ୍ୟୁମ୍ ପରିବର୍ତ୍ତନ କରନ୍ତି ସେତେବେଳେ ଦୃଶ୍ୟମାନ ହେଉଥିବା ପ୍ୟାନେଲର ଲୁକ୍ |"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "time",
+   "ଆପଣଙ୍କର ଫୋନ୍ ଷ୍ଟୋରେଜ୍ ବ୍ରାଉଜ୍ କରିବାକୁ, CORTEX ଆଣ୍ଡ୍ରଏଡ୍ ସମସ୍ତ ଫାଇଲ୍ ପ୍ରବେଶ ଅନୁମତ"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "read",
+   "ପିନ୍ ହୋଇଥିବା ସାଇଟଗୁଡିକ ଆପଣଙ୍କ ହୋମ ସ୍କ୍ରିନରେ ଆଇକନ୍ ଭାବରେ ଦେଖାଯାଏ | CORTEX କ୍ରୋମ୍,"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ସାଇଟ୍ ଠିକଣା, ଉଦାହରଣ ସ୍ୱରୂପ youm7.com |"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ସାଇଟ୍ ଠିକଣା, ଉଦାହରଣ ସ୍ୱରୂପ youm7.com |"
+  ],
+  [
+   "Reset to default wallpaper",
+   "et",
+   "ଡିଫଲ୍ଟ ୱାଲପେପରକୁ ପୁନ et ସେଟ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No cities. Tap Add city.",
+   "cities",
+   "କ cities ଣସି ସହର ନାହିଁ | ସହର ଯୋଡିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No matching notes.",
+   "No",
+   "କ No ଣସି ମେଳ ଖାଉଥିବା ନୋଟ୍ ନାହିଁ |"
+  ],
+  [
+   "Convert length, mass, volume, speed, data and temperature.",
+   "length",
+   "ଦ length ର୍ଘ୍ୟ, ମାସ, ଭଲ୍ୟୁମ୍, ଗତି, ତଥ୍ୟ ଏବଂ ତାପମାତ୍ରାକୁ ରୂପାନ୍ତର କରନ୍ତୁ |"
+  ],
+  [
+   "Length",
+   "Length",
+   "ଦ Length ର୍ଘ୍ୟ |"
+  ],
+  [
+   "Reset",
+   "et",
+   "ପୁନ et ସେଟ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "Swap",
+   "ap",
+   "ସ୍ ap ାପ୍"
+  ],
+  [
+   "Could not read that image.",
+   "read",
+   "ସେହି ପ୍ରତିଛବି ପ read ିପାରିଲା ନାହିଁ |"
+  ],
+  [
+   "Blocked. Open the site or app settings and allow notifications, then tap Retry.",
+   "ry",
+   "ଅବରୋଧିତ | ସାଇଟ୍ କିମ୍ବା ଆପ୍ ସେଟିଂସମୂହ ଖୋଲନ୍ତୁ ଏବଂ ବିଜ୍ଞପ୍ତିକୁ ଅନୁମତି ଦିଅନ୍ତୁ, ତାପ"
+  ],
+  [
+   "Read your phone notifications in the CORTEX notification panel.",
+   "Read",
+   "CORTEX ବିଜ୍ଞପ୍ତି ପ୍ୟାନେଲରେ ଆପଣଙ୍କର ଫୋନ୍ ବିଜ୍ଞପ୍ତି ପ Read ନ୍ତୁ |"
+  ],
+  [
+   "Retry",
+   "ry",
+   "ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "The browser file picker asks each time you pick a file or photo. No permanent permission is needed.",
+   "permanent",
+   "ପ୍ରତ୍ୟେକ ଥର ଆପଣ ଏକ ଫାଇଲ୍ କିମ୍ବା ଫଟୋ ଉଠାଇବା ସମୟରେ ବ୍ରାଉଜର୍ ଫାଇଲ୍ ପିକର୍ ପଚାରିଥାଏ |"
+  ],
+  [
+   "Blocked. Open the site or app settings, allow it, then tap Retry.",
+   "ry",
+   "ଅବରୋଧିତ | ସାଇଟ୍ କିମ୍ବା ଆପ୍ ସେଟିଂସମୂହ ଖୋଲ, ଏହାକୁ ଅନୁମତି ଦିଅ, ତାପରେ ପୁନ ry ଚେଷ୍ଟା "
+  ],
+  [
+   "No world is registered at this address on this device or on the Network.",
+   "world",
+   "ଏହି ଡିଭାଇସରେ କିମ୍ବା ନେଟୱାର୍କରେ ଏହି ଠିକଣାରେ କ world ଣସି ବିଶ୍ୱ ପଞ୍ଜିକୃତ ହୋଇନାହିଁ |"
+  ],
+  [
+   "Read-only in this build: visiting inside shared 3D spaces comes with World milestones.",
+   "Read",
+   "କେବଳ ଏହି ବିଲ୍ଡରେ ପ Read ଼ନ୍ତୁ: ଅଂଶୀଦାରୀ 3D ସ୍ପେସ୍ ପରିଦର୍ଶନ କରିବା ବିଶ୍ୱ ମାଇଲଖୁଣ୍ଟ"
+  ],
+  [
+   "This handle is not registered on the Network yet.",
+   "registered",
+   "ଏହି ହ୍ୟାଣ୍ଡେଲ ବର୍ତ୍ତମାନ ପର୍ଯ୍ୟନ୍ତ ନେଟୱର୍କରେ ପ registered ୍ଜିକୃତ ହୋଇନାହିଁ |"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "payments",
+   "ଏହା ଏକ ପ୍ରାରମ୍ଭିକ ୱେବ୍ ନିର୍ମାଣ (PWA) | ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ଚାଲିଥାଏ; ଆପଣ ପ୍ରକାଶ କ"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "thing",
+   "ଏହା ଏକ ପ୍ରାରମ୍ଭିକ ୱେବ୍ ନିର୍ମାଣ (PWA) | ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ଚାଲିଥାଏ; ଆପଣ ପ୍ରକାଶ କ"
+  ],
+  [
+   "No bookmarks yet. Tap the bookmark button on any page.",
+   "book",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ book ଣସି ବୁକମାର୍କ ନାହିଁ | ଯେକ any ଣସି ପୃଷ୍ଠାରେ ବୁକମାର୍କ ବଟନ୍ ଟ୍ୟାପ୍"
+  ],
+  [
+   "No bookmarks yet. Tap the bookmark button on any page.",
+   "any",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ book ଣସି ବୁକମାର୍କ ନାହିଁ | ଯେକ any ଣସି ପୃଷ୍ଠାରେ ବୁକମାର୍କ ବଟନ୍ ଟ୍ୟାପ୍"
+  ],
+  [
+   "No history yet.",
+   "history",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ history ଣସି ଇତିହାସ ନାହିଁ |"
+  ],
+  [
+   "Reload",
+   "elo",
+   "ପୁନ elo ଲୋଡ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No preview for this file type. You can download it.",
+   "pre",
+   "ଏହି ଫାଇଲ୍ ପ୍ରକାର ପାଇଁ କ pre ଣସି ପୂର୍ବାବଲୋକନ ନାହିଁ | ଆପଣ ଏହାକୁ ଡାଉନଲୋଡ୍ କରିପାରିବେ"
+  ],
+  [
+   "TV plays your own playlist (M3U, M3U8 or JSON). CORTEX does not provide any channels. Import a file, paste a link, or paste the playlist text.",
+   "any",
+   "ଟିଭି ଆପଣଙ୍କର ନିଜ ପ୍ଲେଲିଷ୍ଟ (M3U, M3U8 କିମ୍ବା JSON) ଖେଳେ | CORTEX କ any ଣସି ଚ୍ୟାନ"
+  ],
+  [
+   "Catalog validation failed.",
+   "valid",
+   "କାଟାଲଗ୍ ବ valid ଧତା ବିଫଳ ହେଲା |"
+  ],
+  [
+   "Email (optional)",
+   "al",
+   "ଇମେଲ୍ (ବ al କଳ୍ପିକ)"
+  ],
+  [
+   "No account activity yet.",
+   "account",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ account ଣସି ଖାତା କାର୍ଯ୍ୟକଳାପ ନାହିଁ |"
+  ],
+  [
+   "No actions yet.",
+   "actions",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ actions ଣସି କାର୍ଯ୍ୟ ନାହିଁ |"
+  ],
+  [
+   "No active sessions.",
+   "active",
+   "କ active ଣସି ସକ୍ରିୟ ଅଧିବେଶନ ନାହିଁ |"
+  ],
+  [
+   "No developer projects yet.",
+   "develop",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ develop ଣସି ବିକାଶକାରୀ ପ୍ରକଳ୍ପ ନାହିଁ |"
+  ],
+  [
+   "No email",
+   "No",
+   "କ No ଣସି ଇମେଲ୍ ନାହିଁ |"
+  ],
+  [
+   "No events recorded.",
+   "events",
+   "କ events ଣସି ଘଟଣା ରେକର୍ଡ ହୋଇନାହିଁ |"
+  ],
+  [
+   "No events yet.",
+   "events",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ events ଣସି ଘଟଣା ନାହିଁ |"
+  ],
+  [
+   "No publisher profiles yet.",
+   "Publ",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ Publ ଣସି ପ୍ରକାଶକ ପ୍ରୋଫାଇଲ୍ ନାହିଁ |"
+  ],
+  [
+   "Publisher email (optional)",
+   "al",
+   "ପ୍ରକାଶକ ଇମେଲ (ବ al କଳ୍ପିକ)"
+  ],
+  [
+   "Retry queued tasks",
+   "ry",
+   "ଧାଡି କାର୍ଯ୍ୟଗୁଡିକ ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "Retry unavailable",
+   "re",
+   "ପୁନ re ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "Local marketplace prototype. Publishing and reviews are stored on this device; there is no remote marketplace server or code delivery yet.",
+   "remote",
+   "ସ୍ଥାନୀୟ ମାର୍କେଟପ୍ଲେସ୍ ପ୍ରୋଟୋଟାଇପ୍ | ପ୍ରକାଶନ ଏବଂ ସମୀକ୍ଷା ଏହି ଉପକରଣରେ ଗଚ୍ଛିତ ଅଛି; "
+  ],
+  [
+   "No approved listings yet.",
+   "approved",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ approved ଣସି ଅନୁମୋଦିତ ତାଲିକା ନାହିଁ |"
+  ],
+  [
+   "No ratings",
+   "No",
+   "କ No ଣସି ମୂଲ୍ୟାୟନ ନାହିଁ |"
+  ],
+  [
+   "Connect to a separately deployed CORTEX-compatible API. No cloud server is bundled with this client.",
+   "No",
+   "ଏକ ପୃଥକ ଭାବରେ ନିୟୋଜିତ CORTEX- ସୁସଙ୍ଗତ API ସହିତ ସଂଯୋଗ କରନ୍ତୁ | ଏହି କ୍ଲାଏଣ୍ଟ ସହିତ "
+  ],
+  [
+   "Create a time-limited, read-only share of a verified signed report. The auditor opens",
+   "signed",
+   "ଏକ ଯାଞ୍ଚ ହୋଇଥିବା ସ୍ signed ାକ୍ଷରିତ ରିପୋର୍ଟର ଏକ ସମୟ ସୀମିତ, କେବଳ ପଠନୀୟ ଅଂଶ ସୃଷ୍ଟି "
+  ],
+  [
+   "Generate signed audit report",
+   "signed",
+   "ସ୍ signed ାକ୍ଷରିତ ଅଡିଟ୍ ରିପୋର୍ଟ ସୃଷ୍ଟି କରନ୍ତୁ |"
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "feature",
+   "ଏକ ପ୍ରାମାଣିକିକରଣ ଆପରୁ ଏକ ସମୟ-ଆଧାରିତ କୋଡ୍ ସହିତ ସାଇନ୍-ଇନ୍ ରକ୍ଷା କରନ୍ତୁ | ଏହି ବ fea"
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "valid",
+   "ଏକୀକରଣକୁ ବ valid ଧ କରିବାକୁ ଏକ ନମୁନା ମେଟାଡାଟା ପରିବର୍ତ୍ତନକୁ ଧାଡି କରନ୍ତୁ, ତାପରେ ଗ୍ର"
+  ],
+  [
+   "Regenerate recovery codes",
+   "ener",
+   "ପୁନରୁଦ୍ଧାର ସଂକେତଗୁଡିକ ପୁନ ener ନିର୍ମାଣ କରନ୍ତୁ |"
+  ],
+  [
+   "Verifying chain and creating signed read-only share…",
+   "signed",
+   "ଶୃଙ୍ଖଳା ଯାଞ୍ଚ କରିବା ଏବଂ ସ୍ signed ାକ୍ଷରିତ ପଠନୀୟ ଅଂଶ ସୃଷ୍ଟି କରିବା…"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ସାଇନ୍-ଇନ୍ ସର୍ଭର ଚୁକ୍ତି POST / v1 / auth / ଅଧିବେଶନ ବ୍ୟବହାର କରେ | ରିଟର୍ନ ଆକ୍ସେସ୍ ଟ"
+  ],
+  [
+   "Read me",
+   "Read",
+   "ମୋତେ ପ Read ଼ |"
+  ],
+  [
+   "Invalid task",
+   "val",
+   "ଅବ val ଧ କାର୍ଯ୍ୟ |"
+  ],
+  [
+   "Task retry",
+   "ry",
+   "କାର୍ଯ୍ୟ ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "App manifests, starter projects and validation.",
+   "valid",
+   "ଆପ୍ ପ୍ରଦର୍ଶନ, ଷ୍ଟାର୍ଟର୍ ପ୍ରୋଜେକ୍ଟ ଏବଂ ବ valid ଧତା |"
+  ],
+  [
+   "Enforce (no automatic actions yet)",
+   "aut",
+   "ବାଧ୍ୟତାମୂଳକ (ଏପର୍ଯ୍ୟନ୍ତ କ aut ଣସି ସ୍ୱୟଂଚାଳିତ କାର୍ଯ୍ୟ ନାହିଁ)"
+  ],
+  [
+   "Create restore point",
+   "restore",
+   "ପୁନ restore ସ୍ଥାପନ ବିନ୍ଦୁ ସୃଷ୍ଟି କରନ୍ତୁ |"
+  ],
+  [
+   "New recovery codes. All previous codes are now invalid; save these codes because they will not be shown again: ",
+   "alid",
+   "ନୂତନ ପୁନରୁଦ୍ଧାର କୋଡ୍ | ସମସ୍ତ ପୂର୍ବ ସଂକେତଗୁଡ଼ିକ ବର୍ତ୍ତମାନ ଅବ alid ଧ; ଏହି ସଂକେତଗୁଡ"
+  ],
+  [
+   "Status unknown",
+   "unknown",
+   "ସ୍ଥିତି ଅଜ୍ unknown ାତ |"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "way",
+   "ୱିଣ୍ଡୋଜ୍ 10 କିମ୍ବା 11, 64-ବିଟ୍ | ସଂସ୍ଥାପକ ଏପର୍ଯ୍ୟନ୍ତ କୋଡ୍-ସାଇନ୍ ହୋଇନାହିଁ, ତେଣୁ ୱ"
+  ]
+ ],
+ "pa": [
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ਸਾਈਟ ਦਾ ਪਤਾ, ਉਦਾਹਰਨ ਲਈ youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ਸਾਈਟ ਦਾ ਪਤਾ, ਉਦਾਹਰਨ ਲਈ youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "ਸਾਈਨ-ਇਨ ਸਰਵਰ ਕੰਟਰੈਕਟ POST /v1/auth/session ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ। ਵਾਪਸ ਕੀਤਾ ਐਕਸੈਸ ਟੋਕ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "ਸਾਈਨ-ਇਨ ਸਰਵਰ ਕੰਟਰੈਕਟ POST /v1/auth/session ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ। ਵਾਪਸ ਕੀਤਾ ਐਕਸੈਸ ਟੋਕ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "it",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "installs",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "over",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "older",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "builds",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "because",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "the",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "package",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "and",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "signing",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "key",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "stay",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "the",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "same",
+   "ਤੁਹਾਡੇ ਫ਼ੋਨ 'ਤੇ ਇੱਕ ਇੰਸਟੌਲ ਕੀਤੇ ਐਪ ਵਾਂਗ ਹੀ CORTEX। ਹਸਤਾਖਰਿਤ ਰੀਲੀਜ਼ ਬਿਲਡ, ਇੱਕ ਇਮੂ"
+  ]
+ ],
+ "ps": [
+  [
+   "Lavender",
+   "Lavender",
+   "Lavender"
+  ],
+  [
+   "Squircle",
+   "squircle",
+   "squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "د سایټ پته، د بیلګې په توګه youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "د سایټ پته، د بیلګې په توګه youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "لاسلیک کول د سرور تړون POST /v1/auth/session کاروي. بیرته راستنیدونکي لاسرسي نښه"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "لاسلیک کول د سرور تړون POST /v1/auth/session کاروي. بیرته راستنیدونکي لاسرسي نښه"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "وینډوز 10 یا 11، 64-bit. انسټالر لا تر اوسه کوډ لاسلیک شوی نه دی، نو د وینډوز سم"
+  ]
+ ],
+ "ru": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Адрес сайта, например youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Адрес сайта, например youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Для входа используется контракт сервера POST /v1/auth/session. Возвращенный токе"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Для входа используется контракт сервера POST /v1/auth/session. Возвращенный токе"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ]
+ ],
+ "sd": [
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "پس منظر کي ڇڪيو پين ڏانھن. Ctrl + ويل زوم. orb کي رکو ۽ ھڪڙي ايپ ڏانھن ڇڪيو."
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "سائيٽ جو پتو، مثال طور youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "سائيٽ جو پتو، مثال طور youm7.com"
+  ],
+  [
+   "Shared cortex:// directory live; external integration and developer interfaces planned.",
+   "Shared",
+   "Shared cortex:// Directory live; خارجي انضمام ۽ ڊولپر انٽرفيس جي منصوبابندي ڪئي "
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "multiplayer",
+   "دنيا هن ڊوائيس تي پيش ڪري ٿو. شيئر ڪيل ڊاريڪٽري برائوزر ۾ رهي ٿي؛ multiplayer مو"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "سائن ان سرور جو معاهدو استعمال ڪري ٿو POST /v1/auth/session. واپسي رسائي ٽوڪن مي"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "سائن ان سرور جو معاهدو استعمال ڪري ٿو POST /v1/auth/session. واپسي رسائي ٽوڪن مي"
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "endpoint",
+   "Cloud endpoint، سائن ان، ڊوائيسز ۽ هم وقت سازي."
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "ونڊوز 10 يا 11، 64-bit. انسٽالر اڃا تائين ڪوڊ-سائن ٿيل نه آهي، تنهنڪري Windows S"
+  ]
+ ],
+ "si": [
+  [
+   "Demo world: content is a sample, not a live service.",
+   "world",
+   "Demo world: අන්තර්ගතය යනු නියැදියක් මිස සජීවී සේවාවක් නොවේ."
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drag",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන "
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "and",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන "
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drop",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන "
+  ],
+  [
+   "Commerce world demo: storefronts and market stalls. Trading is not enabled.",
+   "Commerce",
+   "Commerce world demo: වෙළඳසැල් ඉදිරිපස සහ වෙළඳ කුටි. වෙළඳාම සබල කර නැත."
+  ],
+  [
+   "Commerce world demo: storefronts and market stalls. Trading is not enabled.",
+   "world",
+   "Commerce world demo: වෙළඳසැල් ඉදිරිපස සහ වෙළඳ කුටි. වෙළඳාම සබල කර නැත."
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "නිර්මාපක Pro"
+  ],
+  [
+   "Game Arena",
+   "Game",
+   "Game Arena"
+  ],
+  [
+   "Galaxy",
+   "Galaxy",
+   "Galaxy"
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex ජාලකය"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "අඩවි ලිපිනය, උදාහරණයක් ලෙස youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "අඩවි ලිපිනය, උදාහරණයක් ලෙස youm7.com"
+  ],
+  [
+   "That link could not be loaded as an image. Download the picture and use Add photos instead.",
+   "Add",
+   "එම සබැඳිය රූපයක් ලෙස පූරණය කළ නොහැකි විය. පින්තූරය බාගත කර ඒ වෙනුවට Add photos භ"
+  ],
+  [
+   "That link could not be loaded as an image. Download the picture and use Add photos instead.",
+   "photos",
+   "එම සබැඳිය රූපයක් ලෙස පූරණය කළ නොහැකි විය. පින්තූරය බාගත කර ඒ වෙනුවට Add photos භ"
+  ],
+  [
+   "CPU cores",
+   "cores",
+   "CPU cores"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "පුරනය වීම සේවාදායක ගිවිසුම POST /v1/auth/session භාවිතා කරයි. ආපසු ලබා දුන් ප්‍ර"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "පුරනය වීම සේවාදායක ගිවිසුම POST /v1/auth/session භාවිතා කරයි. ආපසු ලබා දුන් ප්‍ර"
+  ],
+  [
+   "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "Pin",
+   "CORTEX වෙත සාදරයෙන් පිළිගනිමු. මෙය නියැදි සටහනකි: එය වෙනස් කිරීමට සංස්කරණය කරන්න"
+  ],
+  [
+   "CORTEX Player",
+   "Player",
+   "CORTEX Player"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 හෝ 11, 64-bit. ස්ථාපකය තවමත් කේත-අත්සන් කර නැත, එබැවින් Windows Smart"
+  ]
+ ],
+ "ta": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "தள முகவரி, எடுத்துக்காட்டாக youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "தள முகவரி, எடுத்துக்காட்டாக youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "உள்நுழைவு சேவையக ஒப்பந்தம் POST /v1/auth/session ஐப் பயன்படுத்துகிறது. திரும்பிய"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "உள்நுழைவு சேவையக ஒப்பந்தம் POST /v1/auth/session ஐப் பயன்படுத்துகிறது. திரும்பிய"
+  ]
+ ],
+ "te": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "సైట్ చిరునామా, ఉదాహరణకు youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "సైట్ చిరునామా, ఉదాహరణకు youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "సైన్-ఇన్ సర్వర్ కాంట్రాక్ట్ POST /v1/auth/sessionని ఉపయోగిస్తుంది. తిరిగి వచ్చిన"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "సైన్-ఇన్ సర్వర్ కాంట్రాక్ట్ POST /v1/auth/sessionని ఉపయోగిస్తుంది. తిరిగి వచ్చిన"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator లేదా రికవరీ కోడ్ (ప్రారంభించబడి ఉంటే)"
+  ]
+ ],
+ "tg": [
+  [
+   "Single-device preview. Multiplayer, portals between worlds and user-built 3D spaces are later milestones.",
+   "Multiplayer",
+   "Пешнамоиши як дастгоҳ. Multiplayer, порталҳои байни ҷаҳониён ва фазои 3D аз ҷони"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Маркази Office"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space нашр шуд"
+  ],
+  [
+   "Uninstall",
+   "Uninstall",
+   "Uninstall"
+  ],
+  [
+   "Loading...",
+   "Loading",
+   "Loading..."
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Суроғаи сайт, масалан youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Суроғаи сайт, масалан youm7.com"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "Бозори App CORTEX"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Воридшавӣ шартномаи сервери POST /v1/auth/session -ро истифода мебарад. Аломати "
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Воридшавӣ шартномаи сервери POST /v1/auth/session -ро истифода мебарад. Аломати "
+  ]
+ ],
+ "th": [
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "โหมดเดสก์ท็อปมีหน้าต่างที่เคลื่อนย้ายได้ เมนู Start และแป้นพิมพ์ลัด โหมดโทรศัพท์"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "ที่อยู่ไซต์ เช่น youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "ที่อยู่ไซต์ เช่น youm7.com"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Worlds",
+   "Worlds เรนเดอร์บนอุปกรณ์นี้ ไดเร็กทอรีที่แชร์อยู่ในเบราว์เซอร์ การปรากฏตัวของผู้"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "localhost",
+   "ข้อมูลรับรองไม่ได้รับการบันทึก ใช้ HTTPS ในการผลิต ข้อยกเว้นจุดสิ้นสุดเฉพาะที่จำ"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "การลงชื่อเข้าใช้ใช้สัญญาเซิร์ฟเวอร์ POST /v1/auth/session โทเค็นการเข้าถึงที่ส่ง"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "การลงชื่อเข้าใช้ใช้สัญญาเซิร์ฟเวอร์ POST /v1/auth/session โทเค็นการเข้าถึงที่ส่ง"
+  ]
+ ],
+ "ug": [
+  [
+   "Creator Pro",
+   "Pro",
+   "ياراتقۇچى Pro"
+  ],
+  [
+   "d ago",
+   "ago",
+   "d ago"
+  ],
+  [
+   "h ago",
+   "ago",
+   "h ago"
+  ],
+  [
+   "min ago",
+   "min",
+   "min ago"
+  ],
+  [
+   "min ago",
+   "ago",
+   "min ago"
+  ],
+  [
+   "Buffering...",
+   "Buffering",
+   "Buffering ..."
+  ],
+  [
+   "Loading...",
+   "Loading",
+   "Loading ..."
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "بېكەت ئادرېسى ، مەسىلەن youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "بېكەت ئادرېسى ، مەسىلەن youm7.com"
+  ],
+  [
+   "Lap",
+   "Lap",
+   "Lap"
+  ],
+  [
+   "min",
+   "min",
+   "min"
+  ],
+  [
+   "Add to dock",
+   "Dock",
+   "Dock غا قوشۇڭ"
+  ],
+  [
+   "Tidy up",
+   "Tidy",
+   "Tidy up"
+  ],
+  [
+   "Tidy up",
+   "up",
+   "Tidy up"
+  ],
+  [
+   "3D World",
+   "World",
+   "3D World"
+  ],
+  [
+   "AMOLED Black",
+   "Black",
+   "AMOLED Black"
+  ],
+  [
+   "Berlin",
+   "Berlin",
+   "Berlin"
+  ],
+  [
+   "Brightness",
+   "Brightness",
+   "Brightness"
+  ],
+  [
+   "Circle",
+   "Circle",
+   "Circle"
+  ],
+  [
+   "City neon",
+   "City",
+   "City neon"
+  ],
+  [
+   "City neon",
+   "neon",
+   "City neon"
+  ],
+  [
+   "Clear",
+   "Clear",
+   "Clear"
+  ],
+  [
+   "Dock is full",
+   "Dock",
+   "Dock is full"
+  ],
+  [
+   "Dock is full",
+   "is",
+   "Dock is full"
+  ],
+  [
+   "Dock is full",
+   "full",
+   "Dock is full"
+  ],
+  [
+   "Dock position",
+   "Dock",
+   "Dock position"
+  ],
+  [
+   "Dock position",
+   "position",
+   "Dock position"
+  ],
+  [
+   "Dune",
+   "Dune",
+   "Dune"
+  ],
+  [
+   "Ember mesh",
+   "Ember",
+   "Ember mesh"
+  ],
+  [
+   "Ember mesh",
+   "mesh",
+   "Ember mesh"
+  ],
+  [
+   "Erase",
+   "Erase",
+   "Erase"
+  ],
+  [
+   "Fajr",
+   "Fajr",
+   "Fajr"
+  ],
+  [
+   "Foundation",
+   "Foundation",
+   "Foundation"
+  ],
+  [
+   "Freemium plans",
+   "plans",
+   "Freemium plans"
+  ],
+  [
+   "Galaxy",
+   "Galaxy",
+   "Galaxy"
+  ],
+  [
+   "Gallery",
+   "Gallery",
+   "Gallery"
+  ],
+  [
+   "Geometric",
+   "Geometric",
+   "Geometric"
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Gradients",
+   "Gradients",
+   "Gradients"
+  ],
+  [
+   "Graphite",
+   "Graphite",
+   "Graphite"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex gold"
+  ],
+  [
+   "Hex gold",
+   "gold",
+   "Hex gold"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex grid"
+  ],
+  [
+   "Hex grid",
+   "grid",
+   "Hex grid"
+  ],
+  [
+   "Hexagon",
+   "Hexagon",
+   "Hexagon"
+  ],
+  [
+   "Johannesburg",
+   "Johannesburg",
+   "Johannesburg"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "Lagoon mesh"
+  ],
+  [
+   "Lagoon mesh",
+   "mesh",
+   "Lagoon mesh"
+  ],
+  [
+   "Lagos",
+   "Lagos",
+   "Lagos"
+  ],
+  [
+   "Lavender",
+   "Lavender",
+   "Lavender"
+  ],
+  [
+   "London",
+   "London",
+   "London"
+  ],
+  [
+   "Mass",
+   "Mass",
+   "Mass"
+  ],
+  [
+   "Maximize",
+   "Maximize",
+   "Maximize"
+  ],
+  [
+   "Midnight Neon",
+   "Midnight",
+   "Midnight Neon"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "Midnight Neon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "Mint",
+   "Mint mesh"
+  ],
+  [
+   "Mint mesh",
+   "mesh",
+   "Mint mesh"
+  ],
+  [
+   "Nebula",
+   "Nebula",
+   "Nebula"
+  ],
+  [
+   "New York",
+   "New",
+   "New York"
+  ],
+  [
+   "New York",
+   "York",
+   "New York"
+  ],
+  [
+   "Night mesh",
+   "Night",
+   "Night mesh"
+  ],
+  [
+   "Night mesh",
+   "mesh",
+   "Night mesh"
+  ],
+  [
+   "Ocean",
+   "Ocean",
+   "Ocean"
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "Orchid mesh",
+   "Orchid",
+   "Orchid mesh"
+  ],
+  [
+   "Orchid mesh",
+   "mesh",
+   "Orchid mesh"
+  ],
+  [
+   "Paris",
+   "Paris",
+   "Paris"
+  ],
+  [
+   "Pause",
+   "Pause",
+   "Pause"
+  ],
+  [
+   "Publish",
+   "Publish",
+   "Publish"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Royal Gold",
+   "Royal",
+   "Royal Gold"
+  ],
+  [
+   "Royal Gold",
+   "Gold",
+   "Royal Gold"
+  ],
+  [
+   "Sakura",
+   "Sakura",
+   "Sakura"
+  ],
+  [
+   "Science Lab",
+   "Science",
+   "Science Lab"
+  ],
+  [
+   "Science Lab",
+   "Lab",
+   "Science Lab"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Stall",
+   "Stall",
+   "Stall"
+  ],
+  [
+   "Stopwatch",
+   "Stopwatch",
+   "Stopwatch"
+  ],
+  [
+   "Storefront",
+   "Storefront",
+   "Storefront"
+  ],
+  [
+   "Sunrise mesh",
+   "Sunrise",
+   "Sunrise mesh"
+  ],
+  [
+   "Sunrise mesh",
+   "mesh",
+   "Sunrise mesh"
+  ],
+  [
+   "Swap",
+   "Swap",
+   "Swap"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Unpin",
+   "Unpin",
+   "Unpin"
+  ],
+  [
+   "Unpublish",
+   "Unpublish",
+   "Unpublish"
+  ],
+  [
+   "World Clock",
+   "World",
+   "World Clock"
+  ],
+  [
+   "World Clock",
+   "Clock",
+   "World Clock"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "Exported {0}.",
+   "Exported",
+   "Exported {0}."
+  ],
+  [
+   "Projects",
+   "Projects",
+   "Projects"
+  ],
+  [
+   "Rollback",
+   "Rollback",
+   "Rollback"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback مەغلۇب بولدى"
+  ],
+  [
+   "Unavailable",
+   "Unavailable",
+   "Unavailable"
+  ],
+  [
+   "Project",
+   "Project",
+   "Project"
+  ],
+  [
+   "Rate 5 ★",
+   "Rate",
+   "Rate 5 ★"
+  ],
+  [
+   "Ratings",
+   "Ratings",
+   "Ratings"
+  ],
+  [
+   "Critical",
+   "Critical",
+   "Critical"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "تىزىملىتىپ كىرىش مۇلازىمېتىر توختامى POST / v1 / auth / session نى ئىشلىتىدۇ. قا"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "تىزىملىتىپ كىرىش مۇلازىمېتىر توختامى POST / v1 / auth / session نى ئىشلىتىدۇ. قا"
+  ],
+  [
+   "Initialized",
+   "Initialized",
+   "Initialized"
+  ],
+  [
+   "Avatar",
+   "Avatar",
+   "Avatar"
+  ],
+  [
+   "DATUM Campus",
+   "Campus",
+   "DATUM Campus"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "Emerald Gold"
+  ],
+  [
+   "Emerald Gold",
+   "Gold",
+   "Emerald Gold"
+  ],
+  [
+   "Carousel",
+   "Carousel",
+   "Carousel"
+  ],
+  [
+   "Mosaic",
+   "Mosaic",
+   "Mosaic"
+  ],
+  [
+   "Orbit",
+   "Orbit",
+   "Orbit"
+  ],
+  [
+   "Panels",
+   "Panels",
+   "Panels"
+  ],
+  [
+   "Core",
+   "Core",
+   "Core"
+  ],
+  [
+   "Off",
+   "Off",
+   "Off"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "Fade",
+   "Fade",
+   "Fade"
+  ],
+  [
+   "Fit",
+   "Fit",
+   "Fit"
+  ],
+  [
+   "Pill",
+   "Pill",
+   "Pill"
+  ],
+  [
+   "AETHON Campus",
+   "Campus",
+   "AETHON Campus"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "bit",
+   "Windows 10 ياكى 11 ، 64-bit. قاچىلىغۇچ تېخى كودقا ئىمزا قويمىغان ، شۇڭا Windows "
+  ]
+ ],
+ "uk": [
+  [
+   "Use in Creator",
+   "Creator",
+   "Використовуйте в Creator"
+  ],
+  [
+   "Creator Pro",
+   "Creator",
+   "Creator Pro"
+  ],
+  [
+   "Creator Pro",
+   "Pro",
+   "Creator Pro"
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "Education",
+   "Демонстрація Education world: тут будуть жити аудиторії та лабораторії."
+  ],
+  [
+   "Education world demo: lecture halls and labs will live here.",
+   "world",
+   "Демонстрація Education world: тут будуть жити аудиторії та лабораторії."
+  ],
+  [
+   "Office Hub",
+   "Office",
+   "Office Hub"
+  ],
+  [
+   "Office Hub",
+   "Hub",
+   "Office Hub"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Ember mesh",
+   "Ember",
+   "Ember mesh"
+  ],
+  [
+   "Ember mesh",
+   "mesh",
+   "Ember mesh"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex золото"
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Orbit",
+   "Orbit: плаваючі карти на нескінченному полотні. Смуги: вікна в горизонтальних см"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Pin",
+   "Pin",
+   "Pin"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "Адреса сайту, наприклад youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "Адреса сайту, наприклад youm7.com"
+  ],
+  [
+   "Install built-in apps onto your Home. Free; everything runs on this device.",
+   "Home",
+   "Встановіть вбудовані програми на свій Home. безкоштовно; все працює на цьому при"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "Для входу використовується договір сервера POST /v1/auth/session. Повернений мар"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "Для входу використовується договір сервера POST /v1/auth/session. Повернений мар"
+  ],
+  [
+   "Bluetooth",
+   "Bluetooth",
+   "Bluetooth"
+  ],
+  [
+   "Fit",
+   "Fit",
+   "Fit"
+  ]
+ ],
+ "ur": [
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "سائٹ کا پتہ، مثال کے طور پر youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "سائٹ کا پتہ، مثال کے طور پر youm7.com"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "سائن ان سرور کنٹریکٹ POST /v1/auth/session استعمال کرتا ہے۔ لوٹا ہوا رسائی ٹوکن "
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "session",
+   "سائن ان سرور کنٹریکٹ POST /v1/auth/session استعمال کرتا ہے۔ لوٹا ہوا رسائی ٹوکن "
+  ],
+  [
+   "Carousel",
+   "Carousel",
+   "Carousel"
+  ]
+ ],
+ "yi": [
+  [
+   "Fajr",
+   "Fajr",
+   "Fajr"
+  ],
+  [
+   "Prev",
+   "Prev",
+   "Prev"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "youm7",
+   "מאַפּע אַדרעס, למשל youm7.com"
+  ],
+  [
+   "Site address, for example youm7.com",
+   "com",
+   "מאַפּע אַדרעס, למשל youm7.com"
+  ],
+  [
+   "Recent network events",
+   "events",
+   "לעצטע נעץ events"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "auth",
+   "צייכן-אין ניצט די סערווער קאָנטראַקט POST /v1/auth/סעסיע. דער אומגעקערט אַקסעס ס"
+  ],
+  [
+   "Top",
+   "Top",
+   "Top"
+  ]
+ ]
+}

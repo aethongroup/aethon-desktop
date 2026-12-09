@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.clear(); localStorage.setItem('omni.lang','en'); localStorage.setItem('omni.welcome','1'); localStorage.setItem('omni.intro','{"identity":1}'); localStorage.setItem('aethon_splash_i','0'); });
+await p.goto('http://localhost:8765/', { waitUntil:'networkidle2' }); await wait(1400);
+await p.evaluate(() => window.__omni.wm.openApp('identity')); await wait(900);
+await p.screenshot({ path:'/downloads/cortex-v5.75-identity-avatars-en.png' });
+const t = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); return { text: w.innerText.slice(0,120), svgs: w.querySelectorAll('.id-av svg').length }; });
+console.log(JSON.stringify(t));
+await b.close();

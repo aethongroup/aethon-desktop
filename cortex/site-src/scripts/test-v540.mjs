@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0012_security_response_simulation.sql');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const token of ['simulateSecurityResponse','listSecurityResponses','security_response_simulated','execution:\'simulation_only\'','mutatedAccountState:false','/v1/security/responses','/simulate']) assert.ok(api.includes(token),`worker missing ${token}`);
+for(const token of ['cortex_security_response_actions','review_new_device','temporary_login_cooldown','manual_session_review',"CHECK (status IN ('simulated'))"]) assert.ok(migration.includes(token),`migration missing ${token}`);
+assert.ok(client.includes('simulateCloudSecurityResponse')&&client.includes('listCloudSecurityResponses'));
+for(const token of ['data-response-simulate','Response simulations','Simulation only','never revoke access automatically']) assert.ok(ui.includes(token),`UI missing ${token}`);
+console.log('v5.40 security response simulation tests: PASS');

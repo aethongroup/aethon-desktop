@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.goto('http://localhost:8899/__splash-test.html',{waitUntil:'domcontentloaded',timeout:30000});
+const snap=()=>p.evaluate(()=>{const ls=[...document.querySelectorAll('div')].filter(d=>(getComputedStyle(d).backgroundImage||'').includes('url('));
+ return {n:ls.length, first:(ls[0]?(getComputedStyle(ls[0]).backgroundImage||'').slice(0,32):null), preload:!!document.querySelector('link[data-ae-splash-preload]')};});
+console.log('at ~0ms', JSON.stringify(await snap()));
+await new Promise(r=>setTimeout(r,1500));
+console.log('after 1.5s', JSON.stringify(await snap()));
+await p.screenshot({path:'/tmp/splash-test2.png'});
+await b.close();

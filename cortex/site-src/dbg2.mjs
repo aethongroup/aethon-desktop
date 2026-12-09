@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36');
+await p.setViewport({width:412,height:860,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('aethon_splash_i','0')});
+await p.goto('http://localhost:8765/?launcher=1',{waitUntil:'networkidle2'}); await wait(1500);
+const st=()=>p.evaluate(()=>[...document.querySelectorAll('.window')].map(w=>w.className+'|'+getComputedStyle(w).visibility));
+await p.evaluate(()=>window.__omni.openAddress('omni://home')); await wait(600); console.log(JSON.stringify(await st()), location=await p.url());
+await p.evaluate(()=>window.__omni.openAddress('omni://home')); await wait(600); console.log(JSON.stringify(await st()));
+await b.close();

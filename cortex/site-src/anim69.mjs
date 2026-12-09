@@ -1,0 +1,36 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const ok=[],bad=[]; const chk=(c,m)=>(c?ok:bad).push(m);
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+const errs=[]; p.on('pageerror', e=>errs.push(String(e)));
+await p.goto('http://localhost:8765/', { waitUntil:'domcontentloaded' });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('omni.lang','en'); });
+const seq=[];
+for (let i=0;i<5;i++){
+  await p.goto('http://localhost:8765/', { waitUntil:'domcontentloaded' });
+  await wait(420);
+  const st = await p.evaluate(() => ({ i: localStorage.getItem('aethon_splash_i'), shown: !!document.querySelector('[data-aethon-splash]') }));
+  seq.push(st.i);
+  const clip = await p.evaluate(() => { const v=document.querySelector('[data-aethon-splash] video'); return v ? {src: v.currentSrc.split('/').pop(), rate: v.playbackRate} : null; });
+  if (i===0) chk(st.shown, 'launch 1: the opening plays');
+  chk(!!clip, `launch ${i+1}: plays the clip (${clip && clip.src})`);
+  await wait(2600);
+  chk(await p.evaluate(() => !document.querySelector('[data-aethon-splash]')), `launch ${i+1}: clears itself`);
+}
+chk(JSON.stringify(seq)==='["0","1","2","3","0"]', 'order 1-2-3-4-1 across launches: '+JSON.stringify(seq));
+await p.goto('http://localhost:8765/', { waitUntil:'domcontentloaded' });
+await wait(150);
+const before = await p.evaluate(() => localStorage.getItem('aethon_splash_i'));
+await p.mouse.click(180, 400); await wait(600);
+chk(await p.evaluate(() => !document.querySelector('[data-aethon-splash]')), 'a tap ends it early');
+chk(before==='1', 'position persisted after five launches ('+before+')');
+const t0 = Date.now();
+await p.goto('http://localhost:8765/', { waitUntil:'domcontentloaded' });
+await p.waitForFunction(() => !!window.__omni && !!document.querySelector('.dk-app, .dock, #screen'), { timeout: 6000 });
+chk(Date.now()-t0 < 4000, 'app is up in under 4s ('+(Date.now()-t0)+'ms)');
+chk(errs.length===0, 'no page errors '+JSON.stringify(errs));
+console.log('PASS',ok.length,'FAIL',bad.length); ok.forEach(m=>console.log(' ok  '+m)); bad.forEach(m=>console.log(' BAD '+m));
+await b.close(); process.exit(bad.length?1:0);

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0010_security_alert_workflow.sql');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const token of ['resolved_at','invalid_alert_filter','updateSecurityAlert','security_alert_acknowledge','security_alert_resolve','security_alert_reopen','/action']) assert.ok(api.includes(token),`worker missing ${token}`);
+assert.ok(migration.includes('ALTER TABLE cortex_security_alerts ADD COLUMN resolved_at'));
+assert.ok(client.includes('updateCloudSecurityAlert')&&client.includes('filters.status'));
+for(const token of ['cs-alert-severity','cs-alert-status','data-alert-action','Resolve','Reopen']) assert.ok(ui.includes(token),`UI missing ${token}`);
+console.log('v5.38 security operations tests: PASS');

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0013_security_action_approvals.sql');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const token of ['listSecurityApprovals','requestSessionRevocation','decideSecurityApproval','cannot_request_current_session','APPROVAL_TTL_MS','approval_not_pending','approval_required','security_action_approved_and_executed','/v1/security/approvals']) assert.ok(api.includes(token),`worker missing ${token}`);
+for(const token of ["CHECK(action_type IN ('revoke_session'))","'pending','approved','rejected','expired','failed'",'idx_security_approvals_pending']) assert.ok(migration.includes(token),`migration missing ${token}`);
+for(const token of ['listCloudSecurityApprovals','requestCloudSessionRevocation','decideCloudSecurityApproval']) assert.ok(client.includes(token),`client missing ${token}`);
+for(const token of ['Request revocation approval','Approve & execute','Reject','expires in 10 minutes']) assert.ok(ui.includes(token),`UI missing ${token}`);
+console.log('v5.41 security action approval tests: PASS');

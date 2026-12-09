@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { getCoreDiagnostics, reportCoreError, resetCoreDiagnostics, setAppState } from '../src/core.js';
+
+resetCoreDiagnostics();
+assert.equal(setAppState('browser', 'open', { windowId: 'win1' }), true);
+assert.equal(setAppState('', 'open'), false);
+setAppState('browser', 'focused', { windowId: 'win1' });
+setAppState('browser', 'closed', { windowId: 'win1' });
+const err = reportCoreError('test', new Error('expected failure'));
+assert.equal(err.message, 'expected failure');
+let snapshot = getCoreDiagnostics();
+assert.equal(snapshot.version, '5.20.0');
+assert.deepEqual(snapshot.counters, { opened: 1, closed: 1, focused: 1, renderFailures: 0 });
+assert.equal(snapshot.apps.length, 1);
+assert.equal(snapshot.errors.length, 1);
+for (let i = 0; i < 45; i++) reportCoreError('bounded', `error-${i}`);
+snapshot = getCoreDiagnostics();
+assert.equal(snapshot.errors.length, 40, 'error history must remain bounded');
+resetCoreDiagnostics();
+snapshot = getCoreDiagnostics();
+assert.equal(snapshot.apps.length, 0);
+assert.equal(snapshot.errors.length, 0);
+console.log('CORTEX v5.13 core diagnostics tests: PASS');

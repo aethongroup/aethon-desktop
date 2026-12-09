@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and above draw the system splash themselves; these items are what the platform reads.
+     The style name is the one CORTEX's built APK actually applies: resources.arsc in
+     CORTEX-Android-5.15.1.apk carries exactly one style, AppTheme, and the launch activity
+     com.aethon.omniverse.MainActivity takes its theme from it. The opening package named its style
+     SplashTheme, which no manifest references, so on 31+ those items did nothing (EON's finding).
+
+     windowBackground is the STATIC layer-list, not the class drawable: the system builds the starting
+     window in its own process with its own class loader, so <drawable class="..."> throws
+     InflateException there on API 30 and shows no mark while the app still launches (PRISM, API 30
+     gate). The class drawable can only be the activity's own window background, set in onCreate.
+
+     KEEP THE PARENT AND postSplashScreenTheme OF THE REAL AppTheme. The parent below is the
+     package's; replace it with the one in values/styles.xml when the wrapper is rebuilt, because a
+     values-v31 style replaces the whole style on API 31+. -->
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:colorBackground">#04100b</item>
+        <item name="android:windowSplashScreenBackground">#04100b</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#04100b</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>

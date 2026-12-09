@@ -1,0 +1,23 @@
+import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+const BASE='http://localhost:8899', CHROME='/usr/bin/google-chrome';
+const UA='Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+const server=spawn('python3',['-m','http.server','8899','--directory','public'],{stdio:'ignore'}); await wait(900);
+const b=await puppeteer.launch({executablePath:CHROME,headless:'new',userDataDir:'/tmp/ih-'+Date.now(),args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage(); await p.setUserAgent(UA);
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('omni.lang','en');localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1');localStorage.setItem('aethon_splash_i','0');});
+await p.goto(BASE+'/?cb='+Date.now(),{waitUntil:'domcontentloaded'}).catch(()=>{});
+await wait(2600);
+const info=await p.evaluate(()=>{
+  const d=(e)=>({tag:e.tagName.toLowerCase(),id:e.id||'',cls:(e.className||'').toString().slice(0,60),label:e.getAttribute('aria-label')||'',text:(e.textContent||'').trim().slice(0,28),r:(()=>{const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];})()});
+  const sc=document.getElementById('screen');
+  const out={screen: sc?[...sc.children].slice(0,8).map(d):null};
+  const all=[...document.querySelectorAll('[role=button],button,[aria-label]')].slice(0,25).map(d);
+  out.controls=all;
+  out.overlayPresent=!!document.getElementById('cortexopen');
+  return out;
+});
+await b.close(); server.kill();
+console.log(JSON.stringify(info,null,1).slice(0,3000));

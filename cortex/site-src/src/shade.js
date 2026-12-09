@@ -1,0 +1,257 @@
+import { glyph } from './icons.js';
+import { t } from './i18n.js';
+import { store } from './store.js';
+import { notifList, setNotifs, markAllRead, ago } from './notifs.js';
+
+// Shade: pull-down curtain (notifications grouped by app + quick settings) and the volume panel.
+// Device volume/brightness use optional OmniNative methods; the adapter below tolerates several shapes
+// and degrades to a disabled slider in a normal browser.
+const N = () => window.OmniNative || null;
+const has = (k) => { const n = N(); return !!(n && typeof n[k] === 'function'); };
+const call = (k, ...a) => { try { return has(k) ? N()[k](...a) : undefined; } catch { return undefined; } };
+const jp = (v) => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } };
+export const dev = {
+  hasVolume() { return has('getVolume'); },
+  hasBrightness() { return has('getBrightness'); },
+  getVolume(stream = 'music') { const r = jp(call('getVolume', stream)); if (r == null) return null; if (typeof r === 'number') return r / 100; return r.percent != null ? r.percent / 100 : (r.max ? r.level / r.max : null); },
+  setVolume(f, stream = 'music') { call('setVolume', stream, Math.round(f * 100)); },
+  getBrightness() { const r = call('getBrightness'); return r == null ? null : +r / 100; },
+  setBrightness(f) { call('setBrightness', Math.max(1, Math.round(f * 100))); },
+  canWrite() { const r = call('canWriteSettings'); return r === undefined ? true : !!r; },
+  notifAccess() { return has('listNotifications') && !!call('hasNotificationAccess'); },
+  notifs() { const r = jp(call('listNotifications')); return Array.isArray(r) ? r : []; },
+};
+const ico = {
+  vol: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 003-3c0-6-4-11-8-11z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8" r="1"/></svg>',
+  lang: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8M7 3v2M4 9c1 3 3 5 6 6M10 5c-1 5-3 8-7 10M13 21l4-10 4 10M14.5 18h5"/></svg>',
+  full: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+  home: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
+  x: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+const THEME_IDS = ['emerald', 'glass', 'neon', 'frost', 'sunset', 'forest', 'ocean', 'amoled', 'sakura'];
+
+let shade, scrim;
+function build() {
+  scrim = document.createElement('div'); scrim.id = 'shade-scrim'; scrim.hidden = true;
+  shade = document.createElement('div'); shade.id = 'shade'; shade.setAttribute('aria-hidden', 'true');
+  document.getElementById('root').append(scrim, shade);
+  scrim.onclick = () => close();
+}
+export function isOpen() { return shade && shade.classList.contains('open'); }
+export function open() {
+  pressing = 0; refill = false;   // a fresh open can never have a finger inside it yet
+  fill(); scrim.hidden = false;
+  requestAnimationFrame(() => { shade.classList.add('open'); scrim.classList.add('open'); shade.style.transform = ''; });
+  shade.setAttribute('aria-hidden', 'false');
+  markAllRead();
+}
+export function close() {
+  if (!shade) return;
+  pressing = 0; refill = false;
+  shade.classList.remove('open'); scrim.classList.remove('open'); shade.style.transform = ''; shade.setAttribute('aria-hidden', 'true');
+  setTimeout(() => { if (!isOpen()) scrim.hidden = true; }, 320);
+}
+export function toggle() { isOpen() ? close() : open(); }
+
+function slider(id, icon, label, val, enabled) {
+  return `<div class="qs-slider ${enabled ? '' : 'off'}" data-s="${id}"><span class="qs-ic">${icon}</span><div class="qs-track"><i style="width:${Math.round((val ?? 0.5) * 100)}%"></i><input type="range" min="0" max="100" value="${Math.round((val ?? 0.5) * 100)}" ${enabled ? '' : 'disabled'} aria-label="${label}"></div></div>`;
+}
+// Phone notifications arrive from the Android bridge, and the exact field names differ
+// between wrapper versions. Normalise every shape we have seen before rendering.
+const num = (v) => { if (v == null) return 0; const n = typeof v === 'number' ? v : +new Date(v); return isFinite(n) ? n : 0; };
+function normNat(x, i) {
+  x = x || {};
+  const pkg = x.package || x.packageName || x.pkg || '';
+  return {
+    key: x.key != null ? String(x.key) : (x.id != null ? String(x.id) : pkg + ':' + num(x.time || x.timeStamp || x.postTime) + ':' + i),
+    pkg,
+    app: x.app || x.appName || x.appLabel || pkg || t('Phone'),
+    title: x.title || x.notificationTitle || '',
+    text: x.text || x.body || x.content || x.bigText || '',
+    time: num(x.time || x.timeStamp || x.postTime || x.when),
+    clearable: x.clearable !== false && !(x.ongoing && x.clearable !== true),
+    hasIntent: x.hasIntent === undefined ? true : !!x.hasIntent,
+    raw: x,
+  };
+}
+function natGroups(a) { const g = {}; a.forEach(x => { (g[x.app] ||= []).push(x); }); return g; }
+let pressing = 0, refill = false;
+function fill() {
+  if (pressing) { refill = true; return; }
+  const list = notifList();
+  const groups = {};
+  list.forEach(x => { (groups[x.app || 'CORTEX'] ||= []).push(x); });
+  const v = dev.getVolume(), b = dev.getBrightness();
+  const native = !!N();
+  const bat = jp(call('getBattery')); const wifi = call('isWifiEnabled');
+  // hasNotificationCentre() is the wrapper's own answer to "can this build read the phone's notifications".
+  // A shell older than that hook has no such method, so fall back to the method-presence inference.
+  const phoneCentre = has('hasNotificationCentre') ? !!call('hasNotificationCentre') : has('listNotifications');
+  const nAcc = phoneCentre && has('listNotifications');
+  const nHas = nAcc && dev.notifAccess();
+  const nat = nHas ? dev.notifs().map(normNat).filter(x => x.clearable) : [];
+  const d = new Date();
+  const loc = (() => { try { return [document.documentElement.lang || undefined]; } catch { return []; } })();
+  shade.innerHTML = `<div class="shade-in">
+    <div class="shade-head"><div><div class="sh-time">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div class="sh-date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div>${bat ? `<div class="sh-bat">${bat.percent}%${bat.charging ? ' ⚡' : ''}${wifi === true ? ' · Wi-Fi' : ''}</div>` : ''}</div>
+      <button class="sh-x" id="sh-close" aria-label="${t('Close')}">${ico.x}</button></div>
+    <div class="qs-tiles">
+      <button class="qs-tile" data-q="theme">${ico.palette}<span>${t('Style')}</span></button>
+      <button class="qs-tile" data-q="lang">${ico.lang}<span>${t('Language')}</span></button>
+      <button class="qs-tile" data-q="full">${ico.full}<span>${t('Fullscreen')}</span></button>
+      <button class="qs-tile" data-q="home">${ico.home}<span>${t('Home screen')}</span></button>
+      <button class="qs-tile" data-q="settings">${ico.gear}<span>${t('Settings')}</span></button>
+      ${native ? `<button class="qs-tile" data-q="android">${ico.phone}<span>${t('Phone settings')}</span></button>` : ''}
+      ${has('setFlashlight') ? `<button class="qs-tile ${call('isFlashlightOn') ? 'on' : ''}" data-q="flash">${ico.sun}<span>${t('Flashlight')}</span></button>` : ''}
+      ${has('openPanel') ? [['internet', 'Internet'], ['bluetooth', 'Bluetooth'], ['airplane', 'Airplane'], ['hotspot', 'Hotspot'], ['dnd', 'Do not disturb'], ['display', 'Display']].map(([k, n]) => `<button class="qs-tile" data-q="panel:${k}">${ico.gear}<span>${t(n)}</span></button>`).join('') : ''}
+    </div>
+    <div class="qs-sliders">
+      ${slider('vol', ico.vol, t('Volume'), v, dev.hasVolume())}
+      ${slider('bri', ico.sun, t('Brightness'), b, dev.hasBrightness() && dev.canWrite())}
+      ${dev.hasBrightness() && !dev.canWrite() ? `<button class="ghost small" id="bri-grant">${t('Allow brightness control')}</button>` : ''}
+      ${!dev.hasVolume() && !dev.hasBrightness() ? `<p class="muted small">${t('Volume and brightness control the phone only inside the CORTEX Android app.')}</p>` : ''}
+    </div>
+    <div class="nt-head"><b>${t('Notifications')}</b>${list.length || nat.length ? `<button class="ghost small" id="nt-clear">${t('Clear all')}</button>` : ''}</div>
+    ${nAcc && !nHas ? `<div class="nt-group nt-access">
+      <p><b>${t('Turn on phone notifications - two screens')}</b></p>
+      <p>${t('1. Settings > Apps > CORTEX > the three dots (top right) > Allow restricted settings.')}</p>
+      <p class="ar" lang="ar">الإعدادات > التطبيقات > CORTEX > النقاط الثلاث (أعلى اليمين) > السماح بالإعدادات المقيّدة.</p>
+      <p class="muted small">${t('Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file rather than from Play.')}</p>
+      <button class="ghost small" id="nt-appinfo">${t('Open app info')}</button>
+      <p>${t('2. Settings > Notifications > Notification access > CORTEX > On, then Allow.')}</p>
+      <p class="ar" lang="ar">الإعدادات > الإشعارات > الوصول إلى الإشعارات > CORTEX > تشغيل > السماح.</p>
+      <button class="cta small" id="nt-grant">${t('Allow notification access')}</button>
+      <p class="muted small">${t('Skip this and the panel stays empty: CORTEX shows its own notifications only, and nothing from your phone reaches it.')}</p>
+    </div>` : ''}
+    ${native && !phoneCentre ? `<div class="nt-group nt-access nt-na"><p>${t('This build shows only its own notifications.')}</p><p class="muted small">${t('Phone notifications are in')} <b>CORTEX Full</b></p></div>` : ''}
+    ${Object.entries(natGroups(nat)).map(([app, items]) => `<section class="nt-group nat" data-napp="${app.replace(/"/g, '')}"><div class="nt-gh"><span class="g-name"></span></div>${items.map((x, i) => `<div class="nt-card nat-card" data-key="${x.key}"><span class="nt-ic"><img alt=""></span><div class="nt-tx"><b></b><p></p></div><span class="nt-ago"></span></div>`).join('')}</section>`).join('')}
+    <div class="nt-groups">${Object.entries(groups).map(([app, items]) => `<section class="nt-group" data-app="${app}">
+      <div class="nt-gh"><span>${app}</span><button class="nt-gx" data-clear="${app}">${t('Clear')}</button></div>
+      ${items.map(x => `<div class="nt-card" data-id="${x.id}"><span class="nt-ic">${glyph(x.icon) || x.icon}</span><div class="nt-tx"><b>${x.title || t(x.titleKey)}</b><p>${x.body || t(x.bodyKey)}</p></div><span class="nt-ago">${ago(x.time)}</span></div>`).join('')}
+    </section>`).join('') || (native && !phoneCentre ? '' : `<p class="muted nt-none">${t('No notifications.')}</p>`)}</div>
+    <div class="sh-grab"></div>
+  </div>`;
+  shade.querySelector('#sh-close').onclick = close;
+  const ng = shade.querySelector('#nt-grant'); if (ng) ng.onclick = () => call('requestNotificationAccess');
+  const ni = shade.querySelector('#nt-appinfo'); if (ni) ni.onclick = () => call('appInfo', 'com.aethon.omniverse');
+  const bg = shade.querySelector('#bri-grant'); if (bg) bg.onclick = () => call('requestWriteSettings');
+  shade.querySelectorAll('.nt-group.nat').forEach(sec => {
+    const items = natGroups(nat)[sec.dataset.napp] || [];
+    sec.querySelector('.g-name').textContent = sec.dataset.napp;
+    sec.querySelectorAll('.nat-card').forEach((c, i) => {
+      const x = items[i]; if (!x) return;
+      c.querySelector('b').textContent = x.title || ''; c.querySelector('p').textContent = x.text || '';
+      c.querySelector('.nt-ago').textContent = x.time ? ago(x.time) : '';
+      const im = c.querySelector('img'); try { const ic = call('getIcon', x.pkg, 64); if (ic) im.src = /^data:|^https?:/.test(ic) ? ic : 'data:image/png;base64,' + ic; else im.remove(); } catch { im.remove(); }
+      c.dataset.key = x.key;
+      c.onclick = () => { if (c.__sw) return; if (x.hasIntent) { close(); call('openNotification', x.key); } };
+      c.dataset.id = 'n:' + x.key; c.dataset.clearable = x.clearable ? '1' : '';
+    });
+  });
+  const clr = shade.querySelector('#nt-clear'); if (clr) clr.onclick = () => { setNotifs([]); call('dismissAllNotifications'); fill(); };
+  shade.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { setNotifs(notifList().filter(x => (x.app || 'CORTEX') !== b.dataset.clear)); fill(); });
+  shade.querySelectorAll('.qs-tile').forEach(b => b.onclick = () => {
+    const q = b.dataset.q;
+    if (q === 'theme') { const c = store.get('theme', 'emerald'); store.set('theme', THEME_IDS[(THEME_IDS.indexOf(c) + 1) % THEME_IDS.length]); store.set('accent', ''); document.dispatchEvent(new CustomEvent('omni:theme')); return; }
+    if (q === 'flash') { const on = !call('isFlashlightOn'); call('setFlashlight', on); b.classList.toggle('on', on); return; }
+    close();
+    if (q.startsWith('panel:')) call('openPanel', q.slice(6));
+    else if (q === 'lang') document.getElementById('lang-modal').hidden = false;
+    else if (q === 'full') document.getElementById('tb-full').click();
+    else if (q === 'home') document.getElementById('tb-home').click();
+    else if (q === 'settings') { try { (window.__omni.wm && window.__omni.wm.openApp ? window.__omni.wm : window.__omni).openApp('settings'); } catch {} }
+    else if (q === 'android') call('openSettings');
+  });
+  shade.querySelectorAll('.qs-slider input').forEach(inp => {
+    const k = inp.closest('.qs-slider').dataset.s;
+    inp.oninput = () => { const f = inp.value / 100; inp.previousElementSibling.style.width = inp.value + '%'; k === 'vol' ? (dev.setVolume(f), showVolume(f, true)) : dev.setBrightness(f); };
+  });
+  // swipe a card sideways to dismiss it
+  shade.querySelectorAll('.nt-card').forEach(c => {
+    let x0 = 0, dx = 0, on = false;
+    c.addEventListener('pointerdown', (e) => { x0 = e.clientX; dx = 0; on = true; });
+    c.addEventListener('pointermove', (e) => { if (!on) return; dx = e.clientX - x0; if (Math.abs(dx) > 8) { c.style.transition = 'none'; c.style.transform = `translateX(${dx}px)`; c.style.opacity = String(1 - Math.min(1, Math.abs(dx) / 220)); } });
+    const end = () => { if (!on) return; on = false; c.style.transition = ''; if (Math.abs(dx) > 90) { c.classList.add('gone'); c.style.transform = `translateX(${dx > 0 ? 400 : -400}px)`; c.style.opacity = '0'; setTimeout(() => { if (c.dataset.key) call('dismissNotification', c.dataset.key); else setNotifs(notifList().filter(x => x.id !== c.dataset.id)); fill(); }, 220); } else { c.style.transform = ''; c.style.opacity = ''; } };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end); c.addEventListener('pointerleave', end);
+  });
+}
+
+// ---- volume panel ----
+let vp, vt;
+export function showVolume(f, quiet) {
+  if (f == null) f = dev.getVolume() ?? 0.5;
+  if (!vp) { vp = document.createElement('div'); vp.id = 'vol-panel'; document.getElementById('root').appendChild(vp); }
+  vp.dataset.style = store.get('volstyle', 'pill');
+  const pct = Math.round(f * 100);
+  vp.style.setProperty('--v', pct + '%'); vp.style.setProperty('--vn', f);
+  vp.innerHTML = `<span class="vp-ic">${pct === 0 ? ico.mute : ico.vol}</span><div class="vp-bar"><i></i></div><b class="vp-n">${pct}</b>
+    <svg class="vp-ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" /><circle class="vp-arc" cx="22" cy="22" r="18" style="stroke-dasharray:${(113 * f).toFixed(1)} 113"/></svg>`;
+  vp.classList.add('show');
+  clearTimeout(vt); vt = setTimeout(() => vp.classList.remove('show'), 1800);
+}
+
+export function initShade() {
+  build();
+  const btn = document.getElementById('tb-notif');
+  if (btn) btn.onclick = (e) => { e.stopPropagation(); toggle(); };
+  // swipe down from the top edge to open, swipe up to close
+  let y0 = null, x0 = 0, mode = '';
+  // The top 34px of the page sits under the phone's own status bar, so a real finger can
+  // never start there. Open from anywhere in the top band of the home screen instead,
+  // but never from an icon, the dock, a search field or an open window.
+  const band = () => Math.max(64, Math.min(150, Math.round(window.innerHeight * 0.16)));
+  const homeBg = (t) => {
+    if (document.querySelector('.window:not(.min)')) return false;
+    return !(t && t.closest && t.closest('.app-icon, .os-dock, button, .qs-tile'));
+  };
+  document.addEventListener('touchstart', (e) => {
+    const p = e.touches[0]; if (!p) return;
+    if (isOpen()) { y0 = p.clientY; x0 = p.clientX; mode = 'close'; return; }
+    if (p.clientY < band() && homeBg(e.target)) { y0 = p.clientY; x0 = p.clientX; mode = 'open'; return; }
+    y0 = null;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (mode === 'open' && dy > 50 && Math.abs(e.touches[0].clientX - x0) < dy) {
+      y0 = null;
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
+      open();
+    }
+    else if (mode === 'close' && dy < -70 && !e.target.closest('.nt-groups')) { y0 = null; close(); }
+  }, { passive: true });
+  document.addEventListener('touchend', () => { y0 = null; }, { passive: true });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
+  // a redraw while a finger is on the shade would wipe the card being swiped: hold it
+  let stuck = 0;
+  const press = (e) => {
+    if (!isOpen() || !(e.target && e.target.closest && e.target.closest('#shade'))) return;
+    pressing++; clearTimeout(stuck);
+    stuck = setTimeout(() => { pressing = 0; if (refill) { refill = false; fill(); } }, 4000);
+  };
+  const release = () => {
+    if (!pressing) return;
+    pressing = 0; clearTimeout(stuck);
+    if (refill) { refill = false; setTimeout(() => { if (!pressing && isOpen()) fill(); }, 80); }
+  };
+  document.addEventListener('pointerdown', press, true);
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  window.addEventListener('omni-volume', (e) => { const d = e.detail || {}; const f = d.percent != null ? d.percent / 100 : (d.max ? d.level / d.max : dev.getVolume()); showVolume(f ?? undefined); });
+  window.addEventListener('omni-notifications', (e) => {
+    /* Say out loud that the event arrived, and whether the panel was there to take it. A notification that
+       reaches the page while the panel is closed used to leave no trace at all: the listener looked green
+       and the phone's notification vanished from the record. WebView console lines reach logcat. */
+    const d = e.detail || {}; const open = isOpen();
+    console.log('notif event action=' + (d.action || '') + ' key=' + (d.key || '') + ' shade=' + (open ? 'open' : 'closed'));
+    if (open) fill();
+  });
+  window.addEventListener('focus', () => { if (isOpen()) fill(); });
+  document.addEventListener('omni:lang', () => { if (isOpen()) fill(); });
+  document.addEventListener('omni:theme', () => { if (isOpen()) fill(); });
+}

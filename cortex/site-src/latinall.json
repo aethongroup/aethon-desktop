@@ -1,0 +1,2429 @@
+{
+ "am": [
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "Start",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "and",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "search",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "close",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "window",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Shortcuts: Ctrl+K Start and search, Alt+W close window, Alt+Q next window, double-click a title bar to maximize.",
+   "next",
+   "አቋራጮች፡ Ctrl+K Start and search፣ Alt+W close window፣ Alt+Q next መስኮት፣ ከፍ ለማድረግ የርዕስ አሞሌን ሁለ"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "sesion",
+   "መግባት የአገልጋይ ውል POST/v1/auth/sesion ይጠቀማል። የተመለሰው የመዳረሻ ቶከን በማህደረ ትውስታ ውስጥ ይቆያል እና እንደገና ሲጫ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "ተመሳሳይ CORTEX በስልክዎ ላይ እንደ የተጫነ መተግበሪያ። የተፈረመ የመልቀቂያ ግንባታ ፣ በ emulator ላይ ምልክት የተደረገበት; ከአሮ"
+  ]
+ ],
+ "ar": [],
+ "be": [
+  [
+   "Arctic Blue",
+   "Arctic",
+   "Arctic Blue"
+  ],
+  [
+   "Arctic Blue",
+   "Blue",
+   "Arctic Blue"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ]
+ ],
+ "bg": [
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ]
+ ],
+ "bn": [
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "Left",
+   "নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা পাশের উইন"
+  ],
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "Right",
+   "নিচের বার থেকে একটি অ্যাপ খুলুন। ফ্লিপ করতে Alt + Left এবং Right ব্যবহার করুন বা পাশের উইন"
+  ]
+ ],
+ "el": [],
+ "fa": [],
+ "gu": [],
+ "he": [],
+ "hi": [],
+ "hy": [
+  [
+   "Deep Space",
+   "Deep",
+   "Deep Space"
+  ],
+  [
+   "Deep Space",
+   "Space",
+   "Deep Space"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "Սեղանի ռեժիմն ունի շարժական պատուհաններ, Start ընտրացանկ և ստեղնաշարի դյուրանցումներ: Հեռա"
+  ],
+  [
+   "Dock position",
+   "Dock",
+   "Dock դիրքը"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Runtime session",
+   "Runtime",
+   "Runtime նիստ"
+  ],
+  [
+   "Runtime sessions",
+   "Runtime",
+   "Runtime նիստեր"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "sesion",
+   "Մուտքն օգտագործում է սերվերի պայմանագիրը POST /v1/auth/sesion: Վերադարձված մուտքի նշանը մն"
+  ]
+ ],
+ "ja": [],
+ "ka": [
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (ნაგულისხმევი)"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "დესკტოპის რეჟიმს აქვს მოძრავი ფანჯრები, Start მენიუ და კლავიატურის მალსახმობები. ტელეფონის"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Aurora Glass"
+  ],
+  [
+   "Aurora Glass",
+   "Glass",
+   "Aurora Glass"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ოქრო"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex ბადე"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Multiplayer",
+   "სამყაროების რენდერი ამ მოწყობილობაზე. გაზიარებული დირექტორია პირდაპირ ეთერშია ბრაუზერში; M"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "build",
+   "იგივე CORTEX თქვენს ტელეფონზე, როგორც დაინსტალირებული აპლიკაცია. ხელმოწერილი გამოშვების bu"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "builds",
+   "Windows 10 ან 11, 64 ბიტიანი. ინსტალერი ჯერ არ არის კოდით ხელმოწერილი, ამიტომ Windows Smar"
+  ]
+ ],
+ "kk": [
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ]
+ ],
+ "km": [
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (លំនាំដើម)"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "ដើម្បីរកមើលទំហំផ្ទុកទូរសព្ទរបស់អ្នក CORTEX ត្រូវការការអនុញ្ញាតចូលប្រើឯកសារ Android All ។ អ"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "កញ្ចក់ Aurora"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Deep nebula",
+   "nebula",
+   "nebula ជ្រៅ"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "មាស Hex"
+  ],
+  [
+   "Hex grid",
+   "hex",
+   "ក្រឡាចត្រង្គ hex"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "សំណាញ់ Lagoon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "mint",
+   "សំណាញ់ mint"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "អូសផ្ទៃខាងក្រោយទៅដាក់។ បញ្ជា (Ctrl) + ពង្រីកកង់។ សង្កត់ orb ហើយបក់ឆ្ពោះទៅរកកម្មវិធីមួយ។"
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "ជ្រើសរើស CORTEX នៅក្នុងអេក្រង់កម្មវិធី Home បន្ទាប់មកត្រលប់មកវិញ។"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "នាំចេញ manifest"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback បានបរាជ័យ"
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "endpoint",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "sign-in",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "devices",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Cloud endpoint, sign-in, devices and sync.",
+   "and",
+   "Cloud endpoint, sign-in, devices and sync."
+  ],
+  [
+   "Genesis Plaza",
+   "Genesis",
+   "Genesis Plaza"
+  ],
+  [
+   "Genesis Plaza",
+   "Plaza",
+   "Genesis Plaza"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "builds",
+   "Windows 10 ឬ 11, 64 ប៊ីត។ កម្មវិធីដំឡើងមិនទាន់បានចុះហត្ថលេខាលើកូដនៅឡើយទេ ដូច្នេះ Windows S"
+  ]
+ ],
+ "kn": [],
+ "ko": [],
+ "ky": [
+  [
+   "AMOLED Black",
+   "Black",
+   "AMOLED Black"
+  ],
+  [
+   "CORTEX Weather",
+   "Weather",
+   "CORTEX Weather"
+  ],
+  [
+   "Classic",
+   "Classic",
+   "Classic"
+  ],
+  [
+   "Core",
+   "Core",
+   "Core"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "Deep Space",
+   "Deep",
+   "Deep Space"
+  ],
+  [
+   "Deep Space",
+   "Space",
+   "Deep Space"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Email",
+   "Email",
+   "Email"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "Emerald Gold"
+  ],
+  [
+   "Emerald Gold",
+   "Gold",
+   "Emerald Gold"
+  ],
+  [
+   "Genesis Plaza",
+   "Genesis",
+   "Genesis Plaza"
+  ],
+  [
+   "Genesis Plaza",
+   "Plaza",
+   "Genesis Plaza"
+  ],
+  [
+   "Initialized",
+   "Initialized",
+   "Initialized"
+  ],
+  [
+   "Lanes",
+   "Lanes",
+   "Lanes"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Midnight Neon",
+   "Midnight",
+   "Midnight Neon"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "Midnight Neon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Ring",
+   "Ring",
+   "Ring"
+  ],
+  [
+   "Small",
+   "Small",
+   "Small"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space жарыяланды"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 же 11, 64-бит. Орноткучко азырынча код кол коюла элек, андыктан Windows SmartSc"
+  ]
+ ],
+ "lo": [
+  [
+   "A weather dashboard package.",
+   "dashboard",
+   "ຊຸດ dashboard ສະພາບອາກາດ."
+  ],
+  [
+   "API endpoint",
+   "endpoint",
+   "API endpoint"
+  ],
+  [
+   "API endpoint saved.",
+   "endpoint",
+   "ບັນທຶກ API endpoint ແລ້ວ."
+  ],
+  [
+   "Add this secret to your authenticator app: ",
+   "authenticator",
+   "ເພີ່ມຄວາມລັບນີ້ໃສ່ແອັບ authenticator ຂອງທ່ານ:"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "App Runtime",
+   "Runtime",
+   "App Runtime"
+  ],
+  [
+   "App manifests, starter projects and validation.",
+   "manifests",
+   "ແອັບ manifests, ໂຄງການເລີ່ມຕົ້ນ ແລະການກວດສອບ."
+  ],
+  [
+   "Aurora (default)",
+   "Aurora",
+   "Aurora (ຄ່າເລີ່ມຕົ້ນ)"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator ຫຼືລະຫັດການຟື້ນຕົວ (ຖ້າເປີດໃຊ້)"
+  ],
+  [
+   "Blocked. Open the site or app settings, allow it, then tap Retry.",
+   "app",
+   "ບລັອກ. ເປີດ​ການ​ຕັ້ງ​ຄ່າ​ເວັບ​ໄຊ​ຫຼື app, ອະ​ນຸ​ຍາດ​ໃຫ້​ມັນ, ຫຼັງ​ຈາກ​ນັ້ນ​ແຕະ​ທີ່​ລອງ​ໃຫມ"
+  ],
+  [
+   "Bookmarks and history",
+   "Bookmarks",
+   "Bookmarks ແລະປະຫວັດສາດ"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "ຊອກຫາບ່ອນເກັບຂໍ້ມູນໂທລະສັບໃນ Files."
+  ],
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "CORTEX App Marketplace",
+   "Marketplace",
+   "CORTEX App Marketplace"
+  ],
+  [
+   "CORTEX applet",
+   "applet",
+   "CORTEX applet"
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "launcher",
+   "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell."
+  ],
+  [
+   "CORTEX is running as a launcher shell.",
+   "shell",
+   "CORTEX ກໍາລັງແລ່ນເປັນ launcher shell."
+  ],
+  [
+   "Carousel",
+   "Carousel",
+   "Carousel"
+  ],
+  [
+   "Choose CORTEX in the Home app screen, then come back.",
+   "Home",
+   "ເລືອກ CORTEX ໃນໜ້າຈໍແອັບ Home, ຈາກນັ້ນກັບມາ."
+  ],
+  [
+   "Clipboard unavailable; select and copy the token manually.",
+   "Clipboard",
+   "Clipboard ບໍ່ສາມາດໃຊ້ໄດ້; ເລືອກແລະຄັດລອກ token ດ້ວຍຕົນເອງ."
+  ],
+  [
+   "Clipboard unavailable; select and copy the token manually.",
+   "token",
+   "Clipboard ບໍ່ສາມາດໃຊ້ໄດ້; ເລືອກແລະຄັດລອກ token ດ້ວຍຕົນເອງ."
+  ],
+  [
+   "Create a share to generate a one-time token.",
+   "token",
+   "ສ້າງການແບ່ງປັນເພື່ອສ້າງ token ແບບຄັ້ງດຽວ."
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Cyber Yellow",
+   "Cyber",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Cyber Yellow",
+   "Yellow",
+   "Cyber ​​Yellow"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "web",
+   "ໂໝດເດັສທັອບມີໜ້າຕ່າງທີ່ສາມາດເຄື່ອນຍ້າຍໄດ້, ເມນູເລີ່ມຕົ້ນ ແລະປຸ່ມລັດແປ້ນພິມ. ໂໝດໂທລະສັບມີແອ"
+  ],
+  [
+   "Desktop, windows, browser, files, apps, notifications, settings, sync.",
+   "Desktop",
+   "Desktop, windows, browser, ໄຟລ໌, ແອັບ, ການແຈ້ງເຕືອນ, ການຕັ້ງຄ່າ, sync."
+  ],
+  [
+   "Desktop, windows, browser, files, apps, notifications, settings, sync.",
+   "browser",
+   "Desktop, windows, browser, ໄຟລ໌, ແອັບ, ການແຈ້ງເຕືອນ, ການຕັ້ງຄ່າ, sync."
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Dock is full",
+   "Dock",
+   "Dock ເຕັມ"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "flick",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "app",
+   "ລາກພື້ນຫຼັງເພື່ອເລື່ອນ. Ctrl + ລໍ້ຊູມ. ຖື orb ແລະ flick ໄປຫາ app."
+  ],
+  [
+   "Ember mesh",
+   "Ember",
+   "ຕາຫນ່າງ Ember"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "ຄໍາ Emerald"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "ສົ່ງອອກ manifest"
+  ],
+  [
+   "Flip through your windows",
+   "Flip",
+   "Flip ຜ່ານປ່ອງຢ້ຽມຂອງທ່ານ"
+  ],
+  [
+   "Galaxy",
+   "Galaxy",
+   "Galaxy"
+  ],
+  [
+   "Genesis Plaza",
+   "Genesis",
+   "Genesis Plaza"
+  ],
+  [
+   "Genesis Plaza",
+   "Plaza",
+   "Genesis Plaza"
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Handle needs 3 to 24 letters or numbers",
+   "Handle",
+   "Handle ຕ້ອງການ 3 ຫາ 24 ຕົວອັກສອນ ຫຼືຕົວເລກ"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ຄໍາ"
+  ],
+  [
+   "Hex grid",
+   "hex",
+   "ຕາຂ່າຍ hex"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "ຕາຫນ່າງ Lagoon"
+  ],
+  [
+   "Low poly violet",
+   "poly",
+   "poly violet ຕໍ່າ"
+  ],
+  [
+   "Low poly violet",
+   "violet",
+   "poly violet ຕໍ່າ"
+  ],
+  [
+   "Manifest error",
+   "manifest",
+   "ຄວາມຜິດພາດ manifest"
+  ],
+  [
+   "Mint mesh",
+   "mint",
+   "ຕາຫນ່າງ mint"
+  ],
+  [
+   "Mumbai",
+   "Mumbai",
+   "Mumbai"
+  ],
+  [
+   "Open an app from the bar below. Use Alt + Left and Right, or tap a side window, to flip.",
+   "app",
+   "ເປີດ app ຈາກແຖບຂ້າງລຸ່ມນີ້. ໃຊ້ Alt + ຊ້າຍແລະຂວາ, ຫຼືແຕະປ່ອງຢ້ຽມຂ້າງ, ເພື່ອພິກ."
+  ],
+  [
+   "Opens Android settings so you can choose CORTEX as the home app.",
+   "home",
+   "ເປີດການຕັ້ງຄ່າ Android ເພື່ອໃຫ້ທ່ານສາມາດເລືອກ CORTEX ເປັນແອັບ home ໄດ້."
+  ],
+  [
+   "Orbit: floating cards on an endless canvas. Lanes: windows in horizontal lanes. Deck: a hand of cards. Applies in desktop mode.",
+   "Deck",
+   "Orbit: ບັດທີ່ລອຍຢູ່ເທິງຜ້າໃບທີ່ບໍ່ສິ້ນສຸດ. ເລນ: ປ່ອງຢ້ຽມໃນເລນຕາມລວງນອນ. Deck: ມືຂອງບັດ. ນຳ"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "pins",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫຼື bookmar"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "bookmarks",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫຼື bookmar"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "bookmarks",
+   "ສະຖານທີ່ທີ່ປັກໝຸດຈະປາກົດເປັນໄອຄອນຢູ່ໜ້າຈໍຫຼັກຂອງທ່ານ. CORTEX ບໍ່ສາມາດອ່ານ pins ຫຼື bookmar"
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "authenticator",
+   "ປົກປ້ອງການເຂົ້າສູ່ລະບົບດ້ວຍລະຫັດຕາມເວລາຈາກແອັບ authenticator. ຕັ້ງຄ່າຄວາມລັບຂອງຜູ້ເຮັດວຽກ "
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "metadata",
+   "ຈັດຄິວຕົວຢ່າງການປ່ຽນແປງ metadata ເພື່ອກວດສອບການລວມເຂົ້າກັນ, ຈາກນັ້ນ synchronize ການປ່ຽນແປງ"
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "synchronize",
+   "ຈັດຄິວຕົວຢ່າງການປ່ຽນແປງ metadata ເພື່ອກວດສອບການລວມເຂົ້າກັນ, ຈາກນັ້ນ synchronize ການປ່ຽນແປງ"
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Quick",
+   "Quick Builder: ເລືອກແມ່ແບບ ແລະເອົາ cortex:// address ທີ່ສາມາດແບ່ງປັນໄດ້. ບັນທຶກໃນອຸປະກອນນີ"
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Builder",
+   "Quick Builder: ເລືອກແມ່ແບບ ແລະເອົາ cortex:// address ທີ່ສາມາດແບ່ງປັນໄດ້. ບັນທຶກໃນອຸປະກອນນີ"
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "address",
+   "Quick Builder: ເລືອກແມ່ແບບ ແລະເອົາ cortex:// address ທີ່ສາມາດແບ່ງປັນໄດ້. ບັນທຶກໃນອຸປະກອນນີ"
+  ],
+  [
+   "Remove from dock",
+   "dock",
+   "ເອົາອອກຈາກ dock"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback ລົ້ມເຫລວ"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sandbox",
+   "ແລ່ນ HTML ຜູ້ພັດທະນາໃນ sandbox ທີ່ໂດດດ່ຽວ ແລະຈັດການເຊດຊັນຕ່າງໆ."
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "opaque-origin",
+   "ດໍາເນີນການ HTML ຂອງຜູ້ພັດທະນາໃນ iframe ທີ່ໂດດດ່ຽວ, opaque-origin. ສະຄຣິບຖືກຈຳກັດໂດຍ CSP; ກ"
+  ],
+  [
+   "Run in sandbox",
+   "sandbox",
+   "ແລ່ນໃນ sandbox"
+  ],
+  [
+   "Search apps, windows, worlds, or type a cortex:// address",
+   "worlds",
+   "ຊອກຫາແອັບຯ, windows, worlds ຫຼືພິມ cortex:// address"
+  ],
+  [
+   "Search apps, windows, worlds, or type a cortex:// address",
+   "address",
+   "ຊອກຫາແອັບຯ, windows, worlds ຫຼືພິມ cortex:// address"
+  ],
+  [
+   "Search apps, worlds, files, or type a cortex:// address",
+   "address",
+   "ຊອກຫາແອັບຯ, ໂລກ, ໄຟລ໌, ຫຼືພິມ cortex:// address"
+  ],
+  [
+   "Share created. Copy this token now; it will not be shown again.",
+   "token",
+   "ສ້າງການແບ່ງປັນ. ສຳເນົາ token ນີ້ດຽວນີ້; ມັນຈະບໍ່ຖືກສະແດງອີກເທື່ອຫນຶ່ງ."
+  ],
+  [
+   "Show manifest example",
+   "manifest",
+   "ສະແດງຕົວຢ່າງ manifest"
+  ],
+  [
+   "Sign-in uses the server contract POST /v1/auth/session. The returned access token stays in memory and is cleared on reload.",
+   "token",
+   "ການເຂົ້າສູ່ລະບົບໃຊ້ສັນຍາເຊີບເວີ POST /v1/auth/session. token ການເຂົ້າເຖິງທີ່ສົ່ງຄືນຈະຢູ່ໃນ"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space ຈັດພີມມາ"
+  ],
+  [
+   "Stopwatch with laps and a countdown timer.",
+   "laps",
+   "ໂມງຈັບເວລາດ້ວຍການ laps ແລະໂມງນັບຖອຍຫຼັງ."
+  ],
+  [
+   "Stored locally in this browser. CORTEX CLOUD sync is a later milestone.",
+   "browser",
+   "ເກັບໄວ້ໃນເຄື່ອງໃນ browser ນີ້. CORTEX CLOUD sync ແມ່ນຈຸດສໍາຄັນຕໍ່ມາ."
+  ],
+  [
+   "Sync outbox",
+   "outbox",
+   "Sync outbox"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "TV hero panel",
+   "hero",
+   "ແຜງໂທລະທັດ hero"
+  ],
+  [
+   "Tap a tool, then tap the grid to place it. It shows up in the 3D scene of your space. Saved on this device.",
+   "scene",
+   "ແຕະເຄື່ອງມືໃດໜຶ່ງ, ຈາກນັ້ນແຕະຕາຂ່າຍເພື່ອວາງມັນ. ມັນສະແດງຢູ່ໃນ scene 3D ຂອງພື້ນທີ່ຂອງທ່ານ. "
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "CORTEX ດຽວກັນຢູ່ໃນໂທລະສັບຂອງທ່ານເປັນແອັບຯທີ່ຕິດຕັ້ງ. ການລົງນາມໃນການປ່ອຍການກໍ່ສ້າງ, ກວດສອບກ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "id",
+   "CORTEX ດຽວກັນຢູ່ໃນໂທລະສັບຂອງທ່ານເປັນແອັບຯທີ່ຕິດຕັ້ງ. ການລົງນາມໃນການປ່ອຍການກໍ່ສ້າງ, ກວດສອບກ"
+  ],
+  [
+   "These apps were removed from the home screen. They are still in the app list and in search.",
+   "app",
+   "ແອັບເຫຼົ່ານີ້ຖືກລຶບອອກຈາກໜ້າຈໍຫຼັກແລ້ວ. ພວກເຂົາເຈົ້າຍັງຢູ່ໃນບັນຊີລາຍຊື່ app ແລະຊອກຫາ."
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "spaces",
+   "ນີ້ແມ່ນການສ້າງເວັບໄຊຕ໌ຕົ້ນ (PWA). ມັນແລ່ນຢູ່ໃນອຸປະກອນຂອງທ່ານ; spaces ທີ່​ທ່ານ​ເຜີຍ​ແຜ່​ຍັງ"
+  ],
+  [
+   "This page is outside CORTEX. It opens in a separate, sandboxed browser window.",
+   "sandboxed",
+   "ໜ້ານີ້ແມ່ນຢູ່ນອກ CORTEX. ມັນເປີດຢູ່ໃນປ່ອງຢ້ຽມຂອງຕົວທ່ອງເວັບ sandboxed ແຍກຕ່າງຫາກ."
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "ເພື່ອເອີ້ນເບິ່ງບ່ອນເກັບຂໍ້ມູນໂທລະສັບຂອງທ່ານ, CORTEX ຕ້ອງການສິດອະນຸຍາດເຂົ້າເຖິງໄຟລ໌ Android"
+  ],
+  [
+   "Welcome to CORTEX. This is a sample note: tap Edit to change it, Pin to keep it on top, or Delete to remove it.",
+   "Delete",
+   "ຍິນດີຕ້ອນຮັບສູ່ CORTEX. ນີ້ແມ່ນບັນທຶກຕົວຢ່າງ: ແຕະແກ້ໄຂເພື່ອປ່ຽນມັນ, ປັກໝຸດໄວ້ເທິງສຸດ, ຫຼື "
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 ຫຼື 11, 64-bit. ຕົວຕິດຕັ້ງຍັງບໍ່ໄດ້ເຊັນລະຫັດເທື່ອ, ດັ່ງນັ້ນ Windows SmartScreen"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "render",
+   "ໂລກ render ໃນ ອຸ ປະ ກອນ ນີ້ . ໄດເລກະທໍລີທີ່ໃຊ້ຮ່ວມກັນແມ່ນມີຊີວິດຢູ່ໃນ Browser; ມີຜູ້ຫຼິ້ນຫ"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Browser",
+   "ໂລກ render ໃນ ອຸ ປະ ກອນ ນີ້ . ໄດເລກະທໍລີທີ່ໃຊ້ຮ່ວມກັນແມ່ນມີຊີວິດຢູ່ໃນ Browser; ມີຜູ້ຫຼິ້ນຫ"
+  ]
+ ],
+ "mk": [
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ]
+ ],
+ "ml": [],
+ "mn": [
+  [
+   "Countdown",
+   "Countdown",
+   "Countdown"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Start",
+   "Ширээний горим нь хөдлөх цонх, Start цэс, гарын товчлолтой. Утасны горим нь бүтэн дэлгэций"
+  ],
+  [
+   "Genesis Plaza",
+   "Genesis",
+   "Genesis Plaza"
+  ],
+  [
+   "Genesis Plaza",
+   "Plaza",
+   "Genesis Plaza"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex алт"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex сүлжээ"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space нийтлэгдсэн"
+  ]
+ ],
+ "mr": [],
+ "my": [
+  [
+   "Add a site to the home screen from the Browser",
+   "Browser",
+   "Browser မှ ပင်မစခရင်သို့ ဝဘ်ဆိုက်တစ်ခုကို ထည့်ပါ။"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "App Runtime",
+   "Runtime",
+   "App Runtime"
+  ],
+  [
+   "Aurora Glass",
+   "Aurora",
+   "Aurora Glass"
+  ],
+  [
+   "Aurora Glass",
+   "Glass",
+   "Aurora Glass"
+  ],
+  [
+   "Authenticator code",
+   "Authenticator",
+   "Authenticator ကုဒ်"
+  ],
+  [
+   "Authenticator or recovery code (if enabled)",
+   "Authenticator",
+   "Authenticator သို့မဟုတ် ပြန်လည်ရယူရေးကုဒ် (ဖွင့်ထားလျှင်)"
+  ],
+  [
+   "Browse phone storage in Files.",
+   "Files",
+   "Files တွင် ဖုန်းသိုလှောင်မှုကို ရှာဖွေပါ။"
+  ],
+  [
+   "Built-in catalog",
+   "Built-in",
+   "Built-in ကတ်တလောက်"
+  ],
+  [
+   "CORTEX applet",
+   "applet",
+   "CORTEX applet"
+  ],
+  [
+   "CORTEX runtime diagnostics and maintenance",
+   "runtime",
+   "CORTEX runtime ရောဂါရှာဖွေခြင်းနှင့် ထိန်းသိမ်းခြင်း။"
+  ],
+  [
+   "CPU cores",
+   "cores",
+   "CPU cores များ"
+  ],
+  [
+   "Configure account-scoped detection rules. Enforce mode is reserved for future response actions; current rules only monitor and alert.",
+   "Enforce",
+   "အကောင့်သတ်မှတ်ထားသော ထောက်လှမ်းခြင်းစည်းမျဉ်းများကို စီစဉ်သတ်မှတ်ပါ။ Enforce mode ကို အနာဂ"
+  ],
+  [
+   "Configure account-scoped detection rules. Enforce mode is reserved for future response actions; current rules only monitor and alert.",
+   "mode",
+   "အကောင့်သတ်မှတ်ထားသော ထောက်လှမ်းခြင်းစည်းမျဉ်းများကို စီစဉ်သတ်မှတ်ပါ။ Enforce mode ကို အနာဂ"
+  ],
+  [
+   "Credentials are not saved. Use HTTPS in production. Local endpoint exceptions are limited to localhost development.",
+   "endpoint",
+   "အထောက်အထားများကို မသိမ်းဆည်းပါ။ ထုတ်လုပ်မှုတွင် HTTPS ကိုသုံးပါ။ Local endpoint ခြွင်းချက်"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "Desktop installer",
+   "Desktop",
+   "Desktop ထည့်သွင်းသူ"
+  ],
+  [
+   "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system.",
+   "Desktop",
+   "Desktop မုဒ်တွင် ရွှေ့ပြောင်းနိုင်သော ဝင်းဒိုးများ၊ စတင်မီနူးနှင့် ကီးဘုတ်ဖြတ်လမ်းများ ရှိ"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "wheel",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသို့ လှည့်ပ"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "zoom",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသို့ လှည့်ပ"
+  ],
+  [
+   "Drag the background to pan. Ctrl + wheel zooms. Hold the orb and flick toward an app.",
+   "orb",
+   "နောက်ခံကို ရွှေ့ရန် ဆွဲယူပါ။ Ctrl+wheel zoom။ orb ကို ကိုင်ထားပြီး အက်ပ်တစ်ခုဆီသို့ လှည့်ပ"
+  ],
+  [
+   "Export manifest",
+   "Export",
+   "Export manifest"
+  ],
+  [
+   "Export manifest",
+   "manifest",
+   "Export manifest"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex ရွှေ"
+  ],
+  [
+   "Kernel",
+   "Kernel",
+   "Kernel"
+  ],
+  [
+   "Light Frost",
+   "Light",
+   "Light Frost"
+  ],
+  [
+   "Light Frost",
+   "Frost",
+   "Light Frost"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "Add",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန်စီရန် ဆွဲ"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "to",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန်စီရန် ဆွဲ"
+  ],
+  [
+   "Long-press a phone app and choose Add to home. Then hold it and drag to reorder.",
+   "home",
+   "ဖုန်းအက်ပ်ကို ကြာကြာနှိပ်ပြီး Add to home ကိုရွေးချယ်ပါ။ ထို့နောက် ဖိထားပြီး ပြန်စီရန် ဆွဲ"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "Mint",
+   "Mint ကွက်"
+  ],
+  [
+   "Open in CORTEX Browser",
+   "Browser",
+   "CORTEX Browser တွင်ဖွင့်ပါ။"
+  ],
+  [
+   "Package record removed.",
+   "Package",
+   "Package မှတ်တမ်းကို ဖယ်ရှားခဲ့သည်။"
+  ],
+  [
+   "Playlist format example",
+   "Playlist",
+   "Playlist ဖော်မတ် ဥပမာ"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sandbox",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "run",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "Run developer HTML in an isolated sandbox and manage sessions.",
+   "sessions",
+   "သီးခြား sandbox တွင် developer HTML ကို run ပြီး sessions များကို စီမံပါ။"
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "opaque-origin",
+   "ဆော့ဖ်ဝဲရေးသားသူ HTML ကို သီးခြား၊ opaque-origin iframe တွင် ဖွင့်ပါ။ Script များကို CSP မ"
+  ],
+  [
+   "Run developer HTML in an isolated, opaque-origin iframe. Scripts are restricted by CSP; host access is limited to the CORTEX bridge.",
+   "Script",
+   "ဆော့ဖ်ဝဲရေးသားသူ HTML ကို သီးခြား၊ opaque-origin iframe တွင် ဖွင့်ပါ။ Script များကို CSP မ"
+  ],
+  [
+   "Run in sandbox",
+   "sandbox",
+   "sandbox တွင် run ပါ။"
+  ],
+  [
+   "Run in sandbox",
+   "run",
+   "sandbox တွင် run ပါ။"
+  ],
+  [
+   "Runtime session",
+   "Runtime",
+   "Runtime စက်ရှင်"
+  ],
+  [
+   "Runtime sessions",
+   "Runtime",
+   "Runtime sessions များ"
+  ],
+  [
+   "Runtime sessions",
+   "sessions",
+   "Runtime sessions များ"
+  ],
+  [
+   "Runtime stopped.",
+   "Runtime",
+   "Runtime ရပ်တန့်သွားသည်။"
+  ],
+  [
+   "Sakura",
+   "Sakura",
+   "Sakura"
+  ],
+  [
+   "Sign in to manage two-factor authentication.",
+   "two-factor",
+   "two-factor authentication ကို စီမံရန် ဝင်ရောက်ပါ။"
+  ],
+  [
+   "Sign in to manage two-factor authentication.",
+   "authentication",
+   "two-factor authentication ကို စီမံရန် ဝင်ရောက်ပါ။"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "The Next Digital Civilization.",
+   "Digital",
+   "နောက်တစ်ခုကတော့ Digital Civilization ပါ။"
+  ],
+  [
+   "The Next Digital Civilization.",
+   "Civilization",
+   "နောက်တစ်ခုကတော့ Digital Civilization ပါ။"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "emulator",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "package",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "id",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "signing",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "key",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "build",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "install",
+   "ထည့်သွင်းထားသောအက်ပ်တစ်ခုအနေဖြင့် သင့်ဖုန်းရှိ တူညီသော CORTEX ကို။ ထုတ်ဝေမှုတည်ဆောက်မှုတွင"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "space",
+   "၎င်းသည် အစောပိုင်း ဝဘ်တည်ဆောက်မှု (PWA) ဖြစ်သည်။ ၎င်းသည် သင့်စက်ပစ္စည်းပေါ်တွင် အလုပ်လုပ်သ"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "directory",
+   "၎င်းသည် အစောပိုင်း ဝဘ်တည်ဆောက်မှု (PWA) ဖြစ်သည်။ ၎င်းသည် သင့်စက်ပစ္စည်းပေါ်တွင် အလုပ်လုပ်သ"
+  ],
+  [
+   "This page is outside CORTEX. It opens in a separate, sandboxed browser window.",
+   "sandboxed",
+   "ဤစာမျက်နှာသည် CORTEX အပြင်ဘက်ဖြစ်သည်။ ၎င်းသည် သီးခြား sandboxed browser ဝင်းဒိုးတွင် ဖွင့်"
+  ],
+  [
+   "This page is outside CORTEX. It opens in a separate, sandboxed browser window.",
+   "browser",
+   "ဤစာမျက်နှာသည် CORTEX အပြင်ဘက်ဖြစ်သည်။ ၎င်းသည် သီးခြား sandboxed browser ဝင်းဒိုးတွင် ဖွင့်"
+  ],
+  [
+   "This release manages trusted built-in package metadata only. It does not download or execute third-party code, and update checks use the bundled catalog.",
+   "built-in",
+   "ဤထုတ်ဝေမှုသည် ယုံကြည်စိတ်ချရသော built-in ပက်ကေ့ချ် မက်တာဒေတာကိုသာ စီမံခန့်ခွဲပါသည်။ ၎င်းသည"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "All",
+   "သင့်ဖုန်းသိုလှောင်မှုအား ကြည့်ရှုရန်၊ CORTEX သည် Android All ဖိုင်များဝင်ရောက်ခွင့်ကို လို"
+  ],
+  [
+   "Two-factor authentication (TOTP)",
+   "two-factor",
+   "two-factor authentication (TOTP)"
+  ],
+  [
+   "Two-factor authentication (TOTP)",
+   "authentication",
+   "two-factor authentication (TOTP)"
+  ],
+  [
+   "Two-factor authentication disabled.",
+   "two-factor",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication disabled.",
+   "authentication",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is disabled.",
+   "two-factor",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is disabled.",
+   "authentication",
+   "two-factor authentication ကို ပိတ်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is enabled",
+   "two-factor",
+   "two-factor authentication ကို ဖွင့်ထားသည်။"
+  ],
+  [
+   "Two-factor authentication is enabled",
+   "authentication",
+   "two-factor authentication ကို ဖွင့်ထားသည်။"
+  ],
+  [
+   "Update & Package Manager",
+   "Package",
+   "အပ်ဒိတ် & Package Manager"
+  ],
+  [
+   "Update & Package Manager",
+   "Manager",
+   "အပ်ဒိတ် & Package Manager"
+  ],
+  [
+   "Update now",
+   "Update",
+   "ယခု Update လုပ်ပါ။"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "More",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Windows Smart"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "info",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Windows Smart"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "Run",
+   "Windows 10 သို့မဟုတ် 11၊ 64-bit ။ တပ်ဆင်သူသည် ကုဒ်လက်မှတ်မထိုးရသေးသောကြောင့် Windows Smart"
+  ],
+  [
+   "Windows tile themselves",
+   "tile",
+   "Windows tile များ ကိုယ်တိုင်လုပ်ပါ။"
+  ],
+  [
+   "Worlds render on this device. The shared directory is live in Browser; multiplayer presence comes later.",
+   "Browser",
+   "ဤစက်ပစ္စည်းပေါ်တွင် ကမ္ဘာများက တင်ဆက်သည်။ မျှဝေထားသော လမ်းညွှန်သည် Browser တွင် တိုက်ရိုက်"
+  ]
+ ],
+ "ne": [
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Quick",
+   "Quick Builder: एउटा टेम्प्लेट छान्नुहोस् र साझा गर्न मिल्ने cortex:// ठेगाना पाउनुहोस्। यस"
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Builder",
+   "Quick Builder: एउटा टेम्प्लेट छान्नुहोस् र साझा गर्न मिल्ने cortex:// ठेगाना पाउनुहोस्। यस"
+  ]
+ ],
+ "or": [
+  [
+   "App manifests, starter projects and validation.",
+   "valid",
+   "ଆପ୍ ପ୍ରଦର୍ଶନ, ଷ୍ଟାର୍ଟର୍ ପ୍ରୋଜେକ୍ଟ ଏବଂ ବ valid ଧତା |"
+  ],
+  [
+   "Blocked. Open the site or app settings and allow notifications, then tap Retry.",
+   "ry",
+   "ଅବରୋଧିତ | ସାଇଟ୍ କିମ୍ବା ଆପ୍ ସେଟିଂସମୂହ ଖୋଲନ୍ତୁ ଏବଂ ବିଜ୍ଞପ୍ତିକୁ ଅନୁମତି ଦିଅନ୍ତୁ, ତାପରେ ପୁନ ry "
+  ],
+  [
+   "Blocked. Open the site or app settings, allow it, then tap Retry.",
+   "ry",
+   "ଅବରୋଧିତ | ସାଇଟ୍ କିମ୍ବା ଆପ୍ ସେଟିଂସମୂହ ଖୋଲ, ଏହାକୁ ଅନୁମତି ଦିଅ, ତାପରେ ପୁନ ry ଚେଷ୍ଟା କର |"
+  ],
+  [
+   "CORTEX is an integrated digital environment: one identity, one address space (cortex://), and six connected systems — CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR and MARKET.",
+   "six",
+   "CORTEX ହେଉଛି ଏକ ସମନ୍ୱିତ ଡିଜିଟାଲ୍ ପରିବେଶ: ଗୋଟିଏ ପରିଚୟ, ଗୋଟିଏ ଠିକଣା ସ୍ଥାନ (cortex://), ଏବଂ s"
+  ],
+  [
+   "CORTEX protocol",
+   "protokol",
+   "CORTEX protokol"
+  ],
+  [
+   "Catalog validation failed.",
+   "valid",
+   "କାଟାଲଗ୍ ବ valid ଧତା ବିଫଳ ହେଲା |"
+  ],
+  [
+   "Connect to a separately deployed CORTEX-compatible API. No cloud server is bundled with this client.",
+   "No",
+   "ଏକ ପୃଥକ ଭାବରେ ନିୟୋଜିତ CORTEX- ସୁସଙ୍ଗତ API ସହିତ ସଂଯୋଗ କରନ୍ତୁ | ଏହି କ୍ଲାଏଣ୍ଟ ସହିତ କ No ଣସି କ"
+  ],
+  [
+   "Convert length, mass, volume, speed, data and temperature.",
+   "length",
+   "ଦ length ର୍ଘ୍ୟ, ମାସ, ଭଲ୍ୟୁମ୍, ଗତି, ତଥ୍ୟ ଏବଂ ତାପମାତ୍ରାକୁ ରୂପାନ୍ତର କରନ୍ତୁ |"
+  ],
+  [
+   "Could not read that image.",
+   "read",
+   "ସେହି ପ୍ରତିଛବି ପ read ିପାରିଲା ନାହିଁ |"
+  ],
+  [
+   "Could not read this folder.",
+   "read",
+   "ଏହି ଫୋଲ୍ଡର ପ read ିପାରିଲା ନାହିଁ"
+  ],
+  [
+   "Create a time-limited, read-only share of a verified signed report. The auditor opens",
+   "signed",
+   "ଏକ ଯାଞ୍ଚ ହୋଇଥିବା ସ୍ signed ାକ୍ଷରିତ ରିପୋର୍ଟର ଏକ ସମୟ ସୀମିତ, କେବଳ ପଠନୀୟ ଅଂଶ ସୃଷ୍ଟି କରନ୍ତୁ | ଅ"
+  ],
+  [
+   "Create restore point",
+   "restore",
+   "ପୁନ restore ସ୍ଥାପନ ବିନ୍ଦୁ ସୃଷ୍ଟି କରନ୍ତୁ |"
+  ],
+  [
+   "Email (optional)",
+   "al",
+   "ଇମେଲ୍ (ବ al କଳ୍ପିକ)"
+  ],
+  [
+   "Enforce (no automatic actions yet)",
+   "aut",
+   "ବାଧ୍ୟତାମୂଳକ (ଏପର୍ଯ୍ୟନ୍ତ କ aut ଣସି ସ୍ୱୟଂଚାଳିତ କାର୍ଯ୍ୟ ନାହିଁ)"
+  ],
+  [
+   "Generate signed audit report",
+   "signed",
+   "ସ୍ signed ାକ୍ଷରିତ ଅଡିଟ୍ ରିପୋର୍ଟ ସୃଷ୍ଟି କରନ୍ତୁ |"
+  ],
+  [
+   "Invalid task",
+   "val",
+   "ଅବ val ଧ କାର୍ଯ୍ୟ |"
+  ],
+  [
+   "Length",
+   "Length",
+   "ଦ Length ର୍ଘ୍ୟ |"
+  ],
+  [
+   "Local marketplace prototype. Publishing and reviews are stored on this device; there is no remote marketplace server or code delivery yet.",
+   "remote",
+   "ସ୍ଥାନୀୟ ମାର୍କେଟପ୍ଲେସ୍ ପ୍ରୋଟୋଟାଇପ୍ | ପ୍ରକାଶନ ଏବଂ ସମୀକ୍ଷା ଏହି ଉପକରଣରେ ଗଚ୍ଛିତ ଅଛି; ଏପର୍ଯ୍ୟନ୍ତ"
+  ],
+  [
+   "New recovery codes. All previous codes are now invalid; save these codes because they will not be shown again: ",
+   "alid",
+   "ନୂତନ ପୁନରୁଦ୍ଧାର କୋଡ୍ | ସମସ୍ତ ପୂର୍ବ ସଂକେତଗୁଡ଼ିକ ବର୍ତ୍ତମାନ ଅବ alid ଧ; ଏହି ସଂକେତଗୁଡିକ ସଞ୍ଚୟ କ"
+  ],
+  [
+   "No account activity yet.",
+   "account",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ account ଣସି ଖାତା କାର୍ଯ୍ୟକଳାପ ନାହିଁ |"
+  ],
+  [
+   "No actions yet.",
+   "actions",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ actions ଣସି କାର୍ଯ୍ୟ ନାହିଁ |"
+  ],
+  [
+   "No active sessions.",
+   "active",
+   "କ active ଣସି ସକ୍ରିୟ ଅଧିବେଶନ ନାହିଁ |"
+  ],
+  [
+   "No approved listings yet.",
+   "approved",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ approved ଣସି ଅନୁମୋଦିତ ତାଲିକା ନାହିଁ |"
+  ],
+  [
+   "No bookmarks yet. Tap the bookmark button on any page.",
+   "book",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ book ଣସି ବୁକମାର୍କ ନାହିଁ | ଯେକ any ଣସି ପୃଷ୍ଠାରେ ବୁକମାର୍କ ବଟନ୍ ଟ୍ୟାପ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No bookmarks yet. Tap the bookmark button on any page.",
+   "any",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ book ଣସି ବୁକମାର୍କ ନାହିଁ | ଯେକ any ଣସି ପୃଷ୍ଠାରେ ବୁକମାର୍କ ବଟନ୍ ଟ୍ୟାପ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No cities. Tap Add city.",
+   "cities",
+   "କ cities ଣସି ସହର ନାହିଁ | ସହର ଯୋଡିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "No developer projects yet.",
+   "develop",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ develop ଣସି ବିକାଶକାରୀ ପ୍ରକଳ୍ପ ନାହିଁ |"
+  ],
+  [
+   "No email",
+   "No",
+   "କ No ଣସି ଇମେଲ୍ ନାହିଁ |"
+  ],
+  [
+   "No events recorded.",
+   "events",
+   "କ events ଣସି ଘଟଣା ରେକର୍ଡ ହୋଇନାହିଁ |"
+  ],
+  [
+   "No events yet.",
+   "events",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ events ଣସି ଘଟଣା ନାହିଁ |"
+  ],
+  [
+   "No history yet.",
+   "history",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ history ଣସି ଇତିହାସ ନାହିଁ |"
+  ],
+  [
+   "No matching notes.",
+   "No",
+   "କ No ଣସି ମେଳ ଖାଉଥିବା ନୋଟ୍ ନାହିଁ |"
+  ],
+  [
+   "No notes yet.",
+   "notes",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ notes ଣସି ଟିପ୍ପଣୀ ନାହିଁ |"
+  ],
+  [
+   "No preview for this file type. You can download it.",
+   "pre",
+   "ଏହି ଫାଇଲ୍ ପ୍ରକାର ପାଇଁ କ pre ଣସି ପୂର୍ବାବଲୋକନ ନାହିଁ | ଆପଣ ଏହାକୁ ଡାଉନଲୋଡ୍ କରିପାରିବେ |"
+  ],
+  [
+   "No publisher profiles yet.",
+   "Publ",
+   "ଏପର୍ଯ୍ୟନ୍ତ କ Publ ଣସି ପ୍ରକାଶକ ପ୍ରୋଫାଇଲ୍ ନାହିଁ |"
+  ],
+  [
+   "No ratings",
+   "No",
+   "କ No ଣସି ମୂଲ୍ୟାୟନ ନାହିଁ |"
+  ],
+  [
+   "No world is registered at this address on this device or on the Network.",
+   "world",
+   "ଏହି ଡିଭାଇସରେ କିମ୍ବା ନେଟୱାର୍କରେ ଏହି ଠିକଣାରେ କ world ଣସି ବିଶ୍ୱ ପଞ୍ଜିକୃତ ହୋଇନାହିଁ |"
+  ],
+  [
+   "Pages",
+   "Payjiz",
+   "Payjiz"
+  ],
+  [
+   "Performance, geographic expansion, many languages, enterprise support, a standalone OS release when the platform matures.",
+   "ographic",
+   "କାର୍ଯ୍ୟଦକ୍ଷତା, ଭ ographic ଗୋଳିକ ବିସ୍ତାର, ଅନେକ ଭାଷା, ଉଦ୍ୟୋଗ ସମର୍ଥନ, ପ୍ଲାଟଫର୍ମ ପରିପକ୍ୱ ହେବାପ"
+  ],
+  [
+   "Pinned sites appear as icons on your home screen. CORTEX cannot read the pins or bookmarks inside Chrome, Firefox or other browsers. Export your bookmarks from that browser and import the file here, paste links, or add a site by address.",
+   "read",
+   "ପିନ୍ ହୋଇଥିବା ସାଇଟଗୁଡିକ ଆପଣଙ୍କ ହୋମ ସ୍କ୍ରିନରେ ଆଇକନ୍ ଭାବରେ ଦେଖାଯାଏ | CORTEX କ୍ରୋମ୍, ଫାୟାରଫକ୍ସ"
+  ],
+  [
+   "Protect sign-in with a time-based code from an authenticator app. Configure the Worker secret MFA_ENCRYPTION_KEY before enabling this feature.",
+   "feature",
+   "ଏକ ପ୍ରାମାଣିକିକରଣ ଆପରୁ ଏକ ସମୟ-ଆଧାରିତ କୋଡ୍ ସହିତ ସାଇନ୍-ଇନ୍ ରକ୍ଷା କରନ୍ତୁ | ଏହି ବ feature ଶିଷ୍ଟ"
+  ],
+  [
+   "Publisher email (optional)",
+   "al",
+   "ପ୍ରକାଶକ ଇମେଲ (ବ al କଳ୍ପିକ)"
+  ],
+  [
+   "Queue a sample metadata change to validate the integration, then synchronize accepted changes.",
+   "valid",
+   "ଏକୀକରଣକୁ ବ valid ଧ କରିବାକୁ ଏକ ନମୁନା ମେଟାଡାଟା ପରିବର୍ତ୍ତନକୁ ଧାଡି କରନ୍ତୁ, ତାପରେ ଗ୍ରହଣୀୟ ପରିବର"
+  ],
+  [
+   "Read me",
+   "Read",
+   "ମୋତେ ପ Read ଼ |"
+  ],
+  [
+   "Read your phone notifications in the CORTEX notification panel.",
+   "Read",
+   "CORTEX ବିଜ୍ଞପ୍ତି ପ୍ୟାନେଲରେ ଆପଣଙ୍କର ଫୋନ୍ ବିଜ୍ଞପ୍ତି ପ Read ନ୍ତୁ |"
+  ],
+  [
+   "Read-only in this build: visiting inside shared 3D spaces comes with World milestones.",
+   "Read",
+   "କେବଳ ଏହି ବିଲ୍ଡରେ ପ Read ଼ନ୍ତୁ: ଅଂଶୀଦାରୀ 3D ସ୍ପେସ୍ ପରିଦର୍ଶନ କରିବା ବିଶ୍ୱ ମାଇଲଖୁଣ୍ଟ ସହିତ ଆସିଥ"
+  ],
+  [
+   "Regenerate recovery codes",
+   "ener",
+   "ପୁନରୁଦ୍ଧାର ସଂକେତଗୁଡିକ ପୁନ ener ନିର୍ମାଣ କରନ୍ତୁ |"
+  ],
+  [
+   "Reload",
+   "elo",
+   "ପୁନ elo ଲୋଡ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "Reset",
+   "et",
+   "ପୁନ et ସେଟ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "Reset to default wallpaper",
+   "et",
+   "ଡିଫଲ୍ଟ ୱାଲପେପରକୁ ପୁନ et ସେଟ୍ କରନ୍ତୁ |"
+  ],
+  [
+   "Retry",
+   "ry",
+   "ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "Retry queued tasks",
+   "ry",
+   "ଧାଡି କାର୍ଯ୍ୟଗୁଡିକ ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "Retry unavailable",
+   "re",
+   "ପୁନ re ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "Shade",
+   "Shayd",
+   "Shayd"
+  ],
+  [
+   "Status unknown",
+   "nknown",
+   "ସ୍ଥିତି ଅଜ୍ unknown ାତ |"
+  ],
+  [
+   "Style",
+   "Style",
+   "ଶ Style ଳୀ"
+  ],
+  [
+   "Swap",
+   "ap",
+   "ସ୍ ap ାପ୍"
+  ],
+  [
+   "TV plays your own playlist (M3U, M3U8 or JSON). CORTEX does not provide any channels. Import a file, paste a link, or paste the playlist text.",
+   "any",
+   "ଟିଭି ଆପଣଙ୍କର ନିଜ ପ୍ଲେଲିଷ୍ଟ (M3U, M3U8 କିମ୍ବା JSON) ଖେଳେ | CORTEX କ any ଣସି ଚ୍ୟାନେଲ ପ୍ରଦାନ "
+  ],
+  [
+   "Task retry",
+   "ry",
+   "କାର୍ଯ୍ୟ ପୁନ ry ଚେଷ୍ଟା କରନ୍ତୁ |"
+  ],
+  [
+   "The browser file picker asks each time you pick a file or photo. No permanent permission is needed.",
+   "permanent",
+   "ପ୍ରତ୍ୟେକ ଥର ଆପଣ ଏକ ଫାଇଲ୍ କିମ୍ବା ଫଟୋ ଉଠାଇବା ସମୟରେ ବ୍ରାଉଜର୍ ଫାଇଲ୍ ପିକର୍ ପଚାରିଥାଏ | କ permane"
+  ],
+  [
+   "The cortex:// network is live: worlds people publish appear in the shared directory. Yours publish automatically once you create an identity.",
+   "world",
+   "cortex:// ନେଟୱାର୍କ ଲାଇଭ୍: ବିଶ୍ world ର ଲୋକମାନେ ପ୍ରକାଶିତ ଡିରେକ୍ଟୋରୀରେ ଦେଖାଯାଏ | ତୁମେ ଏକ ପରି"
+  ],
+  [
+   "The free tier will always include basic access. Paid plans buy extra tools and resources, never basic access.",
+   "basic",
+   "ମାଗଣା ସ୍ତରରେ ସର୍ବଦା ମ basic ଳିକ ପ୍ରବେଶ ଅନ୍ତର୍ଭୁକ୍ତ ହେବ | ଦେୟ ଯୋଜନା ଅତିରିକ୍ତ ଉପକରଣ ଏବଂ ଉତ୍ସ"
+  ],
+  [
+   "The free tier will always include basic access. Paid plans buy extra tools and resources, never basic access.",
+   "basic",
+   "ମାଗଣା ସ୍ତରରେ ସର୍ବଦା ମ basic ଳିକ ପ୍ରବେଶ ଅନ୍ତର୍ଭୁକ୍ତ ହେବ | ଦେୟ ଯୋଜନା ଅତିରିକ୍ତ ଉପକରଣ ଏବଂ ଉତ୍ସ"
+  ],
+  [
+   "The look of the panel that appears when you change the volume. It follows the home screen style.",
+   "style",
+   "ଯେତେବେଳେ ଆପଣ ଭଲ୍ୟୁମ୍ ପରିବର୍ତ୍ତନ କରନ୍ତି ସେତେବେଳେ ଦୃଶ୍ୟମାନ ହେଉଥିବା ପ୍ୟାନେଲର ଲୁକ୍ | ଏହା ହୋମ ସ"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "id",
+   "ଏକ ସଂସ୍ଥାପିତ ଆପ୍ ଭାବରେ ଆପଣଙ୍କ ଫୋନରେ ସମାନ CORTEX | ଦସ୍ତଖତ ରିଲିଜ୍ ବିଲ୍ଡ, ଏକ ଏମୁଲେଟରରେ ଯାଞ୍ଚ "
+  ],
+  [
+   "This handle is not registered on the Network yet.",
+   "registered",
+   "ଏହି ହ୍ୟାଣ୍ଡେଲ ବର୍ତ୍ତମାନ ପର୍ଯ୍ୟନ୍ତ ନେଟୱର୍କରେ ପ registered ୍ଜିକୃତ ହୋଇନାହିଁ |"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "payments",
+   "ଏହା ଏକ ପ୍ରାରମ୍ଭିକ ୱେବ୍ ନିର୍ମାଣ (PWA) | ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ଚାଲିଥାଏ; ଆପଣ ପ୍ରକାଶ କରୁଥିବା ସ୍ପ"
+  ],
+  [
+   "This is an early web build (PWA). It runs on your device; spaces you publish also sync to the early Network directory. No payments. Anything marked DEMO or LOCAL is not a live network service.",
+   "thing",
+   "ଏହା ଏକ ପ୍ରାରମ୍ଭିକ ୱେବ୍ ନିର୍ମାଣ (PWA) | ଏହା ଆପଣଙ୍କ ଡିଭାଇସରେ ଚାଲିଥାଏ; ଆପଣ ପ୍ରକାଶ କରୁଥିବା ସ୍ପ"
+  ],
+  [
+   "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time.",
+   "time",
+   "ଆପଣଙ୍କର ଫୋନ୍ ଷ୍ଟୋରେଜ୍ ବ୍ରାଉଜ୍ କରିବାକୁ, CORTEX ଆଣ୍ଡ୍ରଏଡ୍ ସମସ୍ତ ଫାଇଲ୍ ପ୍ରବେଶ ଅନୁମତି ଆବଶ୍ୟକ କ"
+  ],
+  [
+   "Verifying chain and creating signed read-only share…",
+   "signed",
+   "ଶୃଙ୍ଖଳା ଯାଞ୍ଚ କରିବା ଏବଂ ସ୍ signed ାକ୍ଷରିତ ପଠନୀୟ ଅଂଶ ସୃଷ୍ଟି କରିବା…"
+  ],
+  [
+   "Windows 10 or 11, 64-bit. The installer is not code-signed yet, so Windows SmartScreen will warn: choose More info, then Run anyway. Mac and Linux builds are not available yet.",
+   "way",
+   "ୱିଣ୍ଡୋଜ୍ 10 କିମ୍ବା 11, 64-ବିଟ୍ | ସଂସ୍ଥାପକ ଏପର୍ଯ୍ୟନ୍ତ କୋଡ୍-ସାଇନ୍ ହୋଇନାହିଁ, ତେଣୁ ୱିଣ୍ଡୋଜ୍ ସ୍"
+  ]
+ ],
+ "pa": [
+  [
+   "CORTEX is an integrated digital environment: one identity, one address space (cortex://), and six connected systems — CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR and MARKET.",
+   "and",
+   "CORTEX ਇੱਕ ਏਕੀਕ੍ਰਿਤ ਡਿਜੀਟਲ ਵਾਤਾਵਰਣ ਹੈ: ਇੱਕ ਪਛਾਣ, ਇੱਕ ਐਡਰੈੱਸ ਸਪੇਸ (cortex://), ਅਤੇ ਛੇ ਜੁੜੇ "
+  ]
+ ],
+ "ps": [],
+ "ru": [],
+ "sd": [
+  [
+   "CORTEX protocol",
+   "protokol",
+   "CORTEX protokol"
+  ]
+ ],
+ "si": [
+  [
+   "CPU cores",
+   "cores",
+   "CPU cores"
+  ],
+  [
+   "Demo world: content is a sample, not a live service.",
+   "world",
+   "Demo world: අන්තර්ගතය යනු නියැදියක් මිස සජීවී සේවාවක් නොවේ."
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Quick",
+   "Quick Builder: අච්චුවක් තෝරා බෙදාගත හැකි cortex:// ලිපිනයක් ලබා ගන්න. මෙම ගොඩනැගීමේදී මෙම "
+  ],
+  [
+   "Quick Builder: pick a template and get a shareable cortex:// address. Saved on this device in this build.",
+   "Builder",
+   "Quick Builder: අච්චුවක් තෝරා බෙදාගත හැකි cortex:// ලිපිනයක් ලබා ගන්න. මෙම ගොඩනැගීමේදී මෙම "
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drag",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන වන අතර, තව"
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "and",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන වන අතර, තව"
+  ],
+  [
+   "Visual Studio (drag and drop) and Developer Studio (SDK/API) are planned milestones, not built yet.",
+   "drop",
+   "Visual Studio (drag and drop) & Developer Studio (SDK/API) සැලසුම්ගත සන්ධිස්ථාන වන අතර, තව"
+  ]
+ ],
+ "sr": [],
+ "ta": [],
+ "te": [],
+ "tg": [
+  [
+   "CORTEX App Marketplace",
+   "App",
+   "Бозори App CORTEX"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Loading...",
+   "Loading",
+   "Loading..."
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Space published",
+   "Space",
+   "Space нашр шуд"
+  ],
+  [
+   "Uninstall",
+   "Uninstall",
+   "Uninstall"
+  ]
+ ],
+ "th": [],
+ "ug": [
+  [
+   "AETHON Campus",
+   "Campus",
+   "AETHON Campus"
+  ],
+  [
+   "Add to dock",
+   "Dock",
+   "Dock غا قوشۇڭ"
+  ],
+  [
+   "App Runtime",
+   "App",
+   "App Runtime"
+  ],
+  [
+   "App Runtime",
+   "Runtime",
+   "App Runtime"
+  ],
+  [
+   "Buffering...",
+   "Buffering",
+   "Buffering ..."
+  ],
+  [
+   "Carousel",
+   "Carousel",
+   "Carousel"
+  ],
+  [
+   "Circle",
+   "Circle",
+   "Circle"
+  ],
+  [
+   "Clear",
+   "Clear",
+   "Clear"
+  ],
+  [
+   "Core",
+   "Core",
+   "Core"
+  ],
+  [
+   "Crimson Arena",
+   "Crimson",
+   "Crimson Arena"
+  ],
+  [
+   "Crimson Arena",
+   "Arena",
+   "Crimson Arena"
+  ],
+  [
+   "Critical",
+   "Critical",
+   "Critical"
+  ],
+  [
+   "Cube",
+   "Cube",
+   "Cube"
+  ],
+  [
+   "DATUM Campus",
+   "Campus",
+   "DATUM Campus"
+  ],
+  [
+   "Digital Souk",
+   "Digital",
+   "Digital Souk"
+  ],
+  [
+   "Digital Souk",
+   "Souk",
+   "Digital Souk"
+  ],
+  [
+   "Dock is full",
+   "Dock",
+   "Dock is full"
+  ],
+  [
+   "Dock is full",
+   "is",
+   "Dock is full"
+  ],
+  [
+   "Dock is full",
+   "full",
+   "Dock is full"
+  ],
+  [
+   "Ember mesh",
+   "Ember",
+   "Ember mesh"
+  ],
+  [
+   "Ember mesh",
+   "mesh",
+   "Ember mesh"
+  ],
+  [
+   "Emerald Gold",
+   "Emerald",
+   "Emerald Gold"
+  ],
+  [
+   "Emerald Gold",
+   "Gold",
+   "Emerald Gold"
+  ],
+  [
+   "Erase",
+   "Erase",
+   "Erase"
+  ],
+  [
+   "Exported {0}.",
+   "Exported",
+   "Exported {0}."
+  ],
+  [
+   "Fade",
+   "Fade",
+   "Fade"
+  ],
+  [
+   "Foundation",
+   "Foundation",
+   "Foundation"
+  ],
+  [
+   "Freemium plans",
+   "plans",
+   "Freemium plans"
+  ],
+  [
+   "Genesis Plaza",
+   "Genesis",
+   "Genesis Plaza"
+  ],
+  [
+   "Genesis Plaza",
+   "Plaza",
+   "Genesis Plaza"
+  ],
+  [
+   "Gradient",
+   "Gradient",
+   "Gradient"
+  ],
+  [
+   "Gradients",
+   "Gradients",
+   "Gradients"
+  ],
+  [
+   "Graphite",
+   "Graphite",
+   "Graphite"
+  ],
+  [
+   "Hex gold",
+   "Hex",
+   "Hex gold"
+  ],
+  [
+   "Hex gold",
+   "gold",
+   "Hex gold"
+  ],
+  [
+   "Hex grid",
+   "Hex",
+   "Hex grid"
+  ],
+  [
+   "Hex grid",
+   "grid",
+   "Hex grid"
+  ],
+  [
+   "Hexagon",
+   "Hexagon",
+   "Hexagon"
+  ],
+  [
+   "Initialized",
+   "Initialized",
+   "Initialized"
+  ],
+  [
+   "Johannesburg",
+   "Johannesburg",
+   "Johannesburg"
+  ],
+  [
+   "Kernel",
+   "Kernel",
+   "Kernel"
+  ],
+  [
+   "Lagoon mesh",
+   "Lagoon",
+   "Lagoon mesh"
+  ],
+  [
+   "Lagoon mesh",
+   "mesh",
+   "Lagoon mesh"
+  ],
+  [
+   "Lagos",
+   "Lagos",
+   "Lagos"
+  ],
+  [
+   "Lavender",
+   "Lavender",
+   "Lavender"
+  ],
+  [
+   "London",
+   "London",
+   "London"
+  ],
+  [
+   "Mass",
+   "Mass",
+   "Mass"
+  ],
+  [
+   "Maximize",
+   "Maximize",
+   "Maximize"
+  ],
+  [
+   "Midnight Neon",
+   "Midnight",
+   "Midnight Neon"
+  ],
+  [
+   "Midnight Neon",
+   "Neon",
+   "Midnight Neon"
+  ],
+  [
+   "Mint Fresh",
+   "Mint",
+   "Mint Fresh"
+  ],
+  [
+   "Mint Fresh",
+   "Fresh",
+   "Mint Fresh"
+  ],
+  [
+   "Mint mesh",
+   "Mint",
+   "Mint mesh"
+  ],
+  [
+   "Mint mesh",
+   "mesh",
+   "Mint mesh"
+  ],
+  [
+   "Mosaic",
+   "Mosaic",
+   "Mosaic"
+  ],
+  [
+   "Nebula",
+   "Nebula",
+   "Nebula"
+  ],
+  [
+   "New York",
+   "New",
+   "New York"
+  ],
+  [
+   "New York",
+   "York",
+   "New York"
+  ],
+  [
+   "Night mesh",
+   "Night",
+   "Night mesh"
+  ],
+  [
+   "Night mesh",
+   "mesh",
+   "Night mesh"
+  ],
+  [
+   "Ocean",
+   "Ocean",
+   "Ocean"
+  ],
+  [
+   "Orchid mesh",
+   "Orchid",
+   "Orchid mesh"
+  ],
+  [
+   "Orchid mesh",
+   "mesh",
+   "Orchid mesh"
+  ],
+  [
+   "Panels",
+   "Panels",
+   "Panels"
+  ],
+  [
+   "Paris",
+   "Paris",
+   "Paris"
+  ],
+  [
+   "Pause",
+   "Pause",
+   "Pause"
+  ],
+  [
+   "Pill",
+   "Pill",
+   "Pill"
+  ],
+  [
+   "Project",
+   "Project",
+   "Project"
+  ],
+  [
+   "Projects",
+   "Projects",
+   "Projects"
+  ],
+  [
+   "Publish",
+   "Publish",
+   "Publish"
+  ],
+  [
+   "Rate 5 ★",
+   "Rate",
+   "Rate 5 ★"
+  ],
+  [
+   "Ratings",
+   "Ratings",
+   "Ratings"
+  ],
+  [
+   "Retro",
+   "Retro",
+   "Retro"
+  ],
+  [
+   "Rollback",
+   "Rollback",
+   "Rollback"
+  ],
+  [
+   "Rollback failed",
+   "Rollback",
+   "Rollback مەغلۇب بولدى"
+  ],
+  [
+   "Royal Gold",
+   "Royal",
+   "Royal Gold"
+  ],
+  [
+   "Royal Gold",
+   "Gold",
+   "Royal Gold"
+  ],
+  [
+   "Sakura",
+   "Sakura",
+   "Sakura"
+  ],
+  [
+   "Squircle",
+   "Squircle",
+   "Squircle"
+  ],
+  [
+   "Stall",
+   "Stall",
+   "Stall"
+  ],
+  [
+   "Stopwatch",
+   "Stopwatch",
+   "Stopwatch"
+  ],
+  [
+   "Storefront",
+   "Storefront",
+   "Storefront"
+  ],
+  [
+   "Sunrise mesh",
+   "Sunrise",
+   "Sunrise mesh"
+  ],
+  [
+   "Sunrise mesh",
+   "mesh",
+   "Sunrise mesh"
+  ],
+  [
+   "Swap",
+   "Swap",
+   "Swap"
+  ],
+  [
+   "Synthwave",
+   "Synthwave",
+   "Synthwave"
+  ],
+  [
+   "The same CORTEX on your phone as an installed app. Signed release build, checked on an emulator; it installs over older CORTEX Android builds because the package id and signing key stay the same.",
+   "id",
+   "قاچىلانغان ئەپ بىلەن تېلېفونىڭىزدىكى ئوخشاش CORTEX. ئىمزا قويۇپ تارقىتىلغان ، تەقلىدلىگۈچى"
+  ],
+  [
+   "Tidy up",
+   "Tidy",
+   "Tidy up"
+  ],
+  [
+   "Tidy up",
+   "p",
+   "Tidy up"
+  ],
+  [
+   "Unavailable",
+   "Unavailable",
+   "Unavailable"
+  ],
+  [
+   "Unpin",
+   "Unpin",
+   "Unpin"
+  ],
+  [
+   "Unpublish",
+   "Unpublish",
+   "Unpublish"
+  ],
+  [
+   "World Clock",
+   "World",
+   "World Clock"
+  ],
+  [
+   "World Clock",
+   "Clock",
+   "World Clock"
+  ],
+  [
+   "d ago",
+   "ago",
+   "d ago"
+  ],
+  [
+   "h ago",
+   "ago",
+   "h ago"
+  ],
+  [
+   "min ago",
+   "min",
+   "min ago"
+  ],
+  [
+   "min ago",
+   "ago",
+   "min ago"
+  ]
+ ],
+ "uk": [],
+ "ur": [],
+ "yi": [],
+ "zh-CN": [],
+ "zh-TW": []
+}

@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('omni.welcome','1');sessionStorage.setItem('omni.unlocked','1');localStorage.setItem('aethon_splash_i','0');});
+await p.goto((process.env.BASE||'http://localhost:8899')+'/?cb='+Date.now(),{waitUntil:'networkidle2',timeout:45000});
+await new Promise(r=>setTimeout(r,1800));
+console.log(JSON.stringify(await p.evaluate(()=>{const s=document.getElementById('screen');const cs=getComputedStyle(s);
+ return {ui:document.body.dataset.ui,bottom:cs.bottom,inset:cs.inset,rect:[Math.round(s.getBoundingClientRect().top),Math.round(s.getBoundingClientRect().bottom)],css:[...document.styleSheets].map(x=>x.href||'inline'),padb:getComputedStyle(document.querySelector('.home.os')||s).paddingBottom};})));
+await b.close();

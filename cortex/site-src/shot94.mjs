@@ -1,0 +1,23 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+async function mk(lang){ const p=await b.newPage();
+  await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+  await p.setViewport({width:360,height:900,isMobile:true,hasTouch:true});
+  await p.evaluateOnNewDocument(l=>{localStorage.setItem('aethon_splash_i','0');sessionStorage.setItem('omni.unlocked','1');localStorage.setItem('omni.lang',l);localStorage.removeItem('omni.intro');},lang);
+  await p.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle2'}); await wait(2000); return p; }
+let p = await mk('it');
+console.log('IT lock btn:', await p.evaluate(()=>{const el=document.querySelector('#lockscreen .lk-btn');return el?el.textContent.trim():null;}));
+await p.evaluate(() => { const btn=document.querySelector('#lockscreen .lk-btn'); if(btn) btn.click(); }); await wait(1200);
+await p.evaluate(() => window.__omni.wm.openApp('settings')); await wait(2500);
+await p.screenshot({ path: '/downloads/cortex-594-settings-it.png' });
+const f = await p.evaluate(() => { const w=[...document.querySelectorAll('.window')].pop(); const h=[...w.querySelectorAll('*')].find(e=>e.children.length===0&&/^Autorizzazioni$/.test(e.textContent.trim())); if(!h) return false; h.scrollIntoView({block:'start'}); return true; });
+await wait(800);
+await p.screenshot({ path: '/downloads/cortex-594-settings-it-perms.png' });
+console.log('it perms found:', f, 'overflow:', await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth));
+await p.close();
+p = await mk('it'); await p.evaluate(()=>{localStorage.removeItem('omni.lang');sessionStorage.removeItem('omni.unlocked');localStorage.removeItem('omni.intro');localStorage.setItem('omni.lang','it');}); 
+await p.goto('http://127.0.0.1:8765/?fresh=1',{waitUntil:'networkidle2'}); await wait(2000);
+console.log('IT welcome btn:', await p.evaluate(()=>{const el=document.querySelector('.wl-go');return el?el.textContent.trim():null;}));
+await p.screenshot({ path: '/downloads/cortex-594-welcome-it.png' });
+await b.close();

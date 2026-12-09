@@ -1,0 +1,32 @@
+name = "cortex-cloud-api"
+main = "cortex-worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cortex-cloud-db"
+database_id = "9497d0a0-e9a8-488d-b060-95b5e097db8b"
+
+[[durable_objects.bindings]]
+name = "REALTIME"
+class_name = "CortexRealtimeRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CortexRealtimeRoom"]
+
+[vars]
+# Set to the exact deployed CORTEX frontend origin. Never use * in production.
+ALLOWED_ORIGIN = "https://cortex-datum.pages.dev"
+
+# Optional independent audit-anchor storage. Create this R2 bucket, then uncomment:
+# [[r2_buckets]]
+# binding = "AUDIT_ANCHORS"
+# bucket_name = "cortex-audit-anchors"
+
+# v5.45: set REPORT_SIGNING_PUBLIC_JWK to the public P-256 JWK JSON.
+# Set REPORT_SIGNING_PRIVATE_JWK separately with: wrangler secret put REPORT_SIGNING_PRIVATE_JWK
+
+# v5.58: scheduled governance sweep (risk scans, approval expiry). Pairs with scheduled() in cortex-worker.js.
+[triggers]
+crons = ["*/15 * * * *"]

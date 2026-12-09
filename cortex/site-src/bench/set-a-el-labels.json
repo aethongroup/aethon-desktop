@@ -1,0 +1,22 @@
+{
+  "set": "A: Greek short UI labels (the model's weakest case)",
+  "source": "en",
+  "target": "el",
+  "why": "Every one of these broke m2m100: Squircle -> Σκάρδαλο (nonsense), Synthwave -> Σύνδεσμος (means link), OFF -> ΕΞΩ (means outside). reference = the value a native UI would use; must_not = the failure to reject.",
+  "items": [
+    {"in": "Squircle", "reference": "Στρογγυλό τετράγωνο", "must_not": ["Σκάρδαλο"]},
+    {"in": "Synthwave", "reference": "Συνθγουέιβ", "must_not": ["Σύνδεσμος"]},
+    {"in": "OFF", "reference": "ΑΝΕΝΕΡΓΟ", "must_not": ["ΕΞΩ", "ΜΑΚΡΙΑ ΑΠΟ"]},
+    {"in": "ON", "reference": "ΕΝΕΡΓΟ", "must_not": ["ΕΠΙ"]},
+    {"in": "Allow", "reference": "Επιτρέψτε", "must_not": ["Επιτρέπω"]},
+    {"in": "Trash", "reference": "Κάδος", "must_not": []},
+    {"in": "Delete", "reference": "Διαγραφή", "must_not": []},
+    {"in": "Save changes", "reference": "Αποθήκευση αλλαγών", "must_not": []},
+    {"in": "Settings", "reference": "Ρυθμίσεις", "must_not": []},
+    {"in": "Match night pitch", "reference": "Γήπεδο βραδιάς αγώνα", "must_not": ["ตรงกับ", "corresponds"]},
+    {"in": "Hex gold", "reference": "Εξάγωνο χρυσό", "must_not": []},
+    {"in": "Cyber Yellow", "reference": "Σάιμπερ κίτρινο", "must_not": []},
+    {"in": "Squircle", "reference": "Στρογγυλό τετράγωνο", "note": "duplicate on purpose: measures cache and determinism"}
+  ],
+  "pass": "for every item: output is in Greek script, is not identical to the English, is not one of must_not, and back-translates to the source sense. A reference match is ideal; a different but correct rendering passes if it back-translates cleanly."
+}

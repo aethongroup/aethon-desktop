@@ -1,0 +1,60 @@
+card content width: 71 font: 400 11px "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", sans-serif cardW: 85
+languages with a caption that cannot fit: 23
+== az
+   Mountains dusk -> "Dağlar alacakaranlıq"  longest word "alacakaranlıq" 74px
+== be
+   Victory rays -> "Пераможныя промні"  longest word "Пераможныя" 76px
+== de
+   Lagoon mesh -> "Lagunennetz"  longest word "Lagunennetz" 71px
+   Sunset waves -> "Abendwellen"  longest word "Abendwellen" 71px
+== el
+   Arena (red and white) -> "Αρένα (ερυθρόλευκο)"  longest word "ερυθρόλευκο" 72px
+== et
+   Sunrise mesh -> "Päikesetõusu võrk"  longest word "Päikesetõusu" 72px
+   Hex grid -> "Kuuskantvõrk"  longest word "Kuuskantvõrk" 75px
+   Diagonal stripes -> "Diagonaalsed triibud"  longest word "Diagonaalsed" 75px
+== fi
+   Mint mesh -> "Minttuverkko"  longest word "Minttuverkko" 72px
+   Diagonal stripes -> "Diagonaaliset raidat"  longest word "Diagonaaliset" 75px
+== ga
+   Match night pitch -> "Cearrbhachas oíche cluiche"  longest word "Cearrbhachas" 76px
+== hr
+   Hex grid -> "Šesterokutna mreža"  longest word "Šesterokutna" 73px
+== hy
+   Sunset waves -> "Մայրամուտի ալիքներ"  longest word "Մայրամուտի" 77px
+   Match night pitch -> "Խաղի գիշերային խաղադաշտ"  longest word "խաղադաշտ" 73px
+   Victory rays -> "Հաղթանակի ճառագայթ"  longest word "Հաղթանակի" 76px
+== id
+   Victory rays -> "Sinar kemenangan"  longest word "kemenangan" 72px
+== jw
+   Victory rays -> "sinar kamenangan"  longest word "kamenangan" 72px
+== kk
+   Low poly rose -> "Төмен полираушан"  longest word "полираушан" 72px
+   Sunset waves -> "Күннің батуы толқындары"  longest word "толқындары" 73px
+== km
+   Night mesh -> "សំណាញ់ពេលយប់"  longest word "សំណាញ់ពេលយប់" 75px
+   Low poly blue -> "ប៉ូលីពណ៌ខៀវទាប"  longest word "ប៉ូលីពណ៌ខៀវទាប" 72px
+   Low poly rose -> "ផ្កាកុលាបប៉ូលីទាប"  longest word "ផ្កាកុលាបប៉ូលីទាប" 72px
+== ky
+   Nebula -> "Тумандуулук"  longest word "Тумандуулук" 76px
+   Deep nebula -> "Терең тумандуулук"  longest word "тумандуулук" 76px
+== lt
+   Hex gold -> "Šešiabriaunis auksas"  longest word "Šešiabriaunis" 73px
+== mg
+   Sunrise mesh -> "Fiposahan'ny masoandro harato"  longest word "Fiposahan'ny" 72px
+== mk
+   Diagonal stripes -> "Дијагонални ленти"  longest word "Дијагонални" 73px
+== ml
+   Deep nebula -> "ആഴത്തിലുള്ള നെബുല"  longest word "ആഴത്തിലുള്ള" 76px
+   Diagonal stripes -> "ഡയഗണൽ സ്ട്രൈപ്പുകൾ"  longest word "സ്ട്രൈപ്പുകൾ" 75px
+== ms
+   Mountains dusk -> "Pergunungan senja"  longest word "Pergunungan" 73px
+   Victory rays -> "Sinar kemenangan"  longest word "kemenangan" 72px
+== nl
+   Sunset waves -> "Avondgolven"  longest word "Avondgolven" 71px
+== pl
+   Hex grid -> "Siatka szesnastkowa"  longest word "szesnastkowa" 76px
+== sr
+   Diagonal stripes -> "Дијагоналне пруге"  longest word "Дијагоналне" 73px
+== su
+   Match night pitch -> "Pertandingan wengi pitch"  longest word "Pertandingan" 73px

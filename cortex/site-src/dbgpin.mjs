@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+const ICON='data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#1f6fd0"/></svg>').toString('base64');
+await p.evaluateOnNewDocument((ICON)=>{ localStorage.clear();sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.lang','en'); window.__calls=[];
+  window.OmniNative={ listApps:()=>JSON.stringify([{package:'com.mediatek.bluetooth',label:'Bluetooth File Transfer',system:false}]), getIcon:()=>ICON, launch(){}, appInfo(){}, uninstall(){}, isLauncher:()=>false }; }, ICON);
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'}); await wait(2400);
+const pt=await p.$eval('.app-icon.native[data-pkg="com.mediatek.bluetooth"]', el=>{const r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};});
+await p.mouse.move(pt.x,pt.y); await p.mouse.down(); await wait(700); await p.mouse.up(); await wait(400);
+console.log('menu', await p.evaluate(()=>{const m=document.querySelector('.icon-menu');return m?[...m.querySelectorAll('button')].map(b=>b.dataset.a+':'+b.textContent.trim()):null;}));
+await p.click('.icon-menu button[data-a="pin"]'); await wait(800);
+console.log('pinned store', await p.evaluate(()=>localStorage.getItem('omni:pinned')));
+console.log('pins html', await p.evaluate(()=>{const e=document.querySelector('#home-pins');return e?e.innerHTML.slice(0,260):'NO #home-pins';}));
+await b.close();

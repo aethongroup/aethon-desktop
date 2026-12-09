@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','en'); });
+await p.goto('http://localhost:8765/', { waitUntil: 'networkidle2' }); await wait(1500);
+console.log('worlds', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('omni.worlds')||'[]').map(w => ({name:w.name, nameKey:w.nameKey})))));
+console.log('search event', await p.evaluate(() => JSON.stringify(window.__omni.searchAll ? window.__omni.searchAll('event') : 'no-api')));
+await b.close();

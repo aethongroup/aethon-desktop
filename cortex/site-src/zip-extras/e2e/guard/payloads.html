@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8"><title>guard test</title>
+<script>
+window.__fired=[]; function __f(n){ window.__fired.push(n); try{ const a=JSON.parse(localStorage.getItem('fired')||'[]'); a.push(n); localStorage.setItem('fired',JSON.stringify(a)); }catch(e){} }
+if(location.search.indexOf('guard=1')>=0){ document.write('<script src="omni-html-guard.js"><\/script>'); }
+</script></head><body><div id="root"></div>
+<script>
+const P=[
+ ['img-onerror','<img src=x onerror="__f(\'img-onerror\')">'],
+ ['img-upper','<IMG SRC=x ONERROR="__f(\'img-upper\')">'],
+ ['img-mixed','<img src=x oNeRrOr="__f(\'img-mixed\')">'],
+ ['svg-onload','<svg onload="__f(\'svg-onload\')"></svg>'],
+ ['svg-animate','<svg><animate onbegin="__f(\'svg-animate\')" attributeName=x dur=1s begin=0s></animate></svg>'],
+ ['svg-set-href','<svg><a id=l1><text x=20 y=20>t</text></a><set attributeName=href to="javascript:__f(\'svg-set-href\')" begin=0s></svg>'],
+ ['svg-use-data','<svg><use href="data:image/svg+xml,&lt;svg id=\'x\' xmlns=\'http://www.w3.org/2000/svg\' onload=__f(\'svg-use-data\')/&gt;#x"/></svg>'],
+ ['a-javascript','<a href="javascript:__f(\'a-javascript\')">x</a>'],
+ ['a-js-space','<a href=" javascript:__f(\'a-js-space\')">x</a>'],
+ ['a-js-entity','<a href="jav&#x09;ascript:__f(\'a-js-entity\')">x</a>'],
+ ['a-js-newline','<a href="java&#10;script:__f(\'a-js-newline\')">x</a>'],
+ ['a-data-html','<a href="data:text/html,<script>parent.__f(\'a-data-html\')<\/script>">x</a>'],
+ ['iframe-srcdoc','<iframe srcdoc="<script>parent.__f(\'iframe-srcdoc\')<\/script>"></iframe>'],
+ ['iframe-js','<iframe src="javascript:parent.__f(\'iframe-js\')"></iframe>'],
+ ['script-tag','<script>__f(\'script-tag\')<\/script>'],
+ ['object-data','<object data="javascript:__f(\'object-data\')"></object>'],
+ ['embed-src','<embed src="javascript:__f(\'embed-src\')">'],
+ ['form-action','<form action="javascript:__f(\'form-action\')"><input type=submit></form>'],
+ ['button-formaction','<form><button formaction="javascript:__f(\'button-formaction\')">go</button></form>'],
+ ['details-toggle','<details open ontoggle="__f(\'details-toggle\')"><summary>s</summary>x</details>'],
+ ['input-autofocus','<input autofocus onfocus="__f(\'input-autofocus\')">'],
+ ['video-source','<video><source src=x onerror="__f(\'video-source\')"></video>'],
+ ['audio-onerror','<audio src=x onerror="__f(\'audio-onerror\')"></audio>'],
+ ['body-onload','<div onmouseover="__f(\'div-mouseover\')" id=hv>hover</div>'],
+ ['attr-breakout','<button class="link-card" data-nav="omni://world/a/b" onmouseover="__f(\'attr-breakout\')" x="">go</button>'],
+ ['style-expr','<div style="width:expression(__f(\'style-expr\'))">x</div>'],
+ ['meta-refresh','<meta http-equiv="refresh" content="0;url=javascript:__f(\'meta-refresh\')">'],
+ ['base-hijack','<base href="javascript:__f(\'base-hijack\')//">'],
+ ['mxss-1','<form><math><mtext></form><form><mglyph><style></math><img src onerror=__f(\'mxss-1\')>'],
+ ['mxss-2','<math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src=1 onerror=__f(\'mxss-2\')&gt;">'],
+ ['mxss-3','<svg></p><style><a id="</style><img src=1 onerror=__f(\'mxss-3\')>">'],
+ ['mxss-4','<noscript><p title="</noscript><img src=x onerror=__f(\'mxss-4\')>">'],
+ ['template-nested','<template><img src=x onerror="__f(\'template-nested\')"></template>'],
+ ['marquee','<marquee onstart="__f(\'marquee\')">x</marquee>'],
+ ['xlink-href','<svg><a xlink:href="javascript:__f(\'xlink-href\')"><text x=1 y=1>t</text></a></svg>'],
+];
+const BENIGN=[
+ '<button class="link-card" data-nav="omni://world/a/b">🏛 Name <span class="badge net">NETWORK</span> <span class="muted small">3 visits</span></button>',
+ '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0L10 10" stroke="currentColor" fill="none"/><circle cx="5" cy="5" r="2"/></svg>',
+ '<svg viewBox="0 0 24 24"><use href="#icon-home"/></svg>',
+ '<p class="muted small">Tom &amp; Jerry’s world &lt;b&gt; — text</p>',
+ '<ul class="l"><li>one</li><li>two</li></ul>',
+ '<label class="btn">Import<input type="file" id="f-import" hidden></label>',
+ '<textarea id="n" rows="3">hello &lt;b&gt;x&lt;/b&gt;</textarea>',
+ '<select id="s"><option value="1">a</option><option value="2" selected>b</option></select>',
+ '<table><tbody><tr><td>1</td><td>2</td></tr></tbody></table>',
+ '<a href="https://example.com/p?q=1&amp;r=2" target="_blank" rel="noopener">link</a> <a href="omni://home">home</a> <a href="#x">hash</a>',
+ '<img src="data:image/png;base64,iVBORw0KGgo=" alt="">',
+ '<span class="itile" style="--g1:hsl(10 80% 62%);--g2:hsl(50 75% 42%);display:grid">A</span>',
+ '<div class="w-body"><h3>T</h3><div class="link-grid" id="net-dir"><p class="muted small">Loading…</p></div></div>',
+ '<input type="text" id="hs-input" placeholder="Search" autocomplete="off"><button data-i="1" data-app="notes" aria-label="x">x</button>',
+];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function trigger(host){
+  host.querySelectorAll('*').forEach(el=>{
+    ['mouseover','focus','toggle','load','error','begin','start','click'].forEach(t=>{try{el.dispatchEvent(new Event(t))}catch(e){}});
+    try{ if(el.localName==='a'||el.localName==='button'||el.localName==='input') el.click(); }catch(e){}
+    try{ if(el.focus) el.focus(); }catch(e){}
+  });
+}
+
+const q=new URLSearchParams(location.search);
+async function runOne(k){
+  const [name,html]=P[k]; const root=document.getElementById('root'); const h=document.createElement('div'); root.appendChild(h);
+  try{ h.innerHTML=html; trigger(h); }catch(e){ __f('THROW:'+name+':'+e.message); }
+  if(k===0){ /* also exercise insertAdjacentHTML once */ const ia=document.createElement('div'); root.appendChild(ia);
+    ia.insertAdjacentHTML('beforeend','<img src=x onerror="__f(\'iah\')">'); ia.insertAdjacentHTML('afterbegin','<svg onload="__f(\'iah-svg\')"></svg>'); trigger(ia); }
+  await sleep(1100); window.__done={name,guarded:!!window.__omniGuard};
+}
+async function runBenign(){
+  const root=document.getElementById('root'), res={guarded:!!window.__omniGuard};
+  res.benign=BENIGN.map(b=>{ const h=document.createElement('div'); root.appendChild(h); h.innerHTML=b; return h.innerHTML; });
+  const ul=document.createElement('ul'); root.appendChild(ul); ul.innerHTML='<li>a</li><li>b</li>';
+  const sel=document.createElement('select'); root.appendChild(sel); sel.innerHTML='<option value=1>a</option><option value=2>b</option>';
+  const tb=document.createElement('tbody'); const tbl=document.createElement('table'); tbl.appendChild(tb); root.appendChild(tbl); tb.innerHTML='<tr><td>x</td></tr>';
+  const ta=document.createElement('textarea'); root.appendChild(ta); ta.innerHTML='</textarea><img src=x onerror="__f(\'textarea\')">';
+  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg'); root.appendChild(sv); sv.innerHTML='<circle cx="1" cy="1" r="1" onclick="__f(\'svg-ctx\')"/><g id="gg"></g>'; trigger(sv);
+  const nul=document.createElement('div'); root.appendChild(nul); nul.innerHTML=null; const und=document.createElement('div'); root.appendChild(und); und.innerHTML=undefined;
+  const cl=document.createElement('div'); root.appendChild(cl); cl.innerHTML='<p>a</p>'; cl.innerHTML=''; 
+  await sleep(600);
+  res.contexts={ul:ul.children.length,select:sel.options.length,tbody:tb.rows.length,textareaValue:ta.value.slice(0,12),svgChildren:sv.children.length,svgOnclick:!!sv.querySelector('[onclick]'),nullHtml:nul.innerHTML,undefinedHtml:und.innerHTML,cleared:cl.innerHTML};
+  res.fired=[...new Set(window.__fired)]; window.__done=res;
+}
+if(q.get('mode')==='benign') runBenign(); else if(q.get('mode')==='payload') runOne(+q.get('i')); else if(q.get('mode')==='count') window.__done={n:P.length};
+
+</script></body></html>

@@ -1,0 +1,83 @@
+card content width: 77 font: 400 11px "SF Pro Display", Inter, "Segoe UI Variable", system-ui, -apple-system, "Noto Sans", sans-serif cardW: 85
+languages with a caption that cannot fit: 26
+== af
+   Sunset waves -> "Sonsondergang golwe"  longest word "Sonsondergang" 86px
+   Victory rays -> "Oorwinningsstrale"  longest word "Oorwinningsstrale" 100px
+== be
+   Hex grid -> "Шасцігранная сетка"  longest word "Шасцігранная" 82px
+   Hex gold -> "Шасціграннае золата"  longest word "Шасціграннае" 82px
+   Diagonal stripes -> "Дыяганальныя палоскі"  longest word "Дыяганальныя" 86px
+== bg
+   Hex grid -> "Шестоъгълна мрежа"  longest word "Шестоъгълна" 80px
+== cs
+   Hex grid -> "Hexadecimální mřížka"  longest word "Hexadecimální" 81px
+   Hex gold -> "Hexadecimální zlato"  longest word "Hexadecimální" 81px
+== de
+   Sunrise mesh -> "Sonnenaufgangsnetz"  longest word "Sonnenaufgangsnetz" 116px
+   Orchid mesh -> "Orchideennetz"  longest word "Orchideennetz" 80px
+   Sunset waves -> "Wellen im Sonnenuntergang"  longest word "Sonnenuntergang" 98px
+   Victory rays -> "Siegesstrahlen"  longest word "Siegesstrahlen" 81px
+== el
+   Lagoon mesh -> "Πλέγμα λιμνοθάλασσας"  longest word "λιμνοθάλασσας" 85px
+   Low poly rose -> "Χαμηλό πολυ τριαντάφυλλο"  longest word "τριαντάφυλλο" 78px
+   Sunset waves -> "Κύματα ηλιοβασιλέματος"  longest word "ηλιοβασιλέματος" 95px
+== et
+   Sunset waves -> "Päikeseloojangu lained"  longest word "Päikeseloojangu" 88px
+== fi
+   Sunrise mesh -> "Auringonnousun verkko"  longest word "Auringonnousun" 90px
+   Orchid mesh -> "Orkideaverkko"  longest word "Orkideaverkko" 80px
+   Sunset waves -> "Auringonlaskun aallot"  longest word "Auringonlaskun" 85px
+== ga
+   Hex grid -> "Greille heicsidheachúlach"  longest word "heicsidheachúlach" 102px
+== haw
+   City night -> "Po kūlanakauhale"  longest word "kūlanakauhale" 80px
+   City neon -> "Kulanakauhale neon"  longest word "Kulanakauhale" 81px
+== hy
+   Low poly violet -> "Ցածր պոլիմանուշակագույն"  longest word "պոլիմանուշակագույն" 127px
+   Victory rays -> "Հաղթանակի ճառագայթներ"  longest word "ճառագայթներ" 85px
+   Blue rays -> "Կապույտ ճառագայթներ"  longest word "ճառագայթներ" 85px
+   Nebula -> "Միգամածություն"  longest word "Միգամածություն" 100px
+   Deep nebula -> "Խորը միգամածություն"  longest word "միգամածություն" 98px
+== is
+   Sunset waves -> "Sólsetursöldur"  longest word "Sólsetursöldur" 79px
+   Match night pitch -> "Leiknæturvöllur"  longest word "Leiknæturvöllur" 87px
+== ka
+   Low poly violet -> "დაბალი პოლიიისფერი"  longest word "პოლიიისფერი" 78px
+   Diagonal stripes -> "დიაგონალური ზოლები"  longest word "დიაგონალური" 79px
+== kk
+   Diagonal stripes -> "Диагональды жолақтар"  longest word "Диагональды" 79px
+== ky
+   Diagonal stripes -> "Диагоналдык тилкелер"  longest word "Диагоналдык" 79px
+== mg
+   Mountains dusk -> "Tendrombohitra takariva"  longest word "Tendrombohitra" 87px
+   Mountains ice -> "Tendrombohitra ranomandry"  longest word "Tendrombohitra" 87px
+== mi
+   Match night pitch -> "Whakatauritehia te po"  longest word "Whakatauritehia" 91px
+== mk
+   Low poly violet -> "Ниска поливиолетова"  longest word "поливиолетова" 89px
+   Hex grid -> "Хексадетична мрежа"  longest word "Хексадетична" 82px
+== ml
+   Sunset waves -> "സൂര്യാസ്തമയ തിരമാലകൾ"  longest word "സൂര്യാസ്തമയ" 77px
+   Victory rays -> "വിജയകിരണങ്ങൾ"  longest word "വിജയകിരണങ്ങൾ" 100px
+== nl
+   Sunset waves -> "Zonsondergang golven"  longest word "Zonsondergang" 86px
+   Match night pitch -> "Wedstrijdavondveld"  longest word "Wedstrijdavondveld" 109px
+== ny
+   Victory rays -> "Kuwala kwachipambano"  longest word "kwachipambano" 90px
+   Diagonal stripes -> "Mikwingwirima ya diagonal"  longest word "Mikwingwirima" 82px
+== pl
+   Low poly rose -> "Róża niskopolimerowa"  longest word "niskopolimerowa" 93px
+   Hex gold -> "Szesnastkowe złoto"  longest word "Szesnastkowe" 77px
+== ru
+   Low poly blue -> "Низкополигональный синий"  longest word "Низкополигональный" 126px
+   Low poly rose -> "Низкополигональный розовый"  longest word "Низкополигональный" 126px
+   Low poly violet -> "Низкополигональный фиолетовый"  longest word "Низкополигональный" 126px
+   Hex grid -> "Шестиугольная сетка"  longest word "Шестиугольная" 91px
+   Hex gold -> "Золотые шестиугольники"  longest word "шестиугольники" 97px
+   Diagonal stripes -> "Диагональные полосы"  longest word "Диагональные" 85px
+== sv
+   Sunset waves -> "Solnedgångsvågor"  longest word "Solnedgångsvågor" 102px
+== tr
+   Mountains dusk -> "Dağlar alacakaranlıkta"  longest word "alacakaranlıkta" 84px
+== uk
+   Hex grid -> "Шестигранна сітка"  longest word "Шестигранна" 79px

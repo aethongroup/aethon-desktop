@@ -1,0 +1,36 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const ok=[],bad=[]; const chk=(c,m)=>(c?ok:bad).push(m);
+for (const lang of ['en','ar']) {
+  const p = await b.newPage();
+  await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+  await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+  const errs=[]; p.on('pageerror', e=>errs.push(String(e)));
+  await p.evaluateOnNewDocument((l) => { if(!sessionStorage.getItem('i')){localStorage.clear();sessionStorage.setItem('i','1');} localStorage.setItem('omni.lang', l); localStorage.setItem('aethon_splash_i','0'); }, lang);
+  await p.goto('http://localhost:8765/', { waitUntil:'domcontentloaded' });
+  await wait(1200);
+  const w = await p.evaluate(() => { const el=document.querySelector('.welcome'); return { shown: !!el, key: localStorage.getItem('omni.welcome'), line: el && el.querySelector('.wl-line').textContent, btn: el && el.querySelector('.wl-go').textContent, shellLive: !!document.querySelector('#screen .dk-app, #screen .app-icon, #screen .dock') }; });
+  chk(w.shown, `${lang}: first run shows the CORTEX screen`);
+  chk(w.key === '1', `${lang}: key written before it renders (omni.welcome=${w.key})`);
+  chk(w.shellLive, `${lang}: the shell is live behind it`);
+  if (lang==='en') await p.screenshot({ path:'/downloads/cortex-v5.70-welcome-en.png' });
+  if (lang==='ar') await p.screenshot({ path:'/downloads/cortex-v5.70-welcome-ar.png' });
+  await p.click('.wl-go'); await wait(600);
+  chk(await p.evaluate(() => !document.querySelector('.welcome')), `${lang}: the start button closes it`);
+  await p.reload({ waitUntil:'domcontentloaded' }); await wait(1400);
+  chk(await p.evaluate(() => !document.querySelector('.welcome')), `${lang}: never returns on a later launch`);
+  chk(await p.evaluate(() => !!window.__aethonOtaState && typeof window.__aethonOtaState.check === 'function'), `${lang}: update hook exists`);
+  await p.evaluate(() => window.__aethonOtaState.check({ version:'5.70', notes:'Faster search, sharper marks.', url:'https://example.test/app' })); await wait(400);
+  const c1 = await p.evaluate(() => { const c=document.querySelector('.ota-card'); return { on: !!c && c.classList.contains('on'), v: c && c.querySelector('.ota-v').textContent, s: window.__aethonOtaState.state }; });
+  chk(c1.on && c1.s==='available', `${lang}: card shows on check (${c1.v})`);
+  if (lang==='en') await p.screenshot({ path:'/downloads/cortex-v5.70-ota-en.png' });
+  await p.evaluate(() => window.__aethonOtaState.dismiss()); await wait(300);
+  chk(await p.evaluate(() => { const c=document.querySelector('.ota-card'); return !c || !c.classList.contains('on'); }), `${lang}: dismiss hides it`);
+  await p.evaluate(() => window.__aethonOtaState.check({ version:'5.70', notes:'again' })); await wait(300);
+  chk(await p.evaluate(() => { const c=document.querySelector('.ota-card'); return !!c && c.classList.contains('on'); }), `${lang}: comes back on a later check`);
+  chk(errs.length===0, `${lang}: no page errors ${JSON.stringify(errs)}`);
+  await p.close();
+}
+console.log('PASS',ok.length,'FAIL',bad.length); ok.forEach(m=>console.log(' ok  '+m)); bad.forEach(m=>console.log(' BAD '+m));
+await b.close(); process.exit(bad.length?1:0);

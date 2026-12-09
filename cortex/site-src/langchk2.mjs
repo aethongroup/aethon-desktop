@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const URL='http://127.0.0.1:8899/index.html';
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox']});
+const c=await b.createBrowserContext(); const p=await c.newPage();
+await p.evaluateOnNewDocument(()=>{Object.defineProperty(navigator,'language',{get:()=>'ar-EG'});Object.defineProperty(navigator,'languages',{get:()=>['ar-EG']});});
+await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await p.goto(URL,{waitUntil:'domcontentloaded',timeout:45000});
+await p.evaluate(()=>{localStorage.setItem('omni.lang',"fr");});
+console.log('seeded ->', await p.evaluate(()=>localStorage.getItem('omni.lang')));
+await p.goto(URL,{waitUntil:'networkidle2',timeout:45000}); await new Promise(r=>setTimeout(r,3000));
+const g=await p.evaluate(()=>({lang:document.documentElement.lang,dir:document.documentElement.dir,stored:localStorage.getItem('omni.lang'),hasFr:!!localStorage.getItem('omni.dict.fr'),head:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,50)}));
+console.log(JSON.stringify(g));
+await b.close();

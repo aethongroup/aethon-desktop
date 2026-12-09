@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const migration=await read('../api-d1/migrations/0011_security_policy_engine.sql');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const token of ['getSecurityPolicy','securityPolicy','/v1/security/policy','invalid_security_policy','security_policy_updated','policy.repeatedFailureThreshold']) assert.ok(api.includes(token),`worker missing ${token}`);
+for(const token of ['cortex_security_policies','alert_on_new_device','alert_on_repeated_failures','BETWEEN 2 AND 20']) assert.ok(migration.includes(token),`migration missing ${token}`);
+assert.ok(client.includes('getCloudSecurityPolicy')&&client.includes('updateCloudSecurityPolicy'));
+for(const token of ['cs-policy-mode','cs-policy-new-device','cs-policy-failures','cs-policy-threshold','cs-policy-save']) assert.ok(ui.includes(token),`UI missing ${token}`);
+console.log('v5.39 security policy engine tests: PASS');

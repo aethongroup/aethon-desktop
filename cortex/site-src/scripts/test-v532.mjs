@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+const migration=await read('../api-d1/migrations/0004_security_center.sql');
+assert.equal(typeof worker.fetch,'function');
+for(const value of ["'/v1/security/overview'","'/v1/security/events'",'securityOverview','securityEvents','login_failed','failedLogins7d','SECURITY_ACTIONS']) assert.ok(api.includes(value),`worker missing ${value}`);
+for(const value of ['getCloudSecurityOverview','listCloudSecurityEvents','/v1/security/overview','/v1/security/events']) assert.ok(client.includes(value),`client missing ${value}`);
+for(const value of ['Security Center','cs-security-refresh','Recent security activity','getCloudSecurityOverview']) assert.ok(ui.includes(value),`UI missing ${value}`);
+assert.ok(migration.includes('cortex_audit_user_action_created'));
+console.log('v5.32 Security Center tests: PASS');

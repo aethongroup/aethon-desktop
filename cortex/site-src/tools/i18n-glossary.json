@@ -1,0 +1,351 @@
+{
+ "_note": "Settled term decisions for CORTEX UI translation. Any translation batch must be produced against this file. Terms here are decisions, not suggestions: a batch that changes one is reverting a settled answer and will be reverted back. CORTEX ID stays Latin in every locale; a transliterated brand is the product's name spelled wrong. A URL scheme and every product name stay byte-identical; only prose is translated.",
+ "updated": "2026-12-08",
+ "always_latin": [
+  "CORTEX",
+  "CORTEX ID",
+  "DATUM",
+  "STUDIO",
+  "CREATOR",
+  "MARKET",
+  "Freemium",
+  "cortex://",
+  "PWA",
+  "API",
+  "adb",
+  "Obtainium",
+  "Windows SmartScreen",
+  "AMOLED"
+ ],
+ "terms": {
+  "handle": {
+   "de": "Handle",
+   "fr": "identifiant",
+   "es": "identificador",
+   "pt": "identificador",
+   "it": "nome utente",
+   "pl": "nazwa użytkownika",
+   "id": "nama pengguna",
+   "ar": "المعرّف",
+   "ja": "ハンドル",
+   "ko": "핸들",
+   "hi": "हैंडल"
+  },
+  "build": {
+   "es": "versión",
+   "fr": "version",
+   "pt": "compilação",
+   "pl": "kompilacja",
+   "de": "Build",
+   "nl": "build",
+   "it": "build",
+   "id": "build",
+   "ar": "إصدار",
+   "ja": "ビルド",
+   "ko": "빌드",
+   "hi": "बिल्ड",
+   "tr": "derleme",
+   "he": "גרסה",
+   "ur": "بلڈ",
+   "la": "aedificatio"
+  },
+  "listing": {
+   "fr": "Annonce…",
+   "es": "Listando…",
+   "nl": "vermelding"
+  },
+  "directory": {
+   "fr": "répertoire",
+   "es": "directorio"
+  },
+  "browser": {
+   "id": "Peramban (the app's own name; prose keeps browser)"
+  },
+  "prayer_names": {
+   "_rule": "each language names the prayers the way its readers do",
+   "ar": "الفجر، الظهر، العصر، المغرب، العشاء",
+   "tr": "İmsak, Öğle, İkindi, Akşam, Yatsı",
+   "ru": "Cyrillic Arabic-derived forms",
+   "_gate_note": "A prayer name identical to the English source in a pack is correct, not a Latin leak: each language uses its own name for the prayer and several coincide with the English spelling. An English-fragment gate must exempt this key family."
+  },
+  "portuguese": {
+   "variant": "pt-BR",
+   "evidence": "arquivo/arquivos, tela, você, celular; no ficheiro, ecrã, telemóvel, utilizador"
+  },
+  "url_scheme": {
+   "rule": "cortex:// stays byte-identical in every locale. A URL scheme is not a word and is never localised.",
+   "violations_found": [
+    "eo kortekso:// x5",
+    "eo retox:// x1"
+   ]
+  },
+  "cortex_id": {
+   "rule": "CORTEX ID stays Latin in every locale. A brand token does not translate and is not transliterated.",
+   "fixed": "2026-12-08, 65 values across 53 locales, verified on served bytes"
+  },
+  "entity_rule": {
+   "_rule": "entity is a word for a being, or a thing that exists on its own. Never an object, never an organization, never a process.",
+   "_settled": "2026-12-08"
+  },
+  "exempt_latin": {
+   "note": "These stay Latin inside any sentence and must be exempt from the function-word gate rather than loosening it.",
+   "tokens": [
+    "WASD",
+    "LOCAL",
+    "CREATOR",
+    "MARKET",
+    "CORTEX",
+    "CORTEX ID",
+    "STUDIO",
+    "DATUM",
+    "Freemium",
+    "cortex://",
+    "adb",
+    "Obtainium",
+    "Play Protect",
+    "SDK",
+    "API"
+   ]
+  }
+ },
+ "decisions": [
+  {
+   "date": "2026-12-08",
+   "term": "tr build",
+   "settled": "derleme",
+   "why": "yapı is structure/building; derleme is what a build is"
+  },
+  {
+   "date": "2026-12-08",
+   "term": "nl listing",
+   "settled": "vermelding",
+   "why": "a directory entry, not a marketplace advert; Lijst was the act's noun, wrong"
+  },
+  {
+   "date": "2026-12-08",
+   "term": "he build",
+   "settled": "גרסה",
+   "why": "מבנה is structure"
+  },
+  {
+   "date": "2026-12-08",
+   "term": "ur build",
+   "settled": "بلڈ",
+   "why": "تعمیر is construction"
+  },
+  {
+   "date": "2026-12-08",
+   "term": "CORTEX ID",
+   "settled": "always Latin",
+   "why": "brand name, never transliterated"
+  }
+ ],
+ "machine_baseline_locales": {
+  "list": [
+   "zu",
+   "xh",
+   "cy",
+   "la",
+   "eo",
+   "sm",
+   "yo"
+  ],
+  "note": "No native speaker has read these packs. The terms in them are a machine's choice, not a ruling. EON's eleven machine-baseline locales belong on this same list; they are recorded on that side, not here. km, ny and mg are here because the English fragments in them were finished by hand and not by a speaker.",
+  "zu_terms": {
+   "build": "ukwakhiwa",
+   "handle": "igama lomsebenzisi"
+  },
+  "open_questions": {
+   "zu": {
+    "build": "ukwakhiwa",
+    "handle": "igama lomsebenzisi",
+    "worst": "the Play Protect/adb paragraph, its densest sentence"
+   },
+   "xh": {
+    "build": "ukwakhiwa",
+    "handle": "igama lomsebenzisi",
+    "extra": "LOCAL IDENTITY as UBUNIKAZI BALAPHA, a phrasing rather than a term"
+   },
+   "cy": {
+    "build": "adeiladiad",
+    "handle": "enw defnyddiwr",
+    "extra": "hotspot as man poeth"
+   },
+   "la": {
+    "build": "aedificatio",
+    "problem": "the served pack used constructum, aedificato and aedificare in different places; aedificatio is now the decision, and the pack still needs a full pass because it also leaks English words into Latin sentences"
+   },
+   "eo": {
+    "build": "versio",
+    "handle": "identigilo"
+   },
+   "sm": {
+    "build": "fausiaina",
+    "handle": "igoa",
+    "extra": "browser as palausa, a loan the audit would not defend to a Samoan speaker"
+   },
+   "yo": {
+    "build": "ìkọ́",
+    "handle": "orúkún olùmúlò",
+    "account": "àkọsílẹ̀",
+    "problem": "Yoruba is tonal and its 209 strings do not use tone marks consistently, which changes words rather than accents"
+   }
+  },
+  "needs_reader": [
+   "zu",
+   "xh",
+   "cy",
+   "la",
+   "eo",
+   "sm",
+   "yo",
+   "km",
+   "ny",
+   "mg"
+  ]
+ },
+ "guards": {
+  "funcwords": "tools/guard-funcwords.mjs, wired into build.mjs; baseline tools/funcword-baseline.json is empty as of 2026-12-08 and can only stay empty. Tokens removed as false positives: 'also' (German 'so/therefore'), 'into' (Xhosa/Zulu 'thing'). Boundaries are Unicode letters, not \\b."
+ },
+ "reader_jobs": {
+  "_note": "These packs are short the same 15 asked strings and nobody here can defend a translation of them. Fill only with a reader. The asked-keys ratchet holds each pack at its current shortfall, so none can be forgotten. Packs in review_with_reader are complete on key count but nobody here can defend the wording: a reader confirms the named tokens, and a completed key count is not coverage.",
+  "strings": [
+   "6-digit code or recovery code",
+   "Android may ask you to allow installs from this source the first time.",
+   "Both builds are signed with the same key and update independently.",
+   "CORTEX for Android comes in two builds.",
+   "Home is set to show every app, so installing marks it as yours. Settings > Layout > Only my picked apps shows just the ones you install.",
+   "List in the Network directory",
+   "Listing adds your handle to the shared CORTEX directory so other people can find your cortex:// address. The key that controls it stays on this device.",
+   "Messages",
+   "Play Protect blocks a browser install of the full build, so install it with adb or Obtainium.",
+   "Site address, e.g. youm7.com",
+   "Stored in this browser on this device. Clearing this site's data erases these files; use Download to keep a copy.",
+   "The full build adds the notification centre.",
+   "The plain build installs from your browser like any other app.",
+   "Web browser",
+   "https:// image link"
+  ],
+  "needs_reader": [
+   "am",
+   "ceb",
+   "fa",
+   "gu",
+   "ha",
+   "haw",
+   "hy",
+   "ig",
+   "jw",
+   "ka",
+   "km",
+   "kn",
+   "lo",
+   "mg",
+   "ml",
+   "mn",
+   "mr",
+   "my",
+   "ne",
+   "ny",
+   "or",
+   "pa",
+   "ps",
+   "rw",
+   "sd",
+   "si",
+   "sn",
+   "so",
+   "su",
+   "ta",
+   "te",
+   "tg",
+   "th",
+   "ug",
+   "yi",
+   "zh-TW"
+  ],
+  "borderline_written_by_agent": [
+   "uk",
+   "sr",
+   "mk",
+   "kk",
+   "ky",
+   "tl",
+   "co"
+  ],
+  "review_with_reader": {
+   "co": {
+    "why": "Corsican written close to Italian; a reader has to check it is Corsican and not Italian with a few changed endings.",
+    "tokens_least_sure": [
+     "build",
+     "checksum",
+     "telecomandu"
+    ]
+   },
+   "ug": {
+    "why": "Uyghur in Arabic script; the technical loanwords and the prayer names are the parts a reader must confirm.",
+    "tokens_least_sure": [
+     "build",
+     "checksum",
+     "adb",
+     "Obtainium"
+    ],
+    "prayer_names": [
+     "ئەسر",
+     "زۇھر",
+     "مەغرىب",
+     "ئىشا"
+    ]
+   },
+   "my": {
+    "why": "Burmese: keeps build, adb, Obtainium and checksum in Latin and transliterates the prayer names, so the wording is the least confident in its batch.",
+    "tokens_least_sure": [
+     "build",
+     "adb",
+     "Obtainium",
+     "checksum"
+    ],
+    "note": "Prayer names are transliterated rather than written in Burmese script; a reader decides which form belongs in the UI."
+   },
+   "is": {
+    "why": "Icelandic: grammatical case in the build/checksum strings is the least certain part.",
+    "tokens_least_sure": [
+     "build",
+     "checksum"
+    ]
+   },
+   "lt": {
+    "why": "Lithuanian: the build/checksum terms and the case endings around them.",
+    "tokens_least_sure": [
+     "build",
+     "checksum"
+    ]
+   },
+   "ku": {
+    "why": "Kurdish: the prayer-name choice Nîvro / Mexrib / Işa is the one to check first.",
+    "tokens_least_sure": [
+     "Nîvro",
+     "Mexrib",
+     "Işa"
+    ]
+   },
+   "gu": {
+    "why": "Gujarati: \"CORTEX protocol\" keeps the English word protocol; a reader decides whether to translate it.",
+    "tokens_least_sure": [
+     "protocol"
+    ]
+   },
+   "kn": {
+    "why": "Kannada: \"CORTEX ID\" is left in Latin; a reader confirms that is the right call.",
+    "tokens_least_sure": [
+     "CORTEX ID"
+    ]
+   }
+  }
+ },
+ "latin_exemptions": {
+  "file": "tools/latin-exemptions.json",
+  "adopted": "2026-12-08",
+  "rule": "A Latin run is flagged only when it is in neither this file nor terms.exempt_latin. The _not_exempt block names words that look Latin but are prose and must be translated: browser, handle, listing, directory, build inside a sentence, online, email, settings."
+ }
+}

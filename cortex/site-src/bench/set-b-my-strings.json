@@ -1,0 +1,45 @@
+{
+ "set": "B: Burmese real worklist (whole strings from the live tail)",
+ "source": "en",
+ "target": "my",
+ "why": "m2m100 returned all 12 without rejection but left the words that matter in Latin: Digital Civilization, launcher shell, Aurora, Arena, Default, storage, Add to home. Pass means the Burmese output carries no English word that has a Burmese equivalent; brand names (CORTEX, DATUM, AETHON) stay Latin by the brand rule.",
+ "items": [
+  {
+   "in": "DEMO WORLD"
+  },
+  {
+   "in": "Open in browser"
+  },
+  {
+   "in": "The Next Digital Civilization."
+  },
+  {
+   "in": "Aurora (default)"
+  },
+  {
+   "in": "Game Arena"
+  },
+  {
+   "in": "Desktop mode has movable windows, a Start menu and keyboard shortcuts. Phone mode has full-screen apps and an app switcher. CORTEX is a web OS in your browser, not a native operating system."
+  },
+  {
+   "in": "CORTEX is running as a launcher shell."
+  },
+  {
+   "in": "To browse your phone storage, CORTEX needs the Android All files access permission. You grant it in Android settings, and you can remove it there at any time."
+  },
+  {
+   "in": "Long-press a phone app and choose Add to home. Then hold it and drag to reorder."
+  },
+  {
+   "in": "Arena (red and white)"
+  },
+  {
+   "in": "Aurora Glass"
+  },
+  {
+   "in": "Desktop style"
+  }
+ ],
+ "pass": "output is in Myanmar script, contains no Latin run except the brand allowlist (CORTEX, DATUM, AETHON, Visual Studio, Developer Studio, cortex://, Android, Windows and the technical acronyms), and back-translates to the source sense."
+}

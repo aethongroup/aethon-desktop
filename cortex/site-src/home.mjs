@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
+const p=await b.newPage();await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({width:412,height:860,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument(()=>{localStorage.setItem('aethon_splash_i','0');});
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle2'});await wait(3000);
+await p.screenshot({path:'/tmp/h-home.png'});
+await p.evaluate(()=>{const e=document.querySelector('[data-app="settings"],[data-id="settings"]');e&&e.click()});await wait(1000);
+await p.screenshot({path:'/tmp/h-open.png'});
+console.log(await p.evaluate(()=>document.body.className+' | '+[...document.querySelectorAll('#statusbar,.statusbar,.sb,#tb-title')].map(e=>e.id+e.className).join(',')));
+await b.close();

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+const api=await read('../api-d1/cortex-worker.js');
+const client=await read('../src/cloud-sync.js');
+const ui=await read('../src/apps/cloud-sync.js');
+const migration=await read('../api-d1/migrations/0005_password_protection.sql');
+assert.equal(typeof worker.fetch,'function');
+for(const value of ["'/v1/auth/password/change'",'async function changePassword','current_password_incorrect','invalid_password_policy','password_change_failed','otherSessionsRevoked:true','session_id<>?','passwordHash(next,salt,ITERATIONS)']) assert.ok(api.includes(value),`worker missing ${value}`);
+for(const value of ['changeCloudPassword','/v1/auth/password/change','currentPassword','newPassword']) assert.ok(client.includes(value),`client missing ${value}`);
+for(const value of ['Change account password','cs-current-password','cs-new-password','changeCloudPassword']) assert.ok(ui.includes(value),`UI missing ${value}`);
+assert.ok(migration.includes('cortex_audit_password_changes'));
+console.log('v5.33 Account Protection tests: PASS');

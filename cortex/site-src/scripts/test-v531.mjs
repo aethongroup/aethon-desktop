@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import worker from '../api-d1/cortex-worker.js';
+const read = p => readFile(new URL(p, import.meta.url), 'utf8');
+const api=await read('../api-d1/cortex-worker.js'), rt=await read('../api-d1/cortex-realtime.js'), migration=await read('../api-d1/migrations/0003_device_sessions.sql'), client=await read('../src/cloud-sync.js'), ui=await read('../src/apps/cloud-sync.js');
+assert.equal(typeof worker.fetch,'function');
+for(const x of ['session_id','device_id','listSessions','revokeSession','sessionsRevoked','new_device_login','/v1/auth/sessions']) assert.ok(api.includes(x),`worker missing ${x}`);
+for(const x of ['revoke-device','deserializeAttachment','deviceId','4001']) assert.ok(rt.includes(x),`realtime missing ${x}`);
+for(const x of ['cortex_sessions ADD COLUMN session_id','cortex_sessions ADD COLUMN device_id','cortex_sessions_session_id','cortex_realtime_tickets ADD COLUMN device_id']) assert.ok(migration.includes(x),`migration missing ${x}`);
+for(const x of ['listCloudSessions','revokeCloudSession','requestCloudSessionRevocation','deviceId: localDeviceId()']) assert.ok(client.includes(x),`client missing ${x}`);
+for(const x of ['Active sessions','cs-session-refresh','data-session-approval','Request revocation approval']) assert.ok(ui.includes(x),`UI missing ${x}`);
+console.log('v5.31 device security/session control tests: PASS');

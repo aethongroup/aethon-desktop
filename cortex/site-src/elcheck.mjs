@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(() => { localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.welcome','1'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang','el'); localStorage.removeItem('omni.intro'); });
+await p.goto('https://cortex-datum.pages.dev/?cb=elcheck' + Date.now(), { waitUntil: 'networkidle2', timeout: 45000 });
+await wait(2500);
+await p.evaluate(() => window.__omni.wm.openApp('settings'));
+await wait(1800);
+const t = await p.evaluate(() => [...document.querySelectorAll('.wall-th span')].map(s => s.textContent).slice(6, 9).join(' | '));
+console.log('live labels:', t);
+await p.evaluate(() => { const el = document.querySelector('.wall-grid'); if (el) el.scrollIntoView({ block: 'center' }); });
+await wait(600);
+await p.screenshot({ path: '/downloads/cortex-5110-el-320-geometric.png' });
+await b.close();

@@ -1,0 +1,23 @@
+import puppeteer from 'puppeteer-core';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const LANG = process.argv[2] || 'nl';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; PJE110) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+await p.setViewport({ width: 360, height: 800, isMobile: true, hasTouch: true });
+await p.evaluateOnNewDocument(l => { localStorage.setItem('aethon_splash_i','0'); localStorage.setItem('omni.welcome','1'); sessionStorage.setItem('omni.unlocked','1'); localStorage.setItem('omni.lang',l); localStorage.removeItem('omni.intro'); }, LANG);
+await p.goto('https://cortex-datum.pages.dev/?cb=shot3' + LANG, { waitUntil: 'networkidle2', timeout: 45000 });
+await wait(2600);
+await p.evaluate(() => window.__omni.wm.openApp('settings'));
+await wait(1800);
+const r = await p.evaluate(() => {
+  const el = document.querySelector('#st-perms');
+  if (!el) return 'no #st-perms';
+  el.scrollIntoView({ block: 'center' });
+  const rect = el.getBoundingClientRect();
+  return JSON.stringify({ top: Math.round(rect.top), text: el.innerText.replace(/\s+/g,' ').slice(0,220) });
+});
+await wait(800);
+console.log('perms:', r);
+await p.screenshot({ path: '/downloads/cortex-5105-' + LANG + '-permissions.png' });
+await b.close();

@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const url = process.argv[2], out = process.argv[3];
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu','--use-gl=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+await page.goto(url, { waitUntil: 'networkidle2' });
+await new Promise(r => setTimeout(r, 3000));
+await page.screenshot({ path: out });
+await page.click('.os-dock [data-app="browser"]');
+await new Promise(r => setTimeout(r, 800));
+const wins = await page.evaluate(() => document.querySelectorAll('.window').length);
+console.log(JSON.stringify({ errors, wins }));
+await browser.close();

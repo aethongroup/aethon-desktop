@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage();
+await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; CPH2581) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36');
+await p.setViewport({width:360,height:780,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const e=[]; p.on('pageerror',x=>e.push(x.message)); p.on('console',m=>{ if(m.type()==='error') e.push('console:'+m.text()); });
+await p.goto('http://localhost:8765/',{waitUntil:'networkidle0'}); await new Promise(r=>setTimeout(r,2500));
+console.log('ui', await p.evaluate(()=>document.body.dataset.ui));
+await p.evaluate(()=>window.__omni.wm.openApp('settings')); await new Promise(r=>setTimeout(r,600));
+const tapText = async (txt) => { const h = await p.evaluateHandle((txt)=>[...document.querySelectorAll('.chip')].find(c=>c.textContent.trim()===txt), txt); const el=h.asElement(); if(!el) {console.log('no chip',txt); return;} await el.scrollIntoView(); await el.tap(); await new Promise(r=>setTimeout(r,700)); };
+await tapText('Fade'); await tapText('Horizontal pages');
+console.log('store', await p.evaluate(()=>[localStorage.getItem('omni.homeScroll'),localStorage.getItem('omni.pageEffect'), document.querySelectorAll('.window').length, document.querySelectorAll('.pg-track').length]), e);
+await p.screenshot({path:'/downloads/omniverse/m1.png'});
+await b.close();

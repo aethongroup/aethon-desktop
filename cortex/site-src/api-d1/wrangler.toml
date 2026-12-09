@@ -1,0 +1,12 @@
+name = "omniverse-api"
+main = "worker.js"
+compatibility_date = "2024-09-25"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "omniverse-db"
+database_id = "f7f93fa6-c335-4cb9-8773-599f0cdaae07"
+
+[vars]
+# Exact origins only. The web app, the Android shell and the desktop shell.
+ALLOWED_ORIGINS = "https://cortex-datum.pages.dev,https://appassets.androidplatform.net,app://omniverse"
