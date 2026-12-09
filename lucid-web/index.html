@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
-<meta name="lucid-build" content="v864">
-<meta name="build" content="v864">
+<meta name="lucid-build" content="v865">
+<meta name="build" content="v865">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* The shell measures the system bars and the keyboard and writes the real insets here; in a
@@ -94,9 +94,9 @@ html[data-theme="light"] #otacard .ota-why{color:#B4232A}
      stylesheet preloaded instead of blocking, the shell's styles could land after app.js had already
      finished - so "the chrome is styled" became the last thing to arrive. A change that costs the
      thing it was meant to help is not a change. -->
-<link rel="stylesheet" href="looks.css?v=864">
-<link rel="stylesheet" href="styles.css?v=864">
-<link rel="stylesheet" href="redesign.css?v=864">
+<link rel="stylesheet" href="looks.css?v=865">
+<link rel="stylesheet" href="styles.css?v=865">
+<link rel="stylesheet" href="redesign.css?v=865">
 </head>
 <body>
 <!-- The first paint must be the opening screen's colour, not the app's. The cover itself is built by
@@ -136,17 +136,17 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
      interface stayed English while the pack loaded cleanly. */
   if(l!=='en')document.write('<script src="i18n/'+l+'.js?v='+v+'"><\/script>');
 }catch(e){}})();</script>
-<script src="lucid-open.js?v=864"></script>
+<script src="lucid-open.js?v=865"></script>
 <script>/* One screen, then the app. The opening screen is always LUCID's dark, whatever theme is
    saved, because the Android launch drawable is that same dark frame - a light opening screen
    after a dark native splash would read as two screens. */</script>
 <script>(function(){try{LUCIDOpen.play()}catch(e){}})()</script>
-<script src="native.js?v=864"></script>
-<script src="datum-oauth.js?v=864" defer></script>
-<script src="looks.js?v=864"></script>
-<script src="lucid-device.js?v=864"></script>
-<script src="lucid-extras.js?v=864"></script>
-<script src="lucid-union.js?v=864" defer></script>
+<script src="native.js?v=865"></script>
+<script src="datum-oauth.js?v=865" defer></script>
+<script src="looks.js?v=865"></script>
+<script src="lucid-device.js?v=865"></script>
+<script src="lucid-extras.js?v=865"></script>
+<script src="lucid-union.js?v=865" defer></script>
 <div class="app" id="app">
 
   <!-- ============ SIDEBAR ============ -->
@@ -334,8 +334,8 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
 </div>
 
 <div class="toasts" id="toasts"></div>
-<script src="i18n.js?v=864"></script>
-<script src="app.js?v=864"></script>
+<script src="i18n.js?v=865"></script>
+<script src="app.js?v=865"></script>
 <script>/* In-app update card. Driven by a window hook so it can be tested without hand-clicking. */
 (function(){
   /* The build the app reports to its own updater is the build it actually is. This was a literal
