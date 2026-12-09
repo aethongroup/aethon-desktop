@@ -1,8 +1,12 @@
 name: EON desktop 1.11.9 (Linux and Windows)
 # 1.11.9 exists because 1.11.8 shipped a web four builds behind the site: its gate asserted the
-# stale value against the tarball's own copy, so it passed for being old. The app shell still
-# comes from the 1.11.8 source branch; the web comes from the deployment at build time, and the
-# readback compares the packaged page to the page that was fetched, by sha256.
+# stale value against the tarball's own copy, so it passed for being old.
+#
+# THE 1.11.8 SOURCE BRANCH IS THE SHELL FOR THIS CUT ON PURPOSE, NOT A VERSION MISTAKE. The shell -
+# main.js, preload.js, package.json, the window bar - did not change; the web did. The branch keeps
+# its name because it names the source the shell came from, and the version this cut publishes is set
+# in the job below. Do not "fix" the mismatch by renaming or re-tagging that branch: a second branch
+# carrying the same shell under a new number is how two trees for one product start.
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -45,9 +49,9 @@ jobs:
           cp icon.png build/icon.png
           cp ../../icon.ico build/icon.ico
           npm pkg set homepage=https://aethon-eon.pages.dev
-          # The shell comes from the 1.11.8 tarball branch, which is the app's source of record; the
-          # version this cut publishes is set here, so the artifact names, version.json and the release
-          # tag all say 1.11.9 and nothing has to be re-tagged by hand.
+          # The shell comes from the 1.11.8 tarball branch on purpose (see the note at the top of this
+          # file): the shell did not change, the web did. The version this cut publishes is set here, so
+          # the artifact names, version.json and the release tag all say 1.11.9 and cannot disagree.
           npm pkg set version=1.11.9
           npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
           node -e "const fs=require('fs');const v=require('./package.json').version;fs.writeFileSync('renderer/version.json',JSON.stringify({product:'EON',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('renderer/version.json','utf8').replace(/\\s+/g,' '))"
@@ -150,9 +154,9 @@ jobs:
           cp icon.png build/icon.png
           cp ../../icon.ico build/icon.ico
           npm pkg set homepage=https://aethon-eon.pages.dev
-          # The shell comes from the 1.11.8 tarball branch, which is the app's source of record; the
-          # version this cut publishes is set here, so the artifact names, version.json and the release
-          # tag all say 1.11.9 and nothing has to be re-tagged by hand.
+          # The shell comes from the 1.11.8 tarball branch on purpose (see the note at the top of this
+          # file): the shell did not change, the web did. The version this cut publishes is set here, so
+          # the artifact names, version.json and the release tag all say 1.11.9 and cannot disagree.
           npm pkg set version=1.11.9
           npm pkg set build.linux.maintainer='DATUM <noreply@aethon-eon.pages.dev>'
           node -e "const fs=require('fs');const v=require('./package.json').version;fs.writeFileSync('renderer/version.json',JSON.stringify({product:'EON',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('renderer/version.json','utf8').replace(/\\s+/g,' '))"
