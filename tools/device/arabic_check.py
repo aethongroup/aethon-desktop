@@ -284,16 +284,23 @@ def main():
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
     lines = lines_of(st)
+    script_name, _ = script_of(EXPECT_LANG)
+    eng = english_lines(lines)
+    in_script = in_script_lines(lines, EXPECT_LANG)
+    mixed = mixed_lines(lines)
     if len(lines) < VISIBLE_MIN:
+        # A short read used to report a number and nothing else, so nobody could tell which lines painted or
+        # whether the ones that did were translated. Print the whole reading before the verdict, so a NOT
+        # MEASURED run is evidence rather than a shrug.
+        print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (short read, floor %d)'
+              % (len(lines), len(in_script), script_name, len(eng), len(mixed), VISIBLE_MIN))
+        report_list('visible lines on the short read', lines, limit=60)
+        report_list('short read still painted in English', eng)
         ws.close()
         print('VERDICT NOT MEASURED [%s] (api %s, locale %s, %d visible lines, floor %d): a whole page carries '
               'about 89 visible lines, so this read did not paint the page and its language was not measured'
               % (EXPECT_LANG, api, device, len(lines), VISIBLE_MIN))
         return 1
-    script_name, _ = script_of(EXPECT_LANG)
-    eng = english_lines(lines)
-    in_script = in_script_lines(lines, EXPECT_LANG)
-    mixed = mixed_lines(lines)
     print('launch 1: %d visible lines, %d in %s script, %d still English, %d mixed (%s and English on the '
           'same line)' % (len(lines), len(in_script), script_name, len(eng), len(mixed), script_name))
     print('launch 1: the floors for a verdict are %d visible lines and %d %s-script lines'
