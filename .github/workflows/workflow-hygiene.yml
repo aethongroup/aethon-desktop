@@ -160,3 +160,18 @@ jobs:
             exit 1
           fi
           echo "OK: no packs in the tree; the shipped set comes only from the packs release"
+
+  config-reads:
+    # A checker that substitutes a plausible default for a missing config reports a number it did not
+    # measure. On 9 Dec brand-keys.json was missing from an archive and check-half-strings.mjs counted
+    # with its built-in product names instead, and the Android versionCode floor printed nothing at
+    # all while the run stayed green. Narrow on purpose: it flags an existsSync() whose false branch
+    # supplies a value, and nothing else.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check still catches a planted case
+        run: python3 tools/ci/lint-config-reads.py --self-test
+      - name: No checker reads a config file through an existence check
+        run: python3 tools/ci/lint-config-reads.py
