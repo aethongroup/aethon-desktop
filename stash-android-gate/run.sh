@@ -141,7 +141,12 @@ else
   set -- $B
   X=$(( ($1 + $3) / 2 )); Y=$(( ($2 + $4) / 2 ))
   adb shell input tap "$X" "$Y"; sleep 2
-  adb shell input text 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 2
+  # A direct media URL, deliberately: on 9 Dec this run tapped "Get formats", the engine was asked,
+  # and yt-dlp came back with "Sign in to confirm you're not a bot" because YouTube refuses the
+  # runner's IP. That measured YouTube's wall, not the app's download, so the pipeline - engine,
+  # naming, save path, landed file - is measured against a file that cannot bot-wall us.
+  # YouTube needing a sign-in from a shared network is a separate, known limitation.
+  adb shell input text 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4'; sleep 2
   shot 03-url-entered
   ui 03-url-entered
   # The download action, not the Paste button. This matched "paste" once, so the gate tapped Paste,
@@ -185,7 +190,14 @@ fi
 echo "=== did anything land"
 adb shell 'find /sdcard -type f \( -name "*.mp4" -o -name "*.mkv" -o -name "*.webm" -o -name "*.m4a" -o -name "*.mp3" \) -newermt "-10 minutes" 2>/dev/null' > ev/landed-files.txt 2>/dev/null || true
 sed 's/^/  /' ev/landed-files.txt
-N=$(grep -c . ev/landed-files.txt 2>/dev/null || echo 0)
+# grep -c prints 0 AND exits 1 when nothing matches, so "|| echo 0" turned N into "0\n0" and the
+# integer test below blew up with "[: 0 0: integer expected" - and the sentence after it blamed the
+# app's file listing for a fault in this line. Take what grep printed; only fill in when it printed
+# nothing at all.
+N=$(grep -c . ev/landed-files.txt 2>/dev/null); N=${N:-0}
+# A count that is not a count must stop the run by name, not let bash's test decide: on 9 Dec a
+# malformed N produced "[: 0 0: integer expected" and the sentence that followed blamed the app.
+case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a number, so this run cannot say whether anything was written";; esac
 if [ "$N" -eq 0 ]; then
   unmeasured "no media file appeared under /sdcard in the last ten minutes, so no download landed and none was proven"
 else
@@ -254,8 +266,16 @@ if len(waits) >= 2:
         open('ev/status-unchanged.txt', 'w', encoding='utf-8').write(line)
 PY
 # The named reason, in the screen's own words: nothing landed and the status line never moved.
+# When the app put the engine's error on screen, that error is the reason the download never
+# started, and saying so keeps a source refusing us from reading as an app that failed.
+ENGERR=$(grep -o 'ERROR: [^<"]*' ev/ui-06-final.xml 2>/dev/null | head -1 | cut -c1-240)
+[ -n "$ENGERR" ] && note "the engine's own error on screen: $ENGERR"
 if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
-  fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end of the run and no media file landed, so the download never started"
+  if [ -n "$ENGERR" ]; then
+    fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end and no media file landed, and the engine's own error was: $ENGERR"
+  else
+    fail "the screen was still saying \"$(cat ev/status-unchanged.txt)\" at the end of the run and no media file landed, so the download never started"
+  fi
 fi
 adb shell pidof "$PKG" >/dev/null 2>&1 && note "still alive at the end" || fail "the app was not running at the end of the run"
 
