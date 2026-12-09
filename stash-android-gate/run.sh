@@ -96,7 +96,15 @@ ui_changed() { # $1 = label; an action before this capture was supposed to chang
   local label="$1" before_sha="$UI_LAST_SHA" before_label="$UI_LAST_LABEL"
   ui "$label"
   if [ -n "$before_sha" ] && [ "$UI_LAST_SHA" = "$before_sha" ]; then
-    fail "the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) after an action that was supposed to change the screen: one of those two captures is not the screen it claims"
+    # Who owns an unchanged screen depends on whether the dump was real. Two dumps that both said they
+    # dumped and came back identical mean the screen stayed the same, which is a finding about the app;
+    # an identical dump that was never taken is a finding about this harness. They are not the same
+    # failure and neither may be reported as the other.
+    if [ "$UI_DUMP_TRUSTED" = "1" ]; then
+      fail "the screen did not change: the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and both dumps reported that they dumped, so the screen was the same after an action that was supposed to change it"
+    else
+      fail "the capture for $label is byte-identical to the capture for ${before_label:-the one before it} ($(printf '%s' "$before_sha" | cut -c1-12)) and the dump did not report a dump, so the harness cannot say what the screen was: one of those two captures is not the screen it claims"
+    fi
   fi
   return 0
 }
