@@ -1886,3 +1886,30 @@
     });
   }
 })();
+
+/* The bottom player is fixed, so every scrolling surface has to clear its real height.
+   Measured, never assumed: a constant goes stale the moment the player gains a line. */
+(function () {
+  var root = document.documentElement;
+  function measure() {
+    var p = document.getElementById('player');
+    if (!p || p.hidden) { root.style.removeProperty('--player-h'); return; }
+    var h = Math.ceil(p.getBoundingClientRect().height);
+    if (h > 0 && root.style.getPropertyValue('--player-h') !== h + 'px') {
+      root.style.setProperty('--player-h', h + 'px');
+    }
+  }
+  window.NUR_MEASURE_PLAYER = measure;
+  var ro = window.ResizeObserver ? new ResizeObserver(measure) : null;
+  function attach() {
+    var p = document.getElementById('player');
+    if (p && ro && !p.__nurRo) { p.__nurRo = 1; ro.observe(p); }
+    measure();
+  }
+  window.addEventListener('resize', measure);
+  window.addEventListener('orientationchange', measure);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
+  else attach();
+  if (window.MutationObserver) new MutationObserver(attach).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  setTimeout(measure, 400);
+})();

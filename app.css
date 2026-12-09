@@ -338,7 +338,8 @@ main{padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, e
 .q-ayah:active{background:var(--accent-soft)}
 .story-card:active,.continue:active,.q-card:active,.hadith-banner:active,.q-row:active{transform:scale(.995)}
 
-body.has-player #main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+body.has-player{padding-bottom:0}
+body.has-player #main{padding-bottom:calc(var(--player-h,112px) + 18px + env(safe-area-inset-bottom))}
 .upd{top:auto;bottom:calc(104px + env(safe-area-inset-bottom))}
 
 /* ---------- prayer ---------- */
