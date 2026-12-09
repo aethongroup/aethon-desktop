@@ -288,10 +288,15 @@ jobs:
             $env:TMP = $tr; $env:TEMP = $tr
             Write-Host "TMP and TEMP for these installs: $tr"
           }
-          # Three shapes, because they fail for different reasons: a space alone, a non-ASCII letter
-          # alone, and both. The Arabic-only case is the one that proves a non-ASCII profile is safe on
-          # the default path; it is here to catch the next bug in this family, not this one.
-          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic-no-space"; d = "$env:RUNNER_TEMP\مجلد\inst" }, @{ n = "arabic-and-space"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" })) {
+          # Four shapes, each isolating one variable, because they fail for different reasons: a space
+          # alone, a non-ASCII letter alone, both, and a non-ASCII letter that is not Arabic with a
+          # space. Run 48348273458 passed the first two and crashed on the third (payload exit
+          # -1073741819, WER: payload.exe|System.dll|0x00001581|0xc0000005), which localises the crash
+          # to a non-ASCII segment that also contains a space. The cafe case separates "Arabic" from
+          # "non-ASCII", and it is not decoration: a user whose Windows profile name is Arabic and has a
+          # space in it gets exactly C:\Users\<arabic> <arabic>\... , so this is the shape the
+          # installer meets on his machine rather than a synthetic one.
+          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic-no-space"; d = "$env:RUNNER_TEMP\مجلد\inst" }, @{ n = "arabic-and-space"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" }, @{ n = "cafe-and-space"; d = "$env:RUNNER_TEMP\café dir\inst" })) {
             Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
@@ -315,7 +320,7 @@ jobs:
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 3
           }
-          if ($bad -gt 0) { throw "$bad of 3 odd-path installs did not land in the folder they were given" }
+          if ($bad -gt 0) { throw "$bad of 4 odd-path installs did not land in the folder they were given" }
       - name: "The space experiment: a space in the install path, measured against a criterion"
         if: always() && inputs.space_experiment == 'true'
         shell: pwsh
