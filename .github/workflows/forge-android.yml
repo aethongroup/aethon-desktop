@@ -48,7 +48,13 @@ on:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    # Pinned to 24.04, not ubuntu-latest. On 9 Dec ubuntu-latest resolved to 26.04, and the emulator
+    # (37.3.10, SwiftShader) died silently while the page was loading in three consecutive runs: its last
+    # output was the boot line, it left no crash record, and run 48266922473 measured the host at 10.8 GB
+    # of 15.7 GB available with nothing in 1,372 kernel lines - so neither memory nor the OOM killer.
+    # A one-line image pin is the cheapest way to ask whether the emulator binary is what cannot run on
+    # this image. Move it back only with a run that shows 24.04 failing where 26.04 passed.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       VERSION: ${{ inputs.version || '1.0.9' }}
