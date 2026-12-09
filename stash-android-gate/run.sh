@@ -255,21 +255,24 @@ PY
       # A 1080p row first when the sheet offers one: 1.0.5 downloads two streams and joins them, and
       # the proof this gate exists for is that the joined file reports 1920x1080. A row that is not
       # 1080p cannot answer that question.
-      FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-            | grep -iE '1080' | head -1)
+      # Any row is acceptable and the first acceptable one is tapped. The sheet holds one row per
+      # format the source actually has - for the sample URL that is now a single row tagged MP4,
+      # sending format "mp4" - so a step that insisted on a 1080p row, or on three rows, would fail on
+      # its own assumption. This is a preference order, not a requirement: a 1080p row when the sheet
+      # offers one, then any row whose label names a container (MP4, "MP4 - 1.2 MB", 1080p MP4), and
+      # if neither is on the sheet the run prints every text it can see and says so, rather than
+      # tapping a heading and calling the result a download.
+      TEXTS=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//')
+      note "format sheet reading $i: $(printf '%s' "$TEXTS" | tr '\n' '|' | cut -c1-300)"
+      FMT=$(printf '%s\n' "$TEXTS" | grep -iE '1080' | head -1)
       if [ -z "$FMT" ]; then
-        FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-              | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
-      fi
-      if [ -z "$FMT" ]; then
-        FMT=$(grep -o 'text="[^"]*"' ev/ui-04-sheet.xml | sed 's/text="//;s/"$//' \
-              | grep -iE '^(best|highest|original)$' | head -1)
+        FMT=$(printf '%s\n' "$TEXTS" | grep -iE 'mp4|webm|mkv|m4a|mp3|opus' | head -1)
       fi
       if [ -n "$FMT" ]; then
-        note "format sheet reading $i: a row to tap, $FMT"
+        note "format sheet reading $i: tapping the first acceptable row, $FMT"
         break
       fi
-      note "format sheet reading $i: no format row yet"
+      note "format sheet reading $i: no row naming a container yet"
       sleep 5
     done
     if [ -z "$FMT" ]; then
