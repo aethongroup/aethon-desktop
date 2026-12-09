@@ -26,24 +26,23 @@ import sys
 import time
 import urllib.request
 
+# Imported, not exited on: the text filter below has to be testable on a machine with no device and no
+# websocket library, and a module that exits at import time cannot be tested at all.
 try:
     import websocket
 except Exception:
-    print('VERDICT NOT MEASURED [arabic]: websocket-client is not installed, so the app state cannot be read')
-    sys.exit(1)
+    websocket = None
 
 PKG = os.environ.get('PKG', '').strip()
-if not PKG:
-    print('VERDICT NOT MEASURED [arabic]: arabic_check.py needs PKG - the package id the APK declares '
-          '(read it with cortex-android-src/gate-port/apk-package.py). A guessed id would read the language '
-          'state of an app this run did not install.', file=sys.stderr)
-    sys.exit(1)
-ACT = PKG + '/.MainActivity'
+ACT = (PKG + '/.MainActivity') if PKG else ''
 PORT = 9224
 ARABIC = re.compile(u'[\u0600-\u06FF]')
-LATIN = re.compile(u'[A-Za-z]')
+LATIN_TOKEN = re.compile(u'[A-Za-z]+')
 # Product names stay Latin in every language, so a line made only of these is not an untranslated string.
 BRANDS = ('PRISM', 'DATUM', 'AETHON', 'LUCID', 'SENTRIX', 'FORGE', 'OMNIVERSE')
+# Short words that are real copy. V1 and T1 are not English because of the digit and AA+ because of the
+# '+', never because of their length - which is why these two-letter words are listed rather than skipped.
+SHORT_ENGLISH = ('OK', 'NO', 'ON', 'OFF')
 SETTLE_TIMEOUT_S = 30
 
 STATE_JS = ("JSON.stringify({lang:document.documentElement.lang,dir:document.documentElement.dir,"
@@ -142,19 +141,29 @@ def lines_of(st):
     return out
 
 
+def has_english_word(s):
+    """Is there a real English word on this line?
+
+    A run of three or more Latin letters counts, and so do the short words in SHORT_ENGLISH. A token that
+    touches a digit or a '+' does not: V1 and T1 are track labels and AA+ is a text size control, and none
+    of them is a sentence. Product names never count.
+    """
+    for m in LATIN_TOKEN.finditer(s):
+        tok = m.group(0)
+        if tok.upper() in BRANDS:
+            continue
+        before = s[m.start() - 1] if m.start() > 0 else ''
+        after = s[m.end()] if m.end() < len(s) else ''
+        if before.isdigit() or after.isdigit() or before == '+' or after == '+':
+            continue
+        if len(tok) >= 3 or tok.upper() in SHORT_ENGLISH:
+            return True
+    return False
+
+
 def english_lines(lines):
-    """Visible lines with Latin letters and no Arabic at all - what is still painted in English."""
-    out = []
-    for s in lines:
-        if ARABIC.search(s):
-            continue
-        rest = s
-        for b in BRANDS:
-            rest = rest.replace(b, ' ')
-        if not LATIN.search(rest):
-            continue
-        out.append(s)
-    return out
+    """Visible lines still painted in English - no Arabic on them, and a real English word on them."""
+    return [s for s in lines if not ARABIC.search(s) and has_english_word(s)]
 
 
 def arabic_lines(lines):
@@ -194,6 +203,14 @@ def report_list(title, items, limit=40):
 
 
 def main():
+    if websocket is None:
+        print('VERDICT NOT MEASURED [arabic]: websocket-client is not installed, so the app state cannot be read')
+        return 1
+    if not PKG:
+        print('VERDICT NOT MEASURED [arabic]: arabic_check.py needs PKG - the package id the APK declares '
+              '(read it with cortex-android-src/gate-port/apk-package.py). A guessed id would read the '
+              'language state of an app this run did not install.')
+        return 1
     api = sh('adb shell getprop ro.build.version.sdk').strip()
     device = sh('adb shell getprop persist.sys.locale').strip() or sh('adb shell getprop ro.product.locale').strip()
     print('device: api %s, locale %s, package %s' % (api, device, PKG))
