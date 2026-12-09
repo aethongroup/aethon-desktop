@@ -38,6 +38,14 @@ class EnglishPaintedFilter(unittest.TestCase):
     def test_a_line_with_arabic_on_it_is_not_english(self):
         self.assertEqual(ac.english_lines([u'\u062a\u0642\u0633\u064a\u0645 Copy']), [])
 
+    def test_a_half_translated_line_is_mixed(self):
+        half = u'\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a Settings'
+        self.assertEqual(ac.mixed_lines([half]), [half])
+        # Arabic only, a product name inside Arabic, and English only: none of them is a half-string.
+        self.assertEqual(ac.mixed_lines([u'\u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062c\u0647\u064a\u0632']), [])
+        self.assertEqual(ac.mixed_lines([u'\u0645\u0646\u062a\u062c \u0645\u0646 \u0645\u062c\u0645\u0648\u0639\u0629 DATUM \u0644\u0644\u062a\u0642\u0646\u064a\u0629']), [])
+        self.assertEqual(ac.mixed_lines(['Copy']), [])
+
     def test_a_product_name_alone_is_not_english(self):
         self.assertFalse(ac.has_english_word('PRISM'))
         self.assertFalse(ac.has_english_word('DATUM'))

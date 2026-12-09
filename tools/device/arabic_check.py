@@ -166,6 +166,18 @@ def english_lines(lines):
     return [s for s in lines if not ARABIC.search(s) and has_english_word(s)]
 
 
+def mixed_lines(lines):
+    """Lines carrying Arabic AND a real English word - a half-translated string.
+
+    "Arabic anywhere on the line means the line is not English" is right for the English-painted count and
+    wrong as a total statement: a line reading Arabic-then-English passes that rule silently, and a
+    half-translated string is the defect this gate exists to catch. Reported as a count and a list, and
+    deliberately not a failure yet: the first version of a new counter is usually wrong somewhere, and a
+    list is easier to judge than a red run.
+    """
+    return [s for s in lines if ARABIC.search(s) and has_english_word(s)]
+
+
 def arabic_lines(lines):
     return [s for s in lines if ARABIC.search(s)]
 
@@ -226,8 +238,11 @@ def main():
     lines = lines_of(st)
     eng = english_lines(lines)
     ara = arabic_lines(lines)
-    print('launch 1: %d visible lines, %d in Arabic, %d still English' % (len(lines), len(ara), len(eng)))
+    mixed = mixed_lines(lines)
+    print('launch 1: %d visible lines, %d in Arabic, %d still English, %d mixed (Arabic and English on the '
+          'same line)' % (len(lines), len(ara), len(eng), len(mixed)))
     report_list('launch 1 still painted in English', eng)
+    report_list('launch 1 mixed, Arabic and English on the same line (reported, not failed)', mixed)
     if st.get('lang') != 'ar' or st.get('dir') != 'rtl':
         fails.append('the device language was not taken: lang=%s dir=%s navLangs=%s'
                      % (st.get('lang'), st.get('dir'), st.get('navLangs')))
