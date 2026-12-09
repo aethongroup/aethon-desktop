@@ -1184,6 +1184,9 @@ async function* callProvider(provider, model, messages, signal) {
           if (!txt) { lastErr.push('empty'); continue; }
           yield txt; return;
         }
+        /* Anything that is not JSON is read as a stream, so a page served here by mistake would be
+           scanned for data: lines and quietly produce nothing. Require the stream to say it is one. */
+        if (!/text\/event-stream/.test(ct)) { lastErr.push('not-a-stream ' + (ct || 'no content-type')); continue; }
         let got = false;
         for await (const line of sseLines(res)) {
           if (!line.startsWith('data:')) continue;
@@ -2195,8 +2198,14 @@ function wire() {
       headers: { 'content-type': 'application/json', 'x-lucid-mem': memKey() },
       body: JSON.stringify(body)
     });
-    let j = {};
-    try { j = await r.json(); } catch (e) {}
+    /* A 200 is transport, not content. When an edge answers this path with the app's own HTML shell
+       and a 200, parsing it used to leave {} - which read as "your list is empty" over real memories,
+       and made a clear that answered HTML look like it worked. A body that is not JSON takes the same
+       path as no answer at all, so every caller lands on the error path it already has. */
+    const text = await r.text();
+    let j = null;
+    try { j = JSON.parse(text || '{}'); } catch (e) { j = null; }
+    if (j === null || typeof j !== 'object') throw new Error('not-json');
     if (!r.ok) throw new Error(j.error || ('http ' + r.status));
     if (!body || body.op !== 'list') memListDrop();
     return j;
@@ -2210,7 +2219,17 @@ function wire() {
   function memListDrop() { memListP = null; memListFor = null; }
   function memList() {
     const k = memKey();
-    if (!memListP || memListFor !== k) { memListFor = k; memListP = memCall({ op: 'list' }); memListP.then(memListDrop, memListDrop); }
+    if (!memListP || memListFor !== k) {
+      memListFor = k;
+      memListP = memCall({ op: 'list' }).then(function (j) {
+        /* Identity check before anything is rendered from it: a list answer must carry a list. An
+           object without one is not state, and drawing it as an empty list tells a person their
+           memories are gone when they are not. */
+        if (!j || !Array.isArray(j.items)) throw new Error('shape');
+        return j;
+      });
+      memListP.then(memListDrop, memListDrop);
+    }
     return memListP;
   }
   async function renderMemory() {
@@ -2880,6 +2899,7 @@ async function tmEdit(instruction) {
       buf = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
       block.textContent = buf.slice(0, 400);
     } else {
+      if (!/text\/event-stream/.test(ct)) throw new Error('not-a-stream ' + (ct || 'no content-type'));
       let got = false;
       for await (const line of sseLines(res)) {
         if (!line.startsWith('data:')) continue;
