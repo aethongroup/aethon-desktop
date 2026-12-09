@@ -243,6 +243,40 @@ jobs:
           ls -l "$OUT"
           rm -f release.jks
 
+      - name: Prove the splash gate itself before it judges a build
+        shell: bash
+        run: |
+          set -e
+          # A gate that fails a good build is worse than no gate, so this one proves itself first: it
+          # cuts a strip from the mark and requires its own verdict to PASS that, then plates the same
+          # mark and requires its own verdict to FAIL it. Same rule EON and LUCID are held to.
+          command -v magick >/dev/null || command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          bash tools/splash/splash-check.sh --selftest cortex-android-src/design/mark-512.png 83 288
+
+      - name: The opening mark in the APK is the mark the cut wrote, at every density
+        shell: bash
+        env:
+          SPLASH_RES: cortex-android-src/app/src/main/res
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no CORTEX APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          # This step replaces a set of greps that only proved the strings 'splash_mark' and
+          # 'SplashMarkDrawable' appear in the tree: a wrong product's mark under the same name passed
+          # them, so the check could not go red for the thing it named. It compares pixels instead -
+          # every PNG in the APK, indexed by its own size, against the cut this run wrote at the ink and
+          # canvas sizes, for each density. A stale plated mark left in the tree, or an APK that never
+          # picked up the cut, fails here.
+          #
+          # What it does NOT prove, said plainly rather than left implied: that the mark still matches
+          # the live site. CORTEX's site serves icon-512.png, which is the plated tile (mean alpha 0.986)
+          # and not the bare mark, so comparing against it would fail a good build - the same false FAIL
+          # that made an earlier run replace the artwork instead of restyling it. The link to the site is
+          # design/mark-512.png: rendered from the site's own icon.svg, and pinned by md5 in the step
+          # above (b268c4a51f3a68bf769bf63366753631). That pin is the anchor, and a mark from another
+          # product cannot pass through it.
+          bash tools/splash/splash-check.sh "$APK" cortex-android-src/design/mark-512.png 83 288
+
       - name: Read the APK back
         run: |
           set -e
