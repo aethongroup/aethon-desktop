@@ -37,14 +37,17 @@ if (/<meta name="lucid-build" content="[^"]*">/.test(stamped)) stamped = stamped
 const num = (build.match(/(\d+)/) || [])[1];
 let bumped = 0;
 if (num) {
-  stamped = stamped.replace(/((?:src|href)="[^"?]+\.(?:js|css))\?v=\d+"/g, (m0, base) => {
-    /* No exemptions. There used to be one, for aethon-auth.js, held there as "the user's own
-       instruction" long after the file was gone from the page: an exemption that outlives its reason
-       reads as a standing rule and hides the next asset that fails to cache-bust. */
+  stamped = stamped.replace(/((?:src|href)="(?!https?:)[^"?]+\.(?:js|css))\?v=\d+"/g, (m0, base) => {
+    /* No exemptions for this origin's own assets. There used to be one, for aethon-auth.js, held
+       there as "the user's own instruction" long after the file was gone from the page: an exemption
+       that outlives its reason reads as a standing rule and hides the next asset that fails to
+       cache-bust. A URL on another origin is not this build's asset and is skipped: its cache-busting
+       belongs to the file it names, and the shared handler carries ?v=<8 hex of its own sha256>, so a
+       change to it cannot be masked by a number this build happens to carry. */
     bumped++; return `${base}?v=${num}"`;
   });
 }
-const stale = [...stamped.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))\?v=(\d+)"/g)]
+const stale = [...stamped.matchAll(/(?:src|href)="((?!https?:)[^"?]+\.(?:js|css))\?v=(\d+)"/g)]
   .filter(x => num && x[2] !== num).map(x => x[1] + '?v=' + x[2]);
 if (stale.length) { console.error(`FAIL [lucid-stamp]: ${stale.join(', ')} still point at another build`); process.exit(1); }
 

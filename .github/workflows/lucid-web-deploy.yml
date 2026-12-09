@@ -99,10 +99,11 @@ jobs:
             sleep 5
           done
           test "$SAME" = 1 || { echo "FAIL: /auth never served this deploy's app shell (last answer $CODE), so the registered redirect_uri has no page that runs the handler"; exit 1; }
-          # It has to be the app shell itself: datum-oauth.js is loaded by index.html and is what spends
-          # the code. Anything else at that path leaves the callback unrun.
+          # It has to be the app shell itself, and the shell has to load the handler that spends the
+          # code. Since the swap to the canonical handler that handler is datumhq's, not a file in this
+          # tree: the copy that used to live here was deleted, so this asserts the canonical URL.
           cmp -s /tmp/auth.html lucid-web/index.html || { echo "FAIL: /auth does not serve the app shell, so the code is never exchanged"; exit 1; }
-          grep -q 'datum-oauth.js' /tmp/auth.html || { echo "FAIL: the page served at /auth does not load datum-oauth.js"; exit 1; }
+          grep -q 'datumhq.pages.dev/datum-oauth.v1.js' /tmp/auth.html || { echo "FAIL: the page served at /auth does not load the canonical handler"; exit 1; }
           echo "the 404 at /auth is gone: it answers 200 with the shell, and the shell loads the handler"
 
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
