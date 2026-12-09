@@ -630,30 +630,72 @@
     }); });
   }
 
+  /* English search. The English text is the Saheeh International translation already
+     shown on each card; it names prophets the English way (Joseph, Moses), so a reader
+     who types Yusuf or Musa is routed to the same verses through a name table. The table
+     only pairs a transliterated name with the name the translation itself prints. */
+  var NAME_PAIRS = { yusuf: 'joseph', musa: 'moses', isa: 'jesus', ibrahim: 'abraham', ismail: 'ishmael',
+    ishaq: 'isaac', yaqub: 'jacob', nuh: 'noah', dawud: 'david', sulayman: 'solomon', yunus: 'jonah',
+    ayyub: 'job', harun: 'aaron', zakariya: 'zechariah', yahya: 'john', maryam: 'mary', idris: 'idrees' };
+  function enNorm(s) { return ' ' + String(s).toLowerCase().replace(/['\u2019`-]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim() + ' '; }
+  function enVariants(nq) {
+    var out = [nq], k, v;
+    for (k in NAME_PAIRS) {
+      v = NAME_PAIRS[k];
+      if (nq.indexOf(k) > -1) out.push(nq.replace(k, v));
+      if (nq.indexOf(v) > -1) out.push(nq.replace(v, k));
+    }
+    return out;
+  }
   function runSearch(q) {
     var box = document.getElementById('qRes');
     if (!box) return;
-    var nq = qnorm(q);
+    var latin = /[a-z]/i.test(q);
+    var nq = latin ? enNorm(q).trim() : qnorm(q);
     if (nq.length < 2) { box.innerHTML = ''; return; }
-    function go() {
-      var out = [], i;
-      for (i = 0; i < window.MK_QSEARCH.length && out.length < 40; i++) {
-        var row = window.MK_QSEARCH[i];
-        var p1 = row.indexOf(':'), p2 = row.indexOf(':', p1 + 1);
-        var rrest = row.slice(p2 + 1), rtb = rrest.indexOf('\t');
-        var rnrm = rtb > -1 ? rrest.slice(0, rtb) : rrest;
-        var rdsp = rtb > -1 ? rrest.slice(rtb + 1) : rrest;
-        if (rnrm.indexOf(nq) > -1) out.push([+row.slice(0, p1), +row.slice(p1 + 1, p2), rdsp]);
-      }
-      box.innerHTML = out.length ? out.map(function (r) {
+    function paint(out, surahs) {
+      var none = '<p class="foot">' + (state.lang === 'ar' ? 'لا نتائج.' : 'No results.') + '</p>';
+      var html = surahs.map(function (s) {
+        return '<button class="q-res-item" type="button" data-go="#/q/' + s.n + '">' +
+          '<span class="q-res-ref">' + (state.lang === 'ar' ? s.ar : s.en) + '</span>' +
+          '<span class="q-res-txt">' + (state.lang === 'ar' ? s.ayahs + ' آية' : s.ayahs + ' verses') + '</span></button>';
+      }).join('') + out.map(function (r) {
         return '<button class="q-res-item" type="button" data-go="#/q/' + r[0] + '/' + r[1] + '">' +
           '<span class="q-res-ref">' + qname(r[0]) + ' · ' + num(r[1]) + '</span>' +
-          '<span class="q-res-txt">' + r[2].slice(0, 120) + '</span></button>';
-      }).join('') : '<p class="foot">' + (state.lang === 'ar' ? 'لا نتائج.' : 'No results.') + '</p>';
+          '<span class="q-res-txt">' + r[2].slice(0, 140) + '</span></button>';
+      }).join('');
+      box.innerHTML = html || none;
     }
-    if (window.MK_QSEARCH) { withSurahNames(go); return; }
+    function go() {
+      var out = [], i;
+      if (latin) {
+        var vs = enVariants(nq), surahs = [], list = (window.MK_QURAN && window.MK_QURAN.surahs) || [];
+        for (i = 0; i < list.length && surahs.length < 5; i++) {
+          var sn = enNorm(list[i].en);
+          if (vs.some(function (v) { return sn.indexOf(' ' + v) > -1; })) surahs.push(list[i]);
+        }
+        for (i = 0; i < window.MK_QSEARCH_EN.length && out.length < 40; i++) {
+          var row = window.MK_QSEARCH_EN[i];
+          var p1 = row.indexOf(':'), p2 = row.indexOf(':', p1 + 1), txt = row.slice(p2 + 1), tn = enNorm(txt);
+          if (vs.some(function (v) { return tn.indexOf(' ' + v) > -1; })) out.push([+row.slice(0, p1), +row.slice(p1 + 1, p2), txt]);
+        }
+        paint(out, surahs);
+        return;
+      }
+      for (i = 0; i < window.MK_QSEARCH.length && out.length < 40; i++) {
+        var row2 = window.MK_QSEARCH[i];
+        var a1 = row2.indexOf(':'), a2 = row2.indexOf(':', a1 + 1);
+        var rrest = row2.slice(a2 + 1), rtb = rrest.indexOf('\t');
+        var rnrm = rtb > -1 ? rrest.slice(0, rtb) : rrest;
+        var rdsp = rtb > -1 ? rrest.slice(rtb + 1) : rrest;
+        if (rnrm.indexOf(nq) > -1) out.push([+row2.slice(0, a1), +row2.slice(a1 + 1, a2), rdsp]);
+      }
+      paint(out, []);
+    }
+    var key = latin ? 'MK_QSEARCH_EN' : 'MK_QSEARCH';
+    if (window[key]) { withSurahNames(go); return; }
     var el = document.createElement('script');
-    el.src = 'data/qsearch.js?v=7';
+    el.src = latin ? 'data/qsearch-en.js?v=1' : 'data/qsearch.js?v=7';
     el.onload = function () { withSurahNames(go); };
     document.head.appendChild(el);
   }

@@ -1,4 +1,4 @@
-const VERSION = 'mk-v41';
+const VERSION = 'mk-v42';
 const AUD = 'mk-audio-v4';
 const SHELL = [
   './',
@@ -31,6 +31,7 @@ const SHELL = [
   'data/adhkar.js',
   'data/index.js',
   'data/qsearch.js',
+  'data/qsearch-en.js',
   'data/reciters.js',
   'data/hadith.js',
   'data/quran.js',
