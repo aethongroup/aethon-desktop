@@ -1257,6 +1257,8 @@ xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
 # artwork; the pixel check against the reference file happens below.
 if not xxx:
     raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
+if len(xxx) < 2:
+    raise SystemExit('FAIL: the APK carries %d 192x192 launcher icon(s); the app ships a square one and a round one' % len(xxx))
 # Resource file names are obfuscated in a release build, so hand the pixel
 # check the real entry rather than guessing a path.
 import os
@@ -1275,17 +1277,28 @@ for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
 
-# Pixel identity with the old app's own artwork, not just the same size.
+# The APK must carry the icon the gate cut from the store's own mark, not just
+# five files of the right size. mark.sh cut mipmap-*/ic_launcher.png and
+# ic_launcher_round.png from that one file and checked each of them there (right
+# size, one solid colour, transparent corner, no plate); this proves the APK
+# carries that same artwork and not something else of the same dimensions.
+# This used to compare against the previous app's blue plated tile, pixel for
+# pixel, which pinned the launcher to artwork the shop has since replaced.
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
   "$IMG" "$NEWICON" /tmp/new-192.png
-  REF="$(dirname "$0")/old-ic-launcher-192.png"
-  AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
-  AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
-  echo "icon pixels differing from the old app's artwork: $AE"
-  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
-  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
+  RES="$(dirname "$0")/../app/src/main/res/mipmap-xxxhdpi"
+  MATCH=""
+  for ref in "$RES/ic_launcher.png" "$RES/ic_launcher_round.png"; do
+    test -f "$ref" || { echo "FAIL: no $ref to compare the APK's icon against"; exit 1; }
+    AE=$("$IMG" compare -metric AE /tmp/new-192.png "$ref" null: 2>&1 || true)
+    AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
+    echo "icon pixels differing from $(basename "$ref") as the gate cut it: $AE"
+    if [ "$AE" = "0" ]; then MATCH="$(basename "$ref")"; break; fi
+  done
+  test -n "$MATCH" || { echo "FAIL: the launcher icon in the APK is neither the square nor the round icon the gate cut from the store's mark"; exit 1; }
+  echo "PASS: the launcher icon in the APK is the mark the gate cut from the store's file ($MATCH), pixel for pixel"
 else
   echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
 fi
