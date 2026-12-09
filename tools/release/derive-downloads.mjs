@@ -93,13 +93,17 @@ const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-do
 if (token) headers.authorization = 'Bearer ' + token;
 
 async function feed(repo) {
+  // Page until a short page rather than for a fixed number of pages, and make hitting the cap an error:
+  // a feed built from part of the release list looks complete and is not.
+  const CAP = 50;
   const all = [];
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= CAP; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`, { headers });
     if (!res.ok) throw new Error(`release feed for ${repo} answered ${res.status}`);
     const batch = await res.json();
     all.push(...batch);
     if (batch.length < 100) break;
+    if (page === CAP) throw new Error(`the release listing for ${repo} hit the ${CAP}-page cap with a full page, so the feed would be built from part of the releases`);
   }
   return all.filter((r) => !r.draft && !r.prerelease).sort((a, b) => {
     const ta = Date.parse(a.published_at || a.created_at || 0);

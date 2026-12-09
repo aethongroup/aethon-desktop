@@ -91,16 +91,27 @@ async function servingAndUploaded(name) {
 }
 
 async function releases() {
+  // Page until a short page, not for a fixed number of pages. Three pages was 300 releases, and this repo
+  // passed 400 on 2026-12-09: an unclassified release beyond the third page would have been reported as
+  // "all N releases classify" while the release that broke the rule sat unread. A cap is still needed, so
+  // hitting it with a full last page is an error rather than a quiet truncation.
+  const CAP = 50;
   const out = [];
-  for (let page = 1; page <= 3; page++) {
+  let full = false;
+  for (let page = 1; page <= CAP; page++) {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, {
       headers: { Authorization: `token ${GH}`, accept: 'application/vnd.github+json' },
     });
     if (!r.ok) throw new Error(`listing releases answered ${r.status}`);
     const page_ = await r.json();
     out.push(...page_);
-    if (page_.length < 100) break;
+    full = page_.length === 100;
+    if (!full) break;
+    if (page === CAP) {
+      throw new Error(`the release listing hit the ${CAP}-page cap with a full page, so some releases were not read`);
+    }
   }
+  console.log(`     read ${out.length} releases from ${Math.ceil(out.length / 100) || 1} page(s)` + (full ? ' (last page full)' : ''));
   return out;
 }
 

@@ -61,13 +61,15 @@ const cmp = (a, b) => {
 
 function releases() {
   const out = [];
-  for (let page = 1; page <= 5; page++) {
+  const CAP = 50;
+  for (let page = 1; page <= CAP; page++) {
     const body = execFileSync('curl', ['-s', '-H', `Authorization: Bearer ${TOKEN}`,
       `https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`], { maxBuffer: 64 << 20 }).toString();
     const batch = JSON.parse(body);
     if (!Array.isArray(batch) || !batch.length) break;
     out.push(...batch);
     if (batch.length < 100) break;
+    if (page === CAP) throw new Error(`the release listing hit the ${CAP}-page cap with a full page, so some releases were not read`);
   }
   return out;
 }
