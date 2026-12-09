@@ -24,6 +24,11 @@
 #   ACTIVITY         launch component (optional; monkey launches the app otherwise)
 #   LOGCAT_TAG       logcat tag to read the persistence line from (optional)
 #   PERSISTENCE      "false" to skip the file-survives-the-update check (default: run it)
+#   OFFER_PATH       the route to the offer, as label sets separated by '>', tapped in order, for a
+#                    product that keeps the offer behind its own menu rather than on the screen the
+#                    app opens (optional; default: look on the screen the app opened, no taps)
+#   OFFER_LABELS     the words the offer itself is found by, '|' separated (optional; see the default
+#                    below). These are the product's words, so they are data, not code.
 set -uo pipefail
 
 PKG=${PKG:?PKG is required}
@@ -200,17 +205,53 @@ else adb shell monkey -p "$PKG" 1 >/dev/null 2>&1 || true; fi
 sleep 8
 
 # 5. The app has to offer the update on its own. Nothing here installs the new build by hand.
-LABELS=${UPDATE_LABELS:-Update|Update now|تحديث|تحديث الآن|Install|تثبيت}
+#
+# Some products keep the offer behind their own menu instead of on the screen the app opens, and the
+# harness cannot invent that route: a check that only looks at the first screen reports "the app
+# offers no update" for an app whose offer is two taps away. OFFER_PATH names the route as data -
+# label sets separated by '>', each tapped in order, e.g. "Room|غرفة>menu>App update|تحديث التطبيق".
+# A step that never matches is COULD-NOT-RUN, and it says which step and which labels: the app was
+# never asked, so a FAIL here would be the harness grading the app on a question it did not put.
+# OFFER_LABELS overrides the words the offer is found by, for the same reason.
+LABELS=${OFFER_LABELS:-${UPDATE_LABELS:-Update|Update now|تحديث|تحديث الآن|Install|تثبيت}}
+if [ -n "${OFFER_PATH:-}" ]; then
+  STEPNO=0
+  # The steps are read into an array before the loop, not streamed into it: everything the loop calls
+  # (adb, python) can drain stdin, and a drained stream silently ends the walk early - the loop then
+  # looks like it finished the route when it only did part of it.
+  mapfile -t STEPS < <(printf '%s' "$OFFER_PATH" | tr '>' '\n')
+  for STEP in "${STEPS[@]}"; do
+    [ -n "$STEP" ] || continue
+    STEPNO=$((STEPNO+1))
+    HIT=0
+    for _ in $(seq 1 10); do
+      if tap_label "$STEP"; then HIT=1; break; fi
+      sleep 2
+    done
+    if [ "$HIT" -ne 1 ]; then
+      dump_ui; cp /tmp/ui.xml "$EV/ui-no-offer-path.xml" 2>/dev/null || true
+      couldnot "offer-path-step-$STEPNO" "no control matching '$STEP' appeared within 20 s, so the harness could not walk to the offer and the app was never asked; this is the configured OFFER_PATH, not a verdict on the app"
+      finish
+    fi
+    pass "offer-path-step-$STEPNO" "tapped '$STEP'"
+    sleep 2
+  done
+fi
 FOUND=0
 for _ in $(seq 1 30); do
   if tap_label "$LABELS"; then FOUND=1; break; fi
   sleep 3
 done
-if [ "$FOUND" -eq 1 ]; then pass "app-offers-the-update" "a control matching '$LABELS' was on screen without any help from the harness"
+if [ "$FOUND" -eq 1 ]; then
+  if [ -n "${OFFER_PATH:-}" ]; then
+    pass "app-offers-the-update" "a control matching '$LABELS' was on screen after the configured route ($OFFER_PATH) and no harness install"
+  else
+    pass "app-offers-the-update" "a control matching '$LABELS' was on screen without any help from the harness"
+  fi
 else
   dump_ui; cp /tmp/ui.xml "$EV/ui-no-prompt.xml" 2>/dev/null || true
   adb logcat -d > "$EV/logcat-no-prompt.txt" 2>/dev/null || true
-  fail "app-offers-the-update" "no update control appeared in 90 s; ui-no-prompt.xml and logcat-no-prompt.txt are in the evidence - check the feed before the app"
+  fail "app-offers-the-update" "no control matching '$LABELS' appeared in 90 s on the screen the app opened; ui-no-prompt.xml and logcat-no-prompt.txt are in the evidence - if this product keeps the offer behind a menu, set offer_path instead of reading this as a product fault"
   finish
 fi
 sleep 4

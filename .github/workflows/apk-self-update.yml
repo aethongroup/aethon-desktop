@@ -58,6 +58,16 @@ on:
         required: false
         default: '8799'
         type: string
+      offer_labels:
+        description: 'The words the update offer itself is found by, | separated (optional; default is the script''s list)'
+        required: false
+        default: ''
+        type: string
+      offer_path:
+        description: 'Route to the offer as label sets separated by >, tapped in order, for a product that keeps it behind a menu (optional)'
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       package: { required: true, type: string }
@@ -69,6 +79,8 @@ on:
       activity: { required: false, default: '', type: string }
       logcat_tag: { required: false, default: '', type: string }
       feed_port: { required: false, default: '8799', type: string }
+      offer_labels: { required: false, default: '', type: string }
+      offer_path: { required: false, default: '', type: string }
 permissions:
   contents: read
 jobs:
@@ -94,6 +106,8 @@ jobs:
           ACTIVITY: ${{ inputs.activity }}
           LOGCAT_TAG: ${{ inputs.logcat_tag }}
           FEED_PORT: ${{ inputs.feed_port }}
+          OFFER_LABELS: ${{ inputs.offer_labels }}
+          OFFER_PATH: ${{ inputs.offer_path }}
           EV: ev
         with:
           api-level: '33'

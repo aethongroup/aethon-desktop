@@ -26,4 +26,30 @@ which avoids inventing a component name:
       -f update_apk=tools/android/self-update/alhayat/AlHayat-v2-vc3.apk \
       -f feed_json=tools/android/self-update/alhayat/version.json \
       -f expect_vcode=3 -f expect_vname=1.2 \
-      -f logcat_tag=AlHayatFileCheck
+      -f logcat_tag=AlHayatFileCheck \
+      -f offer_path='Room|غرفة>menu>App update|تحديث التطبيق'
+
+## The route to the offer, because this app does not put it on the first screen
+
+A fresh install opens on the join screen, which has no menu button at all. Read out of
+`assets/app.html` inside the APK (read only, nothing repacked): `#btn-menu` exists only in the in-room
+header; on a feed hit the page sets phase `available` and paints a dot on that button
+(`#btn-menu.has-upd::after`); the offer is the menu row `#m-update`, labelled "App update" /
+"تحديث التطبيق", which opens a sheet whose button is "Download and install" / "نزّل وثبّت".
+
+So the harness has to enter a room, open the menu, and take the row before the offer exists. That is
+`offer_path`, three label sets separated by `>`:
+
+| step | labels | what it taps |
+| --- | --- | --- |
+| 1 | `Room|غرفة` | any room row in the list, which enters it with a generated guest name |
+| 2 | `menu` | the `⋯` header button, whose content-desc is "menu" |
+| 3 | `App update|تحديث التطبيق` | the menu row that opens the update sheet |
+
+The sheet's own button matches the default offer labels, because "Download and install" contains
+"install", so `offer_labels` is not needed for this app.
+
+Run 48309576135 (2026-12-09) is why this exists: without the path the proof waited 90 s on the join
+screen, found nothing, and reported FAIL for a reason that was about the harness, not the app. The app
+had read the feed itself (a second `GET /version.json` 2.5 s after the activity displayed) and had not
+fetched the package, because the offer was two taps away.
