@@ -153,6 +153,14 @@ jobs:
           set -e
           ls -lR mac | head -30
           test -n "$(ls mac/*.dmg)"
+          # Create-if-missing, published not draft: the same fix EON's release workflow needed.
+          # A tag with no release used to fail the upload (sentrix) or hang this step for half
+          # an hour (omniverse) the first time a version bumped.
+          if ! gh release view sentrix-v2.1.5 --repo ${{ github.repository }} >/dev/null 2>&1; then
+            gh release create sentrix-v2.1.5 --repo ${{ github.repository }} \\
+              --title "Sentrix 2.1.5" --notes "Built from this repository." \\
+              || gh release view sentrix-v2.1.5 --repo ${{ github.repository }} >/dev/null
+          fi
           gh release view sentrix-v2.1.5 --repo ${{ github.repository }} --json tagName -q .tagName
           for f in mac/*.dmg; do shasum -a 256 "$f" > "$f.sha256"; done
           cat mac/*.dmg.sha256

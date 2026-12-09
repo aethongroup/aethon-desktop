@@ -47,6 +47,13 @@ jobs:
         run: |
           set -e
           ls -l out
-          for i in $(seq 1 60); do gh release view omniverse-desktop-v3.3.0 --repo ${{ github.repository }} >/dev/null 2>&1 && break; sleep 30; done
+          # Create-if-missing, published not draft: the same fix EON's release workflow needed.
+          # A tag with no release used to fail the upload (sentrix) or hang this step for half
+          # an hour (omniverse) the first time a version bumped.
+          if ! gh release view omniverse-desktop-v3.3.0 --repo ${{ github.repository }} >/dev/null 2>&1; then
+            gh release create omniverse-desktop-v3.3.0 --repo ${{ github.repository }} \\
+              --title "Omniverse 3.3.0" --notes "Built from this repository." \\
+              || gh release view omniverse-desktop-v3.3.0 --repo ${{ github.repository }} >/dev/null
+          fi
           gh release upload omniverse-desktop-v3.3.0 out/*.dmg --repo ${{ github.repository }} --clobber
           gh release edit omniverse-desktop-v3.3.0 --repo ${{ github.repository }} --notes "OMNIVERSE desktop app v3.3.0 (web v3.3: Identity handle validation fix, 98-language strings). Windows Setup .exe, macOS .dmg (Apple Silicon and Intel), Linux .AppImage and .deb. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway), on macOS right-click the app and choose Open the first time."
