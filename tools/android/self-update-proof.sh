@@ -145,9 +145,22 @@ for tag in re.findall(r'<node[^>]*>', xml):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', a['bounds'])
         if not m:
             continue
-        x = (int(m.group(1)) + int(m.group(3))) // 2
-        y = (int(m.group(2)) + int(m.group(4))) // 2
-        hits.append((0 if a.get('class', '').endswith('Button') else 1, x, y))
+        x1, y1, x2, y2 = (int(m.group(i)) for i in (1, 2, 3, 4))
+        # A node with no area is not on the screen. uiautomator reports the offscreen rows of a
+        # scrollable list as clickable nodes at [0,0][0,0], and tapping one taps the top-left corner
+        # of the display. Run 48311976261 did exactly that - "tapped 'Room|غرفة' at 0 0" - entered no
+        # room, and the next step could not find the menu. A tap that lands nowhere must not count as
+        # a tap, so a zero-area node is skipped rather than sorted to the front.
+        if x2 <= x1 or y2 <= y1:
+            continue
+        x = (x1 + x2) // 2
+        y = (y1 + y2) // 2
+        # A thing a user cannot press is not the control, even when its words match: the room list
+        # has a "Rooms" heading above the rows, and the heading comes first in the dump. Clickable
+        # first, buttons ahead of the other clickables, plain text last.
+        clickable = a.get('clickable', '') == 'true'
+        rank = 0 if (clickable and a.get('class', '').endswith('Button')) else (1 if clickable else 2)
+        hits.append((rank, x, y))
 if not hits:
     sys.exit(0)
 hits.sort()
