@@ -162,7 +162,7 @@
  "CORTEX is an integrated digital environment: one identity, one address space (cortex://), and six connected systems — CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR and MARKET.": "CORTEX нь нэгдсэн дижитал орчин юм: нэг таних тэмдэг, нэг хаягийн орон зай (cortex://), болон зургаан холбогдсон систем - CORTEX OS, WORLD, NETWORK, IDENTITY, CREATOR болон MARKET.",
  "CORTEX is running as a launcher shell.": "CORTEX нь эхлүүлэгч бүрхүүл хэлбэрээр ажиллаж байна.",
  "CORTEX picks files from your phone through the Android file picker. You choose each file, and CORTEX keeps a copy in CORTEX files.": "CORTEX таны утаснаас файлуудыг Android-ын файл сонгогчоор сонгоно. Та файл бүрийг сонгох бөгөөд CORTEX нь CORTEX файлуудад хуулбарыг хадгална.",
- "CORTEX protocol": "CORTEX ᠫᠷᠣᠲᠣᠬᠣᠯ",
+ "CORTEX protocol": "CORTEX protocol",
  "CORTEX runtime diagnostics and maintenance": "CORTEX ажиллах цагийн оношлогоо, засвар үйлчилгээ",
  "CORTEX works offline: the apps you opened and your language stay available without a connection.": "CORTEX нь офлайнаар ажилладаг: таны нээсэн програмууд болон таны хэл холболтгүйгээр ашиглах боломжтой.",
  "CPU cores": "CPU-ийн цөм",
