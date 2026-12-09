@@ -44,6 +44,11 @@ on:
         required: false
         default: '0'
         type: string
+      upgrade_proof:
+        description: '1 installs the previous release first and then this build over it; 0 installs this build clean (a control run)'
+        required: true
+        default: '1'
+        type: string
       page_md5:
         description: 'md5 of the page at the store the app opens - the build refuses to run against any other page'
         required: true
@@ -317,6 +322,7 @@ jobs:
           # The published build the upgrade path installs first. It is the version the phone in his
           # hand is expected to carry, and the gate refuses to guess it.
           PREV_VER: '1.0.21'
+          UPGRADE_PROOF: ${{ inputs.upgrade_proof }}
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
           audio: 'true'

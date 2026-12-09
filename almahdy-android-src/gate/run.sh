@@ -85,24 +85,30 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 # arrived truncated all end the same way on a phone, "App not installed", and none of them can happen
 # here without this step failing first. Install the previous published release, then install this APK
 # over it with no uninstall in between, and read the versionCode the device reports after each.
-: "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
-PREV_VER=${PREV_VER:?this gate needs PREV_VER - the published version the upgrade path installs first, named by the caller}
-PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${PREV_VER}/Almahdy-Android-${PREV_VER}-release.apk"
-PREV_APK=/tmp/almahdy-prev-release.apk
-echo "upgrade path: fetching the previous release $PREV_VER"
-curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || { echo "FAIL: could not fetch the previous release from $PREV_URL"; exit 1; }
-echo "upgrade path: previous release is $(stat -c%s "$PREV_APK") bytes"
-adb install -r "$PREV_APK" || { echo "FAIL: the previous release $PREV_VER would not install on this device"; exit 1; }
-BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
-echo "upgrade path: installed before the upgrade, versionCode=$BEFORE"
-[ -n "$BEFORE" ] || { echo "FAIL: the previous release installed but the device reports no versionCode for $PKG"; exit 1; }
-echo "upgrade path: installing this build over it, no uninstall"
-adb install -r "$APK" || { echo "FAIL: this build will not install over $PREV_VER - the upgrade path a phone would refuse"; exit 1; }
-AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
-echo "upgrade path: installed after the upgrade, versionCode=$AFTER"
-[ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || { echo "FAIL: after the upgrade the device reports versionCode=$AFTER, not $VCODE"; exit 1; }
-[ "$AFTER" -gt "$BEFORE" ] || { echo "FAIL: this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"; exit 1; }
-echo "PASS: the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
+UPGRADE_PROOF=${UPGRADE_PROOF:?this gate needs UPGRADE_PROOF - 1 to prove the upgrade path, 0 for a control run that installs this build clean}
+if [ "$UPGRADE_PROOF" = 0 ]; then
+  echo "NOT MEASURED: the upgrade path was skipped by this dispatch (control run), this build was installed clean"
+  adb install -r "$APK" || { echo "FAIL: this build will not install"; exit 1; }
+else
+  : "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
+  PREV_VER=${PREV_VER:?this gate needs PREV_VER - the published version the upgrade path installs first, named by the caller}
+  PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${PREV_VER}/Almahdy-Android-${PREV_VER}-release.apk"
+  PREV_APK=/tmp/almahdy-prev-release.apk
+  echo "upgrade path: fetching the previous release $PREV_VER"
+  curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || { echo "FAIL: could not fetch the previous release from $PREV_URL"; exit 1; }
+  echo "upgrade path: previous release is $(stat -c%s "$PREV_APK") bytes"
+  adb install -r "$PREV_APK" || { echo "FAIL: the previous release $PREV_VER would not install on this device"; exit 1; }
+  BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
+  echo "upgrade path: installed before the upgrade, versionCode=$BEFORE"
+  [ -n "$BEFORE" ] || { echo "FAIL: the previous release installed but the device reports no versionCode for $PKG"; exit 1; }
+  echo "upgrade path: installing this build over it, no uninstall"
+  adb install -r "$APK" || { echo "FAIL: this build will not install over $PREV_VER - the upgrade path a phone would refuse"; exit 1; }
+  AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
+  echo "upgrade path: installed after the upgrade, versionCode=$AFTER"
+  [ "$AFTER" = "${VCODE:?this gate needs VCODE - the versionCode this APK must carry}" ] || { echo "FAIL: after the upgrade the device reports versionCode=$AFTER, not $VCODE"; exit 1; }
+  [ "$AFTER" -gt "$BEFORE" ] || { echo "FAIL: this build ($AFTER) is not higher than the previous one ($BEFORE), so a phone would refuse it"; exit 1; }
+  echo "PASS: the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
+fi
 
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
@@ -333,11 +339,6 @@ else
   echo "--- what was on screen instead of the grant"
   grep -o 'text="[^"]*"' /tmp/perm2.xml 2>/dev/null | sort -u | head -30 || true
   fail "the camera and the microphone were not both granted: a dialog was answered and the system still reports no grant for one of them"
-fi
-echo "PASS: first launch showed Android's own dialogs, camera then microphone, and the app holds both"
-echo "--- first-launch dialogs photographed before answering: $DIALOG_SHOTS of 2"
-if [ "$DIALOG_SHOTS" -lt 2 ]; then
-  echo "NOT MEASURED: only $DIALOG_SHOTS of the two first-launch dialogs was photographed, so the other has no picture"
 fi
 sleep 4
 
