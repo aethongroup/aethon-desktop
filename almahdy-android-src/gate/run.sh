@@ -311,8 +311,20 @@ adb shell screencap -p /sdcard/almahdy-1.png || true
 adb pull /sdcard/almahdy-1.png ev/almahdy-1-launch.png || true
 
 echo "--- is the app responsive at launch"
-adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || true
-grep -i "am_anr" /tmp/almahdy-events.txt | tail -5 || true
+# "no ANR" is an absence, and an absence proves nothing if the buffer was never read: a failed
+# logcat read greps clean and used to print PASS. The read's exit code and its line count are
+# printed either way, and a read that returned nothing is a FAIL saying it was never measured.
+# The read sits behind `|| EVENTS_RC=$?` because set -e would otherwise end the step before the
+# guard that explains it.
+EVENTS_RC=0
+adb logcat -d -b events > /tmp/almahdy-events.txt 2>/dev/null || EVENTS_RC=$?
+EVENTS_LINES=$(grep -c . /tmp/almahdy-events.txt 2>/dev/null || true)
+EVENTS_LINES=${EVENTS_LINES:-0}
+echo "event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
+grep -i "am_anr" /tmp/almahdy-events.txt 2>/dev/null | tail -5 || true
+if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
+  fail "the event buffer could not be read (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR on cold start' was never measured"
+fi
 if grep -qi "am_anr.*$PKG" /tmp/almahdy-events.txt; then
   fail "the app raised an ANR on cold start"
 fi
@@ -320,11 +332,16 @@ in_front || fail "the app is not the window in front"
 echo "PASS: the app is the window in front"
 adb shell uiautomator dump /sdcard/launch.xml >/dev/null 2>&1 || true
 adb shell cat /sdcard/launch.xml > /tmp/almahdy-launch-window.xml 2>/dev/null || true
+DUMP_BYTES=$(stat -c%s /tmp/almahdy-launch-window.xml 2>/dev/null || echo 0)
+DUMP_BYTES=${DUMP_BYTES:-0}
+if [ "$DUMP_BYTES" -lt 64 ]; then
+  fail "the launch window could not be dumped ($DUMP_BYTES bytes of window xml), so 'no ANR dialog on screen' was never measured"
+fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
   fail "an ANR dialog is on screen at launch"
 fi
-echo "PASS: no ANR on cold start, no ANR dialog on screen"
+echo "PASS: no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
 
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-launch-log.txt 2>/dev/null || true
 tail -6 /tmp/almahdy-launch-log.txt || true
@@ -805,9 +822,25 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 
 echo "--- anr sweep for the whole session"
-adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || true
-grep -i "am_anr" /tmp/almahdy-events-all.txt | tail -5 || true
-adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || true
+# Same shape as the cold-start check: both buffers print the exit code and line count they were
+# read with, so a read that never happened cannot be reported as a clean buffer.
+EVENTS_RC=0
+adb logcat -d -b events > /tmp/almahdy-events-all.txt 2>/dev/null || EVENTS_RC=$?
+EVENTS_LINES=$(grep -c . /tmp/almahdy-events-all.txt 2>/dev/null || true)
+EVENTS_LINES=${EVENTS_LINES:-0}
+echo "end-of-session event buffer: logcat exit $EVENTS_RC, $EVENTS_LINES line(s) read"
+grep -i "am_anr" /tmp/almahdy-events-all.txt 2>/dev/null | tail -5 || true
+if [ "$EVENTS_RC" -ne 0 ] || [ "$EVENTS_LINES" -eq 0 ]; then
+  fail "the event buffer could not be read at the end of the session (logcat exit $EVENTS_RC, $EVENTS_LINES line(s)), so 'no ANR during the session' was never measured"
+fi
+CRASH_RC=0
+adb logcat -d -b crash > /tmp/almahdy-crash.txt 2>/dev/null || CRASH_RC=$?
+CRASH_LINES=$(grep -c . /tmp/almahdy-crash.txt 2>/dev/null || true)
+CRASH_LINES=${CRASH_LINES:-0}
+echo "end-of-session crash buffer: logcat exit $CRASH_RC, $CRASH_LINES line(s) read"
+if [ "$CRASH_RC" -ne 0 ]; then
+  fail "the crash buffer could not be read (logcat exit $CRASH_RC), so 'no crash during the session' was never measured"
+fi
 if grep -qi "am_anr.*$PKG" /tmp/almahdy-events-all.txt; then
   fail "the app raised an ANR during the session"
 fi
@@ -816,4 +849,4 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   tail -40 /tmp/almahdy-crash.txt
   fail "the app crashed during the session"
 fi
-echo "PASS: no ANR and no crash for $PKG during the whole session"
+echo "PASS: no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"

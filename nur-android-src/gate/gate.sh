@@ -45,10 +45,27 @@ grep -E "loaded=|page shown|pagepaint" "$LOG" | tail -4
 # The page's own URL, from whichever line the app prints first: onPageFinished reports it as
 # "loaded=", and the commit callback reports it as "pagepaint ... url=". The first build was failed
 # by asking for only one of the two while the app had printed the other.
-if grep -qE "loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html" "$LOG"; then
-  echo "PASS: the page loaded from the app's own origin, not the network"
-else
-  fail "the page did not load from the app's own origin"
+LOG_LINES=$(grep -c . "$LOG" 2>/dev/null || true)
+LOG_LINES=${LOG_LINES:-0}
+OWN=$(grep -cE "loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html" "$LOG" 2>/dev/null || true)
+OWN=${OWN:-0}
+# "not the network" is the absence half of that claim, and it is only a measurement if the log
+# was searched for a network URL. Any load line naming an http(s) origin other than the app's own
+# is counted and printed, and the PASS states the numbers it read instead of asserting them.
+REMOTE=$(grep -oE "(loaded|url)=https?://[^ ]+" "$LOG" 2>/dev/null | grep -v "appassets\.androidplatform\.net" | sort -u || true)
+REMOTE_N=$(printf '%s' "$REMOTE" | grep -c . || true)
+REMOTE_N=${REMOTE_N:-0}
+echo "origin check: $OWN app-origin line(s) and $REMOTE_N other-origin load line(s) in $LOG_LINES log line(s)"
+if [ "$LOG_LINES" -eq 0 ]; then
+  fail "the app's log could not be read (0 line(s) in $LOG), so the origin claim was never measured"
+fi
+if [ "$OWN" -eq 0 ]; then
+  fail "the page did not load from the app's own origin ($LOG_LINES log line(s) read, none naming appassets://assets/www/index.html)"
+fi
+echo "PASS: the page loaded from the app's own origin ($OWN of $LOG_LINES log line(s) name appassets://assets/www/index.html; $REMOTE_N other-origin load line(s))"
+if [ "$REMOTE_N" -ne 0 ]; then
+  echo "NOTE: load lines naming another origin, printed and not treated as a failure by this check:"
+  printf '%s\n' "$REMOTE"
 fi
 
 AUDIO=""
