@@ -103,11 +103,27 @@ runs:
         fi
         echo "using sdkmanager $SDKMANAGER"
         want="${EMU_PKG##*;}"
+        # Which emulator build measured the app is provenance, and until now this step printed
+        # "emulator reports unknown" and passed: `emulator -version` printed nothing on this runner, so the
+        # pinned-version comparison could never be true and the pin was decorative. A pin nobody can read
+        # is the same as no pin. source.properties is written by the SDK install and always carries
+        # Pkg.Revision, so that is read first and the binary's own banner is only the fallback.
+        emu_version() {
+          local v=""
+          if [ -r "$SDK/emulator/source.properties" ]; then
+            v=$(sed -n 's/^Pkg\.Revision=\([0-9][0-9.]*\).*/\1/p' "$SDK/emulator/source.properties" 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$v" ]; then
+            "$EMU" -version >/tmp/emu-version-raw.txt 2>&1 || true
+            v=$(sed -n 's/^[[:space:]]*Android emulator version \([0-9][0-9.]*\).*/\1/p' /tmp/emu-version-raw.txt 2>/dev/null | head -1 || true)
+          fi
+          printf '%s' "$v"
+        }
         if [ -x "$EMU" ]; then
-          have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1 || true)
-          echo "emulator present: ${have:-unknown}, pinned $want"
+          have=$(emu_version)
+          echo "emulator present: ${have:-UNREADABLE}, pinned $want"
           if [ -n "$have" ] && [ "$have" = "$want" ]; then
-            echo "PASS: the pinned emulator $want is already installed"
+            echo "PASS: the pinned emulator $want is already installed and its version was read"
             exit 0
           fi
         fi
@@ -126,8 +142,20 @@ runs:
              && [ -x "$EMU" ]; then
             # Under pipefail and set -e a probe that cannot run aborts the whole step with 127,
             # which is how run 48113103019 died one line after the emulator had installed fine.
-            have=$("$EMU" -version 2>/dev/null | sed -n 's/^Android emulator version \([0-9.]*\).*/\1/p' | head -1 || true)
-            echo "PASS: installed $EMU_PKG on attempt $attempt (emulator reports ${have:-unknown})"
+            have=$(emu_version)
+            if [ -z "$have" ]; then
+              # Loud, and named as NOT RUN rather than a pass: the emulator may well work, but which build
+              # it is cannot be read, so the pin this gate claims to hold is unverified and the run is not
+              # evidence about a pinned emulator.
+              echo "emulator version: NOT VERIFIED - neither $SDK/emulator/source.properties nor 'emulator -version' gave a readable version."
+              echo "  emulator -version printed: $(head -3 /tmp/emu-version-raw.txt 2>/dev/null | tr '\n' ' ')"
+              echo "GATE: NOT RUN - which emulator build would measure the app is unknown, so the pin cannot be checked and this run is not evidence."
+              exit 78
+            fi
+            echo "PASS: installed $EMU_PKG on attempt $attempt (version read: $have, pinned $want)"
+            if [ "$have" != "$want" ]; then
+              echo "WARNING: the emulator that installed is $have, not the pinned $want - the gate still measures, but not with the build it says it pins."
+            fi
             exit 0
           fi
           if grep -q "Failed to find package" "/tmp/emulator-install-$attempt.log"; then
