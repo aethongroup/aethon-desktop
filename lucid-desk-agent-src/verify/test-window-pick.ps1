@@ -1,0 +1,161 @@
+# Self-test for window-pick.ps1. Pure PowerShell: no user32, no browser.
+#
+#   pwsh -NoProfile -File verify/test-window-pick.ps1
+#   pwsh -NoProfile -File verify/test-window-pick.ps1 -FaultPreference
+#
+# The second form plants the fault: it gives the chooser the hidden message
+# window as if it were the frame, and then requires the assertions to FAIL. A
+# self-test that cannot go red is not a check, and this is the rule that has
+# already been wrong twice on the runner.
+param([switch]$FaultPreference)
+
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+$tokens = $null; $errors = $null
+$pickPath = Join-Path (Split-Path -Parent $here) 'ps/window-pick.ps1'
+[void][System.Management.Automation.Language.Parser]::ParseFile($pickPath, [ref]$tokens, [ref]$errors)
+if ($errors -and $errors.Count -gt 0) {
+  Write-Host 'PARSE FAIL window-pick.ps1'
+  $errors | ForEach-Object { Write-Host ('  ' + $_.Extent.StartLineNumber + ': ' + $_.Message) }
+  exit 1
+}
+Write-Host 'parse ok window-pick.ps1'
+
+. $pickPath
+
+# What a real Edge window list looks like on the runner: the hidden message
+# window first, the frame second, the render host as a child that a top-level
+# enumeration can still see on some builds, and the shell's own window in the mix.
+$edge = @(
+  @{ handle = 100; class = 'Chrome_WidgetWin_0'; title = ''; process = 'msedge'; pid = 4000; visible = $false },
+  @{ handle = 200; class = 'Chrome_WidgetWin_1'; title = 'New tab'; process = 'msedge'; pid = 4000; visible = $true },
+  @{ handle = 300; class = 'Chrome_RenderWidgetHostHWND'; title = ''; process = 'msedge'; pid = 4000; visible = $true },
+  @{ handle = 400; class = 'Shell_TrayWnd'; title = ''; process = 'explorer'; pid = 900; visible = $true }
+)
+
+$script:checkFails = New-Object System.Collections.ArrayList
+function Want($cond, $what) { if (-not $cond) { [void]$script:checkFails.Add($what) } }
+
+function Run-Assertions {
+  param([string[]]$FrameClasses, [string[]]$HiddenClasses)
+  $script:checkFails = New-Object System.Collections.ArrayList
+
+  # 1. the frame, not the hidden window and not the render host
+  $p = Select-BrowserWindow -Candidates $edge -ExpectedBrowser 'msedge' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $true) 'fixture 1: no window chosen at all'
+  Want ($p.handle -eq 200) ('fixture 1: chose handle ' + $p.handle + ' instead of the frame 200')
+  Want ($p.class -eq 'Chrome_WidgetWin_1') ('fixture 1: chose class ' + $p.class)
+  Want ($p.why -eq 'expected_browser') ('fixture 1: why is ' + $p.why)
+  $rej = @($p.rejected | ForEach-Object { [string]$_.class })
+  Want ($rej -contains 'Chrome_RenderWidgetHostHWND') 'fixture 1: the render host was not rejected'
+
+  # 2. only the hidden window exists: named, not guessed at
+  $only = @($edge | Where-Object { $_.class -ne 'Chrome_WidgetWin_1' })
+  $p = Select-BrowserWindow -Candidates $only -ExpectedBrowser 'msedge' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $false) 'fixture 2: chose something when there was no frame'
+  Want ($p.reason -eq 'frame_window_missing') ('fixture 2: reason is ' + $p.reason)
+  Want ($p.class_seen -eq 'Chrome_WidgetWin_0') ('fixture 2: class_seen is ' + $p.class_seen)
+
+  # 3. Firefox is a frame by its own class
+  $ff = @(
+    @{ handle = 500; class = 'MozillaWindowClass'; title = 'Example Domain'; process = 'firefox'; pid = 51; visible = $true },
+    @{ handle = 100; class = 'Chrome_WidgetWin_0'; title = ''; process = 'msedge'; pid = 4000; visible = $false }
+  )
+  $p = Select-BrowserWindow -Candidates $ff -ExpectedBrowser 'firefox' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $true) 'fixture 3: firefox frame not chosen'
+  Want ($p.handle -eq 500) ('fixture 3: chose handle ' + $p.handle)
+
+  # 4. two frames, the expected browser wins
+  $two = @(
+    @{ handle = 200; class = 'Chrome_WidgetWin_1'; title = ''; process = 'msedge'; pid = 1; visible = $true },
+    @{ handle = 210; class = 'Chrome_WidgetWin_1'; title = 'Example Domain'; process = 'chrome'; pid = 2; visible = $true }
+  )
+  $p = Select-BrowserWindow -Candidates $two -ExpectedBrowser 'chrome' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $true) 'fixture 4: no frame chosen'
+  Want ($p.handle -eq 210) ('fixture 4: chose handle ' + $p.handle + ' instead of the expected browser')
+
+  # 5. the expected browser is not there: fall back, and say so rather than claim it
+  $p = Select-BrowserWindow -Candidates $two -ExpectedBrowser 'brave' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $true) 'fixture 5: no frame chosen'
+  Want ($p.why -ne 'expected_browser') ('fixture 5: claimed the expected browser, why=' + $p.why)
+
+  # 6. a desktop with no browser at all
+  $none = @(@{ handle = 400; class = 'Shell_TrayWnd'; title = ''; process = 'explorer'; pid = 900; visible = $true })
+  $p = Select-BrowserWindow -Candidates $none -ExpectedBrowser 'msedge' -FrameClasses $FrameClasses -HiddenClasses $HiddenClasses
+  Want ($p.ok -eq $false) 'fixture 6: chose a non-browser window'
+  Want ($p.reason -eq 'no_browser_window') ('fixture 6: reason is ' + $p.reason)
+
+  # 7. the title wait stops on the page title, not on the browser's own
+  $script:titles = @('', 'New tab', 'Example Domain')
+  $script:i = 0
+  $probe = { param($n) $t = $script:titles[$script:i]; $script:i++; @{ title = $t } }
+  $w = Wait-WindowTitle -Probe $probe -TimeoutMs 200 -IntervalMs 10 -Until 'Example'
+  Want ($w.ok -eq $true) 'fixture 7: the page title was not accepted'
+  Want ($w.attempts.Count -eq 3) ('fixture 7: attempts is ' + $w.attempts.Count)
+
+  # 8. a title that never arrives is bounded and says so
+  $probe = { param($n) @{ title = '' } }
+  $w = Wait-WindowTitle -Probe $probe -TimeoutMs 40 -IntervalMs 10 -Until 'Example'
+  Want ($w.ok -eq $false) 'fixture 8: an empty title was accepted'
+  Want ($w.reason -eq 'title_never_arrived') ('fixture 8: reason is ' + $w.reason)
+  Want ($w.attempts.Count -ge 2) ('fixture 8: it did not wait, attempts=' + $w.attempts.Count)
+
+  # 9. a probe that throws is reported, not thrown
+  $probe = { param($n) throw 'uia is not answering' }
+  $w = Wait-WindowTitle -Probe $probe -TimeoutMs 30 -IntervalMs 10 -Until 'Example'
+  Want ($w.ok -eq $false) 'fixture 9: a throwing probe was accepted'
+  Want ($w.reason -eq 'probe_error') ('fixture 9: reason is ' + $w.reason)
+
+  # 10. the page text is found in names, and its absence is a fact
+  $f = Find-PageText -Names @('New Tab', 'Example Domain', 'Address and search bar') -Pattern 'Example Domain'
+  Want ($f.found -eq $true) 'fixture 10: the page text was not found'
+  $f = Find-PageText -Names @('New Tab', 'Address and search bar') -Pattern 'Example Domain'
+  Want ($f.found -eq $false) 'fixture 10: found page text that is not there'
+
+  # 11. what to read, in order, and never the hidden window
+  $kids = @(
+    @{ handle = 301; class = 'Chrome_RenderWidgetHostHWND'; title = ''; process = 'msedge'; pid = 1; visible = $true },
+    @{ handle = 302; class = 'Intermediate D3D Window'; title = ''; process = 'msedge'; pid = 1; visible = $true },
+    @{ handle = 100; class = 'Chrome_WidgetWin_0'; title = ''; process = 'msedge'; pid = 1; visible = $false }
+  )
+  $t = Get-ReadTargets -Frame @{ handle = 200; class = 'Chrome_WidgetWin_1' } -Children $kids
+  Want ($t.Count -eq 2) ('fixture 11: expected frame plus render host, got ' + $t.Count)
+  Want ($t[0].kind -eq 'frame' -and $t[0].handle -eq 200) 'fixture 11: the frame is not read first'
+  Want ($t[1].kind -eq 'render_host' -and $t[1].handle -eq 301) ('fixture 11: the render host is not the second target')
+  $sawHidden = $false
+  foreach ($x in $t) { if ($x.class -eq 'Chrome_WidgetWin_0') { $sawHidden = $true } }
+  Want (-not $sawHidden) 'fixture 11: the hidden window was made a read target'
+
+  # 12. the verdict, which is where the three wrong rows came from
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 8; ok = $true }, @{ elements = 0; ok = $true }) -Found (Find-PageText -Names @('New Tab') -Pattern 'Example Domain') -AccessibilityFlag $true
+  Want ($o.status -eq 'fail' -and $o.reason -eq 'page_text_not_in_the_tree') ('fixture 12: toolbar-only tree gave ' + $o.reason)
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'Example Domain') -AccessibilityFlag $true
+  Want ($o.reason -eq 'renderer_accessibility_unavailable') ('fixture 12: empty tree with the flag gave ' + $o.reason)
+  Want ($o.hint) 'fixture 12: the flag case does not say what it means'
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'Example Domain') -AccessibilityFlag $false
+  Want ($o.reason -eq 'tree_empty') ('fixture 12: empty tree without the flag gave ' + $o.reason)
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }, @{ elements = 12; ok = $true }) -Found (Find-PageText -Names @('Example Domain', 'More information...') -Pattern 'Example Domain') -AccessibilityFlag $true
+  Want ($o.status -eq 'pass') ('fixture 12: a page that was read did not pass, reason ' + $o.reason)
+
+  return $script:checkFails
+}
+
+if ($FaultPreference) {
+  # The fault: tell the chooser that the hidden message window is the frame.
+  $fails = Run-Assertions -FrameClasses @('Chrome_WidgetWin_0') -HiddenClasses @()
+  if ($fails.Count -eq 0) {
+    Write-Host 'FAULT NOT DETECTED: the self-test passed while the chooser preferred the hidden window'
+    exit 1
+  }
+  Write-Host ('FAULT CONFIRMED: ' + $fails.Count + ' assertions went red with the hidden window preferred')
+  $fails | Select-Object -First 4 | ForEach-Object { Write-Host ('  red: ' + $_) }
+  exit 0
+}
+
+$fails = Run-Assertions -FrameClasses $null -HiddenClasses $null
+if ($fails.Count -gt 0) {
+  Write-Host ('ASSERT FAIL: ' + ($fails -join ' | '))
+  exit 1
+}
+Write-Host 'ALL ASSERTIONS PASS'

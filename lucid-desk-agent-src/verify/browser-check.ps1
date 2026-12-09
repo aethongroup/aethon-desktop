@@ -14,6 +14,11 @@ param(
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $psDir = Join-Path (Split-Path -Parent $here) 'ps'
+# The same window rule the capability row uses: the page lives in the browser's
+# frame and, on Chromium, in the renderer's child window. Reading whichever
+# window the process reported first is how a real window with no page in it got
+# reported as a page that did not expose its tree.
+. (Join-Path $psDir 'window-pick.ps1')
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $results = New-Object System.Collections.ArrayList
@@ -48,20 +53,39 @@ function Check($name, $body) {
   Write-Output (($row | ConvertTo-Json -Depth 6 -Compress))
 }
 
+function Get-TreeNames($h) {
+  $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $h -Max 200 | ConvertFrom-Json
+  $names = @()
+  if ($d.ok -and $d.elements) { $names = @($d.elements | Where-Object { $_.name } | ForEach-Object { [string]$_.name }) }
+  return @{ ok = [bool]$d.ok; names = $names; reason = [string]$d.reason }
+}
+
+# The handle that actually holds the page: the frame, or the renderer's child.
+function Find-PageHandle($frameHandle, $frameClass) {
+  $kids = & (Join-Path $psDir 'apps.ps1') -Mode 'children' -Handle $frameHandle | ConvertFrom-Json
+  $targets = Get-ReadTargets -Frame @{ handle = $frameHandle; class = $frameClass } -Children @($kids.windows)
+  foreach ($t in $targets) {
+    $n = Get-TreeNames $t.handle
+    if ($n.names.Count -gt 0) { return @{ handle = [int64]$t.handle; kind = [string]$t.kind; names = $n.names } }
+  }
+  return @{ handle = [int64]$frameHandle; kind = 'frame'; names = @() }
+}
+
 $script:handle = 0
 Check 'opens-a-local-page' {
   $r = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path $url | ConvertFrom-Json
   if (-not $r.ok) { return @{ status = 'could_not_run'; reason = [string]$r.reason; error = $r.error; note = 'no default browser handler for file://' } }
-  $script:handle = [int64]$r.handle
+  $pick = Select-BrowserWindow -Candidates @($r.windows) -ExpectedBrowser ([string]$r.process)
+  if (-not $pick.ok) { return @{ status = 'fail'; reason = [string]$pick.reason; class_seen = [string]$pick.class_seen; hint = [string]$pick.hint; windows = @($r.windows) } }
   Start-Sleep -Milliseconds 1200
-  $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $script:handle -Max 200 | ConvertFrom-Json
-  $names = @()
-  if ($d.ok -and $d.elements) { $names = @($d.elements | Where-Object { $_.name } | ForEach-Object { [string]$_.name }) }
-  if (-not $d.ok -or $names.Count -eq 0) {
+  $found = Find-PageHandle $pick.handle ([string]$pick.class)
+  $script:handle = [int64]$found.handle
+  $names = @($found.names)
+  if ($names.Count -eq 0) {
     # A browser that does not expose its tree cannot be driven by name at all.
     return @{ status = 'could_not_run'; reason = 'browser_tree_not_exposed'; window = $r.title; process = $r.process; elements = $names.Count; note = 'the accessibility tree came back empty; driving by name needs it' }
   }
-  @{ ok = $true; url = $url; window = $r.title; process = $r.process; elements = $names.Count; saw_heading = [bool](@($names -match 'صفحة اختبار').Count); sample = @($names | Select-Object -First 10) }
+  @{ ok = $true; url = $url; window = [string]$pick.title; process = [string]$pick.process; window_class = [string]$pick.class; text_source = [string]$found.kind; elements = $names.Count; saw_heading = [bool](@($names -match 'صفحة اختبار').Count); sample = @($names | Select-Object -First 10) }
 }
 
 Check 'presses-a-control-by-name' {

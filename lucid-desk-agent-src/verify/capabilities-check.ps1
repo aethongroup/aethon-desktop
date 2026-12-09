@@ -18,6 +18,10 @@ $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
 $psDir = Join-Path $root 'ps'
+# The window that holds the page, chosen by class and proven by a self-test:
+# two runs read a real window that was not the page and reported a true sentence
+# about the wrong window.
+. (Join-Path $psDir 'window-pick.ps1')
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $results = New-Object System.Collections.ArrayList
@@ -173,63 +177,91 @@ Check 'pdf-notes' {
 # ---------- browser ----------
 
 Check 'browser-opens-and-reads' {
-  $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path 'https://example.com/' | ConvertFrom-Json
+  $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path 'https://example.com/' -WaitMs 15000 | ConvertFrom-Json
   if (-not $open.ok) {
-    return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; foreground = $open.foreground }
+    return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; exe = [string]$open.exe; via = [string]$open.via }
   }
-  # Which window is in front is asserted BEFORE anything is read. Run 48430686946 took the tree from the
-  # runner's own agent window - titled with its path - and reported page_text_not_in_the_tree about a page
-  # nobody had looked at. A row that says the browser never came to the front is a different fact, and it
-  # names the window that was there.
-  if (-not $open.in_front) {
+
+  # Which window is the page is decided by class, not by whatever the process
+  # reported first. Chrome_WidgetWin_0 is Chromium's hidden message window: a
+  # real window, a real title field, no children and no page.
+  $pick = Select-BrowserWindow -Candidates @($open.windows) -ExpectedBrowser ([string]$open.process)
+  if (-not $pick.ok) {
     return @{
-      status = 'fail'; reason = 'browser_never_came_to_front'
-      window = [string]$open.title; browser_process = [string]$open.process
-      browser = $open.browser; foreground = $open.foreground; waited_ms = $open.waited_ms
+      status = 'fail'
+      reason = [string]$pick.reason
+      class_seen = [string]$pick.class_seen
+      hint = [string]$pick.hint
+      classes_seen = @($pick.classes_seen)
+      rejected = @($pick.rejected)
+      windows = @($open.windows)
+      accessibility_flag = [bool]$open.accessibility_flag
+      via = [string]$open.via
+      exe = [string]$open.exe
     }
   }
-  # Read the browser's own window, and say what each attempt actually read. Run 48431089421 came back
-  # in_front true, process msedge, and zero named elements with an empty title - which looks identical to
-  # a page that has not painted. It is not identical if the handle is a child window: Edge's top-level
-  # window has Chrome_WidgetWin_0 and its own descendants, and a dump on one of those is a real window with
-  # a real title field and no content. So every attempt records the handle, its class, its title and the
-  # count, and the row keeps all of them: differing counts between handles is the wrong-window fault, and
-  # identical zeroes are one fact.
+
+  $focus = & (Join-Path $psDir 'apps.ps1') -Mode 'focus' -Handle $pick.handle | ConvertFrom-Json
+
+  # The page's title, not the browser's: bounded, and every attempt is kept, so
+  # "it never arrived" and "we looked once, too early" stay different facts.
+  $probe = {
+    param($n)
+    $w = & (Join-Path $psDir 'apps.ps1') -Mode 'window' -Handle $pick.handle | ConvertFrom-Json
+    @{ title = [string]$w.title }
+  }
+  $titleWait = Wait-WindowTitle -Probe $probe -TimeoutMs 12000 -IntervalMs 800 -Until 'Example'
+
+  # Read the frame first, then the renderer's own child window. Chromium keeps
+  # the page in Chrome_RenderWidgetHostHWND, and a dump on the frame alone is the
+  # toolbar: New Tab, the address bar, and nothing of the page.
+  $kids = & (Join-Path $psDir 'apps.ps1') -Mode 'children' -Handle $pick.handle | ConvertFrom-Json
+  $targets = Get-ReadTargets -Frame @{ handle = $pick.handle; class = $pick.class } -Children @($kids.windows)
+
   $attempts = @()
   $names = @()
-  for ($a = 1; $a -le 3; $a++) {
-    if ($a -gt 1) { Start-Sleep -Milliseconds 900 }
-    $h = [int64]$open.handle
-    $cls = [string]$open.class
-    $ttl = [string]$open.title
-    $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $h -Max 400 | ConvertFrom-Json
+  $source = ''
+  foreach ($t in $targets) {
+    $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $t.handle -Max 400 | ConvertFrom-Json
     $got = @()
     if ($d.ok -and $d.elements) { $got = @($d.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ }) }
     $attempts += [ordered]@{
-      attempt = $a; handle = $h; class = $cls; title = $ttl
+      target = [string]$t.kind; handle = [int64]$t.handle; class = [string]$t.class
       elements = $got.Count; ok = [bool]$d.ok
       error = $(if ($d.ok) { '' } else { [string]$d.reason })
     }
-    if ($got.Count -gt 0) { $names = $got; break }
+    $found = Find-PageText -Names $got -Pattern 'Example Domain'
+    if ($found.found) { $names = $got; $source = [string]$t.kind; break }
   }
-  if ($names.Count -eq 0) {
-    return @{
-      status = 'fail'; reason = 'page_text_not_in_the_tree'
-      window = [string]$open.title; in_front = $true; browser_process = [string]$open.process
-      window_class = [string]$open.class; elements = 0; tree_empty = $true; attempts = $attempts
-    }
+
+  $row = @{
+    window = [string]$pick.title
+    in_front = [bool]$focus.in_front
+    browser_process = [string]$pick.process
+    window_class = [string]$pick.class
+    chosen_why = [string]$pick.why
+    accessibility_flag = [bool]$open.accessibility_flag
+    via = [string]$open.via
+    exe = [string]$open.exe
+    title_wait = $titleWait
+    attempts = $attempts
   }
-  $hit = @($names | Where-Object { $_ -match 'Example Domain|Example' })
-  if ($hit.Count -eq 0) {
-    # The browser is in front, its own tree was read, and the page text is not in it.
-    return @{
-      status = 'fail'; reason = 'page_text_not_in_the_tree'
-      window = [string]$open.title; in_front = $true; browser_process = [string]$open.process
-      window_class = [string]$open.class; elements = $names.Count
-      sample = @($names | Select-Object -First 12); attempts = $attempts
-    }
+
+  $found = Find-PageText -Names $names -Pattern 'Example Domain'
+  $outcome = Resolve-BrowserOutcome -Attempts $attempts -Found $found -AccessibilityFlag ([bool]$open.accessibility_flag)
+  if ($outcome.status -ne 'pass') {
+    $row.status = $outcome.status
+    $row.reason = $outcome.reason
+    $row.elements = $outcome.elements
+    if ($outcome.hint) { $row.hint = $outcome.hint }
+    return $row
   }
-  @{ ok = $true; window = [string]$open.title; process = [string]$open.process; in_front = $true; window_class = [string]$open.class; elements = $names.Count; attempts = $attempts; matched = @($hit | Select-Object -First 3) }
+  $row.ok = $true
+  $row.text_source = $source
+  $row.elements = $found.elements
+  $row.matched = @($found.matched)
+  $row.sample = @($found.sample)
+  return $row
 }
 
 $passed = @($results | Where-Object { $_.status -eq 'pass' }).Count

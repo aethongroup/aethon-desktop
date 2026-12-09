@@ -52,6 +52,17 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-step-summary.ps1
 
+      # The rules that decide which window is the page, and what a read means,
+      # get the same treatment as the summary: fixtures, no browser, no user32.
+      # Two runs read a window that was not the page and reported a true sentence
+      # about it, so the rule is proven before it is used, and then the fault is
+      # planted to prove the proof can go red.
+      - name: The browser row's rules (self-test, no Windows APIs)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-window-pick.ps1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/test-window-pick.ps1 -FaultPreference
+
       # Measured even when the unit tests are red: the tests and the primitives are
       # separate evidence, and a red test must not hide what the machine could say
       # about capture, input, UIA and the clipboard. The job still fails on either.
