@@ -21,6 +21,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A cron, a dispatch from the desktop release and a person can all ask for this within the same minute.
+  # Serialising them means the second request waits for the first deploy to finish instead of racing it
+  # into the same project - which is the 8 December shape, where two ad-hoc deploys replaced the project
+  # with a directory that had no _redirects in it and every download route answered 200 with the page.
+  group: datum-dl-feed
+  cancel-in-progress: false
+
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   PROJECT: datum-dl
