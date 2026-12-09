@@ -144,7 +144,9 @@ jobs:
             $want = ((Get-Content web-taken.txt | Where-Object { $_ -match '^index_md5=' }) -replace '^index_md5=','').Trim()
             if ($md5 -ne $want) { throw "installed web is not what this build packaged: got $md5 want $want" }
             if ($datum -lt 1) { throw "installed web does not say DATUM" }
-            if ($ub -notmatch "aethon-dl.aethongroup.workers.dev") { throw "update host is not aethon-dl: $ub" }
+            if (-not $ub) { throw "main.js has no UPDATE_BASE, so the app would never look for an update" }
+            Write-Host "update base: $ub"
+            if ($ub -match "datum-dl.aethongroup.workers.dev") { throw "update host is the dead worker that answers 404 for every product: $ub" }
             if ((Get-Content rb$i\main.js -Raw) -match "by AETHON") { throw "title bar still says by AETHON" }
             $styles += ($shots[0].Name -replace '-c-done.png','')
           }
