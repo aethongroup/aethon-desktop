@@ -65,6 +65,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Check the dispatch inputs before spending a build
+        shell: bash
+        run: |
+          set -e
+          # A dispatch with publish=true and no prove_update_from used to get all the way through the
+          # build and fail on the update pair, which costs half an hour and teaches nothing. Say it
+          # here, before anything is built, and say what to pass.
+          echo "dispatch: version=${{ inputs.version }} version_code=${{ inputs.version_code }} site=${{ inputs.site }} publish=${{ inputs.publish }} prove_update_from=${{ inputs.prove_update_from }}"
+          case "${{ inputs.version_code }}" in
+            ''|*[!0-9]*) echo "FAIL: version_code must be a whole number, got '${{ inputs.version_code }}'"; exit 1 ;;
+          esac
+          if [ "${{ inputs.publish }}" = "true" ] && [ -z "${{ inputs.prove_update_from }}" ]; then
+            echo "FAIL: publish=true needs prove_update_from - the published tag to install and update from, for example orion-android-v0.5.1. Without it the in-app update is never proven. For a measurement-only cut that publishes nothing, pass publish=false."
+            exit 1
+          fi
+
       - name: Take the live ORION web and check its viewport
         shell: bash
         run: |
@@ -357,10 +373,17 @@ jobs:
           test -n "$LIVE" || { echo "FAIL: the version list names no ORION android build, so the proof has no newer side"; exit 1; }
           TO="$LIVE"
           FROM="${{ inputs.prove_update_from }}"
-          test -n "$FROM" || {
-            echo "FAIL: this dispatch named no prove_update_from, so the in-app update would not be proven"
-            echo "  pass the published tag immediately before $TO (for example orion-android-v0.4.12)"
-            exit 1; }
+          if [ -z "$FROM" ]; then
+            if [ "${{ inputs.publish }}" = "true" ]; then
+              echo "FAIL: this dispatch named no prove_update_from, so the in-app update would not be proven"
+              echo "  pass the published tag immediately before $TO (for example orion-android-v0.5.1)"
+              exit 1
+            fi
+            # A measurement-only cut publishes nothing, so there is no newer side for an update to
+            # reach. That is a proof that cannot run, not a build that failed.
+            echo "NOT MEASURED: publish=false and no prove_update_from, so the in-app update was not proven"
+            exit 0
+          fi
           echo "the older side is $FROM, the newer side the list offers is $TO"
           # The newer side is whatever the list offers, and right after a release that is
           # the same version as the older side. Installing 0.5.0 and asking it to update to
