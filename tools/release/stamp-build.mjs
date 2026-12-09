@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { emitPacks } from '../i18n/pack_source.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
@@ -31,6 +32,11 @@ if (!m) { console.error('FAIL [stamp-build]: sw.js carries no CACHE="prism-stati
 const build = m[1];
 
 if (out !== src) fs.cpSync(src, out, { recursive: true });
+/* The packs' .js are generated here, not tracked. The page loads i18n/<code>.js as a script tag and
+ * keeps the .json as its fetch fallback, so the two used to be hand-maintained copies that drifted:
+ * a fix written into one of them reached half the readers. Generating at the moment the payload is
+ * made is what keeps the thing that ships identical to the thing the gates read. */
+emitPacks(out);
 const page = path.join(out, 'index.html');
 const html = fs.readFileSync(page, 'utf8');
 const re = /<meta name="build" content="[^"]*">/;
