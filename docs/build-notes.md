@@ -2,6 +2,11 @@
 
 Failures that looked like something else, and what the thing actually was.
 
+**A proof run on one platform is half a proof.** When a workflow has a Windows job, the Windows job is
+the one that tells you whether a path works, and it has to be green before the cut. Every script in the
+fleet that hands a path from a shell line to `python3`, `node` or `pwsh` is one Windows runner away from
+failing on a file that was written successfully; see the last entry here for the worked case (EON, 9 Dec).
+
 ## A queued macOS job that dies at 15 minutes is a label no runner carries
 
 Symptom: the mac job sits in `queued` with `runner_name` empty and zero steps, then dies at exactly
