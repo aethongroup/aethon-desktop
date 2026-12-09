@@ -11,11 +11,19 @@
 # It is a separate script on purpose. Inserting a focus-stealing step into control-gate.sh's flow would
 # risk the checks that already work, and a red would then say nothing about either thing.
 #
-# What it does NOT prove: any phone but this emulator, or any task other than the one it starts. If the
-# task finishes before the panel can be read, that is reported as NOT REACHED and exits 2 - never as a
-# pass, because a check that never looked is not evidence.
+# It turns phone control on itself, from the secure setting, because control-gate.sh ends by turning it
+# off on purpose: the first version of this script assumed a bound service and reported NOT REACHED on
+# its first run for that reason alone.
+#
+# It also checks that the read happened while the task was still in flight, from the app's own log
+# ("step 1/4" started, no "task ended" yet). A read taken after the task finished is not a mid-task
+# read, so it is not counted, and a run that counts none exits 2 - never a pass, because a check that
+# never looked is not evidence.
+#
+# What it does NOT prove: any phone but this emulator, or any task other than the one it starts.
 set -u
 PKG=com.aethon.lucid
+SVC="$PKG/com.aethon.lucid.control.LucidControlService"
 PANEL="$PKG/.MainActivity"
 OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
@@ -39,18 +47,63 @@ print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text")
 PY
 }
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; local s; s=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0); [ "$s" -gt 1000 ] || fail "the screenshot $1 came back empty ($s bytes)"; }
+log_count() { adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: $1" || true; }
 
 open_panel() {
   adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
-  sleep 3
+  sleep "${1:-3}"
+}
+
+# Phone control on, from the secure setting, the same way control-gate.sh does it. A line in the setting
+# is not a bound service, so this waits for dumpsys to name it before saying yes.
+enable_phone_control() {
+  adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
+  adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
+  adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+  local i d b
+  for i in $(seq 1 20); do
+    d=$(adb_t shell dumpsys accessibility 2>/dev/null | tr '\n' ' ')
+    b=$(printf '%s' "$d" | sed -n 's/.*Bound services:{\([^}]*\)}.*/\1/p')
+    case "$b" in
+      *com.aethon.lucid*) echo "  the system has the service bound: ${b}"; return 0 ;;
+    esac
+    sleep 1
+  done
+  echo "  the system did not bind the service (bound services: ${b:-none})"
+  return 1
 }
 
 # Read the panel while a task runs and judge it. $1 is a label used for the files.
-judge_midtask() {
-  local label="$1"
-  if ! dump_ui "$OUT/ui-$label.xml"; then fail "could not read the panel while a task ran ($label), so nothing was measured"; return; fi
-  local txt; txt=$(panel_text "$OUT/ui-$label.xml")
+# Returns 0 when the read happened mid-task, 3 when the task had already ended by the time the panel
+# was read (that read is discarded, not judged).
+read_midtask() {
+  local label="$1" step_before ended_before step_after ended_after xy txt
+  step_before=$(log_count "step 1/4")
+  ended_before=$(log_count "task ended")
+  if ! dump_ui "$OUT/ui-before-$label.xml"; then fail "could not read the panel before starting a task ($label), so nothing was measured"; return 1; fi
+  case "$(panel_text "$OUT/ui-before-$label.xml")" in
+    *"Start the task"*) note "the panel offers Start ($label)" ;;
+    *) fail "the panel does not offer Start ($label), so this run could not put a task in flight (read: $(panel_text "$OUT/ui-before-$label.xml" | cut -c1-200))"; return 1 ;;
+  esac
+  xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-before-$label.xml" "Start the task" 2>/dev/null)
+  if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; else fail "Start was in the dump but its rect could not be read ($label)"; return 1; fi
+  # Read the panel straight away: the task opens Settings, so the panel has to be brought back in front
+  # by the same tap a person would use, and every second spent here is a second the task may finish in.
+  open_panel 1
+  if ! dump_ui "$OUT/ui-$label.xml"; then fail "could not read the panel while a task ran ($label), so nothing was measured"; return 1; fi
+  txt=$(panel_text "$OUT/ui-$label.xml")
   shot "panel-midtask-$label"
+  step_after=$(log_count "step 1/4")
+  ended_after=$(log_count "task ended")
+  if [ "${ended_after:-0}" -gt "${ended_before:-0}" ]; then
+    note "the task had already ended when the panel was read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}; this read is discarded, it says nothing about the panel mid-task"
+    return 3
+  fi
+  if [ "${step_after:-0}" -le "${step_before:-0}" ]; then
+    fail "the tap started nothing, so there was no task in flight to read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}"
+    return 1
+  fi
+  note "the app's own log says the task was still in flight for this read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}"
   case "$txt" in
     *"Turn it on"*|*"Allow restricted settings"*|*"two screens"*)
       fail "the setup block is on the panel while a task runs ($label): $(echo "$txt" | cut -c1-200)" ;;
@@ -62,31 +115,26 @@ judge_midtask() {
     *) fail "the panel carries neither the step list nor the running state while a task runs ($label): $(echo "$txt" | cut -c1-200)" ;;
   esac
   REACHED=$((REACHED+1))
+  return 0
 }
 
 echo "== panel mid-task: 412dp"
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
-open_panel
-# Start a task from the panel. "Start the task" is the control the panel offers when phone control is on;
-# if it is not there this run cannot measure anything and says so instead of passing.
-dump_ui "$OUT/ui-before.xml"
-case "$(panel_text "$OUT/ui-before.xml")" in
-  *"Start the task"*) note "the panel offers Start" ;;
-  *) fail "the panel does not offer Start, so this run could not put a task in flight (phone control may be off; run control-gate.sh first)"; echo "NOT REACHED"; exit 2 ;;
-esac
-xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-before.xml" "Start the task" 2>/dev/null)
-if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; else fail "Start was in the dump but its rect could not be read"; fi
-sleep 2
-open_panel
-judge_midtask 412
+if ! enable_phone_control; then
+  fail "phone control could not be turned on for this run, so no task could be put in flight"
+  echo "NOT REACHED"
+  exit 2
+fi
+open_panel 3
+read_midtask 412 || true
 
 echo "== panel mid-task: 360dp"
 adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
 sleep 2
-open_panel
-judge_midtask 360
+open_panel 3
+read_midtask 360 || true
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
