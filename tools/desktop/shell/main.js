@@ -5,7 +5,8 @@
 // was a version-pinned copy: 158 hardcoded lines per product per release. This is the
 // single pattern they migrate onto. Everything product-specific arrives in
 // app-config.json, which assemble.mjs writes from the workflow inputs.
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
+const https = require('https');
 const path = require('path');
 const fs = require('fs');
 
@@ -116,9 +117,109 @@ function create() {
 
 function menu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: PRODUCT, submenu: [{ role: 'quit' }] },
+    { label: PRODUCT, submenu: [
+      { label: 'Check for updates…', click: () => checkForUpdate({ quiet: false }) },
+      { type: 'separator' },
+      { role: 'quit' }
+    ] },
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
   ]));
+}
+
+// Updates: noticed, offered, never taken.
+//
+// The package carries a feed address (app-config.json's updateFeed, which assemble.mjs writes from the
+// product's own slug). Once a launch it asks that feed whether a newer version exists for this
+// platform, and if one does it says so in a dialog that names both versions. "Download" opens that
+// release in the system browser. Nothing here replaces the app on its own: an update the user did not
+// take is a change that happened under them, and this shell does not do that.
+const UPDATE_FEED = String(CONFIG.updateFeed || '').trim();
+const PLATFORM_KEY = process.platform === 'win32' ? 'windows'
+  : process.platform === 'darwin' ? (process.arch === 'x64' ? 'mac-intel' : 'mac')
+  : 'linux';
+
+function newerVersion(a, b) { // is a newer than b, both x.y.z
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+function fetchJson(url, redirects) {
+  const hops = redirects || 0;
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: 8000, headers: { 'user-agent': PRODUCT + '/' + app.getVersion() } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 3) {
+        res.resume();
+        resolve(fetchJson(new URL(res.headers.location, url).toString(), hops + 1));
+        return;
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error('HTTP ' + res.statusCode + ' from ' + url));
+        return;
+      }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { if (body.length < 1048576) body += c; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('the feed did not answer with JSON: ' + e.message)); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timed out asking ' + url)));
+    req.on('error', reject);
+  });
+}
+
+const DISMISSED_FILE = path.join(app.getPath('userData'), 'update-dismissed.json');
+function dismissedVersion() {
+  try { return JSON.parse(fs.readFileSync(DISMISSED_FILE, 'utf8')).version || ''; } catch (e) { return ''; }
+}
+function rememberDismissed(v) {
+  try { fs.writeFileSync(DISMISSED_FILE, JSON.stringify({ version: v })); } catch (e) { /* a read-only profile still gets the notice next launch */ }
+}
+
+async function checkForUpdate(opts) {
+  const quiet = !opts || opts.quiet !== false;
+  const say = (o) => (quiet ? Promise.resolve() : dialog.showMessageBox(win, o));
+  if (!UPDATE_FEED) {
+    console.log('[update] this package carries no update feed');
+    return say({ type: 'info', message: 'This package has no update feed.', detail: 'It was built without one, so it cannot tell you about newer versions.' });
+  }
+  let entry = null;
+  try {
+    const feed = await fetchJson(UPDATE_FEED, 0);
+    entry = (feed && feed.platforms ? feed.platforms[PLATFORM_KEY] : null) || null;
+  } catch (e) {
+    console.log('[update] ' + e.message);
+    return say({ type: 'warning', message: 'Could not reach the update feed.', detail: e.message + '\n' + UPDATE_FEED });
+  }
+  const current = app.getVersion();
+  if (!entry || !entry.version) {
+    console.log('[update] the feed lists nothing for ' + PLATFORM_KEY);
+    return say({ type: 'info', message: 'The feed lists no build for this platform.', detail: 'Checked ' + UPDATE_FEED + ' for ' + PLATFORM_KEY + '.' });
+  }
+  if (!newerVersion(entry.version, current)) {
+    console.log('[update] ' + current + ' is the newest (' + PLATFORM_KEY + ' feed: ' + entry.version + ')');
+    return say({ type: 'info', message: PRODUCT + ' ' + current + ' is the newest version.', detail: 'The feed lists ' + entry.version + ' for ' + PLATFORM_KEY + '.' });
+  }
+  if (quiet && dismissedVersion() === String(entry.version)) return;
+  const url = String(entry.url || '');
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: ['Download', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+    message: PRODUCT + ' ' + entry.version + ' is ready. You are on ' + current + '.',
+    detail: (entry.notes ? entry.notes + '\n\n' : '') + 'Nothing changes until you install it. Download opens the release in your browser.'
+  });
+  if (r.response === 0 && /^https:\/\//.test(url)) shell.openExternal(url);
+  else if (r.response === 1) rememberDismissed(String(entry.version));
 }
 
 const lock = app.requestSingleInstanceLock();
@@ -129,6 +230,8 @@ if (!lock) {
   app.whenReady().then(() => {
     menu();
     create();
+    // Noticed after the window is up, so the first thing on screen is the product and not a dialog.
+    setTimeout(() => { checkForUpdate({ quiet: true }).catch((e) => console.log('[update] ' + e.message)); }, 12000);
     if (process.platform === 'darwin' && app.dock) {
       try { app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'icon.png'))); } catch (e) {}
     }

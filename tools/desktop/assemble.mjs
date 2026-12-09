@@ -32,6 +32,10 @@ const version = arg('version');
 // caller that passes no --homepage gets site, which is what every caller before this did.
 const site = arg('site');
 const homepage = arg('homepage', false) || site;
+// The update feed: where the shell asks whether a newer package exists for this platform. It is
+// derived from the product's own slug, so a product whose slug is its download id gets its own feed
+// without a second list to keep, and a caller can override it for a product that publishes elsewhere.
+const updateFeed = arg('update-feed', false) || (slug ? `https://datum-dl.pages.dev/${slug}/latest.json` : '');
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
 const description = arg('description', false) || `${product} by DATUM.`;
@@ -66,7 +70,7 @@ writeFileSync(join(out, 'package.json'), pkg);
 // site here is the same provenance value. main.js reads product, background and serveScheme and nothing
 // else; the page it shows comes from ./renderer inside the package, so an unreachable address cannot
 // change what the app displays.
-writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
+writeFileSync(join(out, 'app-config.json'), JSON.stringify({ product, site, background, updateFeed, serveScheme: arg('serve-scheme', false) || '' }, null, 2));
 
 cpSync(renderer, join(out, 'renderer'), { recursive: true });
 // site is provenance, not a dependency: it records the address the shell was fetched from, so a package

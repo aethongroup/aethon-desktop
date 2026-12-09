@@ -154,7 +154,24 @@ jobs:
           echo "APK: $APK"
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
-          echo "signer: $(apksigner verify --print-certs "$APK" 2>/dev/null | grep -m1 'SHA-256 digest' || echo 'no certificate digest')"
+          # The signer, read with the SDK tool the build itself signed with. Bare `apksigner` is not on
+          # PATH here, and the first version of this line printed "no certificate digest" for a
+          # perfectly signed APK: an instrument that was missing read as a fact about the APK. A
+          # signer that cannot be read now fails the step, and the certificate is compared with the
+          # shipping one, so no publish path can mistake a gate build for a shipping build.
+          SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/sdk/android-sdk}}
+          BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+          AS="${BT}apksigner"
+          test -x "$AS" || { echo "FAIL: no apksigner under $SDK/build-tools, so the signer of $APK cannot be read"; exit 1; }
+          SIGNER=$("$AS" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//')
+          test -n "$SIGNER" || { echo "FAIL: apksigner printed no certificate digest for $APK"; exit 1; }
+          SHIPPING=6d1a0123f59c6dd0b1e7075ce2269e92b830992e04ec5a7aafe9131b0221d1fb
+          if [ "$SIGNER" = "$SHIPPING" ]; then
+            echo "signer: $SIGNER (the shipping certificate)"
+          else
+            echo "signer: $SIGNER"
+            echo "NOT A SHIPPING ARTIFACT: the shipping certificate is $SHIPPING. This APK cannot install over the published app and no publish path may take it."
+          fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
