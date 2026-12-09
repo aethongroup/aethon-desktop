@@ -1,4 +1,9 @@
 name: AETHON Setup Styled release Sentrix desktop 2.2.13
+# This file does not match the release it is named for. It publishes tag sentrix-v2.2.13 with assets
+# named <product>-Setup.exe; what exists is release ident-v2.2.13 with IDENT-Setup-2.2.13.exe,
+# IDENT-Linux-x64-2.2.13.AppImage and .deb. Do not copy this file to cut the next version - it would
+# ship the wrong tag and the wrong asset names and look normal doing it. See tools/release/README.md,
+# "The release is the truth; a workflow file is a claim".
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and

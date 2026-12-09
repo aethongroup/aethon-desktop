@@ -11,15 +11,44 @@ PRISM, 2026-12-07: `prism/desk-src/package.json` said 1.0.63 while the newest de
 payload at build time, so a web change does not need a desktop rebuild - but the staged number sat in
 the tree for hours and the download page is a promise. It was cut the same morning.
 
-## Platform version streams are separate on purpose, and that is not drift
+## One product wears one number - superseding "the streams are separate on purpose"
 
-- Android: `versionName` goes up with every APK published (1.0.70 ... 1.0.80 in one night of
-  opening-screen work).
-- Desktop and macOS: the version is the shell's `package.json`, and it only moves when the shell changes.
-  The web reaches it through the payload at build time.
+Until 2026-12-09 this file said the platform version streams were separate on purpose and that the
+numbers were not expected to match. They are now. A person with the phone and the laptop compares them,
+and three numbers for one product is a question they cannot answer without a changelog. IDENT shipped
+2.2.23 on Android, 2.2.16 on macOS and 2.2.13 on Windows and Linux; LUCID 1.9.70 on Android against
+1.9.48 everywhere else. Every button was honest about its own platform and the product was three
+products wearing one name.
 
-So the two numbers are not expected to match. What is not allowed is a staged number with no release
-behind it, and a platform that simply stops being built while the others move on.
+The rule:
+
+- Every platform a product ships carries the same version, cut from one commit. A build is not done
+  until they all carry that number, or the page says plainly which platform is behind and why.
+- Android's two channels (store, updater) share the `versionName` and are told apart by `versionCode`.
+  The store variant still keeps the updater compiled out - that is a code difference, not a number.
+- The web family (`lucid-web-v816`) numbers a payload build, not the product, so it is not compared.
+- Take the number to a new one for every platform rather than rebuilding the laggards at the number
+  the leader already carries: 2.2.23 on Android is a specific build of a specific commit, and a
+  desktop binary rebuilt from tonight's tree wearing 2.2.23 makes the number mean two things at once.
+  A number that identifies a build is worth four releases.
+- `node tools/release/version-parity.mjs` (needs `GH_TOKEN`) reads the published releases with the
+  download worker's own tag families and exits non-zero when one product's platforms disagree. The
+  install map shows what a page says; this shows what shipped.
+
+What is still not allowed: a staged number with no release behind it, and a platform that quietly
+stops being built while the others move on.
+
+## The release is the truth; a workflow file is a claim
+
+`.github/workflows/sentrix-desk-2213.yml` publishes tag `sentrix-v2.2.13` with assets named
+`<product>-Setup.exe`. What actually exists is release `ident-v2.2.13`, carrying
+`IDENT-Setup-2.2.13.exe`, `IDENT-Linux-x64-2.2.13.AppImage` and `IDENT-Linux-x64-2.2.13.deb`. The file
+on disk did not produce that release. Copying it to cut 2.2.24 would have shipped the wrong tag and the
+wrong asset names and looked completely normal while doing it.
+
+Before copying a per-version workflow to cut a new version, diff what it claims against the release that
+exists: the tag, the asset names, and the version inside the artifact. It is the same shape as a build
+stamp that hashed four of the 127 files a build ships - a record that describes work it did not do.
 
 ## What a cut needs
 
