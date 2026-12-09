@@ -1,0 +1,68 @@
+name: LUCID control - is the harness suppressing the service
+# A diagnostic, not a gate. It installs one published APK and drives the Wi-Fi task twice on the same
+# emulator: once with no uiautomator in the run at all, and once with a single uiautomator dump before
+# the tap. Nothing is published here, and a red run means the experiment could not be run, not that the
+# app failed: the app's own outcome is in the log and the screenshots.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lucid-control-nouia-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  nouia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published asset, and refuse anything that is not it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 }}" || {
+            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this run was told to test"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+
+      - name: Drive the task twice, with and without a uiautomator dump
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/nouia-evidence
+        with:
+          script: "timeout 1200 bash lucid-android-src/gate/control-gate-nouia.sh"
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-nouia-evidence-${{ inputs.tag }}
+          path: |
+            nouia-evidence
+            nouia-evidence/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
