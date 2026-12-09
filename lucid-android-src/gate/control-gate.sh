@@ -129,6 +129,29 @@ tap_label() { # [--optional] label
   return 1
 }
 
+# uiautomator returns the nodes on screen, not the whole scrollable panel: a control below the fold is
+# absent from the dump, and judging it missing because the dump does not carry it is judging the viewport
+# rather than the panel. Scroll until the text stops changing, then look. Run 48208744677 judged Stop
+# missing while a later dump of the same panel - ui-off.xml, taken after a scroll that did reach the
+# bottom - carried the node.
+scroll_panel_to_bottom() { # [max scrolls]
+  local i prev cur max="${1:-8}"
+  prev=""
+  for i in $(seq 1 "$max"); do
+    dump_ui "$OUT/ui-scroll-$i.xml" || return 1
+    cur=$(panel_text "$OUT/ui-scroll-$i.xml")
+    if [ "$cur" = "$prev" ]; then
+      note "the panel stopped scrolling after $((i-1)) scroll(s); what is in the dump now is the whole panel"
+      return 0
+    fi
+    prev="$cur"
+    adb_t shell input swipe 540 1500 540 600 250 >/dev/null 2>&1
+    sleep 1
+  done
+  note "the panel was scrolled $max times and was still moving; judging what the dump carries"
+  return 0
+}
+
 panel_text() { # dump file
   python3 - "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -400,6 +423,9 @@ STEP_BEFORE=$(printf '%s' "$LOG_BEFORE" | grep -c "LUCID-Control: step 1/4" || t
 tap_label "Start the task" || true
 sleep 1
 require_service "the Stop control" || true
+# Judge Stop only after the panel has been scrolled to its bottom: a control below the fold is not in the
+# dump at all, so asking before scrolling asks the viewport, not the app.
+scroll_panel_to_bottom 8
 STOP_PRESSED=no
 if tap_label --optional "Stop"; then
   STOP_PRESSED=yes; note "pressed Stop while the task was still running"
