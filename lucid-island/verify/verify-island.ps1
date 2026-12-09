@@ -27,6 +27,82 @@ function Add-Check($name, $status, $detail, $shot) {
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 
+# --- harness primitives -----------------------------------------------------
+# Every stream here is read by exactly one background thread and buffered.
+# Reading with ReadLineAsync and abandoning the task on a timeout puts a second
+# read on the same stream, which throws "The stream is currently in use by a
+# previous operation" - and the day it stops throwing it hands back stale
+# lines instead. One reader per stream, and a queue in front of it.
+if (-not ('LinePump' -as [type])) {
+  Add-Type @"
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Threading;
+
+public class LinePump {
+  private readonly BlockingCollection<string> _q = new BlockingCollection<string>();
+  private volatile bool _done;
+
+  public LinePump(TextReader reader) {
+    Thread t = new Thread(delegate() {
+      try {
+        string l;
+        while ((l = reader.ReadLine()) != null) { _q.Add(l); }
+      } catch (Exception) {
+      } finally {
+        _done = true;
+        try { _q.CompleteAdding(); } catch (Exception) { }
+      }
+    });
+    t.IsBackground = true;
+    t.Start();
+  }
+
+  public LinePump(Stream stream) : this(new StreamReader(stream)) { }
+
+  public bool TryRead(int timeoutMs, out string line) {
+    string s;
+    if (_q.TryTake(out s, timeoutMs)) { line = s; return true; }
+    line = null;
+    return false;
+  }
+
+  public bool Finished { get { return _done && _q.Count == 0; } }
+}
+"@
+}
+
+if (-not ('W32' -as [type])) {
+  Add-Type @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+public class W32 {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+
+  public static IntPtr[] WindowsOf(uint pid) {
+    List<IntPtr> found = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr h, IntPtr p) {
+      uint owner;
+      GetWindowThreadProcessId(h, out owner);
+      if (owner == pid && IsWindowVisible(h)) { found.Add(h); }
+      return true;
+    }, IntPtr.Zero);
+    return found.ToArray();
+  }
+}
+"@
+}
+
 function Save-Screenshot($name) {
   $file = Join-Path $OutDir "$name.png"
   try {
@@ -44,27 +120,16 @@ function Save-Screenshot($name) {
 }
 
 function Get-ForegroundWindow {
-  if (-not ('W32' -as [type])) {
-    Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class W32 {
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
-}
-"@
-  }
   return [W32]::GetForegroundWindow()
 }
 
 # --- named pipe helpers -----------------------------------------------------
 $pipeName = 'lucid-island-v1'
 
-function Read-PipeLine($reader, $timeoutMs) {
-  $task = $reader.ReadLineAsync()
-  if (-not $task.Wait($timeoutMs)) { return $null }
-  return $task.Result
+function Read-PipeLine($pump, $timeoutMs) {
+  $line = $null
+  if ($pump.TryRead($timeoutMs, [ref]$line)) { return $line }
+  return $null
 }
 
 function Invoke-Pipe($writer, $reader, $obj, $timeoutMs = 5000) {
@@ -74,10 +139,46 @@ function Invoke-Pipe($writer, $reader, $obj, $timeoutMs = 5000) {
   while ((Get-Date) -lt $deadline) {
     $line = Read-PipeLine $reader 500
     if ($null -eq $line) { continue }
-    $msg = $line | ConvertFrom-Json
-    if ($msg.id -eq $obj.id) { return $msg }
+    $msg = $null
+    try { $msg = $line | ConvertFrom-Json } catch { continue }
+    if ($msg -and $msg.id -eq $obj.id) { return $msg }
   }
   return $null
+}
+
+# ===========================================================================
+# 0. Harness self-test: the line reader every other check depends on.
+#    A reader started twice on one stream throws once and then returns stale
+#    lines. Prove the shape here, on the machine that runs the checks.
+# ===========================================================================
+try {
+  $testName = "lucid-island-verify-" + [guid]::NewGuid().ToString('N')
+  $server = New-Object System.IO.Pipes.NamedPipeServerStream($testName, [System.IO.Pipes.PipeDirection]::Out, 1, [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::Asynchronous)
+  $wait = $server.WaitForConnectionAsync()
+  $testClient = New-Object System.IO.Pipes.NamedPipeClientStream('.', $testName, [System.IO.Pipes.PipeDirection]::In)
+  $testClient.Connect(5000)
+  $wait.Wait(5000) | Out-Null
+  $testWriter = New-Object System.IO.StreamWriter($server)
+  $testWriter.AutoFlush = $true
+  $pump = New-Object LinePump($testClient)
+
+  $testWriter.WriteLine('first')
+  $l1 = $null; $l2 = $null; $l3 = $null; $l4 = $null
+  $got1 = $pump.TryRead(3000, [ref]$l1)
+  $gotNone = $pump.TryRead(300, [ref]$l2)   # must time out cleanly, not throw, not eat the next line
+  $testWriter.WriteLine('second')
+  $testWriter.WriteLine('third')
+  $got2 = $pump.TryRead(3000, [ref]$l3)
+  $got3 = $pump.TryRead(3000, [ref]$l4)
+  $testWriter.Dispose(); $server.Dispose(); $testClient.Dispose()
+
+  if ($got1 -and (-not $gotNone) -and $got2 -and $got3 -and $l1 -eq 'first' -and $l3 -eq 'second' -and $l4 -eq 'third') {
+    Add-Check 'harness.reader' 'pass' 'one reader per stream: a timed-out read is clean and the next lines still arrive in order' ''
+  } else {
+    Add-Check 'harness.reader' 'fail' ("line reader misbehaved: got1={0} timedOut={1} got2={2} got3={3} lines={4}/{5}/{6}" -f $got1, (-not $gotNone), $got2, $got3, $l1, $l3, $l4) ''
+  }
+} catch {
+  Add-Check 'harness.reader' 'fail' "line reader self-test threw: $($_.Exception.Message)" ''
 }
 
 # ===========================================================================
@@ -92,7 +193,7 @@ try {
 
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(20000)
-  $reader = New-Object System.IO.StreamReader($client)
+  $reader = New-Object LinePump($client)
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
 
@@ -150,6 +251,7 @@ try {
 # ===========================================================================
 try {
   $bridge = Join-Path (Get-Location) 'resources/media-smtc.ps1'
+  if (-not (Test-Path $bridge)) { throw "bridge script not found at $bridge" }
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = 'powershell.exe'
   $psi.Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$bridge`""
@@ -158,40 +260,57 @@ try {
   $psi.RedirectStandardError = $true
   $psi.UseShellExecute = $false
   $proc = [System.Diagnostics.Process]::Start($psi)
+  $out = New-Object LinePump($proc.StandardOutput)
+  $err = New-Object LinePump($proc.StandardError)
 
+  # The bridge interleaves media / volume / ack lines, so take the first line
+  # that is a media report or an error and note what else came first.
   $line = $null
+  $seen = New-Object System.Collections.ArrayList
   $deadline = (Get-Date).AddSeconds(25)
   while ((Get-Date) -lt $deadline -and -not $line) {
-    $task = $proc.StandardOutput.ReadLineAsync()
-    if ($task.Wait(1500)) { $line = $task.Result }
+    $l = $null
+    if (-not $out.TryRead(500, [ref]$l)) {
+      if ($proc.HasExited -and $out.Finished) { break }
+      continue
+    }
+    $m = $null
+    try { $m = $l | ConvertFrom-Json } catch { [void]$seen.Add("unparsed: $l"); continue }
+    if ($m.type -eq 'media' -or $m.type -eq 'error') { $line = $l } else { [void]$seen.Add([string]$m.type) }
   }
+
   if (-not $line) {
-    $err = $proc.StandardError.ReadToEnd()
-    Add-Check 'media.bridge' 'fail' "no JSON line from the bridge in 25s. stderr: $err" ''
+    $errLines = New-Object System.Collections.ArrayList
+    $e = $null
+    while ($err.TryRead(200, [ref]$e)) { [void]$errLines.Add($e) }
+    $why = if ($proc.HasExited) { "the bridge exited with code $($proc.ExitCode)" } else { 'the bridge stayed alive and printed no media line' }
+    $also = if ($seen.Count -gt 0) { " other lines first: " + ($seen -join ', ') } else { '' }
+    Add-Check 'media.bridge' 'fail' ("no media line in 25s: $why.$also stderr: " + ($errLines -join ' | ')) ''
   } else {
     $msg = $line | ConvertFrom-Json
     if ($msg.type -eq 'media') {
       $desc = if ($null -eq $msg.data) { 'no media session on this machine (data=null)' } else { "session: $($msg.data.title) / $($msg.data.artist)" }
       Add-Check 'media.bridge' 'pass' "bridge emitted a media line: $desc" ''
-    } elseif ($msg.type -eq 'error') {
-      Add-Check 'media.bridge' 'fail' "bridge reported $($msg.error): $($msg.detail)" ''
     } else {
-      Add-Check 'media.bridge' 'fail' "unexpected first line: $line" ''
+      Add-Check 'media.bridge' 'fail' "bridge reported $($msg.error): $($msg.detail)" ''
     }
 
     $proc.StandardInput.WriteLine('{"action":"pause"}')
     $proc.StandardInput.Flush()
     $ack = $null
-    $deadline = (Get-Date).AddSeconds(10)
+    $deadline = (Get-Date).AddSeconds(15)
     while ((Get-Date) -lt $deadline -and -not $ack) {
-      $task = $proc.StandardOutput.ReadLineAsync()
-      if ($task.Wait(1200)) { $l = $task.Result; if ($l -and (($l | ConvertFrom-Json).type -eq 'ack')) { $ack = $l } }
+      $l = $null
+      if (-not $out.TryRead(500, [ref]$l)) { continue }
+      $m = $null
+      try { $m = $l | ConvertFrom-Json } catch { continue }
+      if ($m.type -eq 'ack') { $ack = $m }
     }
     if ($ack) {
-      $a = $ack | ConvertFrom-Json
-      Add-Check 'media.command' 'pass' "pause command acknowledged (ok=$($a.ok))" ''
+      $note = if ($ack.ok) { 'ok=true' } else { "ok=false, expected with no session to control: $($ack.error)" }
+      Add-Check 'media.command' 'pass' "pause reached the bridge and came back acknowledged ($note)" ''
     } else {
-      Add-Check 'media.command' 'fail' 'no ack for the pause command within 10s' ''
+      Add-Check 'media.command' 'fail' 'no ack for the pause command within 15s' ''
     }
   }
   try { $proc.Kill() } catch { }
@@ -200,35 +319,89 @@ try {
 }
 
 # ===========================================================================
-# 3. Focus behaviour: showing and expanding must not take focus
+# 3. Focus: showing and expanding must not take the keyboard, and the one
+#    path that does ask for it (the Ask bar) must actually get a keystroke.
 # ===========================================================================
 try {
   $notepad = Start-Process notepad -PassThru
-  Start-Sleep -Seconds 2
-  [W32]::SetForegroundWindow($notepad.MainWindowHandle) | Out-Null
-  Start-Sleep -Milliseconds 800
-  $before = Get-ForegroundWindow
+  $hwnd = [IntPtr]::Zero
+  $deadline = (Get-Date).AddSeconds(20)
+  while ((Get-Date) -lt $deadline -and $hwnd -eq [IntPtr]::Zero) {
+    Start-Sleep -Milliseconds 300
+    $notepad.Refresh()
+    $hwnd = $notepad.MainWindowHandle
+  }
+  if ($hwnd -eq [IntPtr]::Zero) { throw 'notepad never produced a window, so there is no other app to hold the keyboard' }
+
+  [W32]::ShowWindow($hwnd, 9) | Out-Null
+  $before = [IntPtr]::Zero
+  for ($i = 0; $i -lt 12; $i++) {
+    [W32]::SetForegroundWindow($hwnd) | Out-Null
+    Start-Sleep -Milliseconds 300
+    $before = [W32]::GetForegroundWindow()
+    if ($before -eq $hwnd) { break }
+  }
+  if ($before -ne $hwnd) {
+    throw ("notepad would not come to the foreground (foreground={0}, notepad={1}), so focus delivery cannot be measured here" -f $before, $hwnd)
+  }
 
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(10000)
-  $reader = New-Object System.IO.StreamReader($client)
+  $reader = New-Object LinePump($client)
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
   Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'f1'; op = 'show' }) | Out-Null
   Start-Sleep -Milliseconds 700
-  $afterShow = Get-ForegroundWindow
+  $afterShow = [W32]::GetForegroundWindow()
   Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'f2'; op = 'view'; mode = 'panel' }) | Out-Null
   Start-Sleep -Milliseconds 900
-  $afterPanel = Get-ForegroundWindow
+  $afterPanel = [W32]::GetForegroundWindow()
   $shot = Save-Screenshot 'focus-after-expand'
-  $client.Dispose()
 
-  $notepadHandle = $notepad.MainWindowHandle
-  if ($afterShow -eq $notepadHandle -and $afterPanel -eq $notepadHandle) {
-    Add-Check 'focus.unchanged' 'pass' 'foreground window stayed on the other app through show and expand' $shot
+  if ($afterShow -eq $hwnd -and $afterPanel -eq $hwnd) {
+    Add-Check 'focus.unchanged' 'pass' 'foreground stayed on the other app through show and expand' $shot
   } else {
-    Add-Check 'focus.unchanged' 'fail' ("foreground changed: before={0} afterShow={1} afterPanel={2} notepad={3}" -f $before, $afterShow, $afterPanel, $notepadHandle) $shot
+    Add-Check 'focus.unchanged' 'fail' ("foreground changed: before={0} afterShow={1} afterPanel={2} notepad={3}" -f $before, $afterShow, $afterPanel, $hwnd) $shot
   }
+
+  # The strip is created focusable:false and shown with showInactive(), so by
+  # design it never takes the keyboard. The one path that asks for it is the
+  # Ask bar: window.lucid.focus(true) -> setFocusable(true) + focus(). Measure
+  # that path - ask the way the Ask bar asks, type, read back what landed.
+  $island = [IntPtr]::Zero
+  if ($app) {
+    $wins = [W32]::WindowsOf([uint32]$app.Id)
+    if ($wins.Length -gt 0) { $island = $wins[0] }
+  }
+  $arm = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'k0'; op = 'eval'; js = 'window.__verifyKeys=[];document.addEventListener("keydown",function(e){window.__verifyKeys.push(e.key)},true);typeof window.lucid.focus' }) 6000
+  $armValue = if ($arm -and $arm.ok -and $arm.result) { [string]$arm.result.value } else { '' }
+
+  if ($armValue -ne 'function') {
+    Add-Check 'focus.keystroke' 'fail' ("the renderer has no window.lucid.focus (got '{0}'), so the Ask bar cannot ask for the keyboard at all" -f $armValue) ''
+  } else {
+    $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'k1'; op = 'eval'; js = 'window.lucid.focus(true);"asked"' }) 6000
+    Start-Sleep -Milliseconds 1200
+    $fg = [W32]::GetForegroundWindow()
+    [System.Windows.Forms.SendKeys]::SendWait('x')
+    Start-Sleep -Milliseconds 800
+    $probe = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'k2'; op = 'eval'; js = 'JSON.stringify({keys:window.__verifyKeys,hasFocus:document.hasFocus(),active:(document.activeElement&&(document.activeElement.id||document.activeElement.tagName))||null})' }) 6000
+    $d = $null
+    if ($probe -and $probe.ok -and $probe.result) { $d = $probe.result.value | ConvertFrom-Json }
+    $keys = if ($d) { ($d.keys -join '') } else { '' }
+    if ($d -and $keys -match 'x') {
+      Add-Check 'focus.keystroke' 'pass' ("island took the keystroke after asking for focus (keys='{0}', document.hasFocus={1}, active={2}, foreground={3}, island hwnd={4})" -f $keys, $d.hasFocus, $d.active, $fg, $island) ''
+    } else {
+      if ($fg -ne $island) {
+        Add-Check 'focus.keystroke' 'fail' ("focus(true) did not bring the island to the foreground (foreground={0}, island={1}), so the Ask bar path cannot take the keyboard this way" -f $fg, $island) ''
+      } else {
+        $got = if ($d) { "hasFocus={0} keys='{1}' active={2}" -f $d.hasFocus, $keys, $d.active } else { 'the page probe returned nothing' }
+        Add-Check 'focus.keystroke' 'fail' ("the island was foreground but the keystroke did not reach the page: {0}" -f $got) ''
+      }
+    }
+    $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'k3'; op = 'eval'; js = 'window.lucid.focus(false);"released"' }) 6000
+  }
+
+  $client.Dispose()
   try { $notepad.Kill() } catch { }
 } catch {
   Add-Check 'focus.unchanged' 'could-not-run' "focus check failed: $($_.Exception.Message)" ''
@@ -247,7 +420,7 @@ try {
   Start-Sleep -Seconds 8
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(15000)
-  $reader = New-Object System.IO.StreamReader($client)
+  $reader = New-Object LinePump($client)
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
@@ -314,7 +487,7 @@ try {
   Start-Sleep -Seconds 8
   $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
   $client.Connect(15000)
-  $reader = New-Object System.IO.StreamReader($client)
+  $reader = New-Object LinePump($client)
   $writer = New-Object System.IO.StreamWriter($client)
   $writer.AutoFlush = $true
   $null = Read-PipeLine $reader 3000
@@ -388,7 +561,7 @@ foreach ($scale in @(1, 1.5)) {
     Start-Sleep -Seconds 8
     $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
     $client.Connect(15000)
-    $reader = New-Object System.IO.StreamReader($client)
+    $reader = New-Object LinePump($client)
     $writer = New-Object System.IO.StreamWriter($client)
     $writer.AutoFlush = $true
     $null = Read-PipeLine $reader 3000
