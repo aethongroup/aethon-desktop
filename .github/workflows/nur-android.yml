@@ -247,6 +247,14 @@ jobs:
           echo "--- stage 3, inside the APK:"
           APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
           if [ -n "$APK" ]; then unzip -l "$APK" | grep 'assets/www/data/hd/' | head -14; else echo "  no APK in the workspace"; fi
+      # Why the eight arrive renamed, settled from the packager's own source rather than inferred:
+      # frameworks/base/tools/aapt/Package.cpp, processFile(), does
+      #   if (strcasecmp(getPathExtension(storageName).c_str(), ".gz") == 0) { fromGzip = true;
+      #       storageName = getBasePath(storageName); }
+      # then zip->addGzip(source, storageName). AAPT strips a .gz suffix and stores the decompressed
+      # bytes, for every asset, with no switch to disable it - aaptOptions noCompress does not reach
+      # it because the strip happens before any compression decision. The stage listing above proves
+      # it in this pipeline; the packaged-name check below is the assertion that it stays visible.
       - name: The APK carries every file the manifest describes
         shell: bash
         run: |

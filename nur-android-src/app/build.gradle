@@ -32,12 +32,6 @@ android {
         abortOnError false
     }
 
-    androidResources {
-        // The site's hadith data is stored gzip and the page asks for it by its .gz name, so the
-        // package has to carry those bytes untouched. This stops aapt2 recompressing them; it does
-        // not explain the .json names 1.0.3's package held, which the stage listing above names.
-        noCompress 'gz'
-    }
 }
 
 dependencies {
