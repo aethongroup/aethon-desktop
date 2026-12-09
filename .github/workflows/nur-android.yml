@@ -50,15 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The manifest describes bytes a deployment serves, so the deployment is what answers for it. When
-      # the site publishes one, it replaces the committed copy here and is checked against build.json and
-      # against the served bytes before anything is packaged. When it does not, the committed copy is used
-      # and the run says so: that is the state before the deploy writes its own manifest, not the goal.
-      #
-      # Every run says which of the two it packaged, in one line, read back out of the file that goes into
-      # the APK. A fallback that runs silently is how a stale manifest gets shipped believing it came from
-      # the site: the committed copy sat at v147 while the site was serving v152, and nothing in the log
-      # disagreed with itself.
+      # The manifest describes bytes a deployment serves, so the deployment is what answers for it.
+      # There is no fallback: a committed copy is a pin nobody refreshed, and the copy that sat in the
+      # tree was five cuts behind the site. This was never an offline path either - mirror.sh fetches
+      # every path the manifest names from the deployment and hashes it, so a runner that cannot reach
+      # the site cannot package at all. The one thing a copy in the tree cannot do is describe the
+      # deployment it is sitting inside, which is why the desktop build keeps one as its own pin.
       - name: The manifest comes from the site being packaged
         shell: bash
         env:
@@ -66,24 +63,13 @@ jobs:
         run: |
           set -euo pipefail
           M=nur-desktop/nur-files.json
-          if curl -fsSL "$S/nur-files.json" -o /tmp/site-manifest.json; then
-            bash tools/release/nur-manifest-from-deploy.sh "$S" --sample 40
-            SOURCE="the deployment ($S/nur-files.json)"
-          else
-            echo "!! the site publishes no nur-files.json; using the committed manifest, which is a copy a person updates by hand"
-            SOURCE="the tree (nur-desktop/nur-files.json), because $S publishes no manifest of its own"
-            # A fallback older than the deployment being packaged ships one cut's bytes under another
-            # cut's name, and a line printed on every run is not a gate: it is read only by whoever was
-            # already looking. The fallback is held to the deployment's own build.json, which a
-            # deployment answers even when it publishes no manifest, and the run goes red when the
-            # fallback is behind instead of packaging it.
-            curl -fsSL "$S/build.json" -o /tmp/site-build.json || {
-              echo "FAIL: $S/build.json did not answer, so the committed fallback cannot be shown to be current with the site this run packages"
-              exit 1
-            }
-            python3 tools/release/nur-fallback-current.py "$M" /tmp/site-build.json
+          if ! curl -fsSL "$S/nur-files.json" -o /tmp/site-manifest.json; then
+            echo "FAIL: $S publishes no nur-files.json, so this deployment cannot say which files it holds"
+            echo "      a package pinned to a copy in the tree instead would be pinned to a manifest nobody verified"
+            exit 1
           fi
-          echo "manifest from $SOURCE: $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
+          bash tools/release/nur-manifest-from-deploy.sh "$S" --sample 40
+          echo "manifest from the deployment ($S/nur-files.json): $(jq -r '.build.stamp // "no build block"' "$M"), $(jq -r '.count // 0' "$M") files, $(jq -r '.bytes // 0' "$M") bytes, digest $(jq -r '.build.digest // "none"' "$M")"
 
       - uses: actions/setup-java@v4
         with:
