@@ -238,7 +238,7 @@ jobs:
           # one reads the four fields back out of the built exe and fails if they disagree, so a
           # property that stops taking effect is caught at build time instead of in a user's
           # right-click.
-          dotnet build -c Release -o out0 -p:Company=DATUM -p:Product="${{ matrix.p }}" -p:AssemblyTitle="${{ matrix.p }}" -p:Version="${{ matrix.ver }}" 2>&1 | tail -15
+          dotnet build -c Release -o out0 -p:Company=DATUM -p:Product="${{ matrix.p }}" -p:AssemblyTitle="${{ matrix.p }}" -p:AssemblyName="${{ matrix.p }}-Setup" -p:Version="${{ matrix.ver }}" 2>&1 | tail -15
           mkdir -p res
           ICO=$( (ls ../work/build/icon.ico ../work/icon.ico 2>/dev/null || true) | head -1)
           if [ -n "$ICO" ]; then cp "$ICO" res/app.ico; else PNG=$( (ls ../work/build/icon.png ../work/icon.png ../work/app/icon.png 2>/dev/null || true) | head -1); echo "making app.ico from $PNG"; python -m pip install -q pillow && PNG="$PNG" python -c "import os;from PIL import Image; Image.open(os.environ['PNG']).save('res/app.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"; fi
@@ -258,8 +258,8 @@ jobs:
               for n in f:
                   p=os.path.join(r,n); z.write(p,os.path.relpath(p,'../ui').replace(os.sep,'/'))
           z.close()"
-          dotnet build -c Release -o out1 -p:Company=DATUM -p:Product="${{ matrix.p }}" -p:AssemblyTitle="${{ matrix.p }}" -p:Version="${{ matrix.ver }}" 2>&1 | tail -8
-          cp out1/AethonSetup.exe ../${{ matrix.p }}-Setup.exe
+          dotnet build -c Release -o out1 -p:Company=DATUM -p:Product="${{ matrix.p }}" -p:AssemblyTitle="${{ matrix.p }}" -p:AssemblyName="${{ matrix.p }}-Setup" -p:Version="${{ matrix.ver }}" 2>&1 | tail -8
+          cp "out1/${{ matrix.p }}-Setup.exe" ../${{ matrix.p }}-Setup.exe
           ls -l ../${{ matrix.p }}-Setup.exe
       # The kit's own identity is AETHON and 1.0.0.0, and 2.2.13 shipped it: CompanyName "AETHON
       # Technology Group", ProductName "AETHON Setup", FileDescription "AethonSetup", FileVersion
@@ -271,9 +271,14 @@ jobs:
           $exe = "${{ matrix.p }}-Setup.exe"
           $vi = (Get-Item $exe).VersionInfo
           $want = [ordered]@{
-            CompanyName     = 'DATUM'
-            ProductName     = '${{ matrix.p }}'
-            FileDescription = '${{ matrix.p }}'
+            CompanyName      = 'DATUM'
+            ProductName      = '${{ matrix.p }}'
+            FileDescription  = '${{ matrix.p }}'
+            # OriginalFilename is the assembly name, not a property any of the -p: flags above reach:
+            # the kit's csproj says <AssemblyName>AethonSetup</AssemblyName>, so 2.2.13 shipped a file
+            # called IDENT-Setup.exe whose Details tab said AethonSetup.exe. It is asserted here
+            # because it is the field that was wrong for a whole release without this step noticing.
+            OriginalFilename = '${{ matrix.p }}-Setup.exe'
           }
           $bad = @()
           foreach ($k in $want.Keys) {
@@ -355,6 +360,9 @@ jobs:
             $where = ($e | ForEach-Object { "$($_.InstallLocation)$($_.UninstallString)" }) -join " "
             $named = $where.IndexOf($c.d, [StringComparison]::OrdinalIgnoreCase) -ge 0
             Write-Host "$($c.n): dir=$($c.d) exit=$($p.ExitCode) exe=$exe entry-names-the-folder=$named entries=$where"
+            # What Add/Remove Programs will actually show a person, read from the registration rather
+            # than from the script that wrote it.
+            foreach ($x in $e) { Write-Host "    Add/Remove: DisplayName='$($x.DisplayName)' DisplayVersion='$($x.DisplayVersion)' Publisher='$($x.Publisher)'"
             if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 6 | ForEach-Object { Write-Host "    $_" } }
             if (-not $exe -or -not $named) { $bad++ }
             $un = Join-Path $c.d "Uninstall ${{ matrix.p }}.exe"
