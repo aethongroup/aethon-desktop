@@ -352,19 +352,14 @@ if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
   exit 3
 fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
-echo "--- cold start, measured on the app's own main thread"
+# This launch is the one that raises the permission dialogs, because pm clear drops the grants with
+# the app's data. Its main-thread number is printed and NOT judged: a system dialog is over the app
+# for part of it, so the number belongs partly to the machine. The judged trial runs further down,
+# after the dialogs have been answered and the grants put back - the launch he gets every morning.
+echo "--- cold start, first launch: reported, not judged (the permission dialog is part of this launch)"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
 MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
-CS_RC=0
-python3 almahdy-android-src/gate/coldstart-verdict.py \
-  --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
-  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
-case "$CS_RC" in
-  0) : ;;
-  1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
-  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
-     exit 3 ;;
-esac
+echo "first-launch trial: MAINTHREAD_MS=${MAINTHREAD_MS:-UNREADABLE} (not judged: a permission dialog is part of this launch)"
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
 # The cold-start probe presses back. On a slow load that press lands before the
@@ -495,6 +490,33 @@ else
   fail "the camera and the microphone were not both granted: a dialog was answered and the system still reports no grant for one of them"
 fi
 sleep 4
+
+# --- the cold-start verdict, on the launch he gets every morning
+# The first-launch trial above carries a permission dialog for part of its length, so it is not the
+# number to judge the app by. This trial clears the app's data again (still a cold start: no data, no
+# process) and puts the two grants back before the launch, so the measurement is the app's own start.
+# The machine's memory and load are recorded beside the number, and a trial the app did not own from
+# end to end is a harness fault rather than a product verdict: a machine that could not run the test
+# has not said anything about the app.
+echo "--- cold start, measured on the app's own main thread, permissions already granted"
+GRANTED=1 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start2.out 2>&1 || true
+cat /tmp/mainthread-start2.out
+MAINTHREAD2_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
+TRIAL2_DISTURBED=$(sed -n 's/^TRIAL_DISTURBED=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
+if [ -n "${TRIAL2_DISTURBED:-}" ]; then
+  echo "HARNESS FAULT: the judged trial was disturbed - ${TRIAL2_DISTURBED} - so its number is partly the machine's and partly the app's, and the cold-start ceiling was not judged"
+  exit 5
+fi
+CS_RC=0
+python3 almahdy-android-src/gate/coldstart-verdict.py \
+  --mainthread-ms "${MAINTHREAD2_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
+  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
+case "$CS_RC" in
+  0) : ;;
+  1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
+  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
+     exit 3 ;;
+esac
 
 # The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
 # so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on

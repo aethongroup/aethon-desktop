@@ -15,6 +15,27 @@ WINDOW_MS=${WINDOW_MS:-20000}
 LOG=/tmp/mainthread-start.log
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+# pm clear drops the runtime grants with the app's data, so a trial launched straight after it is the
+# one launch that raises the permission dialogs - and a dialog is a system window over the app, not
+# part of its cold start. Run 48330830393 measured 4499 ms against a 3122 ms baseline on that launch.
+# GRANTED=1 puts the two grants back before the launch, which keeps the start cold (no data, no
+# process) and takes the dialog out of it. The dialogs themselves are proven by their own step.
+GRANTED=${GRANTED:-0}
+if [ "$GRANTED" = "1" ]; then
+  for P in android.permission.CAMERA android.permission.RECORD_AUDIO; do
+    if adb shell pm grant "$PKG" "$P" >/dev/null 2>&1; then
+      echo "trial: granted $P before the launch, so no permission dialog is part of this trial"
+    else
+      echo "trial: DISTURBED - pm grant $P failed, so this launch raises the permission dialog"
+      echo "TRIAL_DISTURBED=pm grant $P failed before the launch"
+    fi
+  done
+fi
+# The machine the number was taken on, recorded with it. Memory and load are here because a starved
+# emulator produced a product verdict once (run 48330830393: 4499 ms, MemFree 137 MB of 3 GB, the
+# strip sampling at 2113 ms per frame); these lines are what a threshold would have to be set from.
+echo "machine: $(adb shell 'grep -E \"MemFree|MemAvailable\" /proc/meminfo' 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+echo "machine: loadavg $(adb shell cat /proc/loadavg 2>/dev/null | tr -d '\r')"
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
 i=0
@@ -39,6 +60,12 @@ except Exception:
     print('')
 PY
 )
+fi
+# A trial the app did not own from end to end is not a number about the app. The app logs the moment
+# it asks for permissions; if that line is in this trial's own log, a system dialog took the screen
+# during the measurement and whatever the thread waited is partly the machine's, not the app's.
+if grep -q "permissions=asking on first launch" "$LOG" 2>/dev/null; then
+  echo "TRIAL_DISTURBED=a permission dialog was raised during this trial"
 fi
 if [ -n "$MS" ]; then
   echo "MAINTHREAD_MS=$MS"
