@@ -171,7 +171,10 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" })) {
+          # Three shapes, because they fail for different reasons: a space alone, a non-ASCII letter
+          # alone, and both. The Arabic-only case is the one that proves a non-ASCII profile is safe on
+          # the default path; it is here to catch the next bug in this family, not this one.
+          foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic-no-space"; d = "$env:RUNNER_TEMP\مجلد\inst" }, @{ n = "arabic-and-space"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" })) {
             Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Remove-Item $c.d -Recurse -Force -ErrorAction SilentlyContinue
@@ -195,7 +198,7 @@ jobs:
             if (Test-Path $un) { $u = Start-Process -FilePath $un -ArgumentList "/S" -PassThru; $null = $u.WaitForExit(120000) }
             Start-Sleep -Seconds 3
           }
-          if ($bad -gt 0) { throw "$bad of 2 odd-path installs did not land in the folder they were given" }
+          if ($bad -gt 0) { throw "$bad of 3 odd-path installs did not land in the folder they were given" }
       - name: Probe the payload directly, without the styled host
         shell: pwsh
         run: |
