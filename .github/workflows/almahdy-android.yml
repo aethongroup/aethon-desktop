@@ -310,6 +310,10 @@ jobs:
       - name: Install, open and check it lands on the store on an emulator
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
+        env:
+          # The gate has no default host: it measures what the caller names. The store is named
+          # here, at the call site, so a run of this workflow cannot drift onto another host.
+          SITE: ${{ inputs.site || 'https://almahdy-store.pages.dev' }}
         with:
           script: ALMAHDY_FAST=${{ inputs.fast }} bash almahdy-android-src/gate/run.sh
           audio: 'true'
