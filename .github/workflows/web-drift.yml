@@ -8,6 +8,20 @@ name: Packaged page against live site - every product
 # The live side is only read as a build number when the body actually parses as JSON and carries a
 # build field. A host with no version.json answers 200 with its index page - aegis: FORGE answered 200
 # with 495 KB of HTML - and a job that trusted the status code would read a hit where there is nothing.
+#
+# What this run's red means, and what it does not. Two different things used to arrive as the same word:
+# a product whose build drifted, and this check failing to run. A reader who sees "failure" stops there
+# and cannot tell which happened, and one real drift made five products' worth of green unreadable. So
+# each leg records a finding and stops calling its own exit code the run's verdict. The last job decides,
+# and the words are kept apart:
+#
+#   clean         the published package carries the live build
+#   DRIFT         it carries a different build - a fact about a build, and the run stays green
+#   NOT MEASURED  the site serves no build, or the package carries none - a fact about a build, not a pass
+#   BROKEN        this check could not run - a fact about the check, and the only thing that turns the run red
+#
+# A drifted product is announced with a warning annotation and in the run summary, because a green run
+# with nothing in it would be the opposite failure: the drift is the finding, so it has to be findable.
 on:
   schedule:
     - cron: '0 */3 * * *'
@@ -63,6 +77,8 @@ jobs:
       # LUCID's row named lucid-android.yml and EON's named eon-android.yml, and neither file exists -
       # the real ones are lucid-build-android.yml and eon-android-build.yml - so those rows could never
       # dispatch a rebuild and nothing said so. Ask for the file before trusting the row.
+      # A row that names a workflow which is not there is this check breaking, not a product drifting, so
+      # it still stops the leg: the finding it records is BROKEN.
       - name: The workflow this row would dispatch exists
         env:
           WF: ${{ matrix.workflow }}
@@ -82,18 +98,26 @@ jobs:
           SITE: ${{ matrix.site }}
         run: |
           set -e
-          curl -fsS "$SITE/version.json" -o /tmp/version.json || { echo "NO VERSION FILE: $SITE/version.json did not answer"; exit 0; }
+          if ! curl -fsS "$SITE/version.json" -o /tmp/version.json; then
+            echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
+            echo "reason=$SITE serves no /version.json, so this job has no live build to compare against" >> "$GITHUB_OUTPUT"
+            echo "NO VERSION FILE: $SITE/version.json did not answer - recorded as NOT MEASURED, not as a pass"
+            exit 0
+          fi
           BUILD=$(python3 -c "import json;d=json.load(open('/tmp/version.json'));print(((d or {}).get('build','') if isinstance(d,dict) else ''))" 2>/dev/null || true)
           if [ -z "$BUILD" ]; then
-            echo "NO BUILD FIELD: $SITE/version.json is not JSON with a build field ($(stat -c%s /tmp/version.json) bytes)"
+            echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
+            echo "reason=$SITE/version.json is not JSON with a build field ($(stat -c%s /tmp/version.json) bytes), so this job has no live build to compare against" >> "$GITHUB_OUTPUT"
+            echo "NO BUILD FIELD: $SITE/version.json is not JSON with a build field ($(stat -c%s /tmp/version.json) bytes) - recorded as NOT MEASURED, not as a pass"
             exit 0
           fi
           echo "live build: $BUILD"
+          echo "state=measured" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
       - name: The build inside the newest published APK
         id: pkg
-        if: steps.live.outputs.build != ''
+        if: steps.live.outputs.state == 'measured'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PREFIX: ${{ matrix.tag_prefix }}
@@ -131,13 +155,21 @@ jobs:
               fi
             done
           fi
-          if [ -z "$PKG" ]; then echo "NO PACKAGED BUILD NUMBER in $(basename "$APK") - this product's package does not carry its page's build, so drift cannot be measured for it"; exit 0; fi
+          if [ -z "$PKG" ]; then
+            echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
+            echo "reason=$(basename "$APK") ($TAG) carries no build number, so drift cannot be measured for it" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "NO PACKAGED BUILD NUMBER in $(basename "$APK") - recorded as NOT MEASURED, not as a pass"
+            exit 0
+          fi
           echo "packaged build: $PKG"
+          echo "state=measured" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "build=$PKG" >> "$GITHUB_OUTPUT"
 
       - name: Compare, and rebuild when the package is behind
-        if: steps.live.outputs.build != '' && steps.pkg.outputs.build != ''
+        id: compare
+        if: steps.live.outputs.state == 'measured' && steps.pkg.outputs.state == 'measured'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LIVE: ${{ steps.live.outputs.build }}
@@ -150,16 +182,35 @@ jobs:
         run: |
           set -e
           echo "packaged $PKG | live $LIVE"
-          if [ "$PKG" = "$LIVE" ]; then echo "PASS: the published APK packages the live build ($LIVE)"; exit 0; fi
+          if [ "$PKG" = "$LIVE" ]; then
+            echo "state=clean" >> "$GITHUB_OUTPUT"
+            echo "reason=the published package carries the live build ($LIVE)" >> "$GITHUB_OUTPUT"
+            echo "PASS: the published APK packages the live build ($LIVE)"
+            exit 0
+          fi
+          echo "state=drift" >> "$GITHUB_OUTPUT"
+          echo "reason=the published package carries $PKG while the live site is $LIVE" >> "$GITHUB_OUTPUT"
           echo "DRIFT: the published APK packages $PKG while the live site is $LIVE"
           INFLIGHT=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 10 --json status \
             --jq '[.[] | select(.status=="in_progress" or .status=="queued")] | length')
-          if [ "$INFLIGHT" != "0" ]; then echo "a build of $WF is already in flight; nothing dispatched"; exit 0; fi
+          if [ "$INFLIGHT" != "0" ]; then
+            echo "a build of $WF is already in flight; nothing dispatched"
+            echo "action=a build of $WF was already in flight, so nothing was dispatched" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Only a product with a real build reading gets rebuilt on its own. A product that answers
           # HTML or nothing is unknown, and a dispatcher firing on an unknown would rebuild it for no
           # reason; those stay report-only until their site serves a version.json with a build field.
-          if [ "$AUTO" != "true" ]; then echo "report-only: auto is off for this product, so the drift is reported and nothing is dispatched"; exit 1; fi
-          if [ "$REBUILD" != "true" ]; then echo "rebuild is off for this run; the drift is reported and nothing is dispatched"; exit 1; fi
+          if [ "$AUTO" != "true" ]; then
+            echo "report-only: auto is off for this product, so the drift is reported and nothing is dispatched"
+            echo "action=nothing was dispatched: auto is off for this product" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$REBUILD" != "true" ]; then
+            echo "rebuild is off for this run; the drift is reported and nothing is dispatched"
+            echo "action=nothing was dispatched: rebuild is off for this run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           V=$(echo "$TAG" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
           test -n "$V" || { echo "FAIL: could not read a version out of $TAG"; exit 1; }
           MAJOR=$(echo "$V" | cut -d. -f1); MINOR=$(echo "$V" | cut -d. -f2); PATCH=$(echo "$V" | cut -d. -f3)
@@ -167,6 +218,49 @@ jobs:
           echo "dispatching $WF at $NEXT (versionCode $VCODE) against the live site"
           gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
             -f version="$NEXT" -f version_code="$VCODE" -f site="$SITE" -f publish=true -f prove_update_from="$TAG"
+          echo "action=dispatched $WF at $NEXT (versionCode $VCODE) against $SITE" >> "$GITHUB_OUTPUT"
+
+      # This step is what keeps a leg's exit code from being the run's verdict. It runs even when a step
+      # above failed, and it writes what actually happened: a leg that never reached a verdict says
+      # BROKEN, which is the honest word for a check that could not run.
+      - name: Record this product's finding
+        if: always()
+        env:
+          PRODUCT: ${{ matrix.product }}
+          LIVE_STATE: ${{ steps.live.outputs.state }}
+          LIVE_REASON: ${{ steps.live.outputs.reason }}
+          PKG_STATE: ${{ steps.pkg.outputs.state }}
+          PKG_REASON: ${{ steps.pkg.outputs.reason }}
+          CMP_STATE: ${{ steps.compare.outputs.state }}
+          CMP_REASON: ${{ steps.compare.outputs.reason }}
+          CMP_ACTION: ${{ steps.compare.outputs.action }}
+          LIVE: ${{ steps.live.outputs.build }}
+          PKG: ${{ steps.pkg.outputs.build }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+        run: |
+          set -e
+          mkdir -p finding
+          STATE=broken
+          REASON="the check did not reach a verdict (live='$LIVE_STATE' package='$PKG_STATE')"
+          if [ -n "$CMP_STATE" ]; then STATE=$CMP_STATE; REASON=$CMP_REASON
+          elif [ "$LIVE_STATE" = unmeasurable ]; then STATE=unmeasurable; REASON=$LIVE_REASON
+          elif [ "$PKG_STATE" = unmeasurable ]; then STATE=unmeasurable; REASON=$PKG_REASON
+          fi
+          [ -n "$CMP_ACTION" ] && REASON="$REASON; $CMP_ACTION"
+          jq -n --arg product "$PRODUCT" --arg status "$STATE" --arg detail "$REASON" \
+                --arg live "$LIVE" --arg packaged "$PKG" --arg tag "$TAG" \
+            '{product:$product, status:$status, detail:$detail, live:$live, packaged:$packaged, tag:$tag}' \
+            > "finding/$PRODUCT.json"
+          echo "$PRODUCT: $STATE - $REASON"
+
+      - name: Upload this product's finding
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-finding-${{ matrix.product }}
+          path: finding/${{ matrix.product }}.json
+          retention-days: 7
+          if-no-files-found: error
 
   # The gap this whole file had: it compared the site's build number to the build inside the newest APK,
   # so a site that is behind its own tree reads as no drift - LUCID's site sat one commit behind
@@ -174,11 +268,105 @@ jobs:
   # the question the name promises: is the live site the tree? It reads the build from the product's own
   # build file on both sides - products.json names the file and the regex - and it also insists that a
   # site serving version.json names the same build, so a page that answers 200 with its own HTML cannot
-  # pass as a hit.
+  # pass as a hit. Its finding is recorded, not its exit code: --verdict-json writes one row per product
+  # so the verdict job can tell a drifted tree from a check that could not read one.
   tree-drift:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Live against the committed tree, for every product that has a web tree
-        run: node tools/release/tree-drift.mjs
+        id: tree
+        run: |
+          set -e
+          # The script keeps today's exit code (1 when anything is not clean) so nothing that ignores the
+          # verdict file changes behaviour. This job reads the file instead, and only a missing verdict
+          # file - the check itself not running - makes it fail.
+          node tools/release/tree-drift.mjs --verdict-json tree.json || true
+          test -s tree.json || { echo "FAIL: tree-drift wrote no verdict, so this run has no answer for any product"; exit 1; }
+          echo "verdict: $(jq -c .counts tree.json)"
+      - name: Upload the tree verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-finding-tree
+          path: tree.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The one job whose failure is the run's failure. Everything above reports; this decides.
+  verdict:
+    needs: [drift, tree-drift]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the findings
+        uses: actions/download-artifact@v4
+        with:
+          pattern: drift-finding-*
+          path: findings
+          merge-multiple: true
+      - name: Decide what this run found
+        run: |
+          set -euo pipefail
+          # The products this run owes an answer for are read from this file, not from a list kept
+          # somewhere else: a product added to the matrix and not reported then shows up as BROKEN
+          # instead of quietly missing from the summary.
+          EXPECTED=$(grep -oE '^ +- product: [a-z0-9-]+' .github/workflows/web-drift.yml | awk '{print $3}' | sort)
+          CLEAN=0; DRIFT=0; UNM=0; BROKEN=0
+          : > /tmp/rows.md
+          note() { echo "| $1 | $2 | $3 |" >> /tmp/rows.md; }
+          for p in $EXPECTED; do
+            if [ ! -f "findings/$p.json" ]; then
+              note "$p" "BROKEN" "the leg reported no finding, so this product was not measured at all"
+              echo "::error::$p: the leg reported no finding, so this product was not measured"
+              BROKEN=$((BROKEN+1)); continue
+            fi
+            S=$(jq -r .status "findings/$p.json"); D=$(jq -r .detail "findings/$p.json")
+            case "$S" in
+              clean)        note "$p" "clean" "$D"; CLEAN=$((CLEAN+1)) ;;
+              drift)        note "$p" "**DRIFT**" "$D"; echo "::warning file=.github/workflows/web-drift.yml::$p drifted - $D"; DRIFT=$((DRIFT+1)) ;;
+              unmeasurable) note "$p" "not measured" "$D"; UNM=$((UNM+1)) ;;
+              *)            note "$p" "**BROKEN**" "$D"; echo "::error::$p: $D"; BROKEN=$((BROKEN+1)) ;;
+            esac
+          done
+          if [ ! -f findings/tree.json ]; then
+            note "tree" "**BROKEN**" "the tree check wrote no verdict, so no product's tree was compared with its site"
+            echo "::error::tree-drift wrote no verdict"
+            BROKEN=$((BROKEN+1))
+          else
+            while IFS=$'\t' read -r p s d; do
+              case "$s" in
+                clean)        note "$p (tree)" "clean" "$d"; CLEAN=$((CLEAN+1)) ;;
+                drift)        note "$p (tree)" "**DRIFT**" "$d"; echo "::warning file=.github/workflows/web-drift.yml::$p tree drifted - $d"; DRIFT=$((DRIFT+1)) ;;
+                unmeasurable) note "$p (tree)" "not measured" "$d"; UNM=$((UNM+1)) ;;
+                *)            note "$p (tree)" "**BROKEN**" "$d"; echo "::error::$p tree: $d"; BROKEN=$((BROKEN+1)) ;;
+              esac
+            done < <(jq -r '.products[] | "\(.product)\t\(.status)\t\(.detail)"' findings/tree.json)
+          fi
+          TOTAL=$((CLEAN+DRIFT+UNM+BROKEN))
+          {
+            echo "## Packaged page against live site"
+            echo
+            echo "| product | verdict | detail |"
+            echo "|---|---|---|"
+            cat /tmp/rows.md
+            echo
+            echo "**$CLEAN clean, $DRIFT drifted, $UNM not measured, $BROKEN broken** of $TOTAL rows."
+            echo
+            if [ "$BROKEN" -gt 0 ]; then
+              echo "The run is red because $BROKEN check(s) could not run. That is a fact about this job."
+            elif [ "$DRIFT" -gt 0 ]; then
+              echo "The run is green: no check broke. The $DRIFT drifted row(s) are facts about builds, listed above."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$BROKEN" -gt 0 ]; then
+            echo "FAIL: $BROKEN check(s) could not run, so this run has no verdict for them."
+            exit 1
+          fi
+          echo "no check broke: $CLEAN clean, $DRIFT drifted, $UNM not measured, of $TOTAL rows"
