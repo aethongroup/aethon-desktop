@@ -25,7 +25,13 @@ const product = arg('product');
 const slug = arg('slug');
 const appid = arg('appid');
 const version = arg('version');
+// site is where the shell was fetched from, and it is provenance: it goes into version.json so a package
+// found later names the deploy that produced it. homepage is where the product lives, which for every
+// product here is a stable alias that does not move; a per-deploy address in a .deb's Homepage field
+// would be a 404 in the metadata once Cloudflare retires it. They are separate on purpose, and a
+// caller that passes no --homepage gets site, which is what every caller before this did.
 const site = arg('site');
+const homepage = arg('homepage', false) || site;
 const icon = arg('icon');
 const background = arg('background', false) || '#05070f';
 const description = arg('description', false) || `${product} by DATUM.`;
@@ -53,7 +59,7 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__APPID__', appid)
   .replaceAll('__VERSION__', version)
   .replaceAll('__DESCRIPTION__', description)
-  .replaceAll('__SITE__', site);
+  .replaceAll('__SITE__', homepage);
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
 writeFileSync(join(out, 'package.json'), pkg);
 
@@ -81,6 +87,7 @@ copyFileSync(icon, join(out, 'build', 'icon.png'));
 const files = readFileSync(join(out, 'renderer', 'index.html'), 'utf8');
 const meta = /<meta name="build" content="([^"]*)"/.exec(files);
 console.log(`assembled ${product} ${version} from ${site}`);
+console.log(`  homepage    ${homepage}`);
 console.log(`  app id      ${appid}`);
 console.log(`  icon        ${icon}`);
 console.log(`  shell build ${meta ? meta[1] : 'the page carries no build meta'}`);

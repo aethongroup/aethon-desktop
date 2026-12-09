@@ -139,7 +139,7 @@ jobs:
           # moving alias as the place it came from names something that may never have served these bytes.
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
+            --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
           # The site is the source of truth for which shell this package carries: whatever it served when
           # this job fetched it. No constant in the caller can say otherwise, and a caller's constant would
           # only be a stale copy of this fact that blocks a good build or passes a bad one.
