@@ -94,13 +94,13 @@ expect(`${nextVersion} derives to ${nextCode}, clearing the ${floor} floor`,
 // from its own versionName, and a rebuild of it must not pass as a new release. Both are checked,
 // rather than one standing in for the other.
 expect('the committed gradle file agrees with its own versionName',
-  ['--gradle', gradle, '--floor', floorFixture('0')], 0);
+  ['--gradle', gradle, '--floor', floorFixture('0', 'com.aethon.eon 0')], 0);
 expect('rebuilding the version already on the floor is refused',
   ['--gradle', gradle, '--floor', floorFile], 1);
 
 // The fault that reached a hand-off: dots stripped out of the versionName.
 expect('1.12.7 with the dots stripped (1127) is refused',
-  ['--gradle', gradleFixture('1.12.7', 1127), '--floor', floorFixture('0')], 1);
+  ['--gradle', gradleFixture('1.12.7', 1127), '--floor', floorFixture('0', 'com.aethon.eon 0')], 1);
 expect('1.12.6 is refused - that code is already out',
   ['--version', '1.12.6', '--floor', floorFixture('11206')], 1);
 expect('a rollback below the floor is refused even with a matching derivation',
@@ -114,8 +114,11 @@ expect('2.0.0 -> 20000', ['--version', '2.0.0', '--floor', floorFixture('11300')
 // still refused when this package's own floor is higher.
 expect('a package floor beats a lower general floor',
   ['--package', 'com.aethon.eon', '--version', '1.12.8', '--floor', floorFixture('100', 'com.aethon.eon 11211')], 1);
-expect('a package with no line of its own falls back to the general floor',
-  ['--package', 'com.example.other', '--version', '1.12.8', '--floor', floorFixture('100')], 0);
+// The general floor is not somebody else's floor to borrow: a package the file has never heard of is
+// refused even when a general number exists, because that number was never read out of this package's
+// own APK. The message says which line to add and who has to look at the artefact to write it.
+expect('a package with no line of its own is refused even when a general floor exists',
+  ['--package', 'com.example.other', '--version', '1.12.8', '--floor', floorFixture('100')], 1);
 expect('a package with no line and no general floor is refused, not waved through',
   ['--package', 'com.example.other', '--version', '1.12.8', '--floor', floorFixture('com.aethon.eon 11211')], 1);
 

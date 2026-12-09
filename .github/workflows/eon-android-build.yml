@@ -70,7 +70,11 @@ jobs:
         run: |
           set -e
           cat tools/published-versioncode.txt
-          python3 tools/check-versioncode.py --version "$VERSION"
+          # The floor is per package, and this workflow builds exactly one. There is no APK yet at
+          # this point, so nothing can be read out of a manifest, and the applicationId is named
+          # here; the built APK is asserted to be this same package further down ("wrong package
+          # id"). Without it the check refuses rather than borrowing another product's floor.
+          python3 tools/check-versioncode.py --version "$VERSION" --package com.aethon.eon
           node tests/versioncode-floor-regression.mjs
 
       - uses: actions/setup-java@v4
