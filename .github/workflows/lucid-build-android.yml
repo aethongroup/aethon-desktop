@@ -200,6 +200,27 @@ jobs:
           test -f lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the app has no bundled index.html"; exit 1; }
           grep -q DATUM lucid-android-src/android/app/src/main/assets/public/index.html || { echo "FAIL: the bundled web does not say DATUM"; exit 1; }
           python3 visible_check.py lucid-android-src/android/app/src/main/assets/public || { echo "FAIL: visible uppercase AETHON in the bundled web"; exit 1; }
+          # The build's own identity, inside the APK. A tag is a claim about provenance that nobody
+          # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
+          # and six hours later that APK was trusted as a known-good control on the strength of its name.
+          # This file is the artifact saying what it was built from, and the release step reads it back.
+          python3 - "${{ github.sha }}" "${{ inputs.version }}" "${{ inputs.version_code }}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
+          import json, sys, datetime
+          commit, version, code, payload, run = sys.argv[1:6]
+          ident = {
+              "product": "lucid",
+              "commit": commit,
+              "versionName": version,
+              "versionCode": int(code),
+              "payload": payload,
+              "runId": run,
+              "builtAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          path = "lucid-android-src/android/app/src/main/assets/build-identity.json"
+          with open(path, "w") as f:
+              json.dump(ident, f, indent=1, sort_keys=True)
+          print("build identity stamped: " + json.dumps(ident, sort_keys=True))
+          PY
           WEBV=$(grep -oE 'const C = "[^"]+"' lucid-android-src/android/app/src/main/assets/public/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the bundled web has no sw.js cache version"; exit 1; }
           echo "bundled web build: $WEBV"
@@ -347,6 +368,20 @@ jobs:
           grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.lucid"; exit 1; }
           unzip -p "$APK" assets/public/sw.js | grep -qE 'const C = "' || { echo "FAIL: the APK carries no bundled web build id"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q DATUM || { echo "FAIL: the APK's bundled web does not say DATUM"; exit 1; }
+          # Prove the APK carries its own build identity, and that the identity names THIS run's commit.
+          # Without this, a tag could name any commit and nothing would go red for it.
+          unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null || { echo "FAIL: the APK carries no build identity, so nothing can prove which commit it came from"; exit 1; }
+          cat /tmp/ident.json
+          python3 - "${{ github.sha }}" /tmp/ident.json <<'PY'
+          import json, sys
+          want, path = sys.argv[1], sys.argv[2]
+          d = json.load(open(path))
+          bad = [k for k, v in (("commit", want), ("versionName", "${{ inputs.version }}"), ("versionCode", int("${{ inputs.version_code }}"))) if d.get(k) != v]
+          if bad:
+              print("FAIL: the APK's build identity disagrees with this run on: " + ", ".join(bad) + ": " + json.dumps(d, sort_keys=True))
+              sys.exit(1)
+          print("build identity in the APK names commit " + d["commit"] + ", version " + d["versionName"] + " (" + str(d["versionCode"]) + "), payload " + str(d.get("payload")))
+          PY
           if unzip -p "$APK" assets/public/index.html | grep -qi '>AETHON<'; then echo "FAIL: visible AETHON in the APK's web"; exit 1; fi
           sha256sum "$APK" | tee "$APK.sha256"
 
@@ -395,8 +430,22 @@ jobs:
             # versionCode derived from the version name, on LUCID's own derivation, floored per package.
             python3 tools/check-versioncode.py --apk "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)"
             python3 tools/release/apk-signing-audit.py --require-installable "$(ls "$GITHUB_WORKSPACE"/*.apk | head -1)"
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} on a GitHub runner."
+            # The tag is created AT THE COMMIT THIS APK WAS BUILT FROM. Without --target GitHub tags the
+            # default branch head at that moment, which is how 1.9.95's tag came to name a commit that did
+            # not contain the code in its own APK.
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${{ inputs.version }}" --notes "LUCID for Android ${{ inputs.version }}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner."
           fi
+          # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
+          # containment. A tag that names a later commit labels a range, and a range cannot prove what was
+          # built. This is the check that could not go red before.
+          git fetch -q --tags origin 2>/dev/null || true
+          TAGCOMMIT=$(git rev-parse "refs/tags/$TAG^{commit}" 2>/dev/null || echo none)
+          APKCOMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit","none"))' /tmp/ident.json 2>/dev/null || echo none)
+          echo "tag $TAG points at $TAGCOMMIT; the APK was built from $APKCOMMIT"
+          test "$TAGCOMMIT" = "$APKCOMMIT" || {
+            echo "FAIL: $TAG names commit $TAGCOMMIT and the APK was built from $APKCOMMIT, so the tag does not prove what this release carries. Nothing was uploaded."
+            echo "      Delete that release and cut it again from the built commit; do not move a tag onto a later commit to make this pass."
+            exit 1; }
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
       - name: Verify the published APK bytes
