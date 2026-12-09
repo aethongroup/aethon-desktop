@@ -4,32 +4,16 @@ name: Workflow hygiene
 # and tests/version-write-exceptions.json freezes the workflows that still do it, so the list can
 # shrink and cannot grow.
 #
-# When this runs is part of the rule. A push that touches a workflow or a composite action, every
-# pull request whether or not it touches one, and once a night: the three ways a gate gets written,
-# changed, or quietly stops matching the thing it was written for. The checks themselves glob the
-# repo at run time, so a file added tomorrow is in scope with nobody wiring anything - the trigger is
-# what decides whether they run at all.
+# When this runs is part of the rule. Every push, every pull request, and once a night. There is no
+# paths filter, on purpose: a filter is the same shape as the defect this workflow exists to catch,
+# because it reports on the pushes it was pointed at rather than on the thing that matters. The list
+# also proved the point within hours of existing, growing four entries in other hands while the
+# checks themselves glob the repo at run time and need none of them.
 on:
   push:
-    paths:
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - 'tests/no-version-writes.mjs'
-      - 'tests/version-write-exceptions.json'
-      - 'tools/ci/lint-probe-guards.py'
-      - 'tools/ci/lint-empty-verdict.py'
-      - 'tools/ci/lint-defaulted-inputs.py'
-      - 'tools/ci/lint-checkout.py'
-      - 'tools/ci/defaulted-inputs-exceptions.json'
-      - 'tools/release/**'
-      - 'forge-desk-src/app/i18n/**'
-  # Every pull request, with no paths filter on purpose: one list is one list. A second copy of the
-  # paths above would drift from the first, and a pull request that adds a nested composite action
-  # is exactly the case that has to be covered whether or not somebody remembered to extend a filter.
   pull_request:
-  # Drift arrives without touching a listed path: a bot commit, a tool that changes what it prints, a
-  # file written by something other than a person. Once a night is enough to surface it, and it costs
-  # nothing on the nights it is green.
+  # Drift arrives without anyone pushing at all: a scheduled job that changes what it prints, a tool
+  # upgrade, a file written by a bot. Once a night is enough to surface it.
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
