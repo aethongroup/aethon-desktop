@@ -19,6 +19,16 @@ on:
         required: false
         default: '3'
         type: string
+      gpu:
+        description: >
+          The emulator's -gpu mode. swiftshader_indirect is pure software, which is what the gate
+          uses; angle_indirect goes through ANGLE. This probe exists to tell a slow renderer from a
+          slow app, so the mode has to be an input rather than a constant: the first painted frame
+          costs 2.0-2.7 s between IssueDrawCommands and SwapBuffers on software, and only a second
+          mode can say whether that is the image or the app.
+        required: false
+        default: swiftshader_indirect
+        type: string
 permissions:
   contents: read
   actions: read
@@ -55,6 +65,7 @@ jobs:
       - name: Three cold starts, measured
         uses: ./.github/actions/android-emu
         with:
+          gpu: ${{ inputs.gpu }}
           script: |
             APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) RUNS='${{ inputs.runs }}' bash cortex-android-src/gate-port/anr-probe.sh
       - name: The numbers and the logcat, whatever happened
