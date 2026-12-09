@@ -313,6 +313,89 @@ PY
     else
       unmeasured "the sheet showed neither a percentage nor the destination after the wait, so its final state was not measured"
     fi
+
+    # ---- a second download, back to back ------------------------------------------------------
+    # Parallel downloads default to 2, and nobody has watched the app asked for two files in one
+    # session. The requirement at the end of this run is two new files in the listing, because two
+    # files in a directory is something the app cannot fake, while a percentage on a screen it draws
+    # itself is not. What this does NOT measure: the parallel case. That needs the home field
+    # reachable while a download is still running, and whether the back key cancels a running
+    # download is a question about the app that this harness will not answer by guessing. Say so in
+    # the report rather than letting two sequential downloads stand in for two concurrent ones.
+    SECOND_STARTED=0
+    PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null); PBEFORE=${PBEFORE:-0}
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 3
+    shot 07-second-home
+    ui 07-second-home
+    FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-07-second-home.xml 2>/dev/null | head -1)
+    if [ -z "$FIELD2" ]; then
+      unmeasured "the back key did not bring the home screen's URL field back, so a second download was never started and the two-file requirement was not measured"
+    else
+      B2=$(printf '%s' "$FIELD2" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+      set -- $B2
+      adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"; sleep 2
+      # A different video from the first, so a listing that gains one file cannot be the first one
+      # counted twice under a name the app invented.
+      adb shell input text 'https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4'; sleep 2
+      ui 07-second-url
+      BTN2=$(grep -o 'text="[^"]*"' ev/ui-07-second-url.xml | sed 's/text="//;s/"$//' \
+             | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
+      if [ -z "$BTN2" ]; then
+        unmeasured "the second URL was typed and no control reading as download was on the screen, so the second download was never asked for"
+      else
+        C2=$(python3 - "ev/ui-07-second-url.xml" "$BTN2" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if want in m.group(1):
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+        set -- $C2
+        adb shell input tap "${1:-0}" "${2:-0}"; sleep 8
+        adb logcat -d -s STASH:V > ev/logcat-second.txt 2>/dev/null || true
+        PAFTER=$(grep -c 'probe ' ev/logcat-second.txt 2>/dev/null); PAFTER=${PAFTER:-0}
+        if [ "$PAFTER" -le "$PBEFORE" ]; then
+          fail "the second download was never started: \"$BTN2\" was tapped and the engine was not asked for a format a second time ($PBEFORE probe line(s) before, $PAFTER after)"
+        else
+          note "the engine was asked a second time: $(grep 'probe ' ev/logcat-second.txt | tail -1 | sed 's/.*STASH *: //')"
+          ui 07-second-sheet
+          FMT2=$(grep -o 'text="[^"]*"' ev/ui-07-second-sheet.xml | sed 's/text="//;s/"$//' \
+                 | grep -iE '^(mp4|webm|mkv|m4a|mp3|opus)$' | head -1)
+          if [ -z "$FMT2" ]; then
+            FMT2=$(grep -o 'text="[^"]*"' ev/ui-07-second-sheet.xml | sed 's/text="//;s/"$//' \
+                   | grep -iE '^(best|highest|original)$' | head -1)
+          fi
+          if [ -z "$FMT2" ]; then
+            unmeasured "the second sheet carried no format row this script can name, so the second download was asked for but never started"
+          else
+            C3=$(python3 - "ev/ui-07-second-sheet.xml" "$FMT2" <<'PY'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip().lower() == want.lower():
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY
+)
+            set -- $C3
+            if [ -z "${1:-}" ]; then
+              unmeasured "the second sheet named the format row \"$FMT2\" and this script could not read its bounds, so the second download was never started"
+            else
+              adb shell input tap "$1" "$2"; sleep 3
+              shot 07-second-tapped
+              note "tapped the second format row: $FMT2"
+              SECOND_STARTED=1
+              for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "07-wait-$i"; ui "07-wait-$i"; pswatch "07-wait-$i"; done
+              ui 07-second-after
+            fi
+          fi
+        fi
+      fi
+    fi
   fi
 fi
 
@@ -363,6 +446,16 @@ N=$(grep -c . ev/landed-files.txt 2>/dev/null); N=${N:-0}
 # A count that is not a count must stop the run by name, not let bash's test decide: on 9 Dec a
 # malformed N produced "[: 0 0: integer expected" and the sentence that followed blamed the app.
 case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a number, so this run cannot say whether anything was written";; esac
+# Two downloads were asked for in this session. The requirement is two files, not two screens: a
+# directory that gained two files is something the app cannot fake, and a poller that stopped after
+# the first download would leave the second sheet looking finished over a file that never arrived.
+if [ "${SECOND_STARTED:-0}" = "1" ] && [ -z "$LISTFAIL" ]; then
+  if [ "$N" -ge 2 ]; then
+    note "two downloads were started in this session and the listing gained $N new media file(s)"
+  else
+    fail "two downloads were started in this session and the listing gained $N new media file(s): the second one did not land, which is the case a poller that gives up early leaves behind"
+  fi
+fi
 if [ -n "$LISTFAIL" ]; then
   :   # already reported above, and reported as a listing that did not run rather than as an absence
 elif [ "$N" -eq 0 ]; then
