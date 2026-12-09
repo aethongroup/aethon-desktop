@@ -17,7 +17,7 @@ OUT="$TMP/out"
 mkdir -p "$OUT"
 
 extract() { awk -v n="$1" '$0 ~ "^"n"\\(\\) \\{" {p=1} p {print} p && /^\}/ {exit}' "$2"; }
-for f in read_midtask assert_panel_after_task await_task_end panel_text dump_package; do
+for f in read_midtask assert_panel_after_task await_task_end panel_text dump_package log_count; do
   extract "$f" "$PG" > "$TMP/$f.sh"
   [ -s "$TMP/$f.sh" ] || { echo "FAIL: could not extract $f from the gate"; exit 1; }
 done
@@ -36,6 +36,7 @@ FAILS=0
 OBSERVED=0
 AFTER=0
 fail() { FAILS=$((FAILS+1)); FAIL_MSG="$*"; }
+harness_fail() { HARNESS=$((HARNESS+1)); HARNESS_MSG="$*"; }
 note() { :; }
 sleep() { :; }
 shot() { :; }
@@ -57,6 +58,9 @@ dump_ui() {
   if [ "$DUMP_N" -le "${#QUEUE[@]}" ]; then src="${QUEUE[$((DUMP_N-1))]}"; else src="${QUEUE[$((${#QUEUE[@]}-1))]}"; fi
   cp "$src" "$1"
 }
+extract log_count "$PG" | sed 's/^log_count()/gate_log_count()/' > "$TMP/gate_log_count.sh"
+[ -s "$TMP/gate_log_count.sh" ] || { echo "FAIL: could not extract log_count from the gate"; exit 1; }
+. "$TMP/gate_log_count.sh"
 . "$TMP/panel_text.sh"
 . "$TMP/dump_package.sh"
 . "$TMP/read_midtask.sh"
@@ -153,6 +157,41 @@ await_task_end 412 >/dev/null 2>&1; rc=$?
 ENDED=1
 await_task_end 412 >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 0 ] && echo "ok   an ending line appears -> the wait returns" || { echo "FAIL the wait returned $rc with an ending line"; FAILS=$((FAILS+1)); }
+
+echo
+echo "-- a count that could not be read is not zero"
+# The defect this replaced: log_count defaulted to 0 on a failed read, and a defaulted count feeding a
+# comparison turns any earlier task in the same run into "this one ended". So the read has to fail loudly.
+LOG_STUB_MODE=fail
+adb_t() {
+  case "$*" in
+    *"logcat"*) [ "$LOG_STUB_MODE" = fail ] && return 1; printf '%s\n' "$LOG_STUB_BODY" ;;
+    *) : ;;
+  esac
+}
+# shellcheck disable=SC2317
+LOG_STUB_BODY=""
+n=$(gate_log_count "task ended" 2>/dev/null); rc=$?
+[ "$rc" -ne 0 ] && echo "ok   a failed logcat read exits non-zero instead of answering 0" || { echo "FAIL a failed logcat read answered '$n' with exit 0"; FAILS=$((FAILS+1)); }
+LOG_STUB_MODE=ok
+LOG_STUB_BODY="12-09 15:20:52 I LUCID-Control: task ended done: Wi-Fi is on.
+12-09 15:22:01 I LUCID-Control: task ended done: Wi-Fi is on.
+12-09 15:22:02 I LUCID-Control: step 1/4: Opening Settings"
+n=$(gate_log_count "task ended"); rc=$?
+[ "$rc" -eq 0 ] && [ "$n" = "2" ] && echo "ok   a readable log is counted exactly (2 ending lines)" || { echo "FAIL counted '$n' (exit $rc), expected 2"; FAILS=$((FAILS+1)); }
+LOG_STUB_BODY="12-09 15:22:02 I LUCID-Control: step 1/4: Opening Settings"
+n=$(gate_log_count "task ended"); rc=$?
+[ "$rc" -eq 0 ] && [ "$n" = "0" ] && echo "ok   a readable log with no ending line answers a real 0" || { echo "FAIL answered '$n' (exit $rc), expected a real 0"; FAILS=$((FAILS+1)); }
+
+# And the read that uses it: a log that cannot be read must be a harness fault, never a judged read.
+FAILS=0; FAIL_MSG=""; HARNESS=0; HARNESS_MSG=""; STEP=0; ENDED=0; END_ON_DUMP=0; DUMP_N=0; OBSERVED=0; AFTER=0; QUEUE=("$P_OK")
+log_count() { return 1; }
+read_midtask 412 >"$TMP/out.txt" 2>&1; rc=$?
+if [ "$rc" -eq 1 ] && [ "$HARNESS" -eq 1 ] && [ "$OBSERVED" -eq 0 ] && [ "$FAILS" -eq 0 ]; then
+  echo "ok   an unreadable log is a harness fault and nothing is judged on it"
+else
+  echo "FAIL an unreadable log gave exit $rc, HARNESS=$HARNESS, OBSERVED=$OBSERVED, FAILS=$FAILS (${HARNESS_MSG:-no harness message})"; FAILS=$((FAILS+1))
+fi
 
 echo
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS row(s) wrong"; exit 1; fi

@@ -77,7 +77,17 @@ print(" | ".join((n.get("text") or "") for n in t.iter("node") if (n.get("text")
 PY
 }
 shot() { adb_t exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; local s; s=$(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0); [ "$s" -gt 1000 ] || fail "the screenshot $1 came back empty ($s bytes)"; }
-log_count() { adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: $1" || true; }
+# A count of the app's own log lines, or a non-zero exit when the log could not be read at all. The two are
+# not the same fact: a count defaulted to 0 and then compared against turns any earlier task in the same run
+# into "this one ended", which is a check deciding itself on a number nobody measured. adb's own exit status
+# is the first test, because `adb ... | grep -c` answers 0 for a failed adb and for a log with no match alike.
+log_count() {
+  local log n
+  log=$(adb_t logcat -d 2>/dev/null) || return 1
+  n=$(printf '%s\n' "$log" | grep -c "LUCID-Control: $1")
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  printf '%s' "$n"
+}
 
 open_panel() {
   adb_t shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
@@ -159,9 +169,11 @@ tap_start() { # label
 # was read (that read is discarded, not judged).
 read_midtask() {
   local label="$1" step_before ended_before step_after ended_after txt
-  step_before=$(log_count "step 1/4")
-  ended_before=$(log_count "task ended")
-  END_BASE=${ended_before:-0}
+  if ! step_before=$(log_count "step 1/4") || ! ended_before=$(log_count "task ended"); then
+    harness_fail "could not read the app's own log before the tap ($label), so a read here could not be timed and is not judged"
+    return 1
+  fi
+  END_BASE=$ended_before
   tap_start "$label" || return 1
   # Read the panel while the task runs, and prove the dump is the panel before judging a word of it.
   # The task pushes Settings in front a moment after the tap, so wait for that push to land before asking
@@ -175,29 +187,32 @@ read_midtask() {
     open_panel 0
     if ! dump_ui "$OUT/ui-$label.xml"; then fail "could not read the screen while a task ran ($label), so nothing was measured"; return 1; fi
     pkg=$(dump_package "$OUT/ui-$label.xml")
+    [ -n "$pkg" ] || pkg="unreadable"   # the dump carried no package line at all, which is its own answer
     case "$pkg" in
       "$PKG") note "the window in the dump is the panel ($label)"; break ;;
-      *) note "the window in the dump is ${pkg:-unreadable}, not the panel ($label); asking for the panel again" ;;
+      *) note "the window in the dump is $pkg, not the panel ($label); asking for the panel again" ;;
     esac
     sleep 1
   done
-  if [ "${pkg:-}" != "$PKG" ]; then
-    note "OBSERVATION ($label): the panel never came in front of the running task - the dump carried ${pkg:-nothing readable} instead. That is the task keeping Settings in front to do its job, not a defect, and it is not judged here."
+  if [ "$pkg" != "$PKG" ]; then
+    note "OBSERVATION ($label): the panel never came in front of the running task - the dump carried $pkg instead. That is the task keeping Settings in front to do its job, not a defect, and it is not judged here."
     return 3
   fi
   txt=$(panel_text "$OUT/ui-$label.xml")
   shot "panel-midtask-$label"
-  step_after=$(log_count "step 1/4")
-  ended_after=$(log_count "task ended")
-  if [ "${ended_after:-0}" -gt "${ended_before:-0}" ]; then
-    note "OBSERVATION ($label): the task had already ended when the panel was read - step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}. Nothing is judged on this read."
-    return 3
-  fi
-  if [ "${step_after:-0}" -le "${step_before:-0}" ]; then
-    fail "the tap started nothing, so there was no task in flight to read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}"
+  if ! step_after=$(log_count "step 1/4") || ! ended_after=$(log_count "task ended"); then
+    harness_fail "could not read the app's own log after the read ($label), so whether a task was in flight could not be told"
     return 1
   fi
-  note "the app's own log says the task was still in flight for this read ($label): step 1/4 ${step_before:-0} -> ${step_after:-0}, task ended ${ended_before:-0} -> ${ended_after:-0}"
+  if [ "$ended_after" -gt "$ended_before" ]; then
+    note "OBSERVATION ($label): the task had already ended when the panel was read - step 1/4 ${step_before} -> ${step_after}, task ended ${ended_before} -> ${ended_after}. Nothing is judged on this read."
+    return 3
+  fi
+  if [ "$step_after" -le "$step_before" ]; then
+    fail "the tap started nothing, so there was no task in flight to read ($label): step 1/4 ${step_before} -> ${step_after}"
+    return 1
+  fi
+  note "the app's own log says the task was still in flight for this read ($label): step 1/4 ${step_before} -> ${step_after}, task ended ${ended_before} -> ${ended_after}"
   # Recorded, not judged. The panel mid-task is a window the app closes on itself: while the panel is in front
   # the accessibility service cannot see the Wi-Fi switch, so the task pulls Settings back over it ("no switch
   # yet; other windows were [...]; bringing Settings back and looking again" in ControlEngine). A gate on this
@@ -219,11 +234,16 @@ read_midtask() {
 # Waits for the app's own ending line, so "the task finished" is the app's statement and not a sleep.
 await_task_end() { # label
   local label="$1" i now
+  local blind=0
   for i in $(seq 1 "${TASK_WAIT:-90}"); do
-    now=$(log_count "task ended")
-    if [ "${now:-0}" -gt "${END_BASE:-0}" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
+    if now=$(log_count "task ended"); then
+      if [ "$now" -gt "$END_BASE" ]; then note "the app's log says the task ended ($label) after ${i}s"; return 0; fi
+    else
+      blind=$((blind+1))
+    fi
     sleep 1
   done
+  [ "$blind" -gt 0 ] && note "the app's log could not be read on ${blind} of ${TASK_WAIT:-90} attempt(s) while waiting ($label)"
   return 1
 }
 
@@ -245,9 +265,11 @@ assert_panel_after_task() { # label
   if ! dump_ui "$OUT/ui-after-$label.xml"; then harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1; fi
   shot "panel-after-$label"
   pkg=$(dump_package "$OUT/ui-after-$label.xml")
+  [ -n "$pkg" ] || pkg="unreadable"
   focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
-  if [ "${pkg:-}" != "$PKG" ]; then
-    fail "after the task the window in front is ${pkg:-unreadable}, not the panel ($label) - focus: ${focus:-none}. The panel did not come back."
+  [ -n "$focus" ] || focus="no focus line"
+  if [ "$pkg" != "$PKG" ]; then
+    fail "after the task the window in front is $pkg, not the panel ($label) - focus: $focus. The panel did not come back."
     return 1
   fi
   note "after the task the window in front is the app's own package ($label): $pkg"
