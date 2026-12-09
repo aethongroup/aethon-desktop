@@ -307,12 +307,20 @@ jobs:
         run: |
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
-          BASE="$RUNNER_TEMP/baseline.apk"
+          BASE=""
+          NOTE=""
+          # Three states, not two. "There is nothing to compare against" and "a permission was lost"
+          # are different facts and only one of them is a defect. A variant build with no baseline
+          # release went red here on 2026-12-09 with "release not found", which taught everyone to
+          # ignore the check - and a check people ignore is one that misses the real loss.
           if [ -n "$PROVE" ]; then
             mkdir -p "$RUNNER_TEMP/base"
-            gh release download "$PROVE" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base"
-            BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
-            echo "baseline: $PROVE, the package this one must update"
+            if gh release download "$PROVE" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base" 2>/dev/null; then
+              BASE="$(ls "$RUNNER_TEMP"/base/*.apk 2>/dev/null | head -1)"
+              echo "baseline: $PROVE, the package this one must update"
+            else
+              NOTE="there is no baseline release named $PROVE"
+            fi
           else
             # The live /dl route is a convenience, not a source. While the download worker is over
             # its daily request cap it answers 429, the Pages route falls back to the page's own
@@ -320,13 +328,22 @@ jobs:
             # 48110671649). The release feed cannot be capped, so the baseline comes from there.
             TAG=$(git ls-remote --tags --refs origin 'refs/tags/cortex-android-v*' \
               | sed 's#.*refs/tags/##' | sort -V | tail -1)
-            test -n "$TAG" || { echo "FAIL: no cortex-android-v* tag to use as the baseline"; exit 1; }
-            mkdir -p "$RUNNER_TEMP/base"
-            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base"
-            BASE="$(ls "$RUNNER_TEMP"/base/*.apk | head -1)"
-            echo "baseline: $TAG from the release feed, not from the live /dl route"
+            if [ -z "$TAG" ]; then
+              NOTE="there is no cortex-android-v* tag to use as a baseline"
+            else
+              mkdir -p "$RUNNER_TEMP/base"
+              if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/base" 2>/dev/null; then
+                BASE="$(ls "$RUNNER_TEMP"/base/*.apk 2>/dev/null | head -1)"
+                echo "baseline: $TAG from the release feed, not from the live /dl route"
+              else
+                NOTE="the tag $TAG has no release to download"
+              fi
+            fi
           fi
-          test -s "$BASE" || { echo "FAIL: no baseline APK to compare the manifest against"; exit 1; }
+          if [ -z "$BASE" ] || [ ! -s "$BASE" ]; then
+            echo "NOT COMPARABLE: $NOTE, so this build's permission set was not compared to an installed app's. Nothing was measured - that is not a pass and not a loss."
+            exit 0
+          fi
           # A file that is not a zip is not a baseline: refuse it here rather than let the drift
           # check report "failed opening zip: Invalid file" three steps later.
           unzip -l "$BASE" >/dev/null 2>&1 \

@@ -20,7 +20,7 @@ jobs:
           node-version: '22'
       - name: dependencies
         working-directory: cortex/site-src
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       # build.mjs refuses to build when the opening mark's embedded copy has drifted from its source,
       # and that check needs Pillow. Without it the build stops before it can print an id, which is how
       # this job first failed: the check was right and its dependency was missing.
