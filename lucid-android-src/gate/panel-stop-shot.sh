@@ -82,6 +82,26 @@ a shell appops set "$PKG" android:access_restricted_settings allow >/dev/null 2>
 sleep 3
 note "image: $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-70)"
 
+# The user runs this on a phone, and the panel has only ever been photographed on the emulator's own
+# width (about 412dp). WIDTH_DP sets the screen to that many dp wide before the panel is opened, so a
+# frame can say which width it shows instead of implying it covers every phone. 1080px at 480dpi is
+# 360dp, which is the width the step list has to survive.
+if [ -n "${WIDTH_DP:-}" ]; then
+  a shell wm size "$((WIDTH_DP*3))x$((WIDTH_DP*3*16/9))" >/dev/null 2>&1
+  a shell wm density 480 >/dev/null 2>&1
+  sleep 3
+fi
+
+screen_dp() { # "WxHdp", read from the device rather than from the number asked for
+  local px dn
+  px=$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //' | cut -dx -f1)
+  dn=$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')
+  case "$px" in ''|*[!0-9]*) echo "unreadable"; return;; esac
+  case "$dn" in ''|*[!0-9]*) echo "unreadable"; return;; esac
+  echo "$((px*160/dn))dp wide ($(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //') at $(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')dpi)"
+}
+note "screen: $(screen_dp)"
+
 tap_label() { # dumpname label
   local name="$1" label="$2" xy i
   for i in 0 1 2 3 4; do
@@ -95,7 +115,7 @@ tap_label() { # dumpname label
   return 1
 }
 
-RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown; PANEL_FRONT=unknown
+RUNNING_STATE=no; STOP_OFFERED=unknown; PRESSED=no; ELAPSED=unknown; LASTLINE=unknown; PANEL_FRONT=unknown; BOTTOM_EDGE=
 
 for n in 1 2 3; do
   a logcat -c >/dev/null 2>&1
@@ -170,14 +190,47 @@ if [ "${STARTED_AT:-}" != "" ]; then
   # them apart. Scroll to the end and record whether the last sentence is fully readable and how low the
   # lowest text sits against the display height.
   for _s in 1 2 3 4; do a shell input swipe 540 1500 540 400 250 >/dev/null 2>&1; sleep 1; done
-  dump panel-bottom
+  dump panel-bottom; shot panel-bottom
   note "display: $(a shell wm size 2>/dev/null | tr -d '\r')"
   if text panel-bottom | grep -q 'you turn it back on in Settings'; then
     note "the closing sentence is fully readable after scrolling: yes"
   else
     note "the closing sentence is still not readable after scrolling: no"
   fi
-  note "lowest text bottom in px: $(grep -o 'bounds=\"[^\"]*\"' "$OUT/panel-bottom.xml" 2>/dev/null | sed 's/[^0-9]/ /g' | awk '{print $4}' | sort -n | tail -1)"
+  # Measure the nodes that carry text, not every node. The first version of this took the largest
+  # bottom of any node in the dump and printed 1920 - the display height - because the ScrollView
+  # itself has no text and fills the screen. That number describes a container, and read as a verdict
+  # it would have said the last line touches the bottom edge no matter where the last line was.
+  BOTTOM_EDGE=$(python3 - "$OUT/panel-bottom.xml" \
+      "$(a shell wm size 2>/dev/null | tr -d '\r' | sed 's/.*: //')" \
+      "$(a shell wm density 2>/dev/null | tr -d '\r' | sed 's/.*: //')" <<'PYEOF'
+import sys, re, xml.etree.ElementTree as ET
+try:
+    t = ET.parse(sys.argv[1])
+except Exception as e:
+    print("the dump could not be parsed, so the bottom edge is unmeasured (%s)" % e); raise SystemExit
+def num(s):
+    m = re.search(r"(\d+)", s or "")
+    return int(m.group(1)) if m else 0
+disp = num((sys.argv[2] or "").split("x")[-1])
+dens = num(sys.argv[3]) or 160
+best = None
+for n in t.iter("node"):
+    txt = (n.get("text") or "").strip()
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+    if not txt or not m: continue
+    bottom = int(m.group(4))
+    if best is None or bottom > best[0]: best = (bottom, txt)
+if best is None:
+    print("no node in the dump carried text, so the bottom edge is unmeasured")
+elif disp:
+    print("lowest text bottom %d of %d px, leaving %d px (%.0f dp) of screen below it: %r"
+          % (best[0], disp, disp - best[0], (disp - best[0]) * 160.0 / dens, best[1][:60]))
+else:
+    print("lowest text bottom %d px, display height unreadable: %r" % (best[0], best[1][:60]))
+PYEOF
+)
+  note "bottom edge: $BOTTOM_EDGE"
   note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
 fi
 
@@ -195,6 +248,8 @@ note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) li
   echo "SHOT: the app's own last line: $LASTLINE"
   echo "SHOT: wifi_on at the end: $(a shell settings get global wifi_on 2>/dev/null | tr -d '\r')"
   echo "SHOT: steps started in this run: $(step_count)"
+  echo "SHOT: screen $(screen_dp)"
+  echo "SHOT: bottom edge: ${BOTTOM_EDGE:-unmeasured}"
   echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/shot-verdict.txt"

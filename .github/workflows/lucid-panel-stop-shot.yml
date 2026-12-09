@@ -17,6 +17,11 @@ on:
         required: false
         default: ""
         type: string
+      width:
+        description: "Screen width in dp (empty = the image's own width, about 412dp)"
+        required: false
+        default: ""
+        type: string
 
 # A draft release is only visible to a token that could also publish it, so this needs write even
 # though the job itself only downloads and reads.
@@ -57,6 +62,7 @@ jobs:
         env:
           APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/stop-shot
+          WIDTH_DP: ${{ inputs.width }}
         with:
           api-level: '33'
           script: "set +e; bash lucid-android-src/gate/panel-stop-shot.sh; echo SHOT_EXIT=$? >> \"$GITHUB_ENV\""
