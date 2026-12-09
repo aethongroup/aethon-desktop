@@ -170,9 +170,20 @@ jobs:
           PIN=$(jq -r '.build.stamp // empty' nur-desktop/nur-files.json)
           test -n "$S" || { echo "FAIL: the APK's stamp file carries no stamp"; exit 1; }
           test "$S" = "$PIN" || { echo "FAIL: the APK says $S, the manifest pins $PIN"; exit 1; }
-          test "$(jq -r '.deployment' /tmp/apk-stamp.json)" = "$SITE" || { echo "FAIL: the APK records deployment $(jq -r '.deployment' /tmp/apk-stamp.json), this run packaged $SITE"; exit 1; }
-          test "$(jq -r '.apk_version' /tmp/apk-stamp.json)" = "$VERSION" || { echo "FAIL: the stamp file records versionName $(jq -r '.apk_version' /tmp/apk-stamp.json), the run was dispatched with $VERSION"; exit 1; }
-          test "$(jq -r '.version_code' /tmp/apk-stamp.json)" = "$VCODE" || { echo "FAIL: the stamp file records versionCode $(jq -r '.version_code' /tmp/apk-stamp.json), the run was dispatched with $VCODE"; exit 1; }
+          # Each field is read into a variable and asserted non-empty before it is compared: two
+          # empty reads agreeing is not evidence that the package says what this run was dispatched
+          # with.
+          for F in deployment apk_version version_code; do
+            V=$(jq -r --arg f "$F" '.[$f] // empty' /tmp/apk-stamp.json)
+            test -n "$V" || { echo "FAIL: the stamp file in the APK carries no $F, so what it says about it cannot be compared"; exit 1; }
+            case "$F" in
+              deployment)  WANT="$SITE" ;;
+              apk_version) WANT="$VERSION" ;;
+              *)           WANT="$VCODE" ;;
+            esac
+            test -n "$WANT" || { echo "FAIL: this run was dispatched with no $F to compare against"; exit 1; }
+            test "$V" = "$WANT" || { echo "FAIL: the stamp file records $F $V, this run was dispatched with $WANT"; exit 1; }
+          done
           unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
           echo "PASS: the APK says it is $S from $SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"

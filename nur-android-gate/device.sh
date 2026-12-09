@@ -21,8 +21,11 @@ unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
 shot() { adb exec-out screencap -p > "ev/$1.png" 2>/dev/null; note "shot ev/$1.png ($(stat -c%s "ev/$1.png" 2>/dev/null || echo 0) bytes)"; }
 
-APK=$(find "${GITHUB_WORKSPACE:-.}" -maxdepth 1 -name '*.apk' | head -1)
-[ -n "$APK" ] || { echo "FAIL: no APK to install in ${GITHUB_WORKSPACE:-.}"; exit 1; }
+# The directory is an input, not a guess: falling back to the current directory would install
+# whichever APK happened to be lying beside the script.
+[ -n "${GITHUB_WORKSPACE:-}" ] || { echo "FAIL: GITHUB_WORKSPACE is not set, so there is no directory to look for the APK in"; exit 1; }
+APK=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name '*.apk' | head -1)
+[ -n "$APK" ] || { echo "FAIL: no APK to install in $GITHUB_WORKSPACE"; exit 1; }
 note "apk: $(basename "$APK"), $(stat -c%s "$APK") bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
@@ -30,8 +33,13 @@ adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 # ---- 1. cold install on a wiped image, then open -------------------------------------------
 echo "=== 1. install and open on a fresh image"
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-BEFORE=$(adb shell pm list packages 2>/dev/null | grep -c "package:$PKG" || true); BEFORE=${BEFORE:-0}
-note "the package is present before the install: $BEFORE (0 is the wiped state this check needs)"
+# An unreadable package list is not an empty one: adb failing used to make this read 0, and 0 is
+# exactly the wiped state the check needs, so a device that could not answer would have looked
+# freshly wiped. The read is asserted first and the count comes from what it returned.
+PKGS=$(adb shell pm list packages 2>/dev/null | tr -d '\r')
+[ -n "$PKGS" ] || { echo "FAIL: the device returned no package list, so whether the package was already installed is unknown and this check cannot run"; exit 1; }
+BEFORE=$(printf '%s\n' "$PKGS" | grep -c "package:$PKG$")
+note "the package is present before the install: $BEFORE (0 is the wiped state this check needs), read from $(printf '%s\n' "$PKGS" | grep -c .) package line(s) the device returned"
 OUT=$(adb install -r -t "$APK" 2>&1 | tail -2)
 echo "$OUT" | sed 's/^/  /'
 case "$OUT" in
@@ -52,8 +60,10 @@ if [ -n "$SHOWN" ]; then
 else
   fail "the app was started and its page never reported itself shown in 80 s"
 fi
-OWN=$(grep -cE 'loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html' "$LOG" 2>/dev/null || true); OWN=${OWN:-0}
-REMOTE=$(grep -oE '(loaded|url)=https?://[^ ]+' "$LOG" 2>/dev/null | grep -v 'appassets\.androidplatform\.net' | sort -u || true); REMOTE_N=$(printf '%s' "$REMOTE" | grep -c . || true); REMOTE_N=${REMOTE_N:-0}
+[ -s "$LOG" ] || { echo "FAIL: the app printed no log lines at all, so the origin check has nothing to read"; exit 1; }
+OWN=$(grep -cE 'loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html' "$LOG")
+REMOTE=$(grep -oE '(loaded|url)=https?://[^ ]+' "$LOG" | grep -v 'appassets\.androidplatform\.net' | sort -u || true)
+REMOTE_N=$(printf '%s\n' "$REMOTE" | grep -c .)
 note "origin check: $OWN app-origin line(s), $REMOTE_N other-origin load line(s)"
 if [ "$OWN" -ge 1 ]; then
   note "PASS: the page came from the APK's own origin (appassets://assets/www/index.html), not from the network"
@@ -75,11 +85,15 @@ else
   fail "the app reports build stamp '${STAMP:-nothing}', this build pinned '$WANT_STAMP'"
 fi
 FRONT=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')
-note "in front: ${FRONT:-unreadable}"
-case "$FRONT" in
-  *"$PKG"*) note "PASS: the app is the activity in front after launch" ;;
-  *) fail "the app is not the resumed activity after launch: ${FRONT:-the device did not say}" ;;
-esac
+if [ -z "$FRONT" ]; then
+  fail "the device did not name the activity in front after launch, so whether the app is in front is unknown"
+else
+  note "in front: $FRONT"
+  case "$FRONT" in
+    *"$PKG"*) note "PASS: the app is the activity in front after launch" ;;
+    *) fail "the app is not the resumed activity after launch: $FRONT" ;;
+  esac
+fi
 shot 01-installed-and-open
 
 # ---- 2. airplane mode, then a cold start ---------------------------------------------------
@@ -91,9 +105,11 @@ adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/
 sleep 3
 AIR=$(adb shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r')
 WIFI=$(adb shell dumpsys wifi 2>/dev/null | grep -m1 -oE 'Wi-Fi is [a-z]+' || true)
-note "airplane_mode_on=${AIR:-unreadable}; ${WIFI:-wifi state unreadable}"
-if [ "${AIR:-0}" != "1" ]; then
-  unmeasured "airplane mode did not take (airplane_mode_on=${AIR:-unreadable}), so the offline cold start was not measured"
+note "airplane_mode_on=${AIR:-the device did not say}; ${WIFI:-the device did not report the wifi state}"
+if [ -z "$AIR" ]; then
+  unmeasured "the device did not report airplane_mode_on at all, so whether the network was off is unknown and the offline cold start was not measured"
+elif [ "$AIR" != "1" ]; then
+  unmeasured "airplane mode did not take (airplane_mode_on=$AIR), so the offline cold start was not measured"
 else
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   sleep 2
@@ -111,7 +127,7 @@ else
   else
     fail "with airplane mode on the app cold-started and its page never reported itself shown in 80 s"
   fi
-  OWN2=$(grep -cE 'loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html' "$LOG" 2>/dev/null || true); OWN2=${OWN2:-0}
+  OWN2=$(grep -cE 'loaded=https://appassets\.androidplatform\.net/assets/www/index\.html|pagepaint ms=[0-9]+ url=https://appassets\.androidplatform\.net/assets/www/index\.html' "$LOG")
   if [ "$OWN2" -ge 1 ]; then
     note "PASS: offline, the page still came from the APK's own origin ($OWN2 line(s))"
   else

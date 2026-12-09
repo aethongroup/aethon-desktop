@@ -33,7 +33,7 @@ pswatch() { # $1 = label -> ev/ps-all-$1.txt (everything), ev/ps-$1.txt (matches
   fi
   grep -iE 'probe-|download-|python|ytdlp' "ev/ps-all-$1.txt" >> "ev/ps-$1.txt" || true
   sort -u "ev/ps-$1.txt" -o "ev/ps-$1.txt" 2>/dev/null || true
-  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null); n=${n:-0}
+  local n; n=$(grep -c . "ev/ps-$1.txt" 2>/dev/null || echo unreadable)
   note "engine child processes at $1: $n (app pid ${pid:-none}; matched its children by pid and names probe-*, download-*, python, ytdlp)"
   if [ "$n" -gt 0 ]; then
     sed 's/^/    /' "ev/ps-$1.txt"
@@ -81,6 +81,7 @@ if [ -n "${AAPT:-}" ]; then
   "$AAPT" dump badging "$APK" > ev/badging.txt 2>&1 || true
   PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
   ACT=$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" ev/badging.txt | head -1)
+  [ -n "$ACT" ] || { echo "FAIL: the APK's badging names no launchable activity, so there is nothing to start"; exit 1; }
   head -6 ev/badging.txt | sed 's/^/  /'
 else
   unmeasured "no aapt2 on this runner, so the package id and launch activity were not read from the APK"
@@ -150,7 +151,7 @@ note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to 
 trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
 
 echo "=== launch"
-adb shell am start -W -n "$PKG/${ACT:-.MainActivity}" > ev/start.txt 2>&1
+adb shell am start -W -n "$PKG/$ACT" > ev/start.txt 2>&1
 sed 's/^/  /' ev/start.txt
 sleep 10
 shot 01-launch
@@ -411,7 +412,7 @@ PY
     # never used, because there is no handler for it and it can kill the process and the download with
     # it, which would read as an app bug and not be one.
     SECOND_STARTED=0
-    PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null); PBEFORE=${PBEFORE:-0}
+    PBEFORE=$(grep -c 'probe ' ev/logcat-after-tap.txt 2>/dev/null || echo 0)
     # The app marks every sheet transition in its own log: "sheet open" when one opens, "sheet back"
     # when back closes it, "sheet cancelled outside" when a tap outside does. The STASH agent asked for
     # the log line rather than the dump to decide whether the back landed, and it is right about why:
@@ -419,17 +420,19 @@ PY
     # top one dismissed revealing an identical one underneath - so the dump alone cannot tell "back
     # did nothing" from "back closed one of two". The dump stays as corroboration; the log decides,
     # and the next step waits for that line instead of a fixed sleep.
-    sheetlog() { adb logcat -d -s STASH:V 2>/dev/null | grep -oE 'sheet (open|back|cancelled outside)' || true; }
-    OPEN_BEFORE=$(sheetlog | grep -c 'sheet open'); OPEN_BEFORE=${OPEN_BEFORE:-0}
-    BACK_BEFORE=$(sheetlog | grep -c 'sheet back'); BACK_BEFORE=${BACK_BEFORE:-0}
-    OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside'); OUT_BEFORE=${OUT_BEFORE:-0}
+    # The whole buffer is kept in a file first, so the counts below are counts of something that
+    # exists rather than of a pipeline whose failure would read as zero lines.
+    sheetlog() { adb logcat -d -s STASH:V > ev/sheet-log.txt 2>/dev/null || true; grep -oE 'sheet (open|back|cancelled outside)' ev/sheet-log.txt || true; }
+    OPEN_BEFORE=$(sheetlog | grep -c 'sheet open')
+    BACK_BEFORE=$(sheetlog | grep -c 'sheet back')
+    OUT_BEFORE=$(sheetlog | grep -c 'sheet cancelled outside')
     note "sheet log before back: $OPEN_BEFORE open, $BACK_BEFORE back, $OUT_BEFORE cancelled outside"
     adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
     BACKED=''
     for i in 1 2 3 4 5 6; do
       sleep 2
-      BACK_NOW=$(sheetlog | grep -c 'sheet back'); BACK_NOW=${BACK_NOW:-0}
-      OUT_NOW=$(sheetlog | grep -c 'sheet cancelled outside'); OUT_NOW=${OUT_NOW:-0}
+      BACK_NOW=$(sheetlog | grep -c 'sheet back')
+      OUT_NOW=$(sheetlog | grep -c 'sheet cancelled outside')
       if [ "$BACK_NOW" -gt "$BACK_BEFORE" ]; then BACKED=back; break; fi
       if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
     done
@@ -508,8 +511,8 @@ PY
         set -- $C2
         adb shell input tap "${1:-0}" "${2:-0}"; sleep 8
         adb logcat -d -s STASH:V > ev/logcat-second.txt 2>/dev/null || true
-        PAFTER=$(grep -c 'probe ' ev/logcat-second.txt 2>/dev/null); PAFTER=${PAFTER:-0}
-        OPEN_AFTER=$(sheetlog | grep -c 'sheet open'); OPEN_AFTER=${OPEN_AFTER:-0}
+        PAFTER=$(grep -c 'probe ' ev/logcat-second.txt 2>/dev/null || echo 0)
+        OPEN_AFTER=$(sheetlog | grep -c 'sheet open')
         if [ "$OPEN_AFTER" -gt "$OPEN_BEFORE" ]; then
           note "the app's log shows a second 'sheet open' ($OPEN_BEFORE before, $OPEN_AFTER now), so the first sheet closed and the second link opened its own"
         else
@@ -561,7 +564,7 @@ PY
     # 120 s, not 60: the first row is 1080p and 1.0.5 downloads two streams and joins them, and 60 was
     # measuring the single-file path it no longer takes.
     for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; pswatch "05-wait-$i"; done
-    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null); CHILDREN=${CHILDREN:-0}
+    CHILDREN=$(awk '{s+=$2} END {print s+0}' ev/ps-counts.txt 2>/dev/null || echo 0)
     note "engine child processes seen while waiting: $CHILDREN (ev/ps-counts.txt)"
     if [ "$CHILDREN" -eq 0 ]; then
       note "VERDICT: no engine child process existed at any of the samples while the sheet was waiting - not a child of the app's pid, and nothing named probe-*, download-*, python or ytdlp - so the engine was never spawned or was reaped before it could answer. This is not the engine being slow, and ev/ps-all-*.txt carries the whole process list each sample was read from"
@@ -597,7 +600,7 @@ PY
     # than taking one listing at a fixed moment and calling a slow merge a failure.
     for k in 1 2 3 4 5 6; do
       listing "wait-$k" >/dev/null
-      NW=$(newmedia "ev/download-wait-$k.txt"); NW=${NW:-0}
+      NW=$(newmedia "ev/download-wait-$k.txt")
       note "listing reading $k: $NW new media file(s) since the before-listing"
       if [ "$NW" -ge 2 ]; then break; fi
       sleep 20
@@ -648,7 +651,7 @@ sed 's/^/  /' ev/landed-files.txt
 # integer test below blew up with "[: 0 0: integer expected" - and the sentence after it blamed the
 # app's file listing for a fault in this line. Take what grep printed; only fill in when it printed
 # nothing at all.
-N=$(grep -c . ev/landed-files.txt 2>/dev/null); N=${N:-0}
+N=$(grep -c . ev/landed-files.txt 2>/dev/null || echo 0)
 # A count that is not a count must stop the run by name, not let bash's test decide: on 9 Dec a
 # malformed N produced "[: 0 0: integer expected" and the sentence that followed blamed the app.
 case "$N" in ''|*[!0-9]*) fail "the landed-file count was '$N', which is not a number, so this run cannot say whether anything was written";; esac
@@ -740,7 +743,7 @@ if [ -s ev/status-unchanged.txt ] && [ "${N:-0}" -eq 0 ]; then
   # What the gate did, in the gate's voice: the app's own words are quoted, and what the harness did
   # and waited for is stated separately, so a harness that stops short cannot read as an app that
   # failed.
-  DID="tapped \"${BTN:-no button}\", the sheet appeared, tapped \"${FMT:-no format row}\", then waited 60 s for a media file"
+  DID="tapped \"$BTN\", the sheet appeared, tapped \"$FMT\", then waited 60 s for a media file"
   if [ -n "$ENGERR" ]; then
     fail "the gate $DID and none landed; the screen was still saying \"$(cat ev/status-unchanged.txt)\" and the engine's own error was: $ENGERR"
   else
