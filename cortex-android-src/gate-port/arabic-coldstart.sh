@@ -97,6 +97,20 @@ run_one() {
   echo "== $lang: $n frame(s) in the strip"
   [ "$n" -gt 0 ] || fail "$lang: no frames were captured, so nothing was measured"
   cp /tmp/frames/f*.png "$out"/ 2>/dev/null || true
+  # The video path decodes a recording into frames and keeps no times with them, so a strip could say
+  # what a screen looked like and not how long it lasted. ffprobe reads the frame timestamps back out
+  # of the recording the capture just made, in the same shape the loop's ts.txt has (frame, ms, ms),
+  # so one reader works for both modes and a duration is only claimed when times exist.
+  if [ ! -s /tmp/frames/ts.txt ] && [ -s /tmp/launch.mp4 ]; then
+    if command -v ffprobe >/dev/null; then
+      ffprobe -v error -select_streams v:0 -show_entries frame=pts_time -of csv=p=0 /tmp/launch.mp4 2>/dev/null \
+        | tr -d '\r' | grep -E '^[0-9]+(\.[0-9]+)?$' \
+        | awk '{printf "%d %d %d\n", NR, $1*1000, $1*1000}' > /tmp/frames/ts.txt 2>/dev/null || true
+      echo "== $lang: $(wc -l < /tmp/frames/ts.txt 2>/dev/null || echo 0) frame time(s) read from the recording"
+    else
+      echo "== $lang: ffprobe is missing, so this strip has no frame times and no duration will be claimed from it"
+    fi
+  fi
   # The frame times, so the artifact can say how long a screen lasted and not only what it looked like.
   [ -f /tmp/frames/ts.txt ] && cp /tmp/frames/ts.txt "$out"/ts.txt
   k=$(ls "$out"/f*.png 2>/dev/null | wc -l)
