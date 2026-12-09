@@ -35,6 +35,16 @@ Each one is then proven in the same run instead of being turned off:
 
 - `--auth ''` probes `/auth/` (or `--auth-probe`) and only a 404 passes. A 200 at that path makes the
   claim false and fails the run.
+
+  A 404 is not the proof on its own: a route can exist and answer its own 404 page, which reads as
+  absent to a check that only looks at the status. So the gate reads one control page per run from a
+  path that never existed (`/site-gate-absent-<timestamp>`, random enough that no rewrite rule
+  produces it) and requires the claim's 404 to be that same page. The control is asserted first: if it
+  answers anything but 404 with a body, the site has no 404 page and every absence claim in that run
+  is unproven rather than passed. The two bodies are compared with the requested path substituted for
+  a literal, the same way `--stamp-meta` substitutes the build value: a page that echoes the path back
+  ("Page /auth/ not found") is the same page as "Page /site-gate-absent-17 not found" and different
+  bytes.
 - `--health ''` probes `/api/health` (or `--health-probe`) and fails if anything there answers as data,
   at any status code. HTML - the app page, a 404 page, an error page - is absence; JSON is a backend.
 - `--stale ''` probes the canonical handler's own filename, so a project that serves its own copy of
@@ -59,7 +69,7 @@ read as real drift.
 ## The self-test
 
 `python3 tools/site-gate-selftest.py` runs the gate against local servers, one per case, so it needs no
-network and touches no deployed site. Fifteen cases, nine of them planted controls that must fail:
+network and touches no deployed site. Seventeen cases, eleven of them planted controls that must fail:
 `/auth/` answering 200, a SPA answering 200 to every path, a site serving the handler's own filename,
 `/api/health` answering JSON, `--auth-probe` pointed at a page that exists, `--health-probe` pointed at
 a path that answers, a different committed document, a deploy-rewritten build stamp without
@@ -87,10 +97,10 @@ would have redded a healthy static site on every run.
 | project | site host | health path | page that loads the handler | stale handler path |
 | --- | --- | --- | --- | --- |
 | EON | aethon-eon.pages.dev | /api/health | /auth/ | /datum-oauth.v1.js |
-| CORTEX web | cortex-datum.pages.dev | /api/health | /auth (and /auth.html redirects there) | none known |
+| CORTEX web | cortex-datum.pages.dev | /api/health | /auth (and /auth.html redirects there) | /datum-oauth.v1.js (404 with a cache-buster; the handler is not served) |
 | LUCID | lucid-aethon.pages.dev | /api/health | /auth (/auth.html answers 404) | /datum-oauth.js |
 | FORGE | aethonforge.pages.dev | /api/health | none found (/auth and /auth.html both 404) | none known |
-| PRISM | prism-axd.pages.dev | /api/health | /auth (and /auth.html redirects there) | none known |
+| PRISM | prism-axd.pages.dev | /api/health | /auth (and /auth.html redirects there) | /datum-oauth.v1.js (404 with a cache-buster; the handler is not served) |
 | Al-Mahdi | almahdy-store.pages.dev | /api/health (answers 401 JSON) | none found (/auth and /auth.html both 404) | unknown |
 | Nur | nur-bpc.pages.dev | none: static-only, proven by /api/health answering the 404 page and no functions/ in .upload | none: no sign-in page, /auth/ 404 | none: /datum-oauth.v1.js 404 |
 | datumhq | datumhq.pages.dev | /api/auth/providers (answers the provider flags as JSON) | hosts the canonical handler | n/a |

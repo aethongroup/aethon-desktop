@@ -62,6 +62,16 @@ class H(http.server.BaseHTTPRequestHandler):
             if p.startswith('/auth'):
                 return self.send(404, b'<h1>auth service unavailable</h1>')
             return self.send(404, NOT_FOUND)
+        if mode == 'echo404':
+            # The 404 page echoes the requested path back, so the claim and the control differ in bytes
+            # while being the same page.
+            return self.send(404, b'<h1>Page ' + p.encode() + b' not found</h1>')
+        if mode == 'norewrite':
+            # A rewrite answers 200 for anything that is not a real route, so there is no 404 page to
+            # compare against - absence cannot be proven here, and the gate has to say so.
+            if p.startswith('/auth'):
+                return self.send(404, NOT_FOUND)
+            return self.send(200, INDEX)
         if mode == 'spa':
             return self.send(200, INDEX)
         if mode == 'stalehandler':
@@ -103,8 +113,8 @@ CASES = [
      'so there is no backend there (as claimed)'),
     ('PLANTED /auth/ answers 200, so the claim of absence fails', 'authexists',
      NONE + ['--document', ''], 1, 'so the claim that there is no sign-in page is false'),
-    ('PLANTED a SPA answers 200 to every path', 'spa', NONE + ['--document', ''], 1,
-     'so the claim that there is no sign-in page is false'),
+    ('PLANTED a SPA answers 200 to every path, so there is no 404 page', 'spa',
+     NONE + ['--document', ''], 1, 'has no 404 page to recognise an absent path by'),
     ('PLANTED the site serves the handler under its own filename', 'stalehandler',
      NONE + ['--document', ''], 1, 'so the claim that there is no local copy of the handler is false'),
     ('PLANTED /api/health answers JSON, so having no backend fails', 'healthjson',
@@ -126,11 +136,12 @@ CASES = [
      NONE + ['--document', TMP_STAMPED], 1, 'is served with a different sha256'),
     ('--stamp-meta normalises the build stamp and the document matches', 'stamped',
      NONE + ['--document', TMP_STAMPED, '--stamp-meta'], 0, 'stamp value normalised'),
-    # Known gap, kept visible rather than fixed quietly: probe_absent accepts any 404, so a route that
-    # exists and answers its own 404 page reads as absent. Reported; if the gate starts comparing the
-    # 404 body against the site's own 404 page, this case flips to exit 1 and the label comes off.
-    ('GAP a route answering its own 404 is accepted as absent', 'authown404',
-     NONE + ['--document', ''], 0, '404, so there is no sign-in page'),
+    ('PLANTED a route answering its own 404 is not an absent path', 'authown404',
+     NONE + ['--document', ''], 1, 'answers a 404 of its own'),
+    ('a 404 page that echoes the path back still proves absence', 'echo404',
+     NONE + ['--document', ''], 0, 'the same page a path that never existed answers'),
+    ('PLANTED a rewrite answers 200 everywhere, so absence is unproven', 'norewrite',
+     NONE + ['--document', ''], 1, 'has no 404 page to recognise an absent path by'),
 ]
 
 open(TMP_INDEX, 'wb').write(INDEX)

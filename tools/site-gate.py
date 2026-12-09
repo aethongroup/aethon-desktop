@@ -96,27 +96,85 @@ def check_health(body):
     return isinstance(doc, (dict, list))
 
 
+def read_any(target):
+    """(status, body) for any answer, 4xx and 5xx included; raises only when nothing answered."""
+    try:
+        return get(target)
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
+CONTROL = None
+
+
+def control_page():
+    """The site's own 404 page, read once per run from a path that never existed.
+
+    The path is random and cannot be produced by a rewrite rule, and its answer is asserted before any
+    claim uses it: a control that answers 200 means this site has no 404 page, and then absence cannot
+    be proven at all - which is a failed claim, not a passed one.
+    """
+    global CONTROL
+    if CONTROL is None:
+        path = '/site-gate-absent-%d' % int(time.time() * 1000)
+        try:
+            status, body = read_any(path)
+            CONTROL = (path, status, body, '')
+        except Exception as exc:
+            CONTROL = (path, 0, b'', 'did not answer at all (%s)' % exc)
+    return CONTROL
+
+
+def without_path(body, path, query):
+    """The body with the requested path substituted for a literal, on both sides of a comparison.
+
+    A 404 page that echoes the path back - "Page /auth/ not found" against "Page /site-gate-absent-17
+    not found" - is the same page and different bytes. Substitute the path, the way --stamp-meta
+    substitutes the build value; never compare raw bytes and never drop the line.
+    """
+    out = body
+    for text in (path + query, path):
+        out = out.replace(text.encode(), b'PATH')
+    return out
+
+
 def probe_absent(path, claim):
     """Prove that a path the project claims not to have really is not there.
 
-    A 404 from the site is the proof. A timeout, a connection error or a 5xx is not: those say the
-    question could not be asked, and treating them as absence is how a switch that turns a check off
-    gets called a claim. A 200 makes the claim false, so it fails.
+    A 404 is not the proof on its own: a route can exist and answer its own 404 page, and that reads
+    as absent to a check that only looks at the status. The proof is that the answer is the site's own
+    404 page - the same page, path substituted, that a path which never existed answers in this same
+    run. A timeout, a connection error or a 5xx is not proof either: those say the question could not
+    be asked. A 200 makes the claim false, so it fails.
     """
+    cpath, cstatus, cbody, cerr = control_page()
+    if cerr:
+        print('%s: %s, so this site gives no 404 page to recognise an absent path by, and having no %s '
+              'is unproven' % (cpath, cerr, claim))
+        return False
+    if cstatus != 404 or not cbody:
+        print('%s: a path that never existed answered %d with %d bytes, so this site has no 404 page to '
+              'recognise an absent path by, and having no %s is unproven'
+              % (cpath, cstatus, len(cbody), claim))
+        return False
+    query = '?cb=gate-%d' % int(time.time() * 1000)
     try:
-        status, body = get(path + '?cb=%d' % int(time.time()))
-        print('%s: answered %d with %d bytes, so the claim that there is no %s is false'
-              % (path, status, len(body), claim))
-        return False
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            print('%s: 404, so there is no %s (as claimed)' % (path, claim))
-            return True
-        print('%s: answered %s, which is not proof there is no %s' % (path, exc.code, claim))
-        return False
+        status, body = read_any(path + query)
     except Exception as exc:
         print('%s: did not answer (%s), which is not proof there is no %s' % (path, exc, claim))
         return False
+    if status != 404:
+        print('%s: answered %d with %d bytes, so the claim that there is no %s is false'
+              % (path, status, len(body), claim))
+        return False
+    if without_path(body, path, query) != without_path(cbody, cpath, ''):
+        print('%s: answers a 404 of its own (%d bytes) and not the site 404 page (%d bytes), so this '
+              'route exists and returns an error - that is not an absent path'
+              % (path, len(body), len(cbody)))
+        return False
+    print('%s: 404 with the site 404 page (%d bytes, the same page a path that never existed answers), '
+          'so there is no %s (as claimed)' % (path, len(body), claim))
+    return True
 
 
 def document_hash(body):
