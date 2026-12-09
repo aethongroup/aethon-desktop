@@ -69,10 +69,12 @@ function scanPacks(dir = DIR) {
   const hits = [];
   const unreadable = [];
   let read = 0;
+  let files = 0;
   const codesRead = new Set();
   for (const f of readdirSync(dir).filter(f => f.endsWith('.js') || f.endsWith('.json'))) {
     const code = f.replace(/\.(js|json)$/, '');
     if (META.has(code)) continue; /* the source itself is English on purpose, and metadata is not a pack */
+    files++;
     let pack;
     try { pack = loadPack(f, dir); } catch (e) { unreadable.push(e.message); continue; }
     if (pack && typeof pack === 'object' && Object.keys(pack).length) { read++; codesRead.add(code); }
@@ -86,7 +88,7 @@ function scanPacks(dir = DIR) {
       if (found.length) hits.push({ code, key, val: v, words: found });
     }
   }
-  return { hits, packs: read, unreadable, localesRead: codesRead.size, locales: new Set(hits.map((h) => h.code)).size };
+  return { hits, packs: read, files, unreadable, localesRead: codesRead.size, locales: new Set(hits.map((h) => h.code)).size };
 }
 
 function id(h) { return h.code + '\u0000' + h.key; }
@@ -134,8 +136,11 @@ const hitIds = new Set(hits.map(id));
 const fresh = hits.filter(h => !known.has(id(h)));
 const stale = [...known].filter(e => !hitIds.has(e));
 
-console.log('english function words: ' + hits.length + ' hit(s) in ' + scanned.locales + ' locale(s) of '
-  + scanned.packs + ' pack(s), ' + scanned.localesRead + ' locale(s) read from ' + DIR
+/* The coverage comes first in this line on purpose: "97 pack(s)" was printed for a directory of 97 while
+   40 of them were throwing, and the number read like the whole tree. Now the line says how many files
+   were there and how many were read. */
+console.log('english function words: ' + hits.length + ' hit(s) in ' + scanned.locales + ' locale(s); read '
+  + scanned.packs + ' of ' + scanned.files + ' pack file(s) in ' + DIR
   + '; baseline ' + known.size);
 /* A pack this scan could not read is not a pack it measured, and silence about it is how forty EON packs
    sat outside this gate for as long as they carried a comment after the assignment. Name them and fail. */
@@ -178,8 +183,25 @@ if (flag('selftest')) {
   console.log('SELFTEST ' + (caught ? 'PASS' : 'FAIL') + ': the English sentences must be flagged and the '
     + 'Lithuanian, Albanian and Xhosa strings must not; the scan flagged ' + JSON.stringify(flagged)
     + ' (expected ' + JSON.stringify(want) + ')');
+  /* The loader bug was a shape bug: a pack whose object is followed by a comment was unreadable, and an
+     unreadable pack was skipped in silence. Both shapes are planted here, so the next person to touch
+     loadPack() sees a red test rather than a green number. */
+  writeFileSync(join(tmp, 'yy-YY.js'),
+    "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['yy-YY'] = "
+    + JSON.stringify({ 'Comment': 'Kopiere to the file' }, null, 1)
+    + ";\n/* EONP is a protocol name, so its value is EONP in every language */\n");
+  writeFileSync(join(tmp, 'zz-ZZ.js'), "window.LUCIDTR = notAnObject;\n");
+  const shape = scanPacks(tmp);
+  const readTrailingComment = shape.hits.some(h => h.code === 'yy-YY' && h.key === 'Comment');
+  const namedUnreadable = shape.unreadable.length === 1 && /zz-ZZ\.js/.test(shape.unreadable[0]);
+  const counted = shape.files === 3 && shape.packs === 2;
+  const shapesOk = readTrailingComment && namedUnreadable && counted;
+  console.log('SELFTEST ' + (shapesOk ? 'PASS' : 'FAIL') + ': a pack with a comment after the object must be '
+    + 'read and flagged, an unreadable pack must be named and not silently skipped, and the counts must say '
+    + 'so; got read ' + shape.packs + ' of ' + shape.files + ' file(s), unreadable ' + JSON.stringify(shape.unreadable)
+    + ', trailing-comment pack flagged ' + readTrailingComment);
   try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
-  if (!caught) process.exit(1);
+  if (!caught || !shapesOk) process.exit(1);
 }
 
 /* A clean pass and a pass that read nothing must not look the same. */
@@ -189,6 +211,11 @@ if (!scanned.packs) {
 }
 
 if (scanned.unreadable.length) process.exit(1);
+if (scanned.packs !== scanned.files) {
+  console.log('\nFAIL: read ' + scanned.packs + ' of ' + scanned.files + ' pack file(s) in ' + DIR + ' with no '
+    + 'unreadable pack reported, so the count and the directory disagree.');
+  process.exit(1);
+}
 
 if (fresh.length && !flag('accept-new')) {
   console.log('\nFAIL: ' + fresh.length + ' half-translated string(s) not in the baseline. Fix them, or run '
