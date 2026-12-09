@@ -188,6 +188,17 @@
       rings.forEach(function (r) { root.appendChild(r); });
       root.appendChild(box);
       (document.body || document.documentElement).appendChild(root);
+      /* Hand-over signal for a native wrapper. From this line the cover is in the document and no paint
+         has happened yet, so the first frame the page draws already carries the mark on the flat fill - the
+         same picture the Android launch drawable shows. A wrapper that releases its platform splash on this
+         signal cannot uncover a blank frame, which is what releasing on a timer or on "page loaded" risks.
+         data-cortex-cover moves ready -> animated (the first motion frame is drawn) -> done (overlay gone);
+         window.CORTEXOpen.coverReady is the same fact for script. */
+      try {
+        document.documentElement.setAttribute('data-cortex-cover', 'ready');
+        window.CORTEXOpen = window.CORTEXOpen || {};
+        window.CORTEXOpen.coverReady = true;
+      } catch (e) {}
       /* The static layer from index.html has done its job the moment this one is in the document:
          same background, same mark, so the handover is invisible and the animated overlay owns the
          screen from here. Removing it keeps one opening screen, not two. */
@@ -272,6 +283,7 @@
         /* the visual end is the CSS animation's job; this only cleans the node up */
         if (done) return;
         done = true;
+        try { document.documentElement.setAttribute('data-cortex-cover', 'done'); } catch (e) {}
         try { if (poll) { clearInterval(poll); poll = 0; } } catch (e) {}
         cancelAnimationFrame(raf);
         try {
@@ -285,6 +297,7 @@
       var frame = function (now) {
         if (done) return;
         frames++;
+        if (frames === 1) { try { document.documentElement.setAttribute('data-cortex-cover', 'animated'); } catch (e) {} }
         if (!t0) t0 = now;
         var t = (now - t0) / 1000;
         var grow = eio(sg(t, 0.18, 1.10));
@@ -351,7 +364,7 @@
     }
   }
 
-  window.CORTEXOpen = { play: play, nextStyle: nextStyle };
+  window.CORTEXOpen = Object.assign(window.CORTEXOpen || {}, { play: play, nextStyle: nextStyle });
 
   /* Auto-start from our own script tag: no inline call, so the page's CSP hashes stay valid. */
   try {

@@ -985,7 +985,11 @@ body[data-ui="phone"] #screen { inset: 0 !important; padding: var(--sat) var(--s
 body[data-ui="phone"] .window.sheet { inset: var(--sat) var(--sar) var(--sab) var(--sal) !important; }
 body[data-ui="phone"] .home.os { padding-top: 14px; }
 .os-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: relative; }
-.os-search input { flex: 1; min-width: 0; }
+/* The field never squeezes below a usable width. flex:1 with min-width:0 let the three 44px buttons
+   take the row at a very narrow viewport and left the field 52px wide, which cut its own placeholder
+   to "S..." (measured at a 260 CSS px viewport; at 390 the field is 182px and "Search" fits). Below
+   about 272px the row now wraps instead, and the field takes the full line. */
+.os-search input { flex: 1; min-width: 88px; }
 .hs-btns { display: none; gap: 6px; flex: none; }
 body[data-ui="phone"] .hs-btns { display: flex; }
 .hs-b { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.07); color: var(--text); font-size: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
