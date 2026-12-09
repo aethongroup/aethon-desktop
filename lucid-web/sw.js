@@ -1,4 +1,4 @@
-const C = "v868";
+const C = "unstamped";
 const FILES = ["./",
   "viewer",
   "app.js",
