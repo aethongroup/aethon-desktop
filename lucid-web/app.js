@@ -1608,6 +1608,58 @@ let voiceOn = false, voiceMuted = false, lastVoiceReply = '';
 let callStream = null, callCtx = null, callAn = null, callTimer = null, callRec = null, callChunks = [];
 let lastHeardText = '';
 let callState = 'idle', heard = false, lastLoud = 0, recStart = 0, noise = 0.01, calib = 0, calibN = 0, loudRun = 0, speakLoud = 0, ttsAudio = null;
+/* One record per turn, so a gate can be argued from what the phone actually did rather than from a
+   number I typed into a report: when the recording stopped, when the last speech sample was, when the
+   first sound of the reply came out, what bitrate the recorder really chose, and whether the reply
+   started speaking from a clause (a partial) or waited for a whole sentence. */
+let turnRec = null; const voiceTurns = [];
+function turnOpen(rec) {
+  if (turnRec) turnClose();
+  turnRec = { recStart: recStart, stopAt: 0, heardAt: 0, firstSoundAt: 0, bitrate: null, mime: '', blobBytes: 0, recordedMs: 0, text: '', sttMs: 0, sttVia: '', firstCut: '', regenerated: false, segments: 0 };
+  try { turnRec.bitrate = rec && rec.audioBitsPerSecond ? Number(rec.audioBitsPerSecond) : null; } catch (e) {}
+  return turnRec;
+}
+function turnClose() {
+  const t = turnRec; turnRec = null;
+  if (!t) return null;
+  voiceTurns.push(t);
+  if (voiceTurns.length > 20) voiceTurns.shift();
+  return t;
+}
+function markFirstSound() {
+  if (turnRec && !turnRec.firstSoundAt) turnRec.firstSoundAt = Date.now();
+}
+/* The gate the voice loop has to clear, written as one pure function so it can be run against a list
+   of turns without a phone: stop-to-sound p90, the fraction of turns that answered from a partial
+   without regenerating it, and a bitrate on every turn (a guess is not a measurement). */
+function voiceGate(turns, opt) {
+  const o = opt || {};
+  const floor = o.partialFloor == null ? 0.5 : o.partialFloor;
+  const p90Max = o.stopToSoundP90Max == null ? 1200 : o.stopToSoundP90Max;
+  const maxCap = o.stopToSoundMaxCap == null ? 2500 : o.stopToSoundMaxCap;
+  const t = (turns || []).filter(x => x && x.stopAt && x.text);
+  const bad = [];
+  if (!t.length) return { ok: false, bad: ['no turns recorded'], n: 0, stopToSoundP90: null, stopToSoundMax: null, partialFraction: 0 };
+  const noRate = t.filter(x => !x.bitrate).length;
+  if (noRate) bad.push(noRate + ' turn(s) with no recorder bitrate');
+  const noSound = t.filter(x => !x.firstSoundAt).length;
+  if (noSound) bad.push(noSound + ' turn(s) with no sound at all');
+  const lat = t.filter(x => x.firstSoundAt).map(x => x.firstSoundAt - x.stopAt).sort((a, b) => a - b);
+  const p90 = lat.length ? lat[Math.min(lat.length - 1, Math.ceil(lat.length * 0.9) - 1)] : null;
+  if (p90 != null && p90 > p90Max) bad.push('stop-to-sound p90 ' + p90 + ' ms over ' + p90Max);
+  /* p90 alone lets one terrible turn through: nine fast turns and one five-second wait still puts the
+     fifth percentile well under the ceiling, and the turn he remembers is the five-second one. */
+  const worst = lat.length ? lat[lat.length - 1] : null;
+  if (worst != null && worst > maxCap) bad.push('stop-to-sound worst case ' + worst + ' ms over ' + maxCap);
+  const partial = t.filter(x => x.firstCut === 'clause' && !x.regenerated).length;
+  const frac = partial / t.length;
+  if (frac < floor) bad.push('partial-answer fraction ' + frac.toFixed(2) + ' under floor ' + floor);
+  const regen = t.filter(x => x.regenerated).length;
+  if (regen) bad.push(regen + ' turn(s) regenerated a segment');
+  return { ok: bad.length === 0, bad: bad, n: t.length, stopToSoundP90: p90, stopToSoundMax: lat.length ? lat[lat.length - 1] : null, partialFraction: frac };
+}
+window.__lucidVoiceTurns = () => voiceTurns.slice();
+window.__lucidVoiceGate = (opt) => voiceGate(voiceTurns, opt);
 
 const hasArabic = (s) => /[\u0600-\u06FF]/.test(s);
 /* ---------------- the language comes from what he says ----------------
@@ -1796,32 +1848,47 @@ function beginListen() {
   setCall('listen', t('listening'));
 }
 async function sttRequest(b64, lang, mime) {
+  const t0 = Date.now();
   try {
     const body = lang ? { audio: b64, lang } : { audio: b64 };
     if (mime) body.mime = String(mime).split(';')[0];
     const r = await fetch(apiUrl('/api/stt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = r.ok ? await r.json() : {};
-    return String(j.text || '').trim();
-  } catch (e) { return ''; }
+    /* Which recogniser answered is part of the record: a turn that fell back is a different turn. */
+    return { text: String(j.text || '').trim(), via: String(j.via || ''), ms: Date.now() - t0 };
+  } catch (e) { return { text: '', via: '', ms: Date.now() - t0 }; }
 }
 function finishUtterance() {
   if (callState !== 'listen') return;
   setCall('think', t('waitReply'));
   const rec = callRec;
+  turnOpen(rec);
+  turnRec.stopAt = Date.now(); turnRec.heardAt = lastLoud;
   rec.onstop = async () => {
     const blob = new Blob(callChunks, { type: rec.mimeType || 'audio/webm' });
     callChunks = [];
+    if (turnRec) { turnRec.blobBytes = blob.size; turnRec.mime = blob.type; turnRec.recordedMs = Date.now() - turnRec.recStart; }
+    /* No speech, no upload. A turn that never crossed the calibrated floor costs a request on the free
+       tier and can only come back empty, so it is dropped here rather than at the recogniser. The
+       record keeps the dropped turn with no text, and the gate ignores turns that heard nothing. */
+    if (!heard || (turnRec && turnRec.recordedMs < 300)) {
+      if (turnRec) { turnRec.dropped = 'no speech'; turnClose(); }
+      if (voiceOn) beginListen();
+      return;
+    }
     try {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
       /* With no override the language is not sent at all, so the recogniser detects it on the
          sentence being spoken now instead of the one before it: the first sentence of a call used
          to be forced into the language of the screen. An override still pins it. */
       const override = (S.reply && S.reply !== 'auto') ? S.reply.slice(0, 2) : null;
-      let text = await sttRequest(b64, override, blob.type);
+      let res = await sttRequest(b64, override, blob.type);
+      let text = res.text;
       if (!override && text.length < 2) {
         const hint = detectLang(lastHeardText) || window.__callLang || (isAr() ? 'ar' : 'en');
-        text = await sttRequest(b64, hint, blob.type);
+        res = await sttRequest(b64, hint, blob.type); text = res.text;
       }
+      if (turnRec) { turnRec.text = text; turnRec.sttMs = res.ms; turnRec.sttVia = res.via; }
       if (!voiceOn) return;
       if (text.length < 2) { beginListen(); return; }
       $('#voiceTranscript').textContent = text;
@@ -1852,7 +1919,10 @@ function voiceFeed(acc) {
   if (cut <= vqSent) return;
   const seg = clean.slice(vqSent, cut).trim();
   vqSent = cut;
-  if (seg.length > 1) { vqItems.push(seg); voiceQPump(); }
+  /* The first cut of a turn is the one that decides how soon he hears anything, so record whether it
+     was a whole sentence or a clause spoken before the sentence was finished. */
+  if (turnRec && !turnRec.firstCut) turnRec.firstCut = /[.!?\u061F\n]$/.test(seg) ? 'sentence' : 'clause';
+  if (seg.length > 1) { vqItems.push(seg); if (turnRec) turnRec.segments++; voiceQPump(); }
 }
 function voiceFlush() {
   const c = activeChat();
@@ -2048,7 +2118,7 @@ async function playStream(txt, lang, run) {
     /* A chunk can end on an odd byte; the leftover goes to the next one so no sample is split. */
     const even = merged.length - (merged.length % 2);
     carry = merged.slice(even);
-    if (even) { ttsSchedule(ctx, merged.subarray(0, even), rate); started = true; }
+    if (even) { ttsSchedule(ctx, merged.subarray(0, even), rate); if (!started) markFirstSound(); started = true; }
   }
   if (!started) return false;
   while (ttsNodes.length && run === ttsRun) await new Promise(res => setTimeout(res, 40));
@@ -2068,7 +2138,7 @@ async function playChunk(txt, lang, run) {
   await new Promise((res, rej) => {
     ttsEl.onended = () => { URL.revokeObjectURL(url); window.__tts && window.__tts.push('end'); res(); };
     ttsEl.onerror = () => rej(new Error('audio error'));
-    ttsEl.onplaying = () => { window.__tts && window.__tts.push('play'); };
+    ttsEl.onplaying = () => { markFirstSound(); window.__tts && window.__tts.push('play'); };
     ttsEl.muted = false; ttsEl.volume = 1;
     let started = false;
     const wd = setTimeout(() => { if (!started) { try { ttsEl.pause(); } catch (e) {} rej(new Error('audio silent')); } }, 6000);
@@ -2128,6 +2198,7 @@ function stopSpeaking() {
   if (ttsEl) { try { ttsEl.pause(); } catch (e) {} }
 }
 function endVoice() {
+  turnClose();
   voiceOn = false; stopSpeaking(); clearInterval(callTimer);
   try { if (callRec && callRec.state !== 'inactive') { callRec.onstop = null; callRec.stop(); } } catch (e) {}
   if (callStream) callStream.getTracks().forEach(t => t.stop());
