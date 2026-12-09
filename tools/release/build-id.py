@@ -26,6 +26,14 @@ def tree_id(webdir):
         for n in sorted(names):
             path = os.path.join(base, n)
             rel = os.path.relpath(path, webdir).replace(os.sep, "/")
+            # Files the host reads as configuration are not part of the served payload: Pages never
+            # answers a request for _headers, so a tree pulled back from the site cannot contain it.
+            # The id has to be derivable from the served bytes, or the round trip can never pass -
+            # and it could not: the built tree gave v4cb922e and the same tree pulled from the site
+            # gave va3e5016, and the only difference was _headers. The manifest already excludes
+            # these files for the same reason.
+            if os.path.basename(rel).startswith("_"):
+                continue
             # The i18n packs are generated at build time from their .json neighbours, so they are derived
             # too: counting them would make the id depend on whether a build had run in this copy yet.
             if rel.startswith("i18n/") and rel.endswith(".js") and os.path.exists(os.path.join(webdir, rel[:-3] + ".json")):
