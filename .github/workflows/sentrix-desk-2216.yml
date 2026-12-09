@@ -302,6 +302,36 @@ jobs:
                   Write-Host ("  cpu seconds {0:N2} then {1:N2} over 5 s: {2}" -f $c1, $c2, $verdict)
                 }
               } catch { Write-Host "--- the processor reading failed: $($_.Exception.Message)" }
+              # The hook ends before the payload extracts, and the setup wrote nothing at all - no files under the
+              # install dir, ident-ps.log zero bytes - which is a setup waiting on an exec call whose pipe never
+              # closes as much as it is a dialog. So read the tree: a grandchild that outlived the hook holds the
+              # handle, and the setup sits idle with a window up and nothing to show for it.
+              Write-Host "--- the setup's process tree (a grandchild that outlived the hook keeps the exec pipe open):"
+              try {
+                $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId, Name, CommandLine, CreationDate)
+                Write-Host ("  {0} processes visible to this session" -f $all.Count)
+                $kids = @($all | Where-Object { $_.ParentProcessId -eq $p.Id })
+                Write-Host ("  direct children of the setup (pid {0}): {1}" -f $p.Id, $kids.Count)
+                if ($kids.Count -eq 0) { Write-Host "    none, so nothing the setup started is still alive" }
+                foreach ($k in $kids) {
+                  Write-Host ("    {0} pid={1} ppid={2} started={3}" -f $k.Name, $k.ProcessId, $k.ParentProcessId, $k.CreationDate)
+                  Write-Host ("      cmdline: {0}" -f $k.CommandLine)
+                  $gk = @($all | Where-Object { $_.ParentProcessId -eq $k.ProcessId })
+                  foreach ($g in $gk) {
+                    Write-Host ("      grandchild: {0} pid={1} ppid={2} started={3}" -f $g.Name, $g.ProcessId, $g.ParentProcessId, $g.CreationDate)
+                    Write-Host ("        cmdline: {0}" -f $g.CommandLine)
+                    $gg = @($all | Where-Object { $_.ParentProcessId -eq $g.ProcessId })
+                    foreach ($h in $gg) { Write-Host ("        great-grandchild: {0} pid={1} ppid={2} cmdline: {3}" -f $h.Name, $h.ProcessId, $h.ParentProcessId, $h.CommandLine) }
+                  }
+                }
+                Write-Host "  anything alive that the hook could have left behind:"
+                $left = @($all | Where-Object { ($_.Name -match '^(cmd|powershell|pwsh|conhost|robocopy|msiexec|Sentrix|IDENT)\.exe$') -or ($_.CommandLine -and ($_.CommandLine -match 'ident-migrate' -or $_.CommandLine -match 'sentrix-old-uninstall')) })
+                if ($left.Count -eq 0) { Write-Host "    none: no cmd, powershell, conhost, robocopy or migration process was alive at this second" }
+                $left | ForEach-Object {
+                  Write-Host ("    {0} pid={1} ppid={2} started={3}" -f $_.Name, $_.ProcessId, $_.ParentProcessId, $_.CreationDate)
+                  Write-Host ("      cmdline: {0}" -f $_.CommandLine)
+                }
+              } catch { Write-Host "--- the process tree read failed: $($_.Exception.Message)" }
               Write-Host "--- the setup's own window, control by control (control id | class | enabled | visible | text):"
               try {
                 if (-not ("Win2" -as [type])) {
@@ -382,6 +412,7 @@ jobs:
                 if (-not (Test-Path $probe)) {
                   Write-Host "  the view probe is missing at $probe, so neither view was read"
                 } else {
+                  Write-Host "  the harness matches on DisplayName -like 'Sentrix*' (Entries); the hook's script matches the same field with the same pattern, so a filter that rejected the entry would have to be rejecting the DisplayName itself - the probe prints each one in brackets for exactly that"
                   Write-Host "  [64-bit reader, the harness's own view]"
                   & $probe | ForEach-Object { Write-Host ("    " + $_) }
                   Write-Host "  [32-bit reader, the same bitness as the hook]"
