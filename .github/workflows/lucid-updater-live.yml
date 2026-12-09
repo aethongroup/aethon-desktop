@@ -42,7 +42,9 @@ jobs:
         run: |
           set -e
           gh release download "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --pattern "${{ inputs.payload_asset }}" --dir /tmp/pl --clobber
-          test "$(md5sum /tmp/pl/${{ inputs.payload_asset }} | cut -d' ' -f1)" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          _got_tmp_pl_inputs_payload_asset="$(md5sum /tmp/pl/${{ inputs.payload_asset }} | cut -d' ' -f1 || true)"
+          [ -n "${_got_tmp_pl_inputs_payload_asset}" ] || { echo "FAIL: nothing was compared: /tmp/pl/${{ inputs.payload_asset }} gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_tmp_pl_inputs_payload_asset" = "${{ inputs.payload_md5 }}" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx work && mkdir -p /tmp/plx work && tar xzf /tmp/pl/${{ inputs.payload_asset }} -C /tmp/plx
           cp -r /tmp/plx/* work/
           test -f work/main.js && test -f work/qa/updater-e2e.js || { echo "FAIL: the payload carries no shell or no updater harness"; exit 1; }

@@ -19,7 +19,9 @@ jobs:
           unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon.js | grep -o "VER='[0-9.]*'" | tee eo1122/webver.txt
           grep -q "VER='0.47'" eo1122/webver.txt
           unzip -l eo1122/EON-Android-1.12.2.apk | grep -c 'assets/public/film-' | tee eo1122/films.txt
-          test "$(cat eo1122/films.txt)" = "4"
+          _read_eo1122_films_txt="$(cat eo1122/films.txt 2>/dev/null || true)"
+          [ -n "${_read_eo1122_films_txt}" ] || { echo "FAIL: nothing was compared: eo1122/films.txt was never read (missing or empty)"; exit 1; }
+          [ "${_read_eo1122_films_txt}" = "4" ] || { echo "FAIL: eo1122/films.txt reads ${_read_eo1122_films_txt}, not 4"; exit 1; }
           unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon-splash.js | grep -q 'pointer-events:none'
           unzip -p eo1122/EON-Android-1.12.2.apk assets/public/eon-splash.js | grep -q 'prefers-reduced-motion'
           $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging eo1122/EON-Android-1.12.2.apk | grep -q "versionCode='11202'" && echo "public APK is 1.12.2 versionCode 11202"

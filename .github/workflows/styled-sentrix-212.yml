@@ -400,5 +400,7 @@ jobs:
           set -e
           ls -lR win lin | head -30
           test -f win/${{ matrix.p }}-Setup.exe
-          if [ "$(gh release view sentrix-v2.1.0 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then gh release delete sentrix-v2.1.0 --repo ${{ github.repository }} --yes; fi
+          _draft_sentrix_v2_1_0="$(gh release view sentrix-v2.1.0 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null || true)"
+          if [ -z "$_draft_sentrix_v2_1_0" ]; then echo "nothing was compared: gh could not read sentrix-v2.1.0, so whether it is a draft is unknown and no delete is attempted"; fi
+          if [ "$_draft_sentrix_v2_1_0" = "true" ]; then gh release delete sentrix-v2.1.0 --repo ${{ github.repository }} --yes; fi
           gh release create ${{ matrix.tag }} --draft win/${{ matrix.p }}-Setup.exe lin/*.AppImage lin/*.deb --repo ${{ github.repository }} --title "${{ matrix.p }} Desktop v${{ matrix.ver }}" --notes "Sentrix desktop app v${{ matrix.ver }}: the full automation engine on your computer, with its own database - it works offline. New in 2.1.1: Mac-style window controls in the AETHON title bar. 2.1.0 added safe database updates with automatic backup, a What's new screen, feedback from Settings, and a server-wide switch for AI features. Windows Setup with a random setup style each run, plus Linux AppImage and deb. Unsigned: Windows SmartScreen may warn (More info, Run anyway). Updates the earlier Sentrix desktop app in place. All 98 languages are checked in the real app on the CI runner (screenshots per language)."

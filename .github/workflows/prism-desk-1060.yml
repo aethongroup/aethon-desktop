@@ -46,12 +46,20 @@ jobs:
           done
           test -s /tmp/pl/prism-desktop-1.0.60-source.tar.gz || { echo "FAIL: the payload tarball could not be downloaded"; exit 1; }
           test -s /tmp/pl/manifest.json || { echo "FAIL: the pack manifest could not be downloaded"; exit 1; }
-          test "$(md5sum /tmp/pl/prism-desktop-1.0.60-source.tar.gz | cut -d' ' -f1)" = "5e325e7ff9babbc7c03f5862942bfb42" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          _got_tmp_pl_prism_desktop_1_0_60_source_t="$(md5sum /tmp/pl/prism-desktop-1.0.60-source.tar.gz | cut -d' ' -f1 || true)"
+          [ -n "${_got_tmp_pl_prism_desktop_1_0_60_source_t}" ] || { echo "FAIL: nothing was compared: /tmp/pl/prism-desktop-1.0.60-source.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_tmp_pl_prism_desktop_1_0_60_source_t" = "5e325e7ff9babbc7c03f5862942bfb42" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/prism-desktop-1.0.60-source.tar.gz -C /tmp/plx
           cp -r /tmp/plx work
-          test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "b054eaab689f43a400f4e37e523f2c2c" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
-          test "$(md5sum work/app/sw.js | cut -d' ' -f1)" = "9177c7b3d23d1db8e94ca970e76115b6" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "3f8d22ad20850cea8d409ad06334a5ac" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          _got_work_app_index_html="$(md5sum work/app/index.html | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_app_index_html}" ] || { echo "FAIL: nothing was compared: work/app/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_app_index_html" = "b054eaab689f43a400f4e37e523f2c2c" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
+          _got_work_app_sw_js="$(md5sum work/app/sw.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_app_sw_js}" ] || { echo "FAIL: nothing was compared: work/app/sw.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_app_sw_js" = "9177c7b3d23d1db8e94ca970e76115b6" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
+          _got_work_main_js="$(md5sum work/main.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_main_js" = "3f8d22ad20850cea8d409ad06334a5ac" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
           node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }
@@ -394,12 +402,20 @@ jobs:
           # let an updater-less main.js ship. The pack manifest is unchanged and still lives in v88.
           gh release download prism-payload-v93 --repo ${{ github.repository }} --pattern 'prism-desktop-1.0.60-source.tar.gz' --dir /tmp/pl --clobber
           gh release download packs-prism-1.0.60 --repo ${{ github.repository }} --pattern 'manifest.json' --dir /tmp/pl --clobber
-          test "$(md5sum /tmp/pl/prism-desktop-1.0.60-source.tar.gz | cut -d' ' -f1)" = "5e325e7ff9babbc7c03f5862942bfb42" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
+          _got_tmp_pl_prism_desktop_1_0_60_source_t="$(md5sum /tmp/pl/prism-desktop-1.0.60-source.tar.gz | cut -d' ' -f1 || true)"
+          [ -n "${_got_tmp_pl_prism_desktop_1_0_60_source_t}" ] || { echo "FAIL: nothing was compared: /tmp/pl/prism-desktop-1.0.60-source.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_tmp_pl_prism_desktop_1_0_60_source_t" = "5e325e7ff9babbc7c03f5862942bfb42" || { echo "FAIL: the payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/plx && mkdir -p /tmp/plx && tar xzf /tmp/pl/prism-desktop-1.0.60-source.tar.gz -C /tmp/plx
           cp -r /tmp/plx work
-          test "$(md5sum work/app/index.html | cut -d' ' -f1)" = "b054eaab689f43a400f4e37e523f2c2c" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
-          test "$(md5sum work/app/sw.js | cut -d' ' -f1)" = "9177c7b3d23d1db8e94ca970e76115b6" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
-          test "$(md5sum work/main.js | cut -d' ' -f1)" = "3f8d22ad20850cea8d409ad06334a5ac" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
+          _got_work_app_index_html="$(md5sum work/app/index.html | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_app_index_html}" ] || { echo "FAIL: nothing was compared: work/app/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_app_index_html" = "b054eaab689f43a400f4e37e523f2c2c" || { echo "FAIL: payload index.html is not the verified one"; exit 1; }
+          _got_work_app_sw_js="$(md5sum work/app/sw.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_app_sw_js}" ] || { echo "FAIL: nothing was compared: work/app/sw.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_app_sw_js" = "9177c7b3d23d1db8e94ca970e76115b6" || { echo "FAIL: payload sw.js is not the verified one"; exit 1; }
+          _got_work_main_js="$(md5sum work/main.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_main_js}" ] || { echo "FAIL: nothing was compared: work/main.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_main_js" = "3f8d22ad20850cea8d409ad06334a5ac" || { echo "FAIL: payload main.js is not the verified one"; exit 1; }
           node tools/release/mainjs-guard.mjs --product prism --payload-main work/main.js --repo-main prism/desk-src/main.js || { echo "FAIL: the packaged main.js is not the repo main.js, or it cannot update itself"; exit 1; }
           test "$(ls work/app/i18n/*.json | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 json packs"; exit 1; }
           test "$(ls work/app/i18n/*.js | wc -l)" = "96" || { echo "FAIL: payload does not carry 96 js packs"; exit 1; }

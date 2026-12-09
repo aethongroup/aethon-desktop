@@ -32,8 +32,12 @@ jobs:
           if $BT/aapt dump xmltree --file AndroidManifest.xml PRISM-Android.apk | grep -qi debuggable; then echo "FAIL: the published APK is debuggable"; exit 1; fi
           $BT/apksigner verify --print-certs PRISM-Android.apk | grep -q 'fa3ea50ea74847ac9a012dfff90d55360c59c11c54535726c7fe74ffa3944e76' || { echo "FAIL: the APK is not signed with the established PRISM key"; exit 1; }
           unzip -o -q PRISM-Android.apk 'assets/*' -d payload
-          test "$(sha256sum payload/assets/index.html | cut -d' ' -f1)" = "90a638233c887df655394d177847bbb843d840350f8159e3286545cf57445caa" || { echo "FAIL: the packaged index.html is not the v93 payload"; exit 1; }
-          test "$(sha256sum payload/assets/sw.js | cut -d' ' -f1)" = "cdd03a48a88aa19a8c3e5b08973c29ff32dfae700804c33af8a820e42739db59" || { echo "FAIL: the packaged sw.js is not the v93 payload"; exit 1; }
+          _got_payload_assets_index_html="$(sha256sum payload/assets/index.html | cut -d' ' -f1 || true)"
+          [ -n "${_got_payload_assets_index_html}" ] || { echo "FAIL: nothing was compared: payload/assets/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_payload_assets_index_html" = "90a638233c887df655394d177847bbb843d840350f8159e3286545cf57445caa" || { echo "FAIL: the packaged index.html is not the v93 payload"; exit 1; }
+          _got_payload_assets_sw_js="$(sha256sum payload/assets/sw.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_payload_assets_sw_js}" ] || { echo "FAIL: nothing was compared: payload/assets/sw.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_payload_assets_sw_js" = "cdd03a48a88aa19a8c3e5b08973c29ff32dfae700804c33af8a820e42739db59" || { echo "FAIL: the packaged sw.js is not the v93 payload"; exit 1; }
           test -f payload/assets/prism-intro.mp4 || { echo "FAIL: the opening film is missing"; exit 1; }
           echo "APK read-back ok: 1.0.60 / 32 / v93 payload by hash / film present"
       - name: Write the UI probe

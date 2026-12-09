@@ -629,7 +629,9 @@ jobs:
           set -e
           ls -lR win lin | head -30
           test -f win/${{ matrix.p }}-Setup.exe
-          if [ "$(gh release view forge-desktop-v1.0.16 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then gh release delete forge-desktop-v1.0.16 --repo ${{ github.repository }} --yes; fi
+          _draft_forge_desktop_v1_0_16="$(gh release view forge-desktop-v1.0.16 --repo ${{ github.repository }} --json isDraft -q .isDraft 2>/dev/null || true)"
+          if [ -z "$_draft_forge_desktop_v1_0_16" ]; then echo "nothing was compared: gh could not read forge-desktop-v1.0.16, so whether it is a draft is unknown and no delete is attempted"; fi
+          if [ "$_draft_forge_desktop_v1_0_16" = "true" ]; then gh release delete forge-desktop-v1.0.16 --repo ${{ github.repository }} --yes; fi
           cp win/${{ matrix.p }}-Setup.exe ./${{ matrix.p }}-Setup.exe
           cp lin/*.AppImage ./
           cp lin/*.deb ./

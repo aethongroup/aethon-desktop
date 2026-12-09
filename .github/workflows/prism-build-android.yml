@@ -79,7 +79,9 @@ jobs:
           MANIFEST="${{ inputs.payload_tag }}"
           BASE="https://github.com/${{ github.repository }}/releases/download/$MANIFEST"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
-          test "$(jq -r .payload_tag /tmp/manifest.json)" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
+          _jq_payload_tag="$(jq -r .payload_tag /tmp/manifest.json || true)"
+          [ -n "${_jq_payload_tag}" ] || { echo "FAIL: nothing was compared: jq printed nothing for /tmp/manifest.json"; exit 1; }
+          test "$_jq_payload_tag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
           # The payload carries one source tarball; the manifest names it and its hash. Older PRISM
           # payloads called it .assets.desktop, so both shapes are read rather than guessed.
           NAME=$(jq -r '.assets.desktop.name // .assets.android.name // .assets.source.name // empty' /tmp/manifest.json)
@@ -106,7 +108,10 @@ jobs:
           # Six empty reads must not fall out of the loop as success: the curl above is tolerant of a
           # 404 while a release settles, so the settled state is asserted here, once, in the open.
           test -s /tmp/payload.tar.gz || { echo "FAIL: nothing was ever read back from $BASE/$NAME, so there is no payload to build from"; exit 1; }
-          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
+          _got_tmp_payload_tar_gz="$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1 || true)"
+          [ -n "${_got_tmp_payload_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/payload.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
+          [ -n "${SHA:-}" ] || { echo "FAIL: nothing was compared: SHA is empty, so /tmp/payload.tar.gz had nothing to be compared against"; exit 1; }
+          test "$_got_tmp_payload_tar_gz" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
 
       - name: Put the payload's app/ into the wrapper and check what landed
         shell: bash
@@ -134,7 +139,9 @@ jobs:
           WEBV=$(grep -oE 'CACHE="prism-static-[^"]+"' prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the bundled sw.js has no cache version"; exit 1; }
           echo "bundled web build: $WEBV"
-          test "$(grep -o 'dev.aethongroup.prism' prism-android-src/app/build.gradle | head -1)" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package"; exit 1; }
+          _match_1="$(grep -o 'dev.aethongroup.prism' prism-android-src/app/build.gradle | head -1 || true)"
+          [ -n "${_match_1}" ] || { echo "FAIL: nothing was compared: -1 carries no match, so the read gave nothing"; exit 1; }
+          test "$_match_1" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package"; exit 1; }
           grep -q 'android:scheme="aethonprism"' prism-android-src/app/src/main/AndroidManifest.xml || { echo "FAIL: the wrapper does not register aethonprism://"; exit 1; }
 
       - name: The payload's web build must not be older than the site's
@@ -372,7 +379,11 @@ jobs:
           rm -rf /tmp/back && mkdir -p /tmp/back
           gh release download "${{ inputs.tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/back --clobber
           BACK=$(ls /tmp/back/*.apk | head -1)
-          test "$(sha256sum "$BACK" | cut -d' ' -f1)" = "$(sha256sum "$APK" | cut -d' ' -f1)" || { echo "FAIL: the published file is not the one this build produced"; exit 1; }
+          _got_back="$(sha256sum "$BACK" | cut -d' ' -f1 || true)"
+          _want_back="$(sha256sum "$APK" | cut -d' ' -f1 || true)"
+          [ -n "${_got_back}" ] || { echo "FAIL: nothing was compared: $BACK gave no hash (it was missing or unreadable)"; exit 1; }
+          [ -n "${_want_back}" ] || { echo "FAIL: nothing was compared: the right-hand read (sha256sum "$APK" | cut -d' ' -f1) gave no hash"; exit 1; }
+          test "$_got_back" = "$_want_back" || { echo "FAIL: the published file is not the one this build produced"; exit 1; }
           echo "published and read back: $(basename "$BACK") $(stat -c%s "$BACK") bytes"
           sha256sum "$BACK"
 

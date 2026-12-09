@@ -72,7 +72,10 @@ jobs:
           # When the run names the asset, the file that gets installed has to be
           # that asset - not whichever file the pattern matched first.
           if [ -n "${{ inputs.release_asset }}" ]; then
-            [ "$(basename "$APK")" = "${{ inputs.release_asset }}" ] || { echo "FAIL: picked $(basename "$APK"), not the requested ${{ inputs.release_asset }}"; exit 1; }
+            [ -n "$APK" ] || { echo "FAIL: nothing was compared: no APK path was found to compare"; exit 1; }
+            _base="$(basename "$APK" || true)"
+            [ -n "${_base}" ] || { echo "FAIL: nothing was compared: basename printed nothing for $APK"; exit 1; }
+            [ "$_base" = "${{ inputs.release_asset }}" ] || { echo "FAIL: picked $(basename "$APK"), not the requested ${{ inputs.release_asset }}"; exit 1; }
           fi
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           echo "--- downloaded $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"

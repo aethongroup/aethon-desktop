@@ -97,7 +97,9 @@ jobs:
             grep -q 'versionName=1.0.35' ev/after.txt
             grep firstInstallTime ev/before.txt | awk -F= '{print $2}' > ev/f0.txt; grep -q "firstInstallTime=$(cat ev/f0.txt)" ev/after.txt
             adb shell pm list packages | grep -c 'dev.aethongroup.prism' > ev/pkgcount.txt
-            [ "$(cat ev/pkgcount.txt)" = "1" ]
+            _read_ev_pkgcount_txt="$(cat ev/pkgcount.txt 2>/dev/null || true)"
+            [ -n "${_read_ev_pkgcount_txt}" ] || { echo "FAIL: nothing was compared: ev/pkgcount.txt was never read (missing or empty)"; exit 1; }
+            [ "${_read_ev_pkgcount_txt}" = "1" ] || { echo "FAIL: ev/pkgcount.txt reads ${_read_ev_pkgcount_txt}, not 1"; exit 1; }
             adb shell svc wifi disable
             adb shell svc data disable
             adb shell cmd connectivity airplane-mode enable

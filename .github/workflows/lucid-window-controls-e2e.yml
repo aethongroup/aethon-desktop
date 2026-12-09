@@ -31,11 +31,17 @@ jobs:
         run: |
           set -e
           gh release download lucid-payload-v63 --repo ${{ github.repository }} --pattern 'lucid-desktop-v63.tar.gz' --dir /tmp/pl --clobber
-          test "$(md5sum /tmp/pl/lucid-desktop-v63.tar.gz | cut -d' ' -f1)" = "7d80582aecd2c68664b71263d5516642" || { echo "FAIL: payload tarball is not the verified one"; exit 1; }
+          _got_tmp_pl_lucid_desktop_v63_tar_gz="$(md5sum /tmp/pl/lucid-desktop-v63.tar.gz | cut -d' ' -f1 || true)"
+          [ -n "${_got_tmp_pl_lucid_desktop_v63_tar_gz}" ] || { echo "FAIL: nothing was compared: /tmp/pl/lucid-desktop-v63.tar.gz gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_tmp_pl_lucid_desktop_v63_tar_gz" = "7d80582aecd2c68664b71263d5516642" || { echo "FAIL: payload tarball is not the verified one"; exit 1; }
           rm -rf /tmp/p && mkdir -p /tmp/p && tar xzf /tmp/pl/lucid-desktop-v63.tar.gz -C /tmp/p
           mkdir -p work && cp -r /tmp/p/. work/
-          test "$(md5sum work/www/index.html | cut -d' ' -f1)" = "35929760a660b3265afb15816cd659ae" || { echo "FAIL: payload index.html is not v63"; exit 1; }
-          test "$(md5sum work/www/app.js | cut -d' ' -f1)" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
+          _got_work_www_index_html="$(md5sum work/www/index.html | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_www_index_html}" ] || { echo "FAIL: nothing was compared: work/www/index.html gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_www_index_html" = "35929760a660b3265afb15816cd659ae" || { echo "FAIL: payload index.html is not v63"; exit 1; }
+          _got_work_www_app_js="$(md5sum work/www/app.js | cut -d' ' -f1 || true)"
+          [ -n "${_got_work_www_app_js}" ] || { echo "FAIL: nothing was compared: work/www/app.js gave no hash (it was missing or unreadable)"; exit 1; }
+          test "$_got_work_www_app_js" = "0a51efd4a1470e3ab6bb5b0862b62acc" || { echo "FAIL: payload app.js is not the expected build"; exit 1; }
           grep -q 'ab-dot' work/www/lucid-device.js || { echo "FAIL: the payload does not draw the mac-style dots"; exit 1; }
           grep -q 'ab-dot' work/main.js work/preload.js || true
           echo "payload verified: web v63, dots present"
