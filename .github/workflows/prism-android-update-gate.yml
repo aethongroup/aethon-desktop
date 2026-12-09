@@ -1,0 +1,107 @@
+name: PRISM Android update gate (install over the previous release, keep the data)
+# The language gate installs a build onto an empty emulator. A phone that already has PRISM updates in
+# place, and that is refused when the signing certificate or the package id differs, and it loses the
+# user's work when storage is not carried over. A matching certificate fingerprint is evidence; this
+# measures the thing itself: install the previous release, put data into it, `adb install -r` the new
+# one over it, and require the same data, a higher versionCode and a page that paints.
+# Shares the language gate's queue: one emulator job at a time, because two on one host were the cause
+# of every short page read.
+concurrency:
+  group: prism-android-language-gate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Release tag of the version already on the phone (for example prism-android-v1.0.105)
+        required: true
+        type: string
+      to_tag:
+        description: Release tag of the version being offered (for example prism-android-v1.0.106)
+        required: true
+        type: string
+      expected_sha256:
+        description: sha256 the to_tag APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take both published APKs and compare what an update compares
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p old new
+          gh release download "${{ inputs.from_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir old
+          gh release download "${{ inputs.to_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir new
+          OLD=$(find old -name '*.apk' | head -1); NEW=$(find new -name '*.apk' | head -1)
+          test -n "$OLD" || { echo "FAIL: ${{ inputs.from_tag }} carries no APK"; exit 1; }
+          test -n "$NEW" || { echo "FAIL: ${{ inputs.to_tag }} carries no APK"; exit 1; }
+          GOT=$(sha256sum "$NEW" | cut -d' ' -f1)
+          echo "--- old $(basename "$OLD") sha256 $(sha256sum "$OLD" | cut -d' ' -f1)"
+          echo "--- new $(basename "$NEW") $(stat -c%s "$NEW") bytes sha256 $GOT"
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            [ "$GOT" = "${{ inputs.expected_sha256 }}" ] || { echo "FAIL: the download is not the verified file"; exit 1; }
+            echo "PASS: the downloaded bytes are the verified bytes"
+          fi
+          POLD=$(python3 cortex-android-src/gate-port/apk-package.py "$OLD")
+          PNEW=$(python3 cortex-android-src/gate-port/apk-package.py "$NEW")
+          test -n "$POLD" && test -n "$PNEW" || { echo "FAIL: a package id could not be read from the manifests"; exit 1; }
+          [ "$POLD" = "$PNEW" ] || { echo "FAIL: the package id differs ($POLD then $PNEW): this installs beside the old app, it is not an update"; exit 1; }
+          echo "package $PNEW in both"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          vc() { "$BT/aapt2" dump badging "$1" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1; }
+          VOLD=$(vc "$OLD"); VNEW=$(vc "$NEW")
+          echo "versionCode $VOLD then $VNEW"
+          [ "$VNEW" -gt "$VOLD" ] || { echo "FAIL: versionCode does not go up, so Android refuses the update"; exit 1; }
+          "$BT/apksigner" verify --print-certs "$OLD" | grep -i 'certificate SHA-256 digest' | head -1 | tee old-cert.txt
+          "$BT/apksigner" verify --print-certs "$NEW" | grep -i 'certificate SHA-256 digest' | head -1 | tee new-cert.txt
+          # apksigner reads the v2/v3 block the installer reads, which a META-INF listing does not.
+          cmp old-cert.txt new-cert.txt || { echo "FAIL: the signing certificates differ, so the install below will be refused"; exit 1; }
+          echo "PASS: same package, higher versionCode, same certificate"
+          echo "PKG=$PNEW" >> "$GITHUB_ENV"
+          echo "EXPECT_VERSION_CODE=$VNEW" >> "$GITHUB_ENV"
+
+      - name: The filter module imports, since the update check reuses it
+        run: python3 tools/device/arabic_check_test.py
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the old one, plant data, install the new one over it, read the data back
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            python3 -m pip install --quiet websocket-client
+            adb install -r old/*.apk
+            python3 tools/device/update_check.py plant | tee update.txt
+            adb install -r new/*.apk 2>&1 | tee -a update.txt
+            grep -q '^Success' update.txt
+            python3 tools/device/update_check.py verify | tee -a update.txt
+            grep -qF "VERDICT PASS update" update.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-update-gate
+          path: update.txt

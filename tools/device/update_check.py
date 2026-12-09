@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Does an installed PRISM keep its data and open when the next version is installed over it?
+
+The language gate installs a build onto an empty emulator, so it cannot say whether a phone that already
+has the app can update in place. An update is refused when the signing certificate or the package id
+differs, and it loses data when the app's storage is not carried over. Both are measured here on the real
+emulator, in two calls around the install:
+
+  update_check.py plant    open the installed app, write sentinel data into it, read it back
+  update_check.py verify   after `adb install -r`, open the app and require the same data, a settled page
+
+The sentinel is written through the page, the way the app stores its own data: localStorage (the project
+index, a project, the saved language) and an IndexedDB record. A pass means the data the user made before
+the update is there after it. Nothing is a pass because a page opened.
+
+Env: PKG (the package id read from the APK), EXPECT_VERSION_CODE (verify only).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arabic_check as ac  # noqa: E402  (same CDP helpers and settle rule the language gate uses)
+
+SENTINEL = {
+    'prism-projects': json.dumps([{'id': 'gate-sentinel', 'name': 'update gate sentinel', 't': 1}]),
+    'prism-project:gate-sentinel': json.dumps({'name': 'update gate sentinel', 'clips': ['kept']}),
+    'prism-cur': 'gate-sentinel',
+    'prism-lang': 'de',
+}
+IDB_NAME, IDB_STORE, IDB_KEY, IDB_VAL = 'update-gate-db', 'kv', 'sentinel', 'kept-across-update'
+
+PLANT_JS = """(async function(){
+  var S=%s;
+  for (var k in S) localStorage.setItem(k, S[k]);
+  await new Promise(function(res, rej){
+    var r=indexedDB.open(%s,1);
+    r.onupgradeneeded=function(){r.result.createObjectStore(%s);};
+    r.onerror=function(){rej(r.error);};
+    r.onsuccess=function(){var tx=r.result.transaction(%s,'readwrite');tx.objectStore(%s).put(%s,%s);
+      tx.oncomplete=function(){r.result.close();res();};tx.onerror=function(){rej(tx.error);};};
+  });
+  return 'planted';
+})()""" % (json.dumps(SENTINEL), json.dumps(IDB_NAME), json.dumps(IDB_STORE), json.dumps(IDB_STORE),
+           json.dumps(IDB_STORE), json.dumps(IDB_VAL), json.dumps(IDB_KEY))
+
+READ_JS = """(async function(){
+  var S=%s, out={ls:{}, idb:null};
+  for (var k in S) out.ls[k]=localStorage.getItem(k);
+  out.idb=await new Promise(function(res){
+    var r=indexedDB.open(%s,1);
+    r.onupgradeneeded=function(){r.result.createObjectStore(%s);};
+    r.onerror=function(){res('error');};
+    r.onsuccess=function(){var g=r.result.transaction(%s,'readonly').objectStore(%s).get(%s);
+      g.onsuccess=function(){r.result.close();res(g.result===undefined?null:g.result);};
+      g.onerror=function(){res('error');};};
+  });
+  return JSON.stringify(out);
+})()""" % (json.dumps(SENTINEL), json.dumps(IDB_NAME), json.dumps(IDB_STORE), json.dumps(IDB_STORE),
+           json.dumps(IDB_STORE), json.dumps(IDB_KEY))
+
+
+def installed():
+    """versionCode, versionName, signer digest of what is installed, from the package manager."""
+    out = ac.sh('adb shell dumpsys package %s' % ac.PKG)
+    vc = re.search(r'versionCode=(\d+)', out)
+    vn = re.search(r'versionName=(\S+)', out)
+    sg = re.search(r'signatures=PackageSignatures\{[^\[]*\[([0-9a-f]+)\]', out)
+    return (int(vc.group(1)) if vc else None, vn.group(1) if vn else None, sg.group(1) if sg else None)
+
+
+def read_data(ws):
+    v = ac.ev(ws, READ_JS)
+    try:
+        return json.loads(v) if v else None
+    except Exception:
+        return None
+
+
+def plant():
+    st, ws = ac.launch(clear_saved=False)
+    if ws is None:
+        print('NOT MEASURED: the installed app did not open, so no data could be planted')
+        return 1
+    r = ac.ev(ws, PLANT_JS)
+    got = read_data(ws)
+    ok = bool(got) and got['ls'] == SENTINEL and got['idb'] == IDB_VAL
+    print('planted: %s; read back in the same session: %s' % (r, 'same' if ok else 'DIFFERENT %r' % (got,)))
+    vc, vn, sg = installed()
+    print('installed before: versionCode=%s versionName=%s signer=%s' % (vc, vn, sg))
+    ws.close()
+    ac.sh('adb shell am force-stop %s' % ac.PKG)  # the data has to be on disk, not only in memory
+    time.sleep(1)
+    print('PLANT %s' % ('OK' if ok else 'FAILED'))
+    return 0 if ok else 1
+
+
+def verify():
+    want = int(os.environ.get('EXPECT_VERSION_CODE', '0') or 0)
+    vc, vn, sg = installed()
+    print('installed after: versionCode=%s versionName=%s signer=%s' % (vc, vn, sg))
+    st, ws = ac.launch(clear_saved=False)
+    if ws is None:
+        print('VERDICT FAIL update: the updated app did not open')
+        return 1
+    got = read_data(ws)
+    lines = ac.lines_of(st) if st else []
+    problems = []
+    if want and vc != want:
+        problems.append('installed versionCode %s is not the APK\'s %s' % (vc, want))
+    if not got:
+        problems.append('the page data could not be read after the update')
+    else:
+        for k, v in SENTINEL.items():
+            if got['ls'].get(k) != v:
+                problems.append('localStorage %r changed or was lost: %r' % (k, got['ls'].get(k)))
+        if got['idb'] != IDB_VAL:
+            problems.append('the IndexedDB record was lost: %r' % (got['idb'],))
+    if len(lines) < ac.VISIBLE_MIN:
+        problems.append('the updated page painted %d visible lines, under the floor of %d' % (len(lines), ac.VISIBLE_MIN))
+    lang = (st or {}).get('lang')
+    if lang != SENTINEL['prism-lang']:
+        problems.append('the saved language was not honoured: page lang %r, saved %r' % (lang, SENTINEL['prism-lang']))
+    print('after the update: %d visible lines, page lang %s, localStorage keys %s, IndexedDB %r'
+          % (len(lines), lang, 'all kept' if got and got['ls'] == SENTINEL else 'CHANGED', got and got['idb']))
+    ws.close()
+    if problems:
+        for p in problems:
+            print('FAIL: ' + p)
+        print('VERDICT FAIL update')
+        return 1
+    print('VERDICT PASS update (versionCode %s, data and saved language kept, %d visible lines)' % (vc, len(lines)))
+    return 0
+
+
+if __name__ == '__main__':
+    if not ac.PKG:
+        print('PKG is not set: the package id comes from the APK, never from a guess')
+        sys.exit(2)
+    mode = sys.argv[1] if len(sys.argv) > 1 else ''
+    if mode == 'plant':
+        sys.exit(plant())
+    if mode == 'verify':
+        sys.exit(verify())
+    print('usage: update_check.py plant|verify')
+    sys.exit(2)
