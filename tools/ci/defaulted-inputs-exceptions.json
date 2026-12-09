@@ -192,6 +192,21 @@
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "E",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "b",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
+   "file": "cortex/desk-src/app/app.js",
+   "var": "r",
+   "reason": "frozen 2026-12-09: cortex owns this file and decides"
+  },
+  {
    "file": "lucid-android-src/gate/control-gate.sh",
    "var": "APK",
    "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
