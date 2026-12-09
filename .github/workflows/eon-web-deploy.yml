@@ -1,0 +1,74 @@
+name: EON site deploy
+# Dispatch-only, because aethon-eon.pages.dev had no deploy path and no source project: its deployments
+# were `wrangler pages deploy` run by hand from somebody's working copy - six of them in one day, in
+# pairs a few minutes apart, from commits that exist in no ref of this repository. Nothing owned the
+# tree, so nothing could remove a file from it, and a stale OAuth handler (/datum-oauth.v1.js) stayed
+# served on an origin whose page had stopped referencing it. An OAuth handler that answers is a
+# handler that can complete a code exchange.
+#
+# The source of record is eon-web/, recovered from the live origin by tools/release/eon-web-recover.py
+# and recorded file by file in eon-web/eon-web-manifest.json. This workflow publishes that tree, and
+# nothing else. To change the site, change eon-web/ and re-record the manifest; to remove a file from
+# the site, remove it from eon-web/. A file deleted from the tree is deleted from the site by the next
+# deploy, which is the whole point.
+#
+# What this proves: the tree matches its manifest before it is uploaded, the stale handler is not in
+# it, and afterwards the host serves every manifest file with the recorded sha256, /auth/ answers 200
+# loading the canonical handler, and /datum-oauth.v1.js answers 404 rather than 200.
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'optional: what this deploy is for, recorded in the run log'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # One deploy of this project at a time. A second dispatch waits rather than replacing the files of a
+  # deploy that is still being proved.
+  group: eon-site-deploy
+  cancel-in-progress: false
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: What this run is for
+        shell: bash
+        run: |
+          echo "note: ${{ inputs.note }}"
+          echo "tree: eon-web/, $(python3 -c "import json;d=json.load(open('eon-web-manifest.json'));print(d['count'],'files,',d['bytes'],'bytes')")"
+
+      - name: The tree matches the manifest it was reviewed against
+        shell: bash
+        run: python3 tools/release/eon-web-verify.py --tree
+
+      - name: The stale handler is not in the tree
+        shell: bash
+        run: |
+          if [ -e eon-web/datum-oauth.v1.js ]; then
+            echo "FAIL: eon-web/datum-oauth.v1.js is back in the tree; this deploy would put the old handler back on the origin"
+            exit 1
+          fi
+          echo "ok: no datum-oauth.v1.js in the tree"
+
+      - name: Deploy
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -o pipefail
+          npx --yes wrangler@3 pages deploy eon-web --project-name aethon-eon --branch main --commit-dirty=true
+
+      - name: Read the host back
+        shell: bash
+        run: python3 tools/release/eon-web-verify.py --site

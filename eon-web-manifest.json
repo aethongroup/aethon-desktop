@@ -1,0 +1,131 @@
+{
+ "bytes": 665763,
+ "count": 24,
+ "dropped": [
+  "datum-oauth.v1.js"
+ ],
+ "files": [
+  {
+   "bytes": 25391,
+   "path": "index.html",
+   "sha256": "e3d7a0082dbf2f224ee8462321ee3d75091a959466259157fd03de8a19bc02a4"
+  },
+  {
+   "bytes": 14139,
+   "path": "apple-touch-icon.png",
+   "sha256": "767bdd77f093cb423ebecfe3fbe771e075d9b715c9640ec9d4b107f177afd495"
+  },
+  {
+   "bytes": 26268,
+   "path": "arcs-192.png",
+   "sha256": "2ad639a081dc6f051cb380dd9bee29b46cce8d092d282b445181f9112ae7dee0"
+  },
+  {
+   "bytes": 80842,
+   "path": "arcs-512.png",
+   "sha256": "2ce909dc4386a2de8ab5ba7c124e930dcdf826285e912f9c28d376c479531e59"
+  },
+  {
+   "bytes": 12115,
+   "path": "auth/index.html",
+   "sha256": "778099f42078fb433741dca70232d2f24cc2e0737bc90fda609bcb401ccab16d"
+  },
+  {
+   "bytes": 284,
+   "path": "datum-mark-mono-dark.svg",
+   "sha256": "54dd2d7707e8ddd9b7689fc1a889a195f8bef186b7f3f873ff09fce4092ab949"
+  },
+  {
+   "bytes": 284,
+   "path": "datum-mark-mono-light.svg",
+   "sha256": "c081d12e13f88e08da04f8dfd0c8251de5638248d842187ad8f1e1f3e79c7ddd"
+  },
+  {
+   "bytes": 41400,
+   "path": "eon-open.js",
+   "sha256": "d1fe4772b59aaedf1bf205d8fa6e8c074f6d49a427d15afa0b78e6d081f43134"
+  },
+  {
+   "bytes": 51778,
+   "path": "eon.css",
+   "sha256": "16af8ff512e01db5986ddc270caba1790f017640d390acee2e535750a7ba8c5e"
+  },
+  {
+   "bytes": 169977,
+   "path": "eon.js",
+   "sha256": "5a0f0d3ab22a7a6683dc276c16f35ff35789cbb71db531bb07ccee2b889e0e27"
+  },
+  {
+   "bytes": 552,
+   "path": "favicon-16.png",
+   "sha256": "f2a3768534080ae30d475f8aa84049b63ad8a298872dc0a85d4aaf6b053f9cfa"
+  },
+  {
+   "bytes": 1367,
+   "path": "favicon-32.png",
+   "sha256": "8b56effd6cc4ac507ad01a5b35a790b41d739b8e13bdc87565b19513a6eee5e3"
+  },
+  {
+   "bytes": 4378,
+   "path": "favicon.ico",
+   "sha256": "19545ee0c953d12d75ef17116f0343bbf6392970767b0fe418263d6df25cdcf0"
+  },
+  {
+   "bytes": 9152,
+   "path": "federation-crypto.js",
+   "sha256": "3f1e247d8376cffe2f867aae7fffd4fc948f699059bbe5704ad9cd69f2ab28cd"
+  },
+  {
+   "bytes": 41602,
+   "path": "i18n/ar.js",
+   "sha256": "9437da632aab16edafe721e360f6a4faef5f15145bcc959c8e91dbe748ac124d"
+  },
+  {
+   "bytes": 2275,
+   "path": "i18n/index.js",
+   "sha256": "dd81f117ac9e8dd8aa269cb8ad1b979006d896d3cc3c2817024e8227754d001d"
+  },
+  {
+   "bytes": 13670,
+   "path": "i18n/provenance.js",
+   "sha256": "f875936515b89992c621a9b0796bc035420262ad4109f38eb655120779342340"
+  },
+  {
+   "bytes": 22078,
+   "path": "icon-192.png",
+   "sha256": "e48aedb8f54086f850c0d6b6e963618555388120517e384229c4f30b36bf0f4b"
+  },
+  {
+   "bytes": 74989,
+   "path": "icon-512.png",
+   "sha256": "8301eb0f60ee1fd01ae433d08333cfe09521b09a5a1f41aa5ae1207001d0dae2"
+  },
+  {
+   "bytes": 44137,
+   "path": "icon-maskable-512.png",
+   "sha256": "0afd91ed3f91576be542c8921f6df6ba94eb3403d5e2884cc5eab76ea8e67b49"
+  },
+  {
+   "bytes": 25391,
+   "path": "index.html",
+   "sha256": "e3d7a0082dbf2f224ee8462321ee3d75091a959466259157fd03de8a19bc02a4"
+  },
+  {
+   "bytes": 542,
+   "path": "manifest.webmanifest",
+   "sha256": "6a05a0f014ed5982007f10d392904487f904195c65937ea194b0ec374709e23d"
+  },
+  {
+   "bytes": 2994,
+   "path": "sw.js",
+   "sha256": "bbc14d12498e626ac46c75ffad7b29e9b4e56d57e1c9a71a2d47557965413f5f"
+  },
+  {
+   "bytes": 158,
+   "path": "version.json",
+   "sha256": "65c282c239c888f760f93e0cd2ab1e4202286e7b1e8984d3f73654bc65f143ba"
+  }
+ ],
+ "note": "recovered from the live origin by tools/release/eon-web-recover.py; this tree is what eon-web-deploy.yml publishes, and a file removed here is removed from the site",
+ "site": "https://aethon-eon.pages.dev"
+}
