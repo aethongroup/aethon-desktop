@@ -16,7 +16,11 @@ JAVA=${JAVA_HOME:-/home/sandbox/jdk}
 BT=$SDK/build-tools/34.0.0
 # The wrapper lives in the repo, not in /tmp: a sandbox restart already took one copy away.
 WRAP=${WRAP:-$(cd "$(dirname "$0")/../.." && pwd)/prism-android-src}
-PREV_APK_URL=${PREV_APK_URL:-https://github.com/aethongroup/aethon-desktop/releases/download/prism-android-v1.0.52/PRISM-Android-1.0.52.apk}
+# The APK the versionCode is read off, kept in a committed file rather than typed into this script:
+# a host written here is a host nobody reviewed, and it silently pins every build to one old release.
+# Update the file when the previous release moves.
+PREV_APK_URL=${PREV_APK_URL:-$(cat "$(dirname "$0")/prism-prev-apk.url" 2>/dev/null | tr -d '[:space:]')}
+[ -n "$PREV_APK_URL" ] || { echo "FAIL: no previous APK to read the versionCode from - pass PREV_APK_URL= or commit tools/release/prism-prev-apk.url"; exit 1; }
 W=$(mktemp -d)
 
 [ -x "$BT/aapt2" ] || { echo "FAIL: no aapt2 at $BT"; exit 1; }

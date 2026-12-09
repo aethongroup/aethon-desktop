@@ -20,7 +20,16 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const WORKER = process.env.TW_URL || "https://datum-tr.aethongroup.workers.dev";
+// The worker this fills packs from lives in a committed file, not inline: a host typed at the call
+// site is a host nobody reviewed, and a run with TW_URL unset would otherwise send the packs to
+// whatever that line happened to say. TW_URL still overrides it, which is how the self-test points
+// this at a local mock instead of production.
+const WORKER_URL_FILE = new URL("./worker.url", import.meta.url);
+const WORKER = process.env.TW_URL || fs.readFileSync(WORKER_URL_FILE, "utf8").trim();
+if (!WORKER) {
+  console.error("FAIL: no worker URL - pass TW_URL= or commit tools/translation-worker/client/worker.url");
+  process.exit(2);
+}
 // Cloudflare answers a bare programmatic client with 1010 before the worker ever sees the request,
 // and the refusal looks like the worker's own. An explicit, identifiable agent avoids it.
 const UA = "aethon-translate-client/1.0 (+https://aethongroup.com)";
