@@ -54,6 +54,18 @@ public final class Progress {
         return (long) v;
     }
 
+    /**
+     * Which part of the work a line belongs to. The engine names its own stages, and a stage that
+     * prints no percentage is still worth saying out loud: a conversion is not a download, and a
+     * bar that claims 0% through one looks broken.
+     */
+    public static String phase(String line) {
+        if (line == null) return "";
+        if (line.contains("[ExtractAudio]") || line.contains("[Merger]") || line.contains("[VideoConvertor]")) return "converting";
+        if (line.contains("[download]") || line.contains("[hlsnative]") || line.contains("[http]")) return "downloading";
+        return "";
+    }
+
     /** "[download] Destination: /path/file.mp4" -> path */
     public static String destination(String line) {
         if (line == null) return null;
