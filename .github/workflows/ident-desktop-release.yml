@@ -1223,12 +1223,49 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: setup-${{ matrix.p }}${{ inputs.nsis_binary != 'pinned' && format('-nsis{0}', inputs.nsis_binary) || '' }}
-          path: |
-            ${{ matrix.p }}-Setup.exe
-            evidence
+          path: ${{ matrix.p }}-Setup.exe
           if-no-files-found: warn
           compression-level: 0
           retention-days: 3
+      - name: Keep the evidence
+        # Its own artifact and its own step, and its failure is not the job's. A path mistake in an
+        # evidence step has to cost evidence, which is annoying, and not the build, which is a lost run
+        # and a false signal about the product. On 2026-12-09 one cost the build: C:\dumps sat beside a
+        # workspace path, upload-artifact refused the least common ancestor, and the Setup exe went up in
+        # the same failed step, so the run list showed only the Linux artifact.
+        id: evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-${{ matrix.p }}${{ inputs.nsis_binary != 'pinned' && format('-nsis{0}', inputs.nsis_binary) || '' }}
+          path: evidence
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 3
+      - name: Say what the evidence step did
+        # Fail soft per directory: what is present, what uploaded, and which part is missing. An evidence
+        # upload that reports one word is how a lost dump reads as "there was nothing to keep".
+        if: always()
+        shell: pwsh
+        run: |
+          $outcome = "${{ steps.evidence.outcome }}"
+          $files = @(Get-ChildItem evidence -Recurse -File -ErrorAction SilentlyContinue)
+          $mb = if ($files.Count) { [math]::Round((($files | Measure-Object Length -Sum).Sum)/1MB,1) } else { 0 }
+          Write-Host "evidence upload: $outcome; $($files.Count) file(s), $mb MB"
+          foreach ($sub in @('dumps','nsis','ident-rename','update','run1','run2','run3')) {
+            $n = @(Get-ChildItem "evidence\$sub" -Recurse -File -ErrorAction SilentlyContinue).Count
+            $state = if ($n -gt 0) { "$n file(s)" } else { "none" }
+            Write-Host "  evidence\$sub: $state"
+          }
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Evidence: $outcome, $($files.Count) file(s), $mb MB`n`n| directory | files |`n| --- | --- |`n"
+          foreach ($sub in @('dumps','nsis','ident-rename','update','run1','run2','run3')) {
+            $n = @(Get-ChildItem "evidence\$sub" -Recurse -File -ErrorAction SilentlyContinue).Count
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| evidence\$sub | $n |"
+          }
+          if ($outcome -ne 'success') {
+            Write-Host "::warning::the evidence artifact did not upload ($outcome). The product artifact is unaffected and went up in its own step."
+          }
   linux:
     strategy:
       fail-fast: false
