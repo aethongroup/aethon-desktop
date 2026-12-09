@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مقارنة البسملة — نور</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="app.css">
+<style>
+  body{padding:14px 16px 24px}
+  .proof-l{font-family:var(--font-ui);font-size:11.5px;color:var(--muted);margin:18px 0 0;letter-spacing:0}
+  .proof-l b{color:var(--gold);font-weight:600}
+  .proof hr{border:none;border-top:1px dashed var(--line);margin:16px 0 0}
+  .q-basmala{margin:0}
+  .proof{width:358px}
+</style>
+</head>
+<body>
+<div class="proof">
+  <p class="proof-l"><b>١</b> سطر البسملة المستقل — كما يظهر أعلى كل سورة</p>
+  <p class="q-basmala" id="pB"></p>
+  <hr>
+  <p class="proof-l"><b>٢</b> البسملة داخل آية — سورة النمل ٢٧:٣٠</p>
+  <ul class="q-ayat"><li class="q-ayah"><span class="q-num">30</span><span class="q-txt" id="pV"></span></li></ul>
+</div>
+<script src="data/quran.js"></script>
+<script src="data/q/q-027.js"></script>
+<script>
+(function(){
+  var b=(window.MK_QURAN&&window.MK_QURAN.basmala)||'';
+  var d=window.MK_Q[27], v='';
+  for(var i=0;i<d.ayahs.length;i++){if(d.ayahs[i].a===30){v=d.ayahs[i].ar;break;}}
+  var z=+(new URLSearchParams(location.search).get('z')||0); if(z)document.documentElement.style.zoom=z;
+  document.getElementById('pB').textContent=b;
+  document.getElementById('pV').textContent=v;
+  var cs=function(el){var s=getComputedStyle(el);return s.fontFamily+' | '+s.fontSize+' | '+s.lineHeight;};
+  document.title='basmala-proof '+cs(document.getElementById('pB'))+' || verse '+cs(document.getElementById('pV'));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+Adhan recording
+File: Beautiful_adhan.ogg
+Source: Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+Author: Adam-synagda (own work)
+Licence: CC0 1.0 Universal (public domain dedication)
+Licence text: https://creativecommons.org/publicdomain/zero/1.0/
+Checked: 2026-12-08, via the Commons API (imageinfo extmetadata: LicenseShortName "CC0",
+UsageTerms "Creative Commons Zero, Public Domain Dedication", LicenseUrl cc0/1.0).
+Processed: converted from Ogg Vorbis to mono MP3 64 kbps, duration unchanged at 154 s.
+Attribution is not required by CC0; the app credits it anyway.

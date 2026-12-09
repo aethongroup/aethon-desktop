@@ -1,0 +1,2015 @@
+{
+ "note": "كتاب الحديث بالعربية، مأخوذة من فهرس sunnah.com (97/57/43/49/38 كتابًا) ومطابَقَة على نطاقات أرقام الأحاديث؛ الترمذي والنسائي ومالك: النسائي اختلف العدد (51 مقابل 52) ومالك بلا أسماء عربية، فبقي اسم الكتاب مخفيًا فيهما. ونُقلت الألف المقصورة إلى ياء في أسماء الكتب (الوحي لا الوحى)؛ نص الحديث نفسه لم يُمسّ.",
+ "source": "sunnah.com book index (api.islamic.app mirror); counts cross-checked against the corpus sections",
+ "accepted": [
+  "bukhari",
+  "muslim",
+  "abudawud",
+  "tirmidhi",
+  "ibnmajah"
+ ],
+ "held": [
+  "nasai",
+  "malik"
+ ],
+ "books": {
+  "bukhari": [
+   {
+    "n": "1",
+    "from": 1,
+    "to": 7,
+    "ar": "كتاب بدء الوحي",
+    "en": "Revelation"
+   },
+   {
+    "n": "2",
+    "from": 8,
+    "to": 58,
+    "ar": "كتاب الإيمان",
+    "en": "Belief"
+   },
+   {
+    "n": "3",
+    "from": 59,
+    "to": 134,
+    "ar": "كتاب العلم",
+    "en": "Knowledge"
+   },
+   {
+    "n": "4",
+    "from": 135,
+    "to": 247,
+    "ar": "كتاب الوضوء",
+    "en": "Ablutions (Wudu')"
+   },
+   {
+    "n": "5",
+    "from": 248,
+    "to": 293,
+    "ar": "كتاب الغسل",
+    "en": "Bathing (Ghusl)"
+   },
+   {
+    "n": "6",
+    "from": 294,
+    "to": 333,
+    "ar": "كتاب الحيض",
+    "en": "Menstrual Periods"
+   },
+   {
+    "n": "7",
+    "from": 334,
+    "to": 348,
+    "ar": "كتاب التيمم",
+    "en": "Rubbing hands and feet with dust (Tayammum)"
+   },
+   {
+    "n": "8",
+    "from": 349,
+    "to": 520,
+    "ar": "كتاب الصلاة",
+    "en": "Prayers (Salat)"
+   },
+   {
+    "n": "9",
+    "from": 521,
+    "to": 602,
+    "ar": "كتاب مواقيت الصلاة",
+    "en": "Times of the Prayers"
+   },
+   {
+    "n": "10",
+    "from": 603,
+    "to": 875,
+    "ar": "كتاب الأذان",
+    "en": "Call to Prayers (Adhaan)"
+   },
+   {
+    "n": "11",
+    "from": 876,
+    "to": 941,
+    "ar": "كتاب الجمعة",
+    "en": "Friday Prayer"
+   },
+   {
+    "n": "12",
+    "from": 942,
+    "to": 947,
+    "ar": "كتاب صلاة الخوف",
+    "en": "Fear Prayer"
+   },
+   {
+    "n": "13",
+    "from": 948,
+    "to": 989,
+    "ar": "كتاب العيدين",
+    "en": "The Two Festivals (Eids)"
+   },
+   {
+    "n": "14",
+    "from": 990,
+    "to": 1004,
+    "ar": "كتاب الوتر",
+    "en": "Witr Prayer"
+   },
+   {
+    "n": "15",
+    "from": 1005,
+    "to": 1039,
+    "ar": "كتاب الاستسقاء",
+    "en": "Invoking Allah for Rain (Istisqaa)"
+   },
+   {
+    "n": "16",
+    "from": 1040,
+    "to": 1065,
+    "ar": "كتاب الكسوف",
+    "en": "Eclipses"
+   },
+   {
+    "n": "17",
+    "from": 1067,
+    "to": 1079,
+    "ar": "كتاب سجود القرآن",
+    "en": "Prostration During Recital of Qur'an"
+   },
+   {
+    "n": "18",
+    "from": 1080,
+    "to": 1119,
+    "ar": "كتاب التقصير",
+    "en": "Shortening the Prayers (At-Taqseer)"
+   },
+   {
+    "n": "19",
+    "from": 1120,
+    "to": 1187,
+    "ar": "كتاب التهجد",
+    "en": "Prayer at Night (Tahajjud)"
+   },
+   {
+    "n": "20",
+    "from": 1188,
+    "to": 1197,
+    "ar": "كتاب فضل الصلاة في مسجد مكة والمدينة",
+    "en": "Virtues of Prayer at Masjid Makkah and Madinah"
+   },
+   {
+    "n": "21",
+    "from": 1198,
+    "to": 1223,
+    "ar": "كتاب العمل في الصلاة",
+    "en": "Actions while Praying"
+   },
+   {
+    "n": "22",
+    "from": 1224,
+    "to": 1236,
+    "ar": "كتاب السهو",
+    "en": "Forgetfulness in Prayer"
+   },
+   {
+    "n": "23",
+    "from": 1237,
+    "to": 1394,
+    "ar": "كتاب الجنائز",
+    "en": "Funerals (Al-Janaa'iz)"
+   },
+   {
+    "n": "24",
+    "from": 1395,
+    "to": 1512,
+    "ar": "كتاب الزكاة",
+    "en": "Obligatory Charity Tax (Zakat)"
+   },
+   {
+    "n": "25",
+    "from": 1513,
+    "to": 1771,
+    "ar": "كتاب الحج",
+    "en": "Hajj (Pilgrimage)"
+   },
+   {
+    "n": "26",
+    "from": 1773,
+    "to": 1805,
+    "ar": "كتاب العمرة",
+    "en": "`Umrah (Minor pilgrimage)"
+   },
+   {
+    "n": "27",
+    "from": 1806,
+    "to": 1820,
+    "ar": "كتاب المحصر",
+    "en": "Pilgrims Prevented from Completing the Pilgrimage"
+   },
+   {
+    "n": "28",
+    "from": 1821,
+    "to": 1866,
+    "ar": "كتاب جزاء الصيد",
+    "en": "Penalty of Hunting while on Pilgrimage"
+   },
+   {
+    "n": "29",
+    "from": 1867,
+    "to": 1890,
+    "ar": "كتاب فضائل المدينة",
+    "en": "Virtues of Madinah"
+   },
+   {
+    "n": "30",
+    "from": 1891,
+    "to": 2007,
+    "ar": "كتاب الصوم",
+    "en": "Fasting"
+   },
+   {
+    "n": "31",
+    "from": 2008,
+    "to": 2013,
+    "ar": "كتاب صلاة التراويح",
+    "en": "Praying at Night in Ramadaan (Taraweeh)"
+   },
+   {
+    "n": "32",
+    "from": 2014,
+    "to": 2024,
+    "ar": "كتاب فضل ليلة القدر",
+    "en": "Virtues of the Night of Qadr"
+   },
+   {
+    "n": "33",
+    "from": 2025,
+    "to": 2046,
+    "ar": "كتاب الاعتكاف",
+    "en": "Retiring to a Mosque for Remembrance of Allah (I'tikaf)"
+   },
+   {
+    "n": "34",
+    "from": 2047,
+    "to": 2238,
+    "ar": "كتاب البيوع",
+    "en": "Sales and Trade"
+   },
+   {
+    "n": "35",
+    "from": 2239,
+    "to": 2256,
+    "ar": "كتاب السلم",
+    "en": "Sales in which a Price is paid for Goods to be Delivered Later (As-Salam)"
+   },
+   {
+    "n": "36",
+    "from": 2257,
+    "to": 2259,
+    "ar": "كتاب الشفعة",
+    "en": "Shuf'a"
+   },
+   {
+    "n": "37",
+    "from": 2260,
+    "to": 2285,
+    "ar": "كتاب الإجارة",
+    "en": "Hiring"
+   },
+   {
+    "n": "38",
+    "from": 2287,
+    "to": 2289,
+    "ar": "كتاب الحوالات",
+    "en": "Transferance of a Debt from One Person to Another (Al-Hawaala)"
+   },
+   {
+    "n": "39",
+    "from": 2290,
+    "to": 2298,
+    "ar": "كتاب الكفالة",
+    "en": "Kafalah"
+   },
+   {
+    "n": "40",
+    "from": 2299,
+    "to": 2319,
+    "ar": "كتاب الوكالة",
+    "en": "Representation, Authorization, Business by Proxy"
+   },
+   {
+    "n": "41",
+    "from": 2320,
+    "to": 2350,
+    "ar": "كتاب المزارعة",
+    "en": "Agriculture"
+   },
+   {
+    "n": "42",
+    "from": 2351,
+    "to": 2383,
+    "ar": "كتاب المساقاة",
+    "en": "Distribution of Water"
+   },
+   {
+    "n": "43",
+    "from": 2385,
+    "to": 2409,
+    "ar": "كتاب في الاستقراض",
+    "en": "Loans, Payment of Loans, Freezing of Property, Bankruptcy"
+   },
+   {
+    "n": "44",
+    "from": 2410,
+    "to": 2425,
+    "ar": "كتاب الخصومات",
+    "en": "Khusoomaat"
+   },
+   {
+    "n": "45",
+    "from": 2426,
+    "to": 2439,
+    "ar": "كتاب في اللقطة",
+    "en": "Lost Things Picked up by Someone (Luqatah)"
+   },
+   {
+    "n": "46",
+    "from": 2440,
+    "to": 2482,
+    "ar": "كتاب المظالم",
+    "en": "Oppressions"
+   },
+   {
+    "n": "47",
+    "from": 2483,
+    "to": 2507,
+    "ar": "كتاب الشركة",
+    "en": "Partnership"
+   },
+   {
+    "n": "48",
+    "from": 2508,
+    "to": 2515,
+    "ar": "كتاب الرهن",
+    "en": "Mortgaging"
+   },
+   {
+    "n": "49",
+    "from": 2517,
+    "to": 2559,
+    "ar": "كتاب العتق",
+    "en": "Manumission of Slaves"
+   },
+   {
+    "n": "50",
+    "from": 2560,
+    "to": 2565,
+    "ar": "كتاب المكاتب",
+    "en": "Makaatib"
+   },
+   {
+    "n": "51",
+    "from": 2566,
+    "to": 2636,
+    "ar": "كتاب الهبة وفضلها والتحريض عليها",
+    "en": "Gifts"
+   },
+   {
+    "n": "52",
+    "from": 2637,
+    "to": 2689,
+    "ar": "كتاب الشهادات",
+    "en": "Witnesses"
+   },
+   {
+    "n": "53",
+    "from": 2690,
+    "to": 2710,
+    "ar": "كتاب الصلح",
+    "en": "Peacemaking"
+   },
+   {
+    "n": "54",
+    "from": 2711,
+    "to": 2737,
+    "ar": "كتاب الشروط",
+    "en": "Conditions"
+   },
+   {
+    "n": "55",
+    "from": 2738,
+    "to": 2781,
+    "ar": "كتاب الوصايا",
+    "en": "Wills and Testaments (Wasaayaa)"
+   },
+   {
+    "n": "56",
+    "from": 2782,
+    "to": 3090,
+    "ar": "كتاب الجهاد والسير",
+    "en": "Fighting for the Cause of Allah (Jihaad)"
+   },
+   {
+    "n": "57",
+    "from": 3091,
+    "to": 3155,
+    "ar": "كتاب فرض الخمس",
+    "en": "One-fifth of Booty to the Cause of Allah (Khumus)"
+   },
+   {
+    "n": "58",
+    "from": 3156,
+    "to": 3189,
+    "ar": "كتاب الجزية والموادعة",
+    "en": "Jizyah and Mawaada'ah"
+   },
+   {
+    "n": "59",
+    "from": 3190,
+    "to": 3325,
+    "ar": "كتاب بدء الخلق",
+    "en": "Beginning of Creation"
+   },
+   {
+    "n": "60",
+    "from": 3326,
+    "to": 3488,
+    "ar": "كتاب أحاديث الأنبياء",
+    "en": "Prophets"
+   },
+   {
+    "n": "61",
+    "from": 3489,
+    "to": 3648,
+    "ar": "كتاب المناقب",
+    "en": "Virtues and Merits of the Prophet (pbuh) and his Companions"
+   },
+   {
+    "n": "62",
+    "from": 3649,
+    "to": 3775,
+    "ar": "كتاب فضائل أصحاب النبي صلي الله عليه وسلم",
+    "en": "Companions of the Prophet"
+   },
+   {
+    "n": "63",
+    "from": 3776,
+    "to": 3948,
+    "ar": "كتاب مناقب الأنصار",
+    "en": "Merits of the Helpers in Madinah (Ansaar)"
+   },
+   {
+    "n": "64",
+    "from": 3949,
+    "to": 4473,
+    "ar": "كتاب المغازي",
+    "en": "Military Expeditions led by the Prophet (pbuh) (Al-Maghaazi)"
+   },
+   {
+    "n": "65",
+    "from": 4474,
+    "to": 4977,
+    "ar": "كتاب التفسير",
+    "en": "Prophetic Commentary on the Qur'an (Tafseer of the Prophet (pbuh))"
+   },
+   {
+    "n": "66",
+    "from": 4978,
+    "to": 5062,
+    "ar": "كتاب فضائل القرآن",
+    "en": "Virtues of the Qur'an"
+   },
+   {
+    "n": "67",
+    "from": 5063,
+    "to": 5250,
+    "ar": "كتاب النكاح",
+    "en": "Wedlock, Marriage (Nikaah)"
+   },
+   {
+    "n": "68",
+    "from": 5251,
+    "to": 5350,
+    "ar": "كتاب الطلاق",
+    "en": "Divorce"
+   },
+   {
+    "n": "69",
+    "from": 5351,
+    "to": 5372,
+    "ar": "كتاب النفقات",
+    "en": "Supporting the Family"
+   },
+   {
+    "n": "70",
+    "from": 5373,
+    "to": 5466,
+    "ar": "كتاب الأطعمة",
+    "en": "Food, Meals"
+   },
+   {
+    "n": "71",
+    "from": 5467,
+    "to": 5474,
+    "ar": "كتاب العقيقة",
+    "en": "Sacrifice on Occasion of Birth (`Aqiqa)"
+   },
+   {
+    "n": "72",
+    "from": 5475,
+    "to": 5544,
+    "ar": "كتاب الذبائح والصيد",
+    "en": "Hunting, Slaughtering"
+   },
+   {
+    "n": "73",
+    "from": 5545,
+    "to": 5574,
+    "ar": "كتاب الأضاحي",
+    "en": "Al-Adha Festival Sacrifice (Adaahi)"
+   },
+   {
+    "n": "74",
+    "from": 5575,
+    "to": 5639,
+    "ar": "كتاب الأشربة",
+    "en": "Drinks"
+   },
+   {
+    "n": "75",
+    "from": 5640,
+    "to": 5677,
+    "ar": "كتاب المرضي",
+    "en": "Patients"
+   },
+   {
+    "n": "76",
+    "from": 5678,
+    "to": 5782,
+    "ar": "كتاب الطب",
+    "en": "Medicine"
+   },
+   {
+    "n": "77",
+    "from": 5783,
+    "to": 5969,
+    "ar": "كتاب اللباس",
+    "en": "Dress"
+   },
+   {
+    "n": "78",
+    "from": 5970,
+    "to": 6226,
+    "ar": "كتاب الأدب",
+    "en": "Good Manners and Form (Al-Adab)"
+   },
+   {
+    "n": "79",
+    "from": 6227,
+    "to": 6303,
+    "ar": "كتاب الاستئذان",
+    "en": "Asking Permission"
+   },
+   {
+    "n": "80",
+    "from": 6304,
+    "to": 6411,
+    "ar": "كتاب الدعوات",
+    "en": "Invocations"
+   },
+   {
+    "n": "81",
+    "from": 6412,
+    "to": 6593,
+    "ar": "كتاب الرقاق",
+    "en": "To make the Heart Tender (Ar-Riqaq)"
+   },
+   {
+    "n": "82",
+    "from": 6594,
+    "to": 6620,
+    "ar": "كتاب القدر",
+    "en": "Divine Will (Al-Qadar)"
+   },
+   {
+    "n": "83",
+    "from": 6621,
+    "to": 6707,
+    "ar": "كتاب الأيمان والنذور",
+    "en": "Oaths and Vows"
+   },
+   {
+    "n": "84",
+    "from": 6708,
+    "to": 6722,
+    "ar": "كتاب كفارات الأيمان",
+    "en": "Expiation for Unfulfilled Oaths"
+   },
+   {
+    "n": "85",
+    "from": 6723,
+    "to": 6771,
+    "ar": "كتاب الفرائض",
+    "en": "Laws of Inheritance (Al-Faraa'id)"
+   },
+   {
+    "n": "86",
+    "from": 6772,
+    "to": 6859,
+    "ar": "كتاب الحدود",
+    "en": "Limits and Punishments set by Allah (Hudood)"
+   },
+   {
+    "n": "87",
+    "from": 6861,
+    "to": 6917,
+    "ar": "كتاب الديات",
+    "en": "Blood Money (Ad-Diyat)"
+   },
+   {
+    "n": "88",
+    "from": 6918,
+    "to": 6939,
+    "ar": "كتاب استتابة المرتدين والمعاندين وقتالهم",
+    "en": "Apostates"
+   },
+   {
+    "n": "89",
+    "from": 6940,
+    "to": 6952,
+    "ar": "كتاب الإكراه",
+    "en": "(Statements made under) Coercion"
+   },
+   {
+    "n": "90",
+    "from": 6953,
+    "to": 6981,
+    "ar": "كتاب الحيل",
+    "en": "Tricks"
+   },
+   {
+    "n": "91",
+    "from": 6982,
+    "to": 7047,
+    "ar": "كتاب التعبير",
+    "en": "Interpretation of Dreams"
+   },
+   {
+    "n": "92",
+    "from": 7048,
+    "to": 7136,
+    "ar": "كتاب الفتن",
+    "en": "Afflictions and the End of the World"
+   },
+   {
+    "n": "93",
+    "from": 7137,
+    "to": 7225,
+    "ar": "كتاب الأحكام",
+    "en": "Judgments (Ahkaam)"
+   },
+   {
+    "n": "94",
+    "from": 7226,
+    "to": 7245,
+    "ar": "كتاب التمني",
+    "en": "Wishes"
+   },
+   {
+    "n": "95",
+    "from": 7246,
+    "to": 7267,
+    "ar": "كتاب أخبار الآحاد",
+    "en": "Accepting Information Given by a Truthful Person"
+   },
+   {
+    "n": "96",
+    "from": 7268,
+    "to": 7370,
+    "ar": "كتاب الاعتصام بالكتاب والسنة",
+    "en": "Holding Fast to the Qur'an and Sunnah"
+   },
+   {
+    "n": "97",
+    "from": 7371,
+    "to": 7563,
+    "ar": "كتاب التوحيد",
+    "en": "Oneness, Uniqueness of Allah (Tawheed)"
+   }
+  ],
+  "muslim": [
+   {
+    "n": "1",
+    "from": 8,
+    "to": 222,
+    "ar": "كتاب الإيمان",
+    "en": "The Book of Faith"
+   },
+   {
+    "n": "introduction",
+    "from": 1,
+    "to": 7,
+    "ar": "المقدمة",
+    "en": "Introduction"
+   },
+   {
+    "n": "2",
+    "from": 223,
+    "to": 292,
+    "ar": "كتاب الطهارة",
+    "en": "The Book of Purification"
+   },
+   {
+    "n": "3",
+    "from": 293,
+    "to": 376,
+    "ar": "كتاب الحيض",
+    "en": "The Book of Menstruation"
+   },
+   {
+    "n": "4",
+    "from": 377,
+    "to": 519,
+    "ar": "كتاب الصلاة",
+    "en": "The Book of Prayers"
+   },
+   {
+    "n": "5",
+    "from": 520,
+    "to": 684,
+    "ar": "كتاب الْمَسَاجِدِ وَمَوَاضِعِ الصَّلاَةِ",
+    "en": "The Book of Mosques and Places of Prayer"
+   },
+   {
+    "n": "6",
+    "from": 685,
+    "to": 843,
+    "ar": "كتاب صلاة المسافرين وقصرها",
+    "en": "The Book of Prayer - Travellers"
+   },
+   {
+    "n": "7",
+    "from": 844,
+    "to": 883,
+    "ar": "كتاب الجمعة",
+    "en": "The Book of Prayer - Friday"
+   },
+   {
+    "n": "8",
+    "from": 884,
+    "to": 893,
+    "ar": "كتاب صلاة العيدين",
+    "en": "The Book of Prayer - Two Eids"
+   },
+   {
+    "n": "9",
+    "from": 894,
+    "to": 900,
+    "ar": "كتاب صلاة الاستسقاء‏",
+    "en": "The Book of Prayer - Rain"
+   },
+   {
+    "n": "10",
+    "from": 901,
+    "to": 915,
+    "ar": "كتاب الكسوف",
+    "en": "The Book of Prayer - Eclipses"
+   },
+   {
+    "n": "11",
+    "from": 916,
+    "to": 978,
+    "ar": "كتاب الجنائز",
+    "en": "The Book of Prayer - Funerals"
+   },
+   {
+    "n": "12",
+    "from": 979,
+    "to": 1078,
+    "ar": "كتاب الزكاة",
+    "en": "The Book of Zakat"
+   },
+   {
+    "n": "13",
+    "from": 1079,
+    "to": 1170,
+    "ar": "كتاب الصيام",
+    "en": "The Book of Fasting"
+   },
+   {
+    "n": "14",
+    "from": 1171,
+    "to": 1176,
+    "ar": "كتاب الاعتكاف",
+    "en": "The Book of I'tikaf"
+   },
+   {
+    "n": "15",
+    "from": 1177,
+    "to": 1399,
+    "ar": "كتاب الحج",
+    "en": "The Book of Pilgrimage"
+   },
+   {
+    "n": "16",
+    "from": 1400,
+    "to": 1443,
+    "ar": "كتاب النكاح",
+    "en": "The Book of Marriage"
+   },
+   {
+    "n": "17",
+    "from": 1444,
+    "to": 1470,
+    "ar": "كتاب الرضاع",
+    "en": "The Book of Suckling"
+   },
+   {
+    "n": "18",
+    "from": 1471,
+    "to": 1491,
+    "ar": "كتاب الطلاق",
+    "en": "The Book of Divorce"
+   },
+   {
+    "n": "19",
+    "from": 1492,
+    "to": 1500,
+    "ar": "كتاب اللعان",
+    "en": "The Book of Invoking Curses"
+   },
+   {
+    "n": "20",
+    "from": 1501,
+    "to": 1510,
+    "ar": "كتاب العتق",
+    "en": "The Book of Emancipating Slaves"
+   },
+   {
+    "n": "21",
+    "from": 1511,
+    "to": 1550,
+    "ar": "كتاب البيوع",
+    "en": "The Book of Transactions"
+   },
+   {
+    "n": "22",
+    "from": 1551,
+    "to": 1613,
+    "ar": "كتاب المساقاة",
+    "en": "The Book of Musaqah"
+   },
+   {
+    "n": "23",
+    "from": 1614,
+    "to": 1619,
+    "ar": "كتاب الفرائض",
+    "en": "The Book of the Rules of Inheritance"
+   },
+   {
+    "n": "24",
+    "from": 1620,
+    "to": 1626,
+    "ar": "كتاب الهبات",
+    "en": "The Book of Gifts"
+   },
+   {
+    "n": "25",
+    "from": 1627,
+    "to": 1637,
+    "ar": "كتاب الوصية",
+    "en": "The Book of Wills"
+   },
+   {
+    "n": "26",
+    "from": 1638,
+    "to": 1645,
+    "ar": "كتاب النذر",
+    "en": "The Book of Vows"
+   },
+   {
+    "n": "27",
+    "from": 1646,
+    "to": 1668,
+    "ar": "كتاب الأيمان",
+    "en": "The Book of Oaths"
+   },
+   {
+    "n": "28",
+    "from": 1669,
+    "to": 1683,
+    "ar": "كتاب القسامة والمحاربين والقصاص والديات",
+    "en": "The Book of Oaths, Muharibin , Qasas (Retaliation), and Diyat (Blood Money)"
+   },
+   {
+    "n": "29",
+    "from": 1684,
+    "to": 1710,
+    "ar": "كتاب الحدود",
+    "en": "The Book of Legal Punishments"
+   },
+   {
+    "n": "30",
+    "from": 1711,
+    "to": 1721,
+    "ar": "كتاب الأقضية",
+    "en": "The Book of Judicial Decisions"
+   },
+   {
+    "n": "31",
+    "from": 1722,
+    "to": 1729,
+    "ar": "كتاب اللقطة",
+    "en": "The Book of Lost Property"
+   },
+   {
+    "n": "32",
+    "from": 1730,
+    "to": 1817,
+    "ar": "كتاب الجهاد والسير",
+    "en": "The Book of Jihad and Expeditions"
+   },
+   {
+    "n": "33",
+    "from": 1818,
+    "to": 1928,
+    "ar": "كتاب الإمارة",
+    "en": "The Book on Government"
+   },
+   {
+    "n": "34",
+    "from": 1929,
+    "to": 1959,
+    "ar": "كتاب الصيد والذبائح وما يؤكل من الحيوان",
+    "en": "The Book of Hunting, Slaughter, and what may be Eaten"
+   },
+   {
+    "n": "35",
+    "from": 1960,
+    "to": 1978,
+    "ar": "كتاب الأضاحي",
+    "en": "The Book of Sacrifices"
+   },
+   {
+    "n": "36",
+    "from": 1979,
+    "to": 2064,
+    "ar": "كتاب الأشربة",
+    "en": "The Book of Drinks"
+   },
+   {
+    "n": "37",
+    "from": 2065,
+    "to": 2130,
+    "ar": "كتاب اللباس والزينة",
+    "en": "The Book of Clothes and Adornment"
+   },
+   {
+    "n": "38",
+    "from": 2131,
+    "to": 2159,
+    "ar": "كتاب الآداب",
+    "en": "The Book of Manners and Etiquette"
+   },
+   {
+    "n": "39",
+    "from": 2160,
+    "to": 2245,
+    "ar": "كتاب السلام",
+    "en": "The Book of Greetings"
+   },
+   {
+    "n": "40",
+    "from": 2246,
+    "to": 2254,
+    "ar": "كتاب الألفاظ من الأدب وغيرها",
+    "en": "The Book Concerning the Use of Correct Words"
+   },
+   {
+    "n": "41",
+    "from": 2255,
+    "to": 2260,
+    "ar": "كتاب الشعر",
+    "en": "The Book of Poetry"
+   },
+   {
+    "n": "42",
+    "from": 2261,
+    "to": 2275,
+    "ar": "كتاب الرؤيا",
+    "en": "The Book of Dreams"
+   },
+   {
+    "n": "43",
+    "from": 2276,
+    "to": 2380,
+    "ar": "كتاب الفضائل",
+    "en": "The Book of Virtues"
+   },
+   {
+    "n": "44",
+    "from": 2381,
+    "to": 2547,
+    "ar": "كتاب فضائل الصحابة رضي الله تعالي عنهم",
+    "en": "The Book of the Merits of the Companions"
+   },
+   {
+    "n": "45",
+    "from": 2548,
+    "to": 2642,
+    "ar": "كتاب البر والصلة والآداب",
+    "en": "The Book of Virtue, Enjoining Good Manners, and Joining of the Ties of Kinship"
+   },
+   {
+    "n": "46",
+    "from": 2643,
+    "to": 2664,
+    "ar": "كتاب القدر",
+    "en": "The Book of Destiny"
+   },
+   {
+    "n": "47",
+    "from": 2665,
+    "to": 2674,
+    "ar": "كتاب العلم",
+    "en": "The Book of Knowledge"
+   },
+   {
+    "n": "48",
+    "from": 2675,
+    "to": 2735,
+    "ar": "كتاب الذكر والدعاء والتوبة والاستغفار",
+    "en": "The Book Pertaining to the Remembrance of Allah, Supplication, Repentance and Seeking Forgiveness"
+   },
+   {
+    "n": "49",
+    "from": 2736,
+    "to": 2743,
+    "ar": "كتاب الرقاق",
+    "en": "The Book of Heart-Melting Traditions"
+   },
+   {
+    "n": "50",
+    "from": 2744,
+    "to": 2771,
+    "ar": "كتاب التوبة",
+    "en": "The Book of Repentance"
+   },
+   {
+    "n": "51",
+    "from": 2772,
+    "to": 2784,
+    "ar": "كتاب صفات المنافقين وأحكامهم",
+    "en": "Characteristics of The Hypocrites And Rulings Concerning Them"
+   },
+   {
+    "n": "52",
+    "from": 2785,
+    "to": 2821,
+    "ar": "كتاب صفة القيامة والجنة والنار",
+    "en": "Characteristics of the Day of Judgment, Paradise, and Hell"
+   },
+   {
+    "n": "53",
+    "from": 2822,
+    "to": 2879,
+    "ar": "كتاب الجنة وصفة نعيمها وأهلها",
+    "en": "The Book of Paradise, its Description, its Bounties and its Inhabitants"
+   },
+   {
+    "n": "54",
+    "from": 2880,
+    "to": 2955,
+    "ar": "كتاب الفتن وأشراط الساعة",
+    "en": "The Book of Tribulations and Portents of the Last Hour"
+   },
+   {
+    "n": "55",
+    "from": 2956,
+    "to": 3014,
+    "ar": "كتاب الزهد والرقائق",
+    "en": "The Book of Zuhd and Softening of Hearts"
+   },
+   {
+    "n": "56",
+    "from": 3015,
+    "to": 3033,
+    "ar": "كتاب التفسير",
+    "en": "The Book of Commentary on the Qur'an"
+   }
+  ],
+  "abudawud": [
+   {
+    "n": "1",
+    "from": 1,
+    "to": 390,
+    "ar": "كتاب الطهارة",
+    "en": "Purification (Kitab Al-Taharah)"
+   },
+   {
+    "n": "2",
+    "from": 391,
+    "to": 1160,
+    "ar": "كتاب الصلاة",
+    "en": "Prayer (Kitab Al-Salat)"
+   },
+   {
+    "n": "3",
+    "from": 1161,
+    "to": 1197,
+    "ar": "كتاب الاستسقاء",
+    "en": "The Book Of The Prayer For Rain (Kitab al-Istisqa')"
+   },
+   {
+    "n": "4",
+    "from": 1198,
+    "to": 1249,
+    "ar": "كتاب صلاة السفر",
+    "en": "Prayer (Kitab Al-Salat): Detailed Rules of Law about the Prayer during Journey"
+   },
+   {
+    "n": "5",
+    "from": 1250,
+    "to": 1370,
+    "ar": "كتاب التطوع",
+    "en": "Prayer (Kitab Al-Salat): Voluntary Prayers"
+   },
+   {
+    "n": "6",
+    "from": 1371,
+    "to": 1400,
+    "ar": "كتاب شهر رمضان",
+    "en": "Prayer (Kitab Al-Salat): Detailed Injunctions about Ramadan"
+   },
+   {
+    "n": "7",
+    "from": 1401,
+    "to": 1415,
+    "ar": "كتاب سجود القرآن",
+    "en": "Prayer (Kitab Al-Salat): Prostration while reciting the Qur'an"
+   },
+   {
+    "n": "8",
+    "from": 1416,
+    "to": 1555,
+    "ar": "كتاب الوتر",
+    "en": "Prayer (Kitab Al-Salat): Detailed Injunctions about Witr"
+   },
+   {
+    "n": "9",
+    "from": 1556,
+    "to": 1700,
+    "ar": "كتاب الزكاة",
+    "en": "Zakat (Kitab Al-Zakat)"
+   },
+   {
+    "n": "10",
+    "from": 1701,
+    "to": 1720,
+    "ar": "كتاب اللقطة",
+    "en": "The Book of Lost and Found Items"
+   },
+   {
+    "n": "11",
+    "from": 1721,
+    "to": 2045,
+    "ar": "كتاب المناسك",
+    "en": "The Rites of Hajj (Kitab Al-Manasik Wa'l-Hajj)"
+   },
+   {
+    "n": "12",
+    "from": 2046,
+    "to": 2174,
+    "ar": "كتاب النكاح",
+    "en": "Marriage (Kitab Al-Nikah)"
+   },
+   {
+    "n": "13",
+    "from": 2175,
+    "to": 2312,
+    "ar": "كتاب الطلاق",
+    "en": "Divorce (Kitab Al-Talaq)"
+   },
+   {
+    "n": "14",
+    "from": 2313,
+    "to": 2476,
+    "ar": "كتاب الصوم",
+    "en": "Fasting (Kitab Al-Siyam)"
+   },
+   {
+    "n": "15",
+    "from": 2477,
+    "to": 2787,
+    "ar": "كتاب الجهاد",
+    "en": "Jihad (Kitab Al-Jihad)"
+   },
+   {
+    "n": "16",
+    "from": 2788,
+    "to": 2843,
+    "ar": "كتاب الضحايا",
+    "en": "Sacrifice (Kitab Al-Dahaya)"
+   },
+   {
+    "n": "17",
+    "from": 2844,
+    "to": 2861,
+    "ar": "كتاب الصيد",
+    "en": "Game (Kitab Al-Said)"
+   },
+   {
+    "n": "18",
+    "from": 2862,
+    "to": 2884,
+    "ar": "كتاب الوصايا",
+    "en": "Wills (Kitab Al-Wasaya)"
+   },
+   {
+    "n": "19",
+    "from": 2885,
+    "to": 2927,
+    "ar": "كتاب الفرائض",
+    "en": "Shares of Inheritance (Kitab Al-Fara'id)"
+   },
+   {
+    "n": "20",
+    "from": 2928,
+    "to": 3088,
+    "ar": "كتاب الخراج والإمارة والفيء",
+    "en": "Tribute, Spoils, and Rulership (Kitab Al-Kharaj, Wal-Fai' Wal-Imarah)"
+   },
+   {
+    "n": "21",
+    "from": 3089,
+    "to": 3241,
+    "ar": "كتاب الجنائز",
+    "en": "Funerals (Kitab Al-Jana'iz)"
+   },
+   {
+    "n": "22",
+    "from": 3242,
+    "to": 3325,
+    "ar": "كتاب الأيمان والنذور",
+    "en": "Oaths and Vows (Kitab Al-Aiman Wa Al-Nudhur)"
+   },
+   {
+    "n": "23",
+    "from": 3326,
+    "to": 3415,
+    "ar": "كتاب البيوع",
+    "en": "Commercial Transactions (Kitab Al-Buyu)"
+   },
+   {
+    "n": "24",
+    "from": 3416,
+    "to": 3570,
+    "ar": "كتاب الإجارة",
+    "en": "Wages (Kitab Al-Ijarah)"
+   },
+   {
+    "n": "25",
+    "from": 3571,
+    "to": 3640,
+    "ar": "كتاب الأقضية",
+    "en": "The Office of the Judge (Kitab Al-Aqdiyah)"
+   },
+   {
+    "n": "26",
+    "from": 3641,
+    "to": 3668,
+    "ar": "كتاب العلم",
+    "en": "Knowledge (Kitab Al-Ilm)"
+   },
+   {
+    "n": "27",
+    "from": 3669,
+    "to": 3735,
+    "ar": "كتاب الأشربة",
+    "en": "Drinks (Kitab Al-Ashribah)"
+   },
+   {
+    "n": "28",
+    "from": 3736,
+    "to": 3854,
+    "ar": "كتاب الأطعمة",
+    "en": "Foods (Kitab Al-At'imah)"
+   },
+   {
+    "n": "29",
+    "from": 3855,
+    "to": 3903,
+    "ar": "كتاب الطب",
+    "en": "Medicine (Kitab Al-Tibb)"
+   },
+   {
+    "n": "30",
+    "from": 3904,
+    "to": 3925,
+    "ar": "كتاب الكهانة و التطير",
+    "en": "Divination and Omens (Kitab Al-Kahanah Wa Al-Tatayyur)"
+   },
+   {
+    "n": "31",
+    "from": 3926,
+    "to": 3968,
+    "ar": "كتاب العتق",
+    "en": "The Book of Manumission of Slaves"
+   },
+   {
+    "n": "32",
+    "from": 3969,
+    "to": 4008,
+    "ar": "كتاب الحروف والقراءات",
+    "en": "Dialects and Readings of the Qur'an (Kitab Al-Huruf Wa Al-Qira'at)"
+   },
+   {
+    "n": "33",
+    "from": 4009,
+    "to": 4019,
+    "ar": "كتاب الحمَّام",
+    "en": "Hot Baths (Kitab Al-Hammam)"
+   },
+   {
+    "n": "34",
+    "from": 4020,
+    "to": 4158,
+    "ar": "كتاب اللباس",
+    "en": "Clothing (Kitab Al-Libas)"
+   },
+   {
+    "n": "35",
+    "from": 4159,
+    "to": 4213,
+    "ar": "كتاب الترجل",
+    "en": "Combing the Hair (Kitab Al-Tarajjul)"
+   },
+   {
+    "n": "36",
+    "from": 4214,
+    "to": 4239,
+    "ar": "كتاب الخاتم",
+    "en": "Signet-Rings (Kitab Al-Khatam)"
+   },
+   {
+    "n": "37",
+    "from": 4240,
+    "to": 4278,
+    "ar": "كتاب الفتن والملاحم",
+    "en": "Trials and Fierce Battles (Kitab Al-Fitan Wa Al-Malahim)"
+   },
+   {
+    "n": "38",
+    "from": 4279,
+    "to": 4290,
+    "ar": "كتاب المهدي",
+    "en": "The Promised Deliverer (Kitab Al-Mahdi)"
+   },
+   {
+    "n": "39",
+    "from": 4291,
+    "to": 4350,
+    "ar": "كتاب الملاحم",
+    "en": "Battles (Kitab Al-Malahim)"
+   },
+   {
+    "n": "40",
+    "from": 4351,
+    "to": 4493,
+    "ar": "كتاب الحدود",
+    "en": "Prescribed Punishments (Kitab Al-Hudud)"
+   },
+   {
+    "n": "41",
+    "from": 4494,
+    "to": 4595,
+    "ar": "كتاب الديات",
+    "en": "Types of Blood-Wit (Kitab Al-Diyat)"
+   },
+   {
+    "n": "42",
+    "from": 4596,
+    "to": 4772,
+    "ar": "كتاب السنة",
+    "en": "Model Behavior of the Prophet (Kitab Al-Sunnah)"
+   },
+   {
+    "n": "43",
+    "from": 4773,
+    "to": 5274,
+    "ar": "كتاب الأدب",
+    "en": "General Behavior (Kitab Al-Adab)"
+   }
+  ],
+  "tirmidhi": [
+   {
+    "n": "1",
+    "from": 1,
+    "to": 148,
+    "ar": "كتاب الطهارة عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Purification"
+   },
+   {
+    "n": "2",
+    "from": 149,
+    "to": 451,
+    "ar": "كتاب الصلاة",
+    "en": "The Book on Salat (Prayer)"
+   },
+   {
+    "n": "3",
+    "from": 452,
+    "to": 487,
+    "ar": "أَبْوَابُ الْوِتْرِ",
+    "en": "The Book on Al-Witr"
+   },
+   {
+    "n": "4",
+    "from": 488,
+    "to": 529,
+    "ar": "كِتَاب الْجُمُعَةِ عَنْ رَسُولِ اللَّهِ صَلَّي اللَّهُ عَلَيْهِ وَسَلَّمَ",
+    "en": "The Book on the Day of Friday"
+   },
+   {
+    "n": "5",
+    "from": 530,
+    "to": 543,
+    "ar": "أَبْوَابُ الْعِيدَيْنِ عَنْ رَسُولِ اللَّهِ صَلَّي اللَّهُ عَلَيْهِ وَسَلَّمَ",
+    "en": "The Book on the Two Eids"
+   },
+   {
+    "n": "6",
+    "from": 544,
+    "to": 616,
+    "ar": "أَبْوَابُ السَّفَرِ",
+    "en": "The Book on Traveling"
+   },
+   {
+    "n": "7",
+    "from": 617,
+    "to": 681,
+    "ar": "كتاب الزكاة عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Zakat"
+   },
+   {
+    "n": "8",
+    "from": 682,
+    "to": 808,
+    "ar": "كتاب الصوم عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Fasting"
+   },
+   {
+    "n": "9",
+    "from": 809,
+    "to": 964,
+    "ar": "كتاب الحج عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Hajj"
+   },
+   {
+    "n": "10",
+    "from": 965,
+    "to": 1079,
+    "ar": "كتاب الجنائز عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Jana''iz (Funerals)"
+   },
+   {
+    "n": "11",
+    "from": 1080,
+    "to": 1145,
+    "ar": "كتاب النكاح عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Marriage"
+   },
+   {
+    "n": "12",
+    "from": 1146,
+    "to": 1174,
+    "ar": "كتاب الرضاع",
+    "en": "The Book on Suckling"
+   },
+   {
+    "n": "13",
+    "from": 1175,
+    "to": 1204,
+    "ar": "كتاب الطلاق واللعان عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Divorce and Li'an"
+   },
+   {
+    "n": "14",
+    "from": 1205,
+    "to": 1321,
+    "ar": "كتاب البيوع عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Business"
+   },
+   {
+    "n": "15",
+    "from": 1322,
+    "to": 1385,
+    "ar": "كتاب الأحكام عن رسول الله صلي الله عليه وسلم",
+    "en": "The Chapters On Judgements From The Messenger of Allah"
+   },
+   {
+    "n": "16",
+    "from": 1386,
+    "to": 1422,
+    "ar": "كتاب الديات عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Blood Money"
+   },
+   {
+    "n": "17",
+    "from": 1423,
+    "to": 1463,
+    "ar": "كتاب الحدود عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Legal Punishments (Al-Hudud)"
+   },
+   {
+    "n": "18",
+    "from": 1464,
+    "to": 1492,
+    "ar": "كتاب الصيد والذبائح عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Hunting"
+   },
+   {
+    "n": "19",
+    "from": 1493,
+    "to": 1523,
+    "ar": "كتاب الأضاحي عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Sacrifices"
+   },
+   {
+    "n": "20",
+    "from": 1524,
+    "to": 1547,
+    "ar": "كتاب النذور والأيمان عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Vows and Oaths"
+   },
+   {
+    "n": "21",
+    "from": 1548,
+    "to": 1618,
+    "ar": "كتاب السير عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Military Expeditions"
+   },
+   {
+    "n": "22",
+    "from": 1619,
+    "to": 1669,
+    "ar": "كتاب فضائل الجهاد عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Virtues of Jihad"
+   },
+   {
+    "n": "23",
+    "from": 1670,
+    "to": 1719,
+    "ar": "كتاب الجهاد عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Jihad"
+   },
+   {
+    "n": "24",
+    "from": 1720,
+    "to": 1787,
+    "ar": "كتاب اللباس",
+    "en": "The Book on Clothing"
+   },
+   {
+    "n": "25",
+    "from": 1788,
+    "to": 1860,
+    "ar": "كتاب الأطعمة عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Food"
+   },
+   {
+    "n": "26",
+    "from": 1861,
+    "to": 1896,
+    "ar": "كتاب الأشربة عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Drinks"
+   },
+   {
+    "n": "27",
+    "from": 1897,
+    "to": 2035,
+    "ar": "كتاب البر والصلة عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Righteousness And Maintaining Good Relations With Relatives"
+   },
+   {
+    "n": "28",
+    "from": 2036,
+    "to": 2088,
+    "ar": "كتاب الطب عن رسول اللَّهِ صلي الله عليه وسلم",
+    "en": "Chapters on Medicine"
+   },
+   {
+    "n": "29",
+    "from": 2090,
+    "to": 2115,
+    "ar": "كتاب الفرائض عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Inheritance"
+   },
+   {
+    "n": "30",
+    "from": 2116,
+    "to": 2124,
+    "ar": "كتاب الوصايا عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Wasaya (Wills and Testament)"
+   },
+   {
+    "n": "31",
+    "from": 2125,
+    "to": 2132,
+    "ar": "كتاب الولاء والهبة عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Wala' And Gifts"
+   },
+   {
+    "n": "32",
+    "from": 2133,
+    "to": 2157,
+    "ar": "كتاب القدر عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Al-Qadar"
+   },
+   {
+    "n": "33",
+    "from": 2158,
+    "to": 2269,
+    "ar": "كتاب الفتن عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Al-Fitan"
+   },
+   {
+    "n": "34",
+    "from": 2270,
+    "to": 2294,
+    "ar": "كتاب الرؤيا عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Dreams"
+   },
+   {
+    "n": "35",
+    "from": 2295,
+    "to": 2303,
+    "ar": "كتاب الشهادات عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Witnesses"
+   },
+   {
+    "n": "36",
+    "from": 2304,
+    "to": 2414,
+    "ar": "كتاب الزهد عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters On Zuhd"
+   },
+   {
+    "n": "37",
+    "from": 2415,
+    "to": 2522,
+    "ar": "كتاب صفة القيامة والرقائق والورع عن رسول الله صلي الله",
+    "en": "Chapters on the description of the Day of Judgement, Ar-Riqaq, and Al-Wara'"
+   },
+   {
+    "n": "38",
+    "from": 2523,
+    "to": 2735,
+    "ar": "كتاب صفة الجنة عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on the description of Paradise"
+   },
+   {
+    "n": "39",
+    "from": 2573,
+    "to": 2605,
+    "ar": "كتاب صفة جهنم عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on the Description of Hellfire"
+   },
+   {
+    "n": "40",
+    "from": 2606,
+    "to": 2644,
+    "ar": "كتاب الإيمان عن رسول الله صلي الله عليه وسلم",
+    "en": "The Book on Faith"
+   },
+   {
+    "n": "41",
+    "from": 2645,
+    "to": 2687,
+    "ar": "كتاب العلم عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Knowledge"
+   },
+   {
+    "n": "42",
+    "from": 2688,
+    "to": 2735,
+    "ar": "كتاب الاستئذان والآداب عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Seeking Permission"
+   },
+   {
+    "n": "43",
+    "from": 2736,
+    "to": 3093,
+    "ar": "كتاب الأدب عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Manners"
+   },
+   {
+    "n": "44",
+    "from": 2859,
+    "to": 2874,
+    "ar": "كتاب الأمثال عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Parables"
+   },
+   {
+    "n": "45",
+    "from": 2875,
+    "to": 2926,
+    "ar": "كتاب ثواب القرآن عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on The Virtues of the Qur'an"
+   },
+   {
+    "n": "46",
+    "from": 2927,
+    "to": 2949,
+    "ar": "كتاب القراءات عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Recitation"
+   },
+   {
+    "n": "47",
+    "from": 2950,
+    "to": 3723,
+    "ar": "كتاب تفسير القرآن عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Tafsir"
+   },
+   {
+    "n": "48",
+    "from": 3370,
+    "to": 3604,
+    "ar": "كتاب الدعوات عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Supplication"
+   },
+   {
+    "n": "49",
+    "from": 3605,
+    "to": 3956,
+    "ar": "كتاب المناقب عن رسول الله صلي الله عليه وسلم",
+    "en": "Chapters on Virtues"
+   }
+  ],
+  "ibnmajah": [
+   {
+    "n": "1",
+    "from": 267,
+    "to": 666,
+    "ar": "كتاب الطهارة وسننها",
+    "en": "The Book of Purification and its Sunnah"
+   },
+   {
+    "n": "introduction",
+    "from": 1,
+    "to": 266,
+    "ar": "كتاب المقدمة",
+    "en": "The Book of the Sunnah"
+   },
+   {
+    "n": "2",
+    "from": 667,
+    "to": 705,
+    "ar": "كتاب الصلاة",
+    "en": "The Book of the Prayer"
+   },
+   {
+    "n": "3",
+    "from": 706,
+    "to": 734,
+    "ar": "كتاب الأذان والسنة فيها",
+    "en": "The Book of the Adhan and the Sunnah Regarding It"
+   },
+   {
+    "n": "4",
+    "from": 735,
+    "to": 802,
+    "ar": "كتاب المساجد والجماعات",
+    "en": "The Book On The Mosques And The Congregations"
+   },
+   {
+    "n": "5",
+    "from": 803,
+    "to": 1432,
+    "ar": "كتاب إقامة الصلاة والسنة فيها",
+    "en": "Establishing the Prayer and the Sunnah Regarding Them"
+   },
+   {
+    "n": "6",
+    "from": 1433,
+    "to": 1637,
+    "ar": "كتاب الجنائز",
+    "en": "Chapters Regarding Funerals"
+   },
+   {
+    "n": "7",
+    "from": 1638,
+    "to": 1782,
+    "ar": "كتاب الصيام",
+    "en": "Fasting"
+   },
+   {
+    "n": "8",
+    "from": 1783,
+    "to": 1844,
+    "ar": "كتاب الزكاة",
+    "en": "The Chapters Regarding Zakat"
+   },
+   {
+    "n": "9",
+    "from": 1845,
+    "to": 2015,
+    "ar": "كتاب النكاح",
+    "en": "The Chapters on Marriage"
+   },
+   {
+    "n": "10",
+    "from": 2016,
+    "to": 2477,
+    "ar": "كتاب الطلاق",
+    "en": "The Chapters on Divorce"
+   },
+   {
+    "n": "11",
+    "from": 2090,
+    "to": 2136,
+    "ar": "كتاب الكفارات",
+    "en": "The Chapters on Expiation"
+   },
+   {
+    "n": "12",
+    "from": 2137,
+    "to": 2307,
+    "ar": "كتاب التجارات",
+    "en": "The Chapters on Business Transactions"
+   },
+   {
+    "n": "13",
+    "from": 2308,
+    "to": 2374,
+    "ar": "كتاب الأحكام",
+    "en": "The Chapters on Rulings"
+   },
+   {
+    "n": "14",
+    "from": 2375,
+    "to": 2389,
+    "ar": "كتاب الهبات",
+    "en": "The Chapters on Gifts"
+   },
+   {
+    "n": "15",
+    "from": 2390,
+    "to": 2528,
+    "ar": "كتاب الصدقات",
+    "en": "The Chapters on Charity"
+   },
+   {
+    "n": "16",
+    "from": 2436,
+    "to": 2491,
+    "ar": "كتاب الرهون",
+    "en": "The Chapters on Pawning"
+   },
+   {
+    "n": "17",
+    "from": 2492,
+    "to": 2501,
+    "ar": "كتاب الشفعة",
+    "en": "The Chapters on Pre-emption"
+   },
+   {
+    "n": "18",
+    "from": 2502,
+    "to": 2511,
+    "ar": "كتاب اللقطة",
+    "en": "The Chapters on Lost Property"
+   },
+   {
+    "n": "19",
+    "from": 2512,
+    "to": 2532,
+    "ar": "كتاب العتق",
+    "en": "The Chapters on Manumission (of Slaves)"
+   },
+   {
+    "n": "20",
+    "from": 2533,
+    "to": 2614,
+    "ar": "كتاب الحدود",
+    "en": "The Chapters on Legal Punishments"
+   },
+   {
+    "n": "21",
+    "from": 2615,
+    "to": 2694,
+    "ar": "كتاب الديات",
+    "en": "The Chapters on Blood Money"
+   },
+   {
+    "n": "22",
+    "from": 2695,
+    "to": 2718,
+    "ar": "كتاب الوصايا",
+    "en": "The Chapters on Wills"
+   },
+   {
+    "n": "23",
+    "from": 2719,
+    "to": 2752,
+    "ar": "كتاب الفرائض",
+    "en": "Chapters on Shares of Inheritance"
+   },
+   {
+    "n": "24",
+    "from": 2753,
+    "to": 2881,
+    "ar": "كتاب الجهاد",
+    "en": "The Chapters on Jihad"
+   },
+   {
+    "n": "25",
+    "from": 2882,
+    "to": 3119,
+    "ar": "كتاب المناسك",
+    "en": "Chapters on Hajj Rituals"
+   },
+   {
+    "n": "26",
+    "from": 3120,
+    "to": 3161,
+    "ar": "كتاب الأضاحي",
+    "en": "Chapters on Sacrifices"
+   },
+   {
+    "n": "27",
+    "from": 3162,
+    "to": 3199,
+    "ar": "كتاب الذبائح",
+    "en": "Chapters on Slaughtering"
+   },
+   {
+    "n": "28",
+    "from": 3200,
+    "to": 3250,
+    "ar": "كتاب الصيد",
+    "en": "Chapters on Hunting"
+   },
+   {
+    "n": "29",
+    "from": 3251,
+    "to": 3370,
+    "ar": "كتاب الأطعمة",
+    "en": "Chapters on Food"
+   },
+   {
+    "n": "30",
+    "from": 3371,
+    "to": 3435,
+    "ar": "كتاب الأشربة",
+    "en": "Chapters on Drinks"
+   },
+   {
+    "n": "31",
+    "from": 3436,
+    "to": 3549,
+    "ar": "كتاب الطب",
+    "en": "Chapters on Medicine"
+   },
+   {
+    "n": "32",
+    "from": 3550,
+    "to": 3656,
+    "ar": "كتاب اللباس",
+    "en": "Chapters on Dress"
+   },
+   {
+    "n": "33",
+    "from": 3657,
+    "to": 3826,
+    "ar": "كتاب الأدب",
+    "en": "Etiquette"
+   },
+   {
+    "n": "34",
+    "from": 3827,
+    "to": 3892,
+    "ar": "كتاب الدعاء",
+    "en": "Supplication"
+   },
+   {
+    "n": "35",
+    "from": 3893,
+    "to": 3926,
+    "ar": "كتاب تعبير الرؤيا",
+    "en": "Interpretation of Dreams"
+   },
+   {
+    "n": "36",
+    "from": 3927,
+    "to": 4099,
+    "ar": "كتاب الفتن",
+    "en": "Tribulations"
+   },
+   {
+    "n": "37",
+    "from": 4100,
+    "to": 4341,
+    "ar": "كتاب الزهد",
+    "en": "Zuhd"
+   }
+  ]
+ }
+}
