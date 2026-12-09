@@ -212,9 +212,15 @@ FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAM
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
 # "a cold-start frame is a distinct coloured screen" said the launch screen was wrong when the strip
 # had only the platform splash and no app frame to compare it with (run 48034114783).
+# Exit 3 is a statement about the instrument, not about the app: on a device that cannot screencap
+# faster than a launch takes, no strip can resolve that launch. So it no longer ends the run. The rate
+# the strip actually achieved is printed beside the frames, and the cold-start verdict below comes from
+# the app's own main thread, which does not depend on that rate. A strip that fails the launch rules
+# (any other non-zero) is still a failure, and a strip that cannot sample still passes nothing.
+STRIP_NOTE=""
 if [ "$FRAME_RC" = "3" ]; then
-  echo "NOT MEASURED: the cold-start strip could not settle the launch surface (frames.py exit 3)"
-  exit 3
+  STRIP_NOTE="the cold-start strip could not settle the launch surface (frames.py exit 3)"
+  echo "strip: UNMEASURED - $STRIP_NOTE"
 elif [ "$FRAME_RC" != "0" ]; then
   fail "the cold-start strip failed the launch rules above"
 fi
@@ -224,6 +230,28 @@ echo "--- cold start timing"
 grep -E "firstframe ms=|pagepaint ms=|oncreate start" /tmp/almahdy-cold-log.txt || true
 grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
   || fail "the app never reported the store page's first paint"
+
+# --- the cold-start verdict, from the app's own main thread
+# The strip above stays as the record of what was on screen. This is the measurement the verdict uses:
+# on launch the app posts a 1000 ms task to its main thread and logs how long the thread made it wait,
+# so the number does not depend on how fast this device can screencap. mainthread-start.sh clears the
+# app's data first, so the launch measured is a cold start, and leaves the app installed and running
+# for the first-launch proof that follows.
+STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
+STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
+echo "--- cold start, measured on the app's own main thread"
+bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
+MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
+CS_RC=0
+python3 almahdy-android-src/gate/coldstart-verdict.py \
+  --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
+  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "${STRIP_FRAMES:-0}" || CS_RC=$?
+case "$CS_RC" in
+  0) : ;;
+  1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
+  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
+     exit 3 ;;
+esac
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
 # The cold-start probe presses back. On a slow load that press lands before the

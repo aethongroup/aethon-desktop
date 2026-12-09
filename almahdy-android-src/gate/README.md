@@ -306,3 +306,25 @@ On launch numbers: a fresh install on a CI machine measures the cold case, and t
 case is mostly not the app. REDLINE's 2.59 s to first paint was 2.35 s of Chromium getting
 a renderer going on an 82 MB app on a 2-core VM and 124 ms of their own code. Report a
 second launch on the same profile as well, and say which one is which.
+
+## The cold-start verdict
+
+The frame strip is the record of what was on screen during the launch, and on the emulator it samples
+at about 1.4 s a frame, which cannot resolve a launch. So the strip prints the rate it actually
+achieved (`strip-rate.py` reads it from `ts.txt`), and when that rate cannot resolve a launch it says
+`strip: UNMEASURED` in those words and passes nothing.
+
+The verdict comes from `mainthread-start.sh`, which clears the app's data, launches it with the back
+probe and reads the gap between `backprobe=start` and `backprobe=pushed` from the app's own log. That
+is how long the app's main thread was blocked, and it does not depend on the capture rate.
+`coldstart-verdict.py` judges it against `COLDSTART_CEILING_MS` (default 4000):
+
+| main thread | strip | exit | meaning |
+|---|---|---|---|
+| within ceiling | resolvable | 0 | pass |
+| within ceiling | unresolvable | 0 | pass on the main thread, strip reported unmeasured |
+| over ceiling | any | 1 | fail, the launch regressed |
+| not read | any | 3 | NOT MEASURED, nothing judged |
+
+`tests/coldstart-verdict-test.sh` feeds those cases to the verdict and checks the exit codes and the
+lines, so the change can be shown to fail for a real reason without a device.
