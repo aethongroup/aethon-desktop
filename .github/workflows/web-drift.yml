@@ -51,13 +51,31 @@ jobs:
             auto: false
             site: https://lucid-aethon.pages.dev
             tag_prefix: lucid-android-v
-            workflow: lucid-android.yml
+            workflow: lucid-build-android.yml
           - product: eon
             auto: false
             site: https://aethon-eon.pages.dev
             tag_prefix: eon-android-v
-            workflow: eon-android.yml
+            workflow: eon-android-build.yml
     steps:
+      - uses: actions/checkout@v4
+      # Run 48235696340's lesson, applied to this file: a guard that cannot fail is worse than none.
+      # LUCID's row named lucid-android.yml and EON's named eon-android.yml, and neither file exists -
+      # the real ones are lucid-build-android.yml and eon-android-build.yml - so those rows could never
+      # dispatch a rebuild and nothing said so. Ask for the file before trusting the row.
+      - name: The workflow this row would dispatch exists
+        env:
+          WF: ${{ matrix.workflow }}
+        run: |
+          set -e
+          test -n "$WF" || { echo 'FAIL: this row names no workflow to dispatch'; exit 1; }
+          if [ ! -f ".github/workflows/$WF" ]; then
+            echo "FAIL: this row names $WF and .github/workflows/$WF does not exist, so a drift here could never be closed"
+            echo "      the workflows that exist for this product: $(ls .github/workflows | grep -i "${WF%%-*}" | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "the row dispatches .github/workflows/$WF"
+
       - name: The live build the site declares
         id: live
         env:
@@ -149,3 +167,18 @@ jobs:
           echo "dispatching $WF at $NEXT (versionCode $VCODE) against the live site"
           gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
             -f version="$NEXT" -f version_code="$VCODE" -f site="$SITE" -f publish=true -f prove_update_from="$TAG"
+
+  # The gap this whole file had: it compared the site's build number to the build inside the newest APK,
+  # so a site that is behind its own tree reads as no drift - LUCID's site sat one commit behind
+  # lucid-web (v864, the translator fix not live) and every check here was green about it. This job asks
+  # the question the name promises: is the live site the tree? It reads the build from the product's own
+  # build file on both sides - products.json names the file and the regex - and it also insists that a
+  # site serving version.json names the same build, so a page that answers 200 with its own HTML cannot
+  # pass as a hit.
+  tree-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Live against the committed tree, for every product that has a web tree
+        run: node tools/release/tree-drift.mjs
