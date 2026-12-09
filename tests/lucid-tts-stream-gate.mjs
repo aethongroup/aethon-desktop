@@ -16,13 +16,19 @@
 // not what is being measured. Nothing here runs at midday in a batch.
 import process from 'node:process';
 
-const BASE = process.env.LUCID_BASE || 'https://lucid-aethon.pages.dev';
+/* No default, and deliberately so: a default that points at the live site means a run with the
+   variable unset measures production while looking like it measured whatever you were working on. */
+const BASE = process.env.LUCID_BASE || '';
 const ALLOW = process.env.LUCID_ALLOW_PROD === '1';
 const TEXT = process.env.LUCID_TTS_TEXT || 'أهلاً، أنا لوسيد. قولي محتاج إيه وأنا أخلّصه.';
 const VOICE = process.env.LUCID_TTS_VOICE || 'Kore';
 const N = Number(process.env.LUCID_TTS_SAMPLES || 3);
 const GAP_MS = Number(process.env.LUCID_TTS_GAP_MS || 21000);
 
+if (!BASE) {
+  console.error('set LUCID_BASE to the deployment under test (e.g. LUCID_BASE=https://lucid-aethon.pages.dev); there is no default');
+  process.exit(2);
+}
 if (!ALLOW) {
   console.error('refusing to measure production without LUCID_ALLOW_PROD=1 (this spends the free voice quota)');
   process.exit(2);
