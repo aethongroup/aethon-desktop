@@ -433,6 +433,11 @@ jobs:
           # shipped, which has to fail.
           bash eon-android-src/gate/perms-test.sh
           bash eon-android-src/gate/apk-perms-test.sh
+          # The live fetch's own failure message is part of the gate. Run 48263316863 died on
+          # "the site is serving build 0.85, this build was asked to ship 647fc7d2", which named
+          # the content fingerprint as though it were a build id and cost a build run to read.
+          # Five controls, including the two that must stay silent: agreeing stamp, no stamp.
+          bash eon-android-src/gate/fetch-live-test.sh
 
       - name: Record the start and photograph the edges on a notched phone
         timeout-minutes: 30

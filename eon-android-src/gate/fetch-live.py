@@ -88,6 +88,29 @@ def names_in(text):
     return out
 
 
+def stamp_mismatch(expect, build_id, fingerprint):
+    """The message a dispatch gets when the stamp it was told to ship is not the live build id.
+
+    The first version of this said "the site is serving build 0.85, this build was asked to ship
+    647fc7d2" - a sentence that reads as though 647fc7d2 were a build id, when 647fc7d2 is the
+    content fingerprint printed on the line above it. The dispatch that hit it (run 48263316863)
+    had passed the fingerprint in expect_stamp, and the message never said so: it cost a full
+    build run to find out. Name the value that arrived, name the value that was wanted, and when
+    the value that arrived is the live fingerprint (or looks like one), say that it looks like the
+    fingerprint was passed. Returns None when the stamp agrees, so a caller can tell the two apart.
+    """
+    if not expect or expect == build_id:
+        return None
+    msg = 'FAIL: expect_stamp %r does not match the live build id %r' % (expect, build_id)
+    if expect == fingerprint:
+        msg += ('; the live content fingerprint is %r, which looks like the fingerprint was passed '
+                'instead of the build id' % fingerprint)
+    elif FP_RE.match(expect):
+        msg += ('; expect_stamp is eight hex digits, the shape of a content fingerprint and not of a '
+                'build id like %r; the live content fingerprint is %r' % (build_id, fingerprint))
+    return msg + '; nothing was written'
+
+
 def main():
     page = fetch('index.html')
     got = {'index.html': page}
@@ -137,9 +160,9 @@ def main():
     # several times an evening, so a build that silently ships a newer payload than
     # the one that was reviewed is a build nobody asked for: name both and stop.
     expect = os.environ.get('EON_EXPECT_STAMP', '').strip()
-    if expect and build_id != expect:
-        raise SystemExit('FAIL: the site is serving build %s, this build was asked to ship %s; '
-                         'nothing was written' % (build_id, expect))
+    mismatch = stamp_mismatch(expect, build_id, fingerprint)
+    if mismatch:
+        raise SystemExit(mismatch)
 
     pending = [n for n in names_in(page.decode('utf-8', 'replace')) if n not in got]
     seen = set(pending) | set(got)
