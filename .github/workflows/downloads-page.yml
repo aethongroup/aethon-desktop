@@ -161,6 +161,17 @@ jobs:
           npx --yes wrangler@4 pages deploy downloads --project-name "$PROJECT" --branch main --commit-dirty=true 2>&1 | tee /tmp/deploy.txt
           grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || { echo "FAIL: the deploy did not report success"; exit 1; }
 
+      - name: The deployed site answers its API as data, not as the shell page
+        if: ${{ inputs.skip_deploy != 'true' }}
+        run: |
+          set -euo pipefail
+          # A Pages deploy that uploads the static files but no Functions bundle answers every API path
+          # with index.html: a 200, alive-looking, wrong, and no error anywhere. Seen twice on
+          # 2026-12-08/09 in two products. One request per deploy, and the shape of the wrong answer is
+          # unmistakable - it is the page, not data.
+          bash tools/release/assert-pages-api.sh "$SITE" versions.json --expect-json
+          bash tools/release/assert-pages-api.sh "$SITE" version/prism/windows --expect-json
+
       - name: Read the live page and feeds back
         if: ${{ inputs.skip_deploy != 'true' }}
         run: |
