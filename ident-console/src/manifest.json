@@ -19,20 +19,20 @@
  },
  {
   "file": "004-require_explain.mjs",
-  "bytes": 141024,
-  "sha256": "25e91f67509b5f1b4caebbc8c856668a00718913e86447a1593aeb68722bcebe",
+  "bytes": 141001,
+  "sha256": "76b45d9a8a0b87d64dbe28b0eac7c94330ee19f479eea19e3bc47e6d4c8bc34c",
   "starts_with": "var require_explain = __commonJS({\n  \"src/explain.js\"(export"
  },
  {
   "file": "005-LANG.mjs",
-  "bytes": 50273,
-  "sha256": "998eb8bb1c341077219033939a5d8143e7010e7b2e469e9a5f1c83d9caa244f1",
+  "bytes": 50174,
+  "sha256": "0cb0aad627a305ede3427704d8e11df7eedb83510a199c091fab5c8648f5e840",
   "starts_with": "const LANG=localStorage.getItem('sx-lang')==='ar'?'ar':'en';"
  },
  {
   "file": "006-visualEditor.mjs",
-  "bytes": 56772,
-  "sha256": "4e7861d2c517f34d05f80e8d2daf9933b348857b96f82a974d5ca2f659ff743e",
+  "bytes": 56790,
+  "sha256": "80ef6adefce1b6df6eee0effe7bd7df64587d72212a48483a4e3d1c143a11b08",
   "starts_with": "function visualEditor(graph,box,say){\n const g=JSON.parse(JS"
  },
  {
@@ -61,8 +61,8 @@
  },
  {
   "file": "011-pwaResponse.mjs",
-  "bytes": 48959,
-  "sha256": "ad7d77a57c0d05ebfec4e3b90ce479c76b34909da572b0ce36d5b613805e080f",
+  "bytes": 51881,
+  "sha256": "3ed69aac5926548966d85a0dffebcb4b901381055848f0224ef0cadef10a3c7a",
   "starts_with": "function pwaResponse(path) {\n  if (path === \"/privacy\")\n    "
  },
  {
@@ -73,8 +73,8 @@
  },
  {
   "file": "013-locate.mjs",
-  "bytes": 23266,
-  "sha256": "afafde2e334ccdce4b1d656999b50e2d4c176294a5f7ae3491eff43a86b60069",
+  "bytes": 23272,
+  "sha256": "8ef0aea776ec9184a3cf19c5f362c7cd5bf82aaf0a9b398ab15809c0fa4b4082",
   "starts_with": "async function locate(env, path) {\n  const rest = path.slice"
  }
 ]
