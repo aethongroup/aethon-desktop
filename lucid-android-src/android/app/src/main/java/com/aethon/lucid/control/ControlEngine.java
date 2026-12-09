@@ -156,7 +156,7 @@ public final class ControlEngine {
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 if (ended) return;
-                endTask("stopped", "Stopped: " + reason() + " (the task thread did not come back within 6s)");
+                endTask("stopped", reason() + " (the task thread did not come back within 6s)");
             }
         }, 6000);
     }
@@ -243,10 +243,19 @@ public final class ControlEngine {
     /** The one place a task ends, whatever ended it: it finished, he stopped it, or the connection
         dropped out from under it. The outcome names which, and the line is written exactly once. */
     private synchronized void endTask(String outcome, String text) {
-        if (ended) return;
+        if (ended) {
+            /* Loud, not silent: two ending lines for one task is a lie, but a dropped one that nobody
+               can see is how a guard rots. This says in the log that the second one was refused and
+               what the task had already ended as. */
+            Log.i(TAG, "task end ignored: this task already ended as " + (lastFinished == null ? "unknown" : lastFinished.outcome));
+            return;
+        }
         ended = true;
         Log.i(TAG, "task ended " + outcome + ": " + text);
-        lastFinished = new State(false, TOTAL_STEPS, TOTAL_STEPS, text, outcome);
+        /* The log carries the class tag; the panel gets one plain statement. A stopped task's line
+           starts with the word, so the person reads a sentence and not "stopped: Stopped: ...". */
+        String shown = "stopped".equals(outcome) ? "Stopped: " + text : text;
+        lastFinished = new State(false, TOTAL_STEPS, TOTAL_STEPS, shown, outcome);
         publish(lastFinished);
         worker = null;
     }
@@ -263,7 +272,7 @@ public final class ControlEngine {
 
     private boolean halted() {
         if (!stopRequested) return false;
-        endTask("stopped", "Stopped: " + reason());
+        endTask("stopped", reason());
         return true;
     }
 
