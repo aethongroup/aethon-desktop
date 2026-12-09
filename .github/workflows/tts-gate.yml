@@ -1,0 +1,40 @@
+name: Voice gate - the tail, not just the median
+# Runs tests/lucid-tts-stream-gate.mjs against the deployed worker: one-shot and streamed first byte on
+# the same sentence, median AND worst case, with the content type and the model identity recorded per
+# sample. It is its own workflow rather than a step on every deploy because it spends six voice requests
+# two minutes apart on a free tier of three a minute per model.
+#
+# Why the tail is the gate: the first measurement of this had a median of 2.1 s and a worst case of
+# 11.795 s, and the 11.795 s request is the one a person remembers. A gate that records only the median
+# goes green through exactly the failure that matters.
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: 'samples per side (each side costs this many voice requests, spaced 21 s)'
+        required: false
+        default: '3'
+        type: string
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Measure, then assert the median and the worst case
+        env:
+          LUCID_ALLOW_PROD: '1'
+          LUCID_BASE: https://lucid-aethon.pages.dev
+          LUCID_TTS_SAMPLES: ${{ inputs.samples }}
+        run: |
+          set -euo pipefail
+          node tests/lucid-tts-stream-gate.mjs | tee /tmp/gate.txt
+          echo "== the numbers, for the record"
+          grep -E 'one-shot:|stream  :|PASS' /tmp/gate.txt
