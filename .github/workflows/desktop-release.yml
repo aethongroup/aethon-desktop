@@ -290,17 +290,29 @@ jobs:
           set -e
           cd work/app
           npm install --no-audit --no-fund
-          # One invocation per arch, each with its own volume name. Both dmgs used to be built in a
-          # single invocation with one dmg.title, so the arm64 image was created while the x64 volume
-          # "Nur 0.1.2" was still mounted and every hdiutil detach of that name failed - twice on 9 Dec,
-          # at 600 s and again on the re-run, both at the same line. A distinct volume per arch is two
-          # strings; splitting into two jobs would be a second runner for the same defect.
-          npx electron-builder@25.1.8 --mac --x64 --publish never --config.dmg.title="$PRODUCT $VERSION x64"
-          hdiutil detach "/Volumes/$PRODUCT $VERSION x64" 2>/dev/null \
-            || echo "note: the x64 volume was not mounted after its build, which is the normal case"
-          npx electron-builder@25.1.8 --mac --arm64 --publish never --config.dmg.title="$PRODUCT $VERSION arm64"
-          hdiutil detach "/Volumes/$PRODUCT $VERSION arm64" 2>/dev/null \
-            || echo "note: the arm64 volume was not mounted after its build, which is the normal case"
+          # One invocation, and the volume name carries ${arch}. Two things had to be read out of the
+          # 9 Dec logs before this could be right, and the first attempt got both wrong:
+          #
+          # 1. The shell template declares "mac": {"target": [{"target": "dmg", "arch": ["arm64","x64"]}]},
+          #    and the config's arch list wins over the command line. So "--mac --x64" does not build
+          #    one arch: the run at 393d1ebe printed ONE electron-builder banner and then packaged x64
+          #    and arm64 in the same process, concurrently. Two invocations were two full double
+          #    builds, not one arch each.
+          # 2. --config.dmg.title was a fixed string, "Nur 0.1.3 x64", so both of those concurrent
+          #    images were given the same volume name. The arm64 build mounted over the x64 volume and
+          #    every hdiutil detach of that name failed, six retries, three times over - which is the
+          #    0.1.2 failure repeating with a new number in it. The arch was in the name; it was just
+          #    the same arch in both.
+          #
+          # dmg.title is macro-expanded - the template's own default is "${productName} ${version}" and
+          # the 0.1.2 run mounted a volume called "Nur 0.1.2" - so ${arch} expands here too and each
+          # image gets its own volume.
+          npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION \${arch}"
+          for a in x64 arm64; do
+            hdiutil detach "/Volumes/$PRODUCT $VERSION $a" 2>/dev/null \
+              || echo "note: the $a volume was not mounted after its build, which is the normal case"
+          done
+          ls -l dist/*.dmg
           ls -la dist
           ls dist/*.dmg >/dev/null || { echo 'FAIL: no dmg was built'; exit 1; }
       - name: Read the app back and prove what shipped
