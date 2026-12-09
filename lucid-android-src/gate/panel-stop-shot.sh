@@ -45,33 +45,50 @@ pkgs() { grep -o 'package="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sort -u | tr '\n'
 front() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
 ended_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: task ended' || true; }
 step_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: step 1/4' || true; }
-open_panel() { a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1; sleep 2; }
+# A patient harness. Run 48235696340's ANR trace has MainActivity's main thread in
+# ViewRootImpl.performDraw, waiting on HardwareRenderer.setStopped, waiting on a future from the render
+# thread - a surface being torn down while the WebView was still booting, with no LUCID frame anywhere in
+# the stack. The input that provokes it is this script: open_panel plus up to ten am start retries inside
+# panel_front, all while the app was starting. Ten launches in five seconds is not something a person
+# does, and a test that provokes the failure it is measuring is measuring itself. One launch, then poll
+# the window manager and launch nothing until patience has run out.
+LAUNCHES=0
+wait_panel() { # polls mCurrentFocus for the panel activity; never launches. $1 = polls of 0.5s
+  local n=${1:-20} i=0
+  while [ "$i" -lt "$n" ]; do
+    if front | grep -q 'ControlPanelActivity'; then PANEL_WAITED=$((i*5/10)); return 0; fi
+    sleep 0.5; i=$((i+1))
+  done
+  return 1
+}
+open_panel() {
+  a shell am start -W -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  LAUNCHES=$((LAUNCHES+1))
+  if wait_panel 24; then note "the panel is up after ${PANEL_WAITED}s"; else note "the panel was not up within 12s of one launch"; fi
+}
 # The 1.9.85 run kept the app's log, and it shows the bring-forward produced no ActivityTaskManager
 # START for the panel at all: the app's own Settings launch raced it and won, so the dump was of
 # Settings and the verdict called it the panel. Ask until the window manager agrees, bounded, and say
 # so when it never does.
-panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
-  _i=0
-  while [ "$_i" -lt 10 ]; do
-    # The 1.9.86 run made ten of these during a live task and ActivityTaskManager logged no START at
-    # all, while the same command after the task produced one. Keep the answer instead of discarding
-    # it: an am start that says why it did nothing is the only way to stop guessing at this.
-    _out=$(a shell am start -n "$PANEL" --ez aethon_control_panel true 2>&1 | tr -d '\r' | tr '\n' ' ')
-    note "am start attempt $_i: $_out"
-    # am start is the shell's route, not his. The question that matters is whether a person can get the
-    # panel back while a task is running, because if the OS refuses that too, Stop does not exist at the
-    # moment it is needed. The launcher icon is the route he would actually use.
-    if [ "$_i" -eq 0 ]; then
-      _lm=$(a shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 2>&1 | tr -d '\r' | tr '\n' ' ')
-      note "launcher route: $_lm"
-      sleep 1
-      note "after the launcher route: $(front)"
-    fi
-    sleep 0.5
-    if front | grep -q 'com.aethon.lucid'; then return 0; fi
-    _i=$((_i+1))
-  done
-  return 1
+panel_front() { # one bring-forward at most, then patience; the front window must be the panel activity
+  if wait_panel 4; then note "the panel was already in front"; return 0; fi
+  # The 1.9.86 run made ten of these during a live task and ActivityTaskManager logged no START at all,
+  # while the same command after the task produced one, so the answer is kept rather than discarded.
+  _out=$(a shell am start -n "$PANEL" --ez aethon_control_panel true 2>&1 | tr -d '\r' | tr '\n' ' ')
+  LAUNCHES=$((LAUNCHES+1))
+  note "one bring-forward: $_out"
+  wait_panel 20
+}
+
+# am start is the shell's route, not his. The question that matters is whether a person can get the panel
+# back while a task runs, because if the OS refuses that too, Stop does not exist at the moment it is
+# needed. One launcher launch, once per run, and the window manager is asked afterwards who is in front.
+launcher_route() {
+  LAUNCHES=$((LAUNCHES+1))
+  _lm=$(a shell monkey -p com.aethon.lucid -c android.intent.category.LAUNCHER 1 2>&1 | tr -d '\r' | tr '\n' ' ')
+  note "launcher route: $_lm"
+  sleep 1
+  note "after the launcher route: $(front)"
 }
 
 # The panel is native, so its language comes from the app's own choice or the phone's locale. LOCALE
@@ -208,15 +225,14 @@ for n in 1 2 3; do
   # Read the panel at the first moment it is up, not after the task has ended: the panel is only
   # readable for a few seconds and the task finishes in under thirty, so a read that waits for the
   # task to settle always misses the running state. One bring-forward, then straight to the dump.
-  a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
-  sleep 1
-  dump "running-early-$n"; shot "panel-running-early-$n"
-  note "early read, 1s after the tap: $(front)"
   if panel_front; then
-    note "the panel is in front after $((_i+1)) attempt(s)"
+    note "the panel is in front for the early read"
   else
     note "the panel never came to the front; the dump below is whatever was there"
   fi
+  dump "running-early-$n"; shot "panel-running-early-$n"
+  note "early read: $(front)"
+  launcher_route
   dump "running-$n"
   shot "panel-running-$n"
   FRONT_LINE=$(front)
@@ -451,6 +467,7 @@ note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) li
   echo "SHOT: the panel is speaking Arabic: ${PANEL_ARABIC:-not asked}"
   echo "SHOT: ANR: ${ANR:-none in the log}"
   echo "SHOT: accessibility service unbind count: ${UNBOUND:-0}"
+  echo "SHOT: activity launches by the harness: ${LAUNCHES:-0}"
   echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/shot-verdict.txt"
