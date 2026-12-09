@@ -1,0 +1,103 @@
+name: IDENT payload crash probe (diagnostic)
+# Why this file exists: run 48288249834 step 9 saw the setup's payload exit -1073741819
+# (0xC0000005, access violation) twice, before it placed an exe. One sample is not a rate, and
+# "access violation somewhere in the installer" is not a finding. This takes a built Setup.exe from
+# an existing run's artifact, runs it five times against clean temp dirs with local crash dumps on,
+# and records for each run: the exit code, whether IDENT.exe appeared, and how long it took. It then
+# runs the same setup twice more in the two environments a real user has and a CI temp dir does not:
+# a path with a space, and a path with an Arabic character in it. The faulting module and offset come
+# from the Application Error event Windows writes for each crash; the minidumps are uploaded too.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id whose setup-IDENT artifact holds the Setup.exe to probe'
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Take the built setup from the run that crashed
+        uses: actions/download-artifact@v4
+        with:
+          name: setup-IDENT
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: probe
+      - name: Turn on local crash dumps for anything that faults
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name DumpFolder -Value "C:\dumps" -Type ExpandString
+          Set-ItemProperty -Path $k -Name DumpType -Value 2 -Type DWord
+          New-Item -ItemType Directory -Force C:\dumps | Out-Null
+          Get-ItemProperty $k | Select-Object DumpFolder,DumpType | Format-List
+      - name: Five clean runs, then a space and an Arabic character
+        shell: pwsh
+        run: |
+          $setup = "$PWD\probe\IDENT-Setup.exe"
+          if (-not (Test-Path $setup)) { $setup = "$PWD\probe\win\IDENT-Setup.exe" }
+          if (-not (Test-Path $setup)) { throw "no Setup.exe in the artifact under $PWD\probe" }
+          Write-Host "setup: $setup $((Get-Item $setup).Length) bytes"
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $cases = @(
+            @{ name = "plain-1"; dir = "$env:RUNNER_TEMP\probe1" },
+            @{ name = "plain-2"; dir = "$env:RUNNER_TEMP\probe2" },
+            @{ name = "plain-3"; dir = "$env:RUNNER_TEMP\probe3" },
+            @{ name = "plain-4"; dir = "$env:RUNNER_TEMP\probe4" },
+            @{ name = "plain-5"; dir = "$env:RUNNER_TEMP\probe5" },
+            @{ name = "space-in-path"; dir = "$env:RUNNER_TEMP\probe space\inst" },
+            @{ name = "arabic-in-path"; dir = "$env:RUNNER_TEMP\مجلد الاختبار\inst" }
+          )
+          $rows = @()
+          foreach ($c in $cases) {
+            Get-Process IDENT,Sentrix,payload -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+            Remove-Item $c.dir -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force $c.dir | Out-Null
+            Remove-Item "$env:TEMP\aethon-setup-log.txt" -Force -ErrorAction SilentlyContinue
+            $env:AETHON_SETUP_DIR = $c.dir
+            $env:AETHON_SETUP_NOLAUNCH = "1"
+            $env:AETHON_SETUP_AUTOCLOSE = "1"
+            $env:AETHON_SETUP_AUTO = "ar"
+            $t0 = Get-Date
+            $p = Start-Process -FilePath $setup -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); $code = "TIMEOUT" } else { $code = $p.ExitCode }
+            $secs = [int]((Get-Date) - $t0).TotalSeconds
+            $exe = Test-Path (Join-Path $c.dir "IDENT.exe")
+            $log = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { Get-Content "$env:TEMP\aethon-setup-log.txt" -Raw } else { "<no host log at $env:TEMP\aethon-setup-log.txt>" }
+            Write-Host "--- $($c.name): dir=$($c.dir) exit=$code seconds=$secs exe=$exe"
+            Write-Host $log
+            $ev = Join-Path "evidence" $c.name
+            New-Item -ItemType Directory -Force $ev | Out-Null
+            Set-Content (Join-Path $ev "host-log.txt") $log
+            $rows += [pscustomobject]@{ case = $c.name; exit = $code; seconds = $secs; exe = $exe; dir = $c.dir }
+          }
+          $rows | Format-Table -AutoSize | Out-String -Width 200 | Tee-Object -FilePath "evidence\summary.txt"
+          $bad = @($rows | Where-Object { $_.exit -ne 0 -or -not $_.exe })
+          "runs: $($rows.Count), not clean: $($bad.Count)" | Add-Content "evidence\summary.txt"
+          if ($bad.Count -gt 0) { Write-Host "NOT CLEAN: $($bad.Count) of $($rows.Count) runs did not install"; }
+      - name: What faulted, from the events Windows wrote
+        if: always()
+        shell: pwsh
+        run: |
+          $ev = @(Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001,1002} -MaxEvents 40 -ErrorAction SilentlyContinue)
+          Write-Host "application error events: $($ev.Count)"
+          $out = foreach ($e in $ev) { "=== $($e.TimeCreated) $($e.ProviderName) id $($e.Id)`n$($e.Message)`n" }
+          $out | Out-String -Width 240 | Tee-Object -FilePath "evidence\crash-events.txt"
+          Write-Host "--- dumps"
+          Get-ChildItem C:\dumps -ErrorAction SilentlyContinue | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payload-crash-probe
+          path: |
+            evidence
+            C:\dumps
+          if-no-files-found: warn
