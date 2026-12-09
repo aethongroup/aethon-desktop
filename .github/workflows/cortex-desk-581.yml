@@ -36,9 +36,9 @@ jobs:
         run: |
           set -e
           W=cortex/desk-src/app
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/app.js -o "$W/app.js"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/ -o "$W/index.html"
-          curl -fsS --retry 3 https://omniverse-6av.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/app.js -o "$W/app.js"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/ -o "$W/index.html"
+          curl -fsS --retry 3 https://cortex-datum.pages.dev/aethon-splash.js -o "$W/aethon-splash.js"
           V=$(grep -o 'app.js?v=[0-9]*' "$W/index.html" | head -1)
           H=$(md5sum "$W/app.js" | cut -d' ' -f1)
           T=$(date -u +%FT%TZ)

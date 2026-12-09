@@ -15,7 +15,7 @@ jobs:
       - name: The package carries today's live web
         run: |
           bash tools/live-web-guard.sh cortex 570
-          bash tools/pull-live-web.sh https://omniverse-6av.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
+          bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
           rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
           unzip -q -o cx5161/CORTEX-Android-5.16.1.apk 'assets/*' -d /tmp/apk-assets
           stale=0
