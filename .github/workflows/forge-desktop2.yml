@@ -199,4 +199,10 @@ jobs:
           test -n "$(ls out/*.exe 2>/dev/null)" || { echo "the release would have no Windows installer"; exit 1; }
           test -n "$(ls out/*.AppImage 2>/dev/null)" || { echo "the release would have no AppImage"; exit 1; }
           test -n "$(ls out/*.deb 2>/dev/null)" || { echo "the release would have no .deb"; exit 1; }
-          gh release create "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.16."
+          gh release create "forge-desktop-v$VER" out/* --repo ${{ github.repository }} --title "FORGE Desktop $VER" --notes "FORGE desktop $VER, built from forge-desk-src in this repository rather than a Drive link. Windows Setup .exe, Linux .AppImage and .deb, carrying the aethonforge.pages.dev build; AI features use the live Forge service. Unsigned and not tested on real desktops: Windows SmartScreen may warn (More info, Run anyway). The macOS .dmg files are published separately as forge-mac-v1.0.18."
+
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh

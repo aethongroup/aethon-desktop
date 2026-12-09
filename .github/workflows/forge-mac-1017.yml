@@ -168,6 +168,31 @@ jobs:
             gh release create forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --title "FORGE macOS 1.0.18" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
           gh release upload forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" work/dist/*.dmg FORGE-macOS.sha256 --clobber
           gh release view forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
+      - name: Ask the download feed to rebuild, and wait for it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # Publishing a release does not make the download feed serve it: the rebuild it triggers with
+          # our own token never fires, which is why tools/release/ask-feed-rebuild.sh exists. The mac
+          # lane published 1.0.18 on 9 Dec and then asked the live host for it without ever asking for
+          # the rebuild, so the check failed on a feed that was simply one version behind.
+          bash tools/release/ask-feed-rebuild.sh
+          sleep 5
+          RUN=$(gh run list --workflow=downloads-page.yml --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "feed rebuild run: ${RUN:-none}"
+          if [ -z "$RUN" ]; then
+            echo "NOT RUN: the rebuild was asked for but no downloads-page run appeared, so the check below would read a stale feed."
+            exit 78
+          fi
+          if ! timeout 600 gh run watch "$RUN" --exit-status --interval 15 >/tmp/feed-watch.log 2>&1; then
+            echo "NOT RUN: the download feed rebuild (run $RUN) did not finish green, so the check below would be reading a stale feed, not a wrong build."
+            tail -6 /tmp/feed-watch.log || true
+            exit 78
+          fi
+          echo "PASS: the download feed rebuilt from this release"
+
       - name: The packaged updater asks the live host and gets a build number back
         shell: bash
         run: |
