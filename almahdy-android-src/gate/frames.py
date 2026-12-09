@@ -140,15 +140,19 @@ focus = {}
 # The device clock the strip's own stamps are relative to, when the capture loop wrote it down.
 # ts.txt's numbers are milliseconds since the loop started; the app's log is elapsedRealtime
 # milliseconds since boot. Adding the two turns a frame into a moment the app's own lines can be
-# compared with, which is what the cover's fade window is written in.
+# compared with, which is what the cover's fade window is written in. It is read from u0.txt and not
+# from a header line in ts.txt, because every reader of ts.txt treats each line as a frame.
 u0ms = None
+_u0path = os.path.join(sys.argv[1], 'u0.txt')
+if os.path.exists(_u0path):
+    try:
+        u0ms = int(open(_u0path).read().strip())
+    except ValueError:
+        u0ms = None
 tspath = os.path.join(sys.argv[1], 'ts.txt')
 if os.path.exists(tspath):
     for line in open(tspath):
         bits = line.split()
-        if bits[:2] == ['#', 'U0MS'] and len(bits) > 2 and bits[2].isdigit():
-            u0ms = int(bits[2])
-            continue
         # Two fields is the older stamp (time after the capture). Three is the current one:
         # number, uptime before the screencap, uptime after it. The frame is dated from the
         # first reading, which is when the pixels were read, not when the slow write finished.

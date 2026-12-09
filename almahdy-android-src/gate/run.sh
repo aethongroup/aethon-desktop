@@ -232,13 +232,17 @@ adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 ||
 # pictures rather than a claim: every frame the gate caught, side by side, in
 # the order they were painted, each labelled with its number and its time.
 rm -rf /tmp/frames/lab && mkdir -p /tmp/frames/lab
+# Only lines that begin with a frame number. A capture loop that writes anything else into ts.txt -
+# a clock, a note, a header - must not be able to stop the strip before it is judged: run 48318410948
+# died right here on one such line, with "printf: #: invalid number".
+grep -E '^[0-9]' /tmp/frames/ts.txt > /tmp/frames/ts.lab.txt 2>/dev/null || true
 while read -r n ms _capture_ms; do
   f=$(printf '/tmp/frames/f%02d.png' "$n")
   [ -s "$f" ] || continue
   magick "$f" -resize 240x -gravity south -background '#111111' -splice 0x22 \
     -fill '#ffd479' -pointsize 18 -annotate +0+2 "f$(printf '%02d' "$n")  +${ms}ms" \
     "/tmp/frames/lab/l$(printf '%02d' "$n").png" 2>/dev/null || true
-done < /tmp/frames/ts.txt
+done < /tmp/frames/ts.lab.txt
 montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
   ev/almahdy-15-start-sequence.png 2>/dev/null \
   || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \

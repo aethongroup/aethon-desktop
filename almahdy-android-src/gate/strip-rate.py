@@ -12,7 +12,9 @@ d = sys.argv[1] if len(sys.argv) > 1 else '/tmp/frames'
 p = os.path.join(d, 'ts.txt')
 if not os.path.exists(p):
     sys.exit(0)
-rows = [l.split() for l in open(p) if l.strip()]
+# A line that does not begin with a frame number is not a frame. The loop's own clock lives in
+# u0.txt for that reason, but this reads defensively either way.
+rows = [l.split() for l in open(p) if l.strip() and l.split()[0].isdigit()]
 if len(rows) < 2:
     sys.exit(0)
 
