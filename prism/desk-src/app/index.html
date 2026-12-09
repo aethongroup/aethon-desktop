@@ -2165,11 +2165,29 @@ function subst(str,key,value){
 }
 window.__TCMP=Tcmp;window.__SUBST=subst;
 window.__BIDINUM=bidiNum;
+/* Bidi isolate marks are invisible characters that T() and bidiNum() wrap around a value. Comparing a
+   pack's value against the English source with them still attached makes an English string wrapped in
+   isolates look like a translation, which is how an account control stayed English in Arabic on LUCID.
+   Strip them on both sides, and hand back the stripped value: the caller is painting text, not marks. */
+const BIDI_MARKS=/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+function stripBidi(v){return String(v==null?"":v).replace(BIDI_MARKS,"");}
 function trAttr(v){
-  if(LANG==="en")return v;
-  if(LANG==="ar"){if(!_arRev){_arRev={};for(const k in I18N.en){const e=I18N.en[k];if(typeof e==="string"&&I18N.ar&&typeof I18N.ar[k]==="string")_arRev[e]=I18N.ar[k];}}return _arRev[v]||v;}
-  if(XT){const t=XT[v];if(typeof t==="string"&&t)return t;}
-  return v;
+  const src=stripBidi(v);
+  if(LANG==="en")return src;
+  if(LANG==="ar"){
+    if(!_arRev){_arRev={};for(const k in I18N.en){const e=I18N.en[k];if(typeof e==="string"&&I18N.ar&&typeof I18N.ar[k]==="string")_arRev[e]=I18N.ar[k];}}
+    const a=_arRev[src]||_arRev[v];
+    return a?stripBidi(a):src;
+  }
+  if(XT){
+    const t=XT[src]||XT[v];
+    if(typeof t==="string"){
+      const s2=stripBidi(t);
+      /* A value that is still the English source is not a translation, however it was wrapped. */
+      if(s2&&s2!==src)return s2;
+    }
+  }
+  return src;
 }
 window.__PTR=trAttr;
 function trAttrs(root){
@@ -4967,7 +4985,15 @@ $("btnPmNew").onclick=newProject;
 $("btnPmClose").onclick=()=>$("pmod").classList.remove("open");
 
 /* ---------- Init ---------- */
-$("lsel").onchange=e=>setLang(e.target.value);
+/* A real pick persists and reloads. Repainting every surface by hand is a code path that can miss one -
+   a static string in the markup, a panel built once and cached - and the miss shows up as a page that is
+   half in each language. Reloading rebuilds the page from the stored choice, so it repaints by
+   construction and there is no list of surfaces to keep in step. */
+$("lsel").onchange=e=>{
+  const c=e.target.value;
+  try{localStorage.setItem("prism-lang",c);}catch(err){}
+  location.reload();
+};
 $("btnUndo").onclick=undo;
 $("btnRedo").onclick=redo;
 window.addEventListener("load",async()=>{
