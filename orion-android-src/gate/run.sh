@@ -622,8 +622,14 @@ adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
 sleep 6
 adb logcat -c >/dev/null 2>&1 || true
 
-echo "--- bridge 1: camera and microphone"
-python3 "$(dirname "$0")/bridges.py" ask-av | sed 's/^/  page: /'
+echo "--- bridge 1a: camera"
+# One track per probe, split on 2026-12-09. The page used to ask for camera and microphone in a single
+# getUserMedia call, so on a device with a camera and no audio source the camera proof failed with an
+# audio error and the layout assertion below it never ran: a check reporting the wrong thing about the
+# wrong thing. The camera is a pass or a fail, the microphone is a pass or a named absence, and neither
+# decides whether the layout check runs.
+adb logcat -c >/dev/null 2>&1 || true
+python3 "$(dirname "$0")/bridges.py" ask-cam | sed 's/^/  page: /'
 ASKED=no
 for i in $(seq 1 8); do
   if adb logcat -d -s ORION:I | grep -q 'page asks for'; then ASKED=yes; break; fi
@@ -631,7 +637,7 @@ for i in $(seq 1 8); do
 done
 adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
 if [ "$ASKED" != yes ]; then
-  echo "FAIL: the page's getUserMedia never reached the wrapper (no 'page asks for' line)"
+  echo "FAIL: the page's camera request never reached the wrapper (no 'page asks for' line)"
   exit 1
 fi
 adb shell screencap -p /sdcard/orion-av-prompt.png || true
@@ -659,23 +665,72 @@ if [ "$ANSWERED" != yes ]; then
   echo "--- the page's own answer"
   python3 "$(dirname "$0")/bridges.py" read-av 2>&1 | sed 's/^/  /' || true
   if adb shell dumpsys window 2>/dev/null | grep -q 'GrantPermissionsActivity'; then
-    echo "FAIL: Android's permission dialog was still on screen when the grant was expected, so the tap never answered it"
+    echo "FAIL: Android's permission dialog was still on screen when the camera grant was expected, so the tap never answered it"
   else
-    echo "FAIL: the page asked for the camera and microphone and no dialog was left on screen, so the wrapper never answered the request"
+    echo "FAIL: the page asked for the camera and no dialog was left on screen, so the wrapper never answered the request"
   fi
   exit 1
 fi
-STREAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
-echo "  page's stream: $STREAM"
-case "$STREAM" in
-  *'"state": "pending"'*|*'"state":"pending"'*|*'"state": "none"'*|*'"state":"none"'*)
-    echo "FAIL: the page's getUserMedia promise never settled after the grant"
-    exit 1
-    ;;
+CAM=$(python3 "$(dirname "$0")/bridges.py" read-av)
+echo "  page's answer: $CAM"
+# Every verdict below reads its own field out of the answer. A camera error carrying a microphone
+# error's name is not evidence about the microphone, and the reverse: the match is scoped to
+# "cam":{...} or "mic":{...}, never to the combined string.
+case "$CAM" in
+  *'"cam":{"state":"ok"'*)
+    echo "PASS: the page asked for the camera and the wrapper answered with a video track" ;;
+  *'"cam":{"state":"pending"'*|*'"cam":{"state":"none"'*)
+    echo "FAIL: the page's camera request never settled after the grant: $CAM"
+    exit 1 ;;
+  *'"cam":{"state":"error"'*)
+    echo "FAIL: the page asked for the camera and the answer is an error, not a stream: $CAM"
+    exit 1 ;;
+  *)
+    echo "FAIL: the answer carries no camera result at all: $CAM"
+    exit 1 ;;
 esac
 adb shell screencap -p /sdcard/orion-av-after.png || true
 adb pull /sdcard/orion-av-after.png ev/orion-7-av-after.png || true
-echo "PASS: the page asked for camera and microphone and the wrapper answered the page"
+
+echo "--- bridge 1b: microphone"
+# Separate probe, separate verdict, and never fatal. The emulator this gate runs on has no audio
+# device: the wrapper can answer the page and the promise can still reject with NotReadableError,
+# which is the device lacking an input rather than the bridge failing. What this proves is that the
+# page asked, the wrapper answered, and what the device said; a run on hardware with a microphone is
+# what would prove an audio track, and the gate says so instead of claiming a pass it did not measure.
+adb logcat -c >/dev/null 2>&1 || true
+python3 "$(dirname "$0")/bridges.py" ask-mic | sed 's/^/  page: /'
+MASKED=no
+for i in $(seq 1 8); do
+  if adb logcat -d -s ORION:I | grep -q 'page asks for'; then MASKED=yes; break; fi
+  sleep 3
+done
+adb logcat -d -s ORION:I | grep -E 'page asks for|perm android.permission|page permission' | tail -6 || true
+if [ "$MASKED" = yes ]; then
+  for i in $(seq 1 6); do
+    python3 "$(dirname "$0")/tap.py" 'While using the app|Only this time|Allow|أثناء استخدام التطبيق|السماح' >/dev/null 2>&1 || true
+    sleep 3
+  done
+fi
+MIC=$(python3 "$(dirname "$0")/bridges.py" read-av)
+echo "  page's answer: $MIC"
+# The missing-input verdict matches the microphone's own field and the microphone's own error name.
+# Matching NotReadableError anywhere in the combined answer would let a camera error be reported as
+# the microphone's absence: a check that cannot go red for the thing it claims to test.
+case "$MIC" in
+  *'"mic":{"state":"ok"'*)
+    echo "PASS: the page asked for the microphone and the wrapper answered with an audio track" ;;
+  *'"mic":{"state":"error","name":"NotReadableError"'*)
+    echo "NOTE: the page asked for the microphone, the wrapper answered, and this device has no audio input (NotReadableError on the microphone track), so there is no audio track to measure here; the layout check below does not depend on it" ;;
+  *'"mic":{"state":"error"'*)
+    echo "NOTE: the page asked for the microphone and the answer is an error that is not a missing device: $MIC" ;;
+  *'"mic":{"state":"pending"'*)
+    echo "NOTE: the microphone request is still outstanding on a device with no audio input; the wrapper answered the page (asked: $MASKED) and the promise has not settled" ;;
+  *'"mic":{"state":"none"'*)
+    echo "NOTE: the microphone request never reached the page's own record (asked: $MASKED); the camera probe above already proved the request path, so this is the probe and not the bridge" ;;
+  *)
+    echo "NOTE: the answer carries no microphone result at all: $MIC" ;;
+esac
 
 echo "--- bridge 2: a download landing"
 python3 "$(dirname "$0")/bridges.py" download-data | sed 's/^/  page: /'

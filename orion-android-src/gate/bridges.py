@@ -5,8 +5,11 @@
 
 Every call here is made in the app's live WebView over its DevTools socket, so it is the page
 asking the phone, not the shell pretending to be the page. Commands:
-    ask-av        the page calls getUserMedia and records what came back in window.__gum
-    read-av       print window.__gum, the settled answer
+    ask-cam       the page calls getUserMedia for the camera alone and records the answer in
+                  window.__gumCam
+    ask-mic       the page calls getUserMedia for the microphone alone and records the answer
+                  in window.__gumMic
+    read-av       print both answers, settled or not
     download-data the page downloads a blob, which it hands to the phone as bytes
     download-http the page downloads an http URL, which the phone hands to the download manager
     notify        the page raises a notification through ORION_HOST.notifyOs
@@ -25,13 +28,25 @@ import websocket
 PKG = 'com.aethon.orion'
 
 JS = {
-    'ask-av': ("window.__gum={state:'pending'};"
-               "navigator.mediaDevices.getUserMedia({audio:true,video:true})"
-               ".then(function(s){window.__gum={state:'ok',tracks:s.getTracks().length,"
-               "kinds:s.getTracks().map(function(t){return t.kind})}})"
-               ".catch(function(e){window.__gum={state:'error',name:e.name,msg:String(e.message||e)}});"
-               "'asked'"),
-    'read-av': "JSON.stringify(window.__gum||{state:'none'})",
+    # One track per probe, split on 2026-12-09. Asking for both in one call meant a device with a
+    # camera and no microphone failed the camera proof too, and the error it printed was about audio
+    # while the check it was blocking was about layout: a check reporting the wrong thing about the
+    # wrong thing. Each track is now asked on its own and answered on its own, so the gate proves what
+    # the device can do and names what it lacks.
+    'ask-cam': ("window.__gumCam={state:'pending'};"
+                "navigator.mediaDevices.getUserMedia({video:true})"
+                ".then(function(s){window.__gumCam={state:'ok',tracks:s.getTracks().length,"
+                "kinds:s.getTracks().map(function(t){return t.kind})}})"
+                ".catch(function(e){window.__gumCam={state:'error',name:e.name,msg:String(e.message||e)}});"
+                "'asked for the camera'"),
+    'ask-mic': ("window.__gumMic={state:'pending'};"
+                "navigator.mediaDevices.getUserMedia({audio:true})"
+                ".then(function(s){window.__gumMic={state:'ok',tracks:s.getTracks().length,"
+                "kinds:s.getTracks().map(function(t){return t.kind})}})"
+                ".catch(function(e){window.__gumMic={state:'error',name:e.name,msg:String(e.message||e)}});"
+                "'asked for the microphone'"),
+    'read-av': ("JSON.stringify({cam:window.__gumCam||{state:'none'},"
+                "mic:window.__gumMic||{state:'none'}})"),
     'download-data': ("(function(){var b=new Blob(['ORION gate download\\n'],{type:'text/plain'});"
                       "var u=URL.createObjectURL(b);var a=document.createElement('a');"
                       "a.href=u;a.download='orion-gate-download.txt';document.body.appendChild(a);"
