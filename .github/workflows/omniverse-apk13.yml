@@ -20,5 +20,7 @@ jobs:
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1SNUW9rlSFm0zFnBu0-ytKjPOB73f4VU7&export=download&confirm=t' -o OMNIVERSE-Android.apk
           ls -l OMNIVERSE-Android.apk
-          test $(stat -c %s OMNIVERSE-Android.apk) -gt 100000
+          _size_omniverse_android_apk="$(stat -c %s OMNIVERSE-Android.apk 2>/dev/null || true)"
+          [ -n "$_size_omniverse_android_apk" ] || { echo "FAIL: nothing was measured: OMNIVERSE-Android.apk is missing, so the download is empty or absent"; exit 1; }
+          test "$_size_omniverse_android_apk" -gt 100000 || { echo "FAIL: OMNIVERSE-Android.apk is $_size_omniverse_android_apk bytes, not a real download"; exit 1; }
           gh release create omniverse-v2.4 OMNIVERSE-Android.apk --repo ${{ github.repository }} --title "AETHON OMNIVERSE v2.4 (Android phone and TV launcher)" --notes "AETHON OMNIVERSE Android app (APK). Download, open, and allow install from unknown sources when asked. Registers as a home screen app (Settings > Default home app), lists and launches installed apps, and has a TV mode with remote control support. Not tested on a real phone."

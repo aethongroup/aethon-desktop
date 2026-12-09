@@ -24,6 +24,8 @@ jobs:
         run: |
           curl -sL 'https://drive.usercontent.google.com/download?id=1BGhOZ92CkPRUXz4fnWJAUPozWJkryHiA&export=download&confirm=t' -o FORGE-Android.apk
           ls -l FORGE-Android.apk
-          test $(stat -c %s FORGE-Android.apk) -gt 100000
+          _size_forge_android_apk="$(stat -c %s FORGE-Android.apk 2>/dev/null || true)"
+          [ -n "$_size_forge_android_apk" ] || { echo "FAIL: nothing was measured: FORGE-Android.apk is missing, so the download is empty or absent"; exit 1; }
+          test "$_size_forge_android_apk" -gt 100000 || { echo "FAIL: FORGE-Android.apk is $_size_forge_android_apk bytes, not a real download"; exit 1; }
           echo "6968c614865760b657431ee6dbcb264f  FORGE-Android.apk" | md5sum -c -
           gh release create forge-v1.0.0 FORGE-Android.apk --repo ${{ github.repository }} --title "AETHON FORGE v1.0.0 (Android)" --notes "AETHON FORGE Android app (APK), v1.0.0. Download, open, and allow install from unknown sources when asked. The Forge web build is packaged inside the app; AI features use the live Forge service, and generated sites save to the Downloads folder. Not tested on a real phone."
