@@ -103,8 +103,26 @@ if (paintedFile) {
   paintedLocale = page.locale || page.lang || null;
   paintedDir = page.dir || null;
   const code = onlyLang || String(page.lang || '').toLowerCase();
+  /* ar (and en) are not packs: they are inline tables in index.html. A painted ar page used to fail here
+   * with "no pack carries it" although the page had just painted it from the inline table, so the one
+   * RTL language the owner reads was the one the check could not look at. An inline language other than
+   * en is taken from the inline table and checked like a pack; en is the source the keys come from, so
+   * a painted en page has nothing to be compared against and still stops here. A language that is
+   * neither a pack nor an inline table still fails. */
+  if (code && !fleet[code] && code !== 'en' && inline[code] && typeof inline[code] === 'object') {
+    /* Packs are keyed by the English sentence; the inline tables are keyed by an id. Re-key the inline
+     * language by its English value, so "is this value still the English" asks the same question for it
+     * that it asks for a pack, and not a comparison against an id that could never be equal. */
+    const rekeyed = {};
+    for (const id of Object.keys(inline.en)) {
+      const e = inline.en[id], t = inline[code][id];
+      if (typeof e === 'string' && typeof t === 'string') rekeyed[e] = t;
+      else if (e && typeof e === 'object' && t && typeof t === 'object') for (const kk in e) if (typeof e[kk] === 'string' && typeof t[kk] === 'string') rekeyed[e[kk]] = t[kk];
+    }
+    fleet[code] = rekeyed;
+  }
   const pack = fleet[code];
-  if (!pack) { console.error(`FAIL: the painted page is ${code || '(no language)'} and no pack carries it`); process.exit(1); }
+  if (!pack) { console.error(`FAIL: the painted page is ${code || '(no language)'} and no ${code === 'en' ? 'translation of the source language exists to check' : 'pack or inline table carries it'}`); process.exit(1); }
   const collapse = (s) => String(s).replace(/\s+/g, ' ').trim();
   /* Two matchers, and both numbers are printed on every run.
    *
