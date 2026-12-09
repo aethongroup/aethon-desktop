@@ -712,14 +712,16 @@
       '<span class="hb-sub">' + (state.lang === 'ar' ? 'من الصحيحين والسنن، بحكم كل حديث' : 'From the Sahih collections and the Sunan, with each grading') + '</span></span>' +
       '<span class="hb-go">›</span></button>';
 
-    if (lastStory && last.i > 0) {
-      var q = queueOf(lastStory);
-      var a = q[Math.min(last.i, q.length - 1)];
+    /* the saved position carries its own surah and ayah. Reading them from the story was wrong:
+       data/index.js holds scenes without ayahs, so this threw on every returning user who had
+       stopped mid-story and the home screen never painted. A save from before this carries no
+       k, and then the card is simply not offered. */
+    if (lastStory && last.i > 0 && last.k) {
       html += '<button class="continue" type="button" data-go="#/s/' + lastStory.id + '/' + last.i + '">' +
         '<svg class="ic ic-lg" aria-hidden="true" style="color:var(--accent)"><use href="#i-play"/></svg>' +
         '<span class="c-txt"><span class="c-lbl">' + t('continueLbl') + '</span>' +
         '<span class="c-title">' + L(lastStory.title) + '</span>' +
-        '<span class="c-sub">' + surahLabel(lastStory, a.k) + ' · ' + num(a.a) + '</span></span></button>';
+        '<span class="c-sub">' + surahLabel(lastStory, last.k) + ' · ' + num(last.a || 1) + '</span></span></button>';
     }
 
     var cats = [
@@ -995,8 +997,10 @@
   /* ---------- story ---------- */
   function queueOf(story) {
     var q = [];
-    story.scenes.forEach(function (sc, si) {
-      sc.ayahs.forEach(function (a) { q.push(Object.assign({}, a, { scene: si })); });
+    /* the index entries carry scenes with a label and nothing else - no ayahs - so walking a
+       story from data/index.js threw here and took the whole home screen down with it. */
+    (story && story.scenes ? story.scenes : []).forEach(function (sc, si) {
+      (sc && sc.ayahs ? sc.ayahs : []).forEach(function (a) { q.push(Object.assign({}, a, { scene: si })); });
     });
     return q;
   }
@@ -1093,7 +1097,8 @@
     }
     setBar(0);
     if (autoplay) { play(); } else { setPlaying(false); }
-    ls('mk-last', JSON.stringify({ id: state.story.id, i: i }));
+    var _cur = state.queue && state.queue[i];
+    ls('mk-last', JSON.stringify({ id: state.story.id, i: i, k: _cur ? _cur.k : 0, a: _cur ? _cur.a : 0 }));
   }
   function lastAyahOf(story, k) {
     var max = 0;
