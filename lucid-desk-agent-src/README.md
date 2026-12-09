@@ -101,14 +101,26 @@ Environment: `LUCID_AGENT_PIPE`, `LUCID_WORKSPACE`, `LUCID_CONTACTS`,
 
 ## Verified and not verified
 
-Verified here: the whole loop above a fake screen (35 tests), the pipe over a
-real socket, the policy and permission behaviour, the confirm-card numbers
-computed from real files, and the seven PowerShell scripts parsing cleanly with
-PowerShell 7.4.6's own parser.
+Verified on the Windows runner (GitHub Actions, Windows Server 2022), from the
+run's own rows and not from a local render: the unit suite on Windows, the global
+keyboard hook no longer holding the process open, SendInput typing Arabic and the
+clipboard reading it back (28 of 28 events, a 40-byte INPUT struct, the text
+equal), the .xlsx and .pptx packages well formed with their Arabic, chart values,
+slide text and RTL, and the browser opening a page and LUCID reading it out of
+the accessibility tree.
 
-Not verified: every Windows API call at runtime - UI Automation, SendInput,
-screen capture, Windows OCR, Start-menu launching, Word/LibreOffice conversion.
-No Windows machine was available to this lane.
+Not verified, and not verifiable on this account: driving Word, Excel and
+PowerPoint. No machine here has Office - the Windows runner image ships none, and
+the account has no other Windows machine - so those rows report could_not_run with
+their reason on every run. A green capability run covers the rows that can be
+measured and is never coverage of Office. Windows OCR with Arabic is in the same
+position unless the optional OCR language capability installs on the runner, which
+the workflow attempts and reports on the run page.
+
+Verified above the Windows boundary: the whole loop against a fake screen (127
+tests), the pipe over a real socket, the policy and permission behaviour, the
+confirm-card numbers computed from real files, and every PowerShell script parsing
+cleanly with PowerShell 7.4.6's own parser.
 
 ## Pipe contract (what the island reads)
 

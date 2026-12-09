@@ -67,10 +67,51 @@ jobs:
       # The four capabilities, asserted on the files they produce. A row that
       # could not be measured on this machine makes the step exit 2 and the job
       # red: an unmeasured capability is not a working one.
-      - name: Capabilities on real artifacts
+      # Windows OCR is an optional capability, and the Arabic pack turns the
+      # pdf-notes row from could_not_run into a real measurement. Best effort and
+      # bounded: if it does not install, the row says so and nothing else changes.
+      - name: Windows OCR, Arabic (best effort)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $before = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
+          Write-Output ('ocr installed before: ' + ($before -join ', '))
+          $tried = @()
+          foreach ($cap in @('Language.OCR~~~ar-SA~0.0.1.0')) {
+            try {
+              $r = Add-WindowsCapability -Online -Name $cap -ErrorAction Stop
+              $tried += ($cap + ' -> ok, restart needed: ' + $r.RestartNeeded)
+            } catch {
+              $tried += ($cap + ' -> failed: ' + $_.Exception.Message)
+            }
+          }
+          $after = @(Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.State -eq 'Installed' } | Select-Object -ExpandProperty Name)
+          $md = @('### Windows OCR, Arabic', '', 'Attempted: ' + ($tried -join '; '), '', 'OCR capabilities installed now: ' + ($after -join ', '), '')
+          Write-Output ($md -join "`n")
+          if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($md -join "`n") -Encoding utf8 }
+
+      # The rows this machine can actually measure. This step owns the colour: a
+      # fail or a could_not_run in it is red, exactly as before. The rows that
+      # need Word, Excel or PowerPoint are the next step, and they stay on the
+      # page with their reasons - the split changes which step owns the colour,
+      # never what is reported.
+      - name: Capabilities this machine can measure
         if: always()
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts -Only measurable
+
+      # Rows only, and the title says so: these open the file in Word, Excel or
+      # PowerPoint. No machine on this account has Office, so could_not_run here
+      # is a fact about the machine. It is also why a green capability run above
+      # is never coverage of driving Office.
+      - name: Capabilities that need Office (rows only)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts -Only office
 
       # Rows only, allowed to fail without deciding the run on their own: they
       # say whether this machine has Excel at all, which is the answer to which

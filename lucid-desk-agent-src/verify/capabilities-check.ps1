@@ -12,7 +12,13 @@
 # something could not be measured on this machine. The job must not be green on
 # a 2 either: a capability nobody measured is not a capability that works.
 param(
-  [string]$OutDir = 'artifacts'
+  [string]$OutDir = 'artifacts',
+  # Which rows this invocation runs. Two steps use it: the rows a stock Windows
+  # runner can actually measure, and the rows that need an app it does not have.
+  # Both write to the same step summary, so every row and its reason stays on the
+  # page - the split changes which step owns the colour, never what is reported.
+  [ValidateSet('all', 'measurable', 'office')]
+  [string]$Only = 'all'
 )
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -31,7 +37,22 @@ $results = New-Object System.Collections.ArrayList
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+# Which set each row belongs to. A row that needs Word, Excel or PowerPoint is
+# unmeasured on every machine this account has, and saying so on the page is the
+# point; it is not a reason to let it colour a step that measured three rows.
+$rowSets = @{
+  'sheet-generated-file' = 'measurable'
+  'deck-written' = 'measurable'
+  'browser-opens-and-reads' = 'measurable'
+  'sheet-opens-in-excel' = 'office'
+  'deck-opens-in-a-real-app' = 'office'
+  'pdf-notes' = 'office'
+}
+
 function Check($name, $body) {
+  $set = 'measurable'
+  if ($rowSets.ContainsKey($name)) { $set = $rowSets[$name] }
+  if ($Only -ne 'all' -and $Only -ne $set) { return }
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $detail = $null
   $status = 'fail'
@@ -68,6 +89,20 @@ function Excel-Available {
 # ---------- spreadsheet ----------
 
 $script:sheet = $null
+$script:deck = $null
+
+if ($Only -eq 'office') {
+  # These rows open a file the measurable rows write, and this process did not
+  # write one. Build them here, quietly: a preparation step is not a row.
+  try {
+    $raw = & node (Join-Path $here 'cap-sheet.js') $OutDir | Select-Object -Last 1
+    $script:sheet = $raw | ConvertFrom-Json
+  } catch { $script:sheet = $null }
+  try {
+    $raw = & node (Join-Path $here 'cap-deck.js') $OutDir | Select-Object -Last 1
+    $script:deck = $raw | ConvertFrom-Json
+  } catch { $script:deck = $null }
+}
 Check 'sheet-generated-file' {
   $raw = & node (Join-Path $here 'cap-sheet.js') $OutDir | Select-Object -Last 1
   $script:sheet = $raw | ConvertFrom-Json
@@ -114,7 +149,7 @@ Check 'sheet-opens-in-excel' {
 
 # ---------- presentation ----------
 
-$script:deck = $null
+if ($Only -ne 'office') { $script:deck = $null }
 Check 'deck-written' {
   $raw = & node (Join-Path $here 'cap-deck.js') $OutDir | Select-Object -Last 1
   $script:deck = $raw | ConvertFrom-Json
@@ -292,9 +327,22 @@ $summary = [ordered]@{
   results = $results
 }
 $json = $summary | ConvertTo-Json -Depth 8
-[System.IO.File]::WriteAllText((Join-Path $OutDir 'capabilities-results.json'), $json, (New-Object System.Text.UTF8Encoding($false)))
+$resultName = 'capabilities-results.json'
+$title = 'capabilities-check'
+$note = 'Exit 0 all pass, 1 at least one fail, 2 at least one could_not_run (the machine could not run it, so nothing was measured).'
+if ($Only -eq 'measurable') {
+  $resultName = 'capabilities-results-measurable.json'
+  $title = 'capabilities this machine can measure'
+  $note = 'The rows here need nothing but Windows and Node. The rows that need Word, Excel or PowerPoint run in the step below this one and stay visible there as could_not_run, with their reasons.'
+}
+if ($Only -eq 'office') {
+  $resultName = 'capabilities-results-office.json'
+  $title = 'capabilities that need Office (rows only)'
+  $note = 'These rows open the file in Word, Excel or PowerPoint. No machine on this account has Office, so could_not_run here is a fact about the machine, not about LUCID.'
+}
+[System.IO.File]::WriteAllText((Join-Path $OutDir $resultName), $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Output $json
-Write-StepSummary -Title 'capabilities-check' -Summary $summary -Note 'Exit 0 all pass, 1 at least one fail, 2 at least one could_not_run (the machine could not run it, so nothing was measured).'
+Write-StepSummary -Title $title -Summary $summary -Note $note
 if ($failed -gt 0) { exit 1 }
 if ($cnr -gt 0) { exit 2 }
 exit 0
