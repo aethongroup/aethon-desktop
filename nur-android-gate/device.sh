@@ -185,7 +185,11 @@ fi
 shot 03-audio
 
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
-echo "what this proved: the APK installs and opens, opens with no network, and plays a recitation whose clock advances. What it did not prove: that any of it behaves the same on his phone - this is an emulator with no vendor skin, no battery saver and no OEM WebView."
+if [ "$FAILS" -eq 0 ] && [ "$UNMEASURED" -eq 0 ]; then
+  echo "what this proved: the APK installs and opens, opens with no network, and plays a recitation whose clock advances. What it did not prove: that any of it behaves the same on his phone - this is an emulator with no vendor skin, no battery saver and no OEM WebView."
+else
+  echo "what this proved: only the checks that printed PASS above. This run ended with $FAILS failed and $UNMEASURED not measured, and a check that did not report is not a pass. What it did not prove: that any of it behaves the same on his phone - this is an emulator with no vendor skin, no battery saver and no OEM WebView."
+fi
 [ "$FAILS" -eq 0 ] || exit 1
 [ "$UNMEASURED" -eq 0 ] || { echo "the run did not answer every question it asked; the NOT MEASURED lines above say which"; exit 1; }
 echo "PASS: all three answered on the emulator"
