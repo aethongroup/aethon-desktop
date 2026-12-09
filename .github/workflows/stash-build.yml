@@ -135,9 +135,14 @@ jobs:
           # build.sh resolves everything relative to itself now, so a checkout builds the same way it
           # did on the author's machine - no $HOME/mavix layout to recreate. A test build may not be
           # written to the shipping output dir, which is why it goes to out-test.
+          #
+          # GATE_ABIS is the ABIs this dispatch asked for, not the ones found in the APK: the gate's
+          # default is arm64-v8a + armeabi-v7a, so an x86_64 gate build failed it with "no native
+          # libraries for arm64-v8a" - true of the APK, and not what this build claimed to be. Reading
+          # the set back off the APK would make the check vacuous, so it is stated here instead.
           OUT="$RUNNER_TEMP/out-test"
           VNAME='${{ inputs.version_name }}' VCODE='${{ inputs.version_code }}' RUN_TESTS='${{ inputs.run_tests }}' \
-          ABIS='${{ inputs.abis }}' KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
+          ABIS='${{ inputs.abis }}' GATE_ABIS='${{ inputs.abis }}' KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
             bash stash-android-src/build.sh stash-android-src/app "$OUT" /tmp/aar
           echo "OUT=$OUT" >> "$GITHUB_ENV"
       - name: The APK this run produced, and its digest
