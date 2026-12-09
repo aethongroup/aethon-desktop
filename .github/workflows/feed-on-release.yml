@@ -59,9 +59,15 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # A publishing run that failed published nothing, and asking for a refresh after it would be a
-    # refresh of nothing. A release event and a dispatch by hand have no conclusion to check.
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # Not gated on the publishing run's conclusion, and the reason is measured rather than cautious: on
+    # 9 Dec the PRISM web release run (4835..., dispatched 23:39:13) created prism-web-v147e584 at
+    # 23:39:36 and then failed its own post-publish check. This workflow fired at 23:39:40 - so the event
+    # plumbing works - and skipped, because the run that published was red. The feed then went on serving
+    # v0ad8733 / 1.0.107 while v147e584 / 1.0.108 was published and downloadable. A lane that publishes
+    # and then fails still published; the refresh it needs is the same refresh. A run that published
+    # nothing costs one feed run that exits at "behind=false", which is cheaper than a release nobody
+    # serves. Only a cancelled run is skipped: it did not finish, so nothing can be assumed either way.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled' }}
     steps:
       - name: Ask the feed workflow to run now
         env:
