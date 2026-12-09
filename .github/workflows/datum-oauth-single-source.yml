@@ -1,0 +1,47 @@
+name: one handler, one origin
+
+# DATUM's sign-in has one handler, on datumhq, and every product loads that URL. This runs the check
+# that says so on every pull request and every push to main, and reads the served origins when asked.
+# A product that ships its own copy, loads one from its own origin, builds an authorize URL itself, or
+# has no page at its registered redirect_uri fails here rather than in someone's browser.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Also read the served origins (network): the pin, /auth on each surface, and that no origin still serves a copy"
+        type: boolean
+        default: false
+
+jobs:
+  tree:
+    name: the tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Known-bad first. A check that has only ever run on a clean tree has proved nothing about
+      # whether it can see the thing it is for.
+      - name: Each rule refuses the fixture it is built to catch
+        run: node tools/release/datum-oauth-single-source.mjs --self-test
+
+      - name: One handler, one file, one origin
+        run: node tools/release/datum-oauth-single-source.mjs
+
+  live:
+    name: the served origins
+    if: github.event_name == 'workflow_dispatch' && inputs.live
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pin matches what datumhq serves, and no origin serves a copy
+        run: node tools/release/datum-oauth-single-source.mjs --live
