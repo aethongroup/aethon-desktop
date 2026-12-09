@@ -44,16 +44,22 @@ for i in $(seq 1 "$RUNS"); do
   adb logcat -d > "/tmp/logcat-$i.txt" 2>/dev/null || true
   # grep -c prints 0 and exits 1 when nothing matches, so the count is read from its output and
   # never defaulted: an empty count would be a probe that read nothing.
-  anr=$(grep -c 'ANR in \|am_anr.*'"$PKG" /tmp/logcat-"$i".txt 2>/dev/null || true)
+  # Ours only. Run 48258648166 counted "ANR in com.google.android.apps.nexuslauncher" as the app's,
+  # because the pattern was "ANR in " with nothing after it: a probe that reads any process's ANR will
+  # blame the app for the launcher's. The device's own ANRs are counted separately, because they say
+  # the emulator was under load and that is worth seeing next to the app's.
+  anr=$(grep -cE "ANR in .*${PKG}|am_anr.*${PKG}" /tmp/logcat-"$i".txt 2>/dev/null || true)
+  dev=$(grep -cE 'ANR in com\.(google\.android\.apps\.nexuslauncher|android\.systemui)|ANR in system_server' /tmp/logcat-"$i".txt 2>/dev/null || true)
   [ -n "$anr" ] || { echo "FAIL: logcat gave no count at all for run $i, so nothing was measured"; exit 1; }
+  [ -n "$dev" ] || { echo "FAIL: logcat gave no device-ANR count for run $i"; exit 1; }
   paint=$(grep -o 'pagepaint ms=[0-9]*' /tmp/logcat-"$i".txt 2>/dev/null | tail -1)
   crash=$(grep -c 'FATAL EXCEPTION' /tmp/logcat-"$i".txt 2>/dev/null || true)
-  echo "run $i: am start TotalTime=${total:-?} ms WaitTime=${waited:-?} ${paint:-pagepaint: none} anr-lines=$anr crashes=${crash:-0}" | tee -a "$SUMMARY"
+  echo "run $i: am start TotalTime=${total:-?} ms WaitTime=${waited:-?} ${paint:-pagepaint: none} anr-lines=$anr device-anr-lines=$dev crashes=${crash:-0}" | tee -a "$SUMMARY"
   if [ "$anr" -gt 0 ]; then
     fail=1
     {
       echo "  the ANR lines, as logcat wrote them:"
-      grep 'ANR in \|am_anr' /tmp/logcat-"$i".txt | head -3 | cut -c1-220
+      grep -E "ANR in .*${PKG}|am_anr.*${PKG}" /tmp/logcat-"$i".txt | head -3 | cut -c1-220
       echo "  dumpsys lastanr: $(adb shell dumpsys activity lastanr 2>/dev/null | tr -d '\r' | head -2 | tr '\n' ' ')"
     } | tee -a "$SUMMARY"
   fi
