@@ -218,6 +218,9 @@ public final class ControlEngine {
         }, SERVICE_GRACE_MS);
     }
 
+    /** How long a running task waits for LUCID's own panel to leave the screen before it goes on. */
+    private static final long PANEL_LEAVE_MS = 12000;
+
     /** How long a running task waits for the accessibility service to come back before it is stopped. */
     private static final long SERVICE_GRACE_MS = 6000;
 
@@ -239,6 +242,22 @@ public final class ControlEngine {
             if (awaitService(SERVICE_GRACE_MS)) {
                 sw = awaitSwitch(9000);
                 if (halted()) return;
+            }
+        }
+        if (sw == null && lastMineWindows > 0) {
+            /* The panel in front is a person reading it, not a broken screen. Pulling Settings back over
+               it takes the panel out of his hands mid-sentence, and the 1.9.84 photograph is the
+               evidence: the capture came back as the Settings screen because the task had already
+               pushed it forward again. So wait for him to leave, bounded, and only then bring the
+               screen back. */
+            Log.i(TAG, "LUCID's own panel is in front; waiting for it to go before searching again");
+            publish(new State(true, 2, TOTAL_STEPS, "Waiting for you to finish reading the panel...", null));
+            long end = System.currentTimeMillis() + PANEL_LEAVE_MS;
+            while (System.currentTimeMillis() < end && sw == null) {
+                if (!pause(500)) return;
+                sw = findSwitch();
+                if (halted()) return;
+                if (lastMineWindows == 0) break;
             }
         }
         if (sw == null) {
