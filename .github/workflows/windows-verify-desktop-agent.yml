@@ -27,9 +27,21 @@ jobs:
         with:
           node-version: '22'
 
+      # Two reporters: the spec output stays in the log, and TAP goes to a file
+      # so the row below can put the test names on the run page.
       - name: Unit tests (no Windows APIs)
         shell: pwsh
-        run: node --test "test/**/*.test.js"
+        run: |
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=artifacts/unit-tests.tap "test/**/*.test.js" 2> artifacts/unit-tests.stderr.txt
+
+      # Counts, failing names and skipped names, on the page and not only in a
+      # log that needs a login. Always runs and always exits 0: the step above
+      # owns the job's colour, this only reports what it saw.
+      - name: Unit test rows to the summary
+        if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/unit-tests-summary.ps1 -Tap artifacts/unit-tests.tap -Stderr artifacts/unit-tests.stderr.txt
 
       # The step summary is the only place a row can be read without downloading an
       # artifact, so the renderer gets its own proof: it parses all five scripts and
