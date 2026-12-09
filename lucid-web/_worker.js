@@ -847,9 +847,25 @@ async function handleDl(id, search) {
 /* Build-side files must never be served. A missing asset falls through to the app shell, so an old
    deployment's guard script can keep answering 200 from an edge cache entry long after it left the
    deployment. Answering these paths here, with no-store, makes the response a 404 and replaces that
-   stale entry instead of letting it look like a served secret. */
-const NEVER_SERVED = new Set(['/bidi-guard.mjs', '/renameguard.mjs', '/deployguard.mjs', '/i18nguard.mjs',
-  '/deploy-manifest.txt', '/.i18n-pin.json', '/.rtl-bidi-floors.json', '/package.json', '/.cf-pages-token', '/DEPLOYGUARD.md', '/gen-app-trees.mjs', '/AUDIT-cache-and-storage.md']);
+   stale entry instead of letting it look like a served secret.
+
+   Every entry carries the reason it is here, and tools/release/asset-refs.mjs fails the build when
+   one does not. A deny list is where an inconvenient path would go to be quietly 404ed; an entry
+   nobody can explain is treated as a defect in the list, not a fact about the site. */
+const NEVER_SERVED = new Map([
+  ['/bidi-guard.mjs', 'build-side guard script; never a site file'],
+  ['/renameguard.mjs', 'build-side guard script; never a site file'],
+  ['/deployguard.mjs', 'build-side guard script, kept in tools/release; never a site file'],
+  ['/i18nguard.mjs', 'build-side guard script; never a site file'],
+  ['/deploy-manifest.txt', 'written by the deploy step, not shipped to a browser'],
+  ['/.i18n-pin.json', 'pin file read by the i18n gate, not shipped'],
+  ['/.rtl-bidi-floors.json', 'floors read by the RTL gate, not shipped'],
+  ['/package.json', 'the repo manifest; a site has no reason to serve one'],
+  ['/.cf-pages-token', 'a credential file; serving it would hand out a deploy token'],
+  ['/DEPLOYGUARD.md', 'build documentation, not a site page'],
+  ['/gen-app-trees.mjs', 'generator script that builds the app trees, not a site file'],
+  ['/AUDIT-cache-and-storage.md', 'audit notes, not a site page'],
+]);
 
 /* ---------- Daily message limit, enforced here (the client counter is display only) ----------
    DAILY_LIMIT is the one number to change. The day rolls over at Cairo local midnight.

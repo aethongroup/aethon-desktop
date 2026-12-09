@@ -124,6 +124,54 @@ function refsOf(file, body) {
   return out;
 }
 
+// A deny list is where an inconvenient path would go to be quietly 404ed, so an entry nobody can
+// explain is a defect in the list rather than a fact about the site. Every entry in a set or map
+// whose name says what it is (NEVER_SERVED, DENY, BLOCKED, EXCLUDE, FORBIDDEN) must carry a reason:
+// a second string in the pair (a Map), a trailing // comment, or a comment line directly above.
+const DENY_NAME = /(?:NEVER_SERVED|NEVER_SERVE|DENY|DENIED|BLOCKED|EXCLUDE|EXCLUDED|FORBIDDEN|BANNED)/i;
+
+function denyListProblems(rel, body) {
+  const out = [];
+  const lines = body.split('\n');
+  const lineOf = (offset) => {
+    let acc = 0;
+    for (let i = 0; i < lines.length; i++) { acc += lines[i].length + 1; if (acc > offset) return i; }
+    return lines.length - 1;
+  };
+  const prevComment = (idx) => {
+    for (let i = idx - 1; i >= 0; i--) {
+      const t = lines[i].trim();
+      if (!t) continue;
+      return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*');
+    }
+    return false;
+  };
+  for (const m of body.matchAll(/\b(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*new\s+(Set|Map)\s*\(\s*\[([\s\S]*?)\]\s*\)/g)) {
+    if (!DENY_NAME.test(m[1])) continue;
+    const isMap = m[2] === 'Map';
+    const literalStart = m.index + m[0].indexOf(m[3]);
+    const byLine = new Map();
+    for (const q of m[3].matchAll(/['"`]([^'"`]*)['"`]/g)) {
+      const abs = literalStart + q.index;
+      const ln = lineOf(abs);
+      if (!byLine.has(ln)) byLine.set(ln, []);
+      byLine.get(ln).push(q[1]);
+    }
+    for (const [ln, strings] of byLine) {
+      // In a Map the pair is [path, reason], so the second string on the line is the reason.
+      const entries = isMap ? strings.filter((_, i) => i % 2 === 0) : strings;
+      const reasons = isMap ? strings.filter((_, i) => i % 2 === 1) : [];
+      const hasTrailing = /\/\//.test(lines[ln].replace(/^[^/]*?['"`][^'"`]*['"`]/, ''));
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const explained = (isMap && reasons[i]) || hasTrailing || prevComment(ln);
+        if (!explained) out.push({ file: rel, ref: entry, kind: 'deny-list', why: `entry in ${m[1]} has no stated reason` });
+      }
+    }
+  }
+  return out;
+}
+
 export function checkAssetRefs(root, { quiet = false } = {}) {
   const dir = path.resolve(root);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
@@ -137,6 +185,7 @@ export function checkAssetRefs(root, { quiet = false } = {}) {
     const ext = path.extname(rel).toLowerCase();
     if (!TEXT.has(ext)) continue;
     const body = fs.readFileSync(path.join(dir, rel), 'utf8');
+    if (ext === '.js' || ext === '.mjs') problems.push(...denyListProblems(rel, body));
     const here = path.dirname(rel);
     for (const { ref, kind } of refsOf(rel, body)) {
       // A link to a route is not a file this tree carries. Only references that want a file are
@@ -170,7 +219,10 @@ export function checkAssetRefs(root, { quiet = false } = {}) {
 
   if (!quiet) {
     console.log(`asset refs: ${checked} checked across ${files.filter(f => TEXT.has(path.extname(f).toLowerCase())).length} files in ${path.basename(dir)}`);
-    for (const p of problems) console.log(`FAIL ${p.file} asks for ${p.ref} (${p.kind}): ${p.why}`);
+    for (const p of problems) {
+      if (p.kind === 'deny-list') console.log(`FAIL ${p.file}: ${p.why} (${p.ref})`);
+      else console.log(`FAIL ${p.file} asks for ${p.ref} (${p.kind}): ${p.why}`);
+    }
   }
   return { checked, problems };
 }

@@ -132,7 +132,11 @@ console.log(`page files: ${pageRefs.size} named by index.html, all present`);
 //     where a script, stylesheet, image or font was asked for.
 const refs = checkAssetRefs(WEB, { quiet: true });
 if (refs.problems.length) {
-  for (const p of refs.problems) console.error(`FAIL ${p.file} asks for ${p.ref} (${p.kind}): ${p.why}`);
+  for (const p of refs.problems) {
+    console.error(p.kind === 'deny-list'
+      ? `FAIL ${p.file}: ${p.why} (${p.ref})`
+      : `FAIL ${p.file} asks for ${p.ref} (${p.kind}): ${p.why}`);
+  }
   fail(`${refs.problems.length} reference(s) in the web build resolve to nothing or to an HTML page`);
 }
 console.log(`asset refs: ${refs.checked} checked, every one resolves to a file the build carries`);
