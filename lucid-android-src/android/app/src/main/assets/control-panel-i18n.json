@@ -185,10 +185,6 @@
     "en": "The phone's accessibility service was switched off or restarted, so the task could not continue. Turn phone control back on to pick up where it left off.",
     "ar": "أُوقفت خدمة إمكانية الوصول على الهاتف أو أُعيد تشغيلها، فلم تُكمل المهمة. شغّل التحكم بالهاتف مرة أخرى لتُكمل من حيث توقفت."
   },
-  "engine.stopReason": {
-    "en": "the user pressed Stop",
-    "ar": "ضغط المستخدم زر الإيقاف"
-  },
   "notify.channel": {
     "en": "LUCID phone control",
     "ar": "التحكم بالهاتف في LUCID"
@@ -228,5 +224,25 @@
   "notify.step": {
     "en": "Step %s of %s",
     "ar": "الخطوة %s من %s"
+  },
+  "engine.reason.user": {
+    "en": "the user pressed Stop",
+    "ar": "ضغط المستخدم زر الإيقاف"
+  },
+  "engine.reason.notification": {
+    "en": "the user pressed Stop on the notification",
+    "ar": "ضغط المستخدم زر الإيقاف من الإشعار"
+  },
+  "engine.reason.unbound": {
+    "en": "the phone's accessibility service was unbound by the system",
+    "ar": "النظام فصل خدمة إمكانية الوصول على الهاتف"
+  },
+  "engine.reason.interrupted": {
+    "en": "the system interrupted the service and it did not come back",
+    "ar": "قاطع النظام الخدمة ولم تعُد"
+  },
+  "engine.reason.thread": {
+    "en": "it was stopped",
+    "ar": "أُوقفت"
   }
 }

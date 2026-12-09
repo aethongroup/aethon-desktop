@@ -125,7 +125,7 @@ public final class ControlNotify {
     public static class StopReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null || !ACTION_STOP.equals(intent.getAction())) return;
-            ControlEngine.get(context).stop("the user pressed Stop on the notification");
+            ControlEngine.get(context).stop("engine.reason.notification");
         }
     }
 }

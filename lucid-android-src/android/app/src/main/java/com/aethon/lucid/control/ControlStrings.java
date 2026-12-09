@@ -99,6 +99,19 @@ public final class ControlStrings {
         return ar == null ? key : ar;
     }
 
+    /**
+     * The English words for a key, whatever the screen is speaking.
+     *
+     * The log is read by gates that grep it ("LUCID-Control: task ended", "step 1/4"), and a log line
+     * that changes language with the interface would make every one of those greps silently blind -
+     * a green that means "nothing matched" rather than "nothing failed". So the log is always English
+     * and the screen is whatever the person chose.
+     */
+    public static String en(String key) {
+        String en = EN.get(key);
+        return en != null ? en : key;
+    }
+
     /** A line that only exists in one of the two languages: empty means show nothing. */
     public static String hint(String key) {
         String v = t(key);

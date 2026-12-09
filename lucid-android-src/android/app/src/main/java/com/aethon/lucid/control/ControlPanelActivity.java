@@ -131,7 +131,7 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         stopBtn = button(ControlStrings.t("panel.stop"), false);
         stopBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                ControlEngine.get(ControlPanelActivity.this).stop("the user pressed Stop");
+                ControlEngine.get(ControlPanelActivity.this).stop("engine.reason.user");
             }
         });
         stopBtn.setVisibility(View.GONE);

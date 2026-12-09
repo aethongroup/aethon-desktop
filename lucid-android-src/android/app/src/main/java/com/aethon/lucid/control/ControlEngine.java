@@ -161,20 +161,22 @@ public final class ControlEngine {
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 if (ended) return;
-                endTask("stopped", reason() + " (the task thread did not come back within 6s)");
+                Log.i(TAG, "the task thread did not come back within 6s");
+                endTask("stopped", reason());
             }
         }, 6000);
     }
 
+    /** Why the task is ending, as a KEY from the word store: it is shown on the panel as well as logged. */
     private String reason() {
         String w = stopWhy;
-        return w == null ? "it was stopped" : w;
+        return w == null ? "engine.reason.thread" : w;
     }
 
     public void onServiceState(boolean on) {
         if (on) {
             if (!isRunning()) {
-                publish(new State(false, 0, TOTAL_STEPS, "Phone control is on", null));
+                publish(new State(false, 0, TOTAL_STEPS, ControlStrings.t("engine.on"), null));
             } else {
                 /* It came back inside the wait. The task never stopped; say so, so the log shows a task
                    that survived an unbind rather than one that was quietly lucky. */
@@ -194,7 +196,7 @@ public final class ControlEngine {
                     ControlStrings.t("engine.off"), null));
             return;
         }
-        waitForServiceOrStop("the phone's accessibility service was unbound by the system");
+        waitForServiceOrStop("engine.reason.unbound");
     }
 
     /* The system asking the service to drop its feedback is not the end of the task: the connection is
@@ -207,7 +209,7 @@ public final class ControlEngine {
             Log.i(TAG, "the system interrupted the service; the task carried on");
             return;
         }
-        waitForServiceOrStop("the system interrupted the service and it did not come back");
+        waitForServiceOrStop("engine.reason.interrupted");
     }
 
     /** Waits, bounded, for a connection that went away, and ends the task only if it stays away. */
@@ -224,8 +226,7 @@ public final class ControlEngine {
                    back, is honest. "Stopped" for something he did not do teaches him the app is flaky. */
                 stopRequested = true;
                 if (stopWhy == null) stopWhy = why;
-                endTask("interrupted",
-                        ControlStrings.t("engine.interrupted"));
+                endTask("interrupted", "engine.interrupted");
             }
         }, SERVICE_GRACE_MS);
     }
@@ -244,12 +245,12 @@ public final class ControlEngine {
     /* --------------------------------------------------------------- task */
 
     private void runWifiTask() {
-        step(1, ControlStrings.t("engine.step.1"));
+        step(1, "engine.step.1");
         if (halted()) return;
         if (!bringSettingsForward()) return;
         if (!pause(2500)) return;
 
-        step(2, ControlStrings.t("engine.step.2"));
+        step(2, "engine.step.2");
         AccessibilityNodeInfo sw = awaitSwitch(9000);
         if (halted()) return;
         if (sw == null && !LucidControlService.isOn()) {
@@ -299,14 +300,14 @@ public final class ControlEngine {
                 /* Not a verdict on the product. The screen was never readable, so the app cannot say
                    whether it would have turned Wi-Fi on, and saying "failed" would tell him the app is
                    broken when it may be fine. Its own outcome, its own sentence, no red. */
-                finish("unreadable", ControlStrings.t("engine.unreadable"));
+                finish("unreadable", "engine.unreadable");
             } else {
-                finish("failed", ControlStrings.t("engine.noSwitch"));
+                finish("failed", "engine.noSwitch");
             }
             return;
         }
 
-        step(3, ControlStrings.t("engine.step.3"));
+        step(3, "engine.step.3");
         if (halted()) return;
         boolean wasOn = checked(sw);
         if (!wasOn) {
@@ -317,20 +318,20 @@ public final class ControlEngine {
                 catch (Throwable t) { pressed = false; }
             }
             if (!pressed) {
-                finish("failed", ControlStrings.t("engine.noPress"));
+                finish("failed", "engine.noPress");
                 return;
             }
         }
         if (!pause(2500)) return;
 
-        step(4, ControlStrings.t("engine.step.4"));
+        step(4, "engine.step.4");
         boolean on = wifiOn() || switchReadsOn();
         if (halted()) return;
         if (!on) {
-            finish("failed", ControlStrings.t("engine.stillOff"));
+            finish("failed", "engine.stillOff");
             return;
         }
-        finish("done", ControlStrings.t("engine.done"));
+        finish("done", "engine.done");
     }
 
     /** Puts the Wi-Fi Settings screen in front. False when the task has ended instead. */
@@ -341,25 +342,31 @@ public final class ControlEngine {
             app.startActivity(i);
             return true;
         } catch (Throwable t) {
-            finish("failed", ControlStrings.t("engine.openFailed") + t.getClass().getSimpleName());
+            Log.i(TAG, "could not open Settings: " + t.getClass().getSimpleName());
+            finish("failed", "engine.openFailed");
             return false;
         }
     }
 
     /* ------------------------------------------------------------- helpers */
 
-    private void step(int n, String text) {
-        Log.i(TAG, "step " + n + "/" + TOTAL_STEPS + ": " + text);
-        publish(new State(true, n, TOTAL_STEPS, text, null));
+    /* Both of these take a KEY from the word store, not a sentence: the screen gets the language the
+       person chose and the log gets the English, because the gates grep the log. "step 1/4" and
+       "task ended done:" are read by lucid-panel-stop-shot.sh and lucid-service-churn.sh; a translated
+       log line would leave those greps matching nothing and the gates would still pass. A key that is
+       not in the store (the connection reasons) comes back as itself, which is already English. */
+    private void step(int n, String key) {
+        Log.i(TAG, "step " + n + "/" + TOTAL_STEPS + ": " + ControlStrings.en(key));
+        publish(new State(true, n, TOTAL_STEPS, ControlStrings.t(key), null));
     }
 
-    private void finish(String outcome, String text) {
-        endTask(outcome, text);
+    private void finish(String outcome, String key) {
+        endTask(outcome, key);
     }
 
     /** The one place a task ends, whatever ended it: it finished, he stopped it, or the connection
         dropped out from under it. The outcome names which, and the line is written exactly once. */
-    private synchronized void endTask(String outcome, String text) {
+    private synchronized void endTask(String outcome, String key) {
         if (ended) {
             /* Loud, not silent: two ending lines for one task is a lie, but a dropped one that nobody
                can see is how a guard rots. This says in the log that the second one was refused and
@@ -368,10 +375,12 @@ public final class ControlEngine {
             return;
         }
         ended = true;
-        Log.i(TAG, "task ended " + outcome + ": " + text);
+        Log.i(TAG, "task ended " + outcome + ": " + ControlStrings.en(key));
         /* The log carries the class tag; the panel gets one plain statement. A stopped task's line
            starts with the word, so the person reads a sentence and not "stopped: Stopped: ...". */
-        String shown = "stopped".equals(outcome) ? "Stopped: " + text : text;
+        String shown = "stopped".equals(outcome)
+                ? ControlStrings.t("engine.stopped") + ": " + ControlStrings.t(key)
+                : ControlStrings.t(key);
         lastFinished = new State(false, TOTAL_STEPS, TOTAL_STEPS, shown, outcome);
         publish(lastFinished);
         worker = null;
