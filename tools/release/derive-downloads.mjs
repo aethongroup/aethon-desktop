@@ -492,6 +492,9 @@ function productSection(product) {
 }
 
 const visible = Object.keys(PRODUCTS).filter((p) => !PRODUCTS[p].hidden && !UNLISTED.has(p));
+// The product the page's own liveness probe asks the router about: the first one that has anything
+// to serve, so the probe cannot fail on a product that was never published.
+const PROBE_PRODUCT = visible.find((p) => PAGE_PLATFORMS.some((os) => resolved[p][os] && resolved[p][os].ok)) || visible[0] || 'prism';
 const hidden = Object.keys(PRODUCTS).filter((p) => PRODUCTS[p].hidden && !UNLISTED.has(p));
 
 const html = `<!doctype html>
@@ -522,11 +525,22 @@ li.none .os{color:#6f7688}
 .why{display:block;font-size:12px}
 footer{margin-top:44px;color:#5b6172;font-size:12px}
 footer a{display:inline;border:0;padding:0;color:#8f95a6;min-width:0}
+/* This page is static and every link on it points at the router. If the router stops answering the
+   page keeps rendering links that are all dead - a page that looks fine and downloads nothing, which
+   is the worst shape of failure we have. So it asks the router once, on load, and when the answer
+   does not come it says so and marks the links. No retry, no quiet fallback: a person has to be able
+   to see it. */
+#routerdown{display:none;margin:0 0 28px;padding:14px 16px;border:1px solid #7f1d1d;background:#2a0f12;border-radius:10px;color:#fca5a5;font-size:14px;line-height:1.5}
+#routerdown strong{display:block;color:#fecaca;margin-bottom:4px}
+html.router-down #routerdown{display:block}
+html.router-down li a{opacity:.4;pointer-events:none}
+html.router-down li a .ver::after{content:" · not answering";color:#fca5a5;font-weight:400}
 </style>
 </head>
 <body>
 <main>
 <h1>DATUM downloads</h1>
+<div id="routerdown" role="alert"><strong>The download router is not answering.</strong> Every link below points at it, so none of them will work right now. This page is the list, not the files, and there is no mirror behind it. Try again in a few minutes.</div>
 <p class="lead">Every link below is the newest published build for that platform, read from the release feed when this page was generated (${esc(generatedHuman)}). Nothing here is typed by hand.</p>
 ${visible.map(productSection).join('\n')}
 ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((p) => {
@@ -538,6 +552,20 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
 }).join('')}</ul></section>` : ''}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
+<script>
+/* One request, once, to the thing every link points at. If it fails the page says so out loud. */
+(function(){
+  var down=function(){document.documentElement.className+=' router-down';};
+  try{
+    fetch('${PUBLIC_BASE}/version/${esc(PROBE_PRODUCT)}',{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(j){
+      if(!j||!j.product) throw new Error('not a feed');
+    }).catch(down);
+  }catch(e){down();}
+})();
+</script>
 </body>
 </html>
 `;

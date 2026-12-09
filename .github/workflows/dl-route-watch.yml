@@ -1,4 +1,4 @@
-name: Download routes, watched on a clock
+name: Download routes, watched when they change
 # Why this exists: the /dl and /latest rules live in the deployed directory, and on 2026-12-08 two
 # ad-hoc deploys replaced the datum-dl project with a directory that had no _redirects in it. Every
 # download route then answered 200 with the page, and nothing noticed until a person tried to
@@ -10,8 +10,20 @@ name: Download routes, watched on a clock
 # hand-kept list. If the live site and the derived rules disagree, one of them is wrong and either
 # way the routes are not what an installed app will call.
 on:
+  # The check that matters is the one at the moment of change. A walk every thirty minutes was 6,144
+  # walks a day of 128 routes, before anybody verified anything by hand, and it spent the same free
+  # request budget it exists to protect - on 9 Dec the router's own traffic was 95% checks. So: when
+  # a release is published, when the worker changes, once a day as a backstop for a deploy nobody
+  # told us about, and by hand.
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '17 4 * * *'
+  release:
+    types: [published]
+  push:
+    paths:
+      - 'tools/release/datum-dl-worker/**'
+      - 'tools/release/derive-downloads.mjs'
+      - '.github/workflows/dl-route-watch.yml'
   workflow_dispatch:
 
 permissions:
