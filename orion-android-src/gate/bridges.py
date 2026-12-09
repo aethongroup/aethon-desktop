@@ -120,6 +120,13 @@ JS = {
                 "cs:getComputedStyle(e).height});}return o})(),"
                 "ua:(navigator.userAgent||'').slice(0,120)})})()"),
     'fit': ("(async function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
+            # Which page is being judged, said by the page itself. On 9 Dec the fit gate reported
+            # 770 px of 462 at 1280x740 with the chevron hidden while the shell owner read 554 of 462
+            # with the chevron shown on the same live alias - and nothing in either report named the
+            # build each had loaded, so the argument could not be settled. Every failure now carries
+            # the page's own build stamp next to the viewport.
+            "var mb=document.querySelector('meta[name=\"build\"]');"
+            "var _pageBuild=mb?(mb.getAttribute('content')||''):'';var _pageUrl=location.href;"
             "function frame(){return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})})}"
             "function nm(e){return ((e.getAttribute('aria-label')||e.textContent||e.tagName)+'')"
             ".replace(/\\s+/g,' ').trim().slice(0,26);}"
@@ -128,7 +135,7 @@ JS = {
             # stylesheet that measures 0x0, which looks like a working probe measuring
             # nothing. The id is recorded so the output names the element it measured.
             "var grid=document.getElementById('homegrid');"
-            "var out={vw:vw,vh:vh,gridFound:!!grid,gridId:(grid?grid.id:''),dpr:(window.devicePixelRatio||1),lang:(document.documentElement.lang||''),ua:(navigator.userAgent||'').slice(0,160)};"
+            "var out={vw:vw,vh:vh,pageBuild:_pageBuild,pageUrl:_pageUrl,gridFound:!!grid,gridId:(grid?grid.id:''),dpr:(window.devicePixelRatio||1),lang:(document.documentElement.lang||''),ua:(navigator.userAgent||'').slice(0,160)};"
             "if(!grid){out.note='no #homegrid on this screen';}"
             "else{grid.scrollTop=0;await frame();var clip=grid.getBoundingClientRect();"
             "var tiles=[].slice.call(grid.querySelectorAll('button,.lapp')).filter(function(e){"

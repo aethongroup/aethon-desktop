@@ -98,10 +98,15 @@ else:
     else:
         notes.append('groups: the probe reported neither group headings nor tile categories, so '
                      'which groups this grid holds was not measured')
+    # Which page this judgement is about, in the page's own words. On 9 Dec this gate reported 770 px
+    # of 462 at 1280x740 with the chevron hidden while the shell owner read 554 of 462 with the
+    # chevron shown on the same alias, and neither report named the build it had loaded - so a stale
+    # copy and a broken shell were indistinguishable. Now every failure carries the page's build.
+    page_build = (d.get('pageBuild') or '').strip() or '(the page names no build)'
     if d.get('scrollable'):
         if d.get('chevron') != 'visible':
-            bad.append('the grid scrolls (%s px of %s) but the chevron is %s; groups: %s'
-                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'),
+            bad.append('the grid scrolls (%s px of %s) but the chevron is %s; page build %s; groups: %s'
+                       % (d.get('gridScrollH'), d.get('gridClientH'), d.get('chevron'), page_build,
                           ', '.join(heads) if heads else 'not measured'))
         if not d.get('lastTileReachable'):
             bad.append('the grid scrolls but its last tile cannot be brought into view')
