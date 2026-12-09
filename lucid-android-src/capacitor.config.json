@@ -5,5 +5,5 @@
   "bundledWebRuntime": false,
   "android": {
     "loggingBehavior": "production", "allowMixedContent": false },
-  "server": { "androidScheme": "https" }
+  "server": { "androidScheme": "https", "allowNavigation": ["datumhq.pages.dev", "lucid-aethon.pages.dev"] }
 }
