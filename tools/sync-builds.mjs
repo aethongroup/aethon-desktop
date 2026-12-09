@@ -18,11 +18,43 @@
 // --check verifies the tree is already stamped and exits non-zero instead of
 // repairing it, so a build can fail rather than silently rewrite.
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
 const ROOT = process.env.EON_ROOT || "eon-android-src/www";
-const SHELL = ["eon.css", "eon-open.js", "federation-crypto.js", "eon.js"];
+
+// The stamp has to cover every file the build ships, and it used to cover four:
+// eon.css, eon-open.js, federation-crypto.js and eon.js. A change to anything else - a
+// worker, a data file, a stylesheet a script pulls in - left the build identity identical,
+// so "the stamp changed, therefore the deploy landed" passed on a build the stamp had never
+// looked at. (The Nur agent found the same shape in its own stamp tonight.) index.html and
+// sw.js are the two files this script rewrites, so they are the only ones left out: their
+// content is derived from the hashes below, and both are asserted separately.
+const SKIP = new Set(["index.html", "sw.js"]);
+function shippedFiles(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) out.push(...shippedFiles(p));
+    else out.push(relative(ROOT, p).split(sep).join("/"));
+  }
+  return out.sort();
+}
+const SHIPPED = shippedFiles(ROOT).filter((n) => !SKIP.has(n));
+
+// The files the page itself loads are the ones that get a ?v= tag: read from the page, not
+// from a list, for the same reason.
+const html0 = readFileSync(join(ROOT, "index.html"), "utf8");
+const SHELL = [...new Set([...html0.matchAll(/(?:src|href)\s*=\s*"([^"?#]+\.[a-z0-9]+)\?v=[^"]*"/gi)]
+  .map((m) => m[1])
+  .filter((n) => !/^(?:[a-z]+:|\/\/|\/)/i.test(n) && /\.(?:js|css)$/i.test(n))
+  .map((n) => n.replace(/^\.\//, ""))
+  .filter((n) => !SKIP.has(n)))].sort();
+if (!SHELL.length) {
+  console.error("FAIL: index.html names no script or style, so there is nothing to stamp");
+  process.exit(1);
+}
 
 const args = process.argv.slice(2);
 const check = args.includes("--check");
@@ -55,6 +87,7 @@ for (const name of SHELL) {
   const bytes = readFileSync(join(ROOT, name));
   hashes[name] = sha8(bytes);
 }
+const shippedHashes = SHIPPED.map((n) => `${n}:${sha8(readFileSync(join(ROOT, n)))}`);
 
 // 1. index.html versions
 let stamped = html;
@@ -86,7 +119,7 @@ if (!currentPrecache) {
 // the shell hashes only - never from the index text, which itself carries the
 // identity. Including the index would make the name depend on whether the meta
 // line was already there, so a second run would produce a different name.
-const nameHash = sha8(Buffer.from(build + "|" + SHELL.map((n) => hashes[n]).join(","), "utf8"));
+const nameHash = sha8(Buffer.from(build + "|" + shippedHashes.join(","), "utf8"));
 const cacheName = `eon-${build}-${nameHash}`;
 const cacheRe = /var CACHE = '[^']*';/;
 const currentCache = sw.match(cacheRe);
