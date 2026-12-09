@@ -127,7 +127,11 @@ jobs:
           # that cannot fetch the page is not a proof. Every other file is fetched by name.
           curl -fsSL -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/?prove=$GITHUB_RUN_ID" -o /tmp/live-index.html || { echo "UNREACHABLE the site root"; fail=1; }
           if cmp -s /tmp/live-index.html lucid-web/index.html; then echo "identical: index.html"; else echo "MISMATCH: index.html"; fail=1; fi
-          for f in app.js sw.js datum-oauth.js version.json i18n.js; do
+          # This list names files the tree ships, so it is a second place to edit whenever one is
+          # added or deleted: a file that is deleted here but left in the list asks the live site for
+          # something the tree no longer has and reports MISMATCH on a deploy that was correct. That is
+          # what happened to datum-oauth.js on the swap that removed it.
+          for f in app.js sw.js version.json i18n.js; do
             # The edge can still serve the previous bytes for a few seconds after the upload: on run
             # 48281961922 datum-oauth.js and sw.js read as MISMATCH straight after a deploy that was
             # already serving the new index.html and version.json. Read until the file matches before
