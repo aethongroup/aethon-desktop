@@ -56,12 +56,46 @@
       (label ? '<p class="off-lbl">' + label + '</p>' : '') + '</div>';
   }
 
+  /* The mark must not lie. A cache entry can be there and be short - a truncated write keeps the
+     header it was stored with - and that is exactly the entry that fails when there is no network.
+     So a stored verse counts as saved only when the bytes in the cache are the length the response
+     says it is. The bytes are counted by streaming them, and the result is remembered for the
+     session so a repaint does not read them again. */
+  var verified = {};
+  function bodyLen(res) {
+    if (!res.body || !res.body.getReader) return res.arrayBuffer().then(function (b) { return b.byteLength; });
+    var rd = res.body.getReader(), n = 0;
+    function step() {
+      return rd.read().then(function (r) { if (r.done) return n; n += r.value.length; return step(); });
+    }
+    return step();
+  }
+  function verifyOne(u, hit) {
+    if (verified[u]) return Promise.resolve(true);
+    var cl = +(hit.headers.get('content-length') || 0);
+    if (!cl) return Promise.resolve(false);
+    return bodyLen(hit.clone()).then(function (n) {
+      if (n === cl) { verified[u] = cl; return true; }
+      return false;
+    }).catch(function () { return false; });
+  }
   function scan(items, d) {
     return caches.open(AUD).then(function (c) {
       return Promise.all(items.map(function (it) { return c.match(url(d, it[0], it[1])); })).then(function (hits) {
-        var have = 0, bytes = 0;
-        hits.forEach(function (h) { if (h && h.status === 200) { have++; bytes += +(h.headers.get('content-length') || 0); } });
-        return { have: have, bytes: bytes, total: items.length };
+        var urls = items.map(function (it) { return url(d, it[0], it[1]); });
+        var ok = new Array(hits.length), next = 0;
+        function worker() {
+          if (next >= hits.length) return Promise.resolve();
+          var i = next++;
+          var h = hits[i];
+          if (!h || h.status !== 200) { ok[i] = false; return worker(); }
+          return verifyOne(urls[i], h).then(function (good) { ok[i] = good; return worker(); });
+        }
+        return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+          var have = 0, bytes = 0;
+          for (var i = 0; i < hits.length; i++) if (ok[i]) { have++; bytes += verified[urls[i]] || 0; }
+          return { have: have, bytes: bytes, total: items.length, ok: ok };
+        });
       });
     });
   }
@@ -103,16 +137,20 @@
     if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) { } }
     caches.open(AUD).then(function (c) {
       return scan(items, d).then(function (st0) {
-        var have = st0.have, bytes = st0.bytes, st = { have: have, bytes: bytes, total: items.length };
-        var todo = [];
-        return Promise.all(items.map(function (it) { return c.match(url(d, it[0], it[1])).then(function (h) { if (!(h && h.status === 200)) todo.push(it); }); })).then(function () {
+        var st = { have: st0.have, bytes: st0.bytes, total: items.length };
+        /* "download the rest" must mean the same thing the mark means: a stored verse that is
+           short is fetched again, not counted as done because an entry exists */
+        var todo = items.filter(function (it, i) { return !st0.ok[i]; });
+        return Promise.resolve().then(function () {
           paint(el, st, true);
           var failed = false, stoppedAt = 0, next = 0;
           function attempt(u, n) {
-            return fetch(u, { mode: 'cors' }).then(function (res) {
+            /* a short entry has to go before the fetch: the service worker answers a request for it
+               from its own cache, so a plain fetch would hand back the same truncated bytes */
+            return c.delete(u).catch(function () {}).then(function () { return fetch(u, { mode: 'cors' }); }).then(function (res) {
               if (!res.ok) throw new Error('http ' + res.status);
               return res.clone().arrayBuffer().then(function (buf) {
-                return c.put(new Request(u), res).then(function () { st.have++; st.bytes += buf.byteLength; paint(el, st, true); });
+                return c.put(new Request(u), res).then(function () { verified[u] = buf.byteLength; st.have++; st.bytes += buf.byteLength; paint(el, st, true); });
               });
             }).catch(function (e) {
               /* a phone drops one file out of a hundred. Try it again before giving up on the surah. */
@@ -139,6 +177,7 @@
 
   function remove(el) {
     var d = dir(), items = parse(el.getAttribute('data-items'));
+    items.forEach(function (it) { delete verified[url(d, it[0], it[1])]; });
     caches.open(AUD).then(function (c) { return Promise.all(items.map(function (it) { return c.delete(url(d, it[0], it[1])); })); }).then(function () { refresh(el); });
   }
 

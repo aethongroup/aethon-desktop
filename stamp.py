@@ -3,9 +3,13 @@ import hashlib, json, io, os, re, glob
 root = os.path.dirname(os.path.abspath(__file__))
 os.chdir(root)
 
+# every script the site serves has to be in here. offline.js was missing, so two different
+# builds - one without the length check and one with it - both stamped nur-web-v139.
 files = ["index.html", "app.js", "app.css", "prayer.js", "prayer-ui.js",
          "adhkar-ui.js", "sw.js", "manifest.webmanifest",
-         "hadith-all.js", "search-worker.js", "norm.js", "mushaf-ui.js", "ramadan-ui.js"] + sorted(glob.glob("data/*.js"))
+         "hadith-all.js", "search-worker.js", "norm.js", "mushaf-ui.js", "ramadan-ui.js",
+         "offline.js", "hifz.js", "fill-ui.js", "story-meta.js"] + \
+        sorted(glob.glob("data/*.js")) + sorted(glob.glob("lang/*.json"))
 
 h = hashlib.sha256()
 # the payload: audio and the chunked hadith data change without touching a script,

@@ -992,7 +992,7 @@
         '<div class="q-tools" style="gap:10px;align-items:flex-end">' +
         '<label class="fav-ref" style="margin:0">' + (ar ? 'عدد الأيام' : 'Days') +
         '<input id="khDays" class="q-jump" type="number" min="3" max="604" value="30" style="display:block;margin-top:4px"></label>' +
-        '<label class="fav-ref" style="margin:0">' + (ar ? 'البداية' : 'Start') +
+        '<label class="fav-ref" style="margin:0">' + (ar ? 'البداية' : 'Start date') +
         '<input id="khStart" class="q-jump" type="date" value="' + todayISO() + '" style="display:block;margin-top:4px;width:150px"></label>' +
         '<button class="btn btn-primary" type="button" id="khBegin">' + (ar ? 'ابدأ الختمة' : 'Start') + '</button>' +
         '</div>';
