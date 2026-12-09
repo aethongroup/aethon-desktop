@@ -5,13 +5,61 @@
 // was a version-pinned copy: 158 hardcoded lines per product per release. This is the
 // single pattern they migrate onto. Everything product-specific arrives in
 // app-config.json, which assemble.mjs writes from the workflow inputs.
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'app-config.json'), 'utf8'));
 const PRODUCT = CONFIG.product || 'DATUM';
 const BACKGROUND = CONFIG.background || '#05070f';
+
+// A product whose page fetches local files or starts a Worker cannot do it on file://: Chromium refuses
+// fetch() of a file:// URL and refuses new Worker() there outright. Nur's hadith screen does both, so a
+// package that loads the shell with loadFile ships a screen that fails offline - the one thing the
+// desktop build exists to do. A product that needs it sets serveScheme in app-config.json and the shell
+// is then served from a privileged custom scheme instead. Empty, which is the default and every product
+// today, keeps loadFile and nothing about those packages changes.
+const SCHEME = String(CONFIG.serveScheme || '').trim().replace(/:$/, '');
+const RENDERER = path.join(__dirname, 'renderer');
+if (SCHEME) {
+  // registerSchemesAsPrivileged must run before the app is ready, which is why it is here and not
+  // inside the ready handler. standard + supportFetchAPI are the two that make fetch() and Worker work;
+  // secure keeps it a secure context, so the page's own APIs behave as they do on https.
+  protocol.registerSchemesAsPrivileged([{
+    scheme: SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true }
+  }]);
+}
+
+// Serve the packaged shell from the custom scheme, refusing anything outside the renderer directory.
+function installScheme() {
+  protocol.handle(SCHEME, async (request) => {
+    const url = new URL(request.url);
+    let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    if (!rel) rel = 'index.html';
+    const full = path.normalize(path.join(RENDERER, rel));
+    if (full !== RENDERER && !full.startsWith(RENDERER + path.sep)) {
+      return new Response('forbidden: ' + rel, { status: 403 });
+    }
+    const TYPES = {
+      '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+      '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json',
+      '.gz': 'application/gzip', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+      '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon',
+      '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm'
+    };
+    try {
+      const body = await fs.promises.readFile(full);
+      return new Response(body, {
+        status: 200,
+        headers: { 'content-type': TYPES[path.extname(full).toLowerCase()] || 'application/octet-stream' }
+      });
+    } catch (e) {
+      return new Response('not found: ' + rel, { status: 404 });
+    }
+  });
+}
 
 let win = null;
 let tray = null;
@@ -47,10 +95,16 @@ function create() {
       sandbox: false
     }
   });
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  if (SCHEME) {
+    if (!global.__aethonSchemeInstalled) { global.__aethonSchemeInstalled = true; installScheme(); }
+    win.loadURL(SCHEME + '://bundle/index.html');
+  } else {
+    win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  }
   // The window shows the bundled shell and nothing else; links leave for the system browser.
   win.webContents.on('will-navigate', (e, u) => {
-    if (!u.startsWith('file://')) { e.preventDefault(); if (/^https:/.test(u)) shell.openExternal(u); }
+    const internal = u.startsWith('file://') || (SCHEME && u.startsWith(SCHEME + '://'));
+    if (!internal) { e.preventDefault(); if (/^https:/.test(u)) shell.openExternal(u); }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:/.test(url)) shell.openExternal(url);

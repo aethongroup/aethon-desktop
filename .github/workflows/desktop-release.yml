@@ -51,6 +51,10 @@ on:
         required: false
         default: '#05070f'
         type: string
+      serve_scheme:
+        description: 'Serve the packaged shell from a privileged custom scheme instead of file://, so the page can fetch() its own files and start a Worker. Empty (the default) keeps file:// exactly as every product has it today. A product opts in only when its own gate proves the scheme works for it.'
+        required: false
+        default: ''
       expected_shell:
         description: Optional. The shell build the page must carry (v326). Empty means print it.
         required: false
@@ -86,6 +90,7 @@ env:
   ICON: ${{ inputs.icon }}
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
+  SERVE_SCHEME: ${{ inputs.serve_scheme }}
   EXPECTED_SHELL: ${{ inputs.expected_shell }}
 
 jobs:
@@ -110,7 +115,7 @@ jobs:
           echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
           if [ -n "$EXPECTED_SHELL" ]; then
             grep -q "content=\"$EXPECTED_SHELL\"" work/renderer/index.html \
               || { echo "FAIL: the page serves a shell other than $EXPECTED_SHELL"; grep -o '<meta name="build"[^>]*>' work/renderer/index.html || true; exit 1; }
@@ -180,7 +185,7 @@ jobs:
           echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
       - name: Build the Windows installer
         shell: bash
         run: |
@@ -242,7 +247,7 @@ jobs:
           echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
-            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
+            --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME"
       - name: Build the macOS images
         run: |
           set -e
