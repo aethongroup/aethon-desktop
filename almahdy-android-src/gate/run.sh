@@ -50,6 +50,18 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
   adb shell settings put global "$s" "$WANT_SCALE" >/dev/null 2>&1 || true
 done
 echo "--- animation scales: run mode $ANIM_SCALES, set to $WANT_SCALE"
+# The theme is pinned, not inherited. The fill comes from res/values/colors.xml splash_bg and
+# values-night overrides it with #12161b, which is also the mark's colour - so on a night-mode device
+# the fade judge would refuse (correctly: there the cover and the mark are one colour) and the run
+# would read NOT MEASURED for a reason nobody stated. Every verdict in this run is a light-mode
+# verdict, and this line is what makes that a fact. The night path is checked on its own at the end.
+adb shell cmd uimode night no >/dev/null 2>&1 || true
+THEME_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
+echo "theme: ${THEME_MODE:-UNREADABLE} (pinned to light for this run)"
+case "${THEME_MODE:-}" in
+  *no) ;;
+  *) echo "note: the device did not confirm light mode, so the fill the app logs below is whatever mode it is in and the fade judge measures that one" ;;
+esac
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
   v=$(adb shell settings get global "$s" 2>/dev/null | tr -d '\r' || true)
   echo "  $s = ${v:-UNREADABLE}"
@@ -1301,3 +1313,35 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 echo "PASS: no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"
+
+echo "--- the night fill, from the app's own line"
+# The app ships both modes: values-night/colors.xml overrides splash_bg, and the starting window's
+# layer-list references that resource rather than a literal. So the night fill is a real second
+# surface and it gets its own statement instead of being assumed from the light one. The expected
+# value is read from the app's own resource, not typed here.
+NIGHT_FILL=$(sed -n 's/.*<color name="splash_bg">\(#[0-9a-fA-F]\{6\}\)<.*/\1/p' almahdy-android-src/app/src/main/res/values-night/colors.xml 2>/dev/null | head -1)
+echo "night fill: expected ${NIGHT_FILL:-UNREADABLE} from res/values-night/colors.xml"
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
+NIGHT_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
+echo "theme: ${NIGHT_MODE:-UNREADABLE} for the night check"
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+i=0
+while [ "$i" -lt 20 ]; do
+  if adb logcat -d -s ALMAHDY:I 2>/dev/null | tr -d '\r' | grep -q 'firstframe ms='; then break; fi
+  i=$((i + 1))
+  sleep 0.5
+done
+adb logcat -d -s ALMAHDY:I > /tmp/almahdy-night-log.txt 2>/dev/null || true
+NIGHT_LOGGED=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-night-log.txt 2>/dev/null | head -1)
+echo "night fill: the app painted ${NIGHT_LOGGED:-UNREADABLE} in ${NIGHT_MODE:-an unknown mode} after $i wait(s) of 500 ms"
+if [ -z "${NIGHT_FILL:-}" ] || [ -z "${NIGHT_LOGGED:-}" ]; then
+  echo "NOT MEASURED: the night fill could not be read (resource ${NIGHT_FILL:-UNREADABLE}, app line ${NIGHT_LOGGED:-UNREADABLE}), so the app's second theme is unproven - this is not a pass"
+elif [ "$NIGHT_LOGGED" = "$NIGHT_FILL" ]; then
+  echo "PASS: in night mode the app painted the night fill $NIGHT_FILL, the same resource the starting window's layer-list references"
+else
+  fail "in night mode the app painted $NIGHT_LOGGED and res/values-night/colors.xml says $NIGHT_FILL: the app's own surfaces disagree about the fill, which is the two-copies defect the resource was meant to end"
+fi
+adb shell cmd uimode night no >/dev/null 2>&1 || true
+echo "theme: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') (back to light after the night check)"
