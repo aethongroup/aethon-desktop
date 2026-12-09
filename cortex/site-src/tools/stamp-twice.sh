@@ -46,11 +46,11 @@ node build.mjs >/dev/null 2>&1 || true
 
 first=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
 build_out=$(node build.mjs 2>&1); build_rc=$?
-id1=$(printf '%s\n' "$build_out" | sed -n 's/^build id: //p' | head -1)
+id1=$(printf '%s\n' "$build_out" | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
 # A build that failed printed why, and swallowing it here would make the next reader guess. Print it.
 if [ "$build_rc" != 0 ] || [ -z "$id1" ]; then echo "stamp-twice: the build said:"; printf '%s\n' "$build_out" | tail -6; fi
 second=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
-id2=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+id2=$(node build.mjs 2>&1 | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
 third=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
 case "$id1" in v[0-9a-z][0-9a-z]*) ;; *) echo "stamp-twice: FAIL - the first build printed no id (\"$id1\"), so nothing was stamped and this check read nothing"; exit 1;; esac
 case "$id2" in v[0-9a-z][0-9a-z]*) ;; *) echo "stamp-twice: FAIL - the second build printed no id (\"$id2\")"; exit 1;; esac
@@ -62,9 +62,9 @@ if [ "$second" != "$third" ]; then echo "stamp-twice: FAIL - the third build cha
 # survives a changed tree is a hand-typed number wearing a derived name.
 cp public/app.css /tmp/stamp-twice-app.css.bak
 printf '\n/* stamp-twice: one comment, so the tree has changed */\n' >> public/app.css
-moved=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-moved.log | sed -n 's/^build id: //p' | head -1)
+moved=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-moved.log | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
 cp /tmp/stamp-twice-app.css.bak public/app.css
-restored=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-restored.log | sed -n 's/^build id: //p' | head -1)
+restored=$(CORTEX_ALLOW_DIRTY=1 node build.mjs 2>&1 | tee /tmp/stamp-twice-restored.log | sed -n 's/^build id: \(v[0-9a-z]*\)$/\1/p' | head -1)
 case "$moved" in v[0-9a-z][0-9a-z]*) ;; *)
   echo "stamp-twice: FAIL - the build after the change printed no id, so nothing was compared:"; tail -4 /tmp/stamp-twice-moved.log; exit 1;; esac
 if [ "$moved" = "$id2" ]; then
