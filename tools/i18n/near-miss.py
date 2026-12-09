@@ -115,6 +115,18 @@ def main():
     if not spec:
         print('unknown product; known: %s' % ', '.join(PRODUCTS))
         return 2
+    # A row without a tree is not evidence: two checkouts of the same product produce different
+    # rows, and two runs that agree on a count while disagreeing on rows look like confirmation.
+    import hashlib, subprocess
+    def head(d):
+        try:
+            return subprocess.run(['git', '-C', d, 'rev-parse', '--short', 'HEAD'],
+                                  capture_output=True, text=True).stdout.strip() or 'no-git'
+        except Exception:
+            return 'no-git'
+    src_sha = hashlib.sha256(open(spec['source'], 'rb').read()).hexdigest()[:12]
+    print('tree: product=%s source=%s (%s) app=%s (%s)' % (
+        a.product, spec['source'], src_sha, spec['app'], head(spec['app'])))
     keys = source_keys(spec['source'])
     # Evidence: the asked-key list from the instrumented collector when we have one, because that
     # is what the app actually asks for. A regex over the source text is a reading of the code, and
@@ -131,6 +143,7 @@ def main():
     index = {}
     for r in raw:
         index.setdefault(r[:8], []).append(r)
+    keyset = set(keys)
     rows, unreached = [], []
     for k in keys:
         if k in raw:
@@ -141,13 +154,21 @@ def main():
             if d <= 2 and (best is None or d < best[0]):
                 best = (d, cand, span)
         if best:
+            # Two different things look identical here and are not:
+            # a VARIANT PAIR is a string the source spells both ways, one call site live - the
+            # other spelling was retired and nothing is broken. A DEAD KEY is a translation that
+            # exists under a spelling nothing asks for, and that sentence serves English forever.
+            label = 'VARIANT PAIR' if best[1] in keyset else 'DEAD KEY'
             rows.append({'key': k, 'literal': best[1], 'distance': best[0],
-                         'difference': best[2], 'kind': 'within two characters'})
+                         'difference': best[2], 'label': label})
         else:
             unreached.append(k)
-    print('near-misses (distance <= 2): %d' % len(rows))
+    dead = [r for r in rows if r['label'] == 'DEAD KEY']
+    pairs = [r for r in rows if r['label'] == 'VARIANT PAIR']
+    print('dead keys (defects, counted): %d' % len(dead))
+    print('variant pairs (not defects, the retired spelling): %d' % len(pairs))
     for r in rows[:a.show]:
-        print('  %s' % r['key'][:80])
+        print('  [%s] %s' % (r['label'], r['key'][:80]))
         print('    source : %r' % r['key'])
         print('    app    : %r' % r['literal'])
         print('    distance %d, difference %r' % (r['distance'], r['difference']))
@@ -155,7 +176,7 @@ def main():
     rows_all = rows
     if a.json:
         json.dump({'near_miss': rows_all, 'unreached': unreached}, open(a.json, 'w'), ensure_ascii=False, indent=1)
-    return 1 if rows_all else 0
+    return 1 if any(r['label'] == 'DEAD KEY' for r in rows_all) else 0
 
 
 if __name__ == '__main__':
