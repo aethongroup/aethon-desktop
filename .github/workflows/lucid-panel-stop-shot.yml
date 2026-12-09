@@ -12,8 +12,10 @@ on:
     branches: [diag/stop-panel]
   workflow_dispatch:
 
+# A draft release is only visible to a token that could also publish it, so this needs write even
+# though the job itself only downloads and reads.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shot:
