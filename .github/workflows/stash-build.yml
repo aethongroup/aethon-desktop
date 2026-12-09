@@ -52,10 +52,18 @@ jobs:
           get() { curl -fsSL --retry 3 -o "$2" "$1" || { echo "FAIL: could not fetch $1"; exit 1; }; }
           get "$M/io/github/junkfood02/youtubedl-android/library/0.18.1/library-0.18.1.aar" /tmp/lib.aar
           get "$M/io/github/junkfood02/youtubedl-android/ffmpeg/0.18.1/ffmpeg-0.18.1.aar" /tmp/ffm.aar
+          get "$M/io/github/junkfood02/youtubedl-android/common/0.18.1/common-0.18.1.aar" /tmp/common.aar
           (cd "$AAR/lib" && unzip -q -o /tmp/lib.aar)
           (cd "$AAR/ffm" && unzip -q -o /tmp/ffm.aar)
           test -f "$AAR/lib/classes.jar" || { echo "FAIL: the library AAR carries no classes.jar"; exit 1; }
           cp "$AAR/ffm/classes.jar" "$AAR/ffmpeg-classes.jar"
+          # build.sh names $AAR/youtubedl-common.jar and dies if it is missing. That jar is the
+          # `common` artifact's classes.jar (package com.yausername.youtubedl_common), a separate
+          # Maven coordinate - it is not inside the library AAR - so it is fetched by name rather
+          # than assumed to come along.
+          rm -rf /tmp/common && mkdir -p /tmp/common && (cd /tmp/common && unzip -q -o /tmp/common.aar)
+          test -f /tmp/common/classes.jar || { echo "FAIL: the common AAR carries no classes.jar"; exit 1; }
+          cp /tmp/common/classes.jar "$AAR/youtubedl-common.jar"
           get "$M/org/json/json/20231013/json-20231013.jar" "$AAR/json.jar"
           get "$M/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar" "$AAR/commons-io.jar"
           get "$M/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar" "$AAR/commons-compress.jar"
@@ -64,6 +72,8 @@ jobs:
           get "$M/com/fasterxml/jackson/core/jackson-core/2.15.2/jackson-core-2.15.2.jar" "$AAR/jackson-core.jar"
           get "$M/com/fasterxml/jackson/core/jackson-annotations/2.15.2/jackson-annotations-2.15.2.jar" "$AAR/jackson-annotations.jar"
           ls -l "$AAR" | sed 's/^/  /'
+          sha256sum /tmp/lib.aar /tmp/ffm.aar /tmp/common.aar | sed 's/^/  aar /'
+          sha256sum "$AAR"/*.jar | sed 's/^/  jar /'
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             echo "  $abi: lib $(ls "$AAR/lib/jni/$abi" 2>/dev/null | wc -l) so, ffm $(ls "$AAR/ffm/jni/$abi" 2>/dev/null | wc -l) so"
           done
