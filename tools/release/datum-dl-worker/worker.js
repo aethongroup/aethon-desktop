@@ -147,6 +147,12 @@ function familyMatch(tag, prefix) {
   if (!p || t.indexOf(p) !== 0) return false;
   var next = t.charAt(p.length);
   if (!next) return true;
+  /* A content-addressed build id (lucid-web-v6a2df01) starts with a letter, not a digit, so the digit
+     test below ignored every LUCID web release made since the id became a hash of the tree: the router
+     answered with the last numeric tag and called a correct publish a failure. An id is hex and at
+     least six characters; a word like "-desktop" is not. */
+  var rest = t.slice(p.length);
+  if (/^[0-9a-f]{6,}$/.test(rest)) return true;
   if (/[0-9]/.test(next)) return true;
   if ((next === "-" || next === ".") && /[0-9]/.test(t.charAt(p.length + 1))) return true;
   return false;
