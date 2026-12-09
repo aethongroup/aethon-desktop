@@ -124,6 +124,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* What this package is, read out of the bundle it carries. The page cannot answer this: its own
+       BUILD global is undefined in every build, online or packaged, so asking the page returns
+       "build=none" whether the bundle is current or three deployments old - which is exactly what a
+       cold start in the APK reported on 9 Dec. assets/www/build-stamp.json is written at build time
+       from the page the deployment served, and the gate holds it to the manifest that build pinned.
+       Read once at startup, so the app can always say which build is running. */
+    private String bundleStamp = "none";
+    private String bundleDeployment = "none";
+
+    private void readBundleStamp() {
+        try (java.io.InputStream in = getAssets().open("www/build-stamp.json")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            org.json.JSONObject o = new org.json.JSONObject(bo.toString("UTF-8"));
+            bundleStamp = o.optString("stamp", "none");
+            bundleDeployment = o.optString("deployment", "none");
+            Log.i(TAG, "apk build stamp=" + bundleStamp + " deployment=" + bundleDeployment
+                    + " apk=" + o.optString("apk_version", "none")
+                    + " code=" + o.optString("version_code", "none")
+                    + " bundle_build=" + o.optString("build", "none")
+                    + " files=" + o.optInt("files", -1));
+        } catch (Exception e) {
+            bundleStamp = "missing";
+            Log.i(TAG, "apk build stamp=missing (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -235,6 +264,7 @@ public class MainActivity extends Activity {
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
+        readBundleStamp();
         web.addJavascriptInterface(new Probe(), "NurProbe");
         web.addJavascriptInterface(new Prayer(), "NurPrayer");
         web.setWebChromeClient(new Chrome());

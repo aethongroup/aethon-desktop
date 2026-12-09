@@ -23,6 +23,11 @@ on:
         required: false
         default: ''
         type: string
+      want_stamp:
+        description: The bundle stamp this build pinned (e.g. nur-web-v94). Empty leaves the app's own stamp unverified and says so.
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 jobs:
@@ -60,6 +65,8 @@ jobs:
 
       - name: Install, open, go offline, and play
         uses: ./.github/actions/android-emu
+        env:
+          WANT_STAMP: ${{ inputs.want_stamp }}
         with:
           script: bash nur-android-gate/device.sh
           api-level: '33'

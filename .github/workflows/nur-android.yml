@@ -71,6 +71,29 @@ jobs:
             nur-android-src/branding/adaptive-background-1024.png \
             nur-android-src/app/src/main/res \
             nur-android-src/branding/icon-1024.png
+      - name: Write the bundle's own build stamp into the package
+        shell: bash
+        run: |
+          set -e
+          WWW=nur-android-src/app/src/main/assets/www
+          M=nur-desktop/nur-files.json
+          # The build does not invent a stamp and does not retype one: it reads the meta out of the
+          # page it just packaged, and requires the manifest this build pinned to say the same thing.
+          # An app that cannot say what it is cannot be updated or supported, and a release note that
+          # names a build the package does not carry is the same defect one level up.
+          STAMP=$(grep -oE '<meta name="build" content="[^"]*"' "$WWW/index.html" | sed -E 's/.*content="([^"]*)".*/\1/' | head -1)
+          test -n "$STAMP" || { echo "FAIL: the packaged page carries no <meta name=\"build\">, so this bundle cannot say what it is"; exit 1; }
+          MSTAMP=$(jq -r '.build.stamp // empty' "$M")
+          MDEP=$(jq -r '.deployment_url // empty' "$M")
+          test -n "$MSTAMP" || { echo "FAIL: $M carries no build.stamp, so there is nothing to pin this bundle to"; exit 1; }
+          echo "packaged page says $STAMP; the pinned manifest says $MSTAMP at $MDEP"
+          test "$STAMP" = "$MSTAMP" || { echo "FAIL: the page in this bundle says $STAMP and the manifest pins $MSTAMP"; exit 1; }
+          test "$SITE" = "$MDEP" || { echo "FAIL: this run packaged $SITE and the manifest pins $MDEP"; exit 1; }
+          cat > "$WWW/build-stamp.json" <<JSON
+          {"stamp":"$STAMP","build":"$(jq -r '.build.build' "$M")","files":$(jq -r '.build.files' "$M"),"bytes":$(jq -r '.build.bytes' "$M"),"digest":"$(jq -r '.build.digest' "$M"),"deployment":"$MDEP","apk_version":"$VERSION","version_code":"$VCODE"}
+          JSON
+          echo "the package now carries:"; cat "$WWW/build-stamp.json"
+
       - name: Stamp the version the APK must carry
         shell: bash
         run: |
@@ -139,6 +162,19 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/www/index.html' || { echo "FAIL: the page is not in the APK"; exit 1; }
           N=$(unzip -l "$APK" | grep -c 'assets/www/audio/.*\.mp3' || true)
           echo "recitation files in the APK: ${N:-0}"
+          # The package has to carry its own stamp, the stamp has to be the one the manifest pins, and
+          # the page inside the package has to carry the same one - all three read out of the APK.
+          unzip -p "$APK" assets/www/build-stamp.json > /tmp/apk-stamp.json 2>/dev/null || { echo "FAIL: the APK carries no assets/www/build-stamp.json"; exit 1; }
+          echo "stamp file in the APK: $(cat /tmp/apk-stamp.json)"
+          S=$(jq -r '.stamp // empty' /tmp/apk-stamp.json)
+          PIN=$(jq -r '.build.stamp // empty' nur-desktop/nur-files.json)
+          test -n "$S" || { echo "FAIL: the APK's stamp file carries no stamp"; exit 1; }
+          test "$S" = "$PIN" || { echo "FAIL: the APK says $S, the manifest pins $PIN"; exit 1; }
+          test "$(jq -r '.deployment' /tmp/apk-stamp.json)" = "$SITE" || { echo "FAIL: the APK records deployment $(jq -r '.deployment' /tmp/apk-stamp.json), this run packaged $SITE"; exit 1; }
+          test "$(jq -r '.apk_version' /tmp/apk-stamp.json)" = "$VERSION" || { echo "FAIL: the stamp file records versionName $(jq -r '.apk_version' /tmp/apk-stamp.json), the run was dispatched with $VERSION"; exit 1; }
+          test "$(jq -r '.version_code' /tmp/apk-stamp.json)" = "$VCODE" || { echo "FAIL: the stamp file records versionCode $(jq -r '.version_code' /tmp/apk-stamp.json), the run was dispatched with $VCODE"; exit 1; }
+          unzip -p "$APK" assets/www/index.html | grep -q "<meta name=\"build\" content=\"$S\">" || { echo "FAIL: the page inside the APK does not carry the stamp $S"; exit 1; }
+          echo "PASS: the APK says it is $S from $SITE, versionName $VERSION versionCode $VCODE, and the page inside it agrees"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
       - name: The APK's permissions are the ones this product decided on
         uses: ./.github/actions/apk-permissions

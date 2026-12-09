@@ -4,6 +4,13 @@
  "count": 289,
  "bytes": 16045787,
  "deployment_url": "https://45bda568.nur-bpc.pages.dev",
+ "build": {
+  "stamp": "nur-web-v94",
+  "build": "2f89ebc628da9042",
+  "files": 289,
+  "bytes": 16045787,
+  "digest": "f96503e58593c062eecf0428db0f238b0f69e9539b9419a2fce40a9533a1973f"
+ },
  "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs. THIS COPY was regenerated on 2026-12-09 by fetching every path of the nur-web-v94 deployment https://45bda568.nur-bpc.pages.dev and hashing what it served; its file count, total bytes and digest agree with that deployment's own build.json (stamp nur-web-v94, build 2f89ebc628da9042, files 289, bytes 16045787, digest f96503e58593c062eecf0428db0f238b0f69e9539b9419a2fce40a9533a1973f).",
  "files": [
   {

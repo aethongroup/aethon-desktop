@@ -61,6 +61,19 @@ else
   fail "the page did not load from the APK's own origin: none of the app's load lines name appassets://assets/www/index.html"
 fi
 [ "$REMOTE_N" -gt 0 ] && { note "load lines naming another origin, printed and not failed by this check:"; printf '%s\n' "$REMOTE" | sed 's/^/    /'; }
+
+# What the package says it is, read out of the bundle inside the APK and printed by the app at
+# startup. The expected value comes from the build's pinned manifest, passed in - never from the
+# package being judged.
+STAMP=$(grep -oE 'apk build stamp=[^ ]+' "$LOG" 2>/dev/null | head -1 | sed 's/.*stamp=//')
+note "the app says it is running: ${STAMP:-nothing}"
+if [ -z "${WANT_STAMP:-}" ]; then
+  unmeasured "no expected stamp was passed to this gate, so the app's own build stamp is unverified"
+elif [ "$STAMP" = "$WANT_STAMP" ]; then
+  note "PASS: the app reports build stamp $STAMP, the stamp this build pinned"
+else
+  fail "the app reports build stamp '${STAMP:-nothing}', this build pinned '$WANT_STAMP'"
+fi
 FRONT=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')
 note "in front: ${FRONT:-unreadable}"
 case "$FRONT" in
