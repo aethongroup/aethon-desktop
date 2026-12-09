@@ -193,6 +193,54 @@ fi
 # agent is not a failure by itself, and asserting one was part of the old phone-app requirement.
 echo "user agent: ${UA:-none}"
 echo "PASS: desktop layout at ${W}x${H} CSS px, content fits at ${SW} px, no sideways scroll"
+# --- the fit judge proves itself where the dock obviously fits -------------------
+# On run 48191366258 this judge failed the 732x380 phone screen on a clipped dock pin,
+# and it had never once passed on anything: every earlier run died in an earlier gate. An
+# assertion that has never been seen to pass is not evidence of a defect. So the judge
+# runs first at two viewports where a five-pin dock plainly fits. If it cannot pass
+# there, the judge is broken, the phone verdict means nothing, and the build is not
+# failed for it.
+echo "--- the fit judge at viewports where the dock obviously fits"
+NATIVE_SIZE=$(adb shell wm size 2>/dev/null | sed 's/.*: //' | tr -d '\r')
+NATIVE_DENSITY=$(adb shell wm density 2>/dev/null | sed 's/.*: //' | tr -d '\r')
+for WIDE in 1280x800 1440x900; do
+  adb shell wm size "$WIDE" >/dev/null 2>&1
+  adb shell wm density 160 >/dev/null 2>&1
+  adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+  L=$(wait_layout)
+  if [ -z "$L" ]; then
+    echo "GATE BROKEN: the app reported no layout at $WIDE, so the fit judge cannot be"
+    echo "             proven there. The build is not at fault."
+    exit 1
+  fi
+  READ=""
+  for i in $(seq 1 10); do
+    READ=$(python3 "$(dirname "$0")/bridges.py" fit 2>/dev/null || true)
+    case "$READ" in *'"gridFound":true'*) break ;; esac
+    sleep 2
+  done
+  printf '%s' "$READ" > "ev/fit-wide-$WIDE.json"
+  adb shell screencap -p "/sdcard/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
+  adb pull "/sdcard/orion-wide-$WIDE.png" "ev/orion-wide-$WIDE.png" >/dev/null 2>&1 || true
+  if ! printf '%s' "$READ" | python3 "$(dirname "$0")/fit.py" > /tmp/fit-wide.txt 2>&1; then
+    echo "GATE BROKEN: the fit judge fails at $WIDE, where a five-pin dock plainly fits."
+    echo "             That is the judge, not the build. Its verdict there:"
+    sed 's/^/    /' /tmp/fit-wide.txt
+    exit 1
+  fi
+  echo "  PASS at $WIDE: the judge accepts a screen where the dock fits ($(tail -1 /tmp/fit-wide.txt))"
+done
+# Back to the screen the app will actually run on before anything is judged there.
+if [ -n "$NATIVE_SIZE" ]; then adb shell wm size "$NATIVE_SIZE" >/dev/null 2>&1 || true; fi
+if [ -n "$NATIVE_DENSITY" ]; then adb shell wm density "$NATIVE_DENSITY" >/dev/null 2>&1 || true; fi
+adb shell am force-stop com.aethon.orion >/dev/null 2>&1 || true
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n com.aethon.orion/.MainActivity >/dev/null 2>&1 || true
+L=$(wait_layout)
+echo "  back at the native screen ($NATIVE_SIZE at $NATIVE_DENSITY dpi): ${L:-no layout line}"
+
 check_fit "the native phone screen" ev/fit-native.json
 
 # Planted control for the chevron rule. The chevron's opacity is animated, so the probe now
