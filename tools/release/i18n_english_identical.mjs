@@ -79,12 +79,19 @@ const exempt = (k) => {
   return false;
 };
 
-const holes = {}, backlog = {};
+const holes = {}, backlog = {}, outside = {};
+let skippedTotal = 0, checkedTotal = 0;
 for (const [code, pack] of Object.entries(fleet)) {
+  /* A key the reference does not carry is skipped before any rule can apply to it, and a skip is
+   * silent: hi carried "Studio" outside the inline dictionary, the checker never looked at it, and the
+   * device gate painted STUDIO on the phone. The drift is printed and counted so the next one is not
+   * invisible. */
+  outside[code] = Object.keys(pack).filter((k) => !asked.has(k));
+  skippedTotal += outside[code].length;
   for (const k of Object.keys(pack)) {
     const v = pack[k];
     if (typeof v !== 'string' || !v.trim()) continue;
-    if (!asked.has(k)) continue;                 // dead keys cannot flatter a language
+    if (!asked.has(k)) continue;                 // dead keys cannot flatter a language, but see outside[]
     if (v.trim().toLowerCase() !== k.trim().toLowerCase()) continue;
     if (exempt(k)) continue;
     if (allow[`${code}::${k}`]) continue;
@@ -101,7 +108,9 @@ for (const [code, pack] of Object.entries(fleet)) {
 for (const code of SCOPE) {
   const h = holes[code] || [];
   const pack = fleet[code];
-  console.log(`${code}: ${pack ? Object.keys(pack).length : 0} keys, ${h.length} english-identical with no agreement and no ruling${h.length ? ' -> ' + h.map((k) => JSON.stringify(k)).join(', ') : ''}`);
+  const out = outside[code] || [];
+  checkedTotal += pack ? Object.keys(pack).length - out.length : 0;
+  console.log(`${code}: ${pack ? Object.keys(pack).length : 0} keys, ${h.length} english-identical with no ruling, ${out.length} pack keys outside the asked reference${out.length ? ' (for example ' + out.slice(0, 5).map((k) => JSON.stringify(k)).join(', ') + ')' : ''}${h.length ? ' -> ' + h.map((k) => JSON.stringify(k)).join(', ') : ''}`);
 }
 const back = Object.entries(backlog).map(([c, ks]) => `${c} ${ks.length}`).join(', ');
 const backTotal = Object.values(backlog).reduce((n, ks) => n + ks.length, 0);
@@ -110,5 +119,5 @@ const fleetRuled = allowKeys.filter((k) => /^Fleet ruling/i.test(String(allow[k]
 console.log(`rulings on record: ${allowKeys.length - fleetRuled.length} from the user, ${fleetRuled.length} from the fleet`);
 console.log(`outside the twelve (backlog, not failed): ${backTotal}${backTotal ? ' -> ' + back : ''}`);
 const failed = SCOPE.filter((c) => (holes[c] || []).length);
-if (failed.length) { console.error(`FAIL: ${failed.join(', ')} carry English where nothing agrees and nobody has ruled`); process.exit(1); }
-console.log('VERDICT PASS [i18n english-identical]');
+if (failed.length) { console.error(`FAIL: ${failed.join(', ')} carry English where nobody has ruled`); process.exit(1); }
+console.log(`VERDICT PASS [i18n english-identical] (${asked.size} asked from the dictionary, ${skippedTotal} pack keys outside it, ${checkedTotal} checked, ${skippedTotal} skipped)`);
