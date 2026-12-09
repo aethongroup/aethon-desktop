@@ -176,13 +176,20 @@ function stampTemplate(pin) {
    is the rule the CORTEX source tree failed: it carried a second start leg in a directory nobody
    had registered, and the check passed a tree it had not looked at. */
 const REGISTRY_EXEMPT = new Set(['tools', '.github', 'node_modules', 'dist', 'build', '.git']);
+/* A test is allowed to name the shared account UI: a test that asserts what the control does has to
+   mention it. Production code is not, because a surface is something that ships and a test directory
+   does not. The exemption is this named list of path shapes rather than a rule that quietly does not
+   fire, so the next reader can see exactly what is allowed and what is not. */
+const TEST_PATHS = [/(^|\/)tests?\//];
 
 function checkRegistry(root, surfaces) {
   const fail = [];
   const dirs = surfaces.map(s => s.dir.replace(/\/+$/, '') + '/');
   for (const file of walk(root)) {
     const rel = path.relative(root, file);
+    const relPosix = rel.split(path.sep).join('/');
     if (REGISTRY_EXEMPT.has(rel.split(path.sep)[0])) continue;
+    if (TEST_PATHS.some(re => re.test(relPosix))) continue;
     const text = fs.readFileSync(file, 'utf8');
     if (!/datum-account\.js|datumhq\.pages\.dev\/datum-oauth/.test(text)) continue;
     if (!dirs.some(d => rel.startsWith(d))) {
