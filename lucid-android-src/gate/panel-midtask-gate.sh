@@ -65,7 +65,28 @@ fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 # The instrument, not the app: the screen could not be read, or the task never said it finished. Kept apart
 # from fail() so a red can say which it is - "the panel did not come back" is a defect, "the ending line never
 # came" is a gate that could not look.
-harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); }
+# When it gives up, it says what it was looking at. "Was never taken" with no state attached is a shrug
+# with a timestamp on it: it cannot tell a panel that never came back from a gate reading the wrong
+# screen, and on 9 December two runs in four ended that way with nothing to read afterwards.
+state_now() { # label
+  local label="$1" f a t n
+  f=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  note "state when it gave up ($label): window in front: ${f:-no focus line}"
+  a=$(adb_t shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|ResumedActivity' | tr -d '\r')
+  note "state when it gave up ($label): resumed activity: ${a:-none read}"
+  if n=$(log_count "task ended"); then
+    note "state when it gave up ($label): the app's log holds $n ending line(s), base was $END_BASE; waited ${TASK_WAIT:-90}s"
+  else
+    note "state when it gave up ($label): the app's log could not be read at all; waited ${TASK_WAIT:-90}s"
+  fi
+  if dump_ui "$OUT/ui-gaveup.xml"; then
+    note "state when it gave up ($label): last screen read: $(panel_text "$OUT/ui-gaveup.xml" | cut -c1-240)"
+  else
+    note "state when it gave up ($label): the screen could not be read at all"
+  fi
+  adb_t logcat -d 2>/dev/null | grep "LUCID-Control:" | tail -3 | sed 's/^/    /'
+}
+harness_fail() { echo "HARNESS: $*"; HARNESS=$((HARNESS+1)); state_now "${STATE_LABEL:-before any section}"; }
 note() { echo "  $*"; }
 
 dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null; [ -s "$1" ]; }
@@ -299,6 +320,34 @@ await_task_end() { # label
   return 1
 }
 
+# Does this screen carry a task? One function, so the answer can be tested without an emulator and a
+# planted fault can prove the assertion is capable of saying no.
+# "Carries the task" means the panel's own task title, not any screen that happens to use one of the words
+# this used to accept. The setup block says "Allow notifications - so Stop works from other apps", so a
+# matcher that accepted "Stop" accepted the setup block - and a check that can be satisfied by the screen it
+# is meant to tell itself apart from is not a check.
+panel_carries_task() {
+  case "$1" in
+    *"The task:"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# A planted fault, runnable without an emulator: the assertion has to say yes to a screen that carries a
+# task and no to a screen that does not. Break the matcher and one of these two lines flips - which is the
+# only way to know the green means "measured" rather than "did not object".
+if [ "${1:-}" = "--selftest" ]; then
+  rc=0
+  panel_carries_task "The task: turn the Wi-Fi on | 1.  Open Settings | Stop" \
+    || { echo "SELFTEST FAIL: a screen that carries a task was read as carrying none"; rc=1; }
+  panel_carries_task "Phone control is on. | Turn it on - two screens | 1. Settings > Apps > LUCID > the three dots" \
+    && { echo "SELFTEST FAIL: a setup screen with no task on it was read as carrying one"; rc=1; }
+  panel_carries_task "Phone control is on. | Allow notifications - so Stop works from other apps | Open Accessibility settings" \
+    && { echo "SELFTEST FAIL: the setup block was read as carrying a task because it contains the word Stop"; rc=1; }
+  [ "$rc" -eq 0 ] && echo "SELFTEST PASS: yes to a task screen, no to a setup screen"
+  exit "$rc"
+fi
+
 # The panel after the task. This is the assertion, and it is the moment the state can be true: after a task
 # the app is back on its panel, showing the task it just ran and how it ended. Three things have to hold, and
 # each is named so a red says which one broke:
@@ -328,11 +377,11 @@ assert_panel_after_task() { # label
   esac
   note "after the task the window in front is the app's own package ($label): $LAST_PKG"
   txt=$(panel_text "$OUT/ui-after-$label.xml")
-  case "$txt" in
-    *"The task:"*|*"Stop"*|*"step"*|*"Step"*)
-      note "the panel carries the task it just ran ($label)" ;;
-    *) fail "the panel does not carry the task it just ran ($label): $(echo "$txt" | cut -c1-200)" ;;
-  esac
+  if panel_carries_task "$txt"; then
+    note "the panel carries the task it just ran ($label)"
+  else
+    fail "the panel does not carry the task it just ran ($label): $(echo "$txt" | cut -c1-200)"
+  fi
   AFTER=$((AFTER+1))
 }
 
@@ -357,6 +406,7 @@ assert_screen_left_alone() { # label
 }
 
 echo "== the panel mid-task (observation only): 412dp"
+STATE_LABEL="412"
 adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 if ! enable_phone_control; then
@@ -370,6 +420,7 @@ if await_task_end 412; then assert_panel_after_task 412 || true
 else harness_fail "the task never wrote an ending line within ${TASK_WAIT:-90}s, so the panel after it was never seen (412)"; fi
 
 echo "== the same at 360dp"
+STATE_LABEL="360"
 adb_t shell wm size 360x800 >/dev/null 2>&1
 adb_t shell wm density 160 >/dev/null 2>&1
 sleep 2
@@ -381,6 +432,7 @@ adb_t shell wm size reset >/dev/null 2>&1
 adb_t shell wm density reset >/dev/null 2>&1
 
 echo "== a task started from the service, not the panel, leaves the screen alone"
+STATE_LABEL="service"
 # The panel comes back only for a task the panel started. This starts the same service with no flag - the
 # path any other entry point would take - and requires that the panel does NOT take the screen when it ends.
 END_BASE=$(log_count "task ended" 2>/dev/null) || END_BASE=0
