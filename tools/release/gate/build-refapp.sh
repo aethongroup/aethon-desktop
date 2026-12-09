@@ -42,5 +42,15 @@ PY2
   )
 fi
 [ -n "$PKG" ] || { echo "FAIL: the built manifest gave no package id"; exit 1; }
+# The suffix and the stall come from one value, so one without the other means gradle did not see the
+# property it was given, and a "known-bad" build that is not bad would be measured as if it were.
+if [ "$STALL" != 0 ]; then
+  case "$PKG" in
+    *.slow) : ;;
+    *) echo "FAIL: a build was ordered with a ${STALL} ms stall and its package is $PKG, without the .slow suffix."
+       echo "      The property did not reach gradle, so the stall is not in it either. Nothing to measure."
+       exit 1;;
+  esac
+fi
 echo "$APK"
 echo "$PKG"

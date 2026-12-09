@@ -11,6 +11,11 @@ apply plugin: 'com.android.application'
    the stall. It gets its own applicationId so both references can be installed at once. */
 def refStall = (project.findProperty('refStall') ?: '0').toInteger()
 
+// Printed at configure time so the CI log carries what gradle actually resolved, not what the caller
+// believes it passed: run 48277836906 built a package called .slow and a BuildConfig.STALL_MS of 0,
+// and nothing in the log said which of the two inputs gradle had seen.
+println "refapp build: refStall=$refStall (STALL_MS and the .slow applicationIdSuffix both follow it)"
+
 android {
     namespace 'com.aethon.refgate'
     compileSdk 34
