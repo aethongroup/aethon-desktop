@@ -360,7 +360,7 @@ shot task-running-412
 adb_t shell dumpsys window windows > "$OUT/dumpsys-window-after-start.txt" 2>&1
 adb_t shell dumpsys activity activities > "$OUT/dumpsys-activity-after-start.txt" 2>&1
 TOPRES=$(grep -m1 -E "topResumedActivity|ResumedActivity:" "$OUT/dumpsys-activity-after-start.txt" | tr -d '\r' | cut -c1-200)
-note "top resumed activity after Start: ${TOPRES:-none found}"
+note "top resumed activity after Start: $TOPRES"
 PANELLIVE=$(grep -c "ControlPanelActivity" "$OUT/dumpsys-activity-after-start.txt" || true)
 note "ControlPanelActivity mentions in the activity dump: $PANELLIVE"
 # The app must get out of the way, and this is the check that says so plainly instead of blaming the
@@ -379,10 +379,11 @@ case "$FG" in
   *"$PKG"*)
     # mCurrentFocus can be stuck (run 48255516238 reported one window id across a Settings launch). The
     # top resumed activity is what is actually in front, so it decides.
+    [ -n "$TOPRES" ] || fail "NOT MEASURED: the activity dump has no top resumed activity line, so which screen is in front could not be judged"
     case "$TOPRES" in
       *ControlPanelActivity*) fail "the panel is the top resumed activity after Start, so it really is in front (resumed: $TOPRES)" ;;
       *settings*) note "QUESTION ANSWERED: focus was stale. mCurrentFocus named the panel but the top resumed activity is Settings ($TOPRES)" ;;
-      *) note "QUESTION NOT ANSWERED: mCurrentFocus names the panel and the top resumed activity is '${TOPRES:-unreadable}'; neither is Settings" ;;
+      *) note "QUESTION NOT ANSWERED: mCurrentFocus names the panel and the top resumed activity is '$TOPRES'; neither is Settings" ;;
     esac
     ;;
   *) note "focused window after Start: ${FG:-none}" ;;
