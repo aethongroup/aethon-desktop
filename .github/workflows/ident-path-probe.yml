@@ -1,0 +1,99 @@
+name: IDENT install path probe (diagnostic)
+# Why this file exists: the first probe ran the space and Arabic cases last, after five plain
+# installs had registered the app, so a payload that quietly installed into the registered folder
+# would look exactly like a payload that installed nothing. This probe makes each path case the
+# first install in the job, so there is no earlier registration to hide behind, and it prints the
+# three things that settle it: the exit code, whether IDENT.exe exists inside the exact folder it
+# was given, and the uninstall entry with its InstallLocation.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id whose setup-IDENT artifact holds the Setup.exe to probe'
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  space-first:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup-IDENT
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: probe
+      - name: A path with a space, as the very first install on this machine
+        shell: pwsh
+        run: |
+          $setup = "$PWD\probe\IDENT-Setup.exe"
+          if (-not (Test-Path $setup)) { $setup = "$PWD\probe\win\IDENT-Setup.exe" }
+          if (-not (Test-Path $setup)) { throw "no Setup.exe in the artifact" }
+          $d = "$env:RUNNER_TEMP\probe space\inst"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          $env:AETHON_SETUP_DIR = $d
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $p = Start-Process -FilePath $setup -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "TIMED OUT" }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          $out = @()
+          $out += "requested dir: $d"
+          $out += "setup exit: $($p.ExitCode)"
+          $out += "IDENT.exe in the requested dir: $(Test-Path (Join-Path $d 'IDENT.exe'))"
+          $out += "files in the requested dir: $((Get-ChildItem $d -ErrorAction SilentlyContinue | Measure-Object).Count)"
+          $out += "uninstall entries: " + (($e | ForEach-Object { "$($_.DisplayName) | $($_.InstallLocation) | $($_.UninstallString)" }) -join " ;; ")
+          $out += "host log:"
+          if (Test-Path "$env:TEMP\aethon-setup-log.txt") { $out += Get-Content "$env:TEMP\aethon-setup-log.txt" }
+          $out | Out-String -Width 240 | Tee-Object -FilePath "$PWD\space-first.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: path-probe-space
+          path: space-first.txt
+          if-no-files-found: warn
+  arabic-first:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup-IDENT
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: probe
+      - name: A path with an Arabic character, as the very first install on this machine
+        shell: pwsh
+        run: |
+          $setup = "$PWD\probe\IDENT-Setup.exe"
+          if (-not (Test-Path $setup)) { $setup = "$PWD\probe\win\IDENT-Setup.exe" }
+          if (-not (Test-Path $setup)) { throw "no Setup.exe in the artifact" }
+          $d = "$env:RUNNER_TEMP\مجلد الاختبار\inst"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          $env:AETHON_SETUP_DIR = $d
+          $env:AETHON_SETUP_NOLAUNCH = "1"
+          $env:AETHON_SETUP_AUTOCLOSE = "1"
+          $env:AETHON_SETUP_AUTO = "ar"
+          $p = Start-Process -FilePath $setup -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host "TIMED OUT" }
+          $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall","HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          $e = @(Get-ChildItem $uk -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like "IDENT*" })
+          $out = @()
+          $out += "requested dir: $d"
+          $out += "setup exit: $($p.ExitCode)"
+          $out += "IDENT.exe in the requested dir: $(Test-Path (Join-Path $d 'IDENT.exe'))"
+          $out += "files in the requested dir: $((Get-ChildItem $d -ErrorAction SilentlyContinue | Measure-Object).Count)"
+          $out += "uninstall entries: " + (($e | ForEach-Object { "$($_.DisplayName) | $($_.InstallLocation) | $($_.UninstallString)" }) -join " ;; ")
+          $out += "host log:"
+          if (Test-Path "$env:TEMP\aethon-setup-log.txt") { $out += Get-Content "$env:TEMP\aethon-setup-log.txt" }
+          $out | Out-String -Width 240 | Tee-Object -FilePath "$PWD\arabic-first.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: path-probe-arabic
+          path: arabic-first.txt
+          if-no-files-found: warn
