@@ -75,8 +75,19 @@ public class DownloadService extends Service {
             if (!Engine.ready()) throw new Exception(L10n.t("err_engine") + " " + Engine.error());
             Engine.Tick tick = new Engine.Tick() {
                 public void onTick(float pct, long eta, String line) {
-                    if (line != null && line.length() > 0) t.line = line;
+                    if (line != null && line.length() > 0) {
+                        t.line = line;
+                        String ph = Progress.phase(line);
+                        if (ph.length() > 0) t.phase = ph;
+                    }
+                    // The engine's own number decides. The library's callback is a convenience and
+                    // reports nothing for some sources; the line still carries the figure, and a
+                    // bar that never moves while the work is real is the defect this replaces.
+                    float fromLine = Progress.percent(line);
                     if (pct >= 0) t.pct = pct;
+                    else if (fromLine >= 0) t.pct = fromLine;
+                    else if ("converting".equals(t.phase) && t.pct < 99f) t.pct = 99f;
+                    t.touched = System.currentTimeMillis();
                     long tot = Progress.totalBytes(line);
                     if (tot > 0) t.total = tot;
                     String dest = Progress.destination(line);
