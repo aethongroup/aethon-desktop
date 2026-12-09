@@ -81,6 +81,35 @@ def read_data(ws):
         return None
 
 
+def data_kept(got):
+    """Is what was planted still there? Every key must be byte-equal, except the project index.
+
+    The app itself rewrites 'prism-projects' at launch: it adds an entry for the current project when
+    one is missing (run 48279374081: a {pid, name, updated, dur} entry for 'gate-sentinel' appended after
+    the planted one). Requiring byte equality there fails an app that kept the data and then did its job.
+    For that one key the planted entry must still be in the list, unchanged; every other key, and the
+    IndexedDB record, must be exactly what was written.
+    """
+    if not got or 'ls' not in got:
+        return False, ['the page data could not be read']
+    bad = []
+    for k, v in SENTINEL.items():
+        have = got['ls'].get(k)
+        if k == 'prism-projects':
+            try:
+                want = json.loads(v)[0]
+                ok = any(e == want for e in json.loads(have or '[]'))
+            except Exception:
+                ok = False
+            if not ok:
+                bad.append('the planted project index entry is gone from %r' % (have,))
+        elif have != v:
+            bad.append('localStorage %r changed or was lost: %r' % (k, have))
+    if got.get('idb') != IDB_VAL:
+        bad.append('the IndexedDB record was lost: %r' % (got.get('idb'),))
+    return (not bad), bad
+
+
 def plant():
     st, ws = ac.launch(clear_saved=False)
     if ws is None:
@@ -88,7 +117,7 @@ def plant():
         return 1
     r = ac.ev(ws, PLANT_JS)
     got = read_data(ws)
-    ok = bool(got) and got['ls'] == SENTINEL and got['idb'] == IDB_VAL
+    ok = data_kept(got)[0]
     print('planted: %s; read back in the same session: %s' % (r, 'same' if ok else 'DIFFERENT %r' % (got,)))
     vc, vn, sg = installed()
     print('installed before: versionCode=%s versionName=%s signer=%s' % (vc, vn, sg))
@@ -105,8 +134,8 @@ def plant():
     time.sleep(1)
     st2, ws2 = ac.launch(clear_saved=False)
     ctl = read_data(ws2) if ws2 else None
-    ctl_ok = bool(ctl) and ctl['ls'] == SENTINEL and ctl['idb'] == IDB_VAL
-    print('control, same version after a force-stop and reopen: %s' % ('data kept' if ctl_ok else 'DATA NOT KEPT %r' % (ctl,)))
+    ctl_ok, ctl_bad = data_kept(ctl)
+    print('control, same version after a force-stop and reopen: %s' % ('data kept' if ctl_ok else 'DATA NOT KEPT %r' % (ctl_bad,)))
     if ws2:
         ws2.close()
     ac.sh('adb shell am force-stop %s' % ac.PKG)
@@ -129,21 +158,14 @@ def verify():
     problems = []
     if want and vc != want:
         problems.append('installed versionCode %s is not the APK\'s %s' % (vc, want))
-    if not got:
-        problems.append('the page data could not be read after the update')
-    else:
-        for k, v in SENTINEL.items():
-            if got['ls'].get(k) != v:
-                problems.append('localStorage %r changed or was lost: %r' % (k, got['ls'].get(k)))
-        if got['idb'] != IDB_VAL:
-            problems.append('the IndexedDB record was lost: %r' % (got['idb'],))
+    problems.extend(data_kept(got)[1])
     if len(lines) < ac.VISIBLE_MIN:
         problems.append('the updated page painted %d visible lines, under the floor of %d' % (len(lines), ac.VISIBLE_MIN))
     lang = (st or {}).get('lang')
     if lang != SENTINEL['prism-lang']:
         problems.append('the saved language was not honoured: page lang %r, saved %r' % (lang, SENTINEL['prism-lang']))
     print('after the update: %d visible lines, page lang %s, localStorage keys %s, IndexedDB %r'
-          % (len(lines), lang, 'all kept' if got and got['ls'] == SENTINEL else 'CHANGED', got and got['idb']))
+          % (len(lines), lang, 'all kept' if data_kept(got)[0] else 'CHANGED', got and got['idb']))
     ws.close()
     if problems:
         for p in problems:
