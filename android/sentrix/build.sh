@@ -24,11 +24,14 @@ KS_PASS_FILE=${KS_PASS_FILE:-$HOME/.sx-ks-pass}
 [ -f "$KS_PASS_FILE" ] || { echo "FAIL: no keystore password file at $KS_PASS_FILE"; exit 1; }
 # The bundled page must be the build the site serves right now. This is the drift that put a v290
 # payload inside an app while the site served v293: it looked fine until someone held the two side
-# by side. SITE unset skips the check for a local experiment, and every published build sets it.
+# by side. An unset SITE is a build whose page was never compared, so it says that and exits 3 - the
+# same 0 as a build that was compared is the one thing this may not do.
 SITE=${SITE:-}
-if [ -n "$SITE" ]; then
-  sh ../../tools/release/gate/web-parity.sh "$SITE" assets || exit 1
+if [ -z "$SITE" ]; then
+  echo "NOT A PASS: SITE is not set, so the bundled page was never compared with the live site; a published build names the site it must match" >&2
+  exit 3
 fi
+sh ../../tools/release/gate/web-parity.sh "$SITE" assets || exit 1
 # VC and VN are inputs, not defaults. Reading them out of AndroidManifest.xml when they were unset
 # looked convenient and is how a build gets stamped with whatever number was last written there: the
 # manifest sat at 2.2.13 / 21 while the live releases were 2.2.24 / 33, so a build without VC and VN

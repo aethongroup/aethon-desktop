@@ -48,28 +48,8 @@
   },
   {
    "file": "almahdy-android-src/gate/run.sh",
-   "var": "INSET_BOTTOM",
-   "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-  },
-  {
-   "file": "almahdy-android-src/gate/run.sh",
    "var": "PAD",
    "reason": "frozen 2026-12-09: almahdy-android-src owns this file and decides"
-  },
-  {
-   "file": "android/sentrix/build.sh",
-   "var": "KS",
-   "reason": "frozen 2026-12-09: android owns this file and decides"
-  },
-  {
-   "file": "android/sentrix/build.sh",
-   "var": "KS_PASS_FILE",
-   "reason": "frozen 2026-12-09: android owns this file and decides"
-  },
-  {
-   "file": "android/sentrix/build.sh",
-   "var": "SITE",
-   "reason": "frozen 2026-12-09: android owns this file and decides"
   },
   {
    "file": "android/sentrix/build.sh",
@@ -84,11 +64,6 @@
   {
    "file": "cortex-android-src/gate-port/cortex-checks.sh",
    "var": "ACT",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/cortex-checks.sh",
-   "var": "TOP",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
@@ -128,37 +103,12 @@
   },
   {
    "file": "cortex-android-src/gate-port/run.sh",
-   "var": "CUT",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
    "var": "DIALOG_SHOTS",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
    "file": "cortex-android-src/gate-port/run.sh",
-   "var": "INSET_BOTTOM",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
    "var": "LOG_TAG",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate-port/run.sh",
-   "var": "PID",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate/fullscreen.sh",
-   "var": "FRAME",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate/fullscreen.sh",
-   "var": "TOP",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
@@ -169,11 +119,6 @@
   {
    "file": "cortex-android-src/gate/fullscreen.sh",
    "var": "v",
-   "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
-  },
-  {
-   "file": "cortex-android-src/gate/fullscreen.sh",
-   "var": "v2",
    "reason": "frozen 2026-12-09: cortex-android-src owns this file and decides"
   },
   {
@@ -257,11 +202,6 @@
    "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
   },
   {
-   "file": "lucid-android-src/gate/device-gate.sh",
-   "var": "lit",
-   "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
-  },
-  {
    "file": "lucid-android-src/gate/qa-gate.sh",
    "var": "SRC",
    "reason": "frozen 2026-12-09: lucid-android-src owns this file and decides"
@@ -319,11 +259,6 @@
   {
    "file": "orion-android-src/gate/run.sh",
    "var": "D",
-   "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
-  },
-  {
-   "file": "orion-android-src/gate/run.sh",
-   "var": "LINE2",
    "reason": "frozen 2026-12-09: orion-android-src owns this file and decides"
   },
   {

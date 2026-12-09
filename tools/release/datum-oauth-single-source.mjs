@@ -36,6 +36,11 @@ const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
 const SURFACES = [
   { name: 'lucid',      dir: 'lucid-web',            origin: 'https://lucid-aethon.pages.dev', callback: { via: 'redirects', file: '_redirects', target: 'index.html' } },
   { name: 'eon',        dir: 'eon-android-src/www',  origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
+  /* The recovered tree of the same origin (tools/release/eon-web-recover.py writes it, eon-web-verify.py
+     holds it to its manifest and to the live host). It is what aethon-eon.pages.dev serves, so it loads
+     the shared account UI and the handler; unregistered, R1, R2, R3 and R5 never read it and --fix never
+     re-stamps it. Registering it is not an exemption: it puts the tree under every rule above. */
+  { name: 'eon-web',    dir: 'eon-web',              origin: 'https://aethon-eon.pages.dev',   callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   { name: 'cortex-web', dir: 'cortex/site-src/public', origin: 'https://cortex-datum.pages.dev', callback: { via: 'file', file: 'auth.html' }, page: 'template' },
   /* The source tree ships nothing itself, but it can regenerate what does: a start leg living here
      is the same second handler one build later. A source surface is held to the handler rules and
@@ -290,8 +295,27 @@ function selfTest() {
   const cleanFails = checkTree(clean, surfaces, pin, tplPath);
   const cleanOk = cleanFails.length === 0;
   console.log(`self-test known-good: ${cleanOk ? 'passes' : 'FAILED - ' + cleanFails.join('; ')}`);
+  /* R7 - the registry rule, which had no planted case until the tree failed on it: eon-web loads the
+     shared account UI from outside every registered surface. The same file inside a surface must stay
+     green, so the fixture proves the rule and not the directory it happens to sit in. */
+  {
+    const dir = path.join(tmp, 'R7');
+    good(dir);
+    fs.mkdirSync(path.join(dir, 'other'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'other', 'index.html'), '<script src="https://datumhq.pages.dev/datum-account.js" defer></script>');
+    const outside = checkRegistry(dir, surfaces);
+    const dirIn = path.join(tmp, 'R7-inside');
+    good(dirIn);
+    fs.writeFileSync(path.join(dirIn, 'app', 'account.html'), '<script src="https://datumhq.pages.dev/datum-account.js" defer></script>');
+    const inside = checkRegistry(dirIn, surfaces);
+    if (outside.some(f => f.startsWith('R7 ')) && !inside.some(f => f.startsWith('R7 '))) {
+      ok++; console.log('self-test R7: refused its fixture');
+    } else {
+      console.log(`self-test R7: FAILED - outside: ${outside.join('; ') || 'nothing'}; inside: ${inside.join('; ') || 'nothing'}`);
+    }
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
-  const total = cases.length + 1;
+  const total = cases.length + 2;
   const passed = ok + (cleanOk ? 1 : 0);
   console.log(`${passed}/${total} self-tests passed`);
   return passed === total;

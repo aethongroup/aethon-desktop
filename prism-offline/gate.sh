@@ -8,7 +8,7 @@
 OUT=evidence; mkdir -p $OUT; : > $OUT/table.txt
 log(){ echo "$1" | tee -a $OUT/table.txt; }
 shot(){ adb shell screencap -p /sdcard/s.png && adb pull -q /sdcard/s.png $OUT/$1; }
-APK=${APK:-prism145/PRISM-Android-1.0.45.apk}
+APK=${APK:?the caller names the APK to install (APK=<path to the published prism APK>); the path that used to default here only ever existed on a branch}
 [ -f "$APK" ] || { log "FAIL | no APK at $APK"; exit 1; }
 if [ -n "$APK_SHA256" ]; then
   GOT=$(sha256sum "$APK" | cut -d' ' -f1)

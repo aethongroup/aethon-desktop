@@ -43,8 +43,8 @@ if [ -z "$AAPT" ]; then
   done
 fi
 if [ -z "$AAPT" ] || [ ! -x "$AAPT" ]; then
-  echo "FAIL: no aapt/aapt2 found, so the manifest was not read - nothing was compared"
-  exit 2
+  echo "NOT A PASS: no aapt/aapt2 found, so the manifest was not read - nothing was compared"
+  exit 3
 fi
 
 RAW=$("$AAPT" dump permissions "$APK" 2>/dev/null || true)

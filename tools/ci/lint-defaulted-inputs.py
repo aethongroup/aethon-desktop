@@ -22,6 +22,15 @@ and it flags a fallback whose default is a live host whatever else it does. It l
 that are genuinely optional: SDK and tool paths, ports, timings, counts, evidence directories. Those
 have a right default and a wrong one that fails closed.
 
+An optional input keeps its empty default when the file tests for its absence - `[ -n "$V" ]`,
+`[ -z "$V" ]`, `[ "$V" = "" ]`. That test is the script saying what it does when the value does not
+arrive, so the empty default is not a value substituted for a missing input. The exemption is for an
+empty default only: a non-empty default on the same variable makes the test always true, and the
+fallback still masks the absence. It also does not read a line that merely contains `if` or `while`
+as a comparison, nor a test that compares another variable on a line where this one is only printed:
+`if tap_label "$LABELS"` tests a call, `if [ -n "$V" ]` is the guard itself, and
+`if [ "$rc" -eq 2 ]; then echo "refused '$LABELS'"` compares rc.
+
 An exception is a decision someone wrote down, not a marker someone typed: a comment on the line or
 within three lines above it that starts `defaulted-input-ok:` and gives a reason. A marker with nothing
 after it is itself reported.
@@ -71,7 +80,12 @@ LOCAL_HOST = re.compile(r'^(localhost|127\.|0\.0\.0\.0|\[::1\]|::1|192\.168\.|10
 
 MESSAGE = re.compile(r'^\s*(echo|printf|fail|pass|note|warn|say|log|error|console\.(log|error|warn))\b')
 GREP = re.compile(r'\bgrep\b')
-COMPARE = re.compile(r'(\[\s|\s\]|\[\[|\bcase\s|\bif\s|\bwhile\s|!=|==|-eq|-ne|-lt|-le|-gt|-ge)')
+# A comparison, not a line that happens to contain `if` or a test: `[ -f "$V" ]` asks whether a file is
+# there, and `[ -n "$V" ]` asks whether the value arrived. Neither compares the value the fallback
+# supplied, and reading them as one made every optional input in the tree a fallback.
+COMPARE = re.compile(r'(==|!=|-eq|-ne|-lt|-le|-gt|-ge|(?:^|\s)=(?:\s|$))')
+EMPTY_TEST = (re.compile(r'\[\s+-[nz]\s+"?\$\{?([A-Za-z_][A-Za-z0-9_]*)'),
+              re.compile(r'\[\s+"?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"?\s*!?=\s*""'))
 LISTY = re.compile(r'(\bcomm\b|sort\s+-u|\bfor\s+\w+\s+in\s|printf\s+\'%s\\n\'|EXPECTED|ALLOWED|REQUIRED|KEYS)')
 TARGET = re.compile(r'(\badb\s+install\b|\bam\s+start\b|--pkg\b|\binstall\b|\bcd\b|\bcp\b|\bmv\b|\bpush\b|'
                     r'\bwrangler\b|\bcurl\b|\bpages\s+deploy\b|--url\b|\bnode\s|\bbash\s)')
@@ -99,6 +113,22 @@ def host_of(default):
     return host
 
 
+def compared(line, var):
+    """A test on this line compares this variable, rather than merely naming it somewhere on the line.
+
+    `if [ "$rc" -eq 2 ]; then echo "refused '$LABELS'"` compares rc and prints LABELS: the label list
+    is a message there, not an operand, and reading the whole line made it a fallback that feeds a
+    comparison. Only the inside of a test counts.
+    """
+    uses = re.compile(r'\$\{?' + re.escape(var) + r'\b')
+    for rx in (r'\[\[(.*?)\]\]', r'\[(.*?)\]'):
+        for m in re.finditer(rx, line):
+            body = m.group(1)
+            if uses.search(body) and COMPARE.search(body):
+                return True
+    return bool(re.match(r'[ \t]*(?:;;|;)?[ \t]*case[ \t]+"?\$\{?' + re.escape(var) + r'\b', line))
+
+
 def usage(lines, idx, var):
     """What the variable does after it is set: the categories this lint cares about."""
     uses = re.compile(r'\$\{?' + re.escape(var) + r'\b')
@@ -110,7 +140,7 @@ def usage(lines, idx, var):
             continue
         if GREP.search(line):
             found.append('a grep pattern')
-        if COMPARE.search(line) and uses.search(line):
+        if compared(line, var):
             found.append('a comparison')
         if LISTY.search(line):
             found.append('an expected list')
@@ -119,6 +149,15 @@ def usage(lines, idx, var):
     # keep the order the categories are declared in, without duplicates
     order = ['a grep pattern', 'a comparison', 'an expected list', 'a target (host, path or device)']
     return [c for c in order if c in found]
+
+
+def emptiness_tested(lines):
+    """Variables this file asks about explicitly, so an empty default on one is the optional idiom."""
+    found = set()
+    for line in lines:
+        for rx in EMPTY_TEST:
+            found.update(rx.findall(line))
+    return found
 
 
 def excused(lines, idx):
@@ -142,6 +181,7 @@ def scan(path):
     except OSError:
         return []
     hits = []
+    guarded = emptiness_tested(lines)
     for i, line in enumerate(lines):
         if line.lstrip().startswith('#') or line.lstrip().startswith('//'):
             continue
@@ -159,6 +199,9 @@ def scan(path):
         for m in matches:
             var, default = m.group(1), m.group(3) if m.re is SH else m.group(2)
             default = default.strip().strip('\'"')
+            if default == '' and var in guarded:
+                # the file asks whether this input arrived and says what it does when it did not
+                continue
             if default == '' and re.search(r'-[nz]\s+"?\$\{?' + re.escape(var), line):
                 # [ -n "${X:-}" ] is how a script under set -u asks "is this set?" - the empty default
                 # is the point, and the test is the guard.
@@ -230,6 +273,23 @@ grep -v "^${NS}" x
         ('a marker with no reason is not', '''# defaulted-input-ok:
 NS=${NS:-com.aethon.eon.}
 grep -v "^${NS}" x
+''', True),
+        ('an optional input the file tests for absence keeps its empty default', '''set -u
+EXPECT_VNAME=${EXPECT_VNAME:-}
+if [ -n "$EXPECT_VNAME" ]; then
+  if [ "$GOT" = "$EXPECT_VNAME" ]; then echo ok; fi
+fi
+''', False),
+        ('a fallback passed to a call is not a comparison', '''set -u
+LABELS=${LABELS:-Install|OK}
+for _ in $(seq 1 20); do
+  if tap_label "$LABELS"; then break; fi
+done
+''', False),
+        ('a non-empty default behind the same test is still a fallback', '''set -u
+WANT=${WANT:-2.0}
+[ -n "$WANT" ] || echo "no expectation given"
+if [ "$WANT" != "$GOT" ]; then exit 1; fi
 ''', True),
     ]
     bad = 0

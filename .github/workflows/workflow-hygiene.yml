@@ -178,6 +178,26 @@ jobs:
       - name: No checker reads a config file through an existence check
         run: python3 tools/ci/lint-config-reads.py
 
+  absent-input:
+    # The rule sentrix's build taught the fleet: `SITE=${SITE:-}` then `if [ -n "$SITE" ]; then sh
+    # web-parity.sh "$SITE" assets; fi` meant a build with SITE unset compared nothing and exited 0,
+    # the same 0 as a build whose page was compared with the live site byte for byte. An absent input
+    # is a fact about the run, so the run says the check did not run and exits 3 - which is what NOT
+    # MEASURED / COULD-NOT-RUN already mean in this tree.
+    #
+    # Its self-test does not only read text: it plants the accepted shape and runs it three ways, with
+    # the input absent (exit 3 and the reason on stderr), with it present and the check passing (exit
+    # 0), and with it present and the check failing (exit 1). A rule about an exit code is proved by
+    # running something.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The rule still catches a skipped check, and an absent input still exits 3 rather than 0
+        run: python3 tools/ci/lint-absent-input.py --self-test
+      - name: No check can be skipped by an input that never arrived
+        run: python3 tools/ci/lint-absent-input.py
+
   workflow-shape:
     # The worst failure mode found so far, because it cannot describe itself. On 9 Dec a retention
     # edit wrote `retention-days` at the top level of three workflow files instead of inside the
