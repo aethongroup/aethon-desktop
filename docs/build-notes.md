@@ -390,7 +390,25 @@ which point the glow is nearly gone. What does clear it, with the glow still doi
 knobs: glow .35 and the sub at alpha .9 gives 6.70 / 5.07 / 4.73. Fixing the text alone gets most of the
 way (sub at alpha 1.0 with the shipped glow: 5.43 / 4.10 / 3.91) but leaves the worst pixels under 4.5.
 
-Nothing was changed on the strength of this: it is a look decision for the owner, not a build fix.
+Fixed on 2026-12-09 in `forge-site/index.html`, all five style mappings, measured the same way (solid
+glyph pixels only, 90% of the largest glyph difference in the box - the looser 75% let the antialiased
+edges of 17 px text count as text and reported ratios about half a level too low):
+- the hero sub gets its own colour token instead of the muted body colour: aurora `rgba(243,245,250,.9)`,
+  editorial `#5c564c`, soft `#55495e`. brutal and luxe already passed.
+- the glow drops to `.35` in the dark systems, which is where aurora's sub was losing its ratio.
+- the button label is chosen against the gradient stops by contrast instead of assumed white. White on
+  the orange accent was 2.05:1; it is 6.79:1 now.
+
+Worst solid glyph pixel per style, h1 / sub / button label: aurora 8.46 / 5.99 / 6.79, editorial 12.80 /
+5.17 / 14.98, brutal 12.11 / 6.99 / 6.44, soft 8.16 / 4.96 / 6.79, luxe 13.61 / 5.68 / 6.40. All clear the
+bar for their size and weight.
+
+Not deployed, and it cannot be deployed from this repository alone: aethonforge.pages.dev serves real
+Pages Functions at `/api/*` (`/api/health` answers build v147 with three backends) and there is no
+functions tree in the repo - `forge-functions/` is a reconstruction that answers 501 to a real request.
+A `pages deploy` of `forge-site` would take those routes away. The static page in the repo is
+byte-identical to the live one (md5 6987655adaec990d5c46802def065723), so the fix is in the source and
+waiting on a deploy that carries the original Functions.
 
 Rule: measure contrast on the composited pixels, per glyph, and quote the worst percentile rather than the
 average. An average ratio passes exactly where the page is unreadable.
