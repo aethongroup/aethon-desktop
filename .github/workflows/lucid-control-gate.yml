@@ -75,7 +75,14 @@ jobs:
         run: |
           {
             case "${GATE_EXIT:-missing}" in
-              0) echo "GATE: PASS - the permission, the task, the stop and the 360 layout all held on an API 34 emulator." ;;
+              0)
+                echo "GATE: PASS on API ${{ inputs.api_level }} (emulator)."
+                case "${GATE_STOP:-}" in
+                  yes) echo "The permission, the task, Stop and the 360 layout all held on that image." ;;
+                  no)  echo "The permission, the task and the 360 layout held. Stop was not exercised: the task finished before the gate could press it, so this run does not say whether Stop stops a running task. The notification carried its Stop action while the task ran, which the gate verified." ;;
+                  *)   echo "The permission, the task and the 360 layout held. The gate did not report whether Stop was exercised." ;;
+                esac ;;
+
               2) echo "HARNESS: FAULT (exit 2) - the gate could not measure the app: the accessibility service was not bound for at least one check, so this run is not a verdict on LUCID either way." ;;
               *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
             esac

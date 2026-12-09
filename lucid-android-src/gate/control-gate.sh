@@ -100,8 +100,10 @@ dump_ui() { # outfile
 # A control is tapped from its own rect. If it is not in the dump, the panel is scrolled once and
 # re-read: at 360 the Start button sits below the fold, and a tap at a percentage would hit the
 # step list instead.
-tap_label() { # label
-  local label="$1" i xy
+tap_label() { # [--optional] label
+  local optional=no label i xy
+  if [ "${1:-}" = "--optional" ]; then optional=yes; shift; fi
+  label="$1"
   for i in 1 2 3 4; do
     if dump_ui "$OUT/ui-$i.xml"; then
       xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-$i.xml" "$label" 2>/dev/null)
@@ -115,6 +117,14 @@ tap_label() { # label
     adb_t shell input swipe 540 1400 540 700 300 >/dev/null 2>&1
     sleep 1
   done
+  # A caller that is expected to branch on a control it could not find asks for --optional: without it
+  # the not-found path calls fail() itself, and the caller's `if tap_label ...` can never turn a missing
+  # control into the note it already knows how to write. That is how a check ends up measuring the
+  # harness instead of the app.
+  if [ "$optional" = yes ]; then
+    note "the control '$label' was never on screen (optional: the caller decides what that means)"
+    return 1
+  fi
   fail "the control '$label' was never on screen, so the step that needs it did not run"
   return 1
 }
@@ -386,7 +396,7 @@ require_service "the Stop control" || true
 # was running. So a press that finds no control is a note, and the "did it stop" assertion applies only
 # when a press actually happened.
 STOP_PRESSED=no
-if tap_label "Stop"; then STOP_PRESSED=yes; note "pressed Stop while the task was still running"; fi
+if tap_label --optional "Stop"; then STOP_PRESSED=yes; note "pressed Stop while the task was still running"; fi
 sleep 3
 open_panel
 dump_ui "$OUT/ui-stopped.xml"
@@ -483,6 +493,9 @@ if [ "$HARNESS_FAILS" -gt 0 ]; then
   echo "This run says nothing about the app: the checks that depend on a screen were measured with no service to read it. Fix the harness, then run it again."
   exit 2
 fi
+# Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
+# gate could press it has not tested stopping, and must not be summarised as if it had.
+if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
 if [ "$FAILS" -eq 0 ]; then
   echo "GATE: PASS - $(elapsed)"
   exit 0
