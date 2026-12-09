@@ -1,0 +1,106 @@
+name: PRISM Android locale frames (the four modes, screencapped on the phone)
+# The language gate reads the page's own lang, dir and painted labels and uploads a text file; it takes no
+# screenshots, by design. Nothing else answered whether the Android app puts the same rail on the glass as
+# the web page does, and frames from a browser are not frames from the app. This run installs a published
+# APK on an emulator booted in a locale, drives the four modes through the page's own mode bar, and
+# uploads the four frames plus the rail read taken at the same moment.
+#
+# Same concurrency group as the language gate: both boot an emulator, and every short read this project has
+# had came from two emulator jobs sharing a host.
+concurrency:
+  group: prism-android-language-gate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: Release tag holding the APK (for example prism-android-v1.0.106)
+        required: true
+        type: string
+      expected_sha256:
+        description: sha256 the downloaded APK must have. Empty skips the check; a mismatch stops the run.
+        required: false
+        default: ''
+        type: string
+      device_locale:
+        description: Device locale to boot with
+        required: false
+        default: ar-EG
+        type: string
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the published APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p apk
+          gh release download "${{ inputs.apk_tag }}" --repo ${{ github.repository }} --pattern '*.apk' --dir apk
+          APK=$(find apk -name '*.apk' | head -1)
+          test -n "$APK" || { echo "FAIL: ${{ inputs.apk_tag }} carries no APK"; exit 1; }
+          GOT=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "--- $(basename "$APK") $(stat -c%s "$APK") bytes sha256 $GOT"
+          if [ -n "${{ inputs.expected_sha256 }}" ]; then
+            [ "$GOT" = "${{ inputs.expected_sha256 }}" ] || { echo "FAIL: the download is not the verified file"; exit 1; }
+            echo "PASS: the downloaded bytes are the verified bytes"
+          fi
+          PKG=$(python3 cortex-android-src/gate-port/apk-package.py "$APK")
+          test -n "$PKG" || { echo "FAIL: the package id could not be read from the APK manifest"; exit 1; }
+          echo "the APK declares $PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+
+      - name: The language this run expects
+        run: |
+          LOC="${{ inputs.device_locale }}"
+          CODE="${LOC%%-*}"
+          CODE=$(printf '%s' "$CODE" | tr '[:upper:]' '[:lower:]')
+          test -n "$CODE" || { echo "FAIL: no language could be read from locale $LOC"; exit 1; }
+          echo "EXPECT_LANG=$CODE" >> "$GITHUB_ENV"
+          echo "expecting language $CODE from locale $LOC"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot in the locale, install, and take the four frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -e
+            python3 -m pip install --quiet websocket-client
+            echo "--- emulator api level $(adb shell getprop ro.build.version.sdk), requested locale ${{ inputs.device_locale }}"
+            adb root || true
+            sleep 3
+            adb shell "settings put system system_locales ${{ inputs.device_locale }}"
+            adb shell "setprop persist.sys.locale ${{ inputs.device_locale }}"
+            adb shell "setprop ctl.restart zygote" || true
+            sleep 25
+            echo "--- device locale now: $(adb shell getprop persist.sys.locale)"
+            adb install -r apk/*.apk
+            FRAMES_DIR=frames python3 tools/device/locale_frames.py | tee frames.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prism-locale-frames
+          path: |
+            frames/
+            frames.txt
+          retention-days: 14
