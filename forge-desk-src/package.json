@@ -61,7 +61,7 @@
       "icon": "icon.png",
       "identity": null,
       "category": "public.app-category.productivity",
-      "artifactName": "FORGE-macOS-${arch}.${ext}"
+      "artifactName": "FORGE-macOS-${arch}-${version}.${ext}"
     },
     "linux": {
       "target": [
