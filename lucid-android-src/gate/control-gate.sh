@@ -387,16 +387,26 @@ echo "== stop, from the panel, while the task is running"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || note "wifi did not read as off before the stop test"
 open_panel soft
+# On an image that serves windows the task can finish before anything can press Stop: on API 33 it
+# completed in about 1.4 seconds. Whether a missing Stop is innocent is not a judgement - the app writes
+# "task ended" in its own log when a task finishes, so the log says whether the task was still in flight
+# when the gate looked. The count is taken before this task starts and compared after, because the log
+# still holds the previous task's line.
+ENDED_BEFORE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
 tap_label "Start the task" || true
 sleep 1
 require_service "the Stop control" || true
-# On an image that serves windows the task can finish before anything can press Stop: on API 33 it
-# completed in about 1.4 seconds. There is then no Stop control to press and nothing left to stop, which
-# is not the app failing at stopping - the notification's Stop action was verified above, while the task
-# was running. So a press that finds no control is a note, and the "did it stop" assertion applies only
-# when a press actually happened.
 STOP_PRESSED=no
-if tap_label --optional "Stop"; then STOP_PRESSED=yes; note "pressed Stop while the task was still running"; fi
+if tap_label --optional "Stop"; then
+  STOP_PRESSED=yes; note "pressed Stop while the task was still running"
+else
+  ENDED_AFTER=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+  if [ "${ENDED_AFTER:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
+    note "there is no Stop control to press because the app's own log shows this task ended before the gate looked (task ended lines ${ENDED_BEFORE:-0} -> ${ENDED_AFTER:-0}) - nothing was left to stop, and the notification's Stop action was verified while it ran"
+  else
+    fail "the app's log carries no 'task ended' for this task, so it was still in flight, and the panel offered no Stop control: a running task cannot be stopped from the panel"
+  fi
+fi
 sleep 3
 open_panel
 dump_ui "$OUT/ui-stopped.xml"
@@ -407,7 +417,7 @@ case "$TXT" in
     if [ "$STOP_PRESSED" = yes ]; then
       fail "after Stop the panel does not report the task as stopped (read: ${TXT:-nothing})"
     else
-      note "there was no Stop control to press - the task had already finished when the gate looked ($(elapsed)) - so this run did not exercise Stop. The notification carried its Stop action while the task ran, which is verified above."
+      note "no Stop was pressed, so this run did not exercise Stop ($(elapsed)). Whether the task had already finished is answered by the log count above, not by this line."
     fi ;;
 esac
 shot stopped-412
@@ -485,6 +495,13 @@ adb_t logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|AndroidRuntime.*$PKG" | 
 [ -s "$OUT/crash.txt" ] && { fail "the log carries a fatal exception:"; sed -n 1,5p "$OUT/crash.txt"; } || note "no fatal exception in the log"
 
 adb_t shell wm density reset >/dev/null 2>&1
+# A green run must not be able to describe an image or a build it did not test. Everything on this line
+# is read from the device the gate drove, except the sha256, which is hashed from the file that was
+# installed - the workflow already refused a download that was not the expected file.
+SDK=$(adb_t shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')
+FP=$(adb_t shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r')
+APKSHA=$(sha256sum "${APK:-release.apk}" 2>/dev/null | cut -d' ' -f1)
+note "identity: sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown}"
 echo
 echo "checks measured with the service verified bound: ${#MEASURED[@]}"
 for m in "${MEASURED[@]}"; do echo "  bound: $m"; done
@@ -496,9 +513,12 @@ fi
 # Whether Stop was pressed is a fact the summary needs: a green run where the task finished before the
 # gate could press it has not tested stopping, and must not be summarised as if it had.
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
+IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED}"
 if [ "$FAILS" -eq 0 ]; then
+  echo "RESULT: verdict=PASS $IDENT $(elapsed)"
   echo "GATE: PASS - $(elapsed)"
   exit 0
 fi
+echo "RESULT: verdict=FAIL checks_failed=$FAILS $IDENT $(elapsed)"
 echo "GATE: FAIL - $FAILS check(s) failed - $(elapsed)"
 exit 1

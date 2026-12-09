@@ -65,6 +65,7 @@ jobs:
         env:
           APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/control-evidence
+          APK_SHA256: ${{ inputs.sha256 }}
         with:
           api-level: ${{ inputs.api_level }}
           script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit $rc"
