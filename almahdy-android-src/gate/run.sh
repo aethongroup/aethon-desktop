@@ -15,6 +15,12 @@ in_front() {
   grep -q "$PKG/$PKG.MainActivity" /tmp/almahdy-window.txt
 }
 
+# The window that holds focus, named at the boundary of a step, so a step that changes focus is named by
+# the run and not guessed at afterwards. It records and never judges, except shade_closed below.
+focus_note() {
+  echo "focus at $1: $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')"
+}
+
 dump_diagnostics() {
   echo "--- diagnostics"
   echo "--- power, keyguard, focus, display"
@@ -490,8 +496,21 @@ PAD=$(echo "$INS" | sed -n 's/.*padBottom=\([0-9]*\).*/\1/p')
 [ -n "$PAD" ] && [ "$PAD" -gt 0 ] \
   || fail "the app reported padBottom=${PAD:-nothing}, so its content is drawn under the navigation bar"
 echo "PASS: both bars are visible and the app pads its content clear of them (padBottom=${PAD}px)"
+focus_note "before the edge swipe"
 adb shell input swipe 540 0 540 500 200
 sleep 1
+focus_note "after the edge swipe"
+# A swipe down from the top edge is also how the notification shade opens, and it holds focus over the
+# app until it is closed. The swipe is a real user action and the app must keep its bars through it, so it
+# stays; the shade is closed straight after, and the run says whether it closed. Left open it covered the
+# page for every step after this one (the camera step failed on it in runs 48262499982, 48262510992,
+# 48264322360).
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+sleep 2
+focus_note "after closing the shade"
+if adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | grep -q 'NotificationShade'; then
+  fail "the notification shade, opened by the edge swipe, is still holding focus after it was told to close"
+fi
 adb shell screencap -p /sdcard/almahdy-bars-shown.png || true
 adb pull /sdcard/almahdy-bars-shown.png ev/almahdy-8-bars-shown.png || true
 sleep 6
@@ -513,6 +532,7 @@ esac
 # The microphone: the page asks for it, Android raises its own dialog, the gate
 # answers that dialog and reads back what the page actually got.
 echo "--- microphone permission proof"
+focus_note "before the microphone proof"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 3
 adb logcat -c >/dev/null 2>&1 || true
@@ -547,6 +567,7 @@ fi
 # The keyboard: it is the one inset that must still move the page, so the page
 # is lifted above it instead of being covered.
 echo "--- keyboard proof"
+focus_note "before the keyboard proof"
 sleep 4
 adb shell screencap -p /sdcard/almahdy-keyboard.png || true
 adb pull /sdcard/almahdy-keyboard.png ev/almahdy-10-keyboard.png || true
@@ -593,6 +614,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell ls -l /sdcard/Pictures/paper.jpg || true
 
 echo "--- camera intent proof"
+focus_note "before the camera proof"
 CAM=$(adb shell cmd package resolve-activity --brief -a android.media.action.IMAGE_CAPTURE 2>/dev/null | tail -1 | tr -d '\r')
 echo "camera app on this emulator: ${CAM:-none}"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true

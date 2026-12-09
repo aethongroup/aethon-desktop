@@ -11,9 +11,14 @@ on:
         default: '1.0.21'
         type: string
       runs:
-        description: how many first launches to measure
+        description: how many timing launches to measure, with nothing touching the process
         required: true
         default: '6'
+        type: string
+      dumps:
+        description: how many further launches get one thread dump (the dump itself can raise an ANR)
+        required: true
+        default: '3'
         type: string
 
 jobs:
@@ -36,5 +41,6 @@ jobs:
         env:
           APK: ${{ github.workspace }}/probe.apk
           RUNS: ${{ inputs.runs }}
+          DUMPS: ${{ inputs.dumps }}
         with:
           script: bash almahdy-android-src/gate/stall-probe.sh
