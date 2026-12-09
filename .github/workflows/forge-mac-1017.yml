@@ -1,4 +1,4 @@
-name: FORGE macOS 1.0.17
+name: FORGE macOS 1.0.18
 concurrency:
   # GitHub keeps only one pending run per concurrency group, so a shared group would silently
   # drop a queued release when a second push lands. A per-run group means nothing cancels and
@@ -49,9 +49,9 @@ jobs:
           echo "live web taken: $(sed -n 's/^const C="\([^"]*\)".*/\1/p' work/app/sw.js | head -1)"
           sed -n 's/^const C="\([^"]*\)".*/\1/p' work/app/sw.js | head -1 | sed 's/^/web=/' > web-taken.txt
           (cd work && npm install)
-          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='1.0.17';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='1.0.18';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\s+/g,' '))"
-          node tools/release/version-stamp.mjs --pkg work/package.json --also work/app/version.json --tag forge-mac-v1.0.17 --intended 1.0.17 || { echo "FAIL: the tree does not carry the version this tag publishes; bump the tree or fix the tag"; exit 1; }
+          node tools/release/version-stamp.mjs --pkg work/package.json --also work/app/version.json --tag forge-mac-v1.0.18 --intended 1.0.18 || { echo "FAIL: the tree does not carry the version this tag publishes; bump the tree or fix the tag"; exit 1; }
           cd work
           for a in 1 2 3; do
             for v in /Volumes/FORGE*; do hdiutil detach -force "$v" 2>/dev/null || true; done
@@ -81,7 +81,7 @@ jobs:
             GLYPHS=$(grep -c 'g-close\|\.g-min\|\.g-max\|hover \.g' "$RES/main.js" || true)
             CREDIT=$(grep -c 'by DATUM' "$RES/main.js" || true)
             echo "READBACK $APP app=$APPV web=$WEBV dots=$DOTS glyphrules=$GLYPHS credit=$CREDIT $UB $UP"
-            test "$APPV" = "1.0.17" || { echo "FAIL: packaged app is $APPV"; exit 1; }
+            test "$APPV" = "1.0.18" || { echo "FAIL: packaged app is $APPV"; exit 1; }
             test "$WEBV" = "$WANT_WEB" || { echo "FAIL: packaged web is $WEBV, the build took $WANT_WEB"; exit 1; }
             echo "$UB" | grep -qE 'aethon-dl\.aethongroup\.workers\.dev|datum-dl\.pages\.dev' || { echo "FAIL: the packaged updater does not ask the live host: $UB"; exit 1; }
             echo "$UP" | grep -q "'forge'" || { echo "FAIL: the packaged updater does not name the forge product: $UP"; exit 1; }
@@ -165,10 +165,10 @@ jobs:
           set -e
           (cd work/dist && shasum -a 256 *.dmg) > FORGE-macOS.sha256
           cat FORGE-macOS.sha256
-          gh release view forge-mac-v1.0.17 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create forge-mac-v1.0.17 --repo "$GITHUB_REPOSITORY" --title "FORGE macOS 1.0.17" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
-          gh release upload forge-mac-v1.0.17 --repo "$GITHUB_REPOSITORY" work/dist/*.dmg FORGE-macOS.sha256 --clobber
-          gh release view forge-mac-v1.0.17 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
+          gh release view forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --title "FORGE macOS 1.0.18" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+          gh release upload forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" work/dist/*.dmg FORGE-macOS.sha256 --clobber
+          gh release view forge-mac-v1.0.18 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset \(.name) \(.size)"'
       - name: The packaged updater asks the live host and gets a build number back
         shell: bash
         run: |
@@ -181,11 +181,11 @@ jobs:
             OUT=$(curl -sS "$UB/version/forge/mac?refresh=1")
             echo "answer $i: $OUT"
             V=$(printf '%s' "$OUT" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).version||'')}catch(e){console.log('')}})")
-            [ "$V" = "1.0.17" ] && break
+            [ "$V" = "1.0.18" ] && break
             sleep 15
           done
           V=$(printf '%s' "$OUT" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).version||'')}catch(e){console.log('')}})")
           F=$(printf '%s' "$OUT" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).file||'')}catch(e){console.log('')}})")
           echo "live host answers version=$V file=$F"
-          test "$V" = "1.0.17" || { echo "FAIL: the live host does not answer 1.0.17 for mac"; exit 1; }
+          test "$V" = "1.0.18" || { echo "FAIL: the live host does not answer 1.0.18 for mac"; exit 1; }
           echo "$F" | grep -q 'FORGE-macOS-arm64.dmg' || { echo "FAIL: the mac route does not name the arm64 dmg"; exit 1; }
