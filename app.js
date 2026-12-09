@@ -130,6 +130,37 @@
       (cls === 'q-fav' ? (on ? '\u2605' : '\u2606') : '\u2605') + '</button>';
   }
 
+  /* ---------- put it on the home screen ---------- */
+  function isStandalone() {
+    try {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    } catch (e) { return false; }
+  }
+  function iosSafari() {
+    var ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua);
+  }
+  function installCard(ar) {
+    if (isStandalone()) return '';
+    var bip = window.__nurBip, sub;
+    if (bip) sub = ar ? 'اضغط لتثبيت نور على شاشتك' : 'Tap to put Nur on your home screen';
+    else if (iosSafari()) sub = ar ? 'من سفاري: زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»' : 'In Safari: Share, then Add to Home Screen';
+    else sub = ar ? 'من قائمة المتصفح: «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»' : 'In the browser menu: Install app, or Add to Home screen';
+    return '<button class="set-card js-install" type="button">' +
+      '<span class="hb-txt"><span class="hb-lbl">' + (ar ? 'أضف نور إلى شاشتك' : 'Put Nur on your home screen') + '</span>' +
+      '<span class="hb-sub">' + sub + '</span></span>' +
+      '<span class="hb-go">›</span></button>';
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    window.__nurBip = e;
+    if (/^#\/set/.test(location.hash)) renderSettings();
+  });
+  window.addEventListener('appinstalled', function () {
+    window.__nurBip = null;
+    if (/^#\/set/.test(location.hash)) renderSettings();
+  });
+
   /* ---------- share a link to a story, a surah, a verse ---------- */
   function flash(msg) {
     var d = document.getElementById('nurFlash');
@@ -1298,6 +1329,14 @@
       renderKhatma();
       return;
     }
+    var ins = e.target.closest('.js-install');
+    if (ins) {
+      e.preventDefault(); e.stopPropagation();
+      var bip = window.__nurBip;
+      if (bip) { bip.prompt(); if (bip.userChoice) bip.userChoice.then(function () { window.__nurBip = null; }); }
+      else flash(state.lang === 'ar' ? 'اتبع خطوات المتصفح أعلاه' : 'Follow the browser steps above');
+      return;
+    }
     var sl = e.target.closest('.js-sharelink');
     if (sl) {
       e.preventDefault(); e.stopPropagation();
@@ -1441,7 +1480,7 @@
 
   function paintLook() {
     var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || '1');
-    var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '1');
+    var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '4');
     var ar = state.lang === 'ar';
     var mark = function (sel, val) {
       var bs = document.querySelectorAll(sel), i;
@@ -1457,7 +1496,7 @@
     var ar = state.lang === 'ar';
     var th = ls('mk-theme') || 'auto';
     var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || '1');
-    var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '1');
+    var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '4');
     var FS_N = FS_NAME[ar ? 'ar' : 'en'];
     var seg = function (kind, label, cur, items) {
       var out = '<div class="set-row"><span class="set-lbl">' + label + '</span>', i;
@@ -1479,6 +1518,7 @@
       '<span class="hb-sub">' + (ar ? 'اللون ' + num(sc) + ' · الشكل ' + num(sh)
                                     : 'Colour ' + sc + ' · shape ' + sh) + '</span></span>' +
       '<span class="hb-go">›</span></button>' +
+      installCard(ar) +
       '<p class="foot" style="padding:12px 2px 0">' + (ar
         ? 'اللغة من زر «EN» في الأعلى. ما تختاره هنا يُحفظ على هذا الجهاز في الحال.'
         : 'The language lives on the EN button at the top. What you pick here is saved on this device at once.') + '</p>' +
