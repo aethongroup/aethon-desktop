@@ -1,5 +1,5 @@
 /* bn-BD - LUCID interface strings.
-   MACHINE TRANSLATION (Google gtx), UNREVIEWED, 2026-12-08. Keys are the English source strings. */
+   MACHINE TRANSLATION, UNREVIEWED (Google gtx), 2026-12-08. Keys are the English source strings. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["bn-BD"] = {
  "New chat": "নতুন চ্যাট",

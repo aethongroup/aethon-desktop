@@ -357,5 +357,238 @@
     "gate": "tools/i18n-pack-gate.mjs",
     "keys": 303,
     "at": "2026-12-08"
+  },
+  "ca-ES": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ceb-PH": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "cs-CZ": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "cy-GB": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "da-DK": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "el-GR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "eo": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "et-EE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "eu-ES": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "fa-IR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "fi-FI": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "fil-PH": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ga-IE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "hi-IN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "hu-HU": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "id-ID": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ja-JP": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ko-KR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "nb-NO": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ne-NP": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "nl-NL": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "pl-PL": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "pt-PT": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ro-RO": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "sk-SK": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "sv-SE": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "tr-TR": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "uk-UA": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "vi-VN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "zh-CN": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "zh-TW": {
+    "source": "machine",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09"
+  },
+  "ar-EG": {
+    "source": "hand-written",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09",
+    "note": "written by hand in Egyptian Arabic; the pack the gate self-check calls the hand-written pack"
+  },
+  "ar-SA": {
+    "source": "hand-written",
+    "reviewed": false,
+    "gate": "tools/i18n-pack-gate.mjs",
+    "keys": 310,
+    "at": "2026-12-09",
+    "note": "written by hand in Modern Standard Arabic"
   }
 }
