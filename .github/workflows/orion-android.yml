@@ -518,7 +518,9 @@ jobs:
               SKIP_UPLOAD=1
             fi
           else
-            gh release create "$TAG" --repo ${{ github.repository }} \
+            # Draft, not published. Nothing a stranger can download, and nothing an installed app is
+            # offered, until the updater proof has passed and the release gate promotes it.
+            gh release create "$TAG" --repo ${{ github.repository }} --draft \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -557,6 +559,43 @@ jobs:
           echo "FAIL: the published APK does not hash to the bytes this run built (built $WANT)"
           exit 1
 
+      - name: Ask the feed to advertise this candidate, for its own proof
+        # Draft-then-promote. The release exists but is not published, so no installed app can find it and
+        # the updater proof would measure a feed that never offered this build. So one product and one
+        # platform are advertised for a short window, and the feed says so itself: the entry carries the
+        # run that put it there and the time it stops. The window is closed in the release-gate job
+        # whether this run passes or fails, which is the only thing that makes a temporary advertisement
+        # safe to make at all.
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          APK="ORION-Android-$VERSION-release.apk"
+          SHA=$(cut -d' ' -f1 "$APK.sha256")
+          SIZE=$(stat -c%s "$APK")
+          EXP=$(date -u -d '+25 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          PIN=$(python3 -c 'import json,sys,datetime; tag,apk,sha,size,exp,run,ver=sys.argv[1:8]; print(json.dumps({"product":"orion","os":"android","version":ver,"tag":tag,"file":apk,"url":"https://github.com/aethongroup/aethon-desktop/releases/download/"+tag+"/"+apk,"sha256":sha,"size":int(size),"published":datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),"run_id":run,"expires":exp}))' "$TAG" "$APK" "$SHA" "$SIZE" "$EXP" "${{ github.run_id }}" "$VERSION")
+          # The feed as it stands before the pin. The release gate compares against this afterwards, so a
+          # mistake in the pin cannot quietly become the feed's permanent state.
+          curl -fsS https://datum-dl.pages.dev/versions.json -o feed-before-pin.json
+          echo "pin: $PIN"
+          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main \
+            -f pin="$PIN" -f candidate_run_id="${{ github.run_id }}" \
+            -f candidate_artifact="orion-android-$VERSION-release"
+          # One read every fifteen seconds, twenty times, then stop. The feed is a static deploy: it either
+          # lands inside five minutes or something is wrong that waiting will not fix.
+          for i in $(seq 1 20); do
+            GOT=$(curl -fsS "https://datum-dl.pages.dev/version/orion/android.json?cb=$RANDOM" \
+              | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('version','?'),'pin' if (d.get('advertised') or {}).get('pin') else 'nopin')" 2>/dev/null || echo "? error")
+            if [ "$GOT" = "$VERSION pin" ]; then echo "the feed advertises $VERSION as a pin (attempt $i)"; exit 0; fi
+            echo "waiting for the feed to advertise $VERSION as a pin ($i/20): $GOT"; sleep 15
+          done
+          echo "FAIL: the feed never advertised $VERSION as a pin, so the updater proof would measure a feed that never offered this build"
+          exit 1
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -564,6 +603,7 @@ jobs:
           path: |
             ORION-Android-*.apk
             ev/
+            feed-before-pin.json
             /tmp/badging.txt
             /tmp/certs.txt
           compression-level: 0
@@ -728,3 +768,46 @@ jobs:
             exit 1
           fi
           echo "PASS: the run published and the updater proof passed on this build"
+
+      - name: Close the pin, and promote the draft only on a green proof
+        # Runs whatever happened above, because a pin left behind is the whole risk of advertising a
+        # candidate: an installed app would keep being offered a build nobody promoted. Promotion is the
+        # only part that depends on the proof.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATER: ${{ needs.updater.result }}
+          VERSION: ${{ inputs.version || '0.4.0' }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          if [ "$UPDATER" = "success" ]; then
+            gh release edit "$TAG" --repo ${{ github.repository }} --draft=false
+            echo "PROMOTED: $TAG is published"
+          else
+            echo "NOT PROMOTED: the updater proof was $UPDATER, so $TAG stays a draft and no installed app is offered it"
+          fi
+          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main
+          for i in $(seq 1 40); do
+            if ! curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" | grep -q '"advertised"'; then
+              echo "the feed carries no pin any more (attempt $i)"; exit 0
+            fi
+            echo "waiting for the pin to leave the feed ($i/40)"; sleep 15
+          done
+          echo "FAIL: the feed still advertises a pin ten minutes after this run asked for it to be removed"
+          exit 1
+
+      - name: Nothing but the promoted entry moved in the feed
+        if: ${{ inputs.publish == 'true' && needs.updater.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version || '0.4.0' }}
+        run: |
+          set -e
+          gh run download "${{ github.run_id }}" --repo ${{ github.repository }} \
+            -n "orion-android-$VERSION-release" -p feed-before-pin.json -D /tmp/before
+          curl -fsS "https://datum-dl.pages.dev/versions.json?cb=$RANDOM" -o /tmp/after.json
+          node tools/release/feed-diff.mjs --before /tmp/before/feed-before-pin.json --after /tmp/after.json \
+            --product orion --os android --expect "$VERSION"
