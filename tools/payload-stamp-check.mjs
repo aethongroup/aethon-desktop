@@ -45,10 +45,22 @@ export function unstamp(rel, buf) {
   let s = buf.toString('utf8');
   if (rel === 'index.html') {
     s = s.replace(/<meta name="fingerprint" content="[^"]*">/, '<meta name="fingerprint" content="*">');
+    // The page states which build it is. sync-builds writes the release's own stamp here (run
+    // 48321447281: tree "0.85", package "1.12.12+64e3f187"), so it is a stamp, not content.
+    s = s.replace(/<meta name="build" content="[^"]*">/, '<meta name="build" content="*">');
   }
   if (rel === 'index.html' || rel === 'sw.js') {
     s = s.replace(CACHE_RE, "var CACHE = '<stamp>'");
     s = s.replace(/\?v=[0-9a-fA-F]*/g, '?v=<hash>');
+  }
+  if (rel === 'sw.js') {
+    // The worker precaches a list the build writes in its own order (tree: ['./', 'eon.css', ...],
+    // package: ['./', 'eon-open.js', ...]). Order is not content, so the list is sorted before the
+    // comparison - but every entry is still compared, so a dropped or renamed file still fails.
+    s = s.replace(/Promise\.all\(\[([^\]]*)\]\)/g, (m, list) => {
+      const items = list.split(',').map((x) => x.trim()).filter(Boolean).sort();
+      return `Promise.all([${items.join(', ')}])`;
+    });
   }
   return Buffer.from(s, 'utf8');
 }
@@ -155,17 +167,21 @@ if (process.argv.includes('--self-test')) {
   };
   const V = '1.12.12';
   const tree = {
-    'index.html': '<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=11111111"></script>\n',
-    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nprecache: eon.js?v=11111111\n",
+    'index.html': '<meta name="build" content="0.85">\n<meta name="fingerprint" content="9e2f3739">\n<script src="eon.js?v=11111111"></script>\n',
+    'sw.js': "var CACHE = 'eon-0.85-d25d5317';\nPromise.all(['./', 'eon.css?v=11111111', 'eon.js?v=11111111'])\n",
     'eon.js': 'body',
+    'eon.css': 'css',
   };
   const stamped = {
-    'index.html': '<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=22222222"></script>\n',
-    'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nprecache: eon.js?v=22222222\n",
+    'index.html': '<meta name="build" content="1.12.12+64e3f187">\n<meta name="fingerprint" content="64e3f187">\n<script src="eon.js?v=22222222"></script>\n',
+    'sw.js': "var CACHE = 'eon-1.12.12-64e3f187';\nPromise.all(['./', 'eon.js?v=22222222', 'eon.css?v=22222222'])\n",
     'eon.js': 'body',
+    'eon.css': 'css',
   };
   let failures = 0;
+  let cases = 0;
   const check = (name, pkgFiles, expectFail, ver = V) => {
+    cases++;
     const t = mk(tree);
     const p = mk(pkgFiles);
     const { problems } = compare(t, p, ver, 'the APK');
@@ -181,8 +197,13 @@ if (process.argv.includes('--self-test')) {
   check('a missing file fails', { 'index.html': stamped['index.html'], 'sw.js': stamped['sw.js'] }, true);
   check('an extra file nothing loads is stale, not drift', { ...stamped, 'cordova.js': 'c' }, false);
   check('an extra file the page still loads fails', { ...stamped, 'index.html': stamped['index.html'] + '<script src="ghost.js"></script>', 'ghost.js': 'g' }, true);
+  // The stamp also writes the page's build meta and the worker's precache order. Both are stamp
+  // effects, so both pass; a precache list that loses an entry is not.
+  check('the build meta and a reordered precache list are the stamp, not drift', stamped, false);
+  check('a precache list that lost an entry fails', { ...stamped, 'sw.js': stamped['sw.js'].replace(", 'eon.css?v=22222222'", '') }, true);
+  check('a build meta is still required to be a build meta', { ...stamped, 'index.html': stamped['index.html'].replace('<meta name="build" content="1.12.12+64e3f187">', '') }, true);
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(failures === 0 ? 'self-test: 8 cases, 0 failed' : `self-test: ${failures} case(s) FAILED`);
+  console.log(failures === 0 ? `self-test: ${cases} cases, 0 failed` : `self-test: ${failures} of ${cases} case(s) FAILED`);
   process.exit(failures === 0 ? 0 : 1);
 }
 
