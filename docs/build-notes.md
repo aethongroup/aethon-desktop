@@ -275,3 +275,26 @@ and it is the reason the attempt was made at all.
 Rule: a mask that does nothing and a mask that does the wrong thing look identical when you only look at
 the output. Every mask experiment gets a no-mask baseline in the same session, so "no change" is
 measurable rather than assumed.
+
+## Known and kept: a vault password with no account attached (9 Dec)
+
+The vault entry "GitHub account (aethongroup)" holds a password and no username. GitHub rejects that
+password at the sudo prompt for @aethongroup ("Incorrect password."), and the working credential for
+that account is the separate entry "GitHub Aethon". Filling the username to find out whose it is
+answers `subfield_not_populated`: there is no username stored, so nothing identifies the account.
+
+It is kept on purpose, not forgotten. A password with no account attached may still be the only copy of
+a credential for an account nobody has named, and deleting it blind destroys something that cannot be
+recovered to save one agent one wasted turn. Read this before trying it on a GitHub sign-in: it will
+fail, and the failure says nothing about the account. It is retired, with the token rotation, on the
+January 2FA visit to that account.
+
+## A commit that carries someone else's file (9 Dec)
+
+Twice in one day a change of mine landed inside another agent's commit message: the fleet commits
+concurrently, and `git add -A` or `git commit -a` picks up whatever is staged in the shared tree at that
+second. Nothing breaks - the code is on main - but the reasoning ends up under a message about something
+else, which is how a change becomes unexplainable six hours later.
+
+Commit only the paths you touched: `git commit -- <path>` (or `git commit <path>`), never a bare
+`git add -A`. Do not rewrite main to fix a commit message; write the reasoning down where it belongs.
