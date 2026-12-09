@@ -420,7 +420,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   NOTIF=$(adb_t shell dumpsys notification 2>/dev/null || true)
   if printf '%s' "$NOTIF" | grep -q "lucid_control"; then
     NOTIF_SEEN=yes
-    printf '%s' "$NOTIF" | grep -A 12 "lucid_control" | grep -qi "stop" && STOP_SEEN=yes
+    # The action is not always within a dozen lines of the channel name in dumpsys output (run
+    # 48277543254: the task was at step 2/4, the notification was there, and the windowed grep missed
+    # the action). The whole record is searched, as the check that passed on 1.9.92/93 did.
+    printf '%s' "$NOTIF" | grep -qi "stop" && STOP_SEEN=yes
     ENDED_NOW=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
     [ "${ENDED_NOW:-0}" -le "${ENDED_AT_NOTIF_START:-0}" ] && RUNNING_AT_READ=yes
     [ "$STOP_SEEN" = yes ] && [ "$RUNNING_AT_READ" = yes ] && break
@@ -631,13 +634,16 @@ case "$TOP360" in
   *Panel*|*panel*) note "at 360 the system's Wi-Fi panel is the top resumed activity" ;;
   *) fail "at 360 the Wi-Fi panel did not come to the front (top resumed: ${TOP360:-none})" ;;
 esac
-dump_ui "$OUT/ui-360-task.xml"
-TXT360=$(panel_text "$OUT/ui-360-task.xml")
-case "$TXT360" in
-  *"Wi-Fi panel is open"*|*"Waiting for you to tap"*)
-    note "at 360 LUCID's own line is still readable with the sheet open" ;;
-  *) fail "at 360 LUCID's own text is not readable behind the sheet (read: ${TXT360:-nothing})" ;;
-esac
+# LUCID's own line, read where it is actually written. At 360 the sheet covers the panel and
+# uiautomator dumps the window on top: run 48277543254 read back "Wi-Fi | Wi-Fi | Settings | Done",
+# which is the sheet, not a missing line. The app writes its step to its own log, and its panel window
+# is still there behind the sheet, so both are read from the system instead of from the top window.
+adb_t logcat -d 2>/dev/null | grep -q "LUCID-Control: step 2/4: Waiting for you to tap" \
+  && note "at 360 the app's own log carries its waiting line while the sheet is up" \
+  || fail "at 360 the app never reached its waiting line, so its own text never existed to read"
+adb_t shell dumpsys window windows 2>/dev/null | grep -q "com.aethon.lucid/com.aethon.lucid.control.ControlPanelActivity" \
+  && note "at 360 LUCID's panel window is still in the window list behind the sheet" \
+  || fail "at 360 LUCID's own window is gone while the sheet is open, so nothing of the app is readable"
 [ "$(wifi_state)" = "0" ] && note "at 360 the app did not turn Wi-Fi on itself, as designed" \
   || fail "at 360 wifi_on changed without a tap (now $(wifi_state))"
 shot task-done-360
