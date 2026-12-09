@@ -1,4 +1,5 @@
 # Files in this directory that are tooling and must never be uploaded.
+check_prophet_names.js
 cut.sh
 # deploy.sh stages an allowlist (the cut manifest + _headers, build.json, fill-ui.js)
 # and refuses to run when it meets a file that is on neither list.
