@@ -251,10 +251,20 @@ nothing else. It is a strong statement about that host and a silent statement ab
 9 Dec it was quoted back as if it covered all download URLs in the fleet, which it never did.
 
 What it does not cover: `aethongroup.pages.dev`, which is a 301 to `datumhq.pages.dev` for every path
-(`tools/SITE-GATE.md` says so, and the desktop apps use it as their auth base), and which has never
-served `/latest/`, `/dl/`, `/version/` or `/sha256/` in any deployment of either project that exists
-today. On 9 Dec a report that `/latest/lucid/android` on that host had started 404ing turned out to be
-a legacy path on a host that never served it, not a route a deploy removed.
+(`tools/SITE-GATE.md` says so, and the desktop apps use it as their auth base).
+
+That host did serve the download routes, and this file got it wrong once. On 9 Dec a report that
+`aethongroup.pages.dev/latest/lucid/android` had started 404ing was checked against the Pages
+deployments of `aethongroup` and `datumhq`, found no `/latest/` in twenty of them, and written up here
+as a host that never served the route. The report was right. The route was served by a router that is
+not in either deployment list, it stopped at or before 13:47Z, and it was restored the same evening:
+`aethongroup.pages.dev/latest/lucid/android` now takes three hops (301 to datumhq, 302 to datum-dl,
+302 to the worker) and answers 206 on a one-byte range request of the 1.9.97 APK.
+
+The lesson, because it is the same one twice in one evening: a deployment list is not a route table.
+When a host's behaviour cannot be explained by anything in its own deployments, that is a finding to
+report, not a reason to disbelieve the person who saw it. And a fact about the thing you measured,
+stated about a wider thing, is how a correct observation turns into a wrong conclusion.
 
 A capture should always name its host. A number that is true about one host, stated without one, is
 the thing that gets quoted as if it covered everything.
