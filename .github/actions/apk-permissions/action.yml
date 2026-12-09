@@ -1,0 +1,45 @@
+name: The APK's permissions are the ones this product decided on
+description: >
+  Reads the permissions out of the APK this build just produced - the binary manifest, not the source
+  tree, because library manifests are merged in at build time - and holds them to the committed list in
+  .github/android-permissions/. A permission in the APK that the list does not carry fails the build. A
+  permission in the list that the APK no longer carries is printed as a note, not a failure.
+inputs:
+  product:
+    description: The product name, as it is printed.
+    required: true
+  apk:
+    description: Path or glob of the APK this build made. It must match exactly one file.
+    required: true
+  expected:
+    description: The committed expected list, for example .github/android-permissions/eon.txt
+    required: true
+  source-manifest:
+    description: The app's own AndroidManifest.xml, to print which permissions came from libraries. Optional.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PRODUCT: ${{ inputs.product }}
+        APK_GLOB: ${{ inputs.apk }}
+        EXPECTED: ${{ inputs.expected }}
+        SRC_MANIFEST: ${{ inputs.source-manifest }}
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -e
+        shopt -s nullglob
+        FILES=($APK_GLOB)
+        echo "=== apk permissions: $PRODUCT"
+        echo "  $APK_GLOB matched ${#FILES[@]} file(s)"
+        for f in "${FILES[@]}"; do echo "    $f"; done
+        if [ "${#FILES[@]}" -ne 1 ]; then
+          echo "FAIL: $APK_GLOB matched ${#FILES[@]} files. The permissions of one artifact are the only"
+          echo "  thing this step can answer, so pass a path that names the APK this build made."
+          exit 1
+        fi
+        ARGS=(--product "$PRODUCT" --apk "${FILES[0]}" --expected "$EXPECTED")
+        if [ -n "$SRC_MANIFEST" ]; then ARGS+=(--source-manifest "$SRC_MANIFEST"); fi
+        python3 tools/ci/apk-permissions.py "${ARGS[@]}"

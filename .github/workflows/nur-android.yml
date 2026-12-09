@@ -140,6 +140,14 @@ jobs:
           N=$(unzip -l "$APK" | grep -c 'assets/www/audio/.*\.mp3' || true)
           echo "recitation files in the APK: ${N:-0}"
           test "${N:-0}" -gt 0 || echo "NOT MEASURED: this bundle carries no recitation, so the audio proof cannot run"
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: Nur
+          apk: ${{ github.workspace }}/Nour-Android-*.apk
+          expected: .github/android-permissions/nur.txt
+          source-manifest: nur-android-src/app/src/main/AndroidManifest.xml
+
       - name: The update must not lose a permission the installed app has
         shell: bash
         env:

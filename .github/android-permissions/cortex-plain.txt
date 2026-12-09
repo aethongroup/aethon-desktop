@@ -1,0 +1,23 @@
+# Permissions CORTEX (edition plain) ships. Committed here so the expectation is reviewable in a diff.
+# source-of-record: this file. It is aethon-desktop's copy of what CORTEX (edition plain) declares, read out of the
+#   APK named below, not out of the source tree - the two are different files because library
+#   manifests are merged in at build time. If CORTEX (edition main) has a repo of its own, that repo's manifest is
+#   the product's decision and this file is the copy; the guard prints the difference instead of
+#   settling it, and nobody edits this list to match an APK without the product saying so.
+# baseline: cortex-android-v5.16.17, CORTEX-Android-5.16.17-release.apk, 5,187,805 bytes, published 2026-12-09
+# package: com.aethon.omniverse
+
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACCESS_WIFI_STATE
+android.permission.CAMERA
+android.permission.EXPAND_STATUS_BAR
+android.permission.FLASHLIGHT
+android.permission.INTERNET
+android.permission.MANAGE_EXTERNAL_STORAGE
+android.permission.POST_NOTIFICATIONS
+android.permission.READ_EXTERNAL_STORAGE
+android.permission.RECORD_AUDIO
+android.permission.REQUEST_DELETE_PACKAGES
+android.permission.WRITE_EXTERNAL_STORAGE
+android.permission.WRITE_SETTINGS

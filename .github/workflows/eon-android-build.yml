@@ -367,6 +367,14 @@ jobs:
             || { echo "FAIL: not signed with EON's own published key"; exit 1; }
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: EON
+          apk: ${{ github.workspace }}/EON-Android-*.apk
+          expected: .github/android-permissions/eon.txt
+          source-manifest: eon-android-src/android/app/src/main/AndroidManifest.xml
+
       - name: ImageMagick and ffmpeg for the frame proof
         shell: bash
         run: |

@@ -57,6 +57,14 @@ jobs:
           $BT/aapt2 dump badging apk/sentrix.apk | head -1
           $BT/apksigner verify --print-certs apk/sentrix.apk | head -2
           echo "$S" > apk/sha256.txt
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: Sentrix
+          apk: apk/sentrix.apk
+          expected: .github/android-permissions/sentrix.txt
+          source-manifest: android/sentrix/AndroidManifest.xml
+
       - name: Python helpers for the checks
         run: |
           pip install --break-system-packages --quiet websocket-client pillow numpy 2>/dev/null || pip install --quiet websocket-client pillow numpy

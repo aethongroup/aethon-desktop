@@ -335,6 +335,14 @@ jobs:
           if unzip -p "$APK" assets/public/index.html | grep -qi '>AETHON<'; then echo "FAIL: visible AETHON in the APK's web"; exit 1; fi
           sha256sum "$APK" | tee "$APK.sha256"
 
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: LUCID
+          apk: ${{ github.workspace }}/LUCID-*.apk
+          expected: .github/android-permissions/lucid.txt
+          source-manifest: lucid-android-src/android/app/src/main/AndroidManifest.xml
+
       - name: Attach the APK to the release as a draft
         if: steps.build.outputs.signed == 'release' && inputs.publish == 'true'
         shell: bash

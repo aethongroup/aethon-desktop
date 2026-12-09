@@ -278,6 +278,14 @@ jobs:
           "$APKSIGNER" verify --print-certs -v "$APK" | tee /tmp/certs.txt
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: Almahdy
+          apk: ${{ github.workspace }}/Almahdy-Android-*.apk
+          expected: .github/android-permissions/almahdy.txt
+          source-manifest: almahdy-android-src/app/src/main/AndroidManifest.xml
+
       - name: Read the opening screen out of the built APK
         shell: bash
         run: |

@@ -269,6 +269,14 @@ jobs:
           grep -i "verified using" /tmp/certs.txt || true
           sha256sum "$APK" | tee /tmp/apk.sha256
 
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: ORION
+          apk: ${{ github.workspace }}/ORION-Android-*.apk
+          expected: .github/android-permissions/orion.txt
+          source-manifest: orion-android-src/app/src/main/AndroidManifest.xml
+
       - name: The update must not lose a permission the installed app has
         env:
           GH_TOKEN: ${{ github.token }}

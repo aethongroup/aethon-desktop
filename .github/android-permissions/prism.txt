@@ -1,0 +1,16 @@
+# Permissions PRISM ships. Committed here so the expectation is reviewable in a diff.
+# source-of-record: this file. It is aethon-desktop's copy of what PRISM declares, read out of the
+#   APK named below, not out of the source tree - the two are different files because library
+#   manifests are merged in at build time. If PRISM has a repo of its own, that repo's manifest is
+#   the product's decision and this file is the copy; the guard prints the difference instead of
+#   settling it, and nobody edits this list to match an APK without the product saying so.
+# baseline: prism-android-v1.0.103, PRISM-Android-1.0.103-release.apk, 6,165,300 bytes, published 2026-12-08
+# prism/desk-src/ANDROID-PERMISSIONS.md is the design note behind this list, not the list.
+# package: dev.aethongroup.prism
+
+android.permission.CAMERA
+android.permission.INTERNET
+android.permission.RECORD_AUDIO
+android.permission.REQUEST_INSTALL_PACKAGES
+android.permission.WRITE_EXTERNAL_STORAGE
+dev.aethongroup.prism.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

@@ -1,0 +1,12 @@
+# Permissions Sentrix ships. Committed here so the expectation is reviewable in a diff.
+# source-of-record: this file. It is aethon-desktop's copy of what Sentrix declares, read out of the
+#   APK named below, not out of the source tree - the two are different files because library
+#   manifests are merged in at build time. If Sentrix has a repo of its own, that repo's manifest is
+#   the product's decision and this file is the copy; the guard prints the difference instead of
+#   settling it, and nobody edits this list to match an APK without the product saying so.
+# baseline: sentrix-android-v2.2.15, Sentrix-Android-2.2.15.apk, 1,355,147 bytes, published 2026-12-07
+# built by android/sentrix/build.sh, which links this tree's own manifest with aapt2, so no library merge happens and the APK carries exactly what the source declares.
+# package: app.sentrix
+
+android.permission.INTERNET
+android.permission.REQUEST_INSTALL_PACKAGES

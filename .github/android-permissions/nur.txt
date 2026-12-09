@@ -1,0 +1,21 @@
+# Permissions Nur ships. Committed here so the expectation is reviewable in a diff.
+# source-of-record: this file. It is aethon-desktop's copy of what Nur declares, read out of the
+#   APK named below, not out of the source tree - the two are different files because library
+#   manifests are merged in at build time. If Nur has a repo of its own, that repo's manifest is
+#   the product's decision and this file is the copy; the guard prints the difference instead of
+#   settling it, and nobody edits this list to match an APK without the product saying so.
+# baseline: nur-android-v1.0.0, Nour.apk, 30,035,820 bytes, published 2026-12-08
+# RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE and the DYNAMIC_RECEIVER permission are library-merged; the app asks for the rest itself.
+# package: com.aethon.nur
+
+android.permission.CAMERA
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
+android.permission.INTERNET
+android.permission.POST_NOTIFICATIONS
+android.permission.RECEIVE_BOOT_COMPLETED
+android.permission.RECORD_AUDIO
+android.permission.REQUEST_INSTALL_PACKAGES
+android.permission.SCHEDULE_EXACT_ALARM
+android.permission.WAKE_LOCK
+com.aethon.nur.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

@@ -206,6 +206,14 @@ jobs:
           grep -i "SHA-256 digest" /tmp/certs.txt | head -2
           sha256sum "$APK" | tee "$APK.sha256"
 
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: FORGE
+          apk: ${{ github.workspace }}/FORGE-Android-*.apk
+          expected: .github/android-permissions/forge.txt
+          source-manifest: forge-android-src/AndroidManifest.xml
+
       - name: The update must not lose a permission the installed app has
         run: |
           set -e

@@ -336,6 +336,14 @@ jobs:
       # every gate read the APK's bytes and none of them ever started it, so a crash in onCreate rode
       # along on four releases. This is the cheapest possible device assertion and it runs before the
       # publish step, so a broken build fails the run instead of shipping.
+      - name: The APK's permissions are the ones this product decided on
+        uses: ./.github/actions/apk-permissions
+        with:
+          product: PRISM
+          apk: ${{ github.workspace }}/PRISM-Android-*.apk
+          expected: .github/android-permissions/prism.txt
+          source-manifest: prism-android-src/app/src/main/AndroidManifest.xml
+
       - name: The APK must open and draw a first frame
         uses: ./.github/actions/android-emu
         env:
