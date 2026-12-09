@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""Fetch the live Nur shell into a directory for the desktop package.
+
+Usage: python3 fetch-nur-web.py <site> <dest>
+
+Why this is not four lines of wget: the site answers a request for a missing file
+with the single-page app's own index.html and a 200, so "did it return 200" quietly
+packs HTML under the name of every asset. Every file is therefore checked against
+the length and sha256 recorded in nur-files.json, which was generated from the build
+that was actually tested. One mismatch fails the build and names the file.
+
+No third-party packages: python3 standard library only, so it runs on the runner.
+"""
+import hashlib
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+SITE = sys.argv[1].rstrip('/')
+DEST = sys.argv[2]
+HERE = os.path.dirname(os.path.abspath(__file__))
+MANIFEST = os.path.join(HERE, 'nur-files.json')
+
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 nur-build')
+
+
+class Follow308(urllib.request.HTTPRedirectHandler):
+    """urllib follows 301/302/303/307 but not 308, which arrives as an HTTPError."""
+
+    def http_error_308(self, req, fp, code, msg, headers):
+        loc = headers.get('location') or headers.get('uri')
+        if not loc:
+            return None
+        return self.parent.open(urllib.request.Request(
+            urllib.parse.urljoin(req.full_url, loc), headers=dict(req.headers)), timeout=60)
+
+
+OPENER = urllib.request.build_opener(Follow308)
+
+
+def take(item):
+    path = item['path']
+    url = SITE + '/' + urllib.parse.quote(path)
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': '*/*'})
+        with OPENER.open(req, timeout=60) as r:
+            body = r.read()
+            ctype = r.headers.get('content-type', '')
+    except Exception as exc:
+        return path, None, 'request failed: %s' % exc
+    if len(body) != item['bytes']:
+        return path, None, 'length %d, expected %d (a missing file answered with index.html looks like this)' % (len(body), item['bytes'])
+    if hashlib.sha256(body).hexdigest() != item['sha256']:
+        return path, None, 'sha256 differs from the tested build'
+    if path.endswith('.js') or path.endswith('.json'):
+        head = body[:200].lstrip()
+        if head.startswith(b'<!doctype') or head.startswith(b'<html'):
+            return path, None, 'served HTML under a %s name' % path.rsplit('.', 1)[-1]
+    out = os.path.join(DEST, path)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'wb') as f:
+        f.write(body)
+    return path, len(body), None
+
+
+def main():
+    man = json.load(open(MANIFEST, encoding='utf-8'))
+    files = man['files']
+    os.makedirs(DEST, exist_ok=True)
+    print('nur fetcher: %d files, %d bytes from %s' % (len(files), man['bytes'], SITE))
+    got = 0
+    bad = []
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        for i, (path, size, why) in enumerate(pool.map(take, files), 1):
+            if why:
+                bad.append((path, why))
+            else:
+                got += size
+            if i % 200 == 0:
+                print('  %d/%d' % (i, len(files)))
+    if bad:
+        print('FAIL %d file(s) did not match the tested build:' % len(bad))
+        for path, why in bad[:20]:
+            print('  %s: %s' % (path, why))
+        sys.exit(1)
+    if got != man['bytes']:
+        print('FAIL fetched %d bytes, expected %d' % (got, man['bytes']))
+        sys.exit(1)
+    index = os.path.join(DEST, 'index.html')
+    if not os.path.exists(index):
+        print('FAIL no index.html in %s' % DEST)
+        sys.exit(1)
+    print('ok: %d files, %d bytes (%.1f MiB), every one matching the manifest' % (len(files), got, got / 1048576))
+
+
+if __name__ == '__main__':
+    main()
