@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 4002;
     private static final int REQ_CAMERA = 4003;
     private static final int REQ_FIRST_RUN = 4004;
+    /** How long the app's own opening surface takes to fade out over the page. */
+    private static final long COVER_FADE_MS = 180;
 
     /**
      * The store page's own background (its --bg). The window, the root view and
@@ -903,15 +905,27 @@ public class MainActivity extends Activity {
         if (c == null) {
             return;
         }
-        c.post(new Runnable() {
+        // The platform splash is released on this same instant - shouldKeepOnScreen() returns
+        // !pageCommitted - so removing the cover outright is a cut on the one frame where the app's own
+        // mark would first be alone. Nobody sees it, and the cold-start strip cannot photograph a
+        // surface that is never on screen by itself, which is why its splash-to-app-mark comparison came
+        // back NOT MEASURED on API 33 (run 48299424768).
+        //
+        // A short opacity fade costs nothing in time to content: the page is already painted underneath
+        // and the fade runs over it. It turns the cut into a hand-over a person can see, and it gives
+        // the strip a run of frames in which the app's own mark is the visible surface. A regression
+        // back to a cut shows up as those frames disappearing, which is a fault nothing could see before.
+        Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs));
+        c.animate().alpha(0f).setDuration(COVER_FADE_MS).withEndAction(new Runnable() {
             @Override
             public void run() {
+                Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs));
                 try {
                     root.removeView(c);
                 } catch (Throwable ignored) {
                 }
             }
-        });
+        }).start();
     }
 
     /**
