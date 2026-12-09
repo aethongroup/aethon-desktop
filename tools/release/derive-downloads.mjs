@@ -849,15 +849,64 @@ if (orderReport) {
 console.log(`\n${resolvedCount} platform(s) resolved, ${missing} declared-but-unpublished, ${shaFiles} checksum(s) published, ${Object.keys(PRODUCTS).length} products`);
 
 if (CHECK_LINKS) {
-  let bad = 0;
+  // Two different things used to share one verdict here, and the deploy went red on the wrong one.
+  // A fetch that failed (timeout, connection reset, 5xx, 429) says nothing about the feed: the row may
+  // be perfect and the network was not. A row whose asset answers 404 says the feed names a file that
+  // is not there, which is a real defect and will still be true in five minutes. So the first is
+  // retried with backoff and the second is not, and the verdict says which happened. If retries run
+  // out that is still a failure: a row nobody could check is not a row that checked out.
+  const ATTEMPTS = 3;
+  const TRANSIENT_STATUS = new Set([0, 408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+  // Test-only fault injection, so the retry path can be seen firing in a real run rather than described.
+  // FEED_LINK_FAULT=transient fails the first attempt of the first row; =mismatch answers that row 404.
+  const FAULT = process.env.FEED_LINK_FAULT || '';
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const rows = [];
   for (const product of Object.keys(PRODUCTS)) {
     for (const os of PAGE_PLATFORMS) {
       const r = resolved[product][os];
-      if (!r || !r.ok) continue;
-      const res = await fetch(r.url, { method: 'HEAD', redirect: 'follow' });
-      if (res.status !== 200) { console.log(`LINK FAIL ${res.status} ${r.url}`); bad++; }
+      if (r && r.ok) rows.push([product, os, r.url]);
     }
   }
-  if (bad) { console.error(`FAIL: ${bad} generated link(s) do not resolve`); process.exit(1); }
+  let checked = 0, retried = 0, mismatch = 0, unfetchable = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const [product, os, url] = rows[i];
+    checked++;
+    let verdict = null, detail = '';
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      let status = null, err = '';
+      try {
+        if (FAULT === 'transient' && i === 0 && attempt === 1) throw new Error('synthetic transient failure (FEED_LINK_FAULT=transient)');
+        if (FAULT === 'mismatch' && i === 0) status = 404;
+        else {
+          const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+          status = res.status;
+        }
+      } catch (e) {
+        err = String((e && e.message) || e).slice(0, 140);
+      }
+      if (status === 200) { verdict = 'ok'; break; }
+      const transient = err !== '' || status === null || TRANSIENT_STATUS.has(status);
+      detail = err !== '' ? err : `HTTP ${status}`;
+      if (!transient) { verdict = 'mismatch'; break; }
+      if (attempt < ATTEMPTS) { retried++; await sleep(400 * attempt + Math.floor(Math.random() * 250)); }
+      else verdict = 'unfetchable';
+    }
+    if (verdict === 'mismatch') {
+      mismatch++;
+      console.log(`MISMATCH ${product}/${os} names a file that is not there: ${detail} ${url}`);
+      console.error(`FAIL: the feed row ${product}/${os} names a file that is not there (${detail}). That is about the feed, not the network, so it was not retried.`);
+      process.exit(1);
+    }
+    if (verdict === 'unfetchable') {
+      unfetchable++;
+      console.log(`UNFETCHABLE ${product}/${os} could not be fetched after ${ATTEMPTS} attempts: ${detail} ${url}`);
+    }
+  }
+  console.log(`link check: ${checked} row(s) checked, ${retried} transient retry(ies), ${mismatch} mismatch(es), ${unfetchable} could not be fetched`);
+  if (unfetchable) {
+    console.error(`FAIL: ${unfetchable} feed row(s) could not be fetched after ${ATTEMPTS} attempts. A row nobody could check is not a row that checked out.`);
+    process.exit(1);
+  }
   console.log('every generated link resolves 200');
 }

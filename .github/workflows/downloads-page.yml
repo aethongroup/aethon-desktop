@@ -50,6 +50,14 @@ on:
         required: false
         default: ''
         type: string
+      link_fault:
+        # Test-only, so the retry path can be seen firing in a real run rather than described. The
+        # generated-link check treats a failed fetch and a row that names a missing file as different
+        # things; this switch makes each of them happen on purpose, once, on the first row.
+        description: 'Fault-inject the generated-link check: none, transient (first row fails its first attempt, must be retried and pass) or mismatch (first row answers 404, must fail immediately)'
+        required: false
+        default: 'none'
+        type: string
 permissions:
   contents: read
 env:
@@ -72,6 +80,7 @@ jobs:
       - name: Generate the page and the feeds from the release feed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FEED_LINK_FAULT: ${{ inputs.link_fault }}
         run: |
           set -euo pipefail
           node tools/release/derive-downloads.mjs --out downloads --commit "$GITHUB_SHA" --check-links | tee /tmp/gen.txt
