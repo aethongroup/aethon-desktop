@@ -14,10 +14,14 @@
 # A bare number on its own line, if present, is a general floor for any package without a line of its own.
 #
 # A third field is that package's derivation, when it is not the default major*10000 + minor*100 + patch.
-# LUCID is the one: it has shipped its whole line as major*10000 + minor*1000 + patch (1.9.83 = 19083,
+# LUCID is the first: it has shipped its whole line as major*10000 + minor*1000 + patch (1.9.83 = 19083,
 # 1.9.95 = 19095). Under the default formula 1.9.95 derives to 10995, 8100 below its own floor, which
 # would make LUCID unpublishable for ever. Recording the derivation keeps the rule intact; lowering the
 # floor to 10995 would instead re-open the install trap for every phone already on 1.9.95.
+# PRISM is the second, and it is the reason the derivation is written down rather than inferred: every
+# PRISM release so far is 1.0.x, where the two formulas agree (1.0.62 is 10062 either way), so nothing in
+# its published codes has ever said which one it uses. Left unrecorded it would have been read as the
+# default, and the first 1.1.x build would have been checked against 10100 while shipping 11000.
 app.sentrix 33
 com.aethon.almahdy 10018
 com.aethon.eon 11211
@@ -27,4 +31,4 @@ com.aethon.omniverse 51618
 com.aethon.omniverse.full 54
 com.aethon.orion 501
 dev.aethongroup.forge 12
-dev.aethongroup.prism 1106
+dev.aethongroup.prism 1106 minor1000

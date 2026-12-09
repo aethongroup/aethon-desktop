@@ -42,6 +42,23 @@ SCHEMES = {
     "minor1000": lambda a, b, c: a * 10000 + b * 1000 + c,
 }
 
+# The same two derivations, as a person reads them. A red has to name the formula that produced the
+# number: at 1.10.0 both derivations give 20000, so the number alone cannot tell a LUCID reader which
+# rule they are being held to, and printing the default at LUCID taught the wrong one. Whoever reads
+# that red next will set the next build from the formula it named.
+FORMULAS = {
+    "minor100": "major*10000 + minor*100 + patch",
+    "minor1000": "major*10000 + minor*1000 + patch",
+}
+
+
+def formula(scheme):
+    """The derivation as text, for the scheme that actually produced the number."""
+    if scheme not in FORMULAS:
+        raise ValueError("unknown derivation %r: known ones are %s"
+                         % (scheme, ", ".join(sorted(FORMULAS))))
+    return FORMULAS[scheme]
+
 
 def derive(version, scheme="minor100"):
     """The versionCode a versionName derives to, under this package's scheme."""
@@ -116,8 +133,8 @@ def check(version, code, floor, floor_why="the recorded floor", scheme="minor100
     problems = []
     if code != want:
         problems.append(
-            "versionCode %d does not match versionName %s: %s derives to %d "
-            "(major*10000 + minor*100 + patch)" % (code, version, version, want)
+            "versionCode %d does not match versionName %s: %s derives to %d under %s"
+            % (code, version, version, want, formula(scheme))
         )
     if code <= floor:
         problems.append(
@@ -226,6 +243,8 @@ def main(argv=None):
             if general is None:
                 raise ValueError("no --apk, so there is no package to look up a per-package floor for")
             floor, why = general, "the general floor"
+            # No package, so no package's derivation applies either: the default is the only one there is.
+            scheme = "minor100"
         else:
             floor, why, recorded = floor_for(floors, general, package)
             if not recorded:
@@ -243,16 +262,16 @@ def main(argv=None):
                 return 1
             scheme = scheme_for(schemes, package)
             if scheme != "minor100":
-                print("derivation for %s: %s" % (package, scheme))
+                print("derivation for %s: %s (%s)" % (package, scheme, formula(scheme)))
         if code is None:
-            want = derive(version, scheme_for(schemes, package) if package else "minor100")
-            print("derived from versionName %s: versionCode %d" % (version, want))
+            want = derive(version, scheme)
+            print("derived from versionName %s: versionCode %d under %s" % (version, want, formula(scheme)))
             problems = []
             if want <= floor:
                 problems.append("derived versionCode %d does not rise above %d (%s)" % (want, floor, why))
             code = want
         else:
-            want, problems = check(version, code, floor, why, scheme_for(schemes, package) if package else "minor100")
+            want, problems = check(version, code, floor, why, scheme)
     except (ValueError, OSError, KeyError) as e:
         print("FAIL: %s" % e)
         return 1
@@ -291,12 +310,41 @@ def self_test():
         argv = ["--version", "1.0.0", "--package", "com.example.known", "--floor", f]
         if main(argv) != 1:
             bad.append("a code below the recorded floor did not fail")
+
+        # The label on a red has to be the derivation that produced the number. 1.10.0 is the version
+        # where the two agree on 20000, so the number cannot say which rule applies and only the label
+        # can. Read the two shapes out of the same file, so neither can pass by being the default.
+        import contextlib
+        import io
+        g = os.path.join(d, "schemes.txt")
+        with open(g, "w", encoding="utf-8") as fh:
+            fh.write("com.example.hundred 10000\ncom.example.thousand 10000 minor1000\n")
+        for package, scheme in (("com.example.hundred", "minor100"),
+                                ("com.example.thousand", "minor1000")):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = main(["--version", "1.10.0", "--package", package, "--floor", g])
+            out = buf.getvalue()
+            other = "minor100" if scheme == "minor1000" else "minor1000"
+            if rc != 0:
+                bad.append("%s did not pass at 1.10.0" % package)
+            if FORMULAS[scheme] not in out:
+                bad.append("%s printed no formula for its own derivation" % package)
+            if FORMULAS[other] in out:
+                bad.append("%s printed the other derivation's formula" % package)
+        # And the mismatch branch, which is the one that prints a red.
+        want, problems = check("1.10.0", 999, 0, "a fixture floor", "minor1000")
+        if not problems or FORMULAS["minor1000"] not in problems[0]:
+            bad.append("the red on a mismatched code does not name the derivation that produced the number")
+        if problems and FORMULAS["minor100"] in problems[0]:
+            bad.append("the red on a mismatched code names the other derivation")
     if bad:
         print("SELF-TEST FAILED")
         for b in bad:
             print("  " + b)
         return 1
-    print("self-test: 5 cases, 0 failed (unrecorded package fails closed)")
+    print("self-test: 11 cases, 0 failed (unrecorded package fails closed, and a red names the "
+          "derivation that produced the number)")
     return 0
 
 

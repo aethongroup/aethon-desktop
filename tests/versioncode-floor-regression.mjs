@@ -139,6 +139,61 @@ expect('an unknown derivation is refused rather than assumed',
 // The code is not an input any more. If the flag comes back, this test says so.
 expect('--code is not accepted', ['--version', '1.13.0', '--code', '11300', '--floor', floorFile], 2);
 
+// The label on a red has to be the derivation that produced the number. The two formulas agree while
+// the minor is 0 (1.0.62 is 10062 either way), so on a 1.0.x package the number cannot tell a reader
+// which rule they are being held to - only the label can. LUCID and PRISM number minor*1000; the rest
+// number minor*100. Run one of each and read the formula it printed.
+const minor100 = 'major*10000 + minor*100 + patch';
+const minor1000 = 'major*10000 + minor*1000 + patch';
+
+function expectFormula(name, args, want, other) {
+  const out = run(args).out;
+  const ok = out.includes(want) && !out.includes(other);
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+  if (!ok) console.log(out.trim().split('\n').map((l) => `     ${l}`).join('\n'));
+  return ok;
+}
+
+expectFormula('a minor1000 package is told its own formula',
+  ['--package', 'com.aethon.lucid', '--version', '1.10.0',
+    '--floor', floorFixture('com.aethon.lucid 19095 minor1000')], minor1000, minor100);
+expectFormula('a minor100 package is told the default formula',
+  ['--package', 'com.aethon.eon', '--version', '1.10.0', '--floor', floorFixture('com.aethon.eon 10000')],
+  minor100, minor1000);
+expectFormula('the real floor file gives LUCID its own formula',
+  ['--package', 'com.aethon.lucid', '--version', '1.10.0', '--floor', floorFile], minor1000, minor100);
+expectFormula('the real floor file gives PRISM its own formula',
+  ['--package', 'dev.aethongroup.prism', '--version', '1.10.0', '--floor', floorFile], minor1000, minor100);
+
+// The mismatch branch is the one that prints a red, and its number and its formula have to agree.
+expectFormula('the red on a mismatched code names the formula it used',
+  ['--gradle', gradleFixture('1.10.0', 999), '--floor', floorFixture('0', 'com.aethon.eon 0')],
+  minor100, minor1000);
+
+// Planted fault: a copy of the checker whose label always comes from the default derivation, which is
+// the bug this test exists for. If the assertions above cannot see that copy, they are not assertions.
+const plantedSrc = readFileSync(checker, 'utf8');
+if (!plantedSrc.includes('return FORMULAS[scheme]')) {
+  failures++;
+  console.log('FAIL the planted copy could not be made: the label lookup is no longer `return FORMULAS[scheme]`');
+} else {
+  const planted = join(tmp, 'check-versioncode-wrong-label.py');
+  writeFileSync(planted, plantedSrc.replace('return FORMULAS[scheme]', 'return FORMULAS["minor100"]'));
+  const plantedOut = (() => {
+    try {
+      return execFileSync('python3', [planted, '--package', 'com.aethon.lucid', '--version', '1.10.0',
+        '--floor', floorFixture('com.aethon.lucid 19095 minor1000')], { encoding: 'utf8' });
+    } catch (e) {
+      return `${e.stdout || ''}${e.stderr || ''}`;
+    }
+  })();
+  const caught = !(plantedOut.includes(minor1000) && !plantedOut.includes(minor100));
+  if (!caught) failures++;
+  console.log(`${caught ? 'ok  ' : 'FAIL'} a copy that prints the wrong formula's label is caught above`);
+  if (!caught) console.log(plantedOut.trim().split('\n').map((l) => `     ${l}`).join('\n'));
+}
+
 rmSync(tmp, { recursive: true, force: true });
 if (failures) {
   console.log(`\nFAIL: ${failures} versionCode assertion(s) failed`);

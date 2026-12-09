@@ -212,6 +212,25 @@ jobs:
           esac
           exit "$rc"
 
+  versioncode:
+    # The label on a red is the rule the reader uses next. This checker printed the default formula for
+    # every package, so a LUCID or PRISM red taught a rule those products do not use - and on a 1.0.x
+    # version the number cannot correct the reader, because both derivations agree there (1.0.62 is
+    # 10062 either way). The suite below runs one package of each derivation and reads the formula it
+    # printed, then plants the fault: a copy of the checker whose label always comes from the default
+    # derivation has to be caught by those same assertions.
+    #
+    # It lived only inside a dispatch-only Android build until now, which is how a red suite sat on main
+    # unnoticed. Here it runs on every push.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The checker's own cases, then the floor suite with the planted wrong label
+        run: |
+          python3 tools/check-versioncode.py --self-test
+          node tests/versioncode-floor-regression.mjs
+
   workflow-shape:
     # The worst failure mode found so far, because it cannot describe itself. On 9 Dec a retention
     # edit wrote `retention-days` at the top level of three workflow files instead of inside the
