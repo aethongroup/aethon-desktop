@@ -11,15 +11,30 @@
 # Usage: tools/release/deploy-prism.sh v267
 # Needs: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, gh authenticated for the repo.
 set -euo pipefail
-B="${1:?usage: deploy-prism.sh vNNN   (for example v267)}"
+B="${1:-}"
+APP=prism/desk-src/app
+# The build id is the tree's own bytes now, so the deploy derives it instead of being told it. A vNNN typed
+# into a workflow input and a constant typed into sw.js drift the moment someone bumps one and not the
+# other, and the deploy then publishes a tree under a name it does not have. An argument is still accepted,
+# but only as an expectation: if it disagrees with the derivation, this stops before anything is uploaded.
+DERIVED=$(python3 tools/release/build-id.py prism --from-tree "$APP")
+case "$DERIVED" in
+  v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+  *) echo "FAIL: the derivation gave '$DERIVED', which is not a content id"; exit 1 ;;
+esac
+if [ -n "$B" ] && [ "$B" != "$DERIVED" ]; then
+  echo "FAIL: asked to deploy $B and the tree's own bytes are $DERIVED; a deploy cannot name a tree it does not have"
+  exit 1
+fi
+B="$DERIVED"
 APP=prism/desk-src/app
 OUT="/tmp/deploy-${B}"
 PROJECT=prism
 ACCOUNT="${CLOUDFLARE_ACCOUNT_ID:-958e5017e0e74e6858938ea978382ae9}"
 REPO=aethongroup/aethon-desktop
 
-echo "== 1/6 the tree is at $B"
-grep -q "const CACHE=\"prism-static-${B}\"" "$APP/sw.js" || { echo "FAIL: sw.js is not at $B"; exit 1; }
+echo "== 1/6 the tree's own bytes are $B"
+grep -q "const CACHE=\"prism-static-${B}\"" "$APP/sw.js" || { echo "FAIL: sw.js does not carry the derived id $B"; grep -o 'prism-static-v[0-9a-z]*' "$APP/sw.js" | head -1; exit 1; }
 
 echo "== 2/6 stamp and gates"
 rm -rf "$OUT"
