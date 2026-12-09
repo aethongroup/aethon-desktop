@@ -11,7 +11,7 @@ window.LUCIDTR["mn-MN"] = {
  "Offline: you can read your chats, but replies need internet.": "Офлайн: чатуудаа уншиж болно, гэхдээ хариултад интернэт хэрэгтэй.",
  "Hi, I'm Lucid": "Сайн байна уу, би Lucid",
  "Ask me anything: code, writing, analysis, translation. Or start here.": "Юу ч асуугаарай: код, бичих, шинжилгээ, орчуулга. Эсвэл эндээс эхэл.",
- "Build me a landing page": "Build me a landing page",
+ "Build me a landing page": "Надад landing хуудас хийж өг",
  "Full HTML and CSS in one file": "Нэг файлд бүрэн HTML болон CSS",
  "Debug my code": "Миний код дахь алдааг ол",
  "Paste it and I will find the bug": "Энд буулга, би алдааг олно",

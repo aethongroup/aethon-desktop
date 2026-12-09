@@ -169,7 +169,7 @@ window.LUCIDTR["ta-IN"] = {
  "Blocked. Change it from the lock icon in your browser address bar, then tap Refresh.": "தடுக்கப்பட்டது. உங்கள் உலாவியின் முகவரிப் பட்டியில் உள்ள பூட்டு ஐகானிலிருந்து அதை மாற்றி, புதுப்பி என்பதைத் தட்டவும்.",
  "Saved to": "சேமிக்கப்பட்டது",
  "Could not save the file": "கோப்பைச் சேமிக்க முடியவில்லை",
- "Blocked by the system. Open settings and allow LUCID, then tap Refresh.": "Blocked by the system. Open settings and allow LUCID, then tap Refresh.",
+ "Blocked by the system. Open settings and allow LUCID, then tap Refresh.": "அமைப்பால் தடுக்கப்பட்டது. அமைப்புகளைத் திறந்து LUCIDஐ அனுமதித்து, பிறகு Refresh என்பதைத் தட்டவும்.",
  "Your system asks for microphone access only when a call starts.": "அழைப்பு தொடங்கும் போது மட்டுமே உங்கள் கணினி மைக்ரோஃபோன் அணுகலைக் கேட்கும்.",
  "Copied": "நகலெடுக்கப்பட்டது",
  "Regenerate": "மீண்டும் உருவாக்கு",

@@ -11,7 +11,7 @@ window.LUCIDTR["my-MM"] = {
  "Build me a landing page": "ကျွန်ုပ်ကို ဆင်းသက်သည့် စာမျက်နှာတစ်ခု တည်ဆောက်ပါ။",
  "Full HTML and CSS in one file": "ဖိုင်တစ်ခုတွင် HTML နှင့် CSS အပြည့်အစုံ",
  "Debug my code": "ကျွန်ုပ်၏ကုဒ်ကို အမှားရှာပါ။",
- "Paste it and I will find the bug": "Paste it and I will find the bug",
+ "Paste it and I will find the bug": "Paste လုပ်ပြီး bug ကိုတွေ့မယ်။",
  "Explain a hard idea": "ခက်ခဲတဲ့ အကြံဥာဏ်ကို ရှင်းပြပါ။",
  "In the simplest way possible": "အရိုးရှင်းဆုံးနည်းဖြင့် ဖြစ်နိုင်သည်။",
  "Make an image": "ပုံတစ်ခုလုပ်ပါ။",
