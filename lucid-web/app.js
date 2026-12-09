@@ -1763,8 +1763,11 @@ async function startVoice() {
 /* How long a pause has to be before it counts as the end of what he said. A flat 1100 ms was the
    dead air at the start of every reply, and it is the wrong shape: in a quiet room a short pause is
    already the end of the sentence, and only in a noisy one is a short pause indistinguishable from a
-   lull in the background. So the rule follows the calibrated noise floor. */
-function endTurnMs() { return noise < 0.02 ? 450 : noise < 0.05 ? 800 : 1200; }
+   lull in the background. So the rule follows the calibrated noise floor.
+   450/800/1200 became 350/550/800 once barge-in was confirmed: the reason to wait so long was that a
+   premature end was unrecoverable, and now he can talk over the reply and it stops. The quiet-room
+   case moves least on purpose - there the risk was always him pausing mid-sentence, not noise. */
+function endTurnMs() { return noise < 0.02 ? 350 : noise < 0.05 ? 550 : 800; }
 /* Where to cut the reply for the voice. A sentence end always wins. Before anything has been spoken
    the first cut may also be a clause, so the first audio starts sooner than a whole sentence. */
 function nextCut(clean, from, first) {
