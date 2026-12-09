@@ -166,6 +166,18 @@ jobs:
           # of it broke. A parser here would have matched the "forge-v" prefix of a hash-shaped stamp and
           # compared "forge-v" with "forge-v", passing while measuring nothing. Equality has one failure
           # mode: it fails, loudly, on a mismatch. That is the only one worth having.
+          #
+          # What the live stamps were on 2026-12-09, read from each site's build.json or page meta. Six
+          # shapes, and only this check compares any of them, so this is the map of where the next silent
+          # break happens:
+          #   nur      nur-web-v91                 + build 3e9e35f9d22d9594 (two identifiers, one job each)
+          #   orion    orion-web-va9582c73e597     (changed shape: a commit hash where the number was)
+          #   forge    forge-v142
+          #   lucid    v864
+          #   prism    v272
+          #   eon      0.84                        (a bare number, no prefix)
+          #   cortex   20261209041638              (a timestamp)
+          #   almahdy  no stamp at all
           if [ -n "${EXPECTED_SHELL:-}" ] && [ "$SHELL_BUILD" != "$EXPECTED_SHELL" ]; then
             echo "FAIL: this build was told to package shell $EXPECTED_SHELL, and $SITE is serving $SHELL_BUILD. The site has moved past the shell this dispatch named, so this package would carry a page the caller did not ask for."
             exit 1

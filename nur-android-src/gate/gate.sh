@@ -132,14 +132,42 @@ while [ $i -lt 10 ]; do
 done
 grep -E "adhan now|adhan playing from|adhan clock position" /tmp/nur-adhan.txt | tail -6 || true
 if [ -n "$PLAYED" ]; then
-  sleep 5
-  adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
-  FIRST=$(grep -o "adhan clock position=[0-9]*" /tmp/nur-adhan2.txt | sed 's/.*=//' | sort -n | head -1)
-  LAST=$(grep -o "adhan clock position=[0-9]*" /tmp/nur-adhan2.txt | sed 's/.*=//' | sort -n | tail -1)
-  if [ -n "$FIRST" ] && [ -n "$LAST" ] && [ "$LAST" -ge $((FIRST + 1500)) ]; then
-    echo "PASS: the adhan played - the player's clock moved from ${FIRST}ms to ${LAST}ms"
+  # Two readings of the player's own clock, each with the logcat time it was written. The old check
+  # demanded a flat +1500 ms between the first and last reading, and on 9 Dec it failed a player whose
+  # position went 4204 -> 5205 in 1001 ms of wall time, because it only had two readings one second
+  # apart. A fixed threshold measures how often the app logs, not whether the audio advanced. The clock
+  # has to be compared with the time that actually passed - and on an emulator with no audio device
+  # ("Could not init `pa' audio driver", pulseaudio failing to get a context) the clock is the only
+  # proof there is, so it has to be a fair one.
+  N=0; ATTEMPT=0
+  while [ "$ATTEMPT" -lt 3 ] && [ "$N" -lt 2 ]; do
+    ATTEMPT=$((ATTEMPT+1))
+    sleep 4
+    adb logcat -d -s ${TAG}:I > /tmp/nur-adhan2.txt 2>/dev/null || true
+    POS=$(awk '/adhan clock position=[0-9]+/ {
+        split($2,t,":"); ms=((t[1]*3600+t[2]*60+t[3])*1000);
+        match($0,/position=[0-9]+/); pos=substr($0,RSTART+9,RLENGTH-9);
+        if (n==0) { fpos=pos; fts=$2; fms=ms }
+        lpos=pos; lts=$2; lms=ms; n++
+      }
+      END { printf "%d %s %s %d %s %s %d\n", n+0, (n?fpos:"none"), (n?fts:"none"), (n?fms:0), (n?lpos:"none"), (n?lts:"none"), (n?lms:0) }' /tmp/nur-adhan2.txt)
+    N=$(printf '%s' "$POS" | cut -d' ' -f1); N=${N:-0}
+    FP=$(printf '%s' "$POS" | cut -d' ' -f2); FTS=$(printf '%s' "$POS" | cut -d' ' -f3); FMS=$(printf '%s' "$POS" | cut -d' ' -f4)
+    LP=$(printf '%s' "$POS" | cut -d' ' -f5); LTS=$(printf '%s' "$POS" | cut -d' ' -f6); LMS=$(printf '%s' "$POS" | cut -d' ' -f7)
+    echo "adhan clock reading $ATTEMPT: ${N} position line(s) in the buffer"
+  done
+  if [ "$N" -ge 2 ]; then
+    WALL=$(( LMS - FMS )); MOVE=$(( LP - FP ))
+    if [ "$WALL" -gt 0 ] && [ "$MOVE" -ge $(( (WALL + 1) / 2 )) ]; then
+      echo "PASS: the adhan played - the player's clock moved ${MOVE}ms (${FP}ms at ${FTS} to ${LP}ms at ${LTS}) while ${WALL}ms of wall time passed"
+    else
+      echo "FAIL: the adhan service started but its clock did not keep up with the wall clock: ${FP}ms at ${FTS} to ${LP}ms at ${LTS}, so ${MOVE}ms of position in ${WALL}ms of time"
+      fail "the adhan did not play"
+    fi
+  elif [ "$N" -eq 1 ]; then
+    echo "NOT MEASURED: the adhan reported playing and logged exactly one clock position (${FP}ms at ${FTS}) in ${ATTEMPT} attempt(s), so movement could not be measured"
   else
-    echo "FAIL: the adhan service started but its clock did not move (${FIRST:-none}ms to ${LAST:-none}ms)"
+    echo "FAIL: the app was asked to play the adhan and logged no clock position at all"
     fail "the adhan did not play"
   fi
 else

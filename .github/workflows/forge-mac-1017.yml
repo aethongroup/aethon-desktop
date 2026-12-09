@@ -41,8 +41,13 @@ jobs:
           curl -fsS https://aethonforge.pages.dev/ -o live-index.html
           curl -fsS https://aethonforge.pages.dev/sw.js -o work/app/sw.js
           node -e "const fs=require('fs');let s=fs.readFileSync('live-index.html','utf8').trim();const tag='<script src=\"ota.js\"></script></body></html>';if(!s.endsWith(tag)){s=s.replace(/<\/body><\/html>$/,'')+tag;}fs.writeFileSync('work/app/index.html',s)"
-          echo "live web taken: $(grep -o 'forge-v[0-9]*' work/app/sw.js | head -1)"
-          grep -o 'forge-v[0-9]*' work/app/sw.js | head -1 | sed 's/^/web=/' > web-taken.txt
+          # The cache name is read as the whole quoted value of sw.js's const C, not as
+          # a pattern with digits in it. grep -o 'forge-v[0-9]*' on a stamp that changed shape
+          # - orion-web-va9582c73e597 is the live example - matches "forge-v" with no digits,
+          # so the packaged copy and the live copy compare equal and the check passes while
+          # measuring nothing. This reads whatever is between the quotes and compares it exactly.
+          echo "live web taken: $(sed -n 's/^const C="\([^"]*\)".*/\1/p' work/app/sw.js | head -1)"
+          sed -n 's/^const C="\([^"]*\)".*/\1/p' work/app/sw.js | head -1 | sed 's/^/web=/' > web-taken.txt
           (cd work && npm install)
           node -e "const f='work/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='1.0.17';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload it copies is '+j.version+'. No version is written over the package any more: bump the payload first, or build the version it carries.');process.exit(1)};j.homepage='https://github.com/aethongroup/aethon-desktop';j.author={name:'DATUM',email:'hello@aethongroup.pages.dev'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
           node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'FORGE',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\s+/g,' '))"
@@ -69,7 +74,7 @@ jobs:
             RES="$APP/Contents/Resources/app"
             test -f "$RES/main.js" || { echo "FAIL: no main.js in $RES"; exit 1; }
             APPV=$(node -p "require('./$RES/package.json').version")
-            WEBV=$(grep -o 'forge-v[0-9]*' "$RES/app/sw.js" | head -1)
+            WEBV=$(sed -n 's/^const C="\([^"]*\)".*/\1/p' "$RES/app/sw.js" | head -1)
             UB=$(grep -o "UPDATE_BASE = '[^']*'" "$RES/main.js" | head -1)
             UP=$(grep -o "UPDATE_PRODUCT = '[^']*'" "$RES/main.js" | head -1)
             DOTS=$(grep -o 'id="x"\|id="mn"\|id="mx"' "$RES/main.js" | sort -u | wc -l | tr -d ' ')
