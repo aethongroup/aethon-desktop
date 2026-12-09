@@ -49,6 +49,21 @@
                 android:resource="@xml/lucid_control_service" />
         </service>
 
+        <!-- The task's home once the panel is gone. Two walls on Android 14 sit here: a background
+             activity start (opening Settings on the user's behalf) needs standing, and a foreground
+             service that does not call startForeground in its first seconds is killed, which arrives
+             as an ANR-shaped trace that reads like the old freeze. specialUse is the honest type: this
+             drives the phone for one task the user started and shows him every step. dataSync or
+             mediaPlayback would describe work this does not do, and would be refused or mis-described. -->
+        <service
+            android:name=".control.ControlTaskService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="one task the user started on another app's screen, one step at a time, Stop in the notification" />
+        </service>
+
         <activity
             android:name=".control.ControlPanelActivity"
             android:label="@string/control_panel_label"
@@ -79,4 +94,9 @@
     <!-- The task reports and carries its own Stop button while the user is in another app. Without
          this permission on Android 13+ the notification never appears, and the stop control with it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- The task runs in a foreground service so it can outlive the panel and still open Settings
+         for the user on Android 14. Android 14 needs the type declared, not just the permission. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 </manifest>

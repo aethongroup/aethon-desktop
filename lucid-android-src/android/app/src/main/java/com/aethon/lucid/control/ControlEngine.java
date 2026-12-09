@@ -37,6 +37,9 @@ public final class ControlEngine {
     /** What the last look for the Wi-Fi switch actually saw, so a search that finds nothing can say why. */
     private volatile String lastSearch = "no search yet";
 
+    /** How many times this task asked the system for the Wi-Fi screen. Read when the screen never came. */
+    private int startsAsked;
+
     public static final int TOTAL_STEPS = 4;
 
     /** What the panel and the notification are told, every time something changes. */
@@ -114,6 +117,7 @@ public final class ControlEngine {
             stopRequested = false;
             stopWhy = null;
             ended = false;
+            startsAsked = 0;
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     if (!awaitService(10000)) {
@@ -295,6 +299,7 @@ public final class ControlEngine {
                 /* Not a verdict on the product. The screen was never readable, so the app cannot say
                    whether it would have turned Wi-Fi on, and saying "failed" would tell him the app is
                    broken when it may be fine. Its own outcome, its own sentence, no red. */
+                Log.i(TAG, "unreadable: " + startsAsked + " start(s) of the Wi-Fi screen were asked for and no window of ours ever appeared");
                 finish("unreadable", "Could not read the screen, so I could not finish.");
             } else {
                 finish("failed", "Could not find the Wi-Fi switch on this screen.");
@@ -334,7 +339,15 @@ public final class ControlEngine {
         try {
             Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            /* Logged before the call, because the failure this line exists for is a start the system
+               drops without an exception: on Android 14 a background activity start it refuses returns
+               normally and simply never happens. What it was allowed or refused is written by the
+               system; whether the screen arrived is what the next look at the windows says. */
+            startsAsked++;
+            Log.i(TAG, "asked the system to put the Wi-Fi screen in front (start " + startsAsked
+                    + ", task service foreground=" + ControlTaskService.isRunning() + ")");
             app.startActivity(i);
+            Log.i(TAG, "the start call returned without an exception; whether a window appeared is the next line");
             return true;
         } catch (Throwable t) {
             finish("failed", "Could not open Settings: " + t.getClass().getSimpleName());
@@ -741,7 +754,12 @@ public final class ControlEngine {
         }
         try {
             if (s.running) ControlNotify.progress(app, s);
-            else if (s.finished()) ControlNotify.finished(app, s);
+            else if (s.finished()) {
+                ControlNotify.finished(app, s);
+                /* The task is over, so the standing it needed goes with it: the service stops, its
+                   foreground notification comes down, and the finished line stays as an ordinary one. */
+                ControlTaskService.stop(app);
+            }
         } catch (Throwable t) {
             Log.w(TAG, "notification failed: " + t);
         }

@@ -20,7 +20,9 @@ public final class ControlNotify {
 
     public static final String CHANNEL = "lucid_control";
     public static final String ACTION_STOP = "com.aethon.lucid.control.STOP";
-    private static final int ID_RUNNING = 7401;
+    /* One id, shared with the task service: the service puts it up as its foreground notification
+       before the first step, and every step after that updates the same notification. */
+    public static final int ID_RUNNING = 7401;
     private static final int ID_SETUP = 7402;
 
     private ControlNotify() { }
@@ -77,15 +79,20 @@ public final class ControlNotify {
         return b;
     }
 
-    /** One line per step, posted before the step runs. */
-    public static void progress(Context c, ControlEngine.State s) {
-        Notification.Builder b = base(c, "LUCID is doing a task", stepLine(s));
+    /** The running notification, built and not posted: the task service hands this to startForeground. */
+    public static Notification running(Context c, String text) {
+        Notification.Builder b = base(c, "LUCID is doing a task", text == null ? "" : text);
         b.setOngoing(true);
         b.setAutoCancel(false);
         b.addAction(new Notification.Action.Builder(icon(c), "Stop", stopIntent(c)).build());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.build();
+    }
+
+    /** One line per step, posted before the step runs. Same id as the foreground notification. */
+    public static void progress(Context c, ControlEngine.State s) {
         NotificationManager m = nm(c);
-        if (m != null) m.notify(ID_RUNNING, b.build());
+        if (m != null) m.notify(ID_RUNNING, running(c, stepLine(s)));
     }
 
     /** The last word, and the stop control goes away with it. */

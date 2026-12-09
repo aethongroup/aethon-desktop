@@ -370,6 +370,15 @@ case "$FG" in
   *"$PKG"*) fail "the panel is still the focused window after Start, so the service cannot see the target app at all (LUCID can never read its own windows): ${FG:-none}" ;;
   *) note "focused window after Start: ${FG:-none}" ;;
 esac
+# The line the fix has to produce, kept as evidence and not as an opinion: the start of the target
+# screen must not have been blocked, and it must have been asked for by a foreground service. A pass
+# without this is a pass on some other cause.
+adb_t logcat -d 2>/dev/null | grep -iE "ActivityTaskManager.*(START u0|Background activity start)|Background activity start" | tail -25 > "$OUT/activity-starts.txt"
+note "activity starts the system recorded:"; sed -n 1,12p "$OUT/activity-starts.txt" | cut -c1-170
+if grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "blocked" \
+   && grep -i "Background activity start" "$OUT/activity-starts.txt" | grep -qi "$PKG"; then
+  fail "the system blocked a background activity start for this app, so the target screen was never allowed to open (see $OUT/activity-starts.txt)"
+fi
 adb_t shell dumpsys notification 2>/dev/null | grep -q "lucid_control" \
   && note "the running task posted its progress in the lucid_control channel" \
   || fail "no notification was posted while the task ran, so the step line and the stop control never existed"

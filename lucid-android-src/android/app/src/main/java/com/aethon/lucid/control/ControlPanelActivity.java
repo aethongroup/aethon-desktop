@@ -43,6 +43,8 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
     private TextView status, stepText, outcome, diag;
     private Button startBtn, stopBtn, settingsBtn, restrictedBtn, notifyBtn, offBtn;
     private static final int REQ_NOTIFY = 7401;
+    /** Set when the notification permission was asked for by Start, so the answer starts the task. */
+    private boolean startAfterNotify;
     private final TextView[] stepRows = new TextView[ControlEngine.TOTAL_STEPS];
     /** The permission instructions: needed while control is off, in the way while a task runs. */
     private LinearLayout setup;
@@ -260,17 +262,14 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
                 if (Build.VERSION.SDK_INT >= 33
                         && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                             != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    /* Asked at the moment of use, and the task starts as soon as the system answers:
+                       finishing this screen first would take the dialog down with it. */
+                    startAfterNotify = true;
                     requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                    return;
                 }
-                ControlEngine.get(ControlPanelActivity.this).start();
-                /* The panel leaves the screen the moment the task starts. It has to: a step list that
-                   covers the app it is working on is the thing the user ruled out at 360, and an
-                   accessibility service cannot read its own app's windows at all, so a panel left in
-                   front makes the service blind to the screen it is supposed to drive (run 48040119403:
-                   every look read windows=2 active=null mine=0 while this activity was focused). The
-                   running task keeps its step line and its Stop in the notification, which is where
-                   the user said Stop has to live when the panel would cover the target. */
-                moveTaskToBack(true);
+                startTaskAndLeave();
+
             }
         });
         LinearLayout.LayoutParams sl = full();
@@ -350,10 +349,25 @@ public class ControlPanelActivity extends Activity implements ControlEngine.List
         notifyBtn.setVisibility(canNotify ? View.GONE : View.VISIBLE);
     }
 
+    /* The task does not live in this screen any more: it runs in a foreground service, which is what
+       gives it the standing to put Settings in front of the user on Android 14, and which owns the
+       notification and the Stop button. So the panel finishes instead of hiding behind the app it is
+       driving - a step list over the target was ruled out at 360, and an accessibility service cannot
+       read its own package's windows, so a panel left in front makes the service blind. */
+    private void startTaskAndLeave() {
+        ControlTaskService.run(this);
+        finish();
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != REQ_NOTIFY) return;
+        if (startAfterNotify) {
+            startAfterNotify = false;
+            startTaskAndLeave();
+            return;
+        }
         boolean granted = grantResults != null && grantResults.length > 0
                 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
         status.setText(granted
