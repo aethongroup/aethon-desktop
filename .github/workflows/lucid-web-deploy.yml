@@ -94,7 +94,10 @@ jobs:
           same=0; diff=0; skipped=0; gone=0
           while IFS= read -r f; do
             case " $SKIP " in *" $f "*) skipped=$((skipped+1)); continue;; esac
-            code=$(curl -s -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID" || true)
+            # -L, because Pages answers 308 for a .html path and serves the extensionless one: 404.html
+            # redirects to /404 and viewer.html to /viewer, both 200 with the same bytes. Without -L those
+            # two files read as "NOT SERVED" and the proof fails a deploy that is byte-perfect.
+            code=$(curl -sL -o /tmp/live-file -w '%{http_code}' -H 'Cache-Control: no-cache' "https://lucid-aethon.pages.dev/$f?prove=$GITHUB_RUN_ID" || true)
             if [ "$code" != 200 ]; then echo "NOT SERVED ($code): $f"; gone=$((gone+1)); fail=1; continue; fi
             if cmp -s /tmp/live-file "lucid-web/$f"; then same=$((same+1)); else echo "MISMATCH: $f"; diff=$((diff+1)); fail=1; fi
           done < <(cd lucid-web && find . -type f ! -name index.html | sed 's|^\./||' | sort)
