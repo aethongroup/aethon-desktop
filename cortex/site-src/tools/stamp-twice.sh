@@ -39,6 +39,11 @@ PYB
   exit 0
 fi
 sums() { find public -type f | sort | xargs sha256sum; }
+# Build once first, without recording anything. The checked-out tree is not a reference: it may have been
+# built by a different toolchain, and comparing against it tests the toolchain, not the id. The property
+# is that two consecutive builds agree, and that a change to the page moves the id.
+node build.mjs >/dev/null 2>&1 || true
+
 first=$(sums) || { echo "stamp-twice: FAIL - cannot read public/"; exit 1; }
 build_out=$(node build.mjs 2>&1); build_rc=$?
 id1=$(printf '%s\n' "$build_out" | sed -n 's/^build id: //p' | head -1)
@@ -52,4 +57,21 @@ case "$id2" in v[0-9a-z][0-9a-z]*) ;; *) echo "stamp-twice: FAIL - the second bu
 if [ "$id1" != "$id2" ]; then echo "stamp-twice: FAIL - the id moved between builds: $id1 then $id2"; exit 1; fi
 if [ "$first" != "$second" ]; then echo "stamp-twice: FAIL - the second build changed the bytes"; diff <(printf '%s\n' "$first") <(printf '%s\n' "$second") | head -6; exit 1; fi
 if [ "$second" != "$third" ]; then echo "stamp-twice: FAIL - the third build changed the bytes"; exit 1; fi
+# The other half of the same property: a tree that changed must not answer to the old name. The id was
+# stable while index.html and manifest-files.json moved on a clean runner, and a content-addressed id that
+# survives a changed tree is a hand-typed number wearing a derived name.
+cp public/app.css /tmp/stamp-twice-app.css.bak
+printf '\n/* stamp-twice: one comment, so the tree has changed */\n' >> public/app.css
+moved=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+cp /tmp/stamp-twice-app.css.bak public/app.css
+restored=$(node build.mjs 2>&1 | sed -n 's/^build id: //p' | head -1)
+if [ "$moved" = "$id2" ]; then
+  echo "stamp-twice: FAIL - a comment added to app.css left the id at $id2, so the id does not describe the tree"
+  exit 1
+fi
+if [ "$restored" != "$id2" ]; then
+  echo "stamp-twice: FAIL - restoring the file did not restore the id ($restored, expected $id2)"
+  exit 1
+fi
+echo "stamp-twice: the id moves when the page changes: $id2 -> $moved -> $id2"
 echo "stamp-twice: PASS - $id2, $(printf '%s\n' "$third" | wc -l) files byte-identical across three builds"
