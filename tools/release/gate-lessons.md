@@ -150,7 +150,11 @@ proof has to come from the artifact:
 - the APK carries its own build identity, stamped at build time: commit, versionCode, versionName, the
   payload id it was packed from, and the run id that built it;
 - the release step reads that identity out of the APK and compares the commit against the commit the tag
-  points at, and refuses to publish when they disagree;
+  points at, and refuses to publish when they disagree. The comparison is exact: the tag points at the
+  commit the artifact was built from, or the release is invalid. Containment is not a pass - a tag that
+  names a later commit than the APK's source labels a range, not a file, and a range cannot prove what was
+  built. If containment were enough, every release would pass as soon as main had moved once and the check
+  would be back to being unable to go red for the thing it names;
 - a control build is only a control when its identity is read the same way. "The control passed" is worth
   nothing without saying what the control was.
 
@@ -163,5 +167,5 @@ Sweep of the LUCID Android releases on 9 December, tag commit against the commit
 | --- | --- | --- | --- |
 | `lucid-android-v1.9.95` | `d30f21bc` | `07a0541b` (branch-only experiment) | DISAGREE - the tag does not contain the built commit |
 | `lucid-android-v1.9.96` | none (draft, never tagged) | - | never published |
-| `lucid-android-v1.9.97` | `c823f9f0` | `4bd8f3e5` | tag contains the built commit, but the tag is a later commit than the APK's source |
-| `lucid-android-v1.9.98` | `db7d72f0` | `e6967894` | same shape, and this tag was created by the agent writing this note |
+| `lucid-android-v1.9.97` | `c823f9f0` | `4bd8f3e5` | DISAGREE - the tag is a later commit than the APK's source; it contains the build, which labels a range and not a file |
+| `lucid-android-v1.9.98` | `db7d72f0` | `e6967894` | DISAGREE - same shape, and this tag was created by the agent writing this note |
