@@ -245,7 +245,14 @@ jobs:
           $o = node oldprobe.js
           Write-Host $o
           Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 4
-          if ($o -notmatch '^OLDPROBE created ') { throw "the old build did not create a workflow: $o" }
+          # $o is a command's whole output, and a probe that prints a second line makes it an array.
+          # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
+          # any second line made this throw. Run 48343591091 went red on exactly that while printing
+          # "survived=true" - the rename had worked and the assertion could not read its own result.
+          # ($o | Out-String) is the string the test means, which is how the old-probe check above
+          # already reads its output.
+          $oTxt = ($o | Out-String)
+          if ($oTxt -notmatch '^OLDPROBE created ') { throw "the old build did not create a workflow: $oTxt" }
           $oldDb = "$env:APPDATA\Sentrix\data\sentrix.db"
           if (-not (Test-Path $oldDb)) { throw "the old build created no database at $oldDb" }
           $oldDbSize = (Get-Item $oldDb).Length
@@ -415,7 +422,14 @@ jobs:
           Write-Host $n
           Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           "new: $n" | Add-Content evidence\update\rename-migration.txt
-          if ($n -notmatch 'survived=true') { throw "the workflow from the old build did not survive the rename: $n" }
+          # $n is a command's whole output, and a probe that prints a second line makes it an array.
+          # -notmatch on an array is a filter, not a test: it returns the lines that do NOT match, so
+          # any second line made this throw. Run 48343591091 went red on exactly that while printing
+          # "survived=true" - the rename had worked and the assertion could not read its own result.
+          # ($n | Out-String) is the string the test means, which is how the old-probe check above
+          # already reads its output.
+          $nTxt = ($n | Out-String)
+          if ($nTxt -notmatch 'survived=true') { throw "the workflow from the old build did not survive the rename: $nTxt" }
           # The language the installer wizard chose has to reach the app on its first launch. This runs on
           # the same-folder install, the one the pass above proved is in place: run 48044040239 looked for
           # $dir\IDENT.exe after the layout B pass and it was no longer there, so the check failed for
