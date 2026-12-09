@@ -438,14 +438,23 @@ jobs:
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
           # containment. A tag that names a later commit labels a range, and a range cannot prove what was
           # built. This is the check that could not go red before.
-          git fetch -q --tags origin 2>/dev/null || true
-          TAGCOMMIT=$(git rev-parse "refs/tags/$TAG^{commit}" 2>/dev/null || echo none)
-          APKCOMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit","none"))' /tmp/ident.json 2>/dev/null || echo none)
-          echo "tag $TAG points at $TAGCOMMIT; the APK was built from $APKCOMMIT"
-          test "$TAGCOMMIT" = "$APKCOMMIT" || {
-            echo "FAIL: $TAG names commit $TAGCOMMIT and the APK was built from $APKCOMMIT, so the tag does not prove what this release carries. Nothing was uploaded."
-            echo "      Delete that release and cut it again from the built commit; do not move a tag onto a later commit to make this pass."
-            exit 1; }
+          # Two facts, in order: the APK must name this job's own tree, and the tag must name that same
+          # commit exactly. The tag check lives in tools/release/tag-exact.sh because a draft release does
+          # NOT create a tag - GitHub makes the ref when the draft is published - so the ref this step
+          # reads did not exist and 1.9.99 failed here at 16:29 on 9 December with "none" for the tag. The
+          # script makes the ref at the built commit, and refuses rather than moving one that already names
+          # another commit. It exits 3 when it cannot look, and 3 must never read as a pass.
+          APKCOMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit",""))' /tmp/ident.json 2>/dev/null || true)
+          if [ -z "$APKCOMMIT" ]; then
+            echo "COULD NOT LOOK: /tmp/ident.json carries no commit, so nothing can prove what this APK was built from. Nothing was uploaded."
+            exit 3
+          fi
+          if [ "$APKCOMMIT" != "$GITHUB_SHA" ]; then
+            echo "FAIL: the APK says it was built from $APKCOMMIT and this job checked out $GITHUB_SHA."
+            echo "      One of the two is not what it claims, so the tag cannot prove what this release carries. Nothing was uploaded."
+            exit 1
+          fi
+          bash tools/release/tag-exact.sh --tag "$TAG" --commit "$APKCOMMIT" --create
           gh release upload "$TAG" "$GITHUB_WORKSPACE"/*.apk "$GITHUB_WORKSPACE"/*.apk.sha256 --repo ${{ github.repository }} --clobber
 
       - name: Verify the published APK bytes
