@@ -695,6 +695,15 @@ async function handle(request, env) {
     if (vm) {
       var product = vm[1].toLowerCase();
       var os = normOs(vm[2]);
+      // An os this worker does not route is not a platform that happens to have no build. Left to
+      // describe(), "banana" came back as no_asset with a real tag and a list of its assets, which
+      // reads as "there is a 1.9.48 release, it just carries nothing for banana" - a fact about the
+      // release when the truth is that the request named nothing this worker serves. /latest and
+      // /sha256 already refuse this way, and naming the platforms that do exist is the useful half
+      // of the answer: /version/lucid/banana answered a question nobody could act on.
+      if (os && PLATFORMS.indexOf(os) === -1) {
+        return jsonOut({ error: "unknown_os", product: product, os: os, platforms: PLATFORMS, message: "There is no " + os + " build. The platforms this worker answers for are " + PLATFORMS.join(", ") + "." }, 404);
+      }
       if (!os) {
         var p = PRODUCTS[product];
         if (!p) return jsonOut({ error: "unknown_product", product, products: productNames() }, 404);
