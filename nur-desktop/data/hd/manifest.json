@@ -1,0 +1,51 @@
+{
+ "total": 36390,
+ "head": 500,
+ "headFile": "hd/head.json.gz",
+ "head_bytes": 92667,
+ "parts": [
+  {
+   "file": "hd/bukhari.json.gz",
+   "col": "bukhari",
+   "count": 7589,
+   "gz_bytes": 1489722
+  },
+  {
+   "file": "hd/muslim.json.gz",
+   "col": "muslim",
+   "count": 7563,
+   "gz_bytes": 1177310
+  },
+  {
+   "file": "hd/abudawud.json.gz",
+   "col": "abudawud",
+   "count": 5274,
+   "gz_bytes": 956276
+  },
+  {
+   "file": "hd/tirmidhi.json.gz",
+   "col": "tirmidhi",
+   "count": 3998,
+   "gz_bytes": 923158
+  },
+  {
+   "file": "hd/nasai.json.gz",
+   "col": "nasai",
+   "count": 5765,
+   "gz_bytes": 802050
+  },
+  {
+   "file": "hd/ibnmajah.json.gz",
+   "col": "ibnmajah",
+   "count": 4343,
+   "gz_bytes": 661387
+  },
+  {
+   "file": "hd/malik.json.gz",
+   "col": "malik",
+   "count": 1858,
+   "gz_bytes": 302554
+  }
+ ],
+ "note": "head is the first items in pack order and repeats them; the parts cover every item exactly once"
+}
