@@ -232,7 +232,11 @@ async function streamAsset(request, repo, tag, asset) {
   var headers = { "user-agent": "datum-dl-stream" };
   var range = request.headers.get("range");
   if (range) headers.range = range;
-  var res = await fetch(githubAssetUrl(repo, tag, asset), { headers: headers, redirect: "follow" });
+  // A HEAD asks for the headers only, and it has to stay a HEAD upstream: answering one with a GET
+  // would pull a 124 MB installer through the worker to report its size. derive-downloads --check-links
+  // asks exactly this way about every link it is about to publish.
+  var method = request.method === "HEAD" ? "HEAD" : "GET";
+  var res = await fetch(githubAssetUrl(repo, tag, asset), { method: method, headers: headers, redirect: "follow" });
   if (res.status !== 200 && res.status !== 206) {
     return jsonOut({ error: "asset_unavailable", repo: repo, tag: tag, file: asset, upstream: res.status }, res.status === 404 ? 404 : 502);
   }
@@ -243,7 +247,7 @@ async function streamAsset(request, repo, tag, asset) {
   });
   out.set("cache-control", "public, max-age=300");
   out.set("x-dl-proxy", "1");
-  return new Response(res.body, { status: res.status, headers: out });
+  return new Response(method === "HEAD" ? null : res.body, { status: res.status, headers: out });
 }
 
 function releases(env, repo, refresh) {
