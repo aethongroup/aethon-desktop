@@ -563,15 +563,17 @@ jobs:
 
           retention-days: 7
   updater:
-    # Proves the in-app updater on a real Android runtime: install the older
-    # published build, let the app find this run's newer release by itself, and
-    # read the installed version back afterwards. Only runs when asked.
-    # always(): a layout or gate failure in the android job used to skip this one, which is how the
-    # updater stayed unproven all evening - the fix it was testing never got exercised because an
-    # earlier step failed. The artifact it needs is uploaded before those steps can fail, and if it is
-    # missing this job fails and says so.
-    if: always() && inputs.prove_update_from != ''
-    needs: android
+    # Proves the in-app updater on a real Android runtime: install the older published build, let the
+    # app find this run's newer release by itself, and read the installed version back afterwards.
+    #
+    # No needs: and no input condition, both learned on 2026-12-09. `needs: [android]` meant a viewport
+    # check or a layout failure in an unrelated step decided whether the updater was tested, and the
+    # input condition meant an empty prove_update_from skipped it: two different causes producing the
+    # same word, "skipped", which reads as "not needed" rather than "not run". It went unrun for two
+    # days that way. The job now always runs, resolves which release to prove itself (the input, or the
+    # newest published one), and if there is nothing to prove it says COULD-NOT-RUN and fails with that
+    # word instead of disappearing from the run.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -618,6 +620,30 @@ jobs:
           echo "FAIL: the version list never offered $VERSION; the updater proof would be measuring a stale list"
           exit 1
 
+      - name: Which release to prove
+        id: from
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          FROM='${{ inputs.prove_update_from }}'
+          if [ -z "$FROM" ]; then
+            echo "no prove_update_from given, so this waits for the newest published orion-android-v* release"
+            for _ in $(seq 1 40); do
+              FROM=$(gh release list --repo ${{ github.repository }} --limit 40 --json tagName,isDraft \
+                --jq '[.[] | select(.isDraft == false) | .tagName | select(startswith("orion-android-v"))] | first // ""')
+              if [ -n "$FROM" ]; then break; fi
+              sleep 15
+            done
+          fi
+          if [ -z "$FROM" ]; then
+            echo "::error::COULD-NOT-RUN - no published orion-android-v* release exists, so there is no older build to install and nothing to update from"
+            exit 3
+          fi
+          echo "proving the updater from $FROM"
+          echo "from=$FROM" >> "$GITHUB_OUTPUT"
+
       - name: Take the older published build
         shell: bash
         env:
@@ -625,14 +651,14 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/old
-          gh release download "${{ inputs.prove_update_from }}" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
+          gh release download "${{ steps.from.outputs.from }}" --repo ${{ github.repository }} --pattern '*.apk' --dir /tmp/old
           ls -l /tmp/old
 
       - name: Install it and let the app update itself
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
-          script: bash orion-android-src/gate/updater-proof.sh "${{ inputs.prove_update_from }}" "$VERSION"
+          script: bash orion-android-src/gate/updater-proof.sh "${{ steps.from.outputs.from }}" "$VERSION"
 
       - uses: actions/upload-artifact@v4
         if: always()
