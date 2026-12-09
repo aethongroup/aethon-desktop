@@ -336,6 +336,12 @@ for (const product of Object.keys(PRODUCTS)) {
   };
   all[product] = body;
   writeFileSync(join(versionDir, `${product}.json`), JSON.stringify(body, null, 2) + '\n');
+  // The desktop shell asks one short URL for its own update: /<product>/latest.json. Same body as
+  // this product's entry in the fleet feed, generated from the same release data, so an app that
+  // reads either gets one answer and neither can drift from the other.
+  const latestDir = join(OUT, product);
+  mkdirSync(latestDir, { recursive: true });
+  writeFileSync(join(latestDir, 'latest.json'), JSON.stringify(body, null, 2) + '\n');
   for (const [os, v] of Object.entries(platforms)) {
     const d = join(versionDir, product);
     mkdirSync(d, { recursive: true });
