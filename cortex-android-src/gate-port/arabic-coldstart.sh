@@ -7,37 +7,90 @@
 # side the first ink sits on - so a page that flashed English and then corrected itself would show the
 # English frame in the strip and fail here.
 #
+# Run 48252846814 was the first attempt and it measured the launcher twice: this file resolved the repo
+# root one level too high, so adb could not find the APK, nothing was installed, the locale call named a
+# package that was not there, and both strips were the same home screen - the Arabic one "passing". Every
+# step below now refuses to continue when its input is missing, and the measure refuses a strip that is
+# the same frame as the control's.
+#
 # env: APK (required), PKG (required: the package the APK declares, e.g. from apk-package.py)
 set -u
 PKG=${PKG:?arabic-coldstart.sh needs PKG - the package the APK declares}
 APK=${APK:?arabic-coldstart.sh needs APK}
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../../.." && pwd)
-cd "$ROOT" || exit 1
-mkdir -p ev/ar ev/en
 
-set_locale() {
-  if adb shell cmd locale set-app-locales "$PKG" --locales "$1" >/dev/null 2>&1; then return 0; fi
-  adb root >/dev/null 2>&1
-  adb shell setprop persist.sys.locale "$1" >/dev/null 2>&1
-  return 0
+# The repo root is the checkout, not "three levels up" from this file. Prefer the workspace GitHub
+# hands the step; fall back to two levels up from cortex-android-src/gate-port.
+if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "$GITHUB_WORKSPACE/cortex-android-src/gate-port" ]; then
+  ROOT=$GITHUB_WORKSPACE
+else
+  ROOT=$(cd "$HERE/../.." && pwd)
+fi
+[ -d "$ROOT/cortex-android-src/gate-port" ] || {
+  echo "FAIL: $ROOT does not hold cortex-android-src/gate-port, so the repo root is not known"
+  exit 1
 }
 
+# adb resolves a relative path against the adb server's working directory, not this shell's.
+case "$APK" in /*) ;; *) APK="$PWD/$APK" ;; esac
+cd "$ROOT" || exit 1
+mkdir -p ev/ar ev/en
+echo "== repo root $ROOT"
+echo "== apk $APK"
+
+fail() { echo "FAIL: $*"; exit 1; }
+
 echo "== install $(basename "$APK")"
+[ -f "$APK" ] || fail "no APK at $APK"
 adb install -r -g "$APK" 2>&1 | tail -1
+adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx "package:$PKG" \
+  || fail "the APK is not installed as $PKG, so nothing below would measure the app"
+
+set_locale() {
+  local want=$1 got
+  adb shell cmd locale set-app-locales "$PKG" --locales "$want" >/dev/null 2>&1
+  got=$(adb shell cmd locale get-app-locales "$PKG" 2>/dev/null | tr -d '\r' | tail -1)
+  case "$got" in
+    *"$want"*) echo "== $want: app locale $got"; return 0 ;;
+  esac
+  echo "== $want: the app locale did not take (cmd said: ${got:-nothing})"
+  adb root >/dev/null 2>&1
+  adb shell setprop persist.sys.locale "$want" >/dev/null 2>&1
+  got=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
+  case "$got" in
+    *"$want"*) echo "== $want: system locale $got"; return 0 ;;
+  esac
+  fail "could not make $want the language (system says: ${got:-nothing}); a strip taken now would not be a $want start"
+}
 
 run_one() {
-  lang=$1; out=$2
+  local lang=$1 out=$2 n k
   set_locale "$lang"
-  echo "== $lang: app locale $(adb shell cmd locale get-app-locales "$PKG" 2>/dev/null | tr -d '\r' | tail -1)"
   adb shell am force-stop "$PKG" >/dev/null 2>&1
   sleep 1
   rm -rf /tmp/frames; mkdir -p /tmp/frames
   ACT="$PKG/.MainActivity" FRAMES=40 CAPTURE_SIZE=390x844 CAPTURE_DENSITY=240 \
     bash "$HERE/capture.sh" > "/tmp/capture-$lang.txt" 2>&1 || echo "capture exited $? (frames may still be there)"
+  # The launch line in the capture log says whether anything was actually started.
+  if grep -q 'does not exist' "/tmp/capture-$lang.txt"; then
+    fail "$lang: the launch named an activity that does not exist, so the strip is not the app"
+  fi
+  # What is actually on screen at the end of the strip. The launcher looked like a measurement once
+  # (run 48252846814); the pixels can not tell the app from a home screen, but this can.
+  resumed=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
+    | grep -E 'mResumedActivity|topResumedActivity' | head -1)
+  case "$resumed" in
+    "") echo "== $lang: resumed activity unknown (dumpsys named none); the pixel guards still apply" ;;
+    *"$PKG"*) echo "== $lang: on screen at the end of the strip: $resumed" ;;
+    *) fail "$lang: $PKG is not the resumed activity after the strip, so the launch did not take or the app died during it: $resumed" ;;
+  esac
   n=$(ls /tmp/frames/f*.png 2>/dev/null | wc -l)
   echo "== $lang: $n frame(s) in the strip"
+  [ "$n" -gt 0 ] || fail "$lang: no frames were captured, so nothing was measured"
   cp /tmp/frames/f*.png "$out"/ 2>/dev/null || true
+  k=$(ls "$out"/f*.png 2>/dev/null | wc -l)
+  [ "$k" -gt 0 ] || fail "$lang: the frames did not reach $out, so the evidence would not survive the run"
+  echo "== $lang: $k frame(s) in $out"
 }
 
 run_one ar-EG ev/ar
@@ -45,6 +98,6 @@ run_one en-US ev/en
 
 echo "== the first frame that carries ink"
 rc=0
-python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl || rc=1
-python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr || rc=1
+python3 "$HERE/dir-of-first-ink.py" ev/ar --expect rtl --other ev/en || rc=1
+python3 "$HERE/dir-of-first-ink.py" ev/en --expect ltr --other ev/ar || rc=1
 exit $rc

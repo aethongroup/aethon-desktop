@@ -57,13 +57,13 @@ jobs:
         uses: ./.github/actions/android-emu
         with:
           script: |
-            APK=$(ls CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) bash cortex-android-src/gate-port/arabic-coldstart.sh
+            APK=$(realpath CORTEX-*Android-*.apk | head -1) PKG=$(cat apk-package.txt) bash cortex-android-src/gate-port/arabic-coldstart.sh
       - name: The frames, whatever happened
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cortex-arabic-coldstart
           path: |
-            ev/
+            ${{ github.workspace }}/ev/
             /tmp/capture-*.txt
           if-no-files-found: warn
