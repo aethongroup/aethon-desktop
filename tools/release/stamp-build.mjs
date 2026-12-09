@@ -59,12 +59,22 @@ console.log(`stamped ${page} with build ${build} (${bytes} bytes, sha256 ${(awai
  * index.html for /version.json: a 200 with 640 KB of HTML, which reads as a hit and parses as nothing.
  * The build id comes from the service worker's cache name, the same source the meta stamp uses, so the
  * two can never be written from different numbers. */
-const version = { product: 'prism', build };
+/* The product version comes from package.json next to the app tree (prism/desk-src/package.json), the same
+ * file the desktop and Android builds are held to, so every platform reports one number and nobody types
+ * it here. A tree with no readable semver fails the build rather than publishing a null. */
+const pkgPath = path.join(src, '..', 'package.json');
+let productVersion = '';
+try { productVersion = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || ''; } catch (e) { /* reported below */ }
+if (!/^\d+\.\d+\.\d+$/.test(productVersion)) {
+  console.error(`FAIL [stamp-build]: ${pkgPath} carries no x.y.z version (read ${JSON.stringify(productVersion)}), so /version.json would publish none`);
+  process.exit(1);
+}
+const version = { product: 'prism', build, version: productVersion };
 const versionPath = path.join(out, 'version.json');
 fs.writeFileSync(versionPath, JSON.stringify(version, null, 2) + '\n');
 const reread = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
-if (reread.build !== build || reread.product !== 'prism') {
+if (reread.build !== build || reread.product !== 'prism' || reread.version !== productVersion) {
   console.error(`FAIL [stamp-build]: version.json reads ${JSON.stringify(reread)}, expected build ${build}`);
   process.exit(1);
 }
-console.log(`wrote ${versionPath} with build ${build}`);
+console.log(`wrote ${versionPath} with build ${build}, version ${productVersion}`);

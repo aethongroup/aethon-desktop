@@ -26,7 +26,8 @@ rm -rf "$OUT"
 node tools/release/stamp-build.mjs --src "$APP" --out "$OUT"
 node tools/release/page-integrity.mjs "$OUT" --require-stamp
 # The machine-readable answer has to be in the bytes being deployed, and it has to be this build.
-jq -e --arg b "$B" '.build==$b and .product=="prism"' "$OUT/version.json" >/dev/null \
+PV=$(jq -r .version prism/desk-src/package.json)
+jq -e --arg b "$B" --arg v "$PV" '.build==$b and .product=="prism" and .version==$v' "$OUT/version.json" >/dev/null \
   || { echo "FAIL: the built version.json does not carry $B"; cat "$OUT/version.json" 2>/dev/null | head -c 200; echo; exit 1; }
 node tools/release/check-cache-version.mjs --pre "$APP"
 node tools/release/i18n_served_gate.mjs "$OUT" | tail -2
