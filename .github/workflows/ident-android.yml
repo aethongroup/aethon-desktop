@@ -44,6 +44,7 @@ on:
         default: 'https://sentrix.aethongroup.workers.dev'
 permissions:
   contents: write
+  actions: write   # to dispatch the download feed rebuild once the releases are public
 concurrency:
   group: ident-android
   cancel-in-progress: false
@@ -149,6 +150,12 @@ jobs:
           gh release create "$TAG" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
+
+      - name: Ask the download feed to rebuild
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
 
       - name: The route an existing install asks
         shell: bash

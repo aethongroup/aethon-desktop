@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to dispatch the download feed rebuild once the release is public
 
 concurrency:
   group: lucid-control-gate-${{ inputs.tag }}
@@ -83,6 +84,13 @@ jobs:
           gh release list --repo ${{ github.repository }} --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' \
             | grep -qx "${{ inputs.tag }}" || { echo "FAIL: ${{ inputs.tag }} did not appear in the published list the download worker reads"; exit 1; }
           echo "${{ inputs.tag }} is published: the gate passed, so this is what the download link serves"
+
+      - name: Ask the download feed to rebuild
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
 
       - name: Keep the evidence, whatever happened
         if: always()

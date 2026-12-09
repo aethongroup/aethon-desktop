@@ -294,6 +294,9 @@ jobs:
     needs: [linux, windows, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write   # to dispatch the download feed rebuild once the release is public
     steps:
       - name: Publish only when every platform's assets are on the release
         env:
@@ -312,3 +315,10 @@ jobs:
           [ "$miss" -eq 0 ] || { echo "FAIL: leaving $TAG a draft - a platform that did not publish is not a release"; exit 1; }
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           echo "$TAG is published with all three platforms"
+
+      # A release that is public and a feed that says it is not is the failure that cost three
+      # agents a night: every status green, the feed a version behind. The publish path asks.
+      - name: Ask the download feed to rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/ask-feed-rebuild.sh
