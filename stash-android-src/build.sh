@@ -32,6 +32,24 @@ case "$JAVACV" in
   *) die "javac is not 17 ($JAVACV from $(command -v javac)); a newer javac silently changes what -source 8 -bootclasspath produce" ;;
 esac
 
+# The version and the signer are inputs, never defaults. A defaulted versionName is a build
+# nobody can describe afterwards, and a defaulted keystore path is a build that signs with
+# whatever happens to sit next to this script. Both are stated by the caller or the build
+# stops here, by name.
+stage "inputs"
+[ -n "${VNAME:-}" ] || die "VNAME is not set: state the versionName this build carries (VNAME=1.0.6 or VNAME=1.0.6-test)"
+[ -n "${VCODE:-}" ] || die "VCODE is not set: state the versionCode this build carries (VCODE=7)"
+case "$VNAME" in
+  *[!A-Za-z0-9._-]*) die "VNAME '$VNAME' carries characters a versionName cannot: letters, digits, dot, dash, underscore";;
+esac
+case "$VCODE" in
+  *[!0-9]*) die "VCODE '$VCODE' is not a whole number";;
+esac
+[ "$VCODE" -ge 1 ] || die "VCODE must be 1 or more, got $VCODE"
+echo "version: versionName $VNAME versionCode $VCODE (as stated by the caller)"
+[ -n "${KS:-}" ] || die "KS is not set: state the keystore this build signs with (KS=/path/to/keystore.jks)"
+[ -f "$KS" ] || die "no keystore at $KS - set KS to the signing keystore"
+
 APP=${1:-$HERE/app}
 OUT=${2:-$HERE/out}
 AAR=${3:-/tmp/aar}
@@ -61,7 +79,7 @@ $BT/aapt2 compile --dir res -o "$OUT/res.zip"
 $BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest AndroidManifest.xml \
   --java "$OUT/gen" --extra-packages com.yausername.youtubedl_android \
   -A assets --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code "${VCODE:-1}" --version-name "${VNAME:-1.0.0}" "$OUT/res.zip"
+  --version-code "$VCODE" --version-name "$VNAME" "$OUT/res.zip"
 [ -s "$OUT/base.apk" ] || die "aapt2 produced no base.apk"
 echo "resources: $(stat -c%s "$OUT/base.apk") bytes of base.apk"
 
@@ -128,7 +146,7 @@ $BT/zipalign -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 stage "sign"
 # The keystore passphrase is never kept in this script or in the repo: a public repo would
 # publish it. Set KS_PASS_FILE (a file only the build can read) or KS_PASS.
-KS=${KS:-$HERE/keystore.jks}
+[ -n "${KS:-}" ] || die "KS is not set: state the keystore this build signs with (KS=/path/to/keystore.jks)"
 KS_ALIAS=${KS_ALIAS:-stash}
 [ -f "$KS" ] || die "no keystore at $KS - set KS to the signing keystore"
 if [ -n "${KS_PASS_FILE:-}" ]; then
@@ -141,6 +159,16 @@ fi
 $BT/apksigner sign --ks "$KS" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out "$OUT/stash.apk" "$OUT/aligned.apk"
 [ -s "$OUT/stash.apk" ] || die "apksigner produced nothing"
+
+stage "verify the build states what it was told"
+BADGE=$($BT/aapt2 dump badging "$OUT/stash.apk")
+GOTNAME=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='[0-9]*' versionName='\([^']*\)'.*/\1/p" | head -1)
+GOTCODE=$(echo "$BADGE" | sed -n "s/^package: name='[^']*' versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+[ -n "$GOTNAME" ] || die "the signed APK states no versionName"
+[ -n "$GOTCODE" ] || die "the signed APK states no versionCode"
+[ "$GOTNAME" = "$VNAME" ] || die "the APK says versionName '$GOTNAME' but VNAME is '$VNAME'"
+[ "$GOTCODE" = "$VCODE" ] || die "the APK says versionCode '$GOTCODE' but VCODE is '$VCODE'"
+echo "version: the APK carries versionName $GOTNAME versionCode $GOTCODE, as stated"
 
 stage "verify signature"
 $BT/apksigner verify "$OUT/stash.apk" || die "the signed APK does not verify"
@@ -166,7 +194,7 @@ if [ "$TESTBUILD" = "1" ]; then
   mv "$OUT/stash.apk" "$OUT/stash-test-$VNAME.apk"
   H=$(sha256sum "$OUT/stash-test-$VNAME.apk" | cut -d" " -f1)
   [ ${#H} -eq 64 ] || die "could not hash the test build"
-  { echo "TEST BUILD ONLY - not a shipping artifact."; echo "versionName $VNAME versionCode ${VCODE:-1}"; echo "sha256 $H"; echo "signer certificate $CERT"; echo "Publish on a test tag marked pre-release, never as a normal release next to the shipping app."; } > "$OUT/TEST-ONLY.txt"
+  { echo "TEST BUILD ONLY - not a shipping artifact."; echo "versionName $VNAME versionCode $VCODE"; echo "sha256 $H"; echo "signer certificate $CERT"; echo "Publish on a test tag marked pre-release, never as a normal release next to the shipping app."; } > "$OUT/TEST-ONLY.txt"
   echo "TEST BUILD OK -> $OUT/stash-test-$VNAME.apk"; ls -lh "$OUT/stash-test-$VNAME.apk"; cat "$OUT/TEST-ONLY.txt"
 else
   H=$(sha256sum "$OUT/stash.apk" | cut -d" " -f1)
