@@ -410,5 +410,10 @@ A `pages deploy` of `forge-site` would take those routes away. The static page i
 byte-identical to the live one (md5 6987655adaec990d5c46802def065723), so the fix is in the source and
 waiting on a deploy that carries the original Functions.
 
+A generated site is a snapshot, so this fix reaches only sites generated from now on. Everything FORGE
+already generated is static HTML carrying the old colours, and regenerating it is a user action, not a
+deploy. Do not read a comparison of two generated sites as a regression or as a failed deploy: they were
+made on different days.
+
 Rule: measure contrast on the composited pixels, per glyph, and quote the worst percentile rather than the
 average. An average ratio passes exactly where the page is unreadable.
