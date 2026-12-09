@@ -135,6 +135,15 @@ jobs:
           FETCHED_FROM=$(sed -n 's/^FETCHED_FROM=//p' "$FETCH_LOG" | head -1)
           echo "fetch: ${FETCHED_FROM:-$SITE} -> $(wc -c < work/renderer/index.html) byte index.html, shell stamp $SHELL_BUILD"
           echo "shell fetched: $SHELL_BUILD"
+          # The tree moves under a build. 0.1.3 fetched v87 at 04:47:35Z and v89 went live at 04:51:50Z,
+          # so the package would have shipped the tree from before the settings screen - and nothing in
+          # the log made that gap visible without reconstructing it afterwards. Print the time this job
+          # fetched, the stamp it got, and the time that deployment says it went live, side by side.
+          FETCH_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          DEPLOYED_AT=$(curl -sS "${FETCHED_FROM:-$SITE}/build.json" 2>/dev/null \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('deployed_at','unknown'))" 2>/dev/null) \
+            || DEPLOYED_AT=unknown
+          echo "fetch timing: packed $SHELL_BUILD at $FETCH_AT; that deployment's build.json says deployed_at ${DEPLOYED_AT:-unknown}"
           # The address handed on is the one the fetcher read, not the argument: a package that records a
           # moving alias as the place it came from names something that may never have served these bytes.
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
@@ -307,7 +316,10 @@ jobs:
           # dmg.title is macro-expanded - the template's own default is "${productName} ${version}" and
           # the 0.1.2 run mounted a volume called "Nur 0.1.2" - so ${arch} expands here too and each
           # image gets its own volume.
-          npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION \${arch}"
+          # No space before ${arch}: the macro brings its own separator, so "Nur 0.1.3 ${arch}" came out
+          # as the volume "Nur 0.1.3 -arm64" - a name a person sees in Finder and reads as something
+          # having gone wrong. "$PRODUCT $VERSION${arch}" gives "Nur 0.1.3-arm64".
+          npx electron-builder@25.1.8 --mac --publish never --config.dmg.title="$PRODUCT $VERSION\${arch}"
           # The name to look for is the one electron-builder actually created. On 9 Dec the title
           # "$PRODUCT $VERSION ${arch}" produced the volumes "Nur 0.1.3 -x64" and "Nur 0.1.3 -arm64" -
           # the macro expands with a leading hyphen - so the detach below searched for a name nothing
