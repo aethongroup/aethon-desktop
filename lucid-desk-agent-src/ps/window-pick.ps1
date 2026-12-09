@@ -182,6 +182,9 @@ function Wait-WindowTitle {
 # "did we read the page" decision is not tangled up with reading it.
 function Find-PageText {
   param([string[]]$Names, [string]$Pattern = 'Example Domain')
+  # An empty pattern matches every string, so a token that failed to resolve
+  # would turn this into "found" and the row into a pass on any page at all.
+  if (-not $Pattern) { return @{ found = $false; elements = 0; matched = @(); sample = @(); reason = 'no_pattern' } }
   $clean = @($Names | Where-Object { $_ })
   $hit = @($clean | Where-Object { $_ -match $Pattern })
   return @{
@@ -213,7 +216,7 @@ function Get-ReadTargets {
 # rule that turns attempts into a status is a function with fixtures rather than
 # a paragraph inside a Check block.
 function Resolve-BrowserOutcome {
-  param($Attempts, $Found, [bool]$AccessibilityFlag)
+  param($Attempts, $Found, [bool]$AccessibilityFlag, [string[]]$Sample)
   $total = 0
   $anyOk = $false
   foreach ($a in @($Attempts)) {
@@ -235,5 +238,94 @@ function Resolve-BrowserOutcome {
     }
     return @{ status = 'fail'; reason = 'tree_empty'; elements = 0; hint = 'no accessible tree was exposed by any window of the browser' }
   }
-  return @{ status = 'fail'; reason = 'page_text_not_in_the_tree'; elements = $total }
+  # A tree with content that is not the page: Edge's first-run theme screen, a
+  # captive portal, an error page, a cookie wall. Run 48432128430 read 29
+  # elements of "Make Microsoft Edge your own" while the check navigated to a
+  # page it did not control, and the old reason for that was
+  # page_text_not_in_the_tree, which describes a tree that lacked the page
+  # rather than a page that was not the right one.
+  return @{
+    status = 'fail'
+    reason = 'content_is_not_the_page'
+    elements = $total
+    sample = @($Sample | Select-Object -First 12)
+  }
+}
+
+# The gate is the page's content, not its title. Run 48432128430 showed why: a
+# browser sitting on Edge's first-run screen has no title at all, so a wait on
+# the title would have run out while the page was fine, and a wait on "any
+# elements at all" would have passed on a screen that was not the page. So the
+# wait asks for a string that exists nowhere else, which is the one thing a
+# first-run screen, a captive portal, an error page and a cookie wall cannot
+# contain.
+function Wait-PageContent {
+  param(
+    [scriptblock]$Probe,
+    [string]$Expect,
+    [int]$TimeoutMs = 12000,
+    [int]$IntervalMs = 800
+  )
+  $attempts = New-Object System.Collections.ArrayList
+  $waited = 0
+  $n = 0
+  $lastNames = @()
+  $lastTitle = ''
+  $errors = 0
+  while ($true) {
+    $n++
+    $names = @()
+    $title = ''
+    $probeError = ''
+    try {
+      $r = & $Probe $n
+      if ($r -is [System.Collections.IDictionary]) {
+        if ($r.Contains('elements')) { $names = @($r.elements) }
+        elseif ($r.Contains('names')) { $names = @($r.names) }
+        if ($r.Contains('title')) { $title = [string]$r.title }
+      } elseif ($r) {
+        $names = @($r)
+      }
+    } catch {
+      $probeError = $_.Exception.Message
+      $errors++
+    }
+    if ($names.Count -gt 0) { $lastNames = $names }
+    if ($title) { $lastTitle = $title }
+    $found = Find-PageText -Names $names -Pattern $Expect
+    [void]$attempts.Add(@{
+      attempt = $n; waited_ms = $waited; elements = $names.Count
+      found = [bool]$found.found; title = $title; error = $probeError
+    })
+    if ($found.found) {
+      return @{ ok = $true; elements = $names; matched = @($found.matched); attempts = @($attempts); waited_ms = $waited; title = $title }
+    }
+    if ($waited -ge $TimeoutMs) { break }
+    Start-Sleep -Milliseconds $IntervalMs
+    $waited += $IntervalMs
+  }
+  # The wait reports what it saw. The verdict on what that means belongs to
+  # Resolve-BrowserOutcome, so there is one place that decides a row's reason.
+  return @{
+    ok = $false
+    elements = $lastNames
+    attempts = @($attempts)
+    waited_ms = $waited
+    title = $lastTitle
+    probe_error = ($errors -gt 0 -and $errors -eq $attempts.Count)
+  }
+}
+
+# The URL a local fixture page is opened with. A cast to [System.Uri] on a bare
+# path gives a relative Uri and an empty AbsoluteUri, which would have asked the
+# browser for nothing and then reported on whatever it showed instead. Built
+# from the path, escaped, and tested.
+function Get-FileUri {
+  param([string]$Path)
+  if (-not $Path) { return '' }
+  $norm = $Path -replace '\\', '/'
+  $escaped = [System.Uri]::EscapeUriString($norm)
+  if ($escaped -match '^[A-Za-z]:') { return 'file:///' + $escaped }
+  if ($escaped.StartsWith('/')) { return 'file://' + $escaped }
+  return 'file:///' + $escaped
 }

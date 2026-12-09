@@ -12,7 +12,8 @@ param(
   [string]$Name = '',
   [string]$Path = '',
   [long]$Handle = 0,
-  [int]$WaitMs = 12000
+  [int]$WaitMs = 12000,
+  [string]$Profile = ''
 )
 $ErrorActionPreference = 'Stop'
 $browserNames = @('chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'iexplore')
@@ -160,7 +161,16 @@ public class LucidWin {
     $flag = $false
     try {
       if ($exe) {
-        Start-Process -FilePath $exe -ArgumentList @('--force-renderer-accessibility', '--no-first-run', '--no-default-browser-check', $Path) | Out-Null
+        # A profile of its own, so a first-run flow cannot stand in front of the
+        # page: the flags suppress it and the directory keeps it suppressed on
+        # the next run. Hygiene, not the check - the check is the known string.
+        $args = @('--force-renderer-accessibility', '--no-first-run', '--no-default-browser-check')
+        if ($Profile) {
+          New-Item -ItemType Directory -Path $Profile -Force | Out-Null
+          $args += ('--user-data-dir=' + $Profile)
+        }
+        $args += $Path
+        Start-Process -FilePath $exe -ArgumentList $args | Out-Null
         $via = 'exe'
         $flag = $true
       } else {
@@ -207,6 +217,7 @@ public class LucidWin {
       via = $via
       exe = $exe
       accessibility_flag = $flag
+      profile = $Profile
       handle = [int64]$top.handle
       title = [string]$top.title
       class = [string]$top.class

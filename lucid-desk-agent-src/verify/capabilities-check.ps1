@@ -177,9 +177,23 @@ Check 'pdf-notes' {
 # ---------- browser ----------
 
 Check 'browser-opens-and-reads' {
-  $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path 'https://example.com/' -WaitMs 15000 | ConvertFrom-Json
+  # The page is ours. A string that exists nowhere else is the check: a first-run
+  # screen, a captive portal, an error page and a cookie wall all fail it, and no
+  # one of them can pass it. Run 48432128430 read 29 elements of Edge's "Make
+  # Microsoft Edge your own" while the check navigated to example.com, and every
+  # one of those elements was real - the page was simply not the one asked for.
+  $token = 'LUCID-READ-CHECK-7F3A'
+  $page = Join-Path $OutDir 'read-check.html'
+  $html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>LUCID read check</title></head>' +
+          '<body><h1>' + $token + '</h1><p>صفحة يقرأها لوسيد.</p></body></html>'
+  [System.IO.File]::WriteAllText($page, $html, (New-Object System.Text.UTF8Encoding($false)))
+  $uri = Get-FileUri -Path $page
+  if (-not $uri) { return @{ status = 'fail'; reason = 'fixture_uri_missing'; page = $page } }
+  $profile = Join-Path $OutDir 'browser-profile'
+
+  $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path $uri -WaitMs 12000 -Profile $profile | ConvertFrom-Json
   if (-not $open.ok) {
-    return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; exe = [string]$open.exe; via = [string]$open.via }
+    return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; exe = [string]$open.exe; via = [string]$open.via; uri = $uri }
   }
 
   # Which window is the page is decided by class, not by whatever the process
@@ -198,44 +212,37 @@ Check 'browser-opens-and-reads' {
       accessibility_flag = [bool]$open.accessibility_flag
       via = [string]$open.via
       exe = [string]$open.exe
+      uri = $uri
     }
   }
 
   $focus = & (Join-Path $psDir 'apps.ps1') -Mode 'focus' -Handle $pick.handle | ConvertFrom-Json
 
-  # The page's title, not the browser's: bounded, and every attempt is kept, so
-  # "it never arrived" and "we looked once, too early" stay different facts.
+  # Read the frame and the renderer's own child window, and keep asking until the
+  # string appears. The title is recorded but it is not the gate: the first-run
+  # screen that fooled the last run had no title at all.
   $probe = {
     param($n)
-    $w = & (Join-Path $psDir 'apps.ps1') -Mode 'window' -Handle $pick.handle | ConvertFrom-Json
-    @{ title = [string]$w.title }
-  }
-  $titleWait = Wait-WindowTitle -Probe $probe -TimeoutMs 12000 -IntervalMs 800 -Until 'Example'
-
-  # Read the frame first, then the renderer's own child window. Chromium keeps
-  # the page in Chrome_RenderWidgetHostHWND, and a dump on the frame alone is the
-  # toolbar: New Tab, the address bar, and nothing of the page.
-  $kids = & (Join-Path $psDir 'apps.ps1') -Mode 'children' -Handle $pick.handle | ConvertFrom-Json
-  $targets = Get-ReadTargets -Frame @{ handle = $pick.handle; class = $pick.class } -Children @($kids.windows)
-
-  $attempts = @()
-  $names = @()
-  $source = ''
-  foreach ($t in $targets) {
-    $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $t.handle -Max 400 | ConvertFrom-Json
-    $got = @()
-    if ($d.ok -and $d.elements) { $got = @($d.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ }) }
-    $attempts += [ordered]@{
-      target = [string]$t.kind; handle = [int64]$t.handle; class = [string]$t.class
-      elements = $got.Count; ok = [bool]$d.ok
-      error = $(if ($d.ok) { '' } else { [string]$d.reason })
+    $kids = & (Join-Path $psDir 'apps.ps1') -Mode 'children' -Handle $pick.handle | ConvertFrom-Json
+    $targets = Get-ReadTargets -Frame @{ handle = $pick.handle; class = $pick.class } -Children @($kids.windows)
+    $names = @()
+    $script:lastSource = ''
+    foreach ($t in $targets) {
+      $d = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle $t.handle -Max 250 | ConvertFrom-Json
+      if ($d.ok -and $d.elements) {
+        $names += @($d.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ })
+      }
+      $hit = Find-PageText -Names $names -Pattern $token
+      if ($hit.found) { $script:lastSource = [string]$t.kind; break }
     }
-    $found = Find-PageText -Names $got -Pattern 'Example Domain'
-    if ($found.found) { $names = $got; $source = [string]$t.kind; break }
+    $w = & (Join-Path $psDir 'apps.ps1') -Mode 'window' -Handle $pick.handle | ConvertFrom-Json
+    @{ elements = $names; title = [string]$w.title }
   }
+  $wait = Wait-PageContent -Probe $probe -Expect $token -TimeoutMs 12000 -IntervalMs 800
 
   $row = @{
-    window = [string]$pick.title
+    uri = $uri
+    window = [string]$wait.title
     in_front = [bool]$focus.in_front
     browser_process = [string]$pick.process
     window_class = [string]$pick.class
@@ -243,24 +250,27 @@ Check 'browser-opens-and-reads' {
     accessibility_flag = [bool]$open.accessibility_flag
     via = [string]$open.via
     exe = [string]$open.exe
-    title_wait = $titleWait
-    attempts = $attempts
+    profile = [string]$open.profile
+    expected = $token
+    content_wait = $wait
   }
 
-  $found = Find-PageText -Names $names -Pattern 'Example Domain'
-  $outcome = Resolve-BrowserOutcome -Attempts $attempts -Found $found -AccessibilityFlag ([bool]$open.accessibility_flag)
+  $found = Find-PageText -Names @($wait.elements) -Pattern $token
+  $outcome = Resolve-BrowserOutcome -Attempts @(@{ elements = @($wait.elements).Count; ok = $true }) -Found $found -AccessibilityFlag ([bool]$open.accessibility_flag) -Sample @($wait.elements)
   if ($outcome.status -ne 'pass') {
     $row.status = $outcome.status
     $row.reason = $outcome.reason
     $row.elements = $outcome.elements
+    if ($outcome.sample) { $row.sample = @($outcome.sample) }
     if ($outcome.hint) { $row.hint = $outcome.hint }
+    if ($wait.probe_error) { $row.probe_error = $true }
     return $row
   }
+
   $row.ok = $true
-  $row.text_source = $source
+  $row.text_source = $script:lastSource
   $row.elements = $found.elements
   $row.matched = @($found.matched)
-  $row.sample = @($found.sample)
   return $row
 }
 

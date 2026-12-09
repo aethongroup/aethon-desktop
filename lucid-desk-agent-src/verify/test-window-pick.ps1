@@ -127,16 +127,66 @@ function Run-Assertions {
   foreach ($x in $t) { if ($x.class -eq 'Chrome_WidgetWin_0') { $sawHidden = $true } }
   Want (-not $sawHidden) 'fixture 11: the hidden window was made a read target'
 
-  # 12. the verdict, which is where the three wrong rows came from
-  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 8; ok = $true }, @{ elements = 0; ok = $true }) -Found (Find-PageText -Names @('New Tab') -Pattern 'Example Domain') -AccessibilityFlag $true
-  Want ($o.status -eq 'fail' -and $o.reason -eq 'page_text_not_in_the_tree') ('fixture 12: toolbar-only tree gave ' + $o.reason)
-  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'Example Domain') -AccessibilityFlag $true
+  # 12. the verdict, which is where the wrong rows came from
+  $edgeFirstRun = @('Microsoft Edge', 'Make Microsoft Edge your own', 'Customize your browser theme',
+                    'Setup progress', 'Continue', 'Privacy Statement', 'Choose your theme',
+                    'Color theme', 'System', 'Light')
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = $edgeFirstRun.Count; ok = $true }) -Found (Find-PageText -Names $edgeFirstRun -Pattern 'LUCID-READ-CHECK-7F3A') -AccessibilityFlag $true -Sample $edgeFirstRun
+  Want ($o.status -eq 'fail') 'fixture 12: Edge first-run content passed the row'
+  Want ($o.reason -eq 'content_is_not_the_page') ('fixture 12: Edge first-run content gave ' + $o.reason)
+  Want (@($o.sample).Count -gt 0) 'fixture 12: the row does not say what it read instead'
+
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'x') -AccessibilityFlag $true
   Want ($o.reason -eq 'renderer_accessibility_unavailable') ('fixture 12: empty tree with the flag gave ' + $o.reason)
   Want ($o.hint) 'fixture 12: the flag case does not say what it means'
-  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'Example Domain') -AccessibilityFlag $false
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }) -Found (Find-PageText -Names @() -Pattern 'x') -AccessibilityFlag $false
   Want ($o.reason -eq 'tree_empty') ('fixture 12: empty tree without the flag gave ' + $o.reason)
-  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 0; ok = $true }, @{ elements = 12; ok = $true }) -Found (Find-PageText -Names @('Example Domain', 'More information...') -Pattern 'Example Domain') -AccessibilityFlag $true
+  $o = Resolve-BrowserOutcome -Attempts @(@{ elements = 29; ok = $true }) -Found (Find-PageText -Names @('LUCID-READ-CHECK-7F3A', 'صفحة يقرأها لوسيد.') -Pattern 'LUCID-READ-CHECK-7F3A') -AccessibilityFlag $true
   Want ($o.status -eq 'pass') ('fixture 12: a page that was read did not pass, reason ' + $o.reason)
+
+  # 13. the content wait: the gate is the string, not the title and not "some elements"
+  $script:pages = @(
+    @{ elements = @(); title = '' },
+    @{ elements = @('Microsoft Edge', 'Continue'); title = '' },
+    @{ elements = @('LUCID-READ-CHECK-7F3A', 'صفحة يقرأها لوسيد.'); title = 'LUCID read check' }
+  )
+  $script:pi = 0
+  $probe = { param($n) $p = $script:pages[$script:pi]; $script:pi++; $p }
+  $w = Wait-PageContent -Probe $probe -Expect 'LUCID-READ-CHECK-7F3A' -TimeoutMs 200 -IntervalMs 10
+  Want ($w.ok -eq $true) 'fixture 13: the page string was not accepted'
+  Want ($w.attempts.Count -eq 3) ('fixture 13: attempts is ' + $w.attempts.Count)
+  Want (@($w.matched).Count -gt 0) 'fixture 13: nothing was reported as matched'
+
+  # a browser parked on a screen that is not the page never becomes ok
+  $probe = { param($n) @{ elements = @('Microsoft Edge', 'Make Microsoft Edge your own'); title = '' } }
+  $w = Wait-PageContent -Probe $probe -Expect 'LUCID-READ-CHECK-7F3A' -TimeoutMs 40 -IntervalMs 10
+  Want ($w.ok -eq $false) 'fixture 13: a first-run screen passed the wait'
+  Want (@($w.elements).Count -gt 0) 'fixture 13: the wait lost what it read'
+  Want ($w.attempts.Count -ge 2) ('fixture 13: it did not wait, attempts=' + $w.attempts.Count)
+
+  $probe = { param($n) throw 'uia is not answering' }
+  $w = Wait-PageContent -Probe $probe -Expect 'x' -TimeoutMs 30 -IntervalMs 10
+  Want ($w.ok -eq $false) 'fixture 13: a throwing probe was accepted'
+  Want ($w.probe_error -eq $true) 'fixture 13: a throwing probe is not flagged'
+
+  # 14. the fixture URL: a bare path must not become an empty URL
+  Want ((Get-FileUri -Path 'C:\work dir\read-check.html') -eq 'file:///C:/work%20dir/read-check.html') ('fixture 14: windows path gave ' + (Get-FileUri -Path 'C:\work dir\read-check.html'))
+  Want ((Get-FileUri -Path '/tmp/read-check.html') -eq 'file:///tmp/read-check.html') ('fixture 14: posix path gave ' + (Get-FileUri -Path '/tmp/read-check.html'))
+  Want ((Get-FileUri -Path '') -eq '') 'fixture 14: an empty path gave a URL'
+
+  # 15. the row builds its probe inside the check body and the wait invokes it
+  # from another function: the probe must still see the token it was built with,
+  # and an empty pattern must never count as found.
+  function Invoke-ProbeLikeTheWait { param($b) & $b 1 }
+  $body = {
+    $token = 'LUCID-READ-CHECK-7F3A'
+    $probe = { param($n) @{ elements = @('LUCID-READ-CHECK-7F3A'); seen = $token } }
+    Invoke-ProbeLikeTheWait $probe
+  }
+  $seen = & $body 1
+  Want ($seen.seen -eq 'LUCID-READ-CHECK-7F3A') 'fixture 15: the probe lost the token it was built with'
+  $f = Find-PageText -Names @('anything at all') -Pattern ''
+  Want ($f.found -eq $false) 'fixture 15: an empty pattern counted as found'
 
   return $script:checkFails
 }
