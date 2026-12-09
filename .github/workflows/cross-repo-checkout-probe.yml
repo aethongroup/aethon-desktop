@@ -59,16 +59,20 @@ jobs:
           set -e
           echo "the repository's own GITHUB_TOKEN: ${{ steps.own.outcome }}"
           echo "the stored secret ${{ inputs.token_secret }}: ${{ steps.stored.outcome }}"
+          # A checkout that fails still leaves a .git directory behind with no commits in it, and reading
+          # the log of that empty repository is an error, not an answer: the first run of this probe
+          # reported the stored token as "success" and then went red on "your current branch 'master'
+          # does not have any commits yet". The test is whether HEAD resolves, not whether .git exists.
           for d in own stored; do
             echo "--- $d"
-            if [ -d "$d/.git" ]; then
+            if [ -d "$d/.git" ] && git -C "$d" rev-parse --verify -q HEAD >/dev/null 2>&1; then
               git -C "$d" log -1 --oneline
               echo "files at the top level: $(ls -1 "$d" | wc -l)"
             else
               echo "nothing checked out"
             fi
           done
-          if [ -d "stored/.git" ]; then
+          if [ -d "stored/.git" ] && git -C stored rev-parse --verify -q HEAD >/dev/null 2>&1; then
             echo "VERDICT: a workflow in this repository can read ${{ inputs.repository }} with ${{ inputs.token_secret }}, so a build that lives here and checks that repository out runs on this repository's minutes."
           else
             echo "VERDICT: the stored token could not read ${{ inputs.repository }}, so this pattern needs a token with repo scope on that repository before any workflow is moved."
