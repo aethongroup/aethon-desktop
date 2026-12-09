@@ -131,7 +131,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const info=await ev('JSON.stringify({len:(document.body.innerText||"").length,build:String((window.__lucidOtaState||{}).build||"")})');
   console.log('ui: '+info);
   if(JSON.parse(info).len<200){console.log('FAIL: UI did not render');process.exit(1);}
-  if(JSON.parse(info).build!==('v'+process.env.EXPECT_WEB)){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build+' expected v'+process.env.EXPECT_WEB);process.exit(1);}
+  if(JSON.parse(info).build!==process.env.EXPECT_WEB){console.log('FAIL: packaged web is not the expected build: '+JSON.parse(info).build+' expected '+process.env.EXPECT_WEB);process.exit(1);}
 
   const shell=await ev('(function(){var a=document.getElementById("appbar");var dots=a?a.querySelectorAll(".ab-dot"):[];var cs=getComputedStyle,arr=[];for(var i=0;i<dots.length;i++){arr.push(cs(dots[i]).backgroundColor)}return JSON.stringify({appbar:!!a,dots:dots.length,colors:arr})})()');
   console.log('shell: '+shell);
