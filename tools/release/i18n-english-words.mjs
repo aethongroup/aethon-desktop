@@ -34,7 +34,7 @@ const BASELINE = opt('baseline', DIR === join(WEB, 'i18n')
   : join('tools', 'release', 'baselines', 'i18n-english-words',
       DIR.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json'));
 /* Not locale packs: release metadata that happens to sit beside them. */
-const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US']);
+const META = new Set(['notice', 'complete', 'unreferenced', 'index', 'MANIFEST', 'en', 'en-US', 'provenance']);
 
 /* The word set and the Unicode boundary live in one file, shared with the PRISM copy of this
    gate: two copies of the list is how the same boundary bug had to be fixed twice in one night. */
@@ -43,20 +43,38 @@ const RE = englishWordRx();
 function loadPack(file, dir = DIR) {
   const src = readFileSync(join(dir, file), 'utf8');
   if (file.endsWith('.json')) return JSON.parse(src);
-  const m = src.match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
-  if (!m) throw new Error(file + ': not a keyed object literal');
-  return new Function('return (' + m[1] + ');')();
+  /* The object does not have to be the last thing in the file. Forty EON packs carry a comment after the
+     assignment ("EONP is a protocol name, so its value is EONP in every language"), and the pattern this
+     replaces demanded that the closing brace end the file. Those forty threw, the caller skipped them with
+     a bare `continue`, and the scan printed "58 pack(s)" for a directory of 98: a gate reading 59% of the
+     tree and reporting a number that looks like all of it. An ig value carrying the English word "the"
+     sat unread the whole time. Find the assignment, then take the object by brace depth, so whatever
+     follows it is none of this function's business. */
+  const at = src.search(/\]\s*=\s*\{/);
+  if (at < 0) throw new Error(file + ': not a keyed object literal');
+  const open = src.indexOf('{', at);
+  let depth = 0, end = -1, inStr = null, esc = false;
+  for (let i = open; i < src.length; i++) {
+    const c = src[i];
+    if (inStr) { if (esc) { esc = false; continue; } if (c === '\\') { esc = true; continue; } if (c === inStr) inStr = null; continue; }
+    if (c === '"' || c === "'" || c === '`') { inStr = c; continue; }
+    if (c === '{') depth++;
+    else if (c === '}') { depth--; if (!depth) { end = i; break; } }
+  }
+  if (end < 0) throw new Error(file + ': unbalanced object literal');
+  return new Function('return (' + src.slice(open, end + 1) + ');')();
 }
 
 function scanPacks(dir = DIR) {
   const hits = [];
+  const unreadable = [];
   let read = 0;
   const codesRead = new Set();
   for (const f of readdirSync(dir).filter(f => f.endsWith('.js') || f.endsWith('.json'))) {
     const code = f.replace(/\.(js|json)$/, '');
     if (META.has(code)) continue; /* the source itself is English on purpose, and metadata is not a pack */
     let pack;
-    try { pack = loadPack(f, dir); } catch (e) { continue; }
+    try { pack = loadPack(f, dir); } catch (e) { unreadable.push(e.message); continue; }
     if (pack && typeof pack === 'object' && Object.keys(pack).length) { read++; codesRead.add(code); }
     for (const [key, val] of Object.entries(pack)) {
       const v = String(val || '');
@@ -68,7 +86,7 @@ function scanPacks(dir = DIR) {
       if (found.length) hits.push({ code, key, val: v, words: found });
     }
   }
-  return { hits, packs: read, localesRead: codesRead.size, locales: new Set(hits.map((h) => h.code)).size };
+  return { hits, packs: read, unreadable, localesRead: codesRead.size, locales: new Set(hits.map((h) => h.code)).size };
 }
 
 function id(h) { return h.code + '\u0000' + h.key; }
@@ -119,6 +137,12 @@ const stale = [...known].filter(e => !hitIds.has(e));
 console.log('english function words: ' + hits.length + ' hit(s) in ' + scanned.locales + ' locale(s) of '
   + scanned.packs + ' pack(s), ' + scanned.localesRead + ' locale(s) read from ' + DIR
   + '; baseline ' + known.size);
+/* A pack this scan could not read is not a pack it measured, and silence about it is how forty EON packs
+   sat outside this gate for as long as they carried a comment after the assignment. Name them and fail. */
+if (scanned.unreadable.length) {
+  console.log('\nFAIL: ' + scanned.unreadable.length + ' pack(s) in ' + DIR + ' could not be read, so this pass measured less than it claims:');
+  for (const u of scanned.unreadable.slice(0, 20)) console.log('   ' + u);
+}
 if (flag('print-all')) for (const h of hits) show(h);
 else for (const h of fresh.slice(0, 12)) show(h);
 if (fresh.length > 12 && !flag('print-all')) console.log('  … ' + (fresh.length - 12) + ' more (use --print-all)');
@@ -163,6 +187,8 @@ if (!scanned.packs) {
   console.log('\nFAIL: read 0 packs in ' + DIR + ', so this pass measured nothing. Check the directory.');
   process.exit(1);
 }
+
+if (scanned.unreadable.length) process.exit(1);
 
 if (fresh.length && !flag('accept-new')) {
   console.log('\nFAIL: ' + fresh.length + ' half-translated string(s) not in the baseline. Fix them, or run '
