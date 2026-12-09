@@ -4014,44 +4014,36 @@ $("fileIn").addEventListener("change",e=>{importFiles([...e.target.files]);e.tar
 <script>
 "use strict";
 /* ---------- Sample clip generator ---------- */
+/* The sample used to be recorded: four seconds of canvas animation through MediaRecorder, so a new
+   project sat empty until the recording finished and the clip existed only after it. It is drawn once
+   instead - the same gradient, the same three glows, the same wordmark - and imported as a still. The
+   clip carries motion "float", so it moves when it plays, and nothing is recorded, so it exists on the
+   next frame rather than four seconds later. */
+function sampleCard(){
+  const cv=document.createElement("canvas");cv.width=960;cv.height=540;const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,960,540);
+  g.addColorStop(0,"#0a0618");g.addColorStop(.5,"#131038");g.addColorStop(1,"#001d1a");
+  x.fillStyle=g;x.fillRect(0,0,960,540);
+  const glow=(cx,cy,col)=>{const rg=x.createRadialGradient(cx,cy,10,cx,cy,260);
+    rg.addColorStop(0,"rgba("+col+",.5)");rg.addColorStop(1,"rgba("+col+",0)");
+    x.fillStyle=rg;x.beginPath();x.arc(cx,cy,260,0,7);x.fill();};
+  glow(300,180,"255,45,149");glow(660,220,"255,138,61");glow(480,400,"255,84,112");
+  x.textAlign="center";
+  x.fillStyle="#fff";x.font="800 84px Inter, system-ui, sans-serif";
+  x.fillText("PRISM",480,270);
+  x.fillStyle="#9aa2c8";x.font="400 26px Inter, system-ui, sans-serif";
+  x.fillText("DATUM TECHNOLOGY GROUP",480,330);
+  return cv;
+}
 async function addSampleClip(){
   try{
-    const cv=document.createElement("canvas");cv.width=960;cv.height=540;const x=cv.getContext("2d");
-    const stream=cv.captureStream(30);
-    const mime=webmMime();
-    const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6e6}:undefined);
-    const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-    const stopped=new Promise(r=>rec.onstop=r);
-    rec.start();
-    const t0=performance.now(),dur=4000;
-    await new Promise(res=>{
-      const draw=()=>{
-        const el=(performance.now()-t0)/1000;
-        const g=x.createLinearGradient(0,0,960,540);
-        g.addColorStop(0,"#0a0618");g.addColorStop(.5,"#131038");g.addColorStop(1,"#001d1a");
-        x.fillStyle=g;x.fillRect(0,0,960,540);
-        for(let i=0;i<3;i++){
-          const cx2=480+Math.sin(el*1.2+i*2.1)*320,cy2=270+Math.cos(el*0.9+i*1.7)*160;
-          const rg=x.createRadialGradient(cx2,cy2,10,cx2,cy2,240);
-          const col=i===0?"255,45,149":i===1?"255,138,61":"255,84,112";
-          rg.addColorStop(0,"rgba("+col+",.5)");rg.addColorStop(1,"rgba("+col+",0)");
-          x.fillStyle=rg;x.beginPath();x.arc(cx2,cy2,240,0,7);x.fill();
-        }
-        x.fillStyle="#fff";x.font="800 84px Inter, system-ui, sans-serif";x.textAlign="center";
-        x.globalAlpha=clamp(el*2,0,1);
-        x.fillText("PRISM",480,270+Math.sin(el*2)*14);
-        x.font="400 26px Inter, system-ui, sans-serif";x.fillStyle="#9aa2c8";
-        x.fillText("DATUM TECHNOLOGY GROUP",480,330);
-        x.globalAlpha=1;
-        if(performance.now()-t0<dur)requestAnimationFrame(draw);else res();
-      };
-      draw();
-    });
-    rec.stop();await stopped;
-    const blob=new Blob(chunks,{type:"video/webm"});
-    const f=new File([blob],"PRISM Sample.webm",{type:"video/webm"});
-    await importFiles([f]);
-    const sid=Object.keys(S.media).pop();if(sid)addClipToTimeline(sid);
+    const blob=await new Promise(r=>sampleCard().toBlob(r,"image/png"));
+    if(!blob)throw new Error("no image");
+    await importFiles([new File([blob],"PRISM Sample.png",{type:"image/png"})]);
+    const sid=Object.keys(S.media).pop();if(!sid)return;
+    addClipToTimeline(sid);
+    for(const tr of S.tracks)for(const c of tr.clips)if(c.mediaId===sid)c.motion="float";
+    drawPreview();saveProject(true);
   }catch(e){toast(T("t_sampleFailed")+e.message);}
 }
 function webmMime(){
@@ -4911,6 +4903,10 @@ async function restore(){
   }catch(e){}
   const ok=await loadState();
   if(ok)window.__pendingRestore=true;
+  /* A first launch has nothing to restore, and an editor that opens on an empty stage reads as a
+     product that has not loaded. The sample is drawn, not recorded, so it lands without holding up
+     the first paint. */
+  else addSampleClip();
   ensureProjectFonts().then(()=>drawPreview());
   primeStage();
 }
