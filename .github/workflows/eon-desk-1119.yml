@@ -62,7 +62,9 @@ jobs:
           # catch. fetch-live.py resolves every file the page loads, refuses a byte that is not what
           # it fetched, and honours EON_PIN_* when a build must reproduce a known payload.
           python3 ../../toolsrc/eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev renderer
-          mv live-pins.json /tmp/eon-live-pins.json
+          # Beside the app, not in /tmp: on the Windows runner python3 is a Windows binary and reads
+          # /tmp as C:\tmp while the shell wrote the file somewhere else entirely (run 48298446198).
+          mv live-pins.json ../live-pins.json
           npm install
           npx electron-builder@25.1.8 --linux AppImage deb --publish never
           ls -la dist
@@ -77,7 +79,7 @@ jobs:
           echo "version.json: $VJ"
           echo "$VJ" | grep -q '"product": "EON"' || { echo "FAIL: version.json does not name EON: $VJ"; exit 1; }
           echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
-          PINS=/tmp/eon-live-pins.json
+          PINS=work/live-pins.json
           [ -f "$PINS" ] || { echo "FAIL: no live-pins.json, so nothing says which web this build fetched"; exit 1; }
           FSTAMP=$(python3 -c "import json;print(json.load(open('$PINS'))['stamp'])")
           FIDX=$(python3 -c "import json;print(json.load(open('$PINS'))['index.html'])")
@@ -162,7 +164,9 @@ jobs:
           node -e "const fs=require('fs');const v=require('./package.json').version;fs.writeFileSync('renderer/version.json',JSON.stringify({product:'EON',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('renderer/version.json','utf8').replace(/\\s+/g,' '))"
           # THE WEB NEVER COMES FROM THE TARBALL. Same fetcher, same rule as the Linux job above.
           python3 ../../toolsrc/eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev renderer
-          mv live-pins.json /tmp/eon-live-pins.json
+          # Beside the app, not in /tmp: on the Windows runner python3 is a Windows binary and reads
+          # /tmp as C:\tmp while the shell wrote the file somewhere else entirely (run 48298446198).
+          mv live-pins.json ../live-pins.json
           npm install
           npx electron-builder@25.1.8 --win nsis --x64 --publish never
           ls -la dist
@@ -178,7 +182,7 @@ jobs:
           echo "version.json: $VJ"
           echo "$VJ" | grep -q '"product": "EON"' || { echo "FAIL: version.json does not name EON: $VJ"; exit 1; }
           echo "$VJ" | grep -q "\"version\": \"$APPV\"" || { echo "FAIL: version.json disagrees with package.json ($APPV): $VJ"; exit 1; }
-          PINS=/tmp/eon-live-pins.json
+          PINS=work/live-pins.json
           [ -f "$PINS" ] || { echo "FAIL: no live-pins.json, so nothing says which web this build fetched"; exit 1; }
           FSTAMP=$(python3 -c "import json;print(json.load(open('$PINS'))['stamp'])")
           FIDX=$(python3 -c "import json;print(json.load(open('$PINS'))['index.html'])")
