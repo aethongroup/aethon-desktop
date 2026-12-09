@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
+import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROUTER = resolve(HERE, 'datum-dl-worker/worker.js');
@@ -403,6 +404,55 @@ if (orderReport && orderReport.replaced.length) {
 // line's version is not taken from the tag. It is asked of the app itself, which is the only thing
 // that knows, and when the app does not carry one the field is null with the reason written next to
 // it rather than a number invented from the tag.
+/* The version a web row states has to be the version of the file the row points at. It was read from
+   the live app, which is a different artifact from the published zip: on 9 Dec the EON row said
+   1.12.12 (what aethon-eon.pages.dev reports today) while the zip the route serves is the 1.12.11
+   payload, so the row disagreed with its own bytes. Every web tree ships a version.json, so the
+   version comes out of the asset itself. The download is skipped when the tag has not moved since the
+   previous feed - the previous row is the cache - so a new release costs one download and a steady
+   feed costs none. */
+function readZipEntry(buf, name) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    if (off + 46 > buf.length || buf.readUInt32LE(off) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(off + 10);
+    const csize = buf.readUInt32LE(off + 20);
+    const nlen = buf.readUInt16LE(off + 28);
+    const elen = buf.readUInt16LE(off + 30);
+    const clen = buf.readUInt16LE(off + 32);
+    const lho = buf.readUInt32LE(off + 42);
+    const entryName = buf.toString('utf8', off + 46, off + 46 + nlen);
+    if (entryName === name) {
+      const lnameLen = buf.readUInt16LE(lho + 26);
+      const lextra = buf.readUInt16LE(lho + 28);
+      const start = lho + 30 + lnameLen + lextra;
+      const data = buf.subarray(start, start + csize);
+      return method === 0 ? Buffer.from(data) : inflateRawSync(data);
+    }
+    off += 46 + nlen + elen + clen;
+  }
+  return null;
+}
+
+async function assetVersion(url) {
+  try {
+    const res = await fetch(url, { redirect: 'follow' });
+    if (!res.ok) return { ok: false, why: `the asset answered ${res.status}` };
+    const buf = Buffer.from(await res.arrayBuffer());
+    const entry = readZipEntry(buf, 'version.json');
+    if (!entry) return { ok: false, why: 'the zip carries no version.json' };
+    return { ok: true, json: JSON.parse(entry.toString('utf8')), bytes: buf.length };
+  } catch (e) {
+    return { ok: false, why: String((e && e.message) || e) };
+  }
+}
+
 const WEB_APPS = {
   prism: 'https://prism-axd.pages.dev/',
   lucid: 'https://lucid-aethon.pages.dev/',
@@ -435,15 +485,34 @@ for (const product of Object.keys(WEB_APPS)) {
   webLines[product] = { app, declared, build, ok: got.ok, why: got.ok ? null : got.why, versionSource: app + 'version.json' };
   const w = resolved[product].web;
   if (w && w.ok) {
-    // There is a published web build: keep its tag (that is the immutable thing) and replace the
-    // build number in the version field with the app's own version, or with null.
-    w.build = build;
-    w.version = declared;
-    w.versionSource = app + 'version.json';
-    if (!declared) {
-      w.versionNote = got.ok
-        ? 'The web build declares a build id but no product version of its own, so version is null rather than the build number.'
-        : `The live web app did not answer version.json (${got.why}), so there is no version to report.`;
+    // There is a published web build: keep its tag (that is the immutable thing), and take the version
+    // from the file that tag carries. The live app is still read, and when it disagrees the row says
+    // which one it states and why.
+    const prevWeb = previousFeed && previousFeed.products && previousFeed.products[product]
+      && previousFeed.products[product].platforms && previousFeed.products[product].platforms.web;
+    const unchanged = prevWeb && prevWeb.tag === w.tag && prevWeb.version
+      && typeof prevWeb.versionSource === 'string' && prevWeb.versionSource.startsWith('asset:');
+    const fromAsset = unchanged
+      ? { ok: true, json: { version: prevWeb.version, build: prevWeb.build }, cached: true }
+      : await assetVersion(w.url || '');
+    const assetV = fromAsset.ok && typeof fromAsset.json.version === 'string' && fromAsset.json.version.trim()
+      ? fromAsset.json.version.trim() : null;
+    w.build = (fromAsset.ok && fromAsset.json.build ? String(fromAsset.json.build) : build);
+    if (assetV) {
+      w.version = assetV;
+      w.versionSource = `asset:${w.file}`;
+      if (declared && declared !== assetV) {
+        w.versionNote = `The live app reports ${declared}; the published zip this row points at carries ${assetV}. The row states the file's own version, because that is what a download delivers.`;
+      } else if (fromAsset.cached) {
+        w.versionNote = 'Read from the asset when its tag was published; the tag has not moved since, so the asset was not downloaded again.';
+      } else {
+        delete w.versionNote;
+      }
+    } else {
+      w.version = declared;
+      w.versionSource = app + 'version.json';
+      w.versionNote = `The published zip could not be read for its version (${fromAsset.why}), so the row falls back to the live app. `
+        + (declared ? '' : 'The live app declares no product version either, so version is null rather than the build number.');
     }
   }
 }
