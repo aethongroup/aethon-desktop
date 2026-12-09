@@ -1,6 +1,4 @@
 {
- "product": "Nur",
- "slug": "nur",
  "files": [
   {
    "path": "404.html",
@@ -1434,8 +1432,8 @@
   },
   {
    "path": "index.html",
-   "bytes": 69537,
-   "sha256": "ba2bfcdf0782f9b7672ca7c31641ec72d48501396b29f20f3ffc7978c14cd51b"
+   "bytes": 69544,
+   "sha256": "bd0a21216265f7bf29ec5caa1c06f461f1df8f03ece6f0845eee462e97b04cde"
   },
   {
    "path": "lang/fr.json",
@@ -1504,8 +1502,12 @@
   }
  ],
  "count": 300,
- "bytes": 17179651,
- "note": "generated from the built bundle by desktop_manifest.py; fetch from deployment_url, which serves exactly these bytes, and refuse any file whose length or sha256 differs",
- "normalisation": "index.html: the value of <meta name=\"build\" content=\"...\"> is replaced by the literal BUILD before the byte length and sha256 are taken, because deploy.sh rewrites the stamp into that line at cut time. Every other byte of every file, index.html included, is hashed as served. To check a package, apply the same replacement to the served index.html and compare; do not skip the file.",
- "deployment_url": "https://cb2930bc.nur-bpc.pages.dev"
+ "bytes": 17179658,
+ "build": {
+  "stamp": "nur-web-v160",
+  "files": 300,
+  "bytes": 17179658,
+  "digest": "fb8c1f2cd35b3dca"
+ },
+ "deployment_url": "https://nur-bpc.pages.dev"
 }

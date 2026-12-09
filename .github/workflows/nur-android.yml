@@ -92,7 +92,10 @@ jobs:
         shell: bash
         run: |
           set -e
-          python3 tools/release/check-www-refs.py nur-android-src/app/src/main/assets/www
+          STAMP=$(jq -r '.build.stamp // empty' nur-desktop/nur-files.json)
+          test -n "$STAMP" || { echo "FAIL: the manifest names no build stamp, so the package cannot be checked against it"; exit 1; }
+          python3 tools/release/check-www-refs.py nur-android-src/app/src/main/assets/www \
+            --manifest nur-desktop/nur-files.json --expect-stamp "$STAMP"
       - name: Build the icon and the opening mark from the site's own icon
         shell: bash
         run: |
@@ -540,10 +543,9 @@ jobs:
           python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
           python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
           # The candidate APK itself, not the tree it was built from: the signed bytes are what a phone
-          # installs, and this is the check whose absence shipped 1.0.2 with its content missing.
-          rm -rf /tmp/apk-www && mkdir -p /tmp/apk-www
-          unzip -q -o Nour.apk 'assets/www/*' -d /tmp/apk-www
-          python3 tools/release/check-www-refs.py /tmp/apk-www/assets/www
+          # installs, and this is the check whose absence shipped 1.0.2 with its content missing. It
+          # reads assets/www straight out of the zip, so what is checked is what is signed.
+          python3 tools/release/check-www-refs.py --apk Nour.apk
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
