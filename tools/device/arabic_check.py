@@ -34,6 +34,9 @@ except Exception:
     websocket = None
 
 PKG = os.environ.get('PKG', '').strip()
+# The language this run expects to be shown, from the device locale's base tag (he-IL -> he).
+EXPECT_LANG = (os.environ.get('EXPECT_LANG', '') or 'ar').strip().lower()
+RTL_LANGS = ('ar', 'he', 'ur', 'fa')
 ACT = (PKG + '/.MainActivity') if PKG else ''
 PORT = 9224
 ARABIC = re.compile(u'[\u0600-\u06FF]')
@@ -132,6 +135,17 @@ def settled(ws, timeout=SETTLE_TIMEOUT_S):
     return None
 
 
+def expected_dir(lang):
+    """Which direction the page must be in for a language. Hebrew and Urdu are RTL and are not
+    Arabic, which is exactly where a hardcoded 'is it Arabic' check passes Arabic and fails them."""
+    return 'rtl' if (lang or '').lower() in RTL_LANGS else 'ltr'
+
+
+def nonlatin_lines(lines):
+    """Lines carrying a character outside ASCII - the page is not simply English."""
+    return [s for s in lines if any(ord(c) > 127 for c in s)]
+
+
 def lines_of(st):
     out = []
     for ln in (st.get('text') or '').splitlines():
@@ -225,13 +239,14 @@ def main():
         return 1
     api = sh('adb shell getprop ro.build.version.sdk').strip()
     device = sh('adb shell getprop persist.sys.locale').strip() or sh('adb shell getprop ro.product.locale').strip()
-    print('device: api %s, locale %s, package %s' % (api, device, PKG))
+    print('device: api %s, locale %s, package %s, expecting lang %s dir %s'
+          % (api, device, PKG, EXPECT_LANG, expected_dir(EXPECT_LANG)))
     fails = []
 
     st, ws = launch(clear_saved=True)
     if not st:
-        print('VERDICT NOT MEASURED [arabic] (api %s, locale %s): the page never settled, so nothing about '
-              'the painted language was measured' % (api, device))
+        print('VERDICT NOT MEASURED [%s] (api %s, locale %s): the page never settled, so nothing about '
+              'the painted language was measured' % (EXPECT_LANG, api, device))
         return 1
     print('launch 1 settled: lang=%s dir=%s saved=%r navLangs=%s'
           % (st.get('lang'), st.get('dir'), st.get('saved'), st.get('navLangs')))
@@ -243,17 +258,20 @@ def main():
           'same line)' % (len(lines), len(ara), len(eng), len(mixed)))
     report_list('launch 1 still painted in English', eng)
     report_list('launch 1 mixed, Arabic and English on the same line (reported, not failed)', mixed)
-    if st.get('lang') != 'ar' or st.get('dir') != 'rtl':
-        fails.append('the device language was not taken: lang=%s dir=%s navLangs=%s'
-                     % (st.get('lang'), st.get('dir'), st.get('navLangs')))
-    if len(ara) < 5:
+    if st.get('lang') != EXPECT_LANG or st.get('dir') != expected_dir(EXPECT_LANG):
+        fails.append('the device language was not taken: expected lang=%s dir=%s, got lang=%s dir=%s navLangs=%s'
+                     % (EXPECT_LANG, expected_dir(EXPECT_LANG), st.get('lang'), st.get('dir'), st.get('navLangs')))
+    if EXPECT_LANG == 'ar' and len(ara) < 5:
         fails.append('the page is in Arabic but only %d visible line(s) are Arabic' % len(ara))
+    if EXPECT_LANG != 'ar' and len(nonlatin_lines(lines)) < 5:
+        fails.append('the page says %s but only %d visible line(s) carry a non-ASCII character'
+                     % (EXPECT_LANG, len(nonlatin_lines(lines))))
     if eng:
         fails.append('%d visible line(s) are still painted in English while the page is in Arabic' % len(eng))
 
     if not ws:
-        print('VERDICT NOT MEASURED [arabic] (api %s, locale %s): lost the page before the switch test'
-              % (api, device))
+        print('VERDICT NOT MEASURED [%s] (api %s, locale %s): lost the page before the switch test'
+              % (EXPECT_LANG, api, device))
         return 1
     setv = ev(ws, SET_LANG_JS % 'fr')
     time.sleep(2)
@@ -287,9 +305,9 @@ def main():
     if fails:
         for f in fails:
             print('FAIL: %s' % f)
-        print('VERDICT FAIL [arabic] (api %s, locale %s)' % (api, device))
+        print('VERDICT FAIL [%s] (api %s, locale %s)' % (EXPECT_LANG, api, device))
         return 1
-    print('VERDICT PASS [arabic] (api %s, locale %s)' % (api, device))
+    print('VERDICT PASS [%s] (api %s, locale %s)' % (EXPECT_LANG, api, device))
     return 0
 
 

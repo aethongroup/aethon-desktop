@@ -38,6 +38,16 @@ class EnglishPaintedFilter(unittest.TestCase):
     def test_a_line_with_arabic_on_it_is_not_english(self):
         self.assertEqual(ac.english_lines([u'\u062a\u0642\u0633\u064a\u0645 Copy']), [])
 
+    def test_direction_follows_the_language(self):
+        # Hebrew and Urdu are RTL and are not Arabic: a hardcoded "is it Arabic" check passes Arabic and
+        # fails these two, which is the bug this rule exists to keep out.
+        self.assertEqual(ac.expected_dir('ar'), 'rtl')
+        self.assertEqual(ac.expected_dir('he'), 'rtl')
+        self.assertEqual(ac.expected_dir('ur'), 'rtl')
+        self.assertEqual(ac.expected_dir('ja'), 'ltr')
+        self.assertEqual(ac.expected_dir('hi'), 'ltr')
+        self.assertEqual(ac.expected_dir('ru'), 'ltr')
+
     def test_a_half_translated_line_is_mixed(self):
         half = u'\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a Settings'
         self.assertEqual(ac.mixed_lines([half]), [half])
