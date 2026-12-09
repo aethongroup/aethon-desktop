@@ -563,11 +563,45 @@ jobs:
           }) | Group-Object | Sort-Object Count -Descending
           Write-Host "DIRECT CRASH FAULTS: $($uniq.Count) distinct application error events ($($ev.Count) read) against $fails faulted attempts of $n."
           foreach ($g in $sig) { Write-Host "  $($g.Count) fault(s) with the same signature: $($g.Name)" }
+          # The two outcomes are not symmetric and the wording says so. One fault without the host is an
+          # existence proof: the payload can fault alone. Zero is not proof that the host causes it, only
+          # that the payload alone does not reproduce the rate, which moves the question to what the host
+          # does to the machine rather than closing it.
           if ($fails -eq 0) {
-            Write-Host "VERDICT: the payload did not fault in $n attempts driven as the host drives it, so the payload alone does not account for the fault and the styled host is implicated."
+            $verdict = "the payload did not fault in $n attempts driven as the host drives it. That is not proof the host causes the fault: it is evidence the payload alone does not reproduce the rate, so the question moves to what the host does to the machine."
           } else {
-            Write-Host "VERDICT: the payload faulted $fails of $n attempts driven as the host drives it, so it faults without the styled host and the host is not required for the fault."
+            $verdict = "the payload faulted $fails of $n attempts driven as the host drives it. One fault without the host is an existence proof that the payload can fault alone, so the styled host is not required for the fault."
           }
+          Write-Host "VERDICT: $verdict"
+          # A step that only prints leaves its answer in a log blob nobody opens in a week. The counts and
+          # the verdict go to the run summary and to a small JSON artefact, so "did we ever find out
+          # whether the payload faults on its own" is a file rather than a memory.
+          @("### The payload driven directly, the way the host drives it", "",
+            "- attempts: $n",
+            "- faulted: $fails",
+            "- exit codes: $($codes -join ',')",
+            "- distinct application error events: $($uniq.Count) of $($ev.Count) read",
+            "- signatures: $(($sig | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')",
+            "- criterion: the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature payload.exe|System.dll|0x00001581|0xc0000005; the host is implicated if 0 of $n",
+            "- verdict: $verdict") | Add-Content $env:GITHUB_STEP_SUMMARY
+          [pscustomobject]@{
+            attempts = $n
+            faulted = $fails
+            exit_codes = $codes
+            distinct_application_error_events = $uniq.Count
+            events_read = $ev.Count
+            signatures = @($sig | ForEach-Object { @{ signature = $_.Name; count = $_.Count } })
+            criterion = "the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature payload.exe|System.dll|0x00001581|0xc0000005; the host is implicated if 0 of $n"
+            verdict = $verdict
+          } | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\direct-probe-verdict.json" -Encoding utf8
+      - name: Keep the direct-probe verdict
+        if: always() && inputs.direct_probe_attempts != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: direct-probe-verdict
+          path: ${{ runner.temp }}/direct-probe-verdict.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Run the setup three times
         if: inputs.flake_only != 'true'
         shell: pwsh
