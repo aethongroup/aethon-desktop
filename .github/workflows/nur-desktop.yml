@@ -11,9 +11,10 @@ on:
         default: '0.1.0'
         type: string
       expected_shell:
-        description: 'Shell the site must be serving, e.g. nur-web-v69. Empty means whatever the site serves.'
-        required: false
-        default: ''
+        # No default. The shared workflow's guard compares the site's <meta name="build"> against this,
+        # and it only runs when this has a value - so an empty string is a guard that is off by default.
+        description: 'Shell the site must be serving, e.g. nur-web-v71. Required: the package must say which shell it carries.'
+        required: true
         type: string
 
 permissions:
@@ -21,7 +22,27 @@ permissions:
   actions: write   # the shared workflow's finalize job asks for it, to dispatch the feed rebuild
 
 jobs:
+  preflight:
+    # The web form enforces `required`; the API does not, and a dispatch that leaves expected_shell out
+    # arrives here as an empty string. Refuse it here, in Nur's own caller, rather than letting the
+    # shared workflow's guard silently skip itself.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse a dispatch that does not name the shell it must ship
+        shell: bash
+        run: |
+          set -e
+          SHELL_EXPECTED='${{ inputs.expected_shell }}'
+          if [ -z "$SHELL_EXPECTED" ]; then
+            echo "FAIL: expected_shell is empty, so this dispatch does not say which shell the package must carry."
+            echo "      The shared workflow's guard only runs when this is named, so an empty value is a guard that is off."
+            echo "      Pass the value the site is serving now - the page's <meta name=\"build\"> - e.g. nur-web-v71."
+            exit 1
+          fi
+          echo "this build must ship shell: $SHELL_EXPECTED"
   release:
+    needs: preflight
     uses: ./.github/workflows/desktop-release.yml
     with:
       product: Nur
@@ -34,9 +55,9 @@ jobs:
       icon: nur-mark/nur-mark-1024.png
       fetcher: nur-desktop/fetch-nur-web.py
       background: '#F4EEDF'
-      # A literal, not an input. The shared workflow's guard only runs when this has a value, and a guard
-      # that skips itself when it is empty certifies nothing - so Nur's caller always carries the stamp it
-      # must ship. When a deploy moves it, the build fails and someone updates this line on purpose.
+      # expected_shell above is the stamp this package must ship, and the preflight job refuses a dispatch
+      # that leaves it empty. When a deploy moves the site's build, the build fails and someone names the
+      # new one on purpose.
       # Nur's hadith screen fetches data/hd/*.json.gz and indexes them in a Worker,
       # both of which file:// blocks. 'app' serves the bundle on a real origin.
       serve_scheme: app
