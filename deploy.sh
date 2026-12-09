@@ -106,13 +106,28 @@ fi
 # against a site that is perfectly fine.
 echo "-- desktop manifest"
 python3 desktop_manifest.py . /tmp/nur-files.json
-if [ -n "$DEPLOY_URL" ]; then
-  python3 deploy_url.py /tmp/nur-files.json "$DEPLOY_URL"
-else
-  echo "!! no deployment url was parsed from the wrangler output"
+# Two things here are fatal rather than printed, because each leaves the committed fallback in
+# aethon-desktop with nothing to be refreshed from, and a fallback that lags the site is how one cut's
+# bytes ship under another cut's name: no deployment url, so the cut cannot say where its own manifest
+# is, and a deployment that publishes no nur-files.json of its own. The deployment is what is served,
+# so its manifest is what this cut is held against.
+if [ -z "$DEPLOY_URL" ]; then
+  echo "FAIL: no deployment url was parsed from the wrangler output, so this cut cannot be held against the deployment it just published"
+  exit 1
 fi
+python3 deploy_url.py /tmp/nur-files.json "$DEPLOY_URL"
+if ! curl -fsSL --max-time 20 "$DEPLOY_URL/nur-files.json" -o /tmp/nur-files-deployed.json; then
+  echo "FAIL: $DEPLOY_URL publishes no nur-files.json, so the committed fallback has nothing to be refreshed from"
+  exit 1
+fi
+python3 desktop_manifest.py --check /tmp/nur-files-deployed.json /tmp/nur-files.json \
+  || { echo "FAIL: the deployment's own manifest and the tree this cut published disagree, so the fallback would be refreshed from bytes nobody built"; exit 1; }
+echo "   this cut against the deployment's own manifest, $DEPLOY_URL/nur-files.json"
+
+# The committed copy in aethon-desktop is a pin, not the source of truth, so a difference from it is
+# reported and does not fail a deploy whose own manifest has already been proved against the deployment.
 if curl -fsSL --max-time 20 https://raw.githubusercontent.com/aethongroup/aethon-desktop/main/nur-desktop/nur-files.json -o /tmp/nur-files-committed.json; then
-  python3 desktop_manifest.py --check /tmp/nur-files-committed.json /tmp/nur-files.json
+  python3 desktop_manifest.py --check /tmp/nur-files-committed.json /tmp/nur-files.json || true
 else
   echo "!! could not read the committed manifest from GitHub"
   echo "!! before any desktop build, run: python3 desktop_manifest.py . /tmp/nur-files.json and compare by hand"
