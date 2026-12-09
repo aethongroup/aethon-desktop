@@ -225,6 +225,10 @@ jobs:
             echo "merge markers are in a tracked file"; exit 1
           fi
       - name: Every tracked Python file parses
+        # The repo tracks a few .pyc files, so compile with the cache redirected: a check that writes
+        # into the tree dirties the working copy of whoever runs it.
+        env:
+          PYTHONPYCACHEPREFIX: /tmp/pycache
         run: |
           git ls-files -z '*.py' | xargs -0 -n1 python3 -m py_compile
 
