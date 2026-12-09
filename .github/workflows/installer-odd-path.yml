@@ -27,8 +27,13 @@ on:
   workflow_dispatch:
     inputs:
       installer_url:
-        description: 'URL of the installer to test, fetchable by the runner without auth'
-        required: true
+        description: 'Browser download URL of the installer (empty when the release is a draft)'
+        required: false
+        default: ''
+      installer_asset_id:
+        description: 'Release asset id - use this instead of the URL when the release is a draft, which no anonymous fetch can reach'
+        required: false
+        default: ''
       installer_sha256:
         description: 'sha256 of that installer - this run then names the exact bytes it tested'
         required: true
@@ -41,6 +46,9 @@ on:
         required: false
         default: 'ORION'
 
+permissions:
+  contents: read
+
 jobs:
   odd-path:
     runs-on: windows-latest
@@ -48,10 +56,27 @@ jobs:
     steps:
       - name: Fetch the installer and prove which bytes arrived
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $p = Join-Path $env:RUNNER_TEMP 'under-test.exe'
-          Invoke-WebRequest -Uri '${{ inputs.installer_url }}' -OutFile $p -UseBasicParsing
+          # A draft release's asset is not reachable by an anonymous URL - GitHub answers 404, which
+          # would read as "the file is gone" rather than "the release is a draft". With an asset id
+          # the download goes through the API with this run's own token, and the hash check below is
+          # unchanged, so the auth route cannot weaken what is being proved.
+          $id = '${{ inputs.installer_asset_id }}'
+          $url = '${{ inputs.installer_url }}'
+          if ($id) {
+            Write-Host "fetching release asset $id through the API"
+            $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/octet-stream' }
+            Invoke-WebRequest -Uri "https://api.github.com/repos/${{ github.repository }}/releases/assets/$id" -Headers $h -OutFile $p -UseBasicParsing
+          } elseif ($url) {
+            Write-Host "fetching $url"
+            Invoke-WebRequest -Uri $url -OutFile $p -UseBasicParsing
+          } else {
+            throw 'neither installer_url nor installer_asset_id was given: this run would have had nothing to test'
+          }
           # A file that came off the network carries a mark-of-the-web, and an unsigned installer
           # that carries one can be stopped before it ever runs. Unblock is not a bypass: it only
           # says the run chose to execute the file it just hashed.
