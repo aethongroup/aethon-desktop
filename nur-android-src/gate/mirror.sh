@@ -39,12 +39,19 @@ echo "the manifest describes $EXPECTED files, $EXPECTED_BYTES bytes, at $STAMP"
 
 MISSING=""; MISMATCH=""; FETCHED=0
 while IFS=$'\t' read -r path bytes sha; do
-  mkdir -p "$DEST/$(dirname "$path")"
-  if ! curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$path" "$BASE/$path"; then
+  # AAPT strips a .gz suffix and stores the decompressed bytes for every asset, with no switch to
+  # disable it (frameworks/base/tools/aapt/Package.cpp, processFile). The page asks for these eight
+  # by their .gz name and inflates them itself, so the name AAPT must leave alone is <path>.bin:
+  # one rule in the wrapper's asset loader maps a request for <path> to <path>.bin, and no generated
+  # map can drift from the manifest.
+  OUT=$path
+  case "$path" in *.gz) OUT="$path.bin";; esac
+  mkdir -p "$DEST/$(dirname "$OUT")"
+  if ! curl -fsS -L --retry 3 --retry-all-errors -o "$DEST/$OUT" "$BASE/$path"; then
     MISSING="$MISSING $path"; continue
   fi
-  got=$(sha256sum "$DEST/$path" | cut -d' ' -f1)
-  gotb=$(stat -c%s "$DEST/$path")
+  got=$(sha256sum "$DEST/$OUT" | cut -d' ' -f1)
+  gotb=$(stat -c%s "$DEST/$OUT")
   if [ "$got" != "$sha" ] || [ "$gotb" != "$bytes" ]; then
     MISMATCH="$MISMATCH $path"; continue
   fi

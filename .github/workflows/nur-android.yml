@@ -267,20 +267,26 @@ jobs:
           FOUND=$(find "$WWW" -type f | wc -l)
           EXPECTED=$(python3 -c "import json;print(len(json.load(open('nur-desktop/nur-files.json'))['files']))")
           AUDIO=$(wc -l < "$GITHUB_WORKSPACE/bundled-audio.txt" 2>/dev/null || echo 0)
-          echo "files inside the APK's assets/www: $FOUND; the manifest names $EXPECTED; the build bundled $AUDIO recitations; expected $((EXPECTED + AUDIO)) plus the stamp"
+          echo "files inside the APK's assets/www: $FOUND; the manifest names $EXPECTED (the eight .gz entries as .gz.bin); the build bundled $AUDIO recitations; expected $((EXPECTED + AUDIO)) plus the stamp"
           python3 - "$WWW" nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt" <<'PYAPK'
           import hashlib, json, os, sys
           www, man, alist = sys.argv[1], sys.argv[2], sys.argv[3]
           def sha(p):
               return hashlib.sha256(open(p, 'rb').read()).hexdigest()
           m = json.load(open(man, encoding='utf-8'))
+          # AAPT strips a .gz suffix and stores the decompressed bytes, so a manifest entry that ends
+          # in .gz has to be carried as <path>.bin - the name AAPT leaves alone, with the bytes still
+          # gzip. The wrapper's asset loader answers a request for <path> from <path>.bin; that one
+          # rule is the only place the two names are related, so nothing here keeps a second list.
+          def packaged(path):
+              return path + '.bin' if path.endswith('.gz') else path
           missing, wrong = [], []
           for e in m['files']:
-              p = os.path.join(www, e['path'])
+              p = os.path.join(www, packaged(e['path']))
               if not os.path.isfile(p):
-                  missing.append(e['path']); continue
+                  missing.append(packaged(e['path'])); continue
               if os.path.getsize(p) != e['bytes'] or sha(p) != e['sha256']:
-                  wrong.append(e['path'])
+                  wrong.append(packaged(e['path']))
           audio_missing, audio_wrong = [], []
           audio = []
           if os.path.isfile(alist):
@@ -295,7 +301,7 @@ jobs:
               if sha(p) != want:
                   audio_wrong.append(path)
           allowed_extra = {'build-stamp.json'}
-          known = set(e['path'] for e in m['files']) | set(p for p, _ in audio) | allowed_extra
+          known = set(packaged(e['path']) for e in m['files']) | set(p for p, _ in audio) | allowed_extra
           extra = []
           for root, _, files in os.walk(www):
               for f in files:
