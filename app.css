@@ -752,3 +752,25 @@ html[data-fs] .ayah-text{font-size:calc(clamp(1.42rem, 6.4vw, 1.72rem) * var(--q
 .btn-primary,.play-all{display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-direction:row-reverse}
 /* a short mushaf page starts under its header instead of leaving blank lines above the text */
 .mp-lines{grid-template-rows:repeat(15,auto);align-content:start}
+
+/* ---------- depth on the reference buttons (09:48): one gradient, one highlight, one shadow ---------- */
+.btn-primary,.play-all{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 86%,#fff 14%) 0%,var(--accent) 48%,color-mix(in srgb,var(--accent) 88%,#000 12%) 100%);
+  border:none;
+  box-shadow:inset 0 1px 0 0 color-mix(in srgb,var(--accent) 45%,#fff 55%),
+             0 2px 3px rgba(0,0,0,.16),
+             0 10px 20px -14px rgba(0,0,0,.55);
+}
+.btn-primary:active,.play-all:active{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#000 12%) 0%,var(--accent) 62%,color-mix(in srgb,var(--accent) 90%,#fff 10%) 100%);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.28),0 1px 2px rgba(0,0,0,.18);
+  transform:translateY(1px);
+}
+.play-btn{
+  background:radial-gradient(130% 130% at 50% 0%,color-mix(in srgb,var(--accent) 82%,#fff 18%) 0%,var(--accent) 58%,color-mix(in srgb,var(--accent) 84%,#000 16%) 100%);
+  box-shadow:0 0 0 3px var(--bg),
+             0 0 0 4.5px color-mix(in srgb,var(--accent) 68%,#fff 32%),
+             0 0 0 5.5px color-mix(in srgb,var(--accent) 70%,#000 30%),
+             inset 0 1px 0 rgba(255,255,255,.35),
+             0 10px 20px -14px rgba(0,0,0,.9);
+}
