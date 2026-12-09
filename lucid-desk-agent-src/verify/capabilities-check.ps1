@@ -189,7 +189,11 @@ Check 'browser-opens-and-reads' {
   [System.IO.File]::WriteAllText($page, $html, (New-Object System.Text.UTF8Encoding($false)))
   $uri = Get-FileUri -Path $page
   if (-not $uri) { return @{ status = 'fail'; reason = 'fixture_uri_missing'; page = $page } }
-  $profile = Join-Path $OutDir 'browser-profile'
+  # The profile is a browser's working directory: databases, a lock file, and an
+  # open handle while the row runs. It goes in the temp directory, never in
+  # artifacts - the artifact upload failed at 4f3e8b6 and a locked file inside
+  # the upload path is the likely reason.
+  $profile = Join-Path ([System.IO.Path]::GetTempPath()) ('lucid-browser-profile-' + ([guid]::NewGuid().ToString()).Substring(0, 8))
 
   $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path $uri -WaitMs 12000 -Profile $profile | ConvertFrom-Json
   if (-not $open.ok) {

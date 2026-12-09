@@ -164,7 +164,10 @@ public class LucidWin {
         # A profile of its own, so a first-run flow cannot stand in front of the
         # page: the flags suppress it and the directory keeps it suppressed on
         # the next run. Hygiene, not the check - the check is the known string.
-        $args = @('--force-renderer-accessibility', '--no-first-run', '--no-default-browser-check')
+        # --no-first-run plus Edge's own first-run feature turned off: the setup
+        # experience that stood in front of the page at 48432128430 is a flow,
+        # and a flow has a flag.
+        $args = @('--force-renderer-accessibility', '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeFirstRunExperience')
         if ($Profile) {
           New-Item -ItemType Directory -Path $Profile -Force | Out-Null
           $args += ('--user-data-dir=' + $Profile)
