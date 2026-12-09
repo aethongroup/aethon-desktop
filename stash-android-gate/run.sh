@@ -799,7 +799,18 @@ else
   ui 07-audio-home
   AF=$(audio_field ev/ui-07-audio-home.xml)
   if [ -z "$AF" ]; then
-    unmeasured "the app's own screen after a restart had no URL field, so the audio sample was never entered and the conversion path was not measured"
+    # The app comes back on the sheet it was left on - on 9 Dec the same 5737-byte sheet was still in
+    # front after the restart - so the home screen behind it has no URL field until something closes
+    # it. That is the app's own state, not a harness state: press back once, the way the person
+    # would, and read again. Whether back worked is not this check's verdict; the sheet check above
+    # owns that.
+    note "the app came back with something in front of its home screen (no URL field): pressing back once and reading again"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+    ui 07-audio-home-back
+    AF=$(audio_field ev/ui-07-audio-home-back.xml)
+  fi
+  if [ -z "$AF" ]; then
+    unmeasured "the app's own screen after a restart still had no URL field after one back press, so the audio sample was never entered and the conversion path was not measured"
   else
     set -- $AF
     adb shell input tap "$1" "$2"; sleep 2
