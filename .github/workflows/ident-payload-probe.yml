@@ -1,0 +1,137 @@
+name: IDENT payload probe (diagnostic, publishes nothing)
+# The IDENT setup host installs nothing: the payload it launches exits -1073741819 (0xC0000005)
+# about a second after "install start", and so does the payload run on its own with /S. Every run
+# of sentrix-desk-2216 today fails the same way. This asks the runner three questions the logs
+# cannot: what the payload binary is, whether it crashes the same way when Windows launches it
+# rather than PowerShell, and whether a minimal NSIS installer runs on this runner at all. It
+# publishes nothing, changes nothing, and writes no release.
+on:
+  workflow_dispatch:
+    inputs:
+      host_run:
+        description: run id whose setup-IDENT artifact holds the host
+        required: true
+        default: '48244312857'
+        type: string
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the setup host from the run that failed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force in | Out-Null
+          gh run download ${{ inputs.host_run }} -R $env:GITHUB_REPOSITORY -n setup-IDENT -D in
+          Get-ChildItem -Recurse in | Select-Object FullName,Length | Format-Table -AutoSize
+
+      - name: Pull the payload out of the host's own resources
+        shell: pwsh
+        run: |
+          $path = (Get-ChildItem -Recurse in -Filter "IDENT-Setup.exe" | Select-Object -First 1).FullName
+          Write-Host "host: $path $((Get-Item $path).Length) bytes sha256 $((Get-FileHash $path -Algorithm SHA256).Hash)"
+          $bytes = [IO.File]::ReadAllBytes($path)
+          $asm = [Reflection.Assembly]::Load($bytes)
+          $names = $asm.GetManifestResourceNames()
+          Write-Host "resources: $($names -join ', ')"
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($n in $names) {
+            $s = $asm.GetManifestResourceStream($n)
+            $ms = New-Object IO.MemoryStream
+            $s.CopyTo($ms)
+            $b = $ms.ToArray()
+            $head = (($b[0..([Math]::Min(3,$b.Length-1))] | ForEach-Object { $_.ToString('x2') }) -join ' ')
+            Write-Host ("resource {0}: {1} bytes, starts {2}" -f $n, $b.Length, $head)
+            if ($n -match 'payload') {
+              [IO.File]::WriteAllBytes("out\payload.raw", $b)
+              if ($b[0] -eq 0x4D -and $b[1] -eq 0x5A) {
+                [IO.File]::WriteAllBytes("out\payload.exe", $b)
+                Write-Host "  stored uncompressed"
+              } else {
+                try {
+                  $ms2 = New-Object IO.MemoryStream(,$b)
+                  $ds = New-Object IO.Compression.DeflateStream($ms2, [IO.Compression.CompressionMode]::Decompress)
+                  $o = New-Object IO.MemoryStream
+                  $ds.CopyTo($o); $ds.Dispose()
+                  $d = $o.ToArray()
+                  Write-Host ("  inflated to {0} bytes, starts {1}{2}" -f $d.Length, [char]$d[0], [char]$d[1])
+                  if ($d[0] -eq 0x4D -and $d[1] -eq 0x5A) { [IO.File]::WriteAllBytes("out\payload.exe", $d) }
+                } catch { Write-Host "  not a deflate stream: $_" }
+              }
+            }
+          }
+          if (Test-Path "out\payload.exe") {
+            $p = Get-Item "out\payload.exe"
+            $vi = $p.VersionInfo
+            Write-Host ("PAYLOAD: {0} bytes sha256 {1}" -f $p.Length, (Get-FileHash $p.FullName -Algorithm SHA256).Hash)
+            Write-Host ("PAYLOAD VERSION: description=[{0}] product=[{1}] file=[{2}] company=[{3}]" -f $vi.FileDescription, $vi.ProductName, $vi.FileVersion, $vi.CompanyName)
+            $sig = Get-AuthenticodeSignature $p.FullName
+            Write-Host ("PAYLOAD SIGNATURE: {0} {1}" -f $sig.Status, $sig.SignerCertificate.Subject)
+            $fb = [IO.File]::ReadAllBytes($p.FullName)
+            $pe = [BitConverter]::ToInt32($fb, 0x3C)
+            $machine = [BitConverter]::ToUInt16($fb, $pe + 4)
+            Write-Host ("PAYLOAD PE: e_lfanew={0} machine=0x{1:x4} ({2})" -f $pe, $machine, $(if ($machine -eq 0x14c) { "x86" } elseif ($machine -eq 0x8664) { "x64" } else { "other" }))
+            $txt = [Text.Encoding]::ASCII.GetString($fb)
+            Write-Host ("PAYLOAD MARKERS: Nullsoft={0} electron={1} app-64.7z={2}" -f $txt.Contains("Nullsoft Install System"), $txt.Contains("electron"), $txt.Contains("app-64.7z"))
+          } else {
+            Write-Host "FAIL: no payload extracted from the host's resources"
+          }
+
+      - name: Run the payload, and read what Windows says about it
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "out\payload.exe")) { Write-Host "no payload to run"; exit 0 }
+          $before = (Get-Date).AddMinutes(-1)
+          function EventLines {
+            try {
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$before} -ErrorAction Stop |
+                Where-Object { $_.Id -in 1000,1001,1026 } |
+                Select-Object -First 4 |
+                ForEach-Object { Write-Host ("EVENT {0}: {1}" -f $_.Id, ($_.Message -replace "\r?\n", " | ")) }
+            } catch { Write-Host "no application error event: $_" }
+          }
+          # 1. the way the workflow launches it
+          $d1 = "$env:RUNNER_TEMP\p1"
+          $p1 = Start-Process -FilePath "$PWD\out\payload.exe" -ArgumentList "/S","/D=$d1" -PassThru
+          $null = $p1.WaitForExit(120000)
+          Write-Host ("LAUNCH 1 (Start-Process /S /D): exit={0} idents={1}" -f $p1.ExitCode, (Test-Path "$d1\IDENT.exe"))
+          EventLines
+          # 2. Windows launching it, not PowerShell
+          $d2 = "$env:RUNNER_TEMP\p2"
+          $null = cmd /c "`"$PWD\out\payload.exe`" /S /D=$d2 & echo EXITCODE=%ERRORLEVEL%"
+          Write-Host ("LAUNCH 2 (cmd /c /S /D): idents={0}" -f (Test-Path "$d2\IDENT.exe"))
+          EventLines
+          # 3. with no arguments at all: a silent switch that the stub never sees cannot be the cause
+          $p3 = Start-Process -FilePath "$PWD\out\payload.exe" -ArgumentList "/S" -PassThru
+          $null = $p3.WaitForExit(120000)
+          Write-Host ("LAUNCH 3 (/S only): exit={0}" -f $p3.ExitCode)
+          EventLines
+
+      - name: A minimal NSIS installer as a control on this runner
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Out-Null
+          $nsis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+          if (-not $nsis) { $nsis = (Get-ChildItem "C:\Program Files (x86)\NSIS\makensis.exe" -ErrorAction SilentlyContinue).FullName }
+          Write-Host "makensis: $nsis"
+          if (-not $nsis) { Write-Host "NSIS control: makensis not available, control not run"; exit 0 }
+          @"
+          OutFile "control-setup.exe"
+          InstallDir "`$TEMP\control"
+          SilentInstall silent
+          Section
+            SetOutPath "`$INSTDIR"
+            FileOpen `$0 "`$INSTDIR\control.txt" w
+            FileWrite `$0 "control"
+            FileClose `$0
+          SectionEnd
+          "@ | Set-Content -Encoding ASCII control.nsi
+          & $nsis control.nsi | Write-Host
+          $c = Start-Process -FilePath "$PWD\control-setup.exe" -ArgumentList "/S","/D=$env:RUNNER_TEMP\control" -PassThru
+          $null = $c.WaitForExit(120000)
+          Write-Host ("CONTROL NSIS: exit={0} wrote={1}" -f $c.ExitCode, (Test-Path "$env:RUNNER_TEMP\control\control.txt"))
