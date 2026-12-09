@@ -26,6 +26,32 @@ public final class SheetLogic {
     }
 
     /**
+     * The big number, and only when there is one.
+     *
+     * A percentage that has never moved says the app is alive and nothing else. When the engine has
+     * not given a figure, the sheet says what it is doing instead of printing 0%.
+     */
+    public static String headline(Store.Task t) {
+        if (t == null) return "";
+        int p = Math.round(t.pct);
+        if (p <= 0) return "";
+        if (p > 100) p = 100;
+        return p + "%";
+    }
+
+    /** True when the engine has gone quiet: the sheet can then say it has stopped talking. */
+    public static boolean stalled(Store.Task t, long now) {
+        if (t == null || t.touched <= 0) return false;
+        return now - t.touched > 45000L;
+    }
+
+    /** What the engine last said, or an empty string when it has not said anything yet. */
+    public static String said(Store.Task t) {
+        if (t == null || t.line == null) return "";
+        return t.line;
+    }
+
+    /**
      * True only when the file the app is about to call done is actually on disk and not empty.
      *
      * The task says DONE when the engine's process exited; that is not the same as a file existing.
