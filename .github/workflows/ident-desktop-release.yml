@@ -814,6 +814,7 @@ jobs:
           '@
           $oldApp = Start-Process -FilePath "$dir\Sentrix.exe" -ArgumentList '--remote-debugging-port=9337' -PassThru
           $o = node oldprobe.js
+          $tCreate = Get-Date
           Write-Host $o
           if ($o -notmatch '^OLDPROBE created ') { throw "NOT A VERDICT ON THE RENAME - the base install did not land: the old build did not create a workflow: $o. The 2.2.25 decision stays open." }
           if ($o -notmatch 'has=true') { throw "NOT A VERDICT ON THE RENAME - the old build accepted the workflow but its own list does not contain it, so the fixture has nothing to preserve: $o. The 2.2.25 decision stays open." }
@@ -845,7 +846,16 @@ jobs:
           Write-Host "old build's own file before the kill: $durable"
           "the old build's own file, read before anything moved: $durable" | Set-Content evidence\ident-rename\old-db-before-kill.txt
           if ($durable -notmatch '^rows=1') { throw "NOT A VERDICT ON THE RENAME - the old build never put a workflow row in $oldDb, so the rename has nothing to carry: $durable. The 2.2.25 decision stays open." }
-          $killedAt = (Get-Date).ToString('o')
+          $tKill = Get-Date
+          $killedAt = $tKill.ToString('o')
+          # The store flushes on a 50 ms timer (sentrix-desk-src/src/sqlite-store.js save()), so a kill that
+          # lands inside that window leaves the row in memory. Run 48330467940 killed the old app inside it
+          # and reported a rename that lost data. The two numbers below are what let a later reader tell a
+          # product that lost a row from a fixture that killed the app before it was written.
+          $flushMs = [int]($tKill - $tCreate).TotalMilliseconds
+          $flushLine = "the old build was created a workflow and stopped $flushMs ms later, against a 50 ms flush window (sqlite-store.js save()); a kill inside that window cannot leave a row on disk"
+          Write-Host $flushLine
+          $flushLine | Set-Content evidence\ident-rename\flush-window.txt
           Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "old build killed at $killedAt"
           "the old build was stopped at $killedAt, after its workflow row had been read back from its own file" | Set-Content evidence\ident-rename\old-killed-at.txt
