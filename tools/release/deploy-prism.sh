@@ -165,11 +165,13 @@ VJ=$(curl -fsS "https://${PROJECT}-axd.pages.dev/version.json" || true)
 printf '%s' "$VJ" | jq -e . >/dev/null 2>&1 \
   || { echo "FAIL: /version.json did not answer JSON: $(printf '%s' "$VJ" | head -c 160)"; exit 1; }
 VJB=$(printf '%s' "$VJ" | jq -r '.build // empty')
-# The build id is a content hash now (v92be51a), so the stamp is read whole rather than through a
-# digits-only pattern: `grep -o 'v[0-9]*'` turned v92be51a into v92 and then reported the page as
-# disagreeing with /version.json about a build that was in fact correct.
-PAGEB=$(curl -fsS "https://${PROJECT}-axd.pages.dev/" | grep -o 'name="build" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//')
-[ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build stamp, so there is nothing to compare with /version.json"; exit 1; }
+# The stamp is read by tools/release/stamp-id.mjs, the one reader for the id's shape. A digits-only
+# pattern here turned a v92be51a page into "v92" and then reported the page as disagreeing with
+# /version.json about a build that was in fact correct.
+curl -fsS "$LIVE_BASE/" -o /tmp/live-page.html
+PAGEB=$(node tools/release/stamp-id.mjs --page /tmp/live-page.html) \
+  || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
+[ -n "$PAGEB" ] || { echo "FAIL: the live page carries no build id, so there is nothing to compare with /version.json"; exit 1; }
 [ "$VJB" = "$B" ] || { echo "FAIL: /version.json answers build '$VJB', not $B"; exit 1; }
 [ "$PAGEB" = "$VJB" ] || { echo "FAIL: the page carries '$PAGEB' while /version.json says '$VJB'"; exit 1; }
 echo "   /version.json answers JSON build=$VJB, the page carries $PAGEB"

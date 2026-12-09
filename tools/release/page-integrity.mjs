@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { idFromSw } from './stamp-id.mjs';
 
 const app = process.argv[2] || 'prism/desk-src/app';
 const prevTag = process.argv[3] || '';
@@ -38,9 +39,11 @@ for (const [i, source] of scripts.entries()) {
 if (bad) failed++;
 console.log(`inline scripts: ${scripts.length} compiled, ${bad} broken`);
 
-const cache = /prism-static-v(\d+)/.exec(sw);
-if (!cache) { console.error('FAIL: the service worker has no prism-static-vNNN cache name'); failed++; }
-else console.log(`service worker cache: prism-static-v${cache[1]}`);
+/* The id's shape lives in tools/release/stamp-id.mjs, not in a pattern here: this file read the cache
+   name as vNNN and reported a v92be51a build as disagreeing with a cache name that in fact matched. */
+const swId = idFromSw(sw);
+if (!swId) { console.error('FAIL: the service worker has no prism-static-v<id> cache name'); failed++; }
+else console.log(`service worker cache: prism-static-${swId}`);
 /* The build stamp: the source tree must carry the placeholder, so nobody can hardcode a number that drifts
    the first time the cache name moves; a directory about to be deployed must carry the build it is. */
 {
@@ -48,10 +51,10 @@ else console.log(`service worker cache: prism-static-v${cache[1]}`);
   const stamp = /<meta name="build" content="([^"]*)">/.exec(page);
   const requireStamp = process.argv.includes('--require-stamp');
   if (!stamp) {
-    console.error('FAIL: index.html carries no <meta name="build"> - a browser cannot say which build it holds');
+    console.error('FAIL: index.html carries no <meta name="build"> with a build id in it - a browser cannot say which build it holds');
     failed++;
-  } else if (requireStamp && cache && stamp[1] !== 'v' + cache[1]) {
-    console.error(`FAIL: build stamp says ${stamp[1]} but the service worker cache name is v${cache[1]}`);
+  } else if (requireStamp && swId && stamp[1] !== swId) {
+    console.error(`FAIL: build stamp says ${stamp[1]} but the service worker cache name is ${swId}`);
     failed++;
   } else if (!requireStamp && stamp[1] !== 'unstamped') {
     console.error(`FAIL: the source tree carries build ${stamp[1]}; it must carry the placeholder "unstamped" and be stamped at build time`);
@@ -59,15 +62,26 @@ else console.log(`service worker cache: prism-static-v${cache[1]}`);
   } else console.log(`build stamp: ${stamp[1]}${requireStamp ? ' (required to match the cache name)' : ' (placeholder, stamped at build time)'}`);
 }
 
-if (prevTag && cache) {
+if (prevTag && swId) {
   const man = `/tmp/prev-payload-manifest.json`;
   if (fs.existsSync(man)) {
     const prev = JSON.parse(fs.readFileSync(man, 'utf8'));
     const prevBuild = String(prev.web_build || '').replace(/^v/, '');
-    if (prevBuild && Number(cache[1]) <= Number(prevBuild)) {
-      console.error(`FAIL: cache name v${cache[1]} is not newer than the last released payload's v${prevBuild} - a deploy would not invalidate the old cache`);
+    const now = swId.replace(/^v/, '');
+    /* A content id is a hash, so "newer" cannot be asked of it. What a deploy must not do is keep the
+       cache name it had last time, because then the old cache is never invalidated for anyone who
+       already has the app - the quiet version of shipping nothing. The numeric comparison stays for the
+       payloads released before the id became a hash, where a number is what there is. */
+    const numeric = /^\d+$/.test(prevBuild) && /^\d+$/.test(now);
+    if (prevBuild && numeric && Number(now) <= Number(prevBuild)) {
+      console.error(`FAIL: cache name v${now} is not newer than the last released payload's v${prevBuild} - a deploy would not invalidate the old cache`);
       failed++;
-    } else console.log(`cache name advanced from v${prevBuild} to v${cache[1]}`);
+    } else if (prevBuild && !numeric && now === prevBuild) {
+      console.error(`FAIL: cache name v${now} is the last released payload's own id - a deploy that keeps the cache name does not invalidate the old cache`);
+      failed++;
+    } else if (prevBuild) {
+      console.log(`cache name moved from v${prevBuild} to v${now}${numeric ? '' : ' (content ids: what matters is that it moved)'}`);
+    }
   } else console.log(`note: ${man} not present, skipped the comparison against ${prevTag}`);
 }
 

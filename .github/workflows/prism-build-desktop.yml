@@ -42,6 +42,7 @@ jobs:
     outputs:
       web_sha: ${{ steps.payload.outputs.web_sha }}
       build: ${{ steps.payload.outputs.build }}
+      web_id: ${{ steps.payload.outputs.web_id }}
     steps:
       - uses: actions/checkout@v4
       - name: Take the payload the manifest names, and prove its bytes
@@ -89,6 +90,13 @@ jobs:
           if [ -f "$WEB/aethon-auth.js" ]; then echo "FAIL: payload still carries the old local auth client, which would block the shared modal"; exit 1; fi
           echo "payload ok: $NAME, web build $BUILD, $(find "$WEB" -type f | wc -l) files"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          # The id on its own, read by tools/release/stamp-id.mjs so its shape lives in one place. It is
+          # computed here, where the repository is checked out, and handed to the publish job: that job has
+          # no checkout, so a step there could not run the reader.
+          WEB_ID=$(node tools/release/stamp-id.mjs --cache-name "$BUILD") \
+            || { echo "FAIL: the payload's cache name '$BUILD' carries no build id"; exit 1; }
+          [ -n "$WEB_ID" ] || { echo "FAIL: the payload's cache name '$BUILD' gave an empty id"; exit 1; }
+          echo "web_id=$WEB_ID" >> "$GITHUB_OUTPUT"
           echo "web_sha=$(find "$WEB" -type f -exec sha256sum {} + | sed "s#$WEB/##" | sort -k2 | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           cp -a "$WEB" /tmp/payload-web
           # The payload's file list with hashes, in the exact shape the readback will produce for the
@@ -413,13 +421,12 @@ jobs:
           # The tag has to start with the prefix the router matches, prism-web-v, and the build name does
           # not: prism-web-prism-static-v271 sat in a release the resolver could not see, and /latest/prism/web
           # stayed on prism-web-v270 for fourteen hours with the right zip already uploaded. So the tag is
-          # built from the id the build name ends in, and the prefix is asserted rather than assumed. The id
-          # is a content hash now (v92be51a), so what is required is a non-empty id of hex characters, not
-          # a number: a digits-only rule here refused the shape the deploy itself now publishes.
-          N="${BUILD##*v}"
-          case "$N" in
-            ''|*[!0-9a-f]*) echo "FAIL: the build name '$BUILD' carries no content id after its last 'v', so there is no prism-web-v<id> tag to make"; exit 1 ;;
-          esac
+          # built from the id the prepare job read out of the build name (tools/release/stamp-id.mjs, one
+          # reader for the id's shape), and the prefix is asserted rather than assumed.
+          NID="${{ needs.prepare.outputs.web_id }}"
+          [ -n "$NID" ] || { echo "FAIL: the prepare job reported no build id for $BUILD"; exit 1; }
+          N="${NID#v}"
+          [ -n "$N" ] || { echo "FAIL: the build name '$BUILD' gave an empty id"; exit 1; }
           TAG="prism-web-v${N}"
           case "$TAG" in
             prism-web-v*) : ;;

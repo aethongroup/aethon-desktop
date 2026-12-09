@@ -65,10 +65,11 @@ jobs:
           curl -fsSL --retry 4 --retry-all-errors https://prism-axd.pages.dev/ -o /tmp/live.html
           LIVE=$(sha256sum /tmp/live.html | cut -d' ' -f1)
           WANT=$(sha256sum /tmp/out/index.html | cut -d' ' -f1)
-          # The id is a content hash (v92be51a), so the stamp is read whole. A digits-only pattern read
-          # it as "v92" and failed a correct build with "the live site serves v92, not v92be51a".
-          LB=$(grep -o 'name="build" content="[^"]*"' /tmp/live.html | head -1 | sed 's/.*content="//; s/"$//')
-          [ -n "$LB" ] || { echo "FAIL: the live page carries no build stamp, so nothing was compared"; exit 1; }
+          # The id is read by tools/release/stamp-id.mjs, the one reader for its shape: a digits-only
+          # pattern here read a v92be51a page as "v92" and refused a correct build.
+          LB=$(node tools/release/stamp-id.mjs --page /tmp/live.html) \
+            || { echo "FAIL: the live page carries no build id, so nothing was compared"; exit 1; }
+          [ -n "$LB" ] || { echo "FAIL: the live page carries no build id, so nothing was compared"; exit 1; }
           echo "live build $LB; this zip is $B; live index sha $LIVE; zip index sha $WANT"
           test "$LB" = "$B" || { echo "FAIL: the live site serves $LB, not $B, so this release would not be the build people get"; exit 1; }
           test "$LIVE" = "$WANT" || { echo "FAIL: the zip's index.html is not byte-identical to the live page"; exit 1; }
