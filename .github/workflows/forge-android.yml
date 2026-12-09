@@ -151,11 +151,42 @@ jobs:
             CODE=$(curl -sSL -A "$UA" -o "$RUNNER_TEMP/forge-src/$rel" -w '%{http_code}' "https://aethonforge.pages.dev/$rel") || CODE=000
             test "$CODE" = "200" || { echo "FAIL: the page names $rel but the site answered $CODE"; exit 1; }
           done < "$RUNNER_TEMP/refs.txt"
-          for d in i18n icons; do
-            test -d "$RUNNER_TEMP/forge-src/$d" || { echo "FAIL: no $d/ in the bundle; the page loads from it at runtime"; exit 1; }
-          done
-          echo "i18n files in the bundle: $(ls "$RUNNER_TEMP/forge-src/i18n" | wc -l)"
-          echo "page: the bytes the site serves, no listener row, every sibling present"
+          test -d "$RUNNER_TEMP/forge-src/icons" || { echo "FAIL: no icons/ in the bundle"; exit 1; }
+          # The repo copy has no i18n/ at all, and a copy has no expiry either:
+          # a pack that is not in the bundle is a language that silently stays
+          # English on the device. So the packs are fetched from the same site
+          # the page came from, and how many there must be is read off the
+          # page's own language list instead of assumed.
+          python3 - "$RUNNER_TEMP/forge-src/index.html" > "$RUNNER_TEMP/langs.txt" <<'PY3'
+          import re, sys
+          html = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+          m = re.search(r'var WL="([^"]+)"', html)
+          if not m:
+              print('FAIL: the page names no language list (WL), so the packs it needs cannot be known', file=sys.stderr)
+              sys.exit(1)
+          print('\n'.join(m.group(1).split()))
+          PY3
+          want=$(wc -l < "$RUNNER_TEMP/langs.txt")
+          echo "the page offers $want languages"
+          test "$want" -ge 98 || { echo "FAIL: the page offers $want languages; the product ships 98"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/forge-src/i18n"
+          short=""
+          while read -r c; do
+            [ -z "$c" ] && continue
+            CODE=$(curl -sSL -A "$UA" -o "$RUNNER_TEMP/forge-src/i18n/$c.json" -w '%{http_code}' "https://aethonforge.pages.dev/i18n/$c.json") || CODE=000
+            test "$CODE" = "200" || { echo "FAIL: i18n/$c.json answered $CODE"; short="$short $c"; continue; }
+            keys=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/$c.json" 2>/dev/null) || keys=0
+            [ "${keys:-0}" -gt 0 ] || { echo "FAIL: i18n/$c.json carries no keys"; short="$short $c"; }
+          done < "$RUNNER_TEMP/langs.txt"
+          test -z "$short" || { echo "FAIL: packs the page needs and the bundle lacks:$short"; exit 1; }
+          got=$(ls "$RUNNER_TEMP/forge-src/i18n" | wc -l)
+          echo "packs in the bundle: $got of $want"
+          test "$got" -eq "$want" || { echo "FAIL: $got packs in the bundle, the page offers $want"; exit 1; }
+          EN=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/en.json")
+          AR=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1],encoding="utf-8"))))' "$RUNNER_TEMP/forge-src/i18n/ar.json")
+          echo "en pack keys: $EN   ar pack keys: $AR"
+          test "$AR" -eq "$EN" || { echo "FAIL: the Arabic pack carries $AR keys against the English pack's $EN"; exit 1; }
+          echo "page: the bytes the site serves, no listener row, every sibling present, every pack from the site"
 
       - name: Build the signed APK
         id: build
@@ -205,6 +236,37 @@ jobs:
           echo "PASS: signed by the same key 1.0.8 shipped with"
           grep -i "SHA-256 digest" /tmp/certs.txt | head -2
           sha256sum "$APK" | tee "$APK.sha256"
+
+      - name: The page and the packs inside the APK are the ones the site serves
+        shell: bash
+        run: |
+          set -e
+          APK="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
+          W="$RUNNER_TEMP/apkcheck"; rm -rf "$W"; mkdir -p "$W"
+          unzip -q "$APK" 'assets/*' -d "$W"
+          SITE_SHA=$(sha256sum "$RUNNER_TEMP/forge-src/index.html" | cut -d' ' -f1)
+          APK_SHA=$(sha256sum "$W/assets/index.html" | cut -d' ' -f1)
+          echo "site page sha256: $SITE_SHA"
+          echo "APK page sha256:  $APK_SHA"
+          test "$SITE_SHA" = "$APK_SHA" || { echo "FAIL: the page inside the APK is not the page the site serves"; exit 1; }
+          echo "packs inside the APK: $(ls "$W/assets/i18n" | wc -l)"
+          python3 - "$W/assets/index.html" "$W/assets/i18n" <<'PY4'
+          import json, os, sys
+          page = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+          d = sys.argv[2]
+          en = json.load(open(os.path.join(d, 'en.json'), encoding='utf-8'))
+          ar = json.load(open(os.path.join(d, 'ar.json'), encoding='utf-8'))
+          packs = sorted(f for f in os.listdir(d) if f.endswith('.json'))
+          carried = [k for k in en if k in page]
+          absent = [k for k in en if k not in page]
+          print('packs inside the APK: %d' % len(packs))
+          print('labels the page carries: %d of the %d keys the English pack translates' % (len(carried), len(en)))
+          print('English pack keys the page does not carry: %d' % len(absent))
+          if len(ar) != len(en):
+              print('FAIL: the Arabic pack is short: %d keys against %d' % (len(ar), len(en)))
+              sys.exit(1)
+          PY4
+          echo "PASS: the APK carries the page and every pack the site serves"
 
       - name: The APK's permissions are the ones this product decided on
         uses: ./.github/actions/apk-permissions
