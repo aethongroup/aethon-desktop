@@ -16,6 +16,8 @@ echo "-- mushaf word-count assertion (all 604 pages)"
 python3 ../check_mushaf.py
 echo "-- story reference gate (all stories)"
 node check_stories.js
+echo "-- prophet reference gate (every ayah that names a prophet is in his story)"
+node check_prophet_refs.js
 echo "-- search index gate (diacritic-free == vocalised)"
 node check_search.js
 echo "-- hadith card language gate"

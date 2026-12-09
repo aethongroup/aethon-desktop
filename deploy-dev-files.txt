@@ -42,3 +42,4 @@ stage_upload.py
 stamp.py
 look.html
 build_qsearch_en.py
+check_prophet_refs.js

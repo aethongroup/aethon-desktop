@@ -1,0 +1,67 @@
+{
+ "Yaqub": {
+  "ar": "يعقوب",
+  "stories": [
+   "yaqub"
+  ],
+  "ayahs": [
+   "2:132",
+   "2:133",
+   "2:136",
+   "2:140",
+   "3:84",
+   "4:163",
+   "6:84",
+   "11:71",
+   "12:6",
+   "12:38",
+   "12:68",
+   "19:6",
+   "19:49",
+   "21:72",
+   "29:27",
+   "38:45"
+  ],
+  "verified": "2026-12-09",
+  "note": "each ayah read in the app's own text before it was recorded; all sixteen carry the name يعقوب"
+ },
+ "Idris": {
+  "ar": "إدريس",
+  "stories": [
+   "idris"
+  ],
+  "ayahs": [
+   "19:56",
+   "19:57",
+   "21:85",
+   "21:86"
+  ],
+  "verified": "2026-12-09",
+  "note": "named in 19:56-57 and 21:85-86; the app uses both passages"
+ },
+ "Alyasa": {
+  "ar": "اليسع",
+  "stories": [
+   "alyasa"
+  ],
+  "ayahs": [
+   "6:86",
+   "38:48"
+  ],
+  "verified": "2026-12-09",
+  "note": "named in 6:86 and 38:48 only"
+ },
+ "DhulKifl": {
+  "ar": "ذو الكفل",
+  "stories": [
+   "dhul-kifl",
+   "alyasa"
+  ],
+  "ayahs": [
+   "21:85",
+   "38:48"
+  ],
+  "verified": "2026-12-09",
+  "note": "named in 21:85 and 38:48 only; 21:86 follows it but carries no name; shares a story with Alyasa today"
+ }
+}
