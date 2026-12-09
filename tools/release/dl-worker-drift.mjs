@@ -175,6 +175,19 @@ if (!LIVE_ONLY) {
     // Classified in writing, not by omission: a release that is deliberately not routed says so here,
     // with who decided and when, so the check keeps failing for everything nobody has classified.
     [/^stash-android-v/, 'STASH: built and shipped to him directly, not on the public site until he says so (main, 2026-12-09)'],
+    // Retired families. These carry real installers and always will, but nothing resolves them and
+    // nothing should: the router's own RETIRED_TAG_FAMILIES says the same thing, and until now this
+    // check did not know that list existed, so it reported 54 deliberate pieces of history as
+    // unclassified releases and reddened every run of the watch (run 48281571539).
+    [/^v\d+\.\d+\.\d+$/, 'the AETHON-branded desktop packages from before the products were named (retired, main 2026-12-09)'],
+    [/^aethon(-hub)?-v/, 'AETHON hub and desktop tags from before the DATUM rename (retired)'],
+    [/^omniverse-desktop-v/, 'CORTEX desktop tags from before the cortex-desktop-v rename (retired)'],
+    [/^(eon|lucid|forge|prism|ident|sentrix|nur|orion|cortex|almahdy|redline)-v\d/, 'bare product-v tags from before the platform was part of the tag (retired)'],
+    // Artifacts that were never product releases in the first place.
+    [/^packs-/, 'a pack bundle the app downloads, not a product release'],
+    [/^setup-kit-/, 'an internal setup kit, not a product'],
+    [/^stash-test-/, 'STASH test builds, never offered as a download'],
+    [/^msix-test$/, 'a test upload for the Windows MSIX pipeline'],
   ];
   const unclassified = [];
   const ignored = [];
