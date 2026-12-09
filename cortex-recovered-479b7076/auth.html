@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://datumhq.pages.dev; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Signing in · CORTEX</title>
+<style>
+  :root { --bg:#04100b; --panel:rgba(255,255,255,.045); --line:rgba(140,200,175,.22); --fg:#e8f6ef; --mut:#8fb9a6; --accent:#34d399; }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(120% 90% at 50% 0%, #0b241a 0%, var(--bg) 60%); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif }
+  main { width:100%; max-width:520px; padding:34px 28px; border-radius:26px; background:var(--panel); border:1px solid var(--line); backdrop-filter:blur(18px) }
+  h1 { margin:0 0 6px; font-size:19px; letter-spacing:.4px }
+  p { margin:0 0 14px; color:var(--mut) }
+  #msg { margin:0 0 14px; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.05); border:1px solid var(--line); color:var(--fg); word-break:break-word }
+  #msg.bad { border-color:rgba(248,113,113,.5); background:rgba(248,113,113,.08) }
+  a { color:var(--accent) }
+  code { font-size:13px; color:var(--fg); word-break:break-all }
+</style>
+</head>
+<body>
+<main>
+  <h1>Signing you in to CORTEX</h1>
+  <p>One moment while the DATUM account provider confirms the sign-in.</p>
+  <div id="msg" role="status" aria-live="polite">Starting…</div>
+  <p><a id="back" href="/">Back to CORTEX</a></p>
+</main>
+<script src="/auth.js"></script>
+</body>
+</html>
