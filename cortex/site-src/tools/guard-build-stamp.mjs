@@ -35,9 +35,9 @@ if (new Set(all).size !== 1) fail('the four disagree: ' + all.join(' / '));
 console.log('build stamp: all four agree on ' + meta);
 
 /* Four files agreeing is not the same as being right: they are all written from one value, so a value
-   that is not this commit's would agree perfectly and describe the wrong tree. The id must be what the
-   commit derives, through the one script that derives ids. */
-const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-const derived = execFileSync('python3', [new URL('../../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-commit', sha], { encoding: 'utf8' }).trim();
-if (meta !== derived) fail('the build id is not the commit: the page says ' + meta + ', commit ' + sha.slice(0, 7) + ' derives ' + derived);
-console.log('build stamp: the id is the commit, ' + derived);
+   that is not this tree's would agree perfectly and describe the wrong bytes. The id is a hash of the
+   web tree itself (tools/release/build-id.py --from-tree), so it moves when one byte of the shell moves
+   and cannot be moved by a commit anywhere else in the repo. */
+const derived = execFileSync('python3', [new URL('../../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', '--from-tree', 'public'], { encoding: 'utf8' }).trim();
+if (meta !== derived) fail('the build id is not this tree: the page says ' + meta + ', the bytes derive ' + derived);
+console.log('build stamp: the id is the tree, ' + derived);
