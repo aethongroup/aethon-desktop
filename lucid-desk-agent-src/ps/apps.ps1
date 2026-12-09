@@ -26,6 +26,26 @@ public class LucidWin {
     @{ ok = $true; pid = $p.Id } | ConvertTo-Json -Compress
     exit 0
   }
+  if ($Mode -eq 'url') {
+    if (-not $Path) { @{ ok = $false; reason = 'no_url' } | ConvertTo-Json -Compress; exit 0 }
+    if ($Path -notmatch '^(https?|file)://') { @{ ok = $false; reason = 'bad_scheme'; url = $Path } | ConvertTo-Json -Compress; exit 0 }
+    try { Start-Process $Path | Out-Null } catch { @{ ok = $false; reason = 'no_browser'; error = $_.Exception.Message } | ConvertTo-Json -Compress; exit 0 }
+    # Report the window that actually came to the front, not the one we hoped for.
+    $h = [IntPtr]::Zero
+    $title = ''
+    for ($i = 0; $i -lt 40; $i++) {
+      Start-Sleep -Milliseconds 150
+      $h = [LucidWin]::GetForegroundWindow()
+      $title = [LucidWin]::Title($h)
+      if ($title) { break }
+    }
+    $procId = 0
+    [void][LucidWin]::GetWindowThreadProcessId($h, [ref]$procId)
+    $pname = ''
+    try { $pname = (Get-Process -Id $procId -ErrorAction Stop).ProcessName } catch { }
+    @{ ok = ($h -ne [IntPtr]::Zero); url = $Path; handle = [int64]$h; title = $title; process = $pname } | ConvertTo-Json -Compress
+    exit 0
+  }
   if ($Mode -eq 'launch') {
     $app = $Name
     if ($app -match '^ms-settings:') {

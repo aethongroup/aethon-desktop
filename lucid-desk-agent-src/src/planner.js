@@ -28,6 +28,28 @@ const APP_ALIASES = [
   { match: /الاعدادات|settings/i, app: 'ms-settings:' }
 ];
 
+const SHEET_WORDS = /شيت|شيتة|اكسل|إكسل|اكسيل|excel|spreadsheet|جدول/i;
+const CHART_WORDS = /رسم|بياني|شارت|chart/i;
+const PDF_NOTES_WORDS = /ملاحظات|نوتس|لخص|تلخيص|اختصر|notes|summar/i;
+const DECK_WORDS = /عرض|بريزنتيشن|سلايد|باوربوينت|presentation|powerpoint|pptx|deck/i;
+const DECK_STRONG = /بريزنتيشن|سلايد|باوربوينت|presentation|powerpoint|\.pptx/i;
+
+// "يناير 1200 وفبراير 980" -> [['يناير',1200],['فبراير',980]]. One word per row
+// on purpose: a longer label would swallow half the sentence.
+function parsePairs(text) {
+  const out = [];
+  const re = /(\S+)\s*[:=]?\s*(-?\d+(?:[.,]\d+)?)/g;
+  let m;
+  while ((m = re.exec(String(text || ''))) !== null) {
+    const label = String(m[1] || '').replace(/^[و\u060C،]+/, '').trim();
+    const n = Number(String(m[2]).replace(',', '.'));
+    if (!label || !Number.isFinite(n)) continue;
+    if (/^\d+$/.test(label)) continue;
+    out.push([label, n]);
+  }
+  return out;
+}
+
 function findApp(text) {
   const hit = APP_ALIASES.find((a) => a.match.test(text));
   return hit ? hit.app : null;
@@ -120,6 +142,64 @@ function planFromRules(instruction, ctx) {
     }));
     if (!fileName) needs.push('file');
     if (!parsed.name) needs.push('recipient');
+    return { steps, needs, refused: null };
+  }
+
+  // open a link in the browser: a URL-ish token plus a verb that means "go there"
+  const urlHit = String(raw).match(/((?:https?:\/\/|www\.)[^\s،]+|[a-z0-9-]+\.(?:com|net|org|io|dev|app|eg|co|edu|gov)(?:\/[^\s،]*)?)/i);
+  if (urlHit && /افتح|روح|ادخل|خش|شوف|open|زور|visit/i.test(text)) {
+    const target = urlHit[1];
+    steps.push(makeStep('open_url', { url: target, detail_ar: 'فتح ' + target }));
+    return { steps, needs: [], refused: null };
+  }
+
+  // a table he dictated in one line: "شيت بالمصاريف يناير 1200 وفبراير 980"
+  if (SHEET_WORDS.test(text)) {
+    const pairs = parsePairs(raw);
+    if (pairs.length) {
+      const fileName = findFileName(text);
+      const chart = CHART_WORDS.test(text)
+        ? { title: 'الجدول', categoryCol: 0, valueCol: 1 }
+        : null;
+      const step = makeStep('sheet_write', {
+        path: fileName && ctx && ctx.workspace ? path.join(ctx.workspace, fileName) : fileName,
+        sheetName: 'الجدول',
+        header: ['البند', 'القيمة'],
+        rows: pairs,
+        chart,
+        rtl: true,
+        detail_ar: 'شيت فيه ' + pairs.length + ' صفوف' + (chart ? ' ورسم بياني' : '')
+      });
+      steps.push(step);
+      if (!fileName) needs.push('file');
+      return { steps, needs, refused: null };
+    }
+  }
+
+  // a deck out of one line: "اعمل عرض عن خطة الشهر: نقطة، نقطة في 4 سلايدات"
+  if (DECK_WORDS.test(text) && (findFileName(text) || DECK_STRONG.test(text))) {
+    const fileName = findFileName(text);
+    const parsed = require('./presentation').fromLine(raw);
+    steps.push(makeStep('deck_write', {
+      path: fileName && ctx && ctx.workspace ? path.join(ctx.workspace, fileName) : fileName,
+      brief: raw,
+      title: parsed.title,
+      bullets: parsed.bullets,
+      count: parsed.count,
+      detail_ar: 'عرض بعنوان ' + parsed.title + (parsed.bullets.length ? ' فيه ' + parsed.bullets.length + ' نقطة' : '')
+    }));
+    if (!fileName) needs.push('file');
+    return { steps, needs, refused: null };
+  }
+
+  // notes out of a PDF: "هات ملاحظات من الفاتورة.pdf"
+  if (PDF_NOTES_WORDS.test(text) && /\bpdf\b/i.test(text)) {
+    const fileName = findFileName(text);
+    steps.push(makeStep('pdf_notes', {
+      path: fileName,
+      detail_ar: 'ملاحظات من ' + (fileName || 'الملف')
+    }));
+    if (!fileName) needs.push('file');
     return { steps, needs, refused: null };
   }
 
@@ -234,4 +314,4 @@ async function plan(instruction, ctx) {
   return Object.assign({ source: 'model', instruction }, sane);
 }
 
-module.exports = { plan, planFromRules, sanitizePlan, findApp, findFileName, splitRecipient, norm, stripPoliteness };
+module.exports = { plan, planFromRules, sanitizePlan, findApp, findFileName, splitRecipient, norm, stripPoliteness, parsePairs, SHEET_WORDS, CHART_WORDS, PDF_NOTES_WORDS, DECK_WORDS, DECK_STRONG };

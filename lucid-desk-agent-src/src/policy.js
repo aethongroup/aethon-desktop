@@ -46,9 +46,54 @@ function classify(step, ctx) {
   if (step.kind === 'write_file' || step.kind === 'delete_file') {
     return withinWorkspace(step.path, c.workspace) ? 'low' : 'durable';
   }
+  if (step.kind === 'sheet_write') {
+    // A new sheet inside his workspace is a small thing. Writing over a sheet
+    // that already exists destroys the old one, so it always needs a yes.
+    const resolved = resolveAgainst(step.path, c.workspace);
+    if (resolved && require('fs').existsSync(resolved)) return 'durable';
+    return withinWorkspace(resolved, c.workspace) ? 'low' : 'durable';
+  }
+  if (step.kind === 'open_url') return 'low';
+  if (step.kind === 'browser_click') {
+    // The accessible name is what the user would be pressing, so that is what
+    // gets the money check.
+    const target = [step.name, step.url].filter(Boolean).join(' ');
+    if (matchesAny(target, SPEND_PATTERNS)) return 'spend';
+    return 'low';
+  }
+  if (step.kind === 'browser_type') {
+    if (matchesAny(step.name || '', [SECRET_FIELD])) return 'secret';
+    if (matchesAny(step.text || '', SPEND_PATTERNS)) return 'spend';
+    return 'low';
+  }
+  if (step.kind === 'deck_write') {
+    // Same rule as a sheet: a new deck in his workspace is small, writing over
+    // a deck he already has is not.
+    const resolved = resolveAgainst(step.path, c.workspace);
+    if (resolved && require('fs').existsSync(resolved)) return 'durable';
+    return withinWorkspace(resolved, c.workspace) ? 'low' : 'durable';
+  }
+  if (step.kind === 'pdf_notes') {
+    // Reading a PDF is nothing. Writing the notes file over an older one is not.
+    const input = resolveAgainst(step.path, c.workspace);
+    if (!withinWorkspace(input, c.workspace)) return 'durable';
+    if (step.prepared && step.prepared.exists) return 'durable';
+    const out = step.out ? resolveAgainst(step.out, c.workspace) : null;
+    if (out && !withinWorkspace(out, c.workspace)) return 'durable';
+    return 'low';
+  }
   if (step.kind === 'delete_files') return 'durable';
   if (step.kind === 'run_command' || step.kind === 'convert') return 'durable';
   return 'read';
+}
+
+// A relative name means "in his workspace", the same rule every write uses.
+function resolveAgainst(p, workspace) {
+  if (!p) return p;
+  const path = require('path');
+  const isAbs = path.isAbsolute(p) || /^[a-z]:[\\/]/i.test(p);
+  if (isAbs) return p;
+  return path.join(workspace || process.cwd(), p);
 }
 
 function withinWorkspace(p, workspace) {
@@ -77,6 +122,15 @@ function hardDeny(step, ctx) {
       return new PolicyError('otp_blocked', 'مش بكتب كود تحقق. اكتبه انت.', { step: step.id });
     }
   }
+  if (step.kind === 'browser_type') {
+    const t = String(step.text || '');
+    if (CARD_LIKE.test(t)) {
+      return new PolicyError('card_blocked', 'مش بكتب رقم كارت.', { step: step.id });
+    }
+    if (OTP_LIKE.test(t.trim())) {
+      return new PolicyError('otp_blocked', 'مش بكتب كود تحقق. اكتبه انت.', { step: step.id });
+    }
+  }
   if (step.kind === 'run_command') {
     const cmd = String(step.command || '');
     if (/(^|\s)(rm\s+-rf|format\s+[a-z]:|del\s+\/s|del\s+\/q|rd\s+\/s|rmdir\s+\/s|shutdown|diskpart|cipher\s+\/w)(\s|$)/i.test(cmd)) {
@@ -94,7 +148,13 @@ function scopeOf(step) {
   if (step.kind === 'run_command') return { kind: 'run_command', command: String(step.command || '') };
   if (step.kind === 'convert') return { kind: 'convert', path: step.path || '' };
   if (step.kind === 'write_file' || step.kind === 'delete_file') return { kind: step.kind, path: step.path || '' };
+  if (step.kind === 'sheet_write') return { kind: 'sheet_write', path: step.path || '' };
+  if (step.kind === 'pdf_notes') return { kind: 'pdf_notes', path: step.path || '' };
+  if (step.kind === 'deck_write') return { kind: 'deck_write', path: step.path || '' };
   if (step.kind === 'delete_files') return { kind: 'delete_files', path: step.folder || 'downloads' };
+  if (step.kind === 'browser_click' || step.kind === 'browser_type') {
+    return { kind: step.kind, target: normalizeName(step.name) };
+  }
   return { kind: step.kind };
 }
 
@@ -103,7 +163,7 @@ function normalizeName(n) {
 }
 
 function scopeKey(scope) {
-  return [scope.kind, scope.channel || '', scope.contact || '', scope.command || '', scope.path || ''].join('|');
+  return [scope.kind, scope.channel || '', scope.contact || '', scope.command || '', scope.path || '', scope.target || ''].join('|');
 }
 
 function needsPermission(step, ctx) {
@@ -134,6 +194,7 @@ module.exports = {
   scopeKey,
   assertExecutable,
   withinWorkspace,
+  resolveAgainst,
   SPEND_PATTERNS,
   SECRET_FIELD
 };

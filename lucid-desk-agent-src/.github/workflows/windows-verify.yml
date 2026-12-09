@@ -1,6 +1,11 @@
 # Verification only. Separate from the build workflow on purpose: a red
 # verification must never block a build, and a green build must never be
 # mistaken for a verified one.
+#
+# This file is the project's own copy. The job that actually runs lives at the
+# root of the hosting repository, because a workflow inside a subdirectory is
+# ignored by GitHub: see verify/windows-verify-desktop-agent.yml for the copy
+# with the three path changes and keep the two in step.
 name: windows-verify
 
 on:
@@ -16,7 +21,7 @@ on:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -32,10 +37,25 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
 
+      # The four capabilities, asserted on the files they produce. A row that
+      # could not be measured on this machine makes the step exit 2 and the job
+      # red: an unmeasured capability is not a working one.
+      - name: Capabilities on real artifacts
+        if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/capabilities-check.ps1 -OutDir artifacts
+
+      # Rows only, allowed to fail without deciding the run on their own: they
+      # say whether this machine has Excel at all, which is the answer to which
+      # spreadsheet path will run for him.
+      - name: Excel paths (rows only)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/excel-check.ps1 -OutDir artifacts
+
       # Additive and read-only: it opens the WinRT contact store and counts what
-      # is in it. It cannot move the typing row, and it must not decide this
-      # run's verdict, so it is allowed to fail without turning the job red. Its
-      # rows still land in the artifact.
+      # is in it. It cannot move the typing row.
       - name: Windows contacts store (read-only)
         if: always()
         continue-on-error: true
@@ -56,18 +76,35 @@ jobs:
         shell: pwsh
         run: |
           $f = 'artifacts/results.json'
-          if (-not (Test-Path $f)) { Write-Host 'no results.json'; exit 0 }
-          $r = Get-Content $f -Raw | ConvertFrom-Json
-          "passed=$($r.passed) failed=$($r.failed) could_not_run=$($r.could_not_run) green=$($r.green)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          foreach ($row in $r.results) {
-            "- $($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          }
-          $c = 'artifacts/contacts-results.json'
+          if (Test-Path $f) {
+            $r = Get-Content $f -Raw | ConvertFrom-Json
+            "primitives: passed=$($r.passed) failed=$($r.failed) could_not_run=$($r.could_not_run) green=$($r.green)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            foreach ($row in $r.results) {
+              "- $($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
+          } else { 'no results.json' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append }
+
+          $c = 'artifacts/capabilities-results.json'
           if (Test-Path $c) {
             $cr = Get-Content $c -Raw | ConvertFrom-Json
             "" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-            "contacts: passed=$($cr.passed) failed=$($cr.failed) could_not_run=$($cr.could_not_run)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            "capabilities: passed=$($cr.passed) failed=$($cr.failed) could_not_run=$($cr.could_not_run) green=$($cr.green)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
             foreach ($row in $cr.results) {
-              "- contacts/$($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              $note = ''
+              if ($row.detail -and $row.detail.reason) { $note = " ($($row.detail.reason))" }
+              "- $($row.check): $($row.status)$note" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
+          }
+
+          foreach ($pair in @(@('artifacts/excel-results.json','excel'), @('artifacts/contacts-results.json','contacts'))) {
+            if (Test-Path $pair[0]) {
+              $x = Get-Content $pair[0] -Raw | ConvertFrom-Json
+              "" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              "$($pair[1]): passed=$($x.passed) failed=$($x.failed) could_not_run=$($x.could_not_run)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              foreach ($row in $x.results) {
+                $note = ''
+                if ($row.detail -and $row.detail.reason) { $note = " ($($row.detail.reason))" }
+                "- $($pair[1])/$($row.check): $($row.status)$note" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+              }
             }
           }

@@ -29,18 +29,18 @@ function Check($name, $body) {
   Write-Output (($row | ConvertTo-Json -Depth 6 -Compress))
 }
 
-$probe = $null
+$script:probe = $null
 Check 'store-opens' {
-  $probe = & (Join-Path $psDir 'contacts.ps1') -Mode 'list' | ConvertFrom-Json
-  if (-not $probe.ok) {
-    return @{ status = 'could_not_run'; reason = [string]$probe.reason; error = [string]$probe.error; note = 'the WinRT contact store did not open on this machine' }
+  $script:probe = & (Join-Path $psDir 'contacts.ps1') -Mode 'list' | ConvertFrom-Json
+  if (-not $script:probe.ok) {
+    return @{ status = 'could_not_run'; reason = [string]$script:probe.reason; error = [string]$script:probe.error; note = 'the WinRT contact store did not open on this machine' }
   }
   @{ ok = $true; count = [int]$probe.count; source = [string]$probe.source }
 }
 
 Check 'what-came-out' {
-  if (-not $probe -or -not $probe.ok) { return @{ status = 'could_not_run'; reason = 'store_did_not_open'; note = 'nothing to inspect' } }
-  $list = @($probe.contacts)
+  if (-not $script:probe -or -not $script:probe.ok) { return @{ status = 'could_not_run'; reason = 'store_did_not_open'; note = 'nothing to inspect' } }
+  $list = @($script:probe.contacts)
   $withPhone = @($list | Where-Object { $_.phones -and @($_.phones).Count -gt 0 })
   $withEmail = @($list | Where-Object { $_.emails -and @($_.emails).Count -gt 0 })
   $named = @($list | Where-Object { $_.name })

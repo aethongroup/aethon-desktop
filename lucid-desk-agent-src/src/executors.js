@@ -7,6 +7,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 const files = require('./files');
 const send = require('./send');
+const browser = require('./browser');
+const spreadsheet = require('./spreadsheet');
+const pdfMod = require('./pdf');
+const presentation = require('./presentation');
 
 function ok(summary_ar, data) { return { ok: true, summary_ar, data: data || null }; }
 function fail(summary_ar, reason, detail) { return { ok: false, summary_ar, reason: reason || 'failed', detail: detail || null }; }
@@ -159,6 +163,125 @@ async function run(step, deps, ctx) {
       const app = r.app || 'البرنامج';
       const attach = r.manual_attach ? '، والملف ارفعه بنفسك' : '';
       return ok('الرسالة جاهزة في ' + app + '، دوس إرسال' + attach, r);
+    }
+
+    case 'open_url': {
+      const v = browser.validateUrl(step.url, { allowFile: Boolean(step.allowFile) });
+      if (!v.ok) return fail('اللينك ده مش هفتحه (' + v.reason + ').', v.reason, { url: step.url });
+      const r = await deps.win.apps.openUrl(v.url, { signal });
+      if (!r.ok) return fail('المتصفح ما فتحش اللينك.', r.reason, r.detail);
+      let seen = null;
+      try { seen = await deps.win.uia.dump({ handle: r.handle, max: 60, signal }); } catch (e) { seen = null; }
+      return ok('فتحت ' + v.host + ' في المتصفح', {
+        url: v.url,
+        handle: r.handle,
+        title: r.title,
+        process: r.process,
+        elements: seen && seen.ok ? seen.elements.length : 0
+      });
+    }
+
+    case 'page_read': {
+      const fg = await deps.win.apps.foreground();
+      if (!fg.ok) return fail('مش عارف أشوف النافذة اللي في المقدمة.', fg.reason, fg.detail);
+      const d = await deps.win.uia.dump({ handle: fg.handle, max: 400, signal });
+      if (!d.ok) return fail('مش عارف أقرأ الصفحة.', d.reason, d.detail);
+      const text = browser.readText(d.elements);
+      if (!text) return fail('الصفحة ما فيهاش كلام أقدر أقراه.', 'page_empty', { window: fg.title });
+      return ok('قرأت الصفحة (' + d.elements.length + ' عنصر)', {
+        window: fg.title,
+        text: text.slice(0, 4000),
+        elements: d.elements.length
+      });
+    }
+
+    case 'browser_click': {
+      const fg = await deps.win.apps.foreground();
+      if (!fg.ok) return fail('مش عارف أشوف النافذة اللي في المقدمة.', fg.reason, fg.detail);
+      const d = await deps.win.uia.dump({ handle: fg.handle, max: 400, signal });
+      if (!d.ok) return fail('مش عارف أقرأ الصفحة.', d.reason, d.detail);
+      const hit = browser.findElement(d.elements, step.name);
+      if (hit.status === 'ambiguous') {
+        // Two controls with that name can be a search box and a buy button.
+        return fail('في أكتر من "' + step.name + '" في الصفحة، محتاج تحدد.', 'ambiguous', {
+          matches: hit.matches.map((m) => ({ name: m.name, controlType: m.controlType }))
+        });
+      }
+      if (hit.status !== 'ok') return fail('مش لاقي "' + (step.name || '؟') + '" في الصفحة.', 'not_found');
+      const r = await deps.win.uia.invoke({ name: hit.element.name, index: hit.index }, { handle: fg.handle, signal });
+      if (!r.ok) return fail('لقيت "' + hit.element.name + '" بس الضغط ما نفعش.', r.reason, r.detail);
+      return ok('ضغطت "' + hit.element.name + '"', {
+        name: hit.element.name,
+        controlType: hit.element.controlType,
+        matched_by: hit.how
+      });
+    }
+
+    case 'browser_type': {
+      const fg = await deps.win.apps.foreground();
+      if (!fg.ok) return fail('مش عارف أشوف النافذة اللي في المقدمة.', fg.reason, fg.detail);
+      const d = await deps.win.uia.dump({ handle: fg.handle, max: 400, signal });
+      if (!d.ok) return fail('مش عارف أقرأ الصفحة.', d.reason, d.detail);
+      const hit = browser.findElement(d.elements, step.name);
+      if (hit.status === 'ambiguous') {
+        return fail('في أكتر من "' + step.name + '" في الصفحة، محتاج تحدد.', 'ambiguous', {
+          matches: hit.matches.map((m) => ({ name: m.name, controlType: m.controlType }))
+        });
+      }
+      if (hit.status !== 'ok') return fail('مش لاقي "' + (step.name || '؟') + '" في الصفحة.', 'not_found');
+      if (hit.element.isPassword) return fail('الخانة دي خانة باسورد، مش هكتب فيها.', 'secret_blocked');
+      const r = await deps.win.uia.setValue({ name: hit.element.name, index: hit.index }, step.text || '', { handle: fg.handle, signal });
+      if (!r.ok) {
+        if (r.reason === 'password_field') return fail('الخانة دي خانة باسورد، مش هكتب فيها.', 'secret_blocked');
+        return fail('لقيت "' + hit.element.name + '" بس الكتابة ما نفعتش.', r.reason, r.detail);
+      }
+      return ok('كتبت في "' + hit.element.name + '"', { name: hit.element.name, chars: String(step.text || '').length });
+    }
+
+    case 'sheet_write': {
+      const r = await spreadsheet.run(step, deps, { signal });
+      if (!r.ok) return fail(r.hint_ar || 'مش عرفت أعمل الشيت.', r.reason, r.detail);
+      return ok(r.summary_ar, {
+        path: r.path,
+        via: r.via,
+        sheet: r.sheet,
+        rows: r.rows,
+        bytes: r.bytes,
+        chart: r.chart,
+        opened: r.opened,
+        open_reason: r.open_reason,
+        overwritten: r.overwritten,
+        com_reason: r.com_reason
+      });
+    }
+
+    case 'pdf_notes': {
+      const r = await pdfMod.run(step, deps, { signal });
+      if (!r.ok) return fail(r.hint_ar || 'مش عرفت أطلع ملاحظات من الملف ده.', r.reason, r.detail);
+      return ok(r.summary_ar, {
+        out: r.out,
+        via: r.via,
+        text_via: r.text_via,
+        pages: r.pages,
+        words: r.words,
+        bullets: r.bullets,
+        overwritten: r.overwritten
+      });
+    }
+
+    case 'deck_write': {
+      const r = await presentation.run(step, deps, { signal });
+      if (!r.ok) return fail(r.hint_ar || 'مش عرفت أعمل العرض.', r.reason, r.detail);
+      return ok(r.summary_ar, {
+        path: r.path,
+        via: r.via,
+        slides: r.slides,
+        points: r.points,
+        bytes: r.bytes,
+        opened: r.opened,
+        open_reason: r.open_reason,
+        overwritten: r.overwritten
+      });
     }
 
     case 'run_command': {

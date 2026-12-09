@@ -18,7 +18,14 @@ const KINDS = {
   delete_file: { ar: 'حذف ملف', risk: 'durable' },
   run_command: { ar: 'تشغيل أمر', risk: 'durable' },
   convert: { ar: 'تحويل ملف', risk: 'durable' },
+  sheet_write: { ar: 'كتابة شيت', risk: 'durable' },
+  pdf_notes: { ar: 'ملاحظات من PDF', risk: 'durable' },
+  deck_write: { ar: 'عمل عرض', risk: 'durable' },
   send_message: { ar: 'إرسال رسالة', risk: 'outbound' },
+  open_url: { ar: 'فتح لينك', risk: 'low' },
+  page_read: { ar: 'قراءة الصفحة', risk: 'read' },
+  browser_click: { ar: 'ضغط في المتصفح', risk: 'low' },
+  browser_type: { ar: 'كتابة في المتصفح', risk: 'low' },
   ask: { ar: 'سؤال', risk: 'read' }
 };
 

@@ -12,6 +12,15 @@ function humanSize(bytes) {
 const compose = require('./compose');
 const sendMod = require('./send');
 
+// Arabic counts: "صف واحد", "صفين", "4 صفوف", "12 صف".
+function countAr(n, one, two, few, many) {
+  const k = Number(n) || 0;
+  if (k === 1) return one;
+  if (k === 2) return two;
+  if (k >= 3 && k <= 10) return k + ' ' + few;
+  return k + ' ' + many;
+}
+
 const CHANNEL_AR = { compose: 'هفتح البرنامج والكلام جاهز', telegram: 'بوت لوسيد على تليجرام', whatsapp: 'واتساب', mail: 'الإيميل' };
 
 function consequence(step) {
@@ -39,6 +48,56 @@ function consequence(step) {
       irreversible: overwrite,
       irreversible_ar: overwrite ? 'النسخة القديمة هتضيع.' : '',
       confirm_label_ar: 'أيوه، اكتب',
+      cancel_label_ar: 'إلغاء'
+    };
+  }
+  if (s.kind === 'sheet_write') {
+    const rows = Array.isArray(s.rows) ? s.rows.length : 0;
+    const cols = Math.max(
+      Array.isArray(s.header) ? s.header.length : 0,
+      ...(Array.isArray(s.rows) ? s.rows.map((r) => (Array.isArray(r) ? r.length : 1)) : [0]),
+      1
+    );
+    const overwrite = Boolean(s.prepared && s.prepared.exists);
+    const lines = [
+      'المكان: ' + (s.path || '؟'),
+      'الجدول: ' + countAr(rows, 'صف واحد', 'صفين', 'صفوف', 'صف') + ' و' + countAr(cols, 'عمود واحد', 'عمودين', 'أعمدة', 'عمود')
+    ];
+    if (s.chart) lines.push('ومعاه رسم بياني');
+    return {
+      title_ar: overwrite ? 'أكتب فوق ' + baseName(s.path) + '؟' : 'أعمل ' + baseName(s.path) + '؟',
+      lines_ar: lines,
+      irreversible: overwrite,
+      irreversible_ar: overwrite ? 'الشيت القديم هيتكتب فوقه.' : '',
+      confirm_label_ar: overwrite ? 'أيوه، اكتب فوقه' : 'أيوه، اعملها',
+      cancel_label_ar: 'إلغاء'
+    };
+  }
+  if (s.kind === 'deck_write') {
+    const overwrite = Boolean(s.prepared && s.prepared.exists);
+    const points = Array.isArray(s.bullets) ? s.bullets.length : 0;
+    const lines = ['المكان: ' + (s.path || '؟'), 'العنوان: ' + (s.title || '؟')];
+    lines.push(points ? 'النقط اللي هتحطها: ' + countAr(points, 'نقطة واحدة', 'نقطتين', 'نقاط', 'نقطة') : 'مفيش نقط قلت لي عليها، فهعمل سلايد العنوان بس');
+    return {
+      title_ar: overwrite ? 'أكتب فوق ' + baseName(s.path) + '؟' : 'أعمل ' + baseName(s.path) + '؟',
+      lines_ar: lines,
+      irreversible: overwrite,
+      irreversible_ar: overwrite ? 'العرض القديم هيتكتب فوقه.' : '',
+      confirm_label_ar: overwrite ? 'أيوه، اكتب فوقه' : 'أيوه، اعملها',
+      cancel_label_ar: 'إلغاء'
+    };
+  }
+  if (s.kind === 'pdf_notes') {
+    const overwrite = Boolean(s.prepared && s.prepared.exists);
+    const lines = ['الملف: ' + baseName(s.path)];
+    if (s.prepared && s.prepared.out) lines.push('الملاحظات هتتكتب في: ' + s.prepared.out);
+    lines.push('هقرا الملف وأطلع منه أهم النقط والأرقام');
+    return {
+      title_ar: overwrite ? 'أكتب فوق الملاحظات القديمة؟' : 'أعمل ملاحظات من ' + baseName(s.path) + '؟',
+      lines_ar: lines,
+      irreversible: overwrite,
+      irreversible_ar: overwrite ? 'ملف الملاحظات القديم هيتكتب فوقه.' : '',
+      confirm_label_ar: overwrite ? 'أيوه، اكتب فوقه' : 'أيوه، اعملها',
       cancel_label_ar: 'إلغاء'
     };
   }
@@ -122,4 +181,4 @@ function baseName(p) {
   return parts[parts.length - 1] || p;
 }
 
-module.exports = { consequence, humanSize, baseName };
+module.exports = { consequence, humanSize, baseName, countAr };

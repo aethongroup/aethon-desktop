@@ -12,6 +12,7 @@ const contactsMod = require('./contacts');
 const files = require('./files');
 const card = require('./card');
 const agentCard = require('./agent-card');
+const pdfMod = require('./pdf');
 
 function deferred() {
   let resolve;
@@ -316,6 +317,38 @@ class Agent {
 
     if (step.kind === 'write_file') {
       const p = executors.resolvePath(step.path, this.deps.workspace);
+      let exists = false;
+      try { await fsp.access(p); exists = true; } catch { exists = false; }
+      step.prepared = { exists };
+      return;
+    }
+
+    if (step.kind === 'deck_write') {
+      const p = executors.resolvePath(step.path, this.deps.workspace);
+      if (p) step.path = p;
+      let exists = false;
+      try { await fsp.access(p); exists = true; } catch { exists = false; }
+      step.prepared = { exists };
+      return;
+    }
+
+    if (step.kind === 'pdf_notes') {
+      // The card has to name the file the notes will land in, and whether that
+      // file is already there.
+      const v = pdfMod.validate(step, this.deps.workspace);
+      if (v.ok) {
+        step.path = v.input;
+        step.out = v.out;
+        step.prepared = { exists: v.exists, out: v.out };
+      }
+      return;
+    }
+
+    if (step.kind === 'sheet_write') {
+      // The card has to show the real place, and an existing file has to be
+      // visible as an overwrite before he says yes.
+      const p = executors.resolvePath(step.path, this.deps.workspace);
+      if (p) step.path = p;
       let exists = false;
       try { await fsp.access(p); exists = true; } catch { exists = false; }
       step.prepared = { exists };

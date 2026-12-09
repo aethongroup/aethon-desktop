@@ -167,3 +167,16 @@ Three sources, strongest first: the numbers he taught LUCID, then the Windows co
 - The confirm card shows the number and says where it came from ("ده اللي علمتني بيه، راجعه"), so a wrong entry is visible before approval rather than after.
 - If the store cannot write, the card says the number was not kept instead of pretending it was.
 - `verify/contacts-check.ps1` reports what the Windows store actually returns on the machine: whether it opens, how many entries, how many carry a phone. Numbers are counted, never printed.
+
+## Browser executor
+
+Four steps drive a real browser the way a person does, through the accessibility tree, never by pixel guessing:
+
+- `open_url`: a URL a person would type (`google.com`) becomes `https://google.com/`; only http and https are allowed, so `javascript:` and `file:` are refused before the browser is touched. It reports the window that actually came to the front, not the one we hoped for.
+- `page_read`: reads the page text a person would see, not every control in the tree.
+- `browser_click`: finds a control by its accessible name, exact first, then prefix, then substring. Two controls matching means no press at all, because on a real page that is a search box and a buy button.
+- `browser_type`: writes the exact text through a UTF-8 file. A password field is refused on the Windows side by `IsPassword`, and a card number or a 6-digit code is refused by policy before anything is typed.
+
+The money and secret limits apply here exactly as on the desktop: a control named "اشتري" or "ادفع" is a spend and is blocked, not gated. "Always" is scoped to the step kind and the control name.
+
+`verify/browser-check.ps1` opens a local HTML file in the real default browser, reads it, presses a button by name, and checks the page changed. A browser that does not expose its accessibility tree is reported `could_not_run` with `browser_tree_not_exposed`, not as a pass: driving by name needs that tree. Not wired into the workflow yet.

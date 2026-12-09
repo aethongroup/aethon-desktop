@@ -28,6 +28,13 @@ fails the job unless every check passed.
 | `file-scan-and-delete` | the scan counts and measures old files before deleting them, and the delete is real | - |
 | `pipe-and-task` | the agent starts, the handshake arrives over a real Windows named pipe, a task plans, and one step runs end to end | the agent takes its own screenshot |
 
+`excel-check.ps1` is its own script, like the contacts one, and it asks the
+machine what it can do with spreadsheets: whether Excel COM is there at all,
+whether the COM path writes a workbook that reads back with the right Arabic
+sheet name, numbers and one chart, and whether Excel can open a workbook LUCID
+wrote itself. On a runner without Office the first row is `could_not_run` with
+`no_excel`, which is the answer to which path will run there: the generated file.
+
 ## The three outcomes
 
 - `pass` - it ran and it worked.
@@ -69,4 +76,4 @@ The verdict is the clipboard read-back, never the key counter. A session can acc
 
 If the input desktop is unavailable or the struct size is wrong, the row is `could_not_run` with that reason, because the session cannot measure typing at all. That distinction matters: a check that cannot measure something must not report the app as broken.
 
-`contacts-check.ps1` runs as its own step, read-only and allowed to fail without deciding this run's verdict. Its rows are in `contacts-results.json` in the same artifact. `hotkey-check.ps1` exists and is deliberately not referenced by the workflow yet.
+`contacts-check.ps1` runs as its own step, read-only and allowed to fail without deciding this run's verdict. Its rows are in `contacts-results.json` in the same artifact. `hotkey-check.ps1`, `browser-check.ps1` and `excel-check.ps1` exist and are deliberately not referenced by the workflow yet.

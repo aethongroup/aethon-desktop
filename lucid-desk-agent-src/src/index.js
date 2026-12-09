@@ -15,6 +15,8 @@ const uia = require('./win/uia');
 const input = require('./win/input');
 const clipboard = require('./win/clipboard');
 const apps = require('./win/apps');
+const excel = require('./win/excel');
+const pdfBridge = require('./win/pdf');
 const composeMod = require('./compose');
 const winCompose = require('./win/compose');
 const contactsMod = require('./contacts');
@@ -90,9 +92,11 @@ function createAgent(config) {
     // ready and stops; the last press is his. A missing opener is a failure, not
     // a quiet success.
     compose: c.compose || composeMod.makeComposer({ open: winCompose.open }),
+    summarize: c.summarize || null,
+    deck: c.deck || null,
     telegramBotToken: c.telegramBotToken || null,
     telegramSend: c.telegramSend || (async () => ({ ok: false, reason: 'no_telegram' })),
-    win: c.win || { screen, uia, input, clipboard, apps }
+    win: c.win || { screen, uia, input, clipboard, apps, excel, pdf: pdfBridge }
   };
   return new Agent(deps);
 }
