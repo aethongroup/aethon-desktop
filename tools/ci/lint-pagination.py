@@ -16,6 +16,15 @@ named page or paged, and a per_page below GitHub's own 100 maximum. Anything els
 An exception is a decision someone wrote down, not a number someone typed: a comment on the line above
 the loop, or within three lines of it, that starts `pagination-cap-ok:` and gives a reason.
 
+Two blind spots, written down so that silence from this lint means something:
+
+- It reads shape, not intent. A fixed page count that arrives as a variable, an environment value or a
+  number in a config file is not caught, and neither is a listing fetched once with no per_page at all.
+- It does not judge whether a verdict line measured anything beyond whether it is bare. `echo "PASS: done"`
+  is not flagged even though it measured nothing.
+
+A tool that states its blind spots is a tool whose silence means something.
+
 Usage:
   python3 tools/ci/lint-pagination.py             # check the repo
   python3 tools/ci/lint-pagination.py --self-test # prove the check still catches a planted case
