@@ -157,3 +157,23 @@ like a finished build:
 What to do about it: a check that passes says what it read and the number it read it from. If the
 subject of a check is absent, the check is NOT RUN (exit 78) or a failure, never a pass. When you
 add an assertion, remove the thing it asserts and watch it go red before you trust it.
+
+## A path handed from the shell to python is not the same path on Windows (EON, 9 Dec)
+
+Symptom: the Linux job of the same workflow went green, and the Windows job died with
+`FileNotFoundError: [Errno 2] No such file or directory: '/tmp/eon-live-pins.json'` two steps after a
+line that had just written that exact file with `mv live-pins.json /tmp/eon-live-pins.json` and exited 0.
+
+What it was: on a Windows runner the shell step is git-bash, whose `/tmp` is somewhere under the user's
+temp directory, but `python3` is a Windows binary that reads `/tmp` as `C:\tmp`. Both halves are correct
+about their own idea of `/tmp`, so the write succeeds, the read fails, and nothing in either line looks
+wrong. The same trap catches anything that passes a path between a shell line and a Windows interpreter:
+`python3`, `node`, `pwsh`.
+
+What to do: keep the file inside the workspace, in a relative path both sides resolve identically
+(`work/live-pins.json`, `mv live-pins.json ../live-pins.json`), and never pass `/tmp` across that
+boundary. If a file must be outside the workspace, let the interpreter create and read it, or hand the
+path over through an environment variable both halves set the same way.
+
+Rule: a proof run on one platform is half a proof. When a workflow has a Windows job, the Windows job is
+the one that tells you whether a path works, and it has to be green before the cut.
