@@ -73,7 +73,7 @@ echo "every one of the $CHECKED file(s) checked came down as the manifest descri
 python3 - "$MANIFEST" "$TMP/build.json" "$TMP/nur-files.json" "$SITE" <<'PIN'
 import json,sys
 man=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); site=sys.argv[4]
-man['build']={'stamp':b['stamp'],'files':b['files'],'bytes':b['bytes'],'digest':str(b['digest'])[:16]}
+man['build']={'stamp':b['stamp'],'files':b['files'],'bytes':b['bytes'],'digest':str(b['digest'])}
 # The address the manifest was verified against, which is the address a run packaged. The Android
 # gate holds the packaged site url to this field, so it must be the url the file came from and not
 # build.json's immutable address: an alias and an immutable address serve the same app files, but
@@ -81,7 +81,7 @@ man['build']={'stamp':b['stamp'],'files':b['files'],'bytes':b['bytes'],'digest':
 # site to nothing.
 man['deployment_url']=site
 json.dump(man,open(sys.argv[3],'w'),indent=1); open(sys.argv[3],'a').write('\n')
-print(f"pin written from build.json: {b['stamp']}, {b['files']} files, {b['bytes']} bytes, digest {str(b['digest'])[:16]}")
+print(f"pin written from build.json: {b['stamp']}, {b['files']} files, {b['bytes']} bytes, digest {b['digest']}")
 print(f"deployment url recorded: {site}")
 PIN
 cp "$TMP/nur-files.json" nur-desktop/nur-files.json
