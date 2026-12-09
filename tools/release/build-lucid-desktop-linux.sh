@@ -201,8 +201,13 @@ test "$_got_rb_www_lucid_device_js" = "$_want_rb_www_lucid_device_js" || { echo 
 test "$(grep -c 'ab-dot' rb/www/lucid-device.js)" -ge 1 || { echo "FAIL: the packaged device file carries no ab-dot: the shipped build has no window dots"; exit 1; }
 # --appimage-extract-and-run execs the extracted binary, so the process name is not the AppImage
 # filename. Matching the filename left the first instance alive, the second launch hit Electron's
-# single-instance lock and exited, and the dots gate then found no page at all.
-pkill -f 'appimage_extracted' || true; pkill -f 'lucid-desktop' || true || true
+# single-instance lock and exited, and the dots gate then found no page at all. The extracted
+# directory in the app's own command line is what finds it.
+# This used to be followed by a second pkill for 'lucid-desktop', which also matched this script's own
+# command line (bash tools/release/build-lucid-desktop-linux.sh) and SIGTERMed the build the moment it
+# reached this line: run 48279399697 passed the UI check and then died with exit 143, and the Windows
+# run sat waiting for an AppImage that never arrived. One pattern, the one the app actually carries.
+pkill -f 'appimage_extracted' || true
 sleep 3
 (cd work/dist && for f in *.AppImage *.deb; do sha256sum "$f" > "$f.sha256"; done && cat *.AppImage.sha256 *.deb.sha256)
 TAG="$TAG"
