@@ -203,7 +203,13 @@ jobs:
           for i in $(seq 1 40); do
             V=$(curl -fsS "$H/version/cortex/linux" 2>/dev/null || true)
             echo "check $i: /version/cortex/linux -> ${V:-<no answer>}"
-            if echo "$V" | grep -q "\"version\":\"$VERSION\""; then OK=1; break; fi
+            # The route answers pretty-printed JSON, so a grep for "version":"x" never matches and
+            # this step reported a false failure on a release that was already servable. Parse the
+            # field instead of matching its spacing.
+            if echo "$V" | jq -e --arg v "$VERSION" '.version == $v' >/dev/null 2>&1; then
+              echo "route reports version $(echo "$V" | jq -r '.version') tag $(echo "$V" | jq -r '.tag') file $(echo "$V" | jq -r '.file')"
+              OK=1; break
+            fi
             sleep 30
           done
           [ "$OK" = 1 ] || { echo "FAIL: /version/cortex/linux never reported $VERSION"; exit 1; }
