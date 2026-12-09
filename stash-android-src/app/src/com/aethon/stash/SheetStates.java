@@ -50,8 +50,8 @@ public final class SheetStates {
         build(a, card, task, d, h, loop);
         shown[0] = SheetLogic.of(task);
         h.postDelayed(loop[0], 400);
-        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            public void onDismiss(DialogInterface di) { h.removeCallbacks(loop[0]); }
+        FormatSheet.onClosed(d, new Runnable() {
+            public void run() { h.removeCallbacks(loop[0]); }
         });
     }
 
@@ -59,9 +59,23 @@ public final class SheetStates {
         Object o = card.getTag();
         if (!(o instanceof Live)) return;
         Live live = (Live) o;
-        if (live.pct != null) live.pct.setText(SheetLogic.pctText(t));
-        if (live.bar != null) live.bar.setProgress((int) (t.pct * 10));
-        if (live.line != null) live.line.setText(t.line == null ? "" : t.line);
+        String head = SheetLogic.headline(t);
+        if (live.pct != null) live.pct.setText(head.length() > 0 ? head : L10n.t("queue.running"));
+        if (live.bar != null) {
+            // No number yet means the bar has to move on its own: still, it is doing something.
+            if (head.length() > 0) {
+                if (live.bar.isIndeterminate()) live.bar.setIndeterminate(false);
+                live.bar.setProgress((int) (t.pct * 10));
+            } else if (!live.bar.isIndeterminate()) {
+                live.bar.setIndeterminate(true);
+            }
+        }
+        if (live.line != null) {
+            String said = SheetLogic.said(t);
+            live.line.setText(said.length() > 0 ? said : L10n.t("home.engine_starting"));
+            // Silence is information: the engine's own last words, in the colour of something wrong.
+            live.line.setTextColor(SheetLogic.stalled(t, System.currentTimeMillis()) ? Theme.danger() : Theme.dim());
+        }
     }
 
     static void build(final MainActivity a, final LinearLayout card, final Store.Task t,
@@ -88,18 +102,27 @@ public final class SheetStates {
                 : st == SheetLogic.STOPPED ? L10n.t("queue.stopped")
                 : st == SheetLogic.RUNNING ? L10n.t("queue.running") : L10n.t("queue.queued");
         String meta = t.tag == null || t.tag.length() == 0 ? word : t.tag + " · " + word;
+        if (st == SheetLogic.RUNNING || st == SheetLogic.WAITING) {
+            // Say where it will land while it is still running, not only once it has landed.
+            String dest = SheetLogic.where(t.dir);
+            if (dest.length() > 0) meta = meta + " · " + dest;
+        }
         card.addView(UI.text(a, meta, 12, st == SheetLogic.FAILED ? Theme.danger() : Theme.dim(), false));
         card.addView(UI.spacer(a, 10));
 
         if (st == SheetLogic.RUNNING || st == SheetLogic.WAITING) {
-            live.pct = UI.text(a, SheetLogic.pctText(t), 30, Theme.text(), true);
+            String big = SheetLogic.headline(t);
+            live.pct = UI.text(a, big.length() > 0 ? big : L10n.t("queue.running"), 30, Theme.text(), true);
             card.addView(live.pct);
             card.addView(UI.spacer(a, 8));
             live.bar = UI.bar(a, 8);
-            live.bar.setProgress((int) (t.pct * 10));
+            if (big.length() > 0) live.bar.setProgress((int) (t.pct * 10));
+            else live.bar.setIndeterminate(true);
             card.addView(live.bar);
             card.addView(UI.spacer(a, 10));
-            live.line = UI.text(a, t.line == null ? "" : t.line, 11, Theme.dim(), false);
+            String said = SheetLogic.said(t);
+            live.line = UI.text(a, said.length() > 0 ? said : L10n.t("home.engine_starting"), 11,
+                    SheetLogic.stalled(t, System.currentTimeMillis()) ? Theme.danger() : Theme.dim(), false);
             live.line.setMaxLines(2);
             card.addView(live.line);
             card.addView(UI.spacer(a, 14));
