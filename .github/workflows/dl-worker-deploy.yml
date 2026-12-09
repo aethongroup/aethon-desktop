@@ -66,6 +66,17 @@ jobs:
           printf '%s' "$DL_ROUTER_TOKEN" | npx --yes wrangler@3 secret put GH_TOKEN
           echo "GH_TOKEN is set on the worker (the value is not printed anywhere)"
 
+      - name: Generate the router's static /latest rules from the feed
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public
+          R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
+          test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated"; exit 1; }
+          echo "$R static /latest rule(s)"
+
       - name: Deploy
         shell: bash
         env:
@@ -75,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy 2>&1 | tail -25
+          npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -25
 
       - name: The live script, after
         shell: bash

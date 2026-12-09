@@ -13,3 +13,6 @@ eon-android-src/android/app/src/main/assets/public/
 
 # mirror-live.mjs writes this stamp into the directory it runs from; it is not part of any tree
 web-taken.txt
+
+# Generated at deploy time from the release feed; see dl-worker-push-deploy.yml.
+tools/release/datum-dl-worker/public/

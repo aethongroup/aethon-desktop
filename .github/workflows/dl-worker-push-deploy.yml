@@ -91,6 +91,22 @@ jobs:
             esac
           done
 
+      - name: Generate the router's static /latest rules from the feed
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # /latest is a redirect with an empty body, so every check of it was a Worker invocation for
+          # no file. On 2026-12-09 that was 11,050 of the router's 22,620 requests. The rules are cut
+          # from the same array the static site publishes, so the router's static layer and the feed
+          # cannot disagree about where a route points; anything the feed does not resolve gets no
+          # rule and falls through to the Worker, which keeps its JSON errors and status codes.
+          node tools/release/derive-downloads.mjs --out /tmp/feed --assets tools/release/datum-dl-worker/public
+          R=$(grep -c '^/latest/' tools/release/datum-dl-worker/public/_redirects)
+          test "$R" -ge 40 || { echo "FAIL: only $R static /latest rules were generated, so the deploy would not carry the routes"; exit 1; }
+          echo "$R static /latest rule(s)"
+
       - name: Deploy the router to both script names it answers on
         shell: bash
         env:
@@ -100,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'name = "aethon-dl"' wrangler.toml || { echo "FAIL: wrangler.toml does not deploy the worker the routes live on"; exit 1; }
-          npx --yes wrangler@3 deploy 2>&1 | tail -8
+          npx --yes wrangler@3 deploy --assets ./public 2>&1 | tail -8
           npx --yes wrangler@3 deploy -c wrangler.datum-dl.toml 2>&1 | tail -8
           sleep 5
 
