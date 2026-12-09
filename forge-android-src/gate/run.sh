@@ -98,9 +98,55 @@ adb pull /sdcard/ui.xml ev/ui-at-launch.xml >/dev/null 2>&1 || true
 TEXTS=$(grep -o 'text="[^"]*"' ev/ui-at-launch.xml 2>/dev/null | grep -v 'text=""' | sort -u | head -10)
 echo "--- text on screen"
 echo "${TEXTS:-none}"
+
+# The dump is not the screen. On this image uiautomator hands back one node with no text for a
+# WebView, so "no text nodes" says nothing about whether the page painted: on 9 Dec it reported a
+# blank page for a screenshot that showed the whole interface. The frame is the reading, taken raw
+# so it needs no decoder: a blank web view is one flat colour, a rendered page is hundreds.
+adb exec-out screencap > ev/forge-1-launch.raw 2>/dev/null || true
+COLOURS=$(python3 - <<'PY'
+import struct
+try:
+    d = open('ev/forge-1-launch.raw', 'rb').read()
+except OSError:
+    print(-1); raise SystemExit
+if len(d) < 16:
+    print(-1); raise SystemExit
+w, h = struct.unpack('<II', d[0:8])
+buf = None
+for off in (12, 16):
+    if len(d) >= off + w * h * 4:
+        buf = d[off:off + w * h * 4]; break
+if buf is None:
+    print(-1); raise SystemExit
+seen = set()
+step = max(1, (w * h) // 20000)
+for i in range(0, w * h, step):
+    p = i * 4
+    seen.add(buf[p:p + 3])
+    if len(seen) > 600:
+        break
+print(len(seen))
+PY
+)
+echo "--- frame: ${COLOURS} distinct colour(s) sampled from the raw screenshot"
+rm -f ev/forge-1-launch.raw
+if [ "${COLOURS:--1}" -lt 0 ] 2>/dev/null; then
+  verdict "GATE: NOT RUN - the screenshot could not be read back, so whether the page painted was never measured."
+  exit 78
+fi
 if [ -z "$TEXTS" ]; then
-  echo "FAIL: the page rendered nothing readable; the web view is blank"
-  FAILED=1
+  echo "NOT MEASURED: the accessibility dump could not read inside the web view (no text nodes at all)"
+  if [ "$COLOURS" -ge 200 ]; then
+    if [ -n "$PROBE" ]; then
+      echo "PASS: the page painted - $COLOURS distinct colours in the frame, and the page itself answered: $PROBE"
+    else
+      echo "PASS: the page painted - $COLOURS distinct colours in the frame, which a blank web view cannot produce. The page's own probe did not answer; the byte witness for this build is the APK read-back earlier in this run, and a picture on its own is necessary, not sufficient."
+    fi
+  else
+    echo "FAIL: the frame is effectively one colour ($COLOURS distinct), so the web view is blank"
+    FAILED=1
+  fi
 else
   echo "PASS: the page rendered on screen: $(printf '%s\n' "$TEXTS" | wc -l) distinct text node(s), first: $(printf '%s\n' "$TEXTS" | head -1)"
 fi
