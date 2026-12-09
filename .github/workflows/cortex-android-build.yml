@@ -304,13 +304,34 @@ jobs:
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/CORTEX-*Android-*.apk | head -1)
           NAME=$(basename "$APK")
-          TAG="cortex-android-v$VERSION"
+          # The full edition is a different package with a different audience: it cannot
+          # install from a browser, so it is not "an update over the CORTEX on the phone" and
+          # it does not share the plain edition's tag. Publishing it as cortex-android-v<V>
+          # would either collide with the plain release or ship the wrong notes.
+          if [ "$EDITION" = "full" ]; then
+            TAG="cortex-full-android-v$VERSION"
+          else
+            TAG="cortex-android-v$VERSION"
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "FAIL: $TAG already exists, so this build would not be the newest package"; exit 1
           fi
           STAMP=$(unzip -p "$APK" assets/index.html | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
           test -n "$STAMP" || { echo "FAIL: the APK carries no page stamp, so the release could not say which web build it packages"; exit 1; }
           ( cd "$GITHUB_WORKSPACE" && sha256sum "$NAME" > "$NAME.sha256" )
+          if [ "$EDITION" = "full" ]; then
+            printf '%s\n' \
+              "CORTEX Full for Android $VERSION, by DATUM." \
+              "" \
+              "This package carries the live CORTEX web build $STAMP, read back out of the signed APK." \
+              "" \
+              "It is a second package, com.aethon.omniverse.full, next to the plain CORTEX: the difference is the notification centre. It declares a notification listener, so it can read your notifications and show them in the CORTEX panel. Because of that listener, Google Play Protect blocks a browser install of this APK in some countries with no install-anyway; install it with adb install from a computer, or through Obtainium pointed at this release. The plain CORTEX package is the one that installs from a browser everywhere. Both are signed with the same key and update independently." \
+              "" \
+              "Checked before this release was made: the page inside the APK is the live build, compared at build time; the signing key is the one the other CORTEX packages carry; the opening mark is the app's own." \
+              "" \
+              "Not device-tested in this run." \
+              > /tmp/notes.md
+          else
           printf '%s\n' \
             "CORTEX for Android $VERSION, by DATUM." \
             "" \
@@ -322,9 +343,10 @@ jobs:
             "" \
             "Not device-tested in this run. The launch, permission and composer checks run in the device gate, separately from this build." \
             > /tmp/notes.md
+          fi
           gh release create "$TAG" "$GITHUB_WORKSPACE/$NAME" "$GITHUB_WORKSPACE/$NAME.sha256" \
             --repo "$GITHUB_REPOSITORY" --target main \
-            --title "CORTEX Android $VERSION" --notes-file /tmp/notes.md
+            --title "CORTEX$( [ "$EDITION" = full ] && echo ' Full') Android $VERSION" --notes-file /tmp/notes.md
           echo "published $TAG with $NAME"
 
       - uses: actions/upload-artifact@v4

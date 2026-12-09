@@ -67,6 +67,12 @@ const LABEL = {
   prism: 'PRISM', redline: 'REDLINE', almahdy: 'ALMAHDY', orion: 'ORION',
   'orion-sim': 'ORION Simulator', 'cortex-full': 'CORTEX (full)'
 };
+// A product that is reachable but not advertised says why in one sentence, on the page,
+// next to its link. A second CORTEX download sitting beside the first with no explanation
+// is how someone installs the wrong one.
+const HIDDEN_NOTE = {
+  'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
+};
 const OS_LABEL = {
   windows: 'Windows', linux: 'Linux (AppImage)', 'linux-deb': 'Linux (deb)',
   mac: 'macOS (Apple silicon)', 'mac-intel': 'macOS (Intel)', android: 'Android', web: 'Web'
@@ -252,7 +258,8 @@ ${hidden.length ? `<section><h2>Reachable, not advertised</h2><ul>${hidden.map((
   const r = resolved[p];
   const os = PAGE_PLATFORMS.find((o) => r[o].ok);
   if (!os) return '';
-  return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a></li>`;
+  const note = HIDDEN_NOTE[p] ? `<span class="note">${esc(HIDDEN_NOTE[p])}</span>` : '';
+  return `<li><a href="${esc(r[os].url)}" rel="noopener"><span class="os">${esc(LABEL[p] || p)} · ${esc(OS_LABEL[os])}</span><span class="ver">${esc(r[os].version)}</span></a>${note}</li>`;
 }).join('')}</ul></section>` : ''}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
