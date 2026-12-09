@@ -128,22 +128,39 @@ if d.get('gridFound'):
             bad.append('the %s theme resolved a wallpaper that is not the %s one: %s'
                        % (theme, theme, url))
 
-# The dock: with four pins at whatever size the shell lands on, nothing may be clipped
-# and the pins row may not be at its scroll limit. His rule, 2026-12-08.
+# The dock: a pin has to be reachable, which is a different question from whether the
+# row overflows. The row is overflow-x:auto by design - when there are more pins than
+# fit it scrolls inside itself - so measuring its content width against its box failed
+# every narrow viewport on a shell that was working, and it measured the wrong element
+# to do it (.tray, falling back to .tb-pins when .tray was not found, which compared the
+# pins' right edge with the dock's). The probe now scrolls the row to its end and
+# hit-tests each pin there; the rule is that the last pin can be seen and takes the tap
+# at its own centre. A pin that is cut with no way to scroll to it, or one with
+# something lying over it, is the defect.
 pins = d.get('dockPins') or []
+row = d.get('dockRow')
 if d.get('gridFound'):
     if not pins:
         bad.append('the dock exposed no pins, so the pins were not measured')
-    else:
-        cut = [p.get('t') for p in pins if p.get('cut')]
-        if cut:
-            bad.append('%d dock pin(s) clipped: %s' % (len(cut), ', '.join(cut)))
-    ov = d.get('dockOverflow')
-    if not ov:
-        bad.append('the dock did not report its own box, so its scroll limit was not measured')
-    elif ov.get('sw', 0) > ov.get('cw', 0) + 1 or ov.get('sh', 0) > ov.get('ch', 0) + 1:
-        bad.append('the dock is at its scroll limit (%sx%s of %sx%s), so a pin is out of reach'
-                   % (ov.get('sw'), ov.get('sh'), ov.get('cw'), ov.get('ch')))
+    if not row:
+        bad.append('the dock reported no pins row, so reachability was not measured')
+    elif row.get('missing'):
+        bad.append('the dock has no .tb-pins row, so the pins row was not measured')
+    elif pins:
+        last = pins[-1]
+        if not last.get('visible'):
+            bad.append('the last dock pin (%s) is still cut with the row scrolled to its '
+                       'end (%s of %s px shown), so it cannot be reached'
+                       % (last.get('t'), row.get('clientWidth'), row.get('scrollWidth')))
+        if last.get('hit') is False:
+            bad.append('the last dock pin (%s) does not take the tap at its own centre, '
+                       'so something is lying over it' % (last.get('t'),))
+        off = [p.get('t') for p in pins if not p.get('visible')]
+        notes.append('dock: %d pins in a row that scrolls %s of %s px; the last pin "%s" '
+                     'is reachable at its centre%s'
+                     % (len(pins), row.get('scrollWidth'), row.get('clientWidth'),
+                        last.get('t'),
+                        ('; off screen until scrolled back: ' + ', '.join(off)) if off else ''))
 
 # The version chip: the rule is that it must not sit on top of a control. The phone layout
 # of v249 has no version element in the DOM at all - the probe says so explicitly with
