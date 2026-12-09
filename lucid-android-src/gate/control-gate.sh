@@ -351,6 +351,7 @@ echo "== the task: turn the Wi-Fi on"
 adb_t shell svc wifi disable >/dev/null 2>&1
 wait_wifi 0 20 || fail "the emulator's Wi-Fi would not go off before the task, so the task had nothing to turn on"
 note "wifi_on before the task: $(wifi_state)"
+adb_t logcat -c >/dev/null 2>&1
 tap_label "Start the task" || true
 sleep 4
 shot task-running-412
@@ -408,6 +409,34 @@ else
 fi
 sleep 2
 shot task-done-412
+# The whole logcat of the task, kept. Then the precondition the measurement needs: no UiAutomation
+# connection (uiautomator dump, which suppresses accessibility services) may be live inside the window
+# the service was reading. If one is, root=null is the harness silencing the app, so the run says
+# NOT MEASURED, separately from any app failure.
+adb_t logcat -d > "$OUT/full-logcat-task.txt" 2>&1
+python3 - "$OUT/full-logcat-task.txt" > "$OUT/uiautomation-overlap.txt" <<'PYEOF'
+import re,sys
+L=open(sys.argv[1],errors='replace').read().splitlines()
+def t(l):
+    m=re.match(r'\d\d-\d\d (\d\d):(\d\d):(\d\d)\.(\d+)',l)
+    return int(m[1])*3600+int(m[2])*60+int(m[3])+int(m[4])/1000 if m else None
+st=[t(l) for l in L if 'LUCID-Control' in l and 'step 1/4' in l]
+en=[t(l) for l in L if 'LUCID-Control' in l and 'task ended' in l]
+if not st or not en:
+    print("NO_WINDOW: the log has no step 1/4 or no task ended line"); sys.exit()
+a,b=st[0],[e for e in en if e>=st[0]][0] if [e for e in en if e>=st[0]] else en[-1]
+ua=[(t(l),l) for l in L if 'UiAutomation' in l and t(l) is not None]
+inside=[x for x in ua if a-1<=x[0]<=b+1]
+print("WINDOW %.3f..%.3f total_uiautomation_lines=%d inside=%d"%(a,b,len(ua),len(inside)))
+for x in inside[:8]: print(x[1][:200])
+PYEOF
+note "UiAutomation overlap check: $(head -1 "$OUT/uiautomation-overlap.txt")"
+sed -n 2,9p "$OUT/uiautomation-overlap.txt" | cut -c1-200
+case "$(head -1 "$OUT/uiautomation-overlap.txt")" in
+  *"inside=0"*) note "NO UiAutomation connection overlapped the task, so a null root is the app's own service being handed it" ;;
+  NO_WINDOW*) fail "NOT MEASURED: the log has no task window, so the UiAutomation overlap could not be judged" ;;
+  *) fail "NOT MEASURED (harness): a UiAutomation connection was live inside the task window, so the service may have been suppressed by the gate itself; this says nothing about the app" ;;
+esac
 # What the app itself thinks happened, in its own words: the panel's last state line, and the service's
 # own log. Without these a failed task is just "wifi is still off" with no reason attached.
 open_panel soft
