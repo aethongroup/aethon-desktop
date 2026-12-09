@@ -50,8 +50,12 @@ if (mode === '--pre') {
   try { live = pick((await get('/sw.js')).toString('utf8')); }
   catch (e) { console.log(`note: live sw.js unreadable (${e.message}); only checking that a version is set`); }
   if (live === mine) { console.error(`FAIL: the build ships ${mine}, which is already live - the CACHE constant was not bumped`); process.exit(1); }
-  if (live && !(num(mine) > num(live))) { console.error(`FAIL: the build ships ${mine} but live is ${live}; a deploy must move forward`); process.exit(1); }
-  console.log(`ok pre: ${mine} replaces live ${live ?? '(unknown)'}`);
+  /* A content id is a hash, so it has no order and "forward" cannot be asked of it: what a deploy must not
+   * do is keep the live cache name, which the line above already refuses. The numeric comparison stays for a
+   * counter, where a lower number is a rollback and worth failing. */
+  const bothNumbers = Number.isFinite(num(mine)) && Number.isFinite(num(live));
+  if (live && bothNumbers && !(num(mine) > num(live))) { console.error(`FAIL: the build ships ${mine} but live is ${live}; a deploy must move forward`); process.exit(1); }
+  console.log(`ok pre: ${mine} replaces live ${live ?? '(unknown)'}${live && !bothNumbers ? ' (content ids: a different id is the move)' : ''}`);
 } else {
   let ok = true;
   const liveSw = (await get('/sw.js')).toString('utf8');
