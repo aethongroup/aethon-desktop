@@ -38,6 +38,15 @@ jobs:
           test "$(grep -o "sha256-" $W/index.html | wc -l)" -ge 2
           grep -q 'by DATUM' $W/app.js
           echo "web payload OK"
+      - name: The vendored tree still equals the live site, byte for byte
+        shell: bash
+        run: |
+          set -e
+          # This build packages cortex/desk-src/app. A copy of a site that keeps moving is a different app
+          # the moment nobody compares it: on 9 Dec that tree was 123 files of 152 stale against live, app.js
+          # and app.css among them. One crawl of the site per build, compared against the tree about to be
+          # packaged, and the build fails naming every file that disagrees.
+          bash tools/release/vendored-live-gate.sh --base https://cortex-datum.pages.dev --into cortex/desk-src/app
       - name: Build the real installer (payload)
         shell: bash
         run: |

@@ -56,6 +56,15 @@ jobs:
             if [ "$H" != "$EXPECT" ]; then echo "packaged web $H does not match the declared $EXPECT"; exit 1; fi
             echo "packaged web matches the declared hash"
           fi
+      - name: The vendored tree still equals the live site, byte for byte
+        shell: bash
+        run: |
+          set -e
+          # This build packages cortex/desk-src/app. A copy of a site that keeps moving is a different app
+          # the moment nobody compares it: on 9 Dec that tree was 123 files of 152 stale against live, app.js
+          # and app.css among them. One crawl of the site per build, compared against the tree about to be
+          # packaged, and the build fails naming every file that disagrees.
+          bash tools/release/vendored-live-gate.sh --base https://cortex-datum.pages.dev --into cortex/desk-src/app
       - name: Build the real installer (payload)
         shell: bash
         run: |
