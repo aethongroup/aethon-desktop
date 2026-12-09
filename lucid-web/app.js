@@ -1728,6 +1728,9 @@ async function startVoice() {
   callCtx = window.__preCtx || new (window.AudioContext || window.webkitAudioContext)(); window.__preCtx = null;
   try { await Promise.race([callCtx.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   audioSelfTest(callCtx);
+  /* The playback context is created here, inside the tap that started the call: a context created
+     later, when the first chunk of audio arrives, is outside the gesture and phones keep it suspended. */
+  ttsAudioCtx();
   if (!voiceOn || !callCtx || !callStream) return;
   callAn = callCtx.createAnalyser(); callAn.fftSize = 1024;
   callCtx.createMediaStreamSource(callStream).connect(callAn);
@@ -1982,7 +1985,78 @@ function ttsFetch(txt, lang) {
   }
   return ttsCache.get(k);
 }
+/* ---- playing the voice as it arrives ----
+   The one-shot request returns the sentence only once it is finished: first byte and total time were
+   the same number, so nothing could start early. The worker can stream the same audio now (raw PCM,
+   24 kHz mono), so this schedules each chunk on a running audio context the moment it lands. If the
+   stream fails for any reason - no body, no Web Audio, a cancelled turn - the caller falls straight
+   through to the one-shot path below, so the worst case is the wait we already had. */
+let ttsCtx = null, ttsNodes = [], ttsNext = 0;
+function ttsAudioCtx() {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return null;
+  if (!ttsCtx) ttsCtx = new C();
+  if (ttsCtx.state === 'suspended') { try { ttsCtx.resume(); } catch (e) {} }
+  return ttsCtx;
+}
+function ttsSchedule(ctx, pcm, rate) {
+  const n = Math.floor(pcm.length / 2);
+  if (!n) return;
+  const f = new Float32Array(n);
+  const dv = new DataView(pcm.buffer, pcm.byteOffset, n * 2);
+  for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  const buf = ctx.createBuffer(1, n, rate);
+  if (buf.copyToChannel) buf.copyToChannel(f, 0); else buf.getChannelData(0).set(f);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  const at = Math.max(ttsNext, ctx.currentTime + 0.03);
+  src.start(at); ttsNext = at + buf.duration;
+  ttsNodes.push(src);
+  src.onended = () => { ttsNodes = ttsNodes.filter(x => x !== src); };
+}
+function stopStream() {
+  for (const n of ttsNodes) { try { n.stop(); } catch (e) {} }
+  ttsNodes = []; ttsNext = 0;
+}
+async function playStream(txt, lang, run) {
+  const ctx = ttsAudioCtx();
+  if (!ctx || !window.fetch) return false;
+  const u = apiUrl('/api/tts?stream=1&lang=' + encodeURIComponent(lang) + '&text=' + encodeURIComponent(txt));
+  const r = await fetch(u);
+  if (!r.ok || !r.body || !r.body.getReader) return false;
+  const ct = r.headers.get('content-type') || '';
+  /* The response says which model answered (x-lucid-tts) and in what form (the content type), so a
+     fall-through to a slower model is visible in the call log instead of only felt as a long wait. */
+  const which = r.headers.get('x-lucid-tts') || '';
+  window.__tts && window.__tts.push('voice ' + which + ' ' + ct);
+  /* The model emits raw 16-bit mono PCM, and the sample rate is in the content type it chose. */
+  const rate = Number((ct.match(/rate=(\d+)/) || [])[1] || 24000);
+  const reader = r.body.getReader();
+  let carry = new Uint8Array(0), started = false;
+  for (;;) {
+    const step = await reader.read();
+    if (run !== ttsRun) { try { reader.cancel(); } catch (e) {} return true; }
+    if (step.done) break;
+    const value = step.value;
+    if (!value || !value.length) continue;
+    let merged;
+    if (carry.length) { merged = new Uint8Array(carry.length + value.length); merged.set(carry, 0); merged.set(value, carry.length); }
+    else merged = value;
+    /* A chunk can end on an odd byte; the leftover goes to the next one so no sample is split. */
+    const even = merged.length - (merged.length % 2);
+    carry = merged.slice(even);
+    if (even) { ttsSchedule(ctx, merged.subarray(0, even), rate); started = true; }
+  }
+  if (!started) return false;
+  while (ttsNodes.length && run === ttsRun) await new Promise(res => setTimeout(res, 40));
+  return true;
+}
 async function playChunk(txt, lang, run) {
+  /* Streamed first, because the first chunk is the model's first chunk rather than its last. */
+  try {
+    if (await playStream(txt, lang, run)) { window.__tts && window.__tts.push('stream-end'); return; }
+  } catch (e) { window.__tts && window.__tts.push('stream-fail'); }
+
   const blob = await ttsFetch(txt, lang);
   if (!/audio/.test(blob.type) || blob.size < 500) throw new Error('not audio');
   if (run !== ttsRun) return;
@@ -2046,6 +2120,7 @@ async function speak(text) {
 }
 function stopSpeaking() {
   ttsRun++;
+  stopStream();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (ttsEl) { try { ttsEl.pause(); } catch (e) {} }
 }
