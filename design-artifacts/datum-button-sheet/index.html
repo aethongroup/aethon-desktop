@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DATUM · enter-the-app button · six treatments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&family=Tajawal:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06070d; --panel:#0d1020; --panel2:#11152a; --line:#1d2337; --txt:#eef1fa; --dim:#9aa4bd;
+  --brand:#5b7cfa; --brand2:#8f6bff; --ok:#39d98a; --shadow:0 18px 40px -18px rgba(91,124,250,.85);
+}
+html[data-theme="light"]{
+  --bg:#f3f5fb; --panel:#ffffff; --panel2:#f7f9ff; --line:#dde3f2; --txt:#0b1020; --dim:#5a6480;
+  --brand:#3f5fe0; --brand2:#6f4bd8; --shadow:0 16px 34px -18px rgba(63,95,224,.55);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Exo 2",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;padding-bottom:60px}
+html[dir="rtl"] body{font-family:"Tajawal","Exo 2",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  padding:12px 14px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+header h1{font-size:14px;font-weight:600;margin:0;letter-spacing:.04em;color:var(--dim);text-transform:uppercase}
+header .sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{appearance:none;border:0;background:transparent;color:var(--dim);font:600 13px/1 inherit;
+  padding:9px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--brand);color:#fff}
+main{max-width:760px;margin:0 auto;padding:18px 14px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.num{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.num b{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:var(--brand);
+  color:#fff;font:700 13px/1 "Exo 2",sans-serif}
+.num span{font-size:12.5px;color:var(--dim);letter-spacing:.02em}
+.prod{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.prod .nm{font-size:17px;font-weight:700;letter-spacing:.01em}
+.prod .sub{font-size:12.5px;color:var(--dim)}
+.prod .ico{width:26px;height:26px;flex:0 0 26px;color:var(--brand)}
+html[dir="rtl"] .prod .nm{letter-spacing:0}
+
+/* shared button skeleton — Arabic and English share weight, size and rhythm */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:.6em;
+  font-family:inherit;font-size:15px;font-weight:600;line-height:1;letter-spacing:.01em;
+  border-radius:999px;padding:14px 22px;text-decoration:none;cursor:pointer;border:1px solid transparent;
+  transition:transform .16s ease,box-shadow .2s ease,background .2s ease,color .2s ease,border-color .2s ease}
+html[dir="rtl"] .b{letter-spacing:0;font-weight:500}
+.b:focus-visible{outline:2px solid var(--brand2);outline-offset:3px}
+.b svg{width:18px;height:18px;flex:0 0 18px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+
+/* 1 · filled pill */
+.o1{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;
+  box-shadow:var(--shadow)}
+.o1:hover{transform:translateY(-2px);box-shadow:0 24px 48px -18px rgba(91,124,250,1)}
+.o1:active{transform:translateY(0) scale(.98);box-shadow:0 8px 18px -10px rgba(91,124,250,.9)}
+.o1 .ar{transition:transform .2s ease}
+.o1:hover .ar{transform:translateX(3px)}
+html[dir="rtl"] .o1:hover .ar{transform:translateX(-3px)}
+
+/* 2 · wide card with name and arrow */
+.o2{display:flex;width:100%;justify-content:space-between;border-radius:16px;padding:16px 18px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--txt);text-align:start}
+.o2 .l{display:flex;flex-direction:column;gap:4px}
+.o2 .t{font-size:15.5px;font-weight:700}
+.o2 .s{font-size:12px;color:var(--dim);font-weight:400}
+.o2 .g{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--brand);color:#fff;
+  transition:transform .18s ease}
+.o2:hover{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,var(--panel2))}
+.o2:hover .g{transform:translateX(3px)}
+html[dir="rtl"] .o2:hover .g{transform:translateX(-3px)}
+.o2:active{transform:scale(.99);box-shadow:inset 0 2px 10px rgba(0,0,0,.35)}
+
+/* 3 · carries the app icon */
+.o3{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding-inline-start:10px}
+.o3 .mark{width:34px;height:34px;display:grid;place-items:center;color:var(--brand);transition:transform .2s ease}
+.o3 .mark svg{width:22px;height:22px}
+.o3:hover{border-color:var(--brand);box-shadow:var(--shadow)}
+.o3:hover .mark{transform:rotate(-8deg) scale(1.06)}
+.o3:active{transform:translateY(1px)}
+
+/* 4 · full-width hero block */
+.o4{display:block;width:100%;text-align:start;border-radius:18px;padding:22px;
+  background:radial-gradient(120% 140% at 12% 0%,color-mix(in srgb,var(--brand) 42%,transparent),transparent 60%),var(--panel2);
+  border:1px solid color-mix(in srgb,var(--brand) 45%,var(--line));color:var(--txt)}
+.o4 .k{display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);margin-bottom:8px}
+.o4 .big{display:block;font-size:23px;font-weight:700;line-height:1.2;margin-bottom:14px}
+.o4 .go{display:inline-flex;align-items:center;gap:.5em;font-size:14px;font-weight:600;color:var(--txt)}
+.o4 .go .c{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;
+  transition:transform .2s ease}
+.o4:hover .go .c{transform:translateX(4px)}
+html[dir="rtl"] .o4:hover .go .c{transform:translateX(-4px)}
+.o4:active{transform:scale(.985);box-shadow:inset 0 3px 14px rgba(0,0,0,.4)}
+
+/* 5 · outlined */
+.o5{background:transparent;border:1.5px solid color-mix(in srgb,var(--brand) 70%,var(--line));color:var(--txt)}
+.o5:hover{background:color-mix(in srgb,var(--brand) 14%,transparent);border-color:var(--brand)}
+.o5:active{transform:scale(.98);background:color-mix(in srgb,var(--brand) 22%,transparent)}
+
+/* 6 · system action, not a web button */
+.o6{width:100%;justify-content:flex-start;border-radius:12px;padding:14px 16px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+  font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13.5px;font-weight:600;letter-spacing:0}
+html[dir="rtl"] .o6{font-family:"Tajawal","IBM Plex Mono",monospace;letter-spacing:0}
+.o6 .p{color:var(--ok)}
+.o6 .cmd{flex:1;text-align:start}
+.o6 .ret{color:var(--dim);font-size:12px}
+.o6:hover{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--panel2))}
+.o6:hover .ret{color:var(--ok)}
+.o6:active{transform:translateY(1px);box-shadow:inset 0 2px 0 rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Enter-the-app button · six treatments</h1>
+  <div class="sp"></div>
+  <div class="seg" role="group" aria-label="Language">
+    <button id="en" aria-pressed="true">EN</button><button id="ar" aria-pressed="false">AR</button>
+  </div>
+  <div class="seg" role="group" aria-label="Theme">
+    <button id="dk" aria-pressed="true">Dark</button><button id="lt" aria-pressed="false">Light</button>
+  </div>
+</header>
+<main id="sheet"></main>
+<script>
+const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 8.2l3.4 2v3.6L12 15.8l-3.4-2v-3.6z"/></svg>';
+const ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="M12 5l7 7-7 7"/></svg>';
+const TXT={en:{name:'Sentrix',sub:'AI Automation, Agents & Workflows',k:'Live',t:'Enter the site',go:'Open the app',cmd:'open --sentrix',ret:'enter'},ar:{name:'سينتريكس',sub:'أتمتة الذكاء الاصطناعي والوكلاء وسير العمل',k:'مباشر',t:'ادخل الموقع',go:'افتح التطبيق',cmd:'open --sentrix',ret:'دخول'}};
+let LANG='en', THEME='dark';
+function card(n,label,inner){
+  return `<section class="card"><div class="num"><b>${n}</b><span>${label}</span></div>
+  <div class="prod">${n===3?`<span class="ico">${ICON}</span>`:''}<div><div class="nm">${TXT[LANG].name}</div><div class="sub">${TXT[LANG].sub}</div></div></div>
+  ${inner}</section>`;
+}
+function render(){
+  const t=TXT[LANG];
+  document.documentElement.lang=LANG;
+  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+  document.documentElement.dataset.theme=THEME;
+  const arrow=LANG==='ar'?'<svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="M12 5l-7 7 7 7"/></svg>':`<svg class="ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="M12 5l7 7-7 7"/></svg>`;
+  document.getElementById('sheet').innerHTML=[
+    card(1,'Filled pill',`<a class="b o1" href="#1">${t.t}${arrow}</a>`),
+    card(2,'Wide card with the app name and an arrow',`<a class="b o2" href="#2"><span class="l"><span class="t">${t.t}</span><span class="s">${t.name} · ${t.k}</span></span><span class="g">${ARROW}</span></a>`),
+    card(3,'Button that carries the app icon',`<a class="b o3" href="#3"><span class="mark">${ICON}</span>${t.t}${arrow}</a>`),
+    card(4,'Large block, the main thing on the page',`<a class="b o4" href="#4"><span class="k">${t.k} · ${t.name}</span><span class="big">${t.go}</span><span class="go">${t.t}<span class="c">${ARROW}</span></span></a>`),
+    card(5,'Outlined',`<a class="b o5" href="#5">${t.t}${arrow}</a>`),
+    card(6,'System action, not a web button',`<a class="b o6" href="#6"><span class="p">›</span><span class="cmd">${t.cmd}</span><span class="ret">${t.ret} ⏎</span></a>`),
+  ].join('');
+  document.getElementById('en').setAttribute('aria-pressed',LANG==='en');
+  document.getElementById('ar').setAttribute('aria-pressed',LANG==='ar');
+  document.getElementById('dk').setAttribute('aria-pressed',THEME==='dark');
+  document.getElementById('lt').setAttribute('aria-pressed',THEME==='light');
+}
+document.getElementById('en').onclick=()=>{LANG='en';render()};
+document.getElementById('ar').onclick=()=>{LANG='ar';render()};
+document.getElementById('dk').onclick=()=>{THEME='dark';render()};
+document.getElementById('lt').onclick=()=>{THEME='light';render()};
+render();
+</script>
+</body>
+</html>
