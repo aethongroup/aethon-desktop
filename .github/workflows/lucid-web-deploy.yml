@@ -16,7 +16,9 @@ on:
         required: true
         type: string
 permissions:
-  contents: read
+  # write, because the last step publishes this build as the router's web download: with read only it
+  # deployed correctly and then failed on 403 'Resource not accessible by integration' (run 48282528388).
+  contents: write
 concurrency:
   group: lucid-web-deploy
   cancel-in-progress: false
