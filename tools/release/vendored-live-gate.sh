@@ -30,10 +30,14 @@ done
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 echo "== mirroring $BASE into a temporary directory, not into the tree"
-# Run it from the temporary directory: mirror-live.mjs writes web-taken.txt into the current directory,
-# and a build guard has no business overwriting the one the build itself will read.
+# mirror-live.mjs writes web-taken.txt into the current directory, and a build guard has no business
+# overwriting the one the build itself will read. It also must not land inside the folder this script
+# compares: on 9 Dec it did, so the gate demanded that the build tree carry the mirror's own stamp and
+# went red on a file the site does not serve at all (GET /web-taken.txt is 404). The mirror now runs
+# from a sibling directory and packages into $TMP/tree, so what is compared is what the site serves.
 REPO=$(pwd)
-( cd "$TMP" && node "$REPO/tools/release/mirror-live.mjs" --base "$BASE" --into "$TMP" ) 2>&1 | sed 's/^/  /'
+mkdir -p "$TMP/stamp" "$TMP/tree"
+( cd "$TMP/stamp" && node "$REPO/tools/release/mirror-live.mjs" --base "$BASE" --into "$TMP/tree" ) 2>&1 | sed 's/^/  /'
 MIRROR_RC=${PIPESTATUS[0]}
 if [ "$MIRROR_RC" -ne 0 ]; then
   echo "FAIL: the mirror of $BASE did not complete cleanly (exit $MIRROR_RC), so there is nothing trustworthy to compare the vendored tree against"
@@ -43,7 +47,7 @@ fi
 echo "== comparing the live site against $INTO"
 N=0; MISSING=0; STALE=0
 while IFS= read -r f; do
-  rel="${f#"$TMP"/}"
+  rel="${f#"$TMP/tree"/}"
   N=$((N+1))
   if [ ! -f "$INTO/$rel" ]; then
     echo "MISSING: $rel - the site serves it and the vendored tree does not have it"
@@ -54,7 +58,7 @@ while IFS= read -r f; do
     echo "STALE: $rel - the site's bytes differ from the vendored copy"
     STALE=$((STALE+1))
   fi
-done < <(find "$TMP" -type f | sort)
+done < <(find "$TMP/tree" -type f | sort)
 
 echo "== $N file(s) compared against the live site"
 if [ "$MISSING" -gt 0 ] || [ "$STALE" -gt 0 ]; then
