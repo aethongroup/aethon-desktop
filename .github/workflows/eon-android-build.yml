@@ -155,7 +155,7 @@ jobs:
             cmp "eon-android-src/www/$f" "eon-android-src/android/app/src/main/assets/public/$f" \
               || { echo "FAIL: the Android project's copy of $f is not the stamped tree"; exit 1; }
           done
-          echo "packaged copy: the stamped tree, byte for byte"
+          echo "packaged copy: the six shell files above compared, byte for byte; the packs are compared by hash when the APK is read back"
 
       - name: Cut the opening mark from the site's own icon
         shell: bash
@@ -295,6 +295,25 @@ jobs:
           unzip -p "$APK" assets/public/eon.js | grep -o "VER='[0-9.]*'" | head -1 | tee /tmp/webver.txt
           grep -qx "$TREEVER" /tmp/webver.txt || { echo "FAIL: the packaged web app ($(cat /tmp/webver.txt)) is not the tree's ($TREEVER)"; exit 1; }
           echo "packaged web app: $TREEVER, the tree's own"
+          # The packs are what has actually been going wrong. A translation fix moves no marker, no build
+          # stamp and no locale-file count, so every check above can pass while the APK carries the previous
+          # set of packs. The packaged version.json carries the hash of the packs it was built from, and it is
+          # held here against the packs in the tree, so the claim covers all 97 rather than the six shell files
+          # compared at copy time.
+          unzip -p "$APK" assets/public/version.json > /tmp/apk-version.json
+          test -s /tmp/apk-version.json || { echo "FAIL: the APK carries no version.json, so the packs inside it cannot be checked"; exit 1; }
+          APKPACKS=$(python3 -c "import json;print(json.load(open('/tmp/apk-version.json')).get('packs',''))")
+          test -n "$APKPACKS" || { echo "FAIL: the packaged version.json names no pack hash, so the packs it carries cannot be checked"; exit 1; }
+          TREEPACKS=$(node tools/pack-hash.mjs eon-android-src/www)
+          test -n "$TREEPACKS" || { echo "FAIL: the tree's pack hash could not be computed, so nothing was compared"; exit 1; }
+          rm -rf /tmp/apk-payload && mkdir -p /tmp/apk-payload
+          unzip -o -q "$APK" 'assets/public/*' -d /tmp/apk-payload
+          PAYLOADPACKS=$(node tools/pack-hash.mjs /tmp/apk-payload/assets/public)
+          test -n "$PAYLOADPACKS" || { echo "FAIL: the APK payload's pack hash could not be computed"; exit 1; }
+          echo "packaged packs: $APKPACKS declared, $PAYLOADPACKS in the APK's own bytes, $TREEPACKS in the tree"
+          test "$PAYLOADPACKS" = "$TREEPACKS" || { echo "FAIL: the packs inside the APK are not the tree's packs - the APK carries $PAYLOADPACKS and the tree has $TREEPACKS"; exit 1; }
+          test "$APKPACKS" = "$PAYLOADPACKS" || { echo "FAIL: the packaged version.json says its packs hash to $APKPACKS and the packs it ships hash to $PAYLOADPACKS - the app does not describe itself"; exit 1; }
+          echo "packaged packs: the tree's own, by hash, and the packaged version.json agrees"
           # The tag moved with the overlay's bytes (v=8: pointer-events:none for the layer's whole
           # life and no tap-to-dismiss), so this reads the tag the tree actually ships rather than a
           # number that went stale when the overlay changed.
