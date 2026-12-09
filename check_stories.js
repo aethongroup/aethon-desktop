@@ -7,6 +7,12 @@ const sandbox = { window: {} };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'story-meta.js'), 'utf8'), sandbox);
 const META = sandbox.window.MK_META;
+/* Every verse carries a recorded sha256 of its Arabic text, made by build_verse_prov.py from the
+   source. Recomputed here, so a verse cannot be edited by hand without the deploy failing: a verse
+   that came from a source is reproducible, a verse someone typed is a claim. */
+const crypto = require('crypto');
+const PROV = JSON.parse(fs.readFileSync(path.join(dir, 'verse-hashes.json'), 'utf8')).v;
+let provFail = 0;
 let fail = 0, ok = 0, totalAyah = 0;
 
 /* The story set is pinned. A builder that quietly produces a subset - build_site.py emits 43 of
@@ -40,6 +46,12 @@ for (const f of files) {
     for (const a of sc.ayahs || []) {
       n++; secs += (+a.d || 0);
       if (!a.ar || !a.t || !a.en) bad.push('ayah ' + a.k + ':' + a.a + ' missing text/tafsir/translation');
+      {
+        const key = a.k + ':' + a.a;
+        const h = crypto.createHash('sha256').update(a.ar || '', 'utf8').digest('hex');
+        if (!PROV[key]) { bad.push('ayah ' + key + ' has no recorded source hash'); provFail++; }
+        else if (PROV[key] !== h) { bad.push('ayah ' + key + ' does not match its recorded source hash (edited by hand?)'); provFail++; }
+      }
       if (!(a.d > 0)) bad.push('ayah ' + a.k + ':' + a.a + ' has no audio duration');
       if (!(a.k >= 1 && a.k <= 114 && a.a >= 1)) bad.push('ayah ' + a.k + ':' + a.a + ' is not a valid surah:ayah reference');
       if (!perSurah.has(a.k)) { perSurah.set(a.k, { min: a.a, max: a.a, c: 0, list: [] }); order.push(a.k); }

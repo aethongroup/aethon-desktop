@@ -43,3 +43,5 @@ stamp.py
 look.html
 build_qsearch_en.py
 check_prophet_refs.js
+build_index.py
+build_verse_prov.py
