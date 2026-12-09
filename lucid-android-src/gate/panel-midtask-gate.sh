@@ -30,6 +30,19 @@ ADB="${ADB:-adb}"
 FAILS=0
 REACHED=0
 mkdir -p "$OUT"
+
+# The bound-service reader is one file that this gate and control-gate.sh both read, so the two copies
+# can no longer disagree about what "bound" looks like. It is missing beside this gate in a copy that was
+# taken without it, and that is a harness fault: without it this gate cannot tell a bound service from an
+# unbound one, and a check that cannot recognise what it is looking for reads zero.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ ! -f "$HERE/a11y-bound.sh" ]; then
+  echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one."
+  echo "NOT REACHED"
+  exit 2
+fi
+. "$HERE/a11y-bound.sh"
+
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
@@ -55,21 +68,28 @@ open_panel() {
 }
 
 # Phone control on, from the secure setting, the same way control-gate.sh does it. A line in the setting
-# is not a bound service, so this waits for dumpsys to name it before saying yes.
+# is not a bound service, so this waits for dumpsys to name it before saying yes - and it asks the shared
+# reader, so it accepts both spellings the image has used instead of only the package name. On 9 December
+# this function matched the package only, the image printed the label, and it reported its own success as
+# "the system did not bind the service" while printing the bound service as the proof.
 enable_phone_control() {
   adb_t shell appops set "$PKG" ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1
   adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
   adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
-  local i d b
+  local i d
   for i in $(seq 1 20); do
-    d=$(adb_t shell dumpsys accessibility 2>/dev/null | tr '\n' ' ')
-    b=$(printf '%s' "$d" | sed -n 's/.*Bound services:{\([^}]*\)}.*/\1/p')
-    case "$b" in
-      *com.aethon.lucid*) echo "  the system has the service bound: ${b}"; return 0 ;;
-    esac
+    d=$(adb_t shell dumpsys accessibility 2>/dev/null)
+    if a11y_bound_ok "$d"; then
+      echo "  the system has the service bound: $(a11y_bound_segment "$d")"
+      return 0
+    fi
     sleep 1
   done
-  echo "  the system did not bind the service (bound services: ${b:-none})"
+  # Name the shape it saw, so a log can tell "unbound" apart from "bound in a spelling the reader does not know".
+  echo "  the system did not bind the service in 20s."
+  echo "  bound services read: $(a11y_bound_segment "$d")"
+  echo "  enabled settings line: $(printf '%s' "$d" | tr '\n' ' ' | grep -o 'enabled_accessibility_services=[^ ]*' | head -1)"
+  echo "  dumpsys accessibility, first 300 chars: $(printf '%s' "$d" | tr '\n' ' ' | cut -c1-300)"
   return 1
 }
 

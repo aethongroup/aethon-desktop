@@ -23,6 +23,18 @@ T0=$(date +%s)
 FAILS=0
 WIFI_OUTCOME=unknown
 mkdir -p "$OUT"
+
+# The bound-service reader lives in one file that this gate and panel-midtask-gate.sh both read. The two
+# copies drifted once already: this one accepted the label and the package, the panel gate accepted only
+# the package, and the panel gate then reported its own success as "the system did not bind the service".
+# Missing beside this gate is a harness fault, so this refuses to run rather than blame the app for it.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ ! -f "$HERE/a11y-bound.sh" ]; then
+  echo "HARNESS: FAIL - a11y-bound.sh is missing beside this gate, so it cannot tell a bound service from an unbound one. Refusing to run."
+  exit 2
+fi
+. "$HERE/a11y-bound.sh"
+
 elapsed() { echo "+$(( $(date +%s) - T0 ))s"; }
 adb_t() { timeout "${ADB_TIMEOUT:-90}" "$ADB" "$@"; }
 HARNESS_FAILS=0
@@ -54,15 +66,14 @@ require_service() { # what the next check measures
   adb_t shell settings put secure enabled_accessibility_services "$SVC" >/dev/null 2>&1
   adb_t shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
   for i in $(seq 1 20); do
-    d=$(adb_t shell dumpsys accessibility 2>/dev/null | tr '\n' ' ')
-    b=$(printf '%s' "$d" | sed -n 's/.*Bound services:{\([^}]*\)}.*/\1/p')
-    case "$b" in
-      *"LUCID phone control"*|*"com.aethon.lucid"*)
-        SERVICE_OK=1
-        MEASURED+=("$what")
-        echo "  service verified bound before: $what"
-        return 0 ;;
-    esac
+    d=$(adb_t shell dumpsys accessibility 2>/dev/null)
+    if a11y_bound_ok "$d"; then
+      SERVICE_OK=1
+      MEASURED+=("$what")
+      echo "  service verified bound before: $what"
+      return 0
+    fi
+    b=$(a11y_bound_segment "$d")
     sleep 1
   done
   SERVICE_OK=0
