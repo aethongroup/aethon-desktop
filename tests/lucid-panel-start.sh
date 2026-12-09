@@ -28,10 +28,12 @@ note() { :; }
 SWIPES=0
 TAPS=0
 TAP_AT=""
+SWIPE_AT=""
+WM_OUT="Physical size: 1080x2280"
 adb_t() {
   case "$*" in
-    *"wm size"*) echo "Physical size: 1080x2280" ;;
-    *"input swipe"*) SWIPES=$((SWIPES+1)) ;;
+    *"wm size"*) printf '%s\n' "$WM_OUT" ;;
+    *"input swipe"*) SWIPES=$((SWIPES+1)); SWIPE_AT="$*" ;;
     *"input tap"*) TAPS=$((TAPS+1)); TAP_AT="$*" ;;
     *) : ;;
   esac
@@ -54,23 +56,23 @@ dump_ui() { # write the next queued dump; the last one repeats; an empty queue f
 cat > "$TMP/no-start.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
-  <node text="Phone control is on" bounds="[40,300][1040,360]" />
-  <node text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
-  <node text="1.  Open Settings" bounds="[40,980][1040,1040]" />
+  <node package="com.aethon.lucid" text="Phone control is on" bounds="[40,300][1040,360]" />
+  <node package="com.aethon.lucid" text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
+  <node package="com.aethon.lucid" text="1.  Open Settings" bounds="[40,980][1040,1040]" />
 </hierarchy>
 XML
 cat > "$TMP/with-start.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
-  <node text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
-  <node text="Start the task" bounds="[100,1700][980,1800]" />
+  <node package="com.aethon.lucid" text="The task: turn the Wi-Fi on" bounds="[40,900][1040,960]" />
+  <node package="com.aethon.lucid" text="Start the task" bounds="[100,1700][980,1800]" />
 </hierarchy>
 XML
 
 row() { # label want_rc want_swipes want_taps queue...
   local label="$1" want_rc="$2" want_swipes="$3" want_taps="$4"
   shift 4
-  FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; DUMP_N=0; QUEUE=("$@")
+  FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; SWIPE_AT=""; DUMP_N=0; QUEUE=("$@")
   tap_start 412 >"$TMP/out.txt" 2>&1
   local rc=$?
   if [ "$rc" -ne "$want_rc" ]; then echo "FAIL $label -> exit $rc, expected $want_rc"; return; fi
@@ -93,7 +95,7 @@ row "unreadable dumps: red, and no tap"             1 0 0 none
 
 echo
 # The live shape, and the one that would have caught 9 December: absent, then present after a scroll.
-FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; DUMP_N=0; QUEUE=("$TMP/no-start.xml" "$TMP/with-start.xml")
+FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; SWIPE_AT=""; DUMP_N=0; QUEUE=("$TMP/no-start.xml" "$TMP/with-start.xml")
 tap_start 412 >"$TMP/out.txt" 2>&1; rc=$?
 case "$TAP_AT" in *"540 1750") ON_RECT=yes ;; *) ON_RECT=no ;; esac
 if [ "$rc" -eq 0 ] && [ "$SWIPES" -eq 1 ] && [ "$TAPS" -eq 1 ] && [ "$ON_RECT" = yes ]; then
@@ -103,6 +105,35 @@ else
   FAILS=$((FAILS+1))
 fi
 
+
+echo
+# The display override decides the swipe space. Run 48333306370 read the physical size while the display was
+# overridden to 360x800, so every swipe started at x=540 on a 360-wide screen and did nothing at all.
+FAILS=0; FAIL_MSG=""; SWIPES=0; TAPS=0; TAP_AT=""; SWIPE_AT=""; DUMP_N=0; QUEUE=("$TMP/no-start.xml" "$TMP/with-start.xml")
+WM_OUT="Physical size: 1080x2280
+Override size: 360x800"
+tap_start 412 >"$TMP/out.txt" 2>&1; rc=$?
+case "$SWIPE_AT" in
+  *"180 "*) echo "ok   swipe starts at x=180 on a 360-wide override, not at the physical 540" ;;
+  *) echo "FAIL swipe on a 360-wide override started at '$SWIPE_AT', expected x=180"; FAILS=$((FAILS+1)) ;;
+esac
+WM_OUT="Physical size: 1080x2280"
+
+# Whose screen the dump is. This is the check that would have stopped the "no setup block" pass on a Settings
+# dump: the mid-task read at 412 in run 48333306370 was com.android.settings, and nothing noticed.
+cat > "$TMP/settings.xml" <<'XML'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" package="com.android.settings" text="Wi-Fi" bounds="[0,0][1080,120]" />
+</hierarchy>
+XML
+extract dump_package "$PG" > "$TMP/dump_package.sh"
+. "$TMP/dump_package.sh"
+for row in "panel:$TMP/with-start.xml:com.aethon.lucid" "settings:$TMP/settings.xml:com.android.settings"; do
+  label=${row%%:*}; rest=${row#*:}; file=${rest%%:*}; want=${rest##*:}
+  got=$(dump_package "$file")
+  if [ "$got" = "$want" ]; then echo "ok   dump_package reads $label as $got"; else echo "FAIL dump_package read $label as '$got', expected '$want'"; FAILS=$((FAILS+1)); fi
+done
 echo
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS row(s) wrong"; exit 1; fi
 echo "PASS: Start is found below the fold, a panel that never shows it goes red without a tap, and an unreadable panel goes red without a tap"

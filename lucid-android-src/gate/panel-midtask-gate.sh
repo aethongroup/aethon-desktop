@@ -29,6 +29,7 @@ OUT="${OUT:-/tmp/lucid-panel-midtask}"
 ADB="${ADB:-adb}"
 FAILS=0
 REACHED=0
+HARNESS=0
 mkdir -p "$OUT"
 
 # The bound-service reader is one file that this gate and control-gate.sh both read, so the two copies
@@ -48,6 +49,12 @@ fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 note() { echo "  $*"; }
 
 dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t shell cat /sdcard/ui.xml > "$1" 2>/dev/null; [ -s "$1" ]; }
+# Which app the dump is a picture of. The root of a uiautomator dump carries package="...", and this is what
+# tells a read of the panel from a read of whatever else is in front: on 9 December the mid-task read came
+# back as com.android.settings, and the "no setup block" check passed on it because a Settings screen has no
+# setup block either. Judging the panel's text without knowing whose text it is is how that happened.
+dump_package() { sed -n 's/.*package="\([^"]*\)".*/\1/p' "$1" | head -1; }
+
 panel_text() {
   python3 - "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -100,9 +107,13 @@ enable_phone_control() {
 # control that is missing, and a gate that cannot tell the two apart is judging the viewport.
 tap_start() { # label
   local label="$1" i w h xy="" size
-  # Physical size, not the wm override: the dump reports bounds in physical pixels even at 360dp, which is
-  # why the leg gate's tap at 540 1756 lands on a 360-wide screen. Swiping in the override space would miss.
-  size=$(adb_t shell wm size 2>/dev/null | sed -n 's/^Physical size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  # The dump's bounds and adb's input coordinates are the same space, and `wm size` names it: the Override
+  # line when one is set, the Physical line otherwise. Run 48333306370 read the Physical line while the
+  # display was overridden to 360x800, so every swipe started at x=540 on a 360-wide screen and did nothing:
+  # four scrolls, and the panel never moved (ui-before-360.xml in that run's artifact is 360x800, ScrollView
+  # and all). Override first, then Physical.
+  size=$(adb_t shell wm size 2>/dev/null | sed -n 's/^Override size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  [ -n "$size" ] || size=$(adb_t shell wm size 2>/dev/null | sed -n 's/^Physical size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
   w=${size%% *}; h=${size##* }
   case "$w" in ''|*[!0-9]*) w=1080 ;; esac
   case "$h" in ''|*[!0-9]*) h=2280 ;; esac
@@ -141,10 +152,29 @@ read_midtask() {
   step_before=$(log_count "step 1/4")
   ended_before=$(log_count "task ended")
   tap_start "$label" || return 1
-  # Read the panel straight away: the task opens Settings, so the panel has to be brought back in front
-  # by the same tap a person would use, and every second spent here is a second the task may finish in.
-  open_panel 1
-  if ! dump_ui "$OUT/ui-$label.xml"; then fail "could not read the panel while a task ran ($label), so nothing was measured"; return 1; fi
+  # Read the panel while the task runs, and prove the dump is the panel before judging a word of it.
+  # The task pushes Settings in front a moment after the tap, so wait for that push to land before asking
+  # for the panel - asking first lets Settings win the front. Then the dump has to say LUCID. Run
+  # 48333306370 read the Settings Wi-Fi screen here and passed the "no setup block" check on it, because a
+  # Settings screen has no setup block either: a check that cannot tell whose screen it is reading will
+  # always find nothing wrong with it.
+  sleep 1
+  local i pkg=""
+  for i in 1 2 3; do
+    open_panel 0
+    if ! dump_ui "$OUT/ui-$label.xml"; then fail "could not read the screen while a task ran ($label), so nothing was measured"; return 1; fi
+    pkg=$(dump_package "$OUT/ui-$label.xml")
+    case "$pkg" in
+      "$PKG") note "the window in the dump is the panel ($label)"; break ;;
+      *) note "the window in the dump is ${pkg:-unreadable}, not the panel ($label); asking for the panel again" ;;
+    esac
+    sleep 1
+  done
+  if [ "${pkg:-}" != "$PKG" ]; then
+    HARNESS=$((HARNESS+1))
+    fail "the panel never came in front of the running task ($label): the dump carried ${pkg:-nothing readable} instead, so the panel itself was never read. Not a verdict on the panel."
+    return 1
+  fi
   txt=$(panel_text "$OUT/ui-$label.xml")
   shot "panel-midtask-$label"
   step_after=$(log_count "step 1/4")
@@ -194,6 +224,7 @@ adb_t shell wm density reset >/dev/null 2>&1
 
 echo
 if [ "$REACHED" -eq 0 ]; then echo "NOT REACHED: no task was ever in flight while the panel was read"; exit 2; fi
+if [ "$HARNESS" -gt 0 ]; then echo "NOT REACHED: the panel could not be put in front of a running task ($HARNESS attempt(s)), so its mid-task state was never read. This is the instrument, not the panel."; exit 2; fi
 if [ "$FAILS" -gt 0 ]; then echo "FAIL: $FAILS check(s) do not hold ($REACHED read(s) of a running panel)"; exit 1; fi
 echo "PASS: the panel showed the task and not the setup block while a task ran, at 412 and 360 ($REACHED read(s))"
 exit 0
