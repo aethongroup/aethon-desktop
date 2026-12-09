@@ -31,6 +31,19 @@ const num = (v) => {
 };
 
 function judge(payload, atPack, live) {
+  /* A content-addressed id (LUCID's, since 1.9.97) cannot be ordered: it names the bytes, not a moment.
+     For those the property is identity, and it is stricter than the ordering it replaces - the payload
+     must carry exactly the build the site was serving when it packed and the build it serves now, or it
+     ships a shell nobody is serving. Numeric ids keep the ordering rule they were written for. */
+  const isNum = (v) => /^v?\d+$/.test(String(v ?? ''));
+  if (!isNum(payload) || !isNum(atPack) || !isNum(live)) {
+    if (!String(payload || '').trim()) return { ok: false, why: 'the payload records no web build at all' };
+    if (!String(atPack || '').trim()) return { ok: false, why: `the payload records no site build at pack time ('${atPack}')` };
+    if (!String(live || '').trim()) return { ok: false, why: 'the live site reports no build, so freshness is unmeasured' };
+    if (payload !== atPack) return { ok: false, why: `the payload carries ${payload} and the site was serving ${atPack} when it was packed, so the pack read a site that had already moved past it` };
+    if (payload !== live) return { ok: false, why: `the payload carries ${payload} and the site is serving ${live}, so this APK would ship a shell the site has already replaced` };
+    return { ok: true, note: `the site is serving ${live}, the exact build this payload carries` };
+  }
   const p = num(payload), a = num(atPack), l = num(live);
   if (!Number.isFinite(p)) return { ok: false, why: `the payload's web build '${payload}' is not a build number` };
   if (!Number.isFinite(a)) return { ok: false, why: `the payload records no usable site build at pack time ('${atPack}')` };
@@ -49,6 +62,9 @@ if (args.selftest) {
     ['newer than the live site passes', 'v805', 'v805', 'v804', true],
     ['a live build that is not a number fails', 'v804', 'v804', 'v804-staging', false],
     ['no payload build fails', '', 'v804', 'v804', false],
+    ['the same content id in all three passes', 'v6a2df01', 'v6a2df01', 'v6a2df01', true],
+    ['a content id the site has moved past fails', 'v6a2df01', 'v6a2df01', 'vbce63e4', false],
+    ['a content id that does not match what it was packed against fails', 'v6a2df01', 'vbce63e4', 'vbce63e4', false],
   ];
   let bad = 0;
   for (const [name, p, a, l, want] of cases) {

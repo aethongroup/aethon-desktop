@@ -203,5 +203,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          (cd lucid-web && zip -qr "/tmp/lucid-$BUILD-web.zip" .)
+          # A tag names one build, so the same content must produce the same bytes. zip records each
+          # file's mtime and walks the directory in its own order, and two checkouts of one tree have
+          # different mtimes: the same build then collides with its own tag. Fixed timestamps and a
+          # sorted list make the archive a function of the content, like the id it is published under.
+          find lucid-web -exec touch -t 198001010000 {} +
+          (cd lucid-web && find . -type f | LC_ALL=C sort | TZ=UTC zip -qX "/tmp/lucid-$BUILD-web.zip" -@)
           node tools/release/publish-web-release.mjs --product lucid --build "${BUILD#v}" --zip "/tmp/lucid-$BUILD-web.zip"
