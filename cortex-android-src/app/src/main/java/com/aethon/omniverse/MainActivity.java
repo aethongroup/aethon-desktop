@@ -33,6 +33,7 @@ import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -177,6 +178,11 @@ public class MainActivity extends Activity {
 
     private void revealWhenDrawn() {
         if (this.cover == null) {
+            return;
+        }
+        if (this.web == null || this.web.getParent() == null) {
+            /* Not in the tree yet, so there is no frame to wait for. attachWeb() asks again as soon as
+               it is, which is the only moment the compositor can answer. */
             return;
         }
         if (Build.VERSION.SDK_INT >= 23) {
@@ -1157,8 +1163,14 @@ public class MainActivity extends Activity {
             }
         };
         OmniNotifications.ui = this;
-        FrameLayout frameLayout = new FrameLayout(this);
-        frameLayout.addView(this.web, new FrameLayout.LayoutParams(-1, -1));
+        final FrameLayout frameLayout = new FrameLayout(this);
+        /* The WebView is deliberately NOT added to this layout here. The window's first frame is the
+           opening itself - the layer-list above, drawn from resources, with nothing in front of it -
+           because that is the frame the platform times. Run 48277322023 measured what adding it here
+           costs: the page painted at 1.34 s, then the WebView's first draw held the UI thread for
+           2.7 s (Choreographer "Skipped 162 frames"), and ActivityTaskManager's Displayed line waited
+           for it - 4.18 s for a window that had been ready at 1.34 s. It goes in one frame later, in
+           attachWeb(), so the opening is up before any of the page's work starts. */
         this.cover = new View(this);
         this.cover.setBackgroundResource(R.drawable.launch_background);
         frameLayout.addView(this.cover, new FrameLayout.LayoutParams(-1, -1));
@@ -1456,6 +1468,9 @@ public class MainActivity extends Activity {
         if (bundle != null) {
             this.web.restoreState(bundle);
         } else {
+            /* Loading a detached WebView is what makes the deferral safe: the page's own work starts
+               now, while the opening is the only thing on screen, and its first draw happens when
+               attachWeb() puts it in the tree. */
             this.web.loadUrl(HOME);
             /* The gate's console probe: `am start ... --ez aethon_console_probe true` makes the wrapper
                call console.log inside the page's own JS context. A page that prints nothing on its own
@@ -1490,6 +1505,39 @@ public class MainActivity extends Activity {
 
         }
         applyImmersive();
+        /* One shot, on the traversal that is about to draw the opening. The attach is posted from
+           inside it on purpose: adding the WebView here would put it in the very frame this exists to
+           keep cheap. */
+        frameLayout.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override // android.view.ViewTreeObserver.OnPreDrawListener
+            public boolean onPreDraw() {
+                if (!frameLayout.getViewTreeObserver().isAlive()) {
+                    return true;
+                }
+                frameLayout.getViewTreeObserver().removeOnPreDrawListener(this);
+                frameLayout.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        MainActivity.this.attachWeb(frameLayout);
+                    }
+                });
+                return true;
+            }
+        });
+    }
+
+    /* Put the page in the tree, under the opening, once the window has painted a frame of its own.
+       Everything before this is the opening; everything after it is the app. */
+    private void attachWeb(FrameLayout frameLayout) {
+        if (this.web == null || this.web.getParent() != null) {
+            return;
+        }
+        android.util.Log.i("CORTEX", "first frame drawn, attaching the page");
+        frameLayout.addView(this.web, 0, new FrameLayout.LayoutParams(-1, -1));
+        this.web.requestFocus();
+        if (this.pageShown) {
+            revealWhenDrawn();
+        }
     }
 
     @Override // android.app.Activity
