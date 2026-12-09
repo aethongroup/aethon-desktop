@@ -36,6 +36,7 @@
 //         plus the product's manifest file.
 
 import { createHash } from 'node:crypto';
+import { emitPacks } from '../i18n/pack_source.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -227,6 +228,15 @@ if (CFG.android.layout === 'tree') {
 const nm = (key) => CFG.assets[key].replace('{p}', P).replace('{build}', BUILD);
 const webStage = path.join(OUT, '.web');
 copyTree(WEB, webStage);
+/* The i18n packs ship as i18n/<code>.js on file:// and as i18n/<code>.json on the web, and the .js is
+ * generated at build time rather than tracked, so a payload packed straight from the tree carries the
+ * .json only. The phone loads the script tag, finds nothing, falls back to fetching the .json, and that
+ * fetch fails on file:// - which is how a translated pack becomes an English screen. So every staged
+ * web tree gets its packs generated here, at the moment the payload is packed, from the same .json the
+ * gates read. */
+emitPacks(webStage);
+emitPacks(path.join(stageDesk, CFG.desktop.web_dir));
+if (stageAnd) emitPacks(path.join(stageAnd, CFG.android.web_dir));
 const stampedWeb = stampPage(webStage, BUILD);
 const stampedDesk = stampPage(path.join(stageDesk, CFG.desktop.web_dir), BUILD);
 if (stageAnd) stampPage(path.join(stageAnd, CFG.android.web_dir), BUILD);
