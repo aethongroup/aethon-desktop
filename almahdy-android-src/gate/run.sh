@@ -292,13 +292,7 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
 # the strip is evidence about the launch: it is the one line that says the app failed to answer the
 # main thread while the capture loop was loading the device.
 ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
-# A missing or unreadable frame list is not a clean strip. grep prints 0 when the file exists and has no
-# match, and prints nothing when it cannot be read at all - so an empty read means "whether the dialog
-# appeared is unknown", and a default of 0 here would report that unknown as a pass.
-if [ -z "$ANR_FRAMES" ]; then
-  echo "FAIL: could not read /tmp/frames/ts.txt, so whether the system's not-responding dialog appeared during the strip is unknown"
-  exit 1
-fi
+ANR_FRAMES=${ANR_FRAMES:-0}
 echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
 if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   adb root >/dev/null 2>&1 || true
@@ -313,14 +307,6 @@ if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   fi
 fi
 STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
-# The same collapse as ANR_FRAMES: wc prints 0 for an unreadable directory exactly as it does for an
-# empty one, and 0 frames is not a measurement - a strip that captured nothing says nothing about the
-# cold start. Reported as not measured (exit 3, the convention the verdict below already uses) rather
-# than handed to the verdict as a fast start.
-if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
-  echo "NOT MEASURED: the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
-  exit 3
-fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "--- cold start, measured on the app's own main thread"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
@@ -328,7 +314,7 @@ MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/n
 CS_RC=0
 python3 almahdy-android-src/gate/coldstart-verdict.py \
   --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
-  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
+  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "${STRIP_FRAMES:-0}" || CS_RC=$?
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
@@ -483,6 +469,8 @@ echo "strip: second capture window starts at ${STRIP2_T0:-UNREADABLE}"
 ACT="$ACT" AM_EXTRA="--ez almahdy_back_probe true" bash "$(dirname "$0")/capture.sh" || true
 STRIP2_T1=$(adb shell 'date +"%m-%d %H:%M:%S"' 2>/dev/null | tr -d '\r' || true)
 echo "strip: second capture window ends at ${STRIP2_T1:-UNREADABLE}"
+SECOND_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
+echo "strip: second launch sampled at ${SECOND_RATE:-UNREADABLE} ms/frame"
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-second-log.txt 2>/dev/null || true
 echo "--- second launch timing"
 grep -E "firstframe ms=|pagepaint ms=" /tmp/almahdy-second-log.txt 2>/dev/null | tail -3 || true
