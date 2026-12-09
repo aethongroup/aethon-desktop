@@ -36,6 +36,24 @@ jobs:
       - name: Package (win32-x64)
         run: node tools/build-win.mjs
 
+      # The zip is a portable deliverable, not just an artifact wrapper: someone
+      # unzips it and double-clicks the exe. So the exe has to be at the zip root,
+      # not inside a folder. Prove the shape on the platform that builds it.
+      - name: Check portable zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
+          if (-not $zip) { throw "build produced no zip" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $a = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            $names = @($a.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains 'LUCID Island.exe') {
+              throw ("exe is not at the zip root; first entries: " + ($names | Select-Object -First 5))
+            }
+            Write-Host ("zip ok: {0} entries, 'LUCID Island.exe' at root, {1:N0} MB" -f $names.Count, ($zip.Length / 1MB))
+          } finally { $a.Dispose() }
+
       - name: Verify on Windows
         shell: pwsh
         env:
@@ -57,7 +75,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lucid-island-verify-${{ github.sha }}
-          path: lucid-island/verify-out/
+          path: |
+            lucid-island/verify-out/
+            lucid-island/dist/*.zip
           if-no-files-found: error
           retention-days: 30
 

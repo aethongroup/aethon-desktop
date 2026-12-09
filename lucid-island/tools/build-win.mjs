@@ -2,11 +2,11 @@
 // and version resource with resedit (pure JS, so no Wine is needed).
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const packager = require('@electron/packager').packager;
+const yazl = require('yazl');
 const { NtExecutable, NtExecutableResource, Resource, Data } = require('resedit');
 
 const root = process.cwd();
@@ -68,6 +68,34 @@ res.outputResource(exe);
 fs.writeFileSync(exePath, Buffer.from(exe.generate()));
 console.log('icon + version written:', exePath);
 
-// portable zip + installer script beside it
-execFileSync('zip', ['-qr', path.join(out, `LUCID-Island-${version}-win-x64.zip`), path.basename(appDir)], { cwd: out });
-console.log('zip written');
+// Portable zip, written in JS so the script runs on the platform it targets.
+// `zip` only exists on Unix, and this build has to run on a Windows runner and
+// on a machine with no Unix tools at all.
+//
+// The archive is rooted at the app's own contents, not at the folder, so
+// unzipping it puts "LUCID Island.exe" at the top level where a person can
+// double-click it. The folder name lives in the archive's file name instead.
+function zipDirectory(dir, outFile) {
+  return new Promise((resolve, reject) => {
+    const zip = new yazl.ZipFile();
+    const walk = (current, prefix) => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+        const full = path.join(current, entry.name);
+        const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(full, rel);
+        else zip.addFile(full, rel);
+      }
+    };
+    walk(dir, '');
+    zip.outputStream
+      .pipe(fs.createWriteStream(outFile))
+      .on('close', resolve)
+      .on('error', reject);
+    zip.end();
+  });
+}
+
+const zipPath = path.join(out, `LUCID-Island-${version}-win-x64.zip`);
+await zipDirectory(appDir, zipPath);
+const zipMb = (fs.statSync(zipPath).size / 1048576).toFixed(0);
+console.log('zip written:', zipPath, `${zipMb} MB, exe at archive root`);

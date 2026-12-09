@@ -301,6 +301,82 @@ try {
 }
 
 # ===========================================================================
+# 3c. Window transparency: the desktop must show through where the panel's own
+#     shape does not cover. A magenta full-screen form sits behind the island;
+#     a pixel just outside the panel's rounded corner must be magenta, and a
+#     pixel inside the panel must not be. An opaque field behind the glass is a
+#     failure even if every other check passes.
+# ===========================================================================
+try {
+  Get-Process -Name 'LUCID Island' -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Milliseconds 800
+  $p = Start-Process -FilePath $AppPath -PassThru
+  Start-Sleep -Seconds 8
+  $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipeName, [System.IO.Pipes.PipeDirection]::InOut)
+  $client.Connect(15000)
+  $reader = New-Object System.IO.StreamReader($client)
+  $writer = New-Object System.IO.StreamWriter($client)
+  $writer.AutoFlush = $true
+  $null = Read-PipeLine $reader 3000
+  $null = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'tp0'; op = 'view'; mode = 'panel' })
+  Start-Sleep -Milliseconds 1200
+
+  $bounds = Invoke-Pipe $writer $reader ([ordered]@{ v = 1; id = 'tp1'; op = 'shot'; name = 'transparency-window' })
+  $b = $null
+  if ($bounds -and $bounds.ok) { $b = $bounds.result.bounds }
+
+  $form = New-Object System.Windows.Forms.Form
+  $form.FormBorderStyle = 'None'
+  $form.StartPosition = 'Manual'
+  $form.Location = New-Object System.Drawing.Point(0, 0)
+  $form.Size = New-Object System.Drawing.Size(400, 300)
+  $form.BackColor = [System.Drawing.Color]::Magenta
+  $form.TopMost = $false
+  $form.Show()
+  $form.BringToFront()
+  Start-Sleep -Milliseconds 900
+
+  $screen = Save-Screenshot 'transparency'
+  $result = 'no-bounds'
+  $outside = $null
+  $inside = $null
+  if ($b) {
+    $bmp = New-Object System.Drawing.Bitmap($screen)
+    # 3px inside the window's top-left corner: outside the panel's rounded corner
+    $ox = [int]$b.x + 3
+    $oy = [int]$b.y + 3
+    # 10px below the top edge, horizontally centred: inside the panel
+    $ix = [int]$b.x + [int]($b.width / 2)
+    $iy = [int]$b.y + 14
+    if ($ox -ge 0 -and $oy -ge 0 -and $ox -lt $bmp.Width -and $oy -lt $bmp.Height) {
+      $outside = $bmp.GetPixel($ox, $oy)
+    }
+    if ($ix -ge 0 -and $iy -ge 0 -and $ix -lt $bmp.Width -and $iy -lt $bmp.Height) {
+      $inside = $bmp.GetPixel($ix, $iy)
+    }
+    $bmp.Dispose()
+  }
+  try { $form.Close() } catch { }
+  try { $p | Stop-Process -Force } catch { }
+
+  if ($null -eq $outside -or $null -eq $inside) {
+    Add-Check 'window.transparency' 'could-not-run' "could not sample the window (bounds=$($b | ConvertTo-Json -Compress))" $screen
+  } else {
+    $isMagenta = ($outside.R -gt 200 -and $outside.G -lt 80 -and $outside.B -gt 200)
+    $insideIsGlass = -not ($inside.R -gt 200 -and $inside.G -lt 80 -and $inside.B -gt 200)
+    $desc = ("corner rgb({0},{1},{2}) inside rgb({3},{4},{5})" -f $outside.R, $outside.G, $outside.B, $inside.R, $inside.G, $inside.B)
+    if ($isMagenta -and $insideIsGlass) {
+      Add-Check 'window.transparency' 'pass' "desktop shows through outside the panel; $desc" $screen
+    } else {
+      Add-Check 'window.transparency' 'fail' "the window paints a field behind the panel; $desc" $screen
+    }
+  }
+  $client.Dispose()
+} catch {
+  Add-Check 'window.transparency' 'could-not-run' "transparency check failed: $($_.Exception.Message)" ''
+}
+
+# ===========================================================================
 # 4. Display scale: 100% and 150%
 # ===========================================================================
 foreach ($scale in @(1, 1.5)) {

@@ -176,9 +176,20 @@ html[data-theme="light"] #island::after { opacity: .55; }
   transition: opacity 200ms linear, transform 260ms var(--ease);
 }
 /* A card taller than the screen scrolls the panel; it is never clipped and
-   never shrunk to fit. */
-.panel::-webkit-scrollbar { width: 6px; }
-.panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); border-radius: 3px; }
+   never shrunk to fit. The scrollbar has to be invisible as furniture: Chromium
+   paints a light track by default, and in RTL it lands on the left edge where it
+   reads as a second outline around the glass. */
+.panel { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
+.panel::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+.panel::-webkit-scrollbar-track,
+.panel::-webkit-scrollbar-track-piece,
+.panel::-webkit-scrollbar-corner { background: transparent; }
+.panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: 3px; }
+.panel::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .26); }
+.sheet-body::-webkit-scrollbar { width: 6px; background: transparent; }
+.sheet-body::-webkit-scrollbar-track,
+.sheet-body::-webkit-scrollbar-corner { background: transparent; }
+.sheet-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-radius: 3px; }
 
 .p-head { display: flex; align-items: center; justify-content: space-between; }
 .p-brand { display: flex; align-items: center; gap: 7px; }

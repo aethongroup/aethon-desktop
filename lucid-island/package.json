@@ -16,6 +16,7 @@
   "devDependencies": {
     "@electron/packager": "20.3.1",
     "electron": "45.7.0",
-    "resedit": "3.1.1"
+    "resedit": "3.1.1",
+    "yazl": "3.3.1"
   }
 }
