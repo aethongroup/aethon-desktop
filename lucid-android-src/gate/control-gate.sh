@@ -392,7 +392,11 @@ open_panel soft
 # "task ended" in its own log when a task finishes, so the log says whether the task was still in flight
 # when the gate looked. The count is taken before this task starts and compared after, because the log
 # still holds the previous task's line.
-ENDED_BEFORE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+# Two lines from the app's own log separate the three faults a missing Stop can mean: "step 1/4" says a task
+# started, "task ended" says one finished. Without both, "no Stop control" cannot say which happened.
+LOG_BEFORE=$(adb_t logcat -d 2>/dev/null)
+ENDED_BEFORE=$(printf '%s' "$LOG_BEFORE" | grep -c "LUCID-Control: task ended" || true)
+STEP_BEFORE=$(printf '%s' "$LOG_BEFORE" | grep -c "LUCID-Control: step 1/4" || true)
 tap_label "Start the task" || true
 sleep 1
 require_service "the Stop control" || true
@@ -400,11 +404,16 @@ STOP_PRESSED=no
 if tap_label --optional "Stop"; then
   STOP_PRESSED=yes; note "pressed Stop while the task was still running"
 else
-  ENDED_AFTER=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended" || true)
+  LOG_AFTER=$(adb_t logcat -d 2>/dev/null)
+  ENDED_AFTER=$(printf '%s' "$LOG_AFTER" | grep -c "LUCID-Control: task ended" || true)
+  STEP_AFTER=$(printf '%s' "$LOG_AFTER" | grep -c "LUCID-Control: step 1/4" || true)
+  COUNTS="step 1/4 ${STEP_BEFORE:-0} -> ${STEP_AFTER:-0}, task ended ${ENDED_BEFORE:-0} -> ${ENDED_AFTER:-0}"
   if [ "${ENDED_AFTER:-0}" -gt "${ENDED_BEFORE:-0}" ]; then
-    note "there is no Stop control to press because the app's own log shows this task ended before the gate looked (task ended lines ${ENDED_BEFORE:-0} -> ${ENDED_AFTER:-0}) - nothing was left to stop, and the notification's Stop action was verified while it ran"
+    note "there is no Stop control to press because the app's own log shows this task ended before the gate looked ($COUNTS) - nothing was left to stop, and the notification's Stop action was verified while it ran"
+  elif [ "${STEP_AFTER:-0}" -le "${STEP_BEFORE:-0}" ]; then
+    fail "the panel did not start a task when 'Start the task' was tapped: the app's log shows no new 'step 1/4' after the tap ($COUNTS), no Stop control appeared, and Wi-Fi stayed off - so nothing was running to stop. This is a different fault from a running task with no Stop"
   else
-    fail "the app's log carries no 'task ended' for this task, so it was still in flight, and the panel offered no Stop control: a running task cannot be stopped from the panel"
+    fail "the task was in flight - the app's log shows a new 'step 1/4' with no 'task ended' ($COUNTS) - and the panel offered no Stop control: a running task cannot be stopped from the panel"
   fi
 fi
 sleep 3

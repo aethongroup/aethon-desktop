@@ -95,13 +95,28 @@ jobs:
         run: |
           set -e
           mkdir -p work/renderer
-          python3 "$FETCHER" "$SITE" work/renderer
+          # Two different faults, and someone reads this at 3am: a site that did not answer, and a site that
+          # answered with a page this build cannot identify. The fetcher's own output says which URLs it saw
+          # and how each answered, so it is kept and printed either way, and a failure prints it plus the
+          # status a single probe gets.
+          FETCH_LOG=$(mktemp)
+          if ! python3 "$FETCHER" "$SITE" work/renderer > "$FETCH_LOG" 2>&1; then
+            echo "FAIL: fetching $SITE did not complete - either the site did not answer or it answered with something the fetcher refused. The fetcher said:"
+            tail -30 "$FETCH_LOG"
+            echo "probe: $SITE -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$SITE" || echo 'no answer')"
+            exit 1
+          fi
+          cat "$FETCH_LOG"
           # The package's version is its own number; the thing inside it is whatever the live
           # shell was at fetch time. Record which shell went in, so a regression in three
           # weeks can be traced to the shell that shipped with the package that shows it.
           SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
-          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          if [ -z "$SHELL_BUILD" ]; then
+            echo "FAIL: $SITE answered, but its page carries no <meta name=\"build\"> - this is not an unreachable site, it is a page this build cannot identify, so the package could not say which shell it carries. The page begins:"
+            head -c 400 work/renderer/index.html; echo; exit 1
+          fi
           echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          echo "fetch: $SITE -> $(wc -c < work/renderer/index.html) byte index.html, shell stamp $SHELL_BUILD"
           echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
