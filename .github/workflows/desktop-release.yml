@@ -299,6 +299,37 @@ jobs:
           echo "shell in the package: $PKG_SHELL, which is what $SITE served at fetch time"
           grep -q 'datum-dot-close' rb/preload.js || { echo "FAIL: the window bar has no dots"; exit 1; }
           echo "READBACK windows app=$APPV"
+      - name: The update file electron-updater reads, built from the installer itself
+        shell: bash
+        run: |
+          set -e
+          cd work/app/dist
+          EXE=$(ls *.exe | head -1)
+          test -n "$EXE" || { echo "FAIL: no installer to build latest.yml from"; exit 1; }
+          SIZE=$(stat -c%s "$EXE")
+          # electron-updater carries sha512 of the file, base64-encoded, and silently ignores a file
+          # whose digest is not the algorithm it expects: a latest.yml assembled from the sha256
+          # sidecars would parse, resolve, and never update anything. So it is computed here, from
+          # the installer this job just built, by the algorithm the updater reads, in the step that
+          # holds the artefact rather than one that has to fetch it back.
+          B64=$(openssl dgst -sha512 -binary "$EXE" | base64 -w0)
+          RELDATE=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          {
+            echo "version: $VERSION"
+            echo "files:"
+            echo "  - url: $EXE"
+            echo "    sha512: $B64"
+            echo "    size: $SIZE"
+            echo "path: $EXE"
+            echo "sha512: $B64"
+            echo "releaseDate: '$RELDATE'"
+          } > latest.yml
+          # Read it back out of the file rather than trusting the variables that wrote it.
+          grep -q "^version: $VERSION$" latest.yml || { echo "FAIL: latest.yml does not carry version $VERSION"; cat latest.yml; exit 1; }
+          grep -q "    url: $EXE$" latest.yml || { echo "FAIL: latest.yml does not name $EXE"; cat latest.yml; exit 1; }
+          grep -q "    size: $SIZE$" latest.yml || { echo "FAIL: latest.yml does not carry the installer's $SIZE bytes"; cat latest.yml; exit 1; }
+          test "$(grep -c "sha512: $B64" latest.yml)" -eq 2 || { echo "FAIL: the file digest and the top-level digest in latest.yml are not the same value"; cat latest.yml; exit 1; }
+          echo "latest.yml: version $VERSION, $EXE, $SIZE bytes, sha512 $B64"
       - name: Publish the Windows installer
         shell: bash
         env:
@@ -310,7 +341,7 @@ jobs:
           cat "$PRODUCT-$VERSION-windows.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$PRODUCT Desktop $VERSION"
-          gh release upload "$TAG" *.exe "$PRODUCT-$VERSION-windows.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" *.exe latest.yml "$PRODUCT-$VERSION-windows.sha256" --repo "$GITHUB_REPOSITORY" --clobber
           # The note is written now, from the payload that is on the release, not at create time from the
           # number this job happened to fetch. nur-desktop-v0.1.3 shipped a v91 payload under a body that
           # said nur-web-v87, because the note was written once by the first attempt and every later run
