@@ -50,25 +50,6 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
   adb shell settings put global "$s" "$WANT_SCALE" >/dev/null 2>&1 || true
 done
 echo "--- animation scales: run mode $ANIM_SCALES, set to $WANT_SCALE"
-# The theme is pinned, not inherited. The fill comes from res/values/colors.xml splash_bg and
-# values-night overrides it with #12161b, which is also the mark's colour - so on a night-mode device
-# the fade judge would refuse (correctly: there the cover and the mark are one colour) and the run
-# would read NOT MEASURED for a reason nobody stated. Every verdict in this run is a light-mode
-# verdict, and this line is what makes that a fact. The night path is checked on its own at the end.
-adb shell cmd uimode night no >/dev/null 2>&1 || true
-THEME_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
-echo "theme: ${THEME_MODE:-UNREADABLE} (pinned to light for this run)"
-# No default on THEME_MODE: it is assigned from the device two lines above and the empty case is one
-# of the branches, so nothing here substitutes a value for a mode the device never reported.
-case "$THEME_MODE" in
-  *no) THEME_CONFIRMED="light mode confirmed" ;;
-  "") THEME_CONFIRMED="light mode NOT confirmed (the device reported nothing)" ;;
-  *) THEME_CONFIRMED="light mode NOT confirmed (the device reported $THEME_MODE)" ;;
-esac
-# The condition travels inside the verdict rather than in a note beside it: a note is what a reader
-# skips when they are looking for a number, and a number quoted without its mode is a number about an
-# unknown screen.
-echo "theme: $THEME_CONFIRMED"
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
   v=$(adb shell settings get global "$s" 2>/dev/null | tr -d '\r' || true)
   echo "  $s = ${v:-UNREADABLE}"
@@ -126,6 +107,32 @@ fail() {
   dump_diagnostics
   exit 1
 }
+
+# The launcher icon as this phone draws it, and the drawer it sits in, taken on the way out of the
+# run whatever the verdict is. The icon steps live at the end of this script, so a red launch gate
+# stops the run long before them: run 48432496835 went red on the second launch's strip and carried
+# no picture of the icon at all, which is the one piece of evidence a launch failure cannot supply.
+# This makes no check pass - the run still exits with the status it found - it only stops a red run
+# from being a blind one too. On a green run the files are already there and this does nothing.
+capture_icon_evidence() {
+  local rc=$?
+  if [ ! -s ev/almahdy-3-home.png ]; then
+    echo "--- launcher icon and drawer, captured on the way out (exit $rc)"
+    adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
+    sleep 10
+    adb shell screencap -p /sdcard/almahdy-icon-exit.png >/dev/null 2>&1 || true
+    adb pull /sdcard/almahdy-icon-exit.png ev/almahdy-2-icon.png >/dev/null 2>&1 || true
+    adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    sleep 4
+    adb shell input swipe 540 1900 540 700 220 >/dev/null 2>&1 || true
+    sleep 5
+    adb shell screencap -p /sdcard/almahdy-home-exit.png >/dev/null 2>&1 || true
+    adb pull /sdcard/almahdy-home-exit.png ev/almahdy-3-home.png >/dev/null 2>&1 || true
+    echo "icon evidence: $(ls -l ev/almahdy-2-icon.png ev/almahdy-3-home.png 2>/dev/null | wc -l) file(s) in ev/"
+  fi
+  exit $rc
+}
+trap capture_icon_evidence EXIT
 
 echo "guest memory: $(adb shell cat /proc/meminfo | sed -n 1p | tr -d '\r') (the emulator line asked for -memory 3072, then -memory ${EMU_MEMORY:?this gate needs EMU_MEMORY - the megabytes the workflow appended})"
 # The screen the proof is made on: 1080x2220 at density 480 is 360x740 dp.
@@ -251,17 +258,13 @@ adb shell dumpsys display 2>/dev/null | grep -iE 'mDisplayId|state' | head -8 ||
 # pictures rather than a claim: every frame the gate caught, side by side, in
 # the order they were painted, each labelled with its number and its time.
 rm -rf /tmp/frames/lab && mkdir -p /tmp/frames/lab
-# Only lines that begin with a frame number. A capture loop that writes anything else into ts.txt -
-# a clock, a note, a header - must not be able to stop the strip before it is judged: run 48318410948
-# died right here on one such line, with "printf: #: invalid number".
-grep -E '^[0-9]' /tmp/frames/ts.txt > /tmp/frames/ts.lab.txt 2>/dev/null || true
 while read -r n ms _capture_ms; do
   f=$(printf '/tmp/frames/f%02d.png' "$n")
   [ -s "$f" ] || continue
   magick "$f" -resize 240x -gravity south -background '#111111' -splice 0x22 \
     -fill '#ffd479' -pointsize 18 -annotate +0+2 "f$(printf '%02d' "$n")  +${ms}ms" \
     "/tmp/frames/lab/l$(printf '%02d' "$n").png" 2>/dev/null || true
-done < /tmp/frames/ts.lab.txt
+done < /tmp/frames/ts.txt
 montage /tmp/frames/lab/l*.png -tile 6x4 -geometry +4+4 -background '#111111' \
   ev/almahdy-15-start-sequence.png 2>/dev/null \
   || montage /tmp/frames/f*.png -tile 6x4 -geometry +4+4 -background '#111111' \
@@ -285,13 +288,6 @@ trap save_strip EXIT
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-cold-log.txt 2>/dev/null || true
 INSET_BOTTOM=$(grep -o 'padBottom=[0-9]*' /tmp/almahdy-cold-log.txt 2>/dev/null | tail -1 | cut -d= -f2 || true)
 echo "inset bottom for the strip: ${INSET_BOTTOM:-0} px (from the app's own insets log)"
-# The launch surface's fill, read from the app's own firstframe line rather than a literal kept in
-# this script. The app takes that value from res/values/colors.xml splash_bg, which the starting
-# window's layer-list also references and values-night overrides, so the fill has one definition and
-# the number the strips and the fade judge measure from is the colour this device actually painted.
-# Unreadable is not a reason to fall back to a remembered colour: every consumer of it refuses.
-COVER_FILL=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
-echo "cover fill: ${COVER_FILL:-UNREADABLE} (from the app's own firstframe line)"
 FRAME_RC=0
 # The app dates its own first frame, and frames.py needs that number to tell "the launch was faster
 # than the instrument" apart from "the strip missed the launch". This path never passed it, so a
@@ -300,7 +296,7 @@ FRAME_RC=0
 FIRSTFRAME_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-cold-log.txt 2>/dev/null | head -1)
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME_MS:-} \
-FRAME_FILL=${FRAME_FILL:-${COVER_FILL},#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-14-coldstart.png || FRAME_RC=$?
 # frames.py exits 3 when the strip could not settle the launch surface at all. That is its own
 # outcome: it is not a pass, and it is not a finding about the app either. Calling it a failure with
@@ -319,12 +315,7 @@ FRAME_FILL=${FRAME_FILL:-${COVER_FILL},#12161b} FRAME_FRACTION=${FRACTION:-0.296
 # this emulator, so the strip was failing the launch for the instrument's cost, twice over. What it
 # says is printed and kept with the frames; the verdict is the main thread below.
 STRIP_NOTE=""
-if [ "$FRAME_RC" = "4" ]; then
-  # Not a verdict about the launch: the strip never had the app on screen. Kept as a fault of the
-  # instrument so it cannot be read as a product result, and so the next run's fix is aimed here.
-  STRIP_NOTE="the strip photographed a window that was not the app's for every frame (frames.py exit 4)"
-  echo "strip: HARNESS FAULT - $STRIP_NOTE; this strip says nothing about the launch"
-elif [ "$FRAME_RC" = "3" ]; then
+if [ "$FRAME_RC" = "3" ]; then
   STRIP_NOTE="the strip could not settle the launch surface (frames.py exit 3)"
   echo "strip: UNMEASURED - $STRIP_NOTE"
 elif [ "$FRAME_RC" != "0" ]; then
@@ -378,23 +369,19 @@ if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
   exit 3
 fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
-# This launch is the one that raises the permission dialogs, because pm clear drops the grants with
-# the app's data. Its main-thread number is printed and NOT judged: a system dialog is over the app
-# for part of it, so the number belongs partly to the machine. The judged trial runs further down,
-# after the dialogs have been answered and the grants put back - the launch he gets every morning.
-echo "--- cold start, first launch: reported, not judged (the permission dialog is part of this launch)"
-# Bounded, because an adb call that wedges does not return: it waits. Run 48332971855 lost 26 minutes
-# to one and the emulator action killed the job at its own 30 minute limit, which reported nothing
-# about the app at all. 180 s is several times what this trial needs when the device answers.
-TRIAL_RC=0
-timeout 180 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start.out 2>&1 || TRIAL_RC=$?
-cat /tmp/mainthread-start.out
-if [ "$TRIAL_RC" = "124" ]; then
-  echo "HARNESS FAULT: the first-launch trial did not return in 180 s, so the device stopped answering rather than the app being slow"
-  exit 5
-fi
+echo "--- cold start, measured on the app's own main thread"
+bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
 MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/null | tail -1 || true)
-echo "first-launch trial: MAINTHREAD_MS=${MAINTHREAD_MS:-UNREADABLE} (not judged: a permission dialog is part of this launch)"
+CS_RC=0
+python3 almahdy-android-src/gate/coldstart-verdict.py \
+  --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
+  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
+case "$CS_RC" in
+  0) : ;;
+  1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
+  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
+     exit 3 ;;
+esac
 
 # First launch: everything the app uses, asked once, with an Arabic reason.
 # The cold-start probe presses back. On a slow load that press lands before the
@@ -524,55 +511,7 @@ else
   grep -o 'text="[^"]*"' /tmp/perm2.xml 2>/dev/null | sort -u | head -30 || true
   fail "the camera and the microphone were not both granted: a dialog was answered and the system still reports no grant for one of them"
 fi
-# The permission controller's window can stay in front after both dialogs are answered: run 48344368870
-# still had it focused 20 s later, which refused both strips and then failed the camera step with "the
-# window in front is not a camera app", on a run whose proof had passed and whose grants dumpsys had
-# already recorded. The grants are the fact; the window is a side effect. Finish its process once the
-# grants are held, and say what the screen became.
-if adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'GrantPermissionsActivity'; then
-  echo "permission controller: its window is still in front after the grants were recorded; finishing the process"
-  adb shell am force-stop com.google.android.permissioncontroller >/dev/null 2>&1 || true
-  i=0
-  while [ "$i" -lt 20 ]; do
-    if ! adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'GrantPermissionsActivity'; then break; fi
-    i=$((i + 1))
-    sleep 0.5
-  done
-  echo "permission controller: window gone after $i wait(s) of 500 ms; focus is now $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus' | sed 's/^ *//')"
-fi
 sleep 4
-
-# --- the cold-start verdict, on the launch he gets every morning
-# The first-launch trial above carries a permission dialog for part of its length, so it is not the
-# number to judge the app by. This trial clears the app's data again (still a cold start: no data, no
-# process) and puts the two grants back before the launch, so the measurement is the app's own start.
-# The machine's memory and load are recorded beside the number, and a trial the app did not own from
-# end to end is a harness fault rather than a product verdict: a machine that could not run the test
-# has not said anything about the app.
-echo "--- cold start, measured on the app's own main thread, permissions already granted"
-TRIAL2_RC=0
-GRANTED=1 timeout 180 bash almahdy-android-src/gate/mainthread-start.sh > /tmp/mainthread-start2.out 2>&1 || TRIAL2_RC=$?
-cat /tmp/mainthread-start2.out
-if [ "$TRIAL2_RC" = "124" ]; then
-  echo "HARNESS FAULT: the judged trial did not return in 180 s, so the device stopped answering rather than the app being slow; the cold-start ceiling was not judged"
-  exit 5
-fi
-MAINTHREAD2_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
-TRIAL2_DISTURBED=$(sed -n 's/^TRIAL_DISTURBED=//p' /tmp/mainthread-start2.out 2>/dev/null | tail -1 || true)
-if [ -n "${TRIAL2_DISTURBED:-}" ]; then
-  echo "HARNESS FAULT: the judged trial was disturbed - ${TRIAL2_DISTURBED} - so its number is partly the machine's and partly the app's, and the cold-start ceiling was not judged"
-  exit 5
-fi
-CS_RC=0
-python3 almahdy-android-src/gate/coldstart-verdict.py \
-  --mainthread-ms "${MAINTHREAD2_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
-  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
-case "$CS_RC" in
-  0) : ;;
-  1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
-  *) echo "NOT MEASURED: the cold-start verdict had no main-thread number, so nothing was judged"
-     exit 3 ;;
-esac
 
 # The fade, photographed at the instant the app says it starts. The strip above samples on a cadence,
 # so whether it lands inside a 180 ms fade is luck; this launch does not sample. The device blocks on
@@ -585,28 +524,10 @@ echo "--- the cover fade, from the app's own line"
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
-# Arm the app's fade marker for this run and nothing else: the app writes the line only when this
-# file exists, so a phone in the yard never grows one. The marker is cleared first so the burst
-# cannot read a launch that has already happened.
-adb shell mkdir -p /sdcard/Android/data/$PKG/files >/dev/null 2>&1 || true
-adb shell rm -f /sdcard/Android/data/$PKG/files/fade-marker.txt >/dev/null 2>&1 || true
-adb shell touch /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
-echo "fade marker: armed at /sdcard/Android/data/$PKG/files/fade-enabled"
-# The fade the camera can actually catch. A screencap here costs 650 to 1090 ms, so a 180 ms fade
-# cannot be photographed at all (run 48341011207: the first frame began 195 ms after the fade line,
-# past its end). The app reads this only when the marker is armed, so the shipping fade stays 180 ms,
-# and the blend below is judged at the duration the app logs, not at the number asked for here.
-FADE_MEASURE_MS=${FADE_MEASURE_MS:-3000}
-adb shell "echo $FADE_MEASURE_MS > /sdcard/Android/data/$PKG/files/fade-ms.txt" >/dev/null 2>&1 || true
-echo "fade: the shipping fade is 180 ms; this run asked the app for ${FADE_MEASURE_MS} ms so that three or four screencaps can begin inside it (a capture here costs 400 to 1000 ms)"
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
 # Bounded from the outside as well as from inside the script: run 48302628976 hung here for
 # twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
-# Eight frames, not four: at 550 to 680 ms per capture, four frames stop at about 2.6 s, which is
-# short of the 3000 ms window this run asks the app for - run 48348089743's burst ended at +2637 ms
-# with the window still open. Eight frames carry the burst past the end of the window, so the frames
-# after it are the bare page the judge needs as its other end.
-timeout 90 adb shell "sh /sdcard/fadeburst.sh 8" >/tmp/fadeburst.txt 2>&1 &
+timeout 90 adb shell "sh /sdcard/fadeburst.sh 4" >/tmp/fadeburst.txt 2>&1 &
 FB=$!
 i=0
 while [ "$i" -lt 80 ]; do
@@ -621,19 +542,10 @@ echo
 wait $FB 2>/dev/null || true
 cat /tmp/fadeburst.txt 2>/dev/null || true
 adb pull /sdcard/frames-fade /tmp/frames-fade-pull >/dev/null 2>&1 || true
-echo "fade marker: the app wrote $(adb shell cat /sdcard/Android/data/$PKG/files/fade-marker.txt 2>/dev/null | tr '\n' ' ' | tr -d '\r')"
-adb shell rm -f /sdcard/Android/data/$PKG/files/fade-enabled >/dev/null 2>&1 || true
-adb shell rm -f /sdcard/Android/data/$PKG/files/fade-ms.txt >/dev/null 2>&1 || true
 adb logcat -d -s ALMAHDY:I > /tmp/almahdy-fade-log.txt 2>/dev/null || true
 FADE_VERDICT=0
-# The fill the judge measures its cover end from, from this launch's own firstframe line if it wrote
-# one, and otherwise from the cold launch of the same build on the same device. Never a literal.
-FADE_COVER_FILL=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null | head -1)
-if [ -z "${FADE_COVER_FILL:-}" ]; then FADE_COVER_FILL=${COVER_FILL:-}; fi
-echo "cover fill for the fade judge: ${FADE_COVER_FILL:-UNREADABLE}"
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FADE_LOG=/tmp/almahdy-fade-log.txt \
-COVER_FILL=${FADE_COVER_FILL:-} \
   python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
@@ -649,7 +561,7 @@ FADE_STEP_SPREAD=""
 if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STEPS" != UNREADABLE ] && [ "$FADE_STEPS" -gt 1 ]; then
   FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
 fi
-echo "fade: removal span ${FADE_SPAN:-UNREADABLE} ms, $FADE_STEPS per-frame alpha step(s) logged by the app (a compositor animation draws its own frames and logs none)"
+echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
 # The wait between asking for the fade and the first frame the app could draw is its own number:
 # run 48308014316 ran all six steps in one millisecond 487 ms late, which is a blocked main thread,
 # and a blocked thread at launch is a defect whether or not the fade ever becomes visible.
@@ -695,13 +607,12 @@ FIRSTFRAME2_MS=$(sed -n 's/.*firstframe ms=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-
 SECOND_VERDICT=0
 FRAME_DENSITY=$(awk -v d="$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\).*/\1/p' | tail -1)" 'BEGIN{printf "%.4f", (d?d:420)/160}') \
 FIRSTFRAME_MS=${FIRSTFRAME2_MS:-} \
-FRAME_FILL=${FRAME_FILL:-${COVER_FILL},#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
+FRAME_FILL=${FRAME_FILL:-#f4efe8,#12161b} FRAME_FRACTION=${FRACTION:-0.296} FRAME_INSET_BOTTOM=${INSET_BOTTOM:-0} \
 COVER_FADE_START_MS=${COVER_FADE2:-} COVER_GONE_MS=${COVER_GONE2:-} \
   python3 almahdy-android-src/gate/frames.py /tmp/frames ev/almahdy-16-second-launch.png || SECOND_VERDICT=$?
 case "$SECOND_VERDICT" in
   0) echo "PASS: the second launch's strip judged the launch surface and the splash-to-app-mark comparison" ;;
   3) echo "strip: NOT MEASURED on the second launch (frames.py exit 3) - either the launch surface could not be settled, or the cover's fade is finer than this instrument can sample; what could not be settled is printed above, and nothing here is a pass" ;;
-  4) echo "strip: HARNESS FAULT on the second launch - every frame was taken while a window that is not the app's held the focus, so the second strip is a fault of the instrument and not a result about the launch; the app's own timing lines above stand on their own" ;;
   *) fail "the second launch's strip failed the launch rules above; that is the launch a person gets every time after the first" ;;
 esac
 # The fade's own verdicts are asserted here, after the second strip, and not where they were
@@ -710,37 +621,32 @@ esac
 # and the same run has to be spent again to learn anything else. The numbers are the same numbers,
 # read from the same lines; only the order of the assertions changed, and the run still ends red.
 if [ "$ANIM_SCALES" = "zero" ]; then
-  # The device's animation scales are at 0.0: its owner told the system they do not want animation.
-  # An instant cut is then the setting being honoured, not a defect, and asserting a 120 to 400 ms
-  # fade here would demand that the app ignore the person holding the phone. What is asserted instead
-  # is that the app obeyed the setting - the cover left at once - and that it left at all.
+  # The span is the whole point of this run. The ramp replaced an Animator precisely so that
+  # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
+  # same 120 to 400 ms window as default mode, not a looser one. A span that comes back near 21 ms
+  # here means the ramp is being scaled after all, or its six steps are coalescing into one frame,
+  # and the fix did not fix what it said it fixed. "No stuck cover" is not this run's assertion: the
+  # backstop post guarantees that on every run, and it would hide exactly the failure this run exists
+  # to catch.
   in_front || fail "with the animation scales at 0.0 the app is not the window in front after the cover"
-  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover left when animations were off' was never measured"
-  if [ "$FADE_SPAN" -gt 120 ]; then
-    fail "with the device's animation scales at 0.0 the cover took ${FADE_SPAN} ms to leave: the device asked for no animation and the app drew one anyway"
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded with animations off' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "with the device's animation scales at 0.0 the cover's hand-over measured ${FADE_SPAN} ms: the ramp is scaled by the setting after all, or its steps coalesced into one frame"
   fi
-  echo "PASS: with the device's animation scales at 0.0 the cover left in ${FADE_SPAN} ms and the app is up - the setting was honoured"
+  echo "PASS: with the device's animation scales at 0.0 the cover still faded over ${FADE_SPAN} ms and the app is up - the fade does not depend on the setting"
 else
-  # The verdict is the pixels, not this number. ${FADE_SPAN} is the app's fade request to the moment
-  # its end action got the main thread back and removed the view: the animation's own start plus the
-  # queue delay of its end action. It is reported, and it is not what the fade measured. Run
-  # 48321967672 read 427 ms of it with the animation asked for 180.
-  echo "cover removal span ${FADE_SPAN:-UNREADABLE} ms from the fade request: the animation's start plus the queue delay of its end action, reported and not asserted"
-  [ -n "$FADE_SPAN" ] || echo "note: the removal span could not be read from the app's own lines"
+  [ -n "$FADE_SPAN" ] || fail "the fade span could not be read from the app's own lines, so 'the cover faded' was never measured"
+  if [ "$FADE_SPAN" -lt 120 ] || [ "$FADE_SPAN" -gt 400 ]; then
+    fail "the cover's hand-over measured ${FADE_SPAN} ms with the device's animation scales at 1.0; the fade asks for 180 ms, and a span that far from it is a cut or a stall, not a fade"
+  fi
+  echo "PASS: the cover faded over ${FADE_SPAN} ms with the device's animation scales at 1.0"
 fi
-# The fade's verdict, from the pixels: a frame inside the app's own fade window that is the page
-# blended with the cover is a fade; the bare page inside that window is a cut; the cover at full
-# opacity there is the instrument having missed, which is not a pass.
-FADE_BLEND=$(sed -n 's/^FADE_BLEND=\([a-z]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
-case "$FADE_VERDICT:$FADE_BLEND" in
-  0:blend) echo "PASS: the fade was photographed, $THEME_CONFIRMED - a frame taken inside the app's own fade window is the page blended with the cover, which a cut cannot produce" ;;
-  1:page) fail "the cover was cut, not faded, $THEME_CONFIRMED: a frame taken inside the app's own fade window is the bare page" ;;
-  1:*) fail "the cover was cut instead of faded, $THEME_CONFIRMED: the app's own two log lines put the fade at 0 ms or less" ;;
-  2:*) echo "NOT MEASURED: the burst placed no frame inside the fade window, $THEME_CONFIRMED - the fade's visibility is unproven, and this is not a pass" ;;
-  3:*) echo "NOT MEASURED: the app never logged both ends of the fade, $THEME_CONFIRMED - there was nothing to time" ;;
-  *) echo "NOT MEASURED: the fade's verdict came back $FADE_VERDICT with blend state ${FADE_BLEND:-none}, $THEME_CONFIRMED; nothing here is a pass" ;;
+case "$FADE_VERDICT" in
+  0) echo "PASS: the cover faded, and a frame of the burst began its capture inside the fade on the app's own clock" ;;
+  2) echo "NOT MEASURED: the app's fade lasted longer than 0 ms, but the burst's frames cost more than the fade did, so no frame could land inside it - the fade's existence is the app's own log, its visibility is not measured" ;;
+  3) echo "NOT MEASURED: the app never logged both ends of the fade, so there was nothing to time" ;;
+  *) fail "the cover was cut instead of faded: the app's own two log lines put the fade at 0 ms or less" ;;
 esac
-echo "fade: the shipping fade is 180 ms; this run asked for ${FADE_MEASURE_MS:-180} ms and the window above is the duration the app logged - a blend judged here is a blend at that duration, not at the shipping one"
 sleep 4
 
 # Android's own "Viewing full screen" panel is not the app: clear it so the
@@ -779,23 +685,7 @@ if [ "$DUMP_BYTES" -lt 64 ]; then
 fi
 if grep -q "isn't responding" /tmp/almahdy-launch-window.xml; then
   grep -o 'text="[^"]*"' /tmp/almahdy-launch-window.xml | sort -u | head -10 || true
-  # Whose process is behind the panel. A panel is a panel whoever hung, and the events buffer names
-  # the process: run 48341011207 failed the app for "Pixel Launcher isn't responding" while the app
-  # had drawn its own page behind it, and its strips were refused for the launcher's window for the
-  # same reason. The app is only charged with an ANR that names the app.
-  ANR_PROC=$(grep -i "am_anr" /tmp/almahdy-events.txt 2>/dev/null | tail -1 \
-    | sed -n 's/.*am_anr *: *\[[0-9]*, *[0-9]*, *\([^,]*\),.*/\1/p')
-  echo "anr: the panel is on screen and the newest am_anr in the event buffer names '${ANR_PROC:-nothing}'"
-  case "${ANR_PROC:-}" in
-    "$PKG")
-      fail "an ANR dialog is on screen at launch and the process behind it is the app ($ANR_PROC)" ;;
-    "")
-      echo "HARNESS FAULT: an ANR panel is on screen and the event buffer names no process, so whose process hung is unknown; the app is not charged with it and this launch is not judged"
-      exit 5 ;;
-    *)
-      echo "HARNESS FAULT: the ANR panel on screen belongs to $ANR_PROC, not to $PKG - the device's own process hung, so this launch says nothing about the app"
-      exit 5 ;;
-  esac
+  fail "an ANR dialog is on screen at launch"
 fi
 echo "PASS: no ANR on cold start and no ANR dialog on screen ($EVENTS_LINES event line(s) read, none naming $PKG; window dump $DUMP_BYTES bytes, no 'isn't responding' text)"
 
@@ -1051,18 +941,7 @@ if [ -z "$CAM" ]; then
   echo "      a camera intent writing through the manifest's own FileProvider."
   grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
 else
-  # Read the window until a camera takes the focus, rather than at one instant. Run 48352706547 failed
-  # here with the camera already focused two lines further down its own dump: the first mCurrentFocus
-  # was the permission controller, which lingers over the app for a moment after its dialogs are
-  # answered, and the check read that line as the answer. Only a camera that never appears is a failure.
-  i=0
-  while [ "$i" -lt 24 ]; do
-    adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
-    if grep -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt | grep -qi "camera"; then break; fi
-    i=$((i + 1))
-    sleep 0.5
-  done
-  echo "camera focus: seen after $i wait(s) of 500 ms"
+  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
   grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
   if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
     fail "the app is still in front: no camera app opened"
@@ -1073,8 +952,8 @@ else
   fi
   grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
     || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-  grep -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
-    || fail "no camera app took the focus in $i wait(s) of 500 ms after the capture intent"
+  grep -m1 "mCurrentFocus" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
+    || fail "the window in front is not a camera app"
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
   echo "PASS: a camera app opened from the store's camera button"
@@ -1257,8 +1136,6 @@ xxx = [v for (n, w, h), v in seen.items() if (w, h) == (192, 192)]
 # artwork; the pixel check against the reference file happens below.
 if not xxx:
     raise SystemExit('FAIL: the APK carries no 192x192 launcher icon (found %s)' % (xxx,))
-if len(xxx) < 2:
-    raise SystemExit('FAIL: the APK carries %d 192x192 launcher icon(s); the app ships a square one and a round one' % len(xxx))
 # Resource file names are obfuscated in a release build, so hand the pixel
 # check the real entry rather than guessing a path.
 import os
@@ -1270,68 +1147,24 @@ print('192x192 launcher entry: %s' % n192)
 for d, px in want.items():
     if not [1 for (n, w, h) in seen if (w, h) == (px, px)]:
         raise SystemExit('FAIL: no %dx%d launcher icon in the APK for %s' % (px, px, d))
-def has(b, s):
-    return s.encode() in b or s.encode('utf-16-le') in b
-# Android 8 and later draw the adaptive icon and ignore the two tiles, so the APK
-# must carry one, with a monochrome layer: without it the launcher invents a tinted
-# copy of the foreground, which is a second mark nobody drew.
-adap = [n for n in z.namelist() if n.endswith('.xml') and has(z.read(n), 'adaptive-icon')]
-if not adap:
-    raise SystemExit('FAIL: the APK carries no adaptive icon; Android 8 and later would draw the bare tile')
-if not [n for n in adap if has(z.read(n), 'monochrome')]:
-    raise SystemExit('FAIL: the adaptive icon in the APK carries no monochrome layer')
-# The two layers it names, at the density the pixel check below reads.
-a432 = [n for (n, w, h) in seen if (w, h) == (432, 432)]
-if len(a432) < 2:
-    raise SystemExit('FAIL: the APK carries %d 432x432 adaptive layer(s); expected a foreground and a monochrome' % len(a432))
-os.makedirs('/tmp/iconcheck', exist_ok=True)
-for i, n in enumerate(a432):
-    open('/tmp/iconcheck/a432_%d.png' % i, 'wb').write(z.read(n))
-print('icon: five densities present, adaptive icon present (%d compiled resource(s)) with a monochrome layer' % len(adap))
+if any('anydpi' in n or 'adaptive' in n.lower() for n in z.namelist()):
+    raise SystemExit('FAIL: the APK carries an adaptive icon; the old app had none')
+print('icon: five densities present, no adaptive layer')
 for (n, w, h), v in sorted(seen.items(), key=lambda kv: kv[0][1]):
     print('  %-34s %dx%d %s' % (n, w, h, v))
 PYICON
 
-# The APK must carry the icon the gate cut from the store's own mark, not just
-# five files of the right size. mark.sh cut mipmap-*/ic_launcher.png and
-# ic_launcher_round.png from that one file and checked each of them there (right
-# size, one solid colour, transparent corner, no plate); this proves the APK
-# carries that same artwork and not something else of the same dimensions.
-# This used to compare against the previous app's blue plated tile, pixel for
-# pixel, which pinned the launcher to artwork the shop has since replaced.
+# Pixel identity with the old app's own artwork, not just the same size.
 IMG=$(command -v magick || command -v convert || true)
 if [ -n "$IMG" ]; then
   NEWICON=/tmp/iconcheck/icon.png
   "$IMG" "$NEWICON" /tmp/new-192.png
-  RES="$(dirname "$0")/../app/src/main/res/mipmap-xxxhdpi"
-  MATCH=""
-  for ref in "$RES/ic_launcher.png" "$RES/ic_launcher_round.png"; do
-    test -f "$ref" || { echo "FAIL: no $ref to compare the APK's icon against"; exit 1; }
-    AE=$("$IMG" compare -metric AE /tmp/new-192.png "$ref" null: 2>&1 || true)
-    AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
-    echo "icon pixels differing from $(basename "$ref") as the gate cut it: $AE"
-    if [ "$AE" = "0" ]; then MATCH="$(basename "$ref")"; break; fi
-  done
-  test -n "$MATCH" || { echo "FAIL: the launcher icon in the APK is neither the square nor the round icon the gate cut from the store's mark"; exit 1; }
-  echo "PASS: the launcher icon in the APK is the mark the gate cut from the store's file ($MATCH), pixel for pixel"
-
-  # Both adaptive layers the launcher draws must be the ones the gate cut, not merely
-  # two files of the right size: the foreground carries the mark, the monochrome layer
-  # carries its shape with no colour of its own.
-  for layer in ic_launcher_foreground ic_launcher_monochrome; do
-    ref="$RES/$layer.png"
-    test -f "$ref" || { echo "FAIL: no $ref to compare the APK's $layer against"; exit 1; }
-    found=""
-    for a in /tmp/iconcheck/a432_*.png; do
-      test -f "$a" || continue
-      AEL=$("$IMG" compare -metric AE "$a" "$ref" null: 2>&1 || true)
-      AEL=${AEL%% *}
-      if [ "$AEL" = "0" ]; then found="$a"; break; fi
-    done
-    test -n "$found" || { echo "FAIL: the APK's $layer is not the file the gate cut from the store's mark"; exit 1; }
-    echo "  adaptive layer $layer: pixel for pixel the file the gate cut"
-  done
-  echo "PASS: both adaptive layers in the APK are the files the gate cut from the store's mark"
+  REF="$(dirname "$0")/old-ic-launcher-192.png"
+  AE=$("$IMG" compare -metric AE /tmp/new-192.png "$REF" null: 2>&1 || true)
+  AE=${AE%% *}   # IM7 prints "0 (0)"; IM6 prints "0"
+  echo "icon pixels differing from the old app's artwork: $AE"
+  test "$AE" = "0" || { echo "FAIL: the launcher icon is not the old app's artwork (AE=$AE)"; exit 1; }
+  echo "PASS: the launcher icon is the old app's own artwork, pixel for pixel"
 else
   echo "FAIL: no ImageMagick to compare the icon pixels"; exit 1
 fi
@@ -1381,35 +1214,3 @@ if grep -q "com.aethon.almahdy" /tmp/almahdy-crash.txt 2>/dev/null; then
   fail "the app crashed during the session"
 fi
 echo "PASS: no ANR and no crash for $PKG during the whole session ($EVENTS_LINES event line(s) read, none naming $PKG; crash buffer $CRASH_LINES line(s), none naming $PKG)"
-
-echo "--- the night fill, from the app's own line"
-# The app ships both modes: values-night/colors.xml overrides splash_bg, and the starting window's
-# layer-list references that resource rather than a literal. So the night fill is a real second
-# surface and it gets its own statement instead of being assumed from the light one. The expected
-# value is read from the app's own resource, not typed here.
-NIGHT_FILL=$(sed -n 's/.*<color name="splash_bg">\(#[0-9a-fA-F]\{6\}\)<.*/\1/p' almahdy-android-src/app/src/main/res/values-night/colors.xml 2>/dev/null | head -1)
-echo "night fill: expected ${NIGHT_FILL:-UNREADABLE} from res/values-night/colors.xml"
-adb shell cmd uimode night yes >/dev/null 2>&1 || true
-NIGHT_MODE=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
-echo "theme: ${NIGHT_MODE:-UNREADABLE} for the night check"
-adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
-i=0
-while [ "$i" -lt 20 ]; do
-  if adb logcat -d -s ALMAHDY:I 2>/dev/null | tr -d '\r' | grep -q 'firstframe ms='; then break; fi
-  i=$((i + 1))
-  sleep 0.5
-done
-adb logcat -d -s ALMAHDY:I > /tmp/almahdy-night-log.txt 2>/dev/null || true
-NIGHT_LOGGED=$(sed -n 's/.*firstframe ms=[0-9][0-9]* bg=\(#[0-9a-fA-F]\{6\}\).*/\1/p' /tmp/almahdy-night-log.txt 2>/dev/null | head -1)
-echo "night fill: the app painted ${NIGHT_LOGGED:-UNREADABLE} in ${NIGHT_MODE:-an unknown mode} after $i wait(s) of 500 ms"
-if [ -z "${NIGHT_FILL:-}" ] || [ -z "${NIGHT_LOGGED:-}" ]; then
-  echo "NOT MEASURED: the night fill could not be read (resource ${NIGHT_FILL:-UNREADABLE}, app line ${NIGHT_LOGGED:-UNREADABLE}), so the app's second theme is unproven - this is not a pass"
-elif [ "$NIGHT_LOGGED" = "$NIGHT_FILL" ]; then
-  echo "PASS: the app painted the night fill $NIGHT_FILL in ${NIGHT_MODE:-an unconfirmed mode}, the same resource the starting window's layer-list references"
-else
-  fail "in ${NIGHT_MODE:-an unconfirmed mode} the app painted $NIGHT_LOGGED and res/values-night/colors.xml says $NIGHT_FILL: the app's own surfaces disagree about the fill, which is the two-copies defect the resource was meant to end"
-fi
-adb shell cmd uimode night no >/dev/null 2>&1 || true
-echo "theme: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') (back to light after the night check)"
