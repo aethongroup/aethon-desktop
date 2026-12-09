@@ -174,16 +174,33 @@ Check 'pdf-notes' {
 
 Check 'browser-opens-and-reads' {
   $open = & (Join-Path $psDir 'apps.ps1') -Mode 'url' -Path 'https://example.com/' | ConvertFrom-Json
-  if (-not $open.ok) { return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason } }
+  if (-not $open.ok) {
+    return @{ status = 'could_not_run'; reason = 'no_browser'; error = [string]$open.reason; foreground = $open.foreground }
+  }
+  # Which window is in front is asserted BEFORE anything is read. Run 48430686946 took the
+  # tree from the runner's own agent window - titled with its path - and reported
+  # page_text_not_in_the_tree about a page nobody had looked at. A row that says the browser
+  # never came to the front is a different fact, and it names the window that was there.
+  if (-not $open.in_front) {
+    return @{
+      status = 'fail'; reason = 'browser_never_came_to_front'
+      window = [string]$open.title; browser_process = [string]$open.process
+      browser = $open.browser; foreground = $open.foreground; waited_ms = $open.waited_ms
+    }
+  }
   Start-Sleep -Seconds 2
   $dump = & (Join-Path $psDir 'uia.ps1') -Mode 'dump' -Handle ([int64]$open.handle) -Max 400 | ConvertFrom-Json
-  if (-not $dump.ok) { return @{ status = 'could_not_run'; reason = 'no_accessibility_tree'; error = [string]$dump.reason; window = [string]$open.title } }
+  if (-not $dump.ok) {
+    return @{ status = 'could_not_run'; reason = 'no_accessibility_tree'; error = [string]$dump.reason; window = [string]$open.title; in_front = $true; browser_process = [string]$open.process }
+  }
   $names = @($dump.elements | ForEach-Object { [string]$_.name } | Where-Object { $_ })
   $hit = @($names | Where-Object { $_ -match 'Example Domain|Example' })
   if ($hit.Count -eq 0) {
-    return @{ status = 'fail'; reason = 'page_text_not_in_the_tree'; window = [string]$open.title; elements = $names.Count; sample = @($names | Select-Object -First 12) }
+    # The browser is in front and its own tree does not carry the page: that is the page,
+    # not the window, and the row says so with both facts on it.
+    return @{ status = 'fail'; reason = 'page_text_not_in_the_tree'; window = [string]$open.title; in_front = $true; browser_process = [string]$open.process; elements = $names.Count; sample = @($names | Select-Object -First 12) }
   }
-  @{ ok = $true; window = [string]$open.title; process = [string]$open.process; elements = $names.Count; matched = @($hit | Select-Object -First 3) }
+  @{ ok = $true; window = [string]$open.title; process = [string]$open.process; in_front = $true; elements = $names.Count; matched = @($hit | Select-Object -First 3) }
 }
 
 $passed = @($results | Where-Object { $_.status -eq 'pass' }).Count

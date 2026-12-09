@@ -10,6 +10,7 @@ public class LucidWin {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   public static string Title(IntPtr h) { StringBuilder sb = new StringBuilder(512); GetWindowText(h, sb, 512); return sb.ToString(); }
 }
 "@
@@ -30,20 +31,57 @@ public class LucidWin {
     if (-not $Path) { @{ ok = $false; reason = 'no_url' } | ConvertTo-Json -Compress; exit 0 }
     if ($Path -notmatch '^(https?|file)://') { @{ ok = $false; reason = 'bad_scheme'; url = $Path } | ConvertTo-Json -Compress; exit 0 }
     try { Start-Process $Path | Out-Null } catch { @{ ok = $false; reason = 'no_browser'; error = $_.Exception.Message } | ConvertTo-Json -Compress; exit 0 }
-    # Report the window that actually came to the front, not the one we hoped for.
-    $h = [IntPtr]::Zero
-    $title = ''
-    for ($i = 0; $i -lt 40; $i++) {
+    # The window that came to the front is not always the browser. On a hosted runner it was
+    # the agent's own window, titled with its path; a reader took the tree from that and
+    # reported page_text_not_in_the_tree about a page nobody had looked at. So the browser's
+    # window is found by the process that owns it, the front window is named separately, and
+    # in_front says whether they are the same window.
+    $browserNames = @('chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'iexplore')
+    $waited = 0
+    $browser = $null
+    $fg = $null
+    for ($i = 0; $i -lt 80; $i++) {
       Start-Sleep -Milliseconds 150
+      $waited += 150
+      if (-not $browser) {
+        $procs = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+          $_.MainWindowHandle -ne 0 -and ($browserNames -contains ([string]$_.ProcessName).ToLower())
+        }
+        foreach ($p in $procs) {
+          $browser = @{
+            handle = [int64]$p.MainWindowHandle
+            pid = [int]$p.Id
+            process = [string]$p.ProcessName
+            title = [LucidWin]::Title($p.MainWindowHandle)
+          }
+          break
+        }
+      }
       $h = [LucidWin]::GetForegroundWindow()
-      $title = [LucidWin]::Title($h)
-      if ($title) { break }
+      $fpid = 0
+      [void][LucidWin]::GetWindowThreadProcessId($h, [ref]$fpid)
+      $fname = ''
+      try { $fname = (Get-Process -Id $fpid -ErrorAction Stop).ProcessName } catch { }
+      $fg = @{ handle = [int64]$h; pid = [int]$fpid; process = $fname; title = [LucidWin]::Title($h) }
+      if ($browser -and ($fg.handle -eq $browser.handle)) { break }
+      # Ask for the front rather than waiting for it: a runner opens a browser behind whatever
+      # is already focused. Bounded - asked for a few times, then the answer is recorded as it is.
+      if ($browser -and (($i % 10) -eq 9)) { [void][LucidWin]::SetForegroundWindow([IntPtr]$browser.handle) }
     }
-    $procId = 0
-    [void][LucidWin]::GetWindowThreadProcessId($h, [ref]$procId)
-    $pname = ''
-    try { $pname = (Get-Process -Id $procId -ErrorAction Stop).ProcessName } catch { }
-    @{ ok = ($h -ne [IntPtr]::Zero); url = $Path; handle = [int64]$h; title = $title; process = $pname } | ConvertTo-Json -Compress
+    $inFront = [bool]($browser -and $fg -and ($fg.handle -eq $browser.handle))
+    $top = $fg
+    if ($browser) { $top = $browser }
+    @{
+      ok = [bool]$browser
+      url = $Path
+      handle = [int64]$top.handle
+      title = [string]$top.title
+      process = [string]$top.process
+      browser = $browser
+      foreground = $fg
+      in_front = $inFront
+      waited_ms = $waited
+    } | ConvertTo-Json -Compress -Depth 5
     exit 0
   }
   if ($Mode -eq 'launch') {
