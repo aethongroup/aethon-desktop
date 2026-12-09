@@ -65,6 +65,30 @@ dump_ui() { adb_t shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb_t s
 # setup block either. Judging the panel's text without knowing whose text it is is how that happened.
 dump_package() { sed -n 's/.*package="\([^"]*\)".*/\1/p' "$1" | head -1; }
 
+# Wait, bounded, for the app's own window to be the one in front, dumping into $2 on every read.
+# Returns 0 when it is, 1 when the last read was some other package, 2 when the screen could not be read.
+# LAST_PKG carries out the package of the last read, so a red can name what was actually in front.
+#
+# This is a wait for a state, not a sleep for a duration, and the difference is the whole point: run
+# 48336633878 read the screen 2.55s after the app's own ending line and found com.android.settings, and
+# the same build in the same run had the panel back 2.70s after its ending. A sleep tuned to 2.7s would
+# have passed that night and gone red on the first slower phone, which is a gate that measures the machine.
+LAST_PKG=""
+wait_for_panel() { # label file [tries]
+  local label="$1" file="$2" tries="${3:-5}" i
+  LAST_PKG=""
+  for i in $(seq 1 "$tries"); do
+    if ! dump_ui "$file"; then LAST_PKG="unreadable"; return 2; fi
+    LAST_PKG=$(dump_package "$file")
+    [ -n "$LAST_PKG" ] || LAST_PKG="unreadable"
+    [ "$LAST_PKG" = "$PKG" ] && return 0
+    [ "$i" -lt "$tries" ] || break
+    note "the window in front is $LAST_PKG, not the panel yet ($label); waiting for the app (read $i of $tries)"
+    sleep "${PANEL_SETTLE:-1}"
+  done
+  return 1
+}
+
 panel_text() {
   python3 - "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -126,7 +150,7 @@ enable_phone_control() {
 # same button; this does the same, and taps as soon as it is on screen. A control below the fold is not a
 # control that is missing, and a gate that cannot tell the two apart is judging the viewport.
 tap_start() { # label
-  local label="$1" i w h xy="" size
+  local label="$1" i w h xy="" size here
   # The dump's bounds and adb's input coordinates are the same space, and `wm size` names it: the Override
   # line when one is set, the Physical line otherwise. Run 48333306370 read the Physical line while the
   # display was overridden to 360x800, so every swipe started at x=540 on a 360-wide screen and did nothing:
@@ -137,10 +161,28 @@ tap_start() { # label
   w=${size%% *}; h=${size##* }
   case "$w" in ''|*[!0-9]*) w=1080 ;; esac
   case "$h" in ''|*[!0-9]*) h=2280 ;; esac
+  # Whose window is in front before Start is looked for at all. On 9 December this loop read four dumps
+  # at 360dp without asking, and they were com.android.settings: the verdict "the panel never showed
+  # Start" was a verdict about a screen nobody had identified. A dump of another app is not the panel
+  # missing a control, it is this gate reading the wrong screen, so it is a harness fault.
+  wait_for_panel "$label" "$OUT/ui-before-$label.xml" 4
+  case $? in
+    0) ;;
+    2) fail "could not read the panel before starting a task ($label), so nothing was measured"; return 1 ;;
+    *) harness_fail "the window in front is $LAST_PKG, not the panel ($label), so this was not a read of the panel and Start was not looked for"; return 1 ;;
+  esac
   for i in 1 2 3 4; do
-    if ! dump_ui "$OUT/ui-before-$label.xml"; then
-      fail "could not read the panel before starting a task ($label), so nothing was measured"
-      return 1
+    if [ "$i" -gt 1 ]; then
+      if ! dump_ui "$OUT/ui-before-$label.xml"; then
+        fail "could not read the panel before starting a task ($label), so nothing was measured"
+        return 1
+      fi
+      here=$(dump_package "$OUT/ui-before-$label.xml")
+      [ -n "$here" ] || here="unreadable"
+      if [ "$here" != "$PKG" ]; then
+        harness_fail "the window in front became $here while scrolling for Start ($label), so this was not a read of the panel"
+        return 1
+      fi
     fi
     case "$(panel_text "$OUT/ui-before-$label.xml")" in
       *"Start the task"*)
@@ -254,7 +296,7 @@ await_task_end() { # label
 #   2. the panel carries the task it just ran;
 #   3. the task that just ran reports success, quoted from the app's own log.
 assert_panel_after_task() { # label
-  local label="$1" line pkg focus txt
+  local label="$1" line focus txt rc
   line=$(adb_t logcat -d 2>/dev/null | grep "LUCID-Control: task ended" | tail -1 | tr -d '\r')
   note "the app's own ending line ($label): ${line#*LUCID-Control: }"
   case "$line" in
@@ -262,17 +304,19 @@ assert_panel_after_task() { # label
     "") fail "the app wrote no ending line, so nothing says the task finished ($label)" ;;
     *) fail "the task that just ran did not report success ($label): ${line#*LUCID-Control: }" ;;
   esac
-  if ! dump_ui "$OUT/ui-after-$label.xml"; then harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1; fi
+  # The app brings the panel back itself, about 2.7s after its ending line on this image, so the read
+  # waits for that state instead of sampling once at a moment the app has not reached yet.
+  wait_for_panel "$label" "$OUT/ui-after-$label.xml" 6
+  rc=$?
   shot "panel-after-$label"
-  pkg=$(dump_package "$OUT/ui-after-$label.xml")
-  [ -n "$pkg" ] || pkg="unreadable"
   focus=$(adb_t shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
   [ -n "$focus" ] || focus="no focus line"
-  if [ "$pkg" != "$PKG" ]; then
-    fail "after the task the window in front is $pkg, not the panel ($label) - focus: $focus. The panel did not come back."
-    return 1
-  fi
-  note "after the task the window in front is the app's own package ($label): $pkg"
+  case "$rc" in
+    0) ;;
+    2) harness_fail "could not read the screen after the task ($label), so its state was not measured"; return 1 ;;
+    *) fail "after the task the window in front is $LAST_PKG, not the panel ($label) - focus: $focus. The panel did not come back within the wait."; return 1 ;;
+  esac
+  note "after the task the window in front is the app's own package ($label): $LAST_PKG"
   txt=$(panel_text "$OUT/ui-after-$label.xml")
   case "$txt" in
     *"The task:"*|*"Stop"*|*"step"*|*"Step"*)
