@@ -68,27 +68,61 @@ for (const code of ['en', 'ar']) {
   if (missing.length) inlineShort.push([code, missing]);
 }
 
+/* Three states, not two. A string is translated, a declared English fallback, or missing.
+ *
+ * A fallback is a value that is the English string itself, declared as a fallback in
+ * tools/release/prism-i18n-provenance.json by tools/release/prism-i18n-verify.mjs, which writes one only
+ * where the machine translation could not be trusted (a back-translation that lost the meaning) or the
+ * model produced nothing. Those may ship: a wrong translation in a language the reader trusts is worse
+ * than an English string they can read, and hiding either inside a pack that looks complete is the
+ * defect this gate exists to catch. They are counted here, per locale and with the strings named, so the
+ * release says how many English strings a reader in that language will meet. A value that is the English
+ * string without a declaration is not a fallback, it is an undeclared gap, and it still fails. */
+const provPath = 'tools/release/prism-i18n-provenance.json';
+let prov = {};
+try { prov = JSON.parse(fs.readFileSync(provPath, 'utf8')); } catch (e) { prov = {}; }
+
 const rows = [];
 for (const code of offered) {
   if (code === 'en' || code === 'ar') continue;         // inline, measured above
   let pack;
   try { pack = JSON.parse(await read(`i18n/${code}.json`)); }
-  catch (e) { rows.push({ code, error: String(e.message || e), missing: ['<pack unreadable>'], total: askedKeys.length }); continue; }
+  catch (e) { rows.push({ code, error: String(e.message || e), missing: ['<pack unreadable>'], undeclared: [], fallback: [], total: askedKeys.length }); continue; }
   const missing = askedKeys.filter((k) => { const v = pack[k]; return !(typeof v === 'string' && v.trim()); });
-  rows.push({ code, missing, total: askedKeys.length, keys: Object.keys(pack).length });
+  /* The three states are enforced on the strings this release fills, which are the ones the sidecar
+     records. Every other asked string keeps the rule this gate has always applied, presence, because a
+     pack that has carried an English value since it was cut is a different, older question: moving the
+     bar under 500 strings would fail 95 locales for something no one changed tonight. That older state is
+     still printed, per locale and counted, so it is visible rather than assumed absent. */
+  const tracked = new Set(Object.keys(prov[code] || {}));
+  const same = (k) => typeof pack[k] === 'string' && pack[k].trim() === k.trim();
+  const fallback = askedKeys.filter((k) => tracked.has(k) && same(k) && (prov[code][k].source === 'fallback'));
+  const undeclared = askedKeys.filter((k) => tracked.has(k) && same(k) && prov[code][k].source !== 'fallback');
+  const englishIdentical = askedKeys.filter((k) => !tracked.has(k) && same(k)).length;
+  rows.push({ code, missing, undeclared, fallback, englishIdentical, total: askedKeys.length, keys: Object.keys(pack).length });
 }
 
-const short = rows.filter((r) => r.error || r.missing.length);
+const short = rows.filter((r) => r.error || r.missing.length || r.undeclared.length);
 console.log(`asked strings: ${askedKeys.length} (from ${Object.keys(inline.en).length} identifiers)`);
 console.log(`languages offered: ${offered.length} (2 inline, ${rows.length} file-backed)`);
 for (const [code, missing] of inlineShort) console.log(`  inline ${code}: ${missing.length} identifier(s) short -> ${missing.slice(0, maxReport).join(', ')}`);
 for (const r of rows) {
-  if (!r.error && !r.missing.length) continue;
   if (r.error) { console.log(`  ${r.code}: FAIL pack unreadable (${r.error})`); continue; }
-  const more = r.missing.length > maxReport ? ` and ${r.missing.length - maxReport} more` : '';
-  console.log(`  ${r.code}: ${r.missing.length}/${r.total} asked strings missing -> ${r.missing.slice(0, maxReport).map((k) => JSON.stringify(k)).join(', ')}${more}`);
+  if (r.missing.length || r.undeclared.length) {
+    const parts = [];
+    if (r.missing.length) parts.push(`${r.missing.length}/${r.total} asked strings missing -> ${r.missing.slice(0, maxReport).map((k) => JSON.stringify(k)).join(', ')}`);
+    if (r.undeclared.length) parts.push(`${r.undeclared.length} English value(s) with no declared fallback -> ${r.undeclared.slice(0, maxReport).map((k) => JSON.stringify(k)).join(', ')}`);
+    console.log(`  ${r.code}: ${parts.join('; ')}`);
+    continue;
+  }
+  if (r.fallback.length) console.log(`  ${r.code}: ${r.fallback.length} declared English fallback(s) -> ${r.fallback.slice(0, maxReport).map((k) => JSON.stringify(k)).join(', ')}`);
 }
-const complete = rows.filter((r) => !r.error && !r.missing.length).length;
+const withFallback = rows.filter((r) => r.fallback.length);
+const fallbackCount = withFallback.reduce((n, r) => n + r.fallback.length, 0);
+if (fallbackCount) console.log(`declared English fallbacks: ${fallbackCount} value(s) in ${withFallback.length} locale(s) -> ${withFallback.map((r) => r.code).join(' ')}`);
+const older = rows.filter((r) => r.englishIdentical).sort((a, b) => b.englishIdentical - a.englishIdentical);
+if (older.length) console.log(`carried English values outside this fill (not counted against the release): ${older.reduce((n, r) => n + r.englishIdentical, 0)} value(s) in ${older.length} locale(s) -> ${older.slice(0, 12).map((r) => r.code + ':' + r.englishIdentical).join(' ')}`);
+const complete = rows.filter((r) => !r.error && !r.missing.length && !r.undeclared.length).length;
 console.log(`complete: ${complete}/${rows.length} file-backed locales, ${inlineShort.length === 0 ? 'both inline locales whole' : 'inline locales short'}`);
 if (short.length || inlineShort.length) {
   console.error(`FAIL [i18n served]: ${short.length + inlineShort.length} offered locale(s) short of the asked list - a release must not ship them`);

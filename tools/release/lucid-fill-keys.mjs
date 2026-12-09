@@ -19,6 +19,11 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const DIR = opt('dir', 'lucid-web/i18n');
 const KEYS = JSON.parse(fs.readFileSync(opt('keys-file', '/tmp/keys.json'), 'utf8'));
 const LIMIT = Number(opt('limit', '0')) || 0;
+/* Pack format. LUCID's packs are .js files wrapping a window.LUCIDTR object; PRISM's are plain JSON
+   objects keyed by the English source string. --ext json reads and writes that shape instead, and the
+   checks below (empty, identical to the English, wrong script for the locale) are the same ones: they
+   are the reason this script is worth reusing rather than writing a second one. */
+const EXT = String(opt('ext', 'js')).replace(/^\./, '');
 /* The instruct route refuses some short labels outright (it returns nothing for them). The m2m route
    has no such gate, so it is a second attempt for exactly those keys, not a replacement: the script
    and identical-answer checks below still decide what gets written. */
@@ -51,12 +56,24 @@ function parsePack(file) {
   return { src, start, end, map, file };
 }
 
-const files = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort();
+/* A JSON pack is read with JSON.parse so a malformed file is refused before anything is written, but it
+   is written by text insertion at the last '}', the same way the .js packs are: re-serialising the object
+   would rewrite every escape in the file and turn a three-string fill into a 580-line diff. */
+function parseJsonPack(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  const end = src.lastIndexOf('}');
+  if (end < 0) throw new Error('no closing brace');
+  const obj = JSON.parse(src);
+  return { src, start: 0, end, map: new Map(Object.entries(obj)), file };
+}
+
+const files = fs.readdirSync(DIR).filter(f => f.endsWith('.' + EXT)).sort();
 let done = 0, calls = 0;
 for (const f of files) {
   if (LIMIT && calls >= LIMIT) break;
-  const code = f.replace(/\.js$/, '');
-  const p = parsePack(path.join(DIR, f));
+  const code = f.slice(0, -(EXT.length + 1));
+  if (EXT === 'json' && code === 'en') continue;   // the reference pack, not a locale
+  const p = EXT === 'json' ? parseJsonPack(path.join(DIR, f)) : parsePack(path.join(DIR, f));
   const missing = KEYS.filter(k => !p.map.has(k));
   if (!missing.length) continue;
   const body = ROUTE === 'm2m'
