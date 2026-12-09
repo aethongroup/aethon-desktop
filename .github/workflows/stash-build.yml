@@ -51,6 +51,12 @@ jobs:
           ln -sfn "$J17" "$HOME/sdk/jdk-17"
           echo "javac under \$HOME/sdk/jdk-17: $("$HOME/sdk/jdk-17/bin/javac" -version 2>&1 | tail -1)"
           "$HOME/sdk/jdk-17/bin/javac" -version 2>&1 | grep -q '17\.' || { echo "FAIL: the JDK build.sh will use is not 17"; exit 1; }
+          # The runner ships JAVA_HOME pointing at its own JDK (temurin-25 here) and build.sh prefers
+          # JAVA_HOME over the $HOME/sdk/jdk-17 link, so the link alone is not enough: the first run of
+          # the author's build.sh printed "javac javac 25.0.5.1 (/usr/lib/jvm/temurin-25-jdk-amd64/bin/javac)"
+          # and died on its own version guard. Hand every later step the JDK this one resolved.
+          echo "JAVA_HOME=$HOME/sdk/jdk-17" >> "$GITHUB_ENV"
+          echo "$HOME/sdk/jdk-17/bin" >> "$GITHUB_PATH"
           SDK="$HOME/sdk/android-sdk"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \

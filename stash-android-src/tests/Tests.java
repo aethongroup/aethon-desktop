@@ -109,6 +109,19 @@ public class Tests {
         ok("plan-opus-format", oaud != null && oaud.format.contains("ext=webm"), "fmt=" + (oaud == null ? "?" : oaud.format));
         ok("plan-audio-prefers-aac", Plan.audioScore("m4a") > Plan.audioScore("mp3") && Plan.audioScore("mp3") > Plan.audioScore("webm"), "order");
 
+        // a real answer, captured from the engine itself against a real direct MP4 link
+        String direct = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("tests/fixtures/direct-mp4.json")), "UTF-8");
+        VideoInfo dinfo = Engine.parseInfo(direct);
+        ok("parse-direct-title", dinfo != null && dinfo.getTitle() != null && dinfo.getTitle().length() > 0, "title=" + (dinfo == null ? "null" : dinfo.getTitle()));
+        List<Plan.Option> dopts = Plan.options(dinfo, false);
+        ok("parse-direct-rows", dopts.size() >= 1, "rows=" + dopts.size());
+        boolean threw = false;
+        try { Engine.parseInfo(""); } catch (Exception e) { threw = true; }
+        ok("parse-empty-throws", threw, "an empty answer must not look like a format list");
+        threw = false;
+        try { Engine.parseInfo("ERROR: Unsupported URL\n"); } catch (Exception e) { threw = true; }
+        ok("parse-garbage-throws", threw, "a failure message must not look like a format list");
+
         // the muxer only writes what the platform can write
         ok("remux-mp4", Remux.supported("mp4"), "mp4");
         ok("remux-refuses-mkv", !Remux.supported("mkv"), "mkv");

@@ -157,16 +157,79 @@ public final class Engine {
         return null;
     }
 
+    /** The last line the engine printed. Kept so a failure can say what the engine last said. */
+    public static volatile String lastLine = "";
+
+    /**
+     * Asks the engine what formats a link has.
+     *
+     * This does not call getInfo: it runs the engine itself with --dump-single-json and reads the
+     * answer, because that gives the call a process id of our own. With an id we can bound the
+     * wait and kill a process that never answers, and every line the engine prints goes to the
+     * log. A probe that hangs with no way to see why is how 1.0.4 sat on "Reading the link...".
+     */
     public static VideoInfo probe(String url) throws Exception {
         if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
         YoutubeDLRequest r = new YoutubeDLRequest(url);
         r.addOption("--no-playlist");
         r.addOption("--no-warnings");
         r.addOption("--socket-timeout", "20");
-        Log.d(TAG, "probe " + url);
-        VideoInfo info = YoutubeDL.getInstance().getInfo(r);
+        r.addOption("--retries", "2");
+        r.addOption("--no-progress");
+        r.addOption("--dump-single-json");
+        final String pid = "probe-" + System.currentTimeMillis();
+        lastLine = "";
+        Log.d(TAG, "probe " + url + " (process " + pid + ")");
+        final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean(false);
+        Thread wd = new Thread(new Runnable() {
+            public void run() {
+                try { Thread.sleep(40000); } catch (InterruptedException e) { return; }
+                if (done.get()) return;
+                Log.e(TAG, "probe watchdog: no answer after 40s, last line: " + lastLine);
+                try { YoutubeDL.getInstance().destroyProcessById(pid); } catch (Throwable t) { Log.e(TAG, "probe watchdog could not kill " + pid, t); }
+            }
+        });
+        wd.setDaemon(true);
+        wd.start();
+        YoutubeDLResponse resp;
+        try {
+            resp = YoutubeDL.getInstance().execute(r, pid, new Function3<Float, Long, String, Unit>() {
+                public Unit invoke(Float pct, Long eta, String line) {
+                    if (line != null && line.length() > 0) {
+                        lastLine = line;
+                        Log.d(TAG, "probe line: " + line);
+                    }
+                    return Unit.INSTANCE;
+                }
+            });
+        } finally {
+            done.set(true);
+        }
+        String out = resp.getOut() == null ? "" : resp.getOut();
+        String err = resp.getErr() == null ? "" : resp.getErr();
+        Log.d(TAG, "probe exit=" + resp.getExitCode() + " out=" + out.length() + "B err=[" + firstLine(err) + "]");
+        if (resp.getExitCode() != 0) {
+            String why = firstLine(err);
+            throw new Exception(why.length() > 0 ? why : "the engine exited " + resp.getExitCode());
+        }
+        VideoInfo info = parseInfo(out);
         Log.d(TAG, "probe ok: " + (info == null ? "no info" : info.getTitle()));
         return info;
+    }
+
+    /** Reads the engine's --dump-single-json answer. A field we do not know about is not an error. */
+    public static VideoInfo parseInfo(String out) throws Exception {
+        if (out == null || out.trim().length() == 0) throw new Exception("the engine returned nothing");
+        String json = null;
+        String[] lines = out.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i].trim();
+            if (t.startsWith("{")) json = t;
+        }
+        if (json == null) throw new Exception("the engine returned no format data: " + firstLine(out));
+        com.fasterxml.jackson.databind.ObjectMapper m = new com.fasterxml.jackson.databind.ObjectMapper();
+        m.configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        return m.readValue(json, VideoInfo.class);
     }
 
     /**

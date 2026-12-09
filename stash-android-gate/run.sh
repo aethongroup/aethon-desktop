@@ -49,6 +49,10 @@ adb install -r "$APK" > ev/install.txt 2>&1
 sed 's/^/  /' ev/install.txt
 grep -q 'Success' ev/install.txt || { echo "FAIL: the APK did not install, so nothing about the app was measured"; exit 1; }
 adb logcat -c 2>/dev/null || true
+# Whatever happens from here on, keep the app's own log. This script exits at the first failure, and
+# the 1.0.4 run lost the two minutes after the probe for exactly that reason: the final dump sat at
+# the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
+trap 'adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true' EXIT
 
 echo "=== launch"
 adb shell am start -W -n "$PKG/${ACT:-.MainActivity}" > ev/start.txt 2>&1
