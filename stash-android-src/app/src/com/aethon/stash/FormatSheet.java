@@ -1,0 +1,252 @@
+package com.aethon.stash;
+
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.yausername.youtubedl_android.mapper.VideoInfo;
+
+import java.io.File;
+import java.util.List;
+import java.util.UUID;
+
+public class FormatSheet {
+    public interface Done { void onQueued(Store.Task t); }
+
+    public static void show(final MainActivity a, final String url, final Done done) {
+        final Dialog d = new Dialog(a);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final LinearLayout card = UI.col(a);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Theme.dark ? 0xE6101B21 : 0xE6F4FAF8);
+        bg.setStroke(UI.dp(1), Theme.dark ? 0x33FFFFFF : 0x1F000000);
+        bg.setCornerRadii(new float[]{UI.dp(26), UI.dp(26), UI.dp(26), UI.dp(26), 0, 0, 0, 0});
+        card.setBackground(bg);
+        int p = UI.dp(18);
+        card.setPadding(p, UI.dp(14), p, UI.dp(20));
+
+        LinearLayout head = UI.row(a);
+        String siteName = Site.name(Site.of(url));
+        TextView ttl = UI.text(a, siteName.length() > 0 ? siteName : L10n.t("sheet.title"), 17, Theme.text(), true);
+        head.addView(ttl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView close = UI.icon(a, R.drawable.ic_close, Theme.dim(), 18);
+        close.setPadding(UI.dp(6), UI.dp(6), UI.dp(6), UI.dp(6));
+        close.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { d.dismiss(); }
+        });
+        head.addView(close);
+        card.addView(head);
+
+        final TextView sub = UI.text(a, L10n.t("sheet.loading"), 12, Theme.dim(), false);
+        sub.setMaxLines(2);
+        card.addView(sub);
+        card.addView(UI.spacer(a, 10));
+
+        final LinearLayout listWrap = UI.col(a);
+        ScrollView sv = new ScrollView(a);
+        sv.addView(listWrap);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UI.dp(360));
+        card.addView(sv, slp);
+
+        final ProgressBar wait = new ProgressBar(a);
+        wait.setIndeterminate(true);
+        LinearLayout.LayoutParams wlp = UI.lpw(28, 28);
+        wlp.gravity = Gravity.CENTER_HORIZONTAL;
+        wait.setLayoutParams(wlp);
+        listWrap.addView(wait);
+
+        d.setContentView(card);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.dimAmount = 0.35f;
+            w.setAttributes(lp);
+        }
+        d.show();
+
+        // The spinner must not be able to sit there forever: 30 s and the sheet says so.
+        final boolean[] settled = {false};
+        final android.os.Handler wh = new android.os.Handler();
+        wh.postDelayed(new Runnable() {
+            public void run() {
+                if (settled[0]) return;
+                settled[0] = true;
+                Log.d("STASH", "sheet gave up waiting at: " + Engine.step());
+                listWrap.removeAllViews();
+                sub.setText(L10n.t("sheet.failed"));
+                listWrap.addView(UI.text(a, L10n.t("err_engine") + " " + Engine.step(), 12, Theme.danger(), false));
+                TextView retry = UI.button(a, L10n.t("queue.retry"), false);
+                retry.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { d.dismiss(); Engine.reset(); show(a, url, done); }
+                });
+                listWrap.addView(UI.spacer(a, 10));
+                listWrap.addView(retry);
+            }
+        }, 30000);
+
+        final String site = Site.of(url);
+        new Thread(new Runnable() {
+            public void run() {
+                String title = "";
+                final java.util.ArrayList<Plan.Option> opts = new java.util.ArrayList<Plan.Option>();
+                String err = null;
+                try {
+                    if (Site.SMULE.equals(site)) {
+                        Smule.Track tr = Smule.read(url);
+                        title = tr.title;
+                        Plan.Option o = new Plan.Option();
+                        o.audio = true;
+                        o.tag = "m4a".equals(tr.ext) ? "M4A" : tr.ext.toUpperCase(java.util.Locale.ROOT);
+                        o.label = o.tag;
+                        o.container = tr.ext;
+                        o.format = "http";
+                        opts.add(o);
+                    } else {
+                        Engine.init(a);
+                        if (!Engine.ready()) throw new Exception(L10n.t("err_engine") + " " + Engine.error());
+                        VideoInfo info = Engine.probe(url);
+                        title = info == null ? "" : (info.getTitle() == null ? "" : info.getTitle());
+                        List<Plan.Option> built = Plan.options(info);
+                        opts.addAll(built);
+                    }
+                } catch (Throwable t) {
+                    err = t.getMessage() == null ? t.toString() : t.getMessage();
+                }
+                final String fTitle = title;
+                final String fErr = err;
+                a.runOnUiThread(new Runnable() {
+                    public void run() {
+                        settled[0] = true;
+                        listWrap.removeAllViews();
+                        if (fErr != null) {
+                            sub.setText(L10n.t("sheet.failed"));
+                            TextView e = UI.text(a, shortErr(fErr), 12, Theme.danger(), false);
+                            listWrap.addView(e);
+                            TextView retry = UI.button(a, L10n.t("queue.retry"), false);
+                            retry.setOnClickListener(new View.OnClickListener() {
+                                public void onClick(View v) { d.dismiss(); show(a, url, done); }
+                            });
+                            listWrap.addView(UI.spacer(a, 10));
+                            listWrap.addView(retry);
+                            return;
+                        }
+                        sub.setText(fTitle.length() > 0 ? fTitle : url);
+                        boolean headerDone = false;
+                        for (int i = 0; i < opts.size(); i++) {
+                            final Plan.Option o = opts.get(i);
+                            if (o.audio && !headerDone) {
+                                headerDone = true;
+                                listWrap.addView(UI.spacer(a, 6));
+                                listWrap.addView(UI.text(a, L10n.t("sheet.audio"), 12, Theme.dim(), true));
+                                listWrap.addView(UI.spacer(a, 4));
+                            } else if (!o.audio && !headerDone) {
+                                listWrap.addView(UI.text(a, L10n.t("sheet.video"), 12, Theme.dim(), true));
+                                listWrap.addView(UI.spacer(a, 4));
+                            }
+                            listWrap.addView(row(a, o, fTitle, url, site, d, done));
+                            listWrap.addView(UI.spacer(a, 8));
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    static String shortErr(String e) {
+        if (e == null) return "";
+        String low = e.toLowerCase(java.util.Locale.ROOT);
+        // YouTube refuses shared and datacentre addresses with this, and a person on a mobile
+        // network will meet it too. Say what it is instead of "something went wrong".
+        if (low.contains("not a bot") || low.contains("sign in to confirm") || low.contains("confirm you")) {
+            return L10n.t("err_bot");
+        }
+        if (low.contains("video unavailable") || low.contains("private video")) {
+            return L10n.t("err_unavailable");
+        }
+        if (e.length() > 220) return e.substring(0, 220) + "...";
+        return e;
+    }
+
+    static View row(final MainActivity a, final Plan.Option o, final String title, final String url,
+                    final String site, final Dialog d, final Done done) {
+        LinearLayout r = UI.row(a);
+        r.setBackground(Theme.glass(16, 0.9f));
+        r.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
+        LinearLayout col = UI.col(a);
+        col.addView(UI.text(a, o.label, 15, Theme.text(), true));
+        String meta = o.container.toUpperCase(java.util.Locale.ROOT);
+        if (o.approxBytes > 0) meta += " · " + Fmt.bytes(o.approxBytes);
+        col.addView(UI.text(a, meta, 11, Theme.dim(), false));
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView dl = UI.icon(a, R.drawable.ic_download, Theme.accent(), 22);
+        r.addView(dl);
+        UI.press(r);
+        r.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Store.Task t = queue(a, url, site, title, o);
+                d.dismiss();
+                if (done != null) done.onQueued(t);
+                a.toast(L10n.t("toast_queued"));
+            }
+        });
+        return r;
+    }
+
+    public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o) {
+        Store.Task t = new Store.Task();
+        t.id = UUID.randomUUID().toString();
+        t.url = url;
+        t.site = site;
+        t.title = title == null ? "" : title;
+        t.tag = o.tag;
+        t.format = o.format;
+        t.container = o.container;
+        t.audio = o.audio;
+        t.merge = o.merge;
+        t.videoFormat = o.videoFormat;
+        t.audioFormat = o.audioFormat;
+        File dir = Library.root(a);
+        t.dir = dir.getAbsolutePath();
+        String base = NameCleaner.withTag(NameCleaner.clean(t.title.length() > 0 ? t.title : site), o.tag);
+        t.base = uniqueBase(dir, base);
+        t.created = System.currentTimeMillis();
+        Store.add(t);
+        DownloadService.start(a, t.id);
+        return t;
+    }
+
+    static String uniqueBase(File dir, String base) {
+        String b = base;
+        int n = 1;
+        while (taken(dir, b) && n < 500) {
+            n++;
+            b = base + " (" + n + ")";
+        }
+        return b;
+    }
+
+    static boolean taken(File dir, String base) {
+        String[] names = dir.list();
+        if (names == null) return false;
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].startsWith(base + ".") || names[i].equals(base)) return true;
+        }
+        return false;
+    }
+}

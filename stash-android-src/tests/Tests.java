@@ -1,0 +1,224 @@
+import com.aethon.stash.*;
+import com.yausername.youtubedl_android.mapper.VideoInfo;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.*;
+import java.util.*;
+
+public class Tests {
+    static int pass = 0, fail = 0;
+    static void ok(String name, boolean cond, String detail) {
+        if (cond) { pass++; System.out.println("PASS " + name); }
+        else { fail++; System.out.println("FAIL " + name + " -> " + detail); }
+    }
+    static void eq(String name, String got, String want) {
+        ok(name, want.equals(got), "got [" + got + "] want [" + want + "]");
+    }
+
+    public static void main(String[] a) throws Exception {
+        // 1. file names
+        eq("name-arabic", NameCleaner.clean("أغنية رائعة 😍🔥 - Smule"), "أغنية رائعة - Smule");
+        eq("name-percent", NameCleaner.clean("My%20Video%20Name"), "My Video Name");
+        eq("name-entities", NameCleaner.clean("Tom &amp; Jerry &quot;Funny&quot;"), "Tom & Jerry Funny");
+        eq("name-illegal", NameCleaner.clean("a/b\\c:d*e?f\"g<h>i|j"), "a b c d e f g h i j");
+        eq("name-underscores", NameCleaner.clean("__hello___world__"), "hello world");
+        eq("name-dots", NameCleaner.clean("...end..."), "end");
+        eq("name-empty", NameCleaner.clean("😀😀"), "video");
+        eq("name-null", NameCleaner.clean(null), "");
+        ok("name-length", NameCleaner.clean(repeat("كلمة ", 60)).length() <= 78, "len");
+        eq("name-tag", NameCleaner.withTag("Song", "1080p"), "Song [1080p]");
+        eq("name-tag-no-dup", NameCleaner.withTag("Song 1080p", "1080p"), "Song 1080p");
+
+        // 2. links
+        eq("site-yt", Site.of("https://youtu.be/abc123"), "youtube");
+        eq("site-yt2", Site.of("https://www.youtube.com/watch?v=1"), "youtube");
+        eq("site-tt", Site.of("https://vm.tiktok.com/XYZ/"), "tiktok");
+        eq("site-ig", Site.of("https://www.instagram.com/reel/abc/"), "instagram");
+        eq("site-fb", Site.of("https://fb.watch/abc/"), "facebook");
+        eq("site-smule", Site.of("https://www.smule.com/recording/x/123"), "smule");
+        eq("site-other", Site.of("https://example.com/v"), "other");
+        eq("extract-plain", Site.extract("https://youtu.be/abc123"), "https://youtu.be/abc123");
+        eq("extract-share", Site.extract("Check this out https://www.tiktok.com/@x/video/123 wow"), "https://www.tiktok.com/@x/video/123");
+        eq("extract-trailing", Site.extract("see (https://youtu.be/abc123)."), "https://youtu.be/abc123");
+        eq("extract-none", Site.extract("no link here"), "");
+        ok("valid-yes", Site.valid("https://youtu.be/abc123"), "valid");
+        ok("valid-no", !Site.valid("youtu.be/abc"), "invalid");
+
+        // 3. progress lines (verbatim yt-dlp output)
+        String l1 = "[download]  45.3% of ~ 12.34MiB at    1.23MiB/s ETA 00:12";
+        ok("pct", Math.abs(Progress.percent(l1) - 45.3f) < 0.01, "pct=" + Progress.percent(l1));
+        ok("total", Progress.totalBytes(l1) == (long) (12.34 * 1024 * 1024), "tot=" + Progress.totalBytes(l1));
+        ok("eta", Progress.etaSeconds(l1) == 12, "eta=" + Progress.etaSeconds(l1));
+        ok("speed", Math.abs(Progress.speedBytes(l1) - (long) (1.23 * 1024 * 1024)) < 2048, "sp=" + Progress.speedBytes(l1));
+        eq("dest", Progress.destination("[download] Destination: /sdcard/Download/STASH/a b.mp4"), "/sdcard/Download/STASH/a b.mp4");
+        eq("merge", Progress.merged("[Merger] Merging formats into \"/sdcard/Download/STASH/a.mp4\""), "/sdcard/Download/STASH/a.mp4");
+        ok("pct-100", Progress.percent("[download] 100% of 5.00MiB in 00:03") == 100f, "100");
+        ok("pct-none", Progress.percent("[youtube] extracting") < 0, "none");
+
+        // 4. formatting
+        eq("bytes-kb", Fmt.bytes(1536), "1.5 KB");
+        eq("bytes-mb", Fmt.bytes(12 * 1024 * 1024), "12 MB");
+        eq("dur", Fmt.duration(184), "3:04");
+        eq("dur-h", Fmt.duration(3725), "1:02:05");
+
+        // 5. format plan from a real-shaped extractor payload
+        String json = "{\"id\":\"x\",\"title\":\"Song\",\"duration\":200,\"formats\":["
+            + "{\"format_id\":\"137\",\"ext\":\"mp4\",\"height\":1080,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":52428800},"
+            + "{\"format_id\":\"136\",\"ext\":\"mp4\",\"height\":720,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":20971520},"
+            + "{\"format_id\":\"18\",\"ext\":\"mp4\",\"height\":360,\"vcodec\":\"avc1\",\"acodec\":\"mp4a\",\"filesize\":5242880},"
+            + "{\"format_id\":\"140\",\"ext\":\"m4a\",\"vcodec\":\"none\",\"acodec\":\"mp4a\",\"filesize\":3145728}]}";
+        VideoInfo info = new ObjectMapper().readValue(json, VideoInfo.class);
+        List<Plan.Option> opts = Plan.options(info, true);
+        StringBuilder tags = new StringBuilder();
+        for (Plan.Option o : opts) tags.append(o.tag).append(",");
+        ok("plan-count", opts.size() == 5, "opts=" + tags);
+        ok("plan-has-1080", tags.toString().contains("1080p"), tags.toString());
+        ok("plan-has-mp3", tags.toString().contains("MP3"), tags.toString());
+        Plan.Option p1080 = null;
+        for (Plan.Option o : opts) if ("1080p".equals(o.tag)) p1080 = o;
+        ok("plan-1080-size", p1080 != null && p1080.approxBytes > 52428800L, "size=" + (p1080 == null ? 0 : p1080.approxBytes));
+        ok("plan-1080-expr", p1080 != null && p1080.format.contains("height<=1080"), "expr=" + (p1080 == null ? "" : p1080.format));
+        // without an ffmpeg executable: no MP3, and no single expression that asks the extractor to
+        // join two streams. A height that only exists as two streams comes back as a merge row.
+        List<Plan.Option> noff = Plan.options(info, false);
+        StringBuilder ntags = new StringBuilder();
+        for (Plan.Option o : noff) ntags.append(o.tag).append(",");
+        ok("plan-no-ffmpeg-count", noff.size() == 4, "opts=" + ntags);
+        ok("plan-no-ffmpeg-no-mp3", !ntags.toString().contains("MP3"), ntags.toString());
+        Plan.Option v1080 = null, v360 = null, m4aNo = null;
+        for (Plan.Option o : noff) {
+            if ("1080p".equals(o.tag)) v1080 = o;
+            if ("360p".equals(o.tag)) v360 = o;
+            if ("M4A".equals(o.tag)) m4aNo = o;
+        }
+        ok("plan-no-ffmpeg-1080-merge", v1080 != null && v1080.merge, "1080p row=" + (v1080 == null ? "missing" : "merge=" + v1080.merge));
+        ok("plan-no-ffmpeg-1080-video", v1080 != null && v1080.videoFormat.contains("bestvideo[height<=1080]"), "video=" + (v1080 == null ? "" : v1080.videoFormat));
+        ok("plan-no-ffmpeg-1080-audio", v1080 != null && v1080.audioFormat.contains("bestaudio"), "audio=" + (v1080 == null ? "" : v1080.audioFormat));
+        ok("plan-no-ffmpeg-1080-no-plus", v1080 != null && v1080.format.indexOf('+') < 0, "expr=" + (v1080 == null ? "" : v1080.format));
+        ok("plan-no-ffmpeg-360-single", v360 != null && !v360.merge && v360.format.indexOf('+') < 0, "360p=" + (v360 == null ? "missing" : v360.format));
+        ok("plan-no-ffmpeg-m4a-native", m4aNo != null && m4aNo.audioFormat.length() == 0, "audioFormat=" + (m4aNo == null ? "?" : m4aNo.audioFormat));
+        // a source that only has Opus must not be labelled M4A: the row names what it will land
+        String opusJson = "{\"id\":\"y\",\"title\":\"Song\",\"duration\":200,\"formats\":["
+            + "{\"format_id\":\"137\",\"ext\":\"mp4\",\"height\":1080,\"vcodec\":\"avc1\",\"acodec\":\"none\",\"filesize\":52428800},"
+            + "{\"format_id\":\"251\",\"ext\":\"webm\",\"vcodec\":\"none\",\"acodec\":\"opus\",\"filesize\":3145728}]}";
+        VideoInfo oinfo = new ObjectMapper().readValue(opusJson, VideoInfo.class);
+        List<Plan.Option> oopts = Plan.options(oinfo, false);
+        Plan.Option oaud = null;
+        for (Plan.Option o : oopts) if (o.audio) oaud = o;
+        ok("plan-opus-tag", oaud != null && "OPUS".equals(oaud.tag), "tag=" + (oaud == null ? "?" : oaud.tag));
+        ok("plan-opus-container", oaud != null && "opus".equals(oaud.container), "container=" + (oaud == null ? "?" : oaud.container));
+        ok("plan-opus-format", oaud != null && oaud.format.contains("ext=webm"), "fmt=" + (oaud == null ? "?" : oaud.format));
+        ok("plan-audio-prefers-aac", Plan.audioScore("m4a") > Plan.audioScore("mp3") && Plan.audioScore("mp3") > Plan.audioScore("webm"), "order");
+
+        // the muxer only writes what the platform can write
+        ok("remux-mp4", Remux.supported("mp4"), "mp4");
+        ok("remux-refuses-mkv", !Remux.supported("mkv"), "mkv");
+        ok("merge-ext", "mp4".equals(Engine.extOf(new java.io.File("/x/a.mp4"))), "ext of a.mp4");
+
+        // the queue survives a restart with the merge instructions intact
+        Store.Task t0 = new Store.Task();
+        t0.id = "x"; t0.merge = true; t0.videoFormat = "vf"; t0.audioFormat = "af";
+        Store.Task t1 = Store.Task.fromJson(t0.toJson());
+        ok("task-json-merge", t1.merge && "vf".equals(t1.videoFormat) && "af".equals(t1.audioFormat),
+            "merge=" + t1.merge + " v=" + t1.videoFormat + " a=" + t1.audioFormat);
+
+        // 6. every locale file parses with all keys
+        File dir = new File("app/assets/locales");
+        Properties en = new Properties();
+        en.load(new InputStreamReader(new FileInputStream(new File(dir, "en.properties")), "UTF-8"));
+        int files = 0, bad = 0;
+        String[] codes = dir.list();
+        for (String f : codes) {
+            if (!f.endsWith(".properties")) continue;
+            files++;
+            Properties p = new Properties();
+            p.load(new InputStreamReader(new FileInputStream(new File(dir, f)), "UTF-8"));
+            for (Object k : en.keySet()) {
+                String v = p.getProperty((String) k);
+                if (v == null || v.trim().length() == 0) { bad++; System.out.println("  missing " + k + " in " + f); }
+            }
+        }
+        ok("locales-files-98", files == 98, "files=" + files);
+        ok("locales-complete", bad == 0, "missing=" + bad);
+        int emptyVals = 0;
+        for (Object k : en.keySet()) {
+            String v = en.getProperty((String) k);
+            if (v == null || v.trim().length() == 0) emptyVals++;
+        }
+        boolean firstOpenKeys = en.containsKey("empty.queue.title") && en.containsKey("empty.queue.line")
+                && en.containsKey("empty.lib.title") && en.containsKey("empty.lib.line")
+                && en.containsKey("empty.status.title") && en.containsKey("empty.status.line")
+                && en.containsKey("action.open_whatsapp") && en.containsKey("home.recent_empty")
+                && en.containsKey("home.paste");
+        ok("locale-en-keys", en.size() >= 77 && emptyVals == 0, "keys=" + en.size() + " empty=" + emptyVals);
+        ok("locale-first-open-keys", firstOpenKeys, "first-open keys present");
+        ok("locale-lib-no-placeholder", !String.valueOf(en.getProperty("empty.lib.line", "")).contains("%s"), "path is its own row");
+
+
+        // 7. update package verification rules
+        ok("hash-valid", Verify.validHash("dd043faaf250636cccfe9ec6843aa8056dd6b99ca8a0fe26dac3539fc56412f6"), "valid");
+        ok("hash-short", !Verify.validHash("dd043faa"), "short");
+        ok("hash-null", !Verify.validHash(null), "null");
+        ok("hash-nonhex", !Verify.validHash("zz043faaf250636cccfe9ec6843aa8056dd6b99ca8a0fe26dac3539fc56412f6"), "nonhex");
+        ok("newer-yes", Verify.newer(2, 1), "2>1");
+        ok("newer-no", !Verify.newer(1, 1) && !Verify.newer(1, 2), "not newer");
+        java.io.File tmp = java.io.File.createTempFile("stash-verify", ".bin");
+        java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+        fo.write("hello stash".getBytes("UTF-8"));
+        fo.close();
+        String h = Verify.sha256(tmp);
+        ok("sha-file", h != null && h.length() == 64, "sha=" + h);
+        ok("match-good", Verify.matches(tmp, tmp.length(), h), "match");
+        ok("match-badsize", !Verify.matches(tmp, tmp.length() + 1, h), "size");
+        ok("match-badhash", !Verify.matches(tmp, tmp.length(), h.replace('a', 'b')), "hash");
+        ok("match-missinghash", !Verify.matches(tmp, tmp.length(), ""), "empty hash");
+        ok("match-nullhash", !Verify.matches(tmp, tmp.length(), null), "null hash");
+        tmp.delete();
+        // 8. update feed: what the channel may offer, and what it must refuse
+        ok("ver-plain", Feed.isVersion("1.0.4"), "1.0.4");
+        ok("ver-test-suffix", !Feed.isVersion("1.0.4-test"), "suffix");
+        ok("ver-two-parts", !Feed.isVersion("1.0"), "two parts");
+        ok("ver-four-parts", !Feed.isVersion("1.0.4.1"), "four parts");
+        ok("ver-letters", !Feed.isVersion("1.0.x"), "letters");
+        ok("code-derive", Feed.deriveCode("1.0.4") == 10004, "10004");
+        ok("code-1-0-10-beats-1-0-9", Feed.deriveCode("1.0.10") > Feed.deriveCode("1.0.9"), "numeric, not text");
+        ok("code-declared", Feed.declaredCode("STASH 1.0.5\nversionCode: 6\nsha256: abc") == 6, "declared");
+        ok("code-declared-none", Feed.declaredCode("no code here") == 0, "none");
+        String sha = "90168440ca3cdcbe5f7701fef764736efda5b2a8b61f6471d8fba471a99636bd";
+        String good = "[{\"tag_name\":\"stash-android-v1.0.5\",\"draft\":false,\"prerelease\":false,\"body\":\"STASH 1.0.5\\nversionCode: 6\","
+            + "\"assets\":[{\"name\":\"STASH-1.0.5.apk\",\"state\":\"uploaded\",\"size\":98851763,"
+            + "\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"https://github.com/x/y.apk\"}]}]";
+        UpdateInfo u = Feed.pick(good, "stash-android-v", "1.0.4", 5);
+        ok("feed-picks", u != null && u.versionCode == 6 && u.versionName.equals("1.0.5"), String.valueOf(u == null ? "null" : u.versionCode));
+        ok("feed-hash", u != null && u.sha256.equals(sha), "sha");
+        ok("feed-same-code-refused", Feed.pick(good, "stash-android-v", "1.0.5", 6) == null, "not newer");
+        ok("feed-prerelease-refused", Feed.pick(good.replace("\"prerelease\":false", "\"prerelease\":true"), "stash-android-v", "1.0.4", 5) == null, "prerelease");
+        ok("feed-draft-refused", Feed.pick(good.replace("\"draft\":false", "\"draft\":true"), "stash-android-v", "1.0.4", 5) == null, "draft");
+        ok("feed-wrong-tag-refused", Feed.pick(good.replace("stash-android-v1.0.5", "prism-v1.0.5"), "stash-android-v", "1.0.4", 5) == null, "tag");
+        ok("feed-test-tag-refused", Feed.pick(good.replace("stash-android-v1.0.5", "stash-android-v1.0.5-test"), "stash-android-v", "1.0.4", 5) == null, "test tag");
+        ok("feed-no-digest-refused", Feed.pick(good.replace("\"digest\":\"sha256:" + sha + "\",", ""), "stash-android-v", "1.0.4", 5) == null, "no digest");
+        ok("feed-bad-digest-refused", Feed.pick(good.replace(sha, "zz"), "stash-android-v", "1.0.4", 5) == null, "bad digest");
+        ok("feed-http-url-refused", Feed.pick(good.replace("https://github.com/x/y.apk", "http://github.com/x/y.apk"), "stash-android-v", "1.0.4", 5) == null, "not https");
+        ok("feed-empty-refused", Feed.pick("", "stash-android-v", "1.0.4", 5) == null, "empty");
+        ok("feed-garbage-refused", Feed.pick("not json", "stash-android-v", "1.0.4", 5) == null, "garbage");
+        String two = "[{\"tag_name\":\"stash-android-v1.0.6\",\"draft\":false,\"prerelease\":false,\"body\":\"versionCode: 7\","
+            + "\"assets\":[{\"name\":\"STASH-1.0.6.apk\",\"state\":\"uploaded\",\"size\":100,"
+            + "\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"https://github.com/x/1.0.6.apk\"}]},"
+            + "{\"tag_name\":\"stash-android-v1.0.9\",\"draft\":false,\"prerelease\":false,\"body\":\"versionCode: 10\","
+            + "\"assets\":[{\"name\":\"STASH-1.0.9.apk\",\"state\":\"uploaded\",\"size\":100,"
+            + "\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"https://github.com/x/1.0.9.apk\"}]}]";
+        UpdateInfo best = Feed.pick(two, "stash-android-v", "1.0.4", 5);
+        ok("feed-highest-wins", best != null && best.versionCode == 10, String.valueOf(best == null ? "null" : best.versionCode));
+        String flat = "{\"versionCode\":9,\"versionName\":\"1.0.8\",\"url\":\"https://github.com/x/a.apk\",\"sha256\":\"" + sha + "\",\"size\":123}";
+        UpdateInfo fu = Feed.pick(flat, "stash-android-v", "1.0.4", 5);
+        ok("flat-picks", fu != null && fu.versionCode == 9 && fu.size == 123, "flat");
+        ok("flat-older-refused", Feed.pick(flat, "stash-android-v", "1.0.8", 9) == null, "flat older");
+        ok("flat-no-hash-refused", Feed.pick(flat.replace(sha, ""), "stash-android-v", "1.0.4", 5) == null, "flat no hash");
+        String ptr = "{\"tag_name\":\"stash-channel\",\"assets\":[{\"name\":\"update.json\",\"browser_download_url\":\"https://github.com/x/update.json\"}]}";
+        eq("pointer-url", Feed.jsonAssetUrl(ptr), "https://github.com/x/update.json");
+        ok("pointer-none", Feed.jsonAssetUrl("{\"assets\":[]}") == null, "no json asset");
+        ok("pointer-garbage", Feed.jsonAssetUrl("nope") == null, "garbage");
+        System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
+        if (fail > 0) System.exit(1);
+    }
+    static String repeat(String s, int n) { StringBuilder b = new StringBuilder(); for (int i = 0; i < n; i++) b.append(s); return b.toString(); }
+}

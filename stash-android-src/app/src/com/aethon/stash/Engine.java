@@ -1,0 +1,331 @@
+package com.aethon.stash;
+
+import android.content.Context;
+import android.util.Log;
+
+import com.yausername.ffmpeg.FFmpeg;
+import com.yausername.youtubedl_android.YoutubeDL;
+import com.yausername.youtubedl_android.YoutubeDLRequest;
+import com.yausername.youtubedl_android.YoutubeDLResponse;
+import com.yausername.youtubedl_android.mapper.VideoInfo;
+
+import java.io.File;
+
+import kotlin.Unit;
+import kotlin.jvm.functions.Function3;
+
+/**
+ * The download engine.
+ *
+ * init() proves the engine works before it says so: it unpacks the payload, then runs the binary
+ * and reads its version back. A payload that unpacks but will not execute is a failure, not a
+ * success with an empty string in it - which is what shipped in 1.0.3, where init logged "ok" and
+ * the version came back null while nothing could run.
+ *
+ * On that null version: YoutubeDL.versionName() only reads a version recorded by the updater, so
+ * null on a fresh install is a missing label, not a failure. That is why the proof here is a real
+ * command with a real exit code.
+ */
+public final class Engine {
+    private static final String TAG = "STASH";
+
+    public interface Tick { void onTick(float pct, long eta, String line); }
+
+    private static volatile boolean ready = false;
+    private static volatile String error = "";
+    private static volatile String version = "";
+    private static volatile String ffmpegPath = "";
+    private static volatile String step = "not started";
+
+    /** Returns true only when the engine has answered for itself. */
+    public static synchronized boolean init(Context c) {
+        if (ready) return true;
+        if (error.length() > 0) return false;
+        error = "";
+        version = "";
+        ffmpegPath = "";
+
+        step = "unpacking";
+        Log.d(TAG, "engine unpack start");
+        try {
+            YoutubeDL.getInstance().init(c);
+            Log.d(TAG, "engine unpack returned");
+        } catch (Throwable t) {
+            fail("unpack failed: " + msg(t));
+            return false;
+        }
+
+        step = "asking the engine for its version";
+        String why = "";
+        for (int i = 0; i < 3; i++) {
+            try {
+                YoutubeDLRequest r = new YoutubeDLRequest("--version");
+                YoutubeDLResponse resp = YoutubeDL.getInstance().execute(r);
+                String out = resp.getOut() == null ? "" : resp.getOut().trim();
+                String err = resp.getErr() == null ? "" : resp.getErr().trim();
+                Log.d(TAG, "version probe: exit=" + resp.getExitCode() + " out=[" + out + "] err=[" + firstLine(err) + "]");
+                if (resp.getExitCode() == 0 && out.length() > 0) {
+                    version = out.split("\\s+")[0];
+                    break;
+                }
+                why = "exit " + resp.getExitCode() + (err.length() > 0 ? ": " + firstLine(err) : "");
+            } catch (Throwable t) {
+                why = msg(t);
+                Log.d(TAG, "version probe threw: " + why);
+            }
+            try { Thread.sleep(600); } catch (InterruptedException e) { }
+        }
+        if (version.length() == 0) {
+            fail("engine will not run (" + why + ")");
+            return false;
+        }
+
+        step = "looking for ffmpeg";
+        File ff = findFfmpeg(c);
+        ffmpegPath = ff == null ? "" : ff.getAbsolutePath();
+        Log.d(TAG, "ffmpeg: " + (ff == null ? "no executable in the payload - conversion formats are off" : ffmpegPath));
+
+        step = "ready";
+        ready = true;
+        Log.d(TAG, "engine ready, version=" + version);
+        return true;
+    }
+
+    /** Give up waiting in a way the screen can show. */
+    public static void timeout() {
+        if (!ready && error.length() == 0) {
+            error = "engine did not answer in time (last step: " + step + ")";
+            Log.e(TAG, "engine failed: " + error);
+        }
+    }
+
+    public static synchronized void reset() {
+        ready = false;
+        error = "";
+        version = "";
+        ffmpegPath = "";
+        step = "not started";
+    }
+
+    public static boolean ready() { return ready; }
+    public static String error() { return error; }
+    public static String version() { return version; }
+    public static String step() { return step; }
+    public static boolean ffmpegAvailable() { return ffmpegPath.length() > 0; }
+
+    private static void fail(String s) {
+        ready = false;
+        error = s;
+        Log.e(TAG, "engine failed: " + s);
+    }
+
+    private static String msg(Throwable t) {
+        String m = t.getMessage();
+        return (m == null || m.length() == 0) ? t.toString() : m;
+    }
+
+    private static String firstLine(String s) {
+        if (s == null) return "";
+        int i = s.indexOf('\n');
+        String one = i < 0 ? s : s.substring(0, i);
+        return one.length() > 120 ? one.substring(0, 117) + "..." : one;
+    }
+
+    /** The ffmpeg command line tool, if this payload actually carries one. */
+    static File findFfmpeg(Context c) {
+        try {
+            File root = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages/ffmpeg");
+            return walk(root, 0);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static File walk(File dir, int depth) {
+        if (dir == null || depth > 5 || !dir.isDirectory()) return null;
+        File[] kids = dir.listFiles();
+        if (kids == null) return null;
+        for (File f : kids) {
+            if (f.isFile() && f.getName().equals("ffmpeg") && f.length() > 0) return f;
+        }
+        for (File f : kids) {
+            if (f.isDirectory()) {
+                File got = walk(f, depth + 1);
+                if (got != null) return got;
+            }
+        }
+        return null;
+    }
+
+    public static VideoInfo probe(String url) throws Exception {
+        if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
+        YoutubeDLRequest r = new YoutubeDLRequest(url);
+        r.addOption("--no-playlist");
+        r.addOption("--no-warnings");
+        r.addOption("--socket-timeout", "20");
+        Log.d(TAG, "probe " + url);
+        VideoInfo info = YoutubeDL.getInstance().getInfo(r);
+        Log.d(TAG, "probe ok: " + (info == null ? "no info" : info.getTitle()));
+        return info;
+    }
+
+    /**
+     * Gets a video and an audio stream as two files, then joins them with the platform muxer.
+     *
+     * The tracks are copied, not re-encoded, so this needs no ffmpeg binary and loses nothing.
+     */
+    public static File fetchMerged(Context c, Store.Task t, final Tick tick) throws Exception {
+        if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
+        File dir = new File(t.dir);
+        if (!dir.exists()) dir.mkdirs();
+        String vBase = t.base + " [v]";
+        String aBase = t.base + " [a]";
+        // Audio first: the audio container decides which video container can be joined to it.
+        Log.d(TAG, "merge audio: " + t.audioFormat);
+        runOne(t.url, t.audioFormat, dir, aBase, t.id + "-a", scale(tick, 0f, 30f));
+        File a = find(dir, aBase);
+        if (a == null) throw new Exception("the audio stream did not download");
+        Log.d(TAG, "audio ok: " + a.getName() + " " + a.length() + " bytes, file says " + Remux.describe(a));
+        String aext0 = extOf(a);
+        boolean opusAudio = "webm".equals(aext0) || "opus".equals(aext0) || "ogg".equals(aext0) || "oga".equals(aext0);
+        String vFormat = opusAudio ? t.videoFormat.replace("[ext=mp4]", "[ext=webm]") : t.videoFormat;
+        Log.d(TAG, "merge video: " + vFormat);
+        runOne(t.url, vFormat, dir, vBase, t.id + "-v", scale(tick, 30f, 85f));
+        File v = find(dir, vBase);
+        if (v == null) {
+            a.delete();
+            throw new Exception("the video stream did not download");
+        }
+        // The container follows what actually arrived, not what the plan expected: H.264+AAC go in
+        // MP4, and only a WebM pair can go in WebM.
+        String vext = extOf(v), aext = extOf(a);
+        String ext;
+        if ("webm".equals(vext) && "webm".equals(aext)) ext = "webm";
+        else ext = "mp4";
+        Log.d(TAG, "merge pair: " + vext + " + " + aext + " -> " + ext);
+        File out = new File(dir, t.base + "." + ext);
+        if (out.exists()) out.delete();
+        if (tick != null) tick.onTick(90f, -1L, "joining the tracks");
+        Log.d(TAG, "mux " + v.getName() + " + " + a.getName() + " -> " + out.getName());
+        try {
+            Remux.merge(v, a, out, ext);
+        } catch (Exception e) {
+            Log.e(TAG, "mux failed", e);
+            v.delete();
+            a.delete();
+            throw e;
+        }
+        if (!out.exists() || out.length() == 0) {
+            v.delete();
+            a.delete();
+            throw new Exception("the joined file was not written");
+        }
+        v.delete();
+        a.delete();
+        Log.d(TAG, "merged ok: " + out.getName() + " " + out.length() + " bytes, file says " + Remux.describe(out));
+        if (tick != null) tick.onTick(100f, -1L, "joined " + out.getName());
+        return out;
+    }
+
+    private static void runOne(String url, String format, File dir, String base, String id, final Tick tick) throws Exception {
+        YoutubeDLRequest r = new YoutubeDLRequest(url);
+        r.addOption("-f", format);
+        r.addOption("-o", new File(dir, base + ".%(ext)s").getAbsolutePath());
+        r.addOption("--no-playlist");
+        r.addOption("--newline");
+        r.addOption("--no-mtime");
+        r.addOption("--retries", "5");
+        r.addOption("--socket-timeout", "20");
+        if (ffmpegAvailable()) r.addOption("--ffmpeg-location", ffmpegPath);
+        Log.d(TAG, "stream start fmt=" + format);
+        YoutubeDL.getInstance().execute(r, id, new Function3<Float, Long, String, Unit>() {
+            public Unit invoke(Float pct, Long eta, String line) {
+                Log.d(TAG, "stream line: " + line);
+                if (tick != null) tick.onTick(pct == null ? -1f : pct.floatValue(), eta == null ? -1L : eta.longValue(), line);
+                return Unit.INSTANCE;
+            }
+        });
+        Log.d(TAG, "stream finished id=" + id);
+    }
+
+    /** Maps a stream's own 0..100 into a slice of the task's overall progress. */
+    private static Tick scale(final Tick inner, final float from, final float to) {
+        if (inner == null) return null;
+        return new Tick() {
+            public void onTick(float pct, long eta, String line) {
+                float p = pct < 0 ? from : from + (to - from) * Math.max(0f, Math.min(1f, pct / 100f));
+                inner.onTick(p, eta, line);
+            }
+        };
+    }
+
+    public static String extOf(File f) {
+        String n = f.getName();
+        int i = n.lastIndexOf('.');
+        return i < 0 ? "" : n.substring(i + 1).toLowerCase();
+    }
+
+    static File find(File dir, String base) {
+        File[] fs = dir.listFiles();
+        if (fs == null) return null;
+        File best = null;
+        for (int i = 0; i < fs.length; i++) {
+            File f = fs[i];
+            if (!f.isFile()) continue;
+            if (!f.getName().startsWith(base + ".")) continue;
+            if (f.getName().endsWith(".part") || f.getName().endsWith(".ytdl")) continue;
+            if (best == null || f.length() > best.length()) best = f;
+        }
+        return best;
+    }
+
+    public static void download(Context c, Store.Task t, final Tick tick) throws Exception {
+        if (!ready) throw new Exception(L10n.t("err_engine") + " " + error);
+        File dir = new File(t.dir);
+        if (!dir.exists()) dir.mkdirs();
+        YoutubeDLRequest r = new YoutubeDLRequest(t.url);
+        r.addOption("-f", t.format);
+        r.addOption("-o", new File(dir, t.base + ".%(ext)s").getAbsolutePath());
+        r.addOption("--no-playlist");
+        r.addOption("--newline");
+        r.addOption("--no-mtime");
+        r.addOption("--retries", "5");
+        r.addOption("--socket-timeout", "20");
+        if (ffmpegAvailable()) {
+            r.addOption("--ffmpeg-location", ffmpegPath);
+            if (t.audio && "mp3".equals(t.container)) {
+                r.addOption("-x");
+                r.addOption("--audio-format", "mp3");
+                r.addOption("--audio-quality", "0");
+            } else if (t.audio && "m4a".equals(t.container)) {
+                r.addOption("-x");
+                r.addOption("--audio-format", "m4a");
+            }
+        }
+        Function3<Float, Long, String, Unit> cb = new Function3<Float, Long, String, Unit>() {
+            public Unit invoke(Float pct, Long eta, String line) {
+                Log.d(TAG, "line: " + line);
+                if (tick != null) tick.onTick(pct == null ? -1f : pct.floatValue(), eta == null ? -1L : eta.longValue(), line);
+                return Unit.INSTANCE;
+            }
+        };
+        Log.d(TAG, "download start fmt=" + t.format + " url=" + t.url);
+        try {
+            YoutubeDL.getInstance().execute(r, t.id, cb);
+            Log.d(TAG, "download finished id=" + t.id);
+        } catch (Throwable t2) {
+            Log.e(TAG, "download failed", t2);
+            throw t2;
+        }
+    }
+
+    public static void cancel(String id) {
+        try { YoutubeDL.getInstance().destroyProcessById(id); } catch (Throwable t) { }
+    }
+
+    public static String update(Context c) throws Exception {
+        Object st = YoutubeDL.getInstance().updateYoutubeDL(c, YoutubeDL.UpdateChannel._STABLE);
+        version = YoutubeDL.getInstance().versionName(c);
+        return String.valueOf(st);
+    }
+}

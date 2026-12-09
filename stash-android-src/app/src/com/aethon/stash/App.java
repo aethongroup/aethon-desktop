@@ -1,0 +1,28 @@
+package com.aethon.stash;
+
+import android.app.Application;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
+
+public class App extends Application {
+    private static App self;
+
+    public static App get() { return self; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        self = this;
+        try { Theme.init(this); } catch (Throwable t) { }
+        try { L10n.init(this); } catch (Throwable t) { }
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel("downloads", getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+        }
+        try { Store.load(this); } catch (Throwable t) { }
+    }
+}

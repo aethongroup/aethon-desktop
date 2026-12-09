@@ -1,0 +1,202 @@
+package com.aethon.stash;
+
+import com.yausername.youtubedl_android.mapper.VideoFormat;
+import com.yausername.youtubedl_android.mapper.VideoInfo;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Turns the extractor's format table into the rows a person chooses from. */
+public final class Plan {
+    public static class Option {
+        public String label = "";
+        public String tag = "";
+        public String format = "";
+        public String container = "";
+        public String audioFormat = "";
+        public long approxBytes = 0;
+        public boolean audio = false;
+        public boolean merge = false;
+        public String videoFormat = "";
+        public int height = 0;
+        public int kbps = 0;
+    }
+
+    private static final int[] HEIGHTS = {2160, 1440, 1080, 720, 480, 360, 240, 144};
+
+    public static List<Option> options(VideoInfo info) { return options(info, Engine.ffmpegAvailable()); }
+
+    /** The gate is a parameter so the rule can be tested off the phone. */
+    public static List<Option> options(VideoInfo info, boolean ffmpeg) {
+        List<Option> out = new ArrayList<Option>();
+        List<VideoFormat> formats = info == null ? null : info.getFormats();
+        if (formats == null) formats = new ArrayList<VideoFormat>();
+
+        if (!ffmpeg) {
+            // No ffmpeg binary. A height served as separate video and audio streams is still
+            // reachable: download both and join the tracks with the platform muxer, which copies
+            // them. A height served as one finished file needs nothing at all.
+            for (int i = 0; i < HEIGHTS.length; i++) {
+                int h = HEIGHTS[i];
+                boolean videoOnly = false, single = false;
+                long vSize = 0, sSize = 0;
+                for (int k = 0; k < formats.size(); k++) {
+                    VideoFormat f = formats.get(k);
+                    if (f == null || f.getHeight() != h || !isVideo(f)) continue;
+                    long sz = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+                    String a = f.getAcodec();
+                    if (a == null || "none".equals(a)) {
+                        videoOnly = true;
+                        if (sz > vSize) vSize = sz;
+                    } else if (!isAudioOnly(f)) {
+                        single = true;
+                        if (sz > sSize) sSize = sz;
+                    }
+                }
+                if (!videoOnly && !single) continue;
+                Option o = new Option();
+                o.height = h; o.tag = h + "p"; o.label = h + "p";
+                o.container = "mp4";
+                if (single) {
+                    o.format = "best[height<=" + h + "]/best";
+                    o.approxBytes = sSize;
+                } else {
+                    o.merge = true;
+                    o.videoFormat = "bestvideo[height<=" + h + "][ext=mp4]/bestvideo[height<=" + h + "]";
+                    o.audioFormat = "bestaudio[ext=m4a]/bestaudio";
+                    o.format = o.videoFormat;
+                    o.approxBytes = vSize + approxAudio(formats, 128);
+                }
+                out.add(o);
+            }
+            if (out.isEmpty()) {
+                Option o = new Option();
+                o.tag = "best"; o.label = "Best"; o.container = "mp4"; o.format = "best/bestvideo+bestaudio";
+                out.add(o);
+            }
+            out.add(audioOption(formats, false));
+            return out;
+        }
+
+        for (int i = 0; i < HEIGHTS.length; i++) {
+            int h = HEIGHTS[i];
+            long vSize = 0;
+            boolean has = false;
+            long bestAudio = 0;
+            for (int k = 0; k < formats.size(); k++) {
+                VideoFormat f = formats.get(k);
+                if (f == null) continue;
+                if (f.getHeight() == h && isVideo(f)) {
+                    has = true;
+                    long s = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+                    if (s > vSize) vSize = s;
+                }
+            }
+            if (!has) continue;
+            for (int k = 0; k < formats.size(); k++) {
+                VideoFormat f = formats.get(k);
+                if (f == null) continue;
+                if (isAudioOnly(f)) {
+                    long s = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+                    if (s > bestAudio) bestAudio = s;
+                }
+            }
+            Option o = new Option();
+            o.height = h;
+            o.tag = h + "p";
+            o.label = h + "p";
+            o.container = "mp4";
+            o.format = "bestvideo[height<=" + h + "]+bestaudio/best[height<=" + h + "]/best";
+            o.approxBytes = vSize > 0 ? vSize + Math.max(bestAudio, 0) : 0;
+            out.add(o);
+        }
+        if (out.isEmpty()) {
+            Option o = new Option();
+            o.tag = "best"; o.label = "Best"; o.container = "mp4"; o.format = "best/bestvideo+bestaudio";
+            out.add(o);
+        }
+
+        out.add(audioOption(formats, ffmpeg));
+        if (ffmpeg) {
+            // with conversion available, offer the untouched M4A stream as well as the MP3
+            Option m4a = new Option();
+            m4a.audio = true; m4a.tag = "M4A"; m4a.label = "M4A"; m4a.container = "m4a";
+            m4a.format = "bestaudio[ext=m4a]/bestaudio/best"; m4a.audioFormat = "m4a";
+            m4a.approxBytes = approxAudio(formats, 128);
+            out.add(m4a);
+        }
+        return out;
+    }
+
+    /**
+     * The audio-only row.
+     *
+     * With ffmpeg it is MP3, converted. Without ffmpeg nothing is converted, so the row has to
+     * name the container the source actually has: an M4A row that lands an Opus file gives the
+     * person a file that will not play.
+     */
+    static Option audioOption(List<VideoFormat> formats, boolean ffmpeg) {
+        Option o = new Option();
+        o.audio = true;
+        if (ffmpeg) {
+            o.tag = "MP3"; o.label = "MP3"; o.container = "mp3";
+            o.format = "bestaudio/best"; o.audioFormat = "mp3"; o.kbps = 192;
+            o.approxBytes = approxAudio(formats, 192);
+            return o;
+        }
+        String best = null;
+        int bestScore = 0;
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f == null || !isAudioOnly(f)) continue;
+            String e = f.getExt() == null ? "" : f.getExt().toLowerCase();
+            int score = audioScore(e);
+            if (score > bestScore) { bestScore = score; best = e; }
+        }
+        if (best == null) {
+            o.tag = "M4A"; o.label = "M4A"; o.container = "m4a";
+            o.format = "bestaudio[ext=m4a]/bestaudio";
+        } else {
+            o.format = "bestaudio[ext=" + best + "]/bestaudio";
+            if ("m4a".equals(best) || "aac".equals(best)) { o.tag = "M4A"; o.label = "M4A"; o.container = "m4a"; }
+            else if ("mp3".equals(best)) { o.tag = "MP3"; o.label = "MP3"; o.container = "mp3"; }
+            else if ("opus".equals(best) || "webm".equals(best)) { o.tag = "OPUS"; o.label = "Opus"; o.container = "opus"; }
+            else { o.tag = best.toUpperCase(); o.label = best.toUpperCase(); o.container = best; }
+        }
+        o.approxBytes = approxAudio(formats, 128);
+        return o;
+    }
+
+    /** Which audio container plays on any phone: AAC first, then MP3, then Opus. */
+    public static int audioScore(String ext) {
+        if ("m4a".equals(ext) || "aac".equals(ext)) return 3;
+        if ("mp3".equals(ext)) return 2;
+        if ("webm".equals(ext) || "opus".equals(ext) || "ogg".equals(ext) || "oga".equals(ext)) return 1;
+        return 0;
+    }
+
+    static long approxAudio(List<VideoFormat> formats, int kbps) {
+        for (int k = 0; k < formats.size(); k++) {
+            VideoFormat f = formats.get(k);
+            if (f == null || !isAudioOnly(f)) continue;
+            long s = f.getFileSize() > 0 ? f.getFileSize() : f.getFileSizeApproximate();
+            if (s > 0) return s;
+        }
+        return 0;
+    }
+
+    static boolean isVideo(VideoFormat f) {
+        String v = f.getVcodec();
+        if (f.getHeight() <= 0) return false;
+        // some extractors (archive.org, direct files) report no codec at all
+        return v == null || !"none".equals(v);
+    }
+
+    static boolean isAudioOnly(VideoFormat f) {
+        String v = f.getVcodec();
+        String a = f.getAcodec();
+        boolean noVideo = v == null || "none".equals(v);
+        boolean hasAudio = a != null && !"none".equals(a);
+        return noVideo && hasAudio;
+    }
+}

@@ -1,0 +1,28 @@
+package com.aethon.stash;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public final class Prefs {
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences("stash", Context.MODE_PRIVATE);
+    }
+    public static String lang(Context c) { return sp(c).getString("lang", "en"); }
+    public static void lang(Context c, String v) { sp(c).edit().putString("lang", v).apply(); }
+    public static boolean dark(Context c) { return sp(c).getBoolean("dark", true); }
+    public static void dark(Context c, boolean v) { sp(c).edit().putBoolean("dark", v).apply(); }
+    public static boolean followSystem(Context c) { return sp(c).getBoolean("sys", true); }
+    public static void followSystem(Context c, boolean v) { sp(c).edit().putBoolean("sys", v).apply(); }
+    public static String folder(Context c) { return sp(c).getString("folder", ""); }
+    public static void folder(Context c, String v) { sp(c).edit().putString("folder", v).apply(); }
+    public static int parallel(Context c) { return sp(c).getInt("parallel", 2); }
+    public static void parallel(Context c, int v) { sp(c).edit().putInt("parallel", v).apply(); }
+    public static String queue(Context c) { return sp(c).getString("queue", "[]"); }
+    public static void queue(Context c, String v) { sp(c).edit().putString("queue", v).apply(); }
+    public static boolean channelKnown(Context c) { return sp(c).getBoolean("channel", false); }
+    public static void channelKnown(Context c, boolean v) { sp(c).edit().putBoolean("channel", v).apply(); }
+    public static long lastCheck(Context c) { return sp(c).getLong("lastcheck", 0L); }
+    public static void lastCheck(Context c, long v) { sp(c).edit().putLong("lastcheck", v).apply(); }
+    public static boolean askedAllFiles(Context c) { return sp(c).getBoolean("asked", false); }
+    public static void askedAllFiles(Context c, boolean v) { sp(c).edit().putBoolean("asked", v).apply(); }
+}

@@ -1,0 +1,136 @@
+#!/bin/bash
+# Build STASH.
+#
+# Every stage prints that it ran, and every stage can fail the build. A stage whose
+# exit status is discarded is not a stage: 1.0.4's first compile had two errors that a
+# `| grep ... || true` threw away, and the script signed a 95 MB APK and printed BUILD OK.
+set -euo pipefail
+
+stage() { echo "=== stage: $*"; }
+die() { echo "FAILED: $*"; exit 1; }
+
+stage "toolchain"
+JDK=$(ls -d "$HOME"/sdk/jdk-17* 2>/dev/null | head -1 || true)
+[ -n "${JDK:-}" ] || die "no JDK 17 under $HOME/sdk"
+[ -x "$JDK/bin/javac" ] || die "no javac in $JDK"
+export JAVA_HOME="$JDK"
+export PATH="$JAVA_HOME/bin:$PATH"
+SDK=$HOME/sdk/android-sdk; BT=$SDK/build-tools/34.0.0; PLAT=$SDK/platforms/android-34/android.jar
+for t in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$PLAT"; do
+  [ -e "$t" ] || die "missing $t"
+done
+echo "javac $(javac -version 2>&1 | tail -1), build-tools $(basename "$BT"), platform $(basename "$(dirname "$PLAT")")"
+
+APP=${1:-$HOME/mavix/app}
+OUT=${2:-$HOME/mavix/out}
+AAR=${3:-/tmp/aar}
+[ -d "$APP" ] || die "no app at $APP"
+[ -d "$AAR" ] || die "no engine jars at $AAR"
+
+# A test build must never be mistakable for a shipping artifact: it may not be
+# written to the shipping output dir, it gets its own file name, and it drops a
+# marker next to itself. Test builds go out on a test tag, never as a normal
+# release next to the real one.
+TESTBUILD=0
+case "${VNAME:-}" in
+  *test*|*TEST*)
+    TESTBUILD=1
+    case "$OUT" in
+      "$HOME/mavix/out"|"$HOME/mavix/out/") die "a test build cannot use the shipping output dir $OUT";;
+    esac
+    echo "=== TEST BUILD $VNAME - never publish this as a normal release ===";;
+esac
+
+stage "clean"
+rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/gen"
+cd "$APP"
+
+stage "resources (aapt2)"
+$BT/aapt2 compile --dir res -o "$OUT/res.zip"
+$BT/aapt2 link -o "$OUT/base.apk" -I $PLAT --manifest AndroidManifest.xml \
+  --java "$OUT/gen" --extra-packages com.yausername.youtubedl_android \
+  -A assets --min-sdk-version 26 --target-sdk-version 34 \
+  --version-code "${VCODE:-1}" --version-name "${VNAME:-1.0.0}" "$OUT/res.zip"
+[ -s "$OUT/base.apk" ] || die "aapt2 produced no base.apk"
+echo "resources: $(stat -c%s "$OUT/base.apk") bytes of base.apk"
+
+stage "compile (javac)"
+CP="$AAR/lib/classes.jar:$AAR/ffmpeg-classes.jar:$AAR/kotlin-stdlib.jar:$AAR/jackson-databind.jar:$AAR/jackson-core.jar:$AAR/jackson-annotations.jar:$AAR/commons-io.jar"
+if ! javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $PLAT -classpath "$CP" -d "$OUT/classes" \
+  $(find "$OUT/gen" -name '*.java') $(find src -name '*.java') > "$OUT/javac.log" 2>&1; then
+  echo "JAVAC FAILED - not dexing, not signing"
+  grep -v '^Note:' "$OUT/javac.log" | tail -40
+  exit 1
+fi
+[ -f "$OUT/classes/com/aethon/stash/MainActivity.class" ] || die "javac produced no MainActivity.class"
+echo "compile: $(find "$OUT/classes" -name '*.class' | wc -l) classes"
+
+stage "dex (d8)"
+LIBS="$AAR/lib/classes.jar $AAR/ffmpeg-classes.jar $AAR/youtubedl-common.jar $AAR/kotlin-stdlib.jar $AAR/jackson-databind.jar $AAR/jackson-core.jar $AAR/jackson-annotations.jar $AAR/commons-io.jar $AAR/commons-compress.jar"
+for j in $LIBS; do [ -f "$j" ] || die "missing jar $j"; done
+if ! $BT/d8 --lib $PLAT --min-api 24 --output "$OUT/dex" $(find "$OUT/classes" -name '*.class') $LIBS > "$OUT/d8.log" 2>&1; then
+  echo "D8 FAILED"
+  grep -vE '^Warning|Proguard' "$OUT/d8.log" | tail -30
+  exit 1
+fi
+[ -s "$OUT/dex/classes.dex" ] || die "d8 produced no classes.dex"
+echo "dex: $(stat -c%s "$OUT/dex/classes.dex") bytes, sha256 $(sha256sum "$OUT/dex/classes.dex" | cut -d' ' -f1)"
+
+stage "package (zip dex + libraries)"
+cp "$OUT/base.apk" "$OUT/unaligned.apk"
+(cd "$OUT/dex" && zip -q -X "$OUT/unaligned.apk" classes.dex)
+for abi in ${ABIS:-arm64-v8a armeabi-v7a}; do
+  mkdir -p "$OUT/lib/$abi"
+  n1=0; for f in "$AAR"/lib/jni/"$abi"/*.so; do [ -e "$f" ] && n1=$((n1+1)); done
+  n2=0; for f in "$AAR"/ffm/jni/"$abi"/*.so; do [ -e "$f" ] && n2=$((n2+1)); done
+  [ "$n1" -ge 1 ] || die "no engine libraries for $abi under $AAR/lib/jni"
+  [ "$n2" -ge 1 ] || die "no ffmpeg libraries for $abi under $AAR/ffm/jni"
+  cp "$AAR"/lib/jni/"$abi"/*.so "$OUT/lib/$abi/"
+  cp "$AAR"/ffm/jni/"$abi"/*.so "$OUT/lib/$abi/"
+  echo "libraries $abi: $n1 engine + $n2 ffmpeg"
+done
+(cd "$OUT" && zip -q -r -X unaligned.apk lib)
+
+stage "gate (class resolution + engine payloads)"
+"$HOME/mavix/check-links.sh" "$OUT/unaligned.apk" $LIBS || die "gate refused this build - not signing"
+
+if [ "${RUN_TESTS:-1}" = "1" ]; then
+  stage "unit tests"
+  [ -f "$AAR/json.jar" ] || die "$AAR/json.jar missing; cannot run the tests (set RUN_TESTS=0 to skip, and then say the build proves nothing about behaviour)"
+  TCP="$OUT/classes:$AAR/lib/classes.jar:$AAR/ffmpeg-classes.jar:$AAR/youtubedl-common.jar:$AAR/kotlin-stdlib.jar:$AAR/jackson-databind.jar:$AAR/jackson-core.jar:$AAR/jackson-annotations.jar:$AAR/commons-io.jar:$AAR/json.jar"
+  mkdir -p "$OUT/tests"
+  javac -nowarn -encoding UTF-8 -source 8 -target 8 -classpath "$TCP" -d "$OUT/tests" "$HOME/mavix/tests/Tests.java" || die "the tests did not compile"
+  if ! ( cd "$HOME/mavix" && java -cp "$OUT/tests:$TCP" Tests ) > "$OUT/tests.log" 2>&1; then
+    echo "TESTS FAILED"
+    grep -E '^FAIL|^RESULT' "$OUT/tests.log" | head -30
+    exit 1
+  fi
+  grep '^RESULT' "$OUT/tests.log"
+else
+  echo "=== stage: unit tests SKIPPED (RUN_TESTS=0) - this build proves nothing about behaviour"
+fi
+
+stage "align"
+$BT/zipalign -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
+[ -s "$OUT/aligned.apk" ] || die "zipalign produced nothing"
+
+stage "sign"
+$BT/apksigner sign --ks "$HOME/mavix/keystore.jks" --ks-pass pass:stashkey2026 --key-pass pass:stashkey2026 \
+  --out "$OUT/stash.apk" "$OUT/aligned.apk"
+[ -s "$OUT/stash.apk" ] || die "apksigner produced nothing"
+
+stage "verify signature"
+$BT/apksigner verify "$OUT/stash.apk" || die "the signed APK does not verify"
+$BT/apksigner verify --print-certs "$OUT/stash.apk" | grep -m1 'SHA-256 digest' || die "no certificate digest"
+
+if [ "$TESTBUILD" = "1" ]; then
+  mv "$OUT/stash.apk" "$OUT/stash-test-$VNAME.apk"
+  H=$(sha256sum "$OUT/stash-test-$VNAME.apk" | cut -d" " -f1)
+  [ ${#H} -eq 64 ] || die "could not hash the test build"
+  { echo "TEST BUILD ONLY - not a shipping artifact."; echo "versionName $VNAME versionCode ${VCODE:-1}"; echo "sha256 $H"; echo "Publish on a test tag marked pre-release, never as a normal release next to the shipping app."; } > "$OUT/TEST-ONLY.txt"
+  echo "TEST BUILD OK -> $OUT/stash-test-$VNAME.apk"; ls -lh "$OUT/stash-test-$VNAME.apk"; cat "$OUT/TEST-ONLY.txt"
+else
+  H=$(sha256sum "$OUT/stash.apk" | cut -d" " -f1)
+  [ ${#H} -eq 64 ] || die "could not hash the build"
+  echo "BUILD OK -> $OUT/stash.apk sha256 $H"; ls -lh "$OUT/stash.apk"
+fi
