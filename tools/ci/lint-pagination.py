@@ -36,6 +36,10 @@ MARKER_REASON = 10  # characters after the marker before an excuse counts as wri
 JS_LOOP = re.compile(r'for\s*\(\s*(?:let|var|const)?\s*(page|paged|p)\s*=\s*1\s*;\s*\1\s*<=\s*(\d+)\s*;')
 SH_LOOP = re.compile(r'for\s+(page|paged|p)\s+in\s+\$\(\s*seq\s+1\s+(\d+)\s*\)')
 PER_PAGE = re.compile(r'per_page=(\d+)')
+# A verdict printed with nothing measured: the same defect as a bounded read, one step further on. A
+# check that says PASS without saying what it read cannot be audited, and when it is wrong nobody can
+# tell from the log. Interpolation or a number means something was measured.
+BARE_VERDICT = re.compile(r'^\s*(echo|print\(|console\.log\(|Write-Host|printf)\b.*["\']\s*(PASS|VERDICT PASS|OK)\s*["\']\s*\)?\s*$')
 
 
 def escaped(lines, idx):
@@ -59,6 +63,8 @@ def scan(path):
             m = rx.search(line)
             if m and int(m.group(2)) < CAP and not escaped(lines, i):
                 out.append((path, i + 1, what % m.group(2) + ', so a list longer than that is read as the whole list', line.strip()))
+        if BARE_VERDICT.search(line) and not escaped(lines, i):
+            out.append((path, i + 1, 'prints a verdict with nothing measured in it, so the log cannot be audited', line.strip()))
         for m in PER_PAGE.finditer(line):
             # per_page=1 is the "newest one, please" idiom and is a decision, not a truncation; 2..99
             # asks for part of a list and looks like the whole of it.
@@ -80,7 +86,9 @@ for (let page = 1; page <= 2; page++) {
     short = 'for page in $(seq 1 5); do curl "x?per_page=50&page=$page"; done\n'
     tmp = tempfile.mkdtemp()
     paths = {}
-    for name, body in (('bad.mjs', bad), ('good.mjs', good), ('short.sh', short)):
+    bare = 'echo "PASS"\n'
+    measured = 'echo "PASS: $n routes answered"\n'
+    for name, body in (('bad.mjs', bad), ('good.mjs', good), ('short.sh', short), ('bare.sh', bare), ('measured.sh', measured)):
         p = os.path.join(tmp, name)
         open(p, 'w').write(body)
         paths[name] = p
@@ -97,8 +105,14 @@ for (let page = 1; page <= 2; page++) {
     if not hits_short:
         print('SELF-TEST FAIL: a planted shell loop over five pages was not flagged')
         ok = False
+    if not scan(paths['bare.sh']):
+        print('SELF-TEST FAIL: a planted bare PASS with nothing measured was not flagged')
+        ok = False
+    if scan(paths['measured.sh']):
+        print('SELF-TEST FAIL: a PASS that names what it measured was flagged anyway')
+        ok = False
     if ok:
-        print('SELF-TEST PASS: a planted fixed-page loop is flagged, an explained bound is not, a shell loop is flagged')
+        print('SELF-TEST PASS: a planted fixed-page loop is flagged, an explained bound is not, a shell loop is flagged, and a bare PASS is flagged while a measured one is not')
     return 0 if ok else 1
 
 
@@ -115,12 +129,12 @@ def main(argv):
     for path, line, why, text in hits:
         print('%s:%d: %s' % (os.path.relpath(path, ROOT), line, why))
         print('    %s' % text)
-    print('checked %d files, %d fixed-page listing(s)' % (len(files), len(hits)))
+    print('checked %d files, %d finding(s)' % (len(files), len(hits)))
     if hits:
         print('FAIL: page until a page comes back short and throw when a cap is hit with a full page;')
         print('      if a bound is genuinely right, say why on the line above with "%s <reason>"' % MARKER)
         return 1
-    print('PASS: no listing in this repo is read for a fixed number of pages')
+    print('PASS: no listing is read for a fixed number of pages, and no verdict is printed without what it measured')
     return 0
 
 
