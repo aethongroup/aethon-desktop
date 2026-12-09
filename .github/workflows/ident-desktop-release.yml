@@ -178,6 +178,39 @@ jobs:
           # fault. The build either produced the installer or this step fails.
           if [ "$ok" != "1" ]; then echo "electron-builder failed on all three attempts"; ls -l work/dist || true; exit 1; fi
           test -f "work/dist/${{ matrix.p }}-Payload.exe" || { echo "no payload at work/dist/${{ matrix.p }}-Payload.exe"; exit 1; }
+
+      - name: The payload alone, with the same folder (a measurement, not a verdict)
+        if: inputs.flake_only != 'true'
+        shell: pwsh
+        run: |
+          # Which side owns the crash: the shared wrapper that launches the payload with /S /D=, or
+          # the payload build itself? This runs the payload with no wrapper in the way, into the same
+          # Arabic-plus-space folder the gate uses, and says which one it is.
+          #
+          # It deliberately does not fail the run for the payload's own failure: the odd-path gate
+          # below is the verdict and it stays fatal. This step only routes the fix, so it fails solely
+          # on its own harness - no payload file, no folder - and never turns a payload crash into a
+          # second red for the same defect.
+          $p = "$PWD\work\dist\${{ matrix.p }}-Payload.exe"
+          if (-not (Test-Path $p)) { throw "HARNESS: no payload at $p, so this step cannot route anything" }
+          $d = "$env:RUNNER_TEMP\مجلد الاختبار\alone"
+          Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force $d | Out-Null
+          if (-not (Test-Path $d)) { throw "HARNESS: the Arabic-plus-space folder was not created at $d" }
+          Write-Host "payload: $p"
+          Write-Host "folder:  $d"
+          $argline = "/S /D=$d"
+          $pr = Start-Process -FilePath $p -ArgumentList $argline -PassThru
+          if (-not $pr.WaitForExit(300000)) { $pr.Kill(); Write-Host "ROUTE: the payload alone TIMED OUT"; exit 0 }
+          $code = $pr.ExitCode
+          $hex = '0x{0:x8}' -f ($code -band 0xffffffff)
+          $here = Test-Path (Join-Path $d "${{ matrix.p }}.exe")
+          Write-Host "payload alone: exit=$code ($hex) exe-in-that-folder=$here"
+          if ($here) {
+            Write-Host "ROUTE: the payload alone installs into an Arabic-plus-space folder, so the defect is in the shared wrapper that launches it, not in the payload build."
+          } else {
+            Write-Host "ROUTE: the payload alone fails the same way, so the defect is in the payload build and the wrapper is not the cause."
+          }
           psize=$(stat -c%s "work/dist/${{ matrix.p }}-Payload.exe")
           echo "payload bytes: $psize"
           if [ "$psize" -lt 20000000 ]; then echo "payload is too small to be an installer: $psize bytes"; exit 1; fi
@@ -288,14 +321,22 @@ jobs:
             $env:TMP = $tr; $env:TEMP = $tr
             Write-Host "TMP and TEMP for these installs: $tr"
           }
-          # Four shapes, each isolating one variable, because they fail for different reasons: a space
-          # alone, a non-ASCII letter alone, both, and a non-ASCII letter that is not Arabic with a
-          # space. Run 48348273458 passed the first two and crashed on the third (payload exit
-          # -1073741819, WER: payload.exe|System.dll|0x00001581|0xc0000005), which localises the crash
-          # to a non-ASCII segment that also contains a space. The cafe case separates "Arabic" from
-          # "non-ASCII", and it is not decoration: a user whose Windows profile name is Arabic and has a
-          # space in it gets exactly C:\Users\<arabic> <arabic>\... , so this is the shape the
-          # installer meets on his machine rather than a synthetic one.
+          # Four shapes, each isolating one variable, because they fail for different reasons.
+          # Run 48352947274: space PASS, arabic-no-space PASS, arabic-and-space FAIL (exit 1, nothing
+          # installed), cafe-and-space PASS.
+          #
+          # The cafe row is what names the mechanism, so do not drop it as decoration. The trigger is
+          # NOT "non-ASCII plus a space" - an accented e is non-ASCII, and "cafe dir" installed cleanly
+          # into the folder it was given. It is a segment the ANSI code page cannot represent, plus a
+          # space: the accented e exists in code page 1252 and Arabic does not, and the space is what
+          # re-splits the argument after the conversion. With no space there is no re-split, which is
+          # why arabic-no-space passes. The crash itself is inside the NSIS System plugin
+          # (payload exit -1073741819, WER: payload.exe|System.dll|0x00001581|0xc0000005, run
+          # 48348273458).
+          #
+          # And the shape is not synthetic: a Windows profile name that is Arabic with a space gives
+          # exactly C:\Users\<arabic> <arabic>\... , which is what the installer meets on that
+          # machine.
           foreach ($c in @(@{ n = "space"; d = "$env:RUNNER_TEMP\odd path\inst" }, @{ n = "arabic-no-space"; d = "$env:RUNNER_TEMP\مجلد\inst" }, @{ n = "arabic-and-space"; d = "$env:RUNNER_TEMP\مجلد الاختبار\inst" }, @{ n = "cafe-and-space"; d = "$env:RUNNER_TEMP\café dir\inst" })) {
             Get-Process IDENT -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
