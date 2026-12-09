@@ -23,7 +23,7 @@ const TOKEN = process.env.CF_API_TOKEN;
 const GH = process.env.GITHUB_TOKEN;
 const REPO = process.env.DL_REPO || 'aethongroup/aethon-desktop';
 const WORKER_FILE = new URL('./datum-dl-worker/worker.js', import.meta.url);
-const SCRIPTS = ['aethon-dl', 'datum-dl'];
+const SCRIPTS = (process.env.DL_SCRIPTS || 'aethon-dl,datum-dl').split(',').map((s) => s.trim()).filter(Boolean);
 const LIVE_ONLY = process.argv.includes('--live-only');
 
 if (!TOKEN) {
@@ -72,6 +72,24 @@ async function liveScript(name) {
   return i >= 0 ? text.slice(i + 2) : text;
 }
 
+/* The script endpoint hands back the newest UPLOAD, not the version that is serving. After a rollback
+ * those are different, and a check that only looks at the newest upload would call a rolled-back
+ * worker correct. So ask what is serving too. */
+async function servingAndUploaded(name) {
+  const get = async (path) => {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/workers/scripts/${name}${path}`, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    });
+    if (!r.ok) throw new Error(`${name}${path} answered ${r.status}`);
+    return r.json();
+  };
+  const dep = await get('/deployments?per_page=1');
+  const ver = await get('/versions?per_page=1');
+  const serving = (((dep.result || {}).deployments || [])[0] || {}).versions?.[0]?.version_id || '';
+  const uploaded = (((ver.result || {}).items || [])[0] || {}).id || '';
+  return { serving, uploaded };
+}
+
 async function releases() {
   const out = [];
   for (let page = 1; page <= 3; page++) {
@@ -108,12 +126,25 @@ for (const name of SCRIPTS) {
   const extra = [...liveTable].filter((l) => !repoTable.has(l));
   if (!missing.length && !extra.length) {
     console.log(`ok   [deployed] ${name} carries the same ${liveTable.size} product lines as this repo`);
-    continue;
+  } else {
+    failures++;
+    console.log(`FAIL [deployed] ${name} differs from this repo - the deployed router is not the one in main`);
+    for (const l of missing) console.log(`     in repo, not deployed: ${l}`);
+    for (const l of extra) console.log(`     deployed, not in repo: ${l}`);
   }
-  failures++;
-  console.log(`FAIL [deployed] ${name} differs from this repo - the deployed router is not the one in main`);
-  for (const l of missing) console.log(`     in repo, not deployed: ${l}`);
-  for (const l of extra) console.log(`     deployed, not in repo: ${l}`);
+  try {
+    const { serving, uploaded } = await servingAndUploaded(name);
+    if (serving && uploaded && serving !== uploaded) {
+      failures++;
+      console.log(`FAIL [serving] ${name} is serving version ${serving.slice(0, 8)} but the newest upload is ${uploaded.slice(0, 8)}`);
+      console.log('     that is a rollback, or a deploy that never went out: production is not the newest build');
+    } else if (serving) {
+      console.log(`ok   [serving] ${name} serves its newest upload (${serving.slice(0, 8)})`);
+    }
+  } catch (e) {
+    failures++;
+    console.log(`FAIL [serving] ${e.message}`);
+  }
 }
 
 if (!LIVE_ONLY) {
