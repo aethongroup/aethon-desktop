@@ -38,6 +38,11 @@ on:
         description: Version the desktop app carries (0.5.2)
         required: true
         type: string
+      expected_shell:
+        description: 'Shell the caller requires the site to be serving (nur-web-v69). Empty means the site is the only source of truth.'
+        required: false
+        default: ''
+        type: string
       icon:
         description: Path to a 1024 px icon in the repo
         required: true
@@ -64,6 +69,7 @@ on:
       site: { required: true, type: string }
       tag: { required: true, type: string }
       version: { required: true, type: string }
+      expected_shell: { required: false, type: string, default: '' }
       icon: { required: true, type: string }
       fetcher: { required: true, type: string }
       background: { required: false, type: string, default: '#05070f' }
@@ -84,6 +90,7 @@ env:
   SITE: ${{ inputs.site }}
   TAG: ${{ inputs.tag }}
   VERSION: ${{ inputs.version }}
+  EXPECTED_SHELL: ${{ inputs.expected_shell }}
   ICON: ${{ inputs.icon }}
   FETCHER: ${{ inputs.fetcher }}
   BACKGROUND: ${{ inputs.background }}
@@ -134,6 +141,17 @@ jobs:
           [ "$PKG_SHELL" = "$SHELL_BUILD" ] || {
             echo "FAIL: the assembled app carries shell '${PKG_SHELL:-none}', not the $SHELL_BUILD $SITE was serving when it was fetched"; exit 1; }
           echo "shell: $SITE served $SHELL_BUILD at fetch time, and the assembled app carries $PKG_SHELL"
+          # A caller may also demand a particular shell, and that is not a second source of truth: the
+          # site still says what it served, and this only refuses to ship when what it served is not what
+          # the caller was told to build. Empty is the default, so no existing caller changes, and the
+          # check above remains the only thing that decides what this package carries.
+          if [ -n "${EXPECTED_SHELL:-}" ] && [ "$SHELL_BUILD" != "$EXPECTED_SHELL" ]; then
+            echo "FAIL: this build was told to package shell $EXPECTED_SHELL, and $SITE is serving $SHELL_BUILD. The site has moved past the shell this dispatch named, so this package would carry a page the caller did not ask for."
+            exit 1
+          fi
+          if [ -n "${EXPECTED_SHELL:-}" ]; then
+            echo "shell demanded by the caller: $EXPECTED_SHELL, and $SITE is serving exactly that"
+          fi
       - name: Build the Linux packages
         run: |
           set -e

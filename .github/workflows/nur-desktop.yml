@@ -10,6 +10,11 @@ on:
         required: true
         default: '0.1.0'
         type: string
+      expected_shell:
+        description: 'Shell the site must be serving, e.g. nur-web-v69. Empty means whatever the site serves.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -25,6 +30,7 @@ jobs:
       site: https://merged.nur-bpc.pages.dev
       tag: nur-desktop-v${{ inputs.version }}
       version: ${{ inputs.version }}
+      expected_shell: ${{ inputs.expected_shell }}
       icon: nur-mark/nur-mark-1024.png
       fetcher: nur-desktop/fetch-nur-web.py
       background: '#F4EEDF'
