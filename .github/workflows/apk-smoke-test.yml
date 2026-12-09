@@ -265,21 +265,11 @@ jobs:
             adb exec-out screencap -p > ev/screen.png 2>/dev/null || true
             adb shell wm size | tr -d '\r' | sed 's/^/--- screen: /'
 
-            # The caller's own steps, run against the app that is now on screen: a tap, a keystroke,
-            # a force-stop and a relaunch. A flow that needs input cannot be judged from one
-            # screenshot, and describing it instead of running it is how "it goes straight in next
-            # time" becomes a claim. Whatever this does, a second whole-screen capture is taken
-            # afterwards so the state it reached is evidence and not a report.
-            if [ -n "${DRIVE:-}" ]; then
-              echo "--- driving the app"
-              printf '%s\n' "$DRIVE" > ev/drive.sh
-              bash ev/drive.sh 2>&1 | sed 's/^/drive: /' || echo "drive: (a step returned non-zero; the capture still happens)"
-              sleep 3
-              adb exec-out screencap -p > ev/screen2.png 2>/dev/null || true
-              echo "--- second capture: ev/screen2.png"
-              adb shell wm size | tr -d '\r' | sed 's/^/--- screen after drive: /'
-              adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -2 || true
-            fi
+            # The caller's own steps, in a script: the emulator runner gives every line of
+            # this script its own shell, so a block written here is a syntax error in its last
+            # line - which is how run 48426633220 went red after the app had already been
+            # installed, started and captured.
+            bash tools/smoke/run-drive.sh
 
             echo "--- what it wrote (its own data dir, if it is debuggable)"
             adb shell run-as "$PKG" ls -R /data/data/"$PKG" > ev/data-dir.txt 2>&1 || echo "(not readable: not debuggable)" | tee ev/data-dir.txt
