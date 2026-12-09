@@ -129,13 +129,22 @@ jobs:
             test -n "$LIVE" -a -n "$REPO" || { echo "FAIL: could not read a build id from the site or the tree"; exit 1; }
             LN=$(echo "${LIVE#v}" | grep -E '^[0-9]+$' || true)
             RN=$(echo "${REPO#v}" | grep -E '^[0-9]+$' || true)
-            test -n "$LN" -a -n "$RN" || { echo "FAIL: could not read a numeric build from live '$LIVE' or repo '$REPO'"; exit 1; }
-            if [ "$RN" -lt "$LN" ]; then
-              echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
-              exit 1
-            fi
-            if [ "$RN" -gt "$LN" ]; then
-              echo "WARN: the tree is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+            if [ -z "$LN" ] || [ -z "$RN" ]; then
+              # The builds here stopped being counters. A content id such as ve14b34e is derived from the
+              # tree's own bytes, so the only relation between the two that means anything is equality: a
+              # payload packed from a different tree than the one the site serves bundles a shell that is
+              # not live, which is the failure this step exists to stop. Ordering was the right test for
+              # the old counter ids and is still applied when both ids are counters.
+              test "$LIVE" = "$REPO" || { echo "FAIL: the site serves ${LIVE:-nothing} and this tree hashes to $REPO, so a payload packed now would bundle a shell that is not what is live. Deploy this tree, then pack again."; exit 1; }
+              echo "content ids agree: $LIVE is the tree's own bytes and the site serves it"
+            else
+              if [ "$RN" -lt "$LN" ]; then
+                echo "FAIL: the tree is $REPO and the site is serving $LIVE, so a payload from this tree would carry a shell older than the site it claims. Pull the deploy into $WEBDIR, then pack."
+                exit 1
+              fi
+              if [ "$RN" -gt "$LN" ]; then
+                echo "WARN: the tree is $REPO and the site is serving $LIVE, so that deploy is in flight or was never made. Packing $REPO anyway; both numbers go into the payload."
+              fi
             fi
           fi
           echo "SITE_BUILD_AT_PACK=$LIVE" >> "$GITHUB_ENV"
