@@ -51,6 +51,37 @@ jobs:
           # Each rule, read from the generator's own output: path and the asset it must land on.
           grep -E '^/(dl|latest)/[a-z0-9-]+/[a-z-]+ https://aethon-dl\.aethongroup\.workers\.dev/gh/' /tmp/dl/_redirects \
             | awk '{print $1" "$2}' > /tmp/rules.txt
+          # A release published after the site's own last build cannot be in the site yet, and the
+          # rebuild that puts it there runs on the release event and every fifteen minutes. Judging the
+          # site against a rule set derived from a feed newer than the site is a check that reports
+          # failure for a condition that is by design - it fired on EON 1.12.11 and on REDLINE 0.8.41
+          # and CORTEX 5.86.0 before that. So the window is made explicit: any rule whose expected
+          # asset was published after the site's build time is reported as lagging and is not a failure,
+          # and every other rule is still checked exactly as before. This does not widen a timeout; a
+          # route that is wrong for any other reason still fails.
+          python3 - <<'PY'
+          import json, urllib.request
+          built = ''
+          try:
+              built = (json.loads(urllib.request.urlopen('https://datum-dl.pages.dev/build.json', timeout=20).read()) or {}).get('generated') or ''
+          except Exception as e:
+              print('could not read the site build time (%s); every rule is checked' % e)
+          feed = json.load(open('/tmp/dl/versions.json'))
+          published = {}
+          for prod in (feed.get('products') or {}).values():
+              for v in prod.values():
+                  if isinstance(v, dict) and v.get('url'):
+                      published[v['url']] = v.get('published') or ''
+          keep, lag = [], []
+          for line in open('/tmp/rules.txt'):
+              path, want = line.split()
+              pub = published.get(want, '')
+              (lag if (built and pub and pub > built) else keep).append((path, want, pub))
+          open('/tmp/rules.txt', 'w').write(''.join('%s %s\n' % (p, w) for p, w, _ in keep))
+          print('site built %s; %d rule(s) to check, %d held back because the asset was published after that build' % (built, len(keep), len(lag)))
+          for p, w, pub in lag:
+              print('  lagging (not a failure): %s published %s' % (p, pub))
+          PY
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           check_route() {
             path="$1"; want="$2"
