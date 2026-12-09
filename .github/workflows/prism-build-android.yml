@@ -386,6 +386,10 @@ jobs:
             echo "FAIL: refusing to publish a debug-signed APK"; exit 1
           fi
           APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*-release.apk | head -1)
+          # PRISM's versionCode is derived from the version name and floored per package, read from the
+          # APK this run built - not from the workflow's inputs, which can disagree with it.
+          python3 tools/check-versioncode.py --apk "$APK"
+          python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo ${{ github.repository }} --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
           # A re-run must not quietly validate one build and ship another. If this tag already carries an
           # APK from an earlier attempt, that asset is deleted HERE, loudly, before this run uploads - so

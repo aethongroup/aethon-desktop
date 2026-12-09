@@ -504,6 +504,8 @@ jobs:
             echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
             echo "signing: $CERT"
           } > "$NOTES"
+          python3 tools/check-versioncode.py --apk "$GITHUB_WORKSPACE/Nour.apk"
+          python3 tools/release/apk-signing-audit.py --require-installable "$GITHUB_WORKSPACE/Nour.apk"
           gh release view "$TAG" --repo ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create "$TAG" --repo ${{ github.repository }} --title "نور Android $VERSION" --notes-file "$NOTES"
           gh release upload "$TAG" Nour.apk Nour.apk.txt --repo ${{ github.repository }} --clobber
