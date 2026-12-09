@@ -14,8 +14,8 @@
     "build:win": "node tools/build-win.mjs"
   },
   "devDependencies": {
-    "@electron/packager": "^19.0.0",
-    "electron": "^45.7.0",
-    "resedit": "^2.0.3"
+    "@electron/packager": "20.3.1",
+    "electron": "45.7.0",
+    "resedit": "3.1.1"
   }
 }
