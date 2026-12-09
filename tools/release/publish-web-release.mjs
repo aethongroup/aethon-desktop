@@ -188,10 +188,14 @@ async function main() {
   }
   if (!plan.needZip) console.log(`[web-release] the tag already carries ${assetName} with these exact bytes`);
 
-  /* Verify through the worker. refresh=1 bypasses its 600s release-list cache, which is the only way a
-     check run seconds after a publish can see the release it just made. */
-  const version = await (await fetch(`${worker}/version/${product}/web?refresh=1`, { headers: { 'cache-control': 'no-cache' } })).json();
-  const latest = await fetch(`${worker}/latest/${product}/web?refresh=1`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
+  /* Verify through the worker. refresh=1 bypasses its release-list cache, and the random `cb` gives the
+     edge a different cache key for the response itself: /version answers with max-age=300, so without it
+     a check seconds after a publish reads the previous build's body and calls a correct publish a
+     failure. That is exactly what happened at ve1ddae1 - the release was published and the router was
+     still answering with v6a2df01 from its own edge cache. */
+  const cb = Math.random().toString(36).slice(2);
+  const version = await (await fetch(`${worker}/version/${product}/web?refresh=1&cb=${cb}`, { headers: { 'cache-control': 'no-cache' } })).json();
+  const latest = await fetch(`${worker}/latest/${product}/web?refresh=1&cb=${cb}`, { redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
   const located = latest.headers.get('location');
   let file = null;
   if (located) {
