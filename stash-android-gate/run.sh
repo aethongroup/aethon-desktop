@@ -144,7 +144,10 @@ else
   adb shell input text 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 2
   shot 03-url-entered
   ui 03-url-entered
-  BTN=$(grep -o 'text="[^"]*"' ev/ui-03-url-entered.xml | sed 's/text="//;s/"$//' | grep -iE 'download|تحميل|fetch|grab|paste' | head -1)
+  # The download action, not the Paste button. This matched "paste" once, so the gate tapped Paste,
+  # nothing happened, and the run reported "nothing landed" about a run that never asked for anything.
+  BTN=$(grep -o 'text="[^"]*"' ev/ui-03-url-entered.xml | sed 's/text="//;s/"$//' \
+        | grep -iE 'download|تحميل|fetch|grab|formats|get formats' | grep -viE '^paste$' | head -1)
   if [ -z "$BTN" ]; then
     unmeasured "no button whose text reads as download was on the screen, so the tap was never made"
   else
@@ -162,6 +165,19 @@ PY
     set -- $COORD
     adb shell input tap "${1:-0}" "${2:-0}"; sleep 5
     shot 04-after-tap
+    # A tap is not a download. The only line that proves the app was asked for a format is the engine's
+    # own probe, which the sheet's thread writes after it initialises; without it the sheet never
+    # opened and nothing landing says nothing about the app.
+    adb logcat -d -s STASH:V > ev/logcat-after-tap.txt 2>/dev/null || true
+    if ! grep -q 'probe ' ev/logcat-after-tap.txt; then
+      sleep 10
+      adb logcat -d -s STASH:V > ev/logcat-after-tap.txt 2>/dev/null || true
+    fi
+    if grep -q 'probe ' ev/logcat-after-tap.txt; then
+      note "the engine was asked for a format: $(grep -m1 'probe ' ev/logcat-after-tap.txt | sed 's/.*STASH *: //')"
+    else
+      fail "the download was never started: \"$BTN\" was tapped, no probe line was written and the format sheet never opened, so this run asked for nothing"
+    fi
     for i in 1 2 3 4 5 6; do sleep 10; shot "05-wait-$i"; ui "05-wait-$i"; done
   fi
 fi
