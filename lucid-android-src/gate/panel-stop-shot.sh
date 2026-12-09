@@ -310,6 +310,21 @@ PYEOF
   note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
 fi
 
+# An ANR is a verdict about the app that no frame can explain on its own, so name it: which process,
+# when, and the trace if the image will give it up. Run 48234415544 ended with a Wait dialog on screen
+# and nothing in the kept log said which process had stopped answering.
+a root >/dev/null 2>&1
+ANR=$(a logcat -d 2>/dev/null | grep -E "ANR in |am_anr" | tail -3 | tr '\r\n' '  ')
+note "ANR: ${ANR:-none in the log}"
+if [ -n "${ANR:-}" ]; then
+  TR=$(a shell "ls -t /data/anr/ 2>/dev/null | head -1" | tr -d '\r')
+  note "the newest ANR trace on the device: ${TR:-none readable}"
+  if [ -n "${TR:-}" ]; then
+    a shell "cat /data/anr/$TR" 2>/dev/null | grep -E "^Cmd line:|^Subject:|\"main\" prio|at com.aethon.lucid" | head -20 > "$OUT/anr.txt"
+    note "ANR trace lines kept: $(wc -l < "$OUT/anr.txt" 2>/dev/null || echo 0) in anr.txt"
+  fi
+fi
+
 # The app's own lines, kept with the frames. Without them a verdict about the panel cannot say which
 # code path ran: 1.9.84 and 1.9.85 both produced a Settings dump and the log is what tells them apart.
 a logcat -d 2>/dev/null | grep -E 'LUCID-Control|ActivityTaskManager.*aethon.lucid' > "$OUT/full-control.log" || true
@@ -327,6 +342,7 @@ note "the app's log: $(wc -l < "$OUT/full-control.log" 2>/dev/null || echo 0) li
   echo "SHOT: screen $(screen_dp)"
   echo "SHOT: bottom edge: ${BOTTOM_EDGE:-unmeasured}"
   echo "SHOT: the panel is speaking Arabic: ${PANEL_ARABIC:-not asked}"
+  echo "SHOT: ANR: ${ANR:-none in the log}"
   echo "SHOT: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "SHOT: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/shot-verdict.txt"
