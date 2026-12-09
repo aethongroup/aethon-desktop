@@ -333,5 +333,6 @@ window.LUCIDTR["ar"] = {
   "Nothing to read": "لا يوجد نص",
   "Preparing…": "جارٍ التحضير…",
   "Audio saved ✓": "تم حفظ الصوت ✓",
-  "Save audio": "حفظ الصوت"
+  "Save audio": "حفظ الصوت",
+ "The preview did not open. Try again.": "المعاينة ما فتحتش. جرّب تاني."
 };

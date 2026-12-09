@@ -1,0 +1,90 @@
+{
+  "note": "Keys a pack carries that no string in i18n-src.json asks for. Unreferenced, not wrong: they cannot cause a missing translation, because no screen asks for them. Tracked here so a decision can be made later about whether they belong to another build.",
+  "generated_by": "tools/i18n-pack-gate.mjs",
+  "generated_at": "2026-12-09",
+  "packs_with_unreferenced_keys": 3,
+  "unreferenced_keys_total": 66,
+  "packs": {
+    "ar": {
+      "total_keys": 332,
+      "unreferenced": [
+        "No saved code yet. In any reply with code, tap “Save code”.",
+        "Kept on your device, and not removed when a chat is deleted.",
+        "code",
+        "Saved to codes",
+        "No saved attachments yet",
+        "Full backup exported ✓",
+        "Not a valid backup",
+        "Restored — reloading",
+        "No conversation",
+        "Popup blocked",
+        "Needs internet once to fetch the 3D library. After that it runs from cache.",
+        "Attachments not ready",
+        "Could not add the photo",
+        "Projects group chats. Deleting a project only removes its name; the chats stay.",
+        "No projects yet",
+        " chats",
+        "Project name",
+        "Removed; chats kept",
+        "Nothing to read",
+        "Preparing…",
+        "Audio saved ✓",
+        "Save audio"
+      ]
+    },
+    "ar-EG": {
+      "total_keys": 332,
+      "unreferenced": [
+        "No saved code yet. In any reply with code, tap “Save code”.",
+        "Kept on your device, and not removed when a chat is deleted.",
+        "code",
+        "Saved to codes",
+        "No saved attachments yet",
+        "Full backup exported ✓",
+        "Not a valid backup",
+        "Restored — reloading",
+        "No conversation",
+        "Popup blocked",
+        "Needs internet once to fetch the 3D library. After that it runs from cache.",
+        "Attachments not ready",
+        "Could not add the photo",
+        "Projects group chats. Deleting a project only removes its name; the chats stay.",
+        "No projects yet",
+        " chats",
+        "Project name",
+        "Removed; chats kept",
+        "Nothing to read",
+        "Preparing…",
+        "Audio saved ✓",
+        "Save audio"
+      ]
+    },
+    "ar-SA": {
+      "total_keys": 332,
+      "unreferenced": [
+        "No saved code yet. In any reply with code, tap “Save code”.",
+        "Kept on your device, and not removed when a chat is deleted.",
+        "code",
+        "Saved to codes",
+        "No saved attachments yet",
+        "Full backup exported ✓",
+        "Not a valid backup",
+        "Restored — reloading",
+        "No conversation",
+        "Popup blocked",
+        "Needs internet once to fetch the 3D library. After that it runs from cache.",
+        "Attachments not ready",
+        "Could not add the photo",
+        "Projects group chats. Deleting a project only removes its name; the chats stay.",
+        "No projects yet",
+        " chats",
+        "Project name",
+        "Removed; chats kept",
+        "Nothing to read",
+        "Preparing…",
+        "Audio saved ✓",
+        "Save audio"
+      ]
+    }
+  }
+}

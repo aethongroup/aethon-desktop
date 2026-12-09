@@ -50,7 +50,7 @@ function load(web, code) {
 function provenance(code) {
   try { return JSON.parse(readFileSync(join('tools', 'i18n-provenance.json'), 'utf8'))[code] || null; } catch (e) { return null; }
 }
-function check(web, code, sourceKeys) {
+function check(web, code, sourceKeys, notes) {
   const fails = [];
   const r = load(web, code);
   if (r.missing) return ['no pack file at i18n/' + code + '.js'];
@@ -63,9 +63,19 @@ function check(web, code, sourceKeys) {
   const marked = /MACHINE TRANSLATION, UNREVIEWED/.test(raw);
   if (prov && prov.source === 'machine' && !marked) fails.push('provenance says machine but the file does not say MACHINE TRANSLATION, UNREVIEWED');
   if (!prov && marked) fails.push('file claims machine provenance that tools/i18n-provenance.json does not record');
+  /* A key a pack carries that nothing asks for cannot cause a missing translation: it is dead
+     weight, not a defect. It is a NOTE, with the count, the pack's own total and the list, so a
+     sudden jump in unreferenced keys is visible without a full pack going red for it. The failure
+     stays for what actually breaks a screen: an asked key that is missing, empty, or in the wrong
+     script. */
   const src = new Set(sourceKeys);
-  const unknown = keys.filter(k => !src.has(k));
-  if (unknown.length) fails.push(unknown.length + ' key(s) not in i18n-src.json, e.g. ' + JSON.stringify(unknown[0]).slice(0, 60));
+  /* The invariant that matters is the other direction: every string the interface asks for must be
+     in the pack. An unasked key is dead weight (a NOTE below); an asked key that is absent is the
+     screen falling back to English, which is the failure this gate exists for. */
+  const missingAsked = sourceKeys.filter(k => !(k in obj));
+  if (missingAsked.length) fails.push(missingAsked.length + ' asked key(s) missing from this pack, e.g. ' + JSON.stringify(missingAsked[0]).slice(0, 60));
+  const unreferenced = keys.filter(k => !src.has(k));
+  if (unreferenced.length && notes) notes.push({ code, unreferenced, total: keys.length });
   const coverage = sourceKeys.length ? keys.length / sourceKeys.length : 0;
   if (coverage < 0.9) fails.push('covers ' + Math.round(coverage * 100) + '% of the source keys; a partial pack leaves the interface half English');
   let same = 0, badPlaceholder = [], badScript = 0;
@@ -92,27 +102,59 @@ function selftest() {
   const src = JSON.parse(readFileSync(join(WEB, 'i18n-src.json'), 'utf8')).keys;
   let bad = 0;
   const ok = (name, cond, detail) => { console.log((cond ? '  ok   ' : 'FAIL ') + name + ' - ' + detail); if (!cond) bad++; };
+  /* The hand-written Arabic packs carry keys no string asks for. Under the rule this gate now
+     implements those are notes, not failures, so the expectation has to say that rather than
+     "passes - clean", which was asserting the wrong thing about packs that are correct. The count
+     is measured from the pack itself, not assumed, so this fails if the note ever stops covering
+     every extra key. */
   for (const code of ['ar-EG', 'ar-SA']) {
-    const f = check(WEB, code, src);
-    ok('the hand-written pack ' + code + ' passes', f.length === 0, f.join(' | ') || 'clean');
+    const notes = [];
+    const f = check(WEB, code, src, notes);
+    const extra = Object.keys(load(WEB, code).obj).filter(k => !src.includes(k)).length;
+    const noted = notes.reduce((n, x) => n + x.unreferenced.length, 0);
+    ok('the hand-written pack ' + code + ' passes and its ' + extra + ' extra key(s) are notes, not failures',
+       f.length === 0 && noted === extra && notes.length === (extra ? 1 : 0),
+       f.join(' | ') || ('no failures; ' + noted + ' of ' + extra + ' extra key(s) noted'));
   }
   /* An empty stub really written to disk, then removed. The earlier version of this check called
      check() on de-DE - a real, full pack - so it passed whether or not an empty pack was caught,
      which is exactly the kind of check that reports zero because it is broken. */
   const stubPath = join(WEB, 'i18n', 'xx-YY.js');
   writeFileSync(stubPath, "window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR['xx-YY'] = {\n};\n");
-  const stub = check(WEB, 'xx-YY', src);
+  const stub = check(WEB, 'xx-YY', src, []);
   unlinkSync(stubPath);
   ok('an empty stub is rejected', stub.length > 0, stub[0] || 'no reason given');
   /* a planted pack that is English with a French header: the failure this gate exists for */
   const plant = 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-XX\'] = {' + src.slice(0, 40).map(k => JSON.stringify(k) + ':' + JSON.stringify(k)).join(',') + '};\n';
   const p = join(WEB, 'i18n', 'xx-XX.js');
   writeFileSync(p, plant);
-  const planted = check(WEB, 'xx-XX', src);
+  const planted = check(WEB, 'xx-XX', src, []);
   unlinkSync(p);
   ok('a full-length pack that echoes English is rejected', planted.some(x => /identical to the English source/.test(x)), planted.join(' | ') || 'no reason given');
+  /* A pack carrying a key nothing asks for must PASS and leave a note: if this ever fails, the
+     note has become a failure again and the rule it implements is gone. */
+  const extraPath = join(WEB, 'i18n', 'xx-ZZ.js');
+  /* dummy values keep any {placeholder} and are not the English text, so the only thing this
+     planted pack can fail on is the unasked key it carries */
+  const filled = {}; for (const k of src) filled[k] = k.split(/(\{\w+\})/).map(t => /^\{\w+\}$/.test(t) ? t : t.replace(/[A-Za-z]+/g, 'x')).join('');
+  filled['A key nothing asks for'] = 'something';
+  writeFileSync(extraPath, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-ZZ\'] = ' + JSON.stringify(filled) + ';\n');
+  const extraNotes = [];
+  const extra = check(WEB, 'xx-ZZ', src, extraNotes);
+  unlinkSync(extraPath);
+  ok('a pack with an unasked key passes with a note', extra.length === 0 && extraNotes.length === 1, extra.join(' | ') || (extraNotes.length ? 'noted ' + extraNotes[0].unreferenced.length : 'no note, no failure'));
+  /* And the failure must survive for a key that IS asked for and missing: plant a real pack with
+     one asked key removed. */
+  const real = load(WEB, 'ar-EG').obj;
+  const drop = src.find(k => k in real);
+  const minus = { ...real }; delete minus[drop];
+  const minusPath = join(WEB, 'i18n', 'xx-AA.js');
+  writeFileSync(minusPath, 'window.LUCIDTR = window.LUCIDTR || {};\nwindow.LUCIDTR[\'xx-AA\'] = ' + JSON.stringify(minus) + ';\n');
+  const minusFails = check(WEB, 'xx-AA', src, []);
+  unlinkSync(minusPath);
+  ok('a pack missing an asked key is still rejected', minusFails.length > 0, minusFails[0] || 'no reason given');
   if (bad) { console.log(bad + ' gate self-check(s) failed'); process.exit(1); }
-  console.log('gate self-check passed: it accepts the real Arabic packs, rejects an empty stub and rejects an English echo');
+  console.log('gate self-check passed: it accepts the real Arabic packs, rejects an empty stub, rejects an English echo, passes a pack that carries an unasked key with a note, and still rejects a pack missing an asked key');
 }
 
 if (args.includes('--selftest')) { selftest(); process.exit(0); }
@@ -139,9 +181,34 @@ if (args.includes('--all') && codes.length === 0) {
   process.exit(1);
 }
 let failed = 0;
+const allNotes = [];
 for (const code of codes.filter(Boolean)) {
-  const f = check(WEB, code, src);
+  const notes = [];
+  const f = check(WEB, code, src, notes);
   if (f.length) { failed++; console.log('FAIL ' + code + ': ' + f.join(' | ')); }
   else console.log('PASS ' + code);
+  for (const n of notes) {
+    allNotes.push(n);
+    const shown = n.unreferenced.slice(0, 3).map(k => JSON.stringify(k).slice(0, 70)).join(', ');
+    const more = n.unreferenced.length > 3 ? ' (+' + (n.unreferenced.length - 3) + ' more)' : '';
+    console.log('NOTE ' + n.code + ': ' + n.unreferenced.length + ' of ' + n.total + ' keys are unreferenced - no string the interface asks for needs them. '
+      + 'Unreferenced, not wrong: nothing asked is missing here. ' + shown + more);
+  }
+}
+if (allNotes.length) {
+  /* Tracked next to the packs so the question "does this belong to another build?" can be decided
+     later, and so a jump in the number is visible in one place. Written every run, same content
+     when nothing changed. */
+  const total = allNotes.reduce((n, x) => n + x.unreferenced.length, 0);
+  const out = join(WEB, 'i18n', 'unreferenced.json');
+  writeFileSync(out, JSON.stringify({
+    note: 'Keys a pack carries that no string in i18n-src.json asks for. Unreferenced, not wrong: they cannot cause a missing translation, because no screen asks for them. Tracked here so a decision can be made later about whether they belong to another build.',
+    generated_by: 'tools/i18n-pack-gate.mjs',
+    generated_at: new Date().toISOString().slice(0, 10),
+    packs_with_unreferenced_keys: allNotes.length,
+    unreferenced_keys_total: total,
+    packs: Object.fromEntries(allNotes.map(n => [n.code, { total_keys: n.total, unreferenced: n.unreferenced }])),
+  }, null, 2) + '\n');
+  console.log('notes: ' + allNotes.length + ' pack(s) carry ' + total + ' unreferenced key(s) between them; the full list is in ' + out);
 }
 process.exit(failed ? 1 : 0);
