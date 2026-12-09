@@ -60,7 +60,7 @@ jobs:
             if (Test-Path $u) {
               $up = Start-Process -FilePath $u -ArgumentList "/S" -PassThru
               if (-not $up.WaitForExit(120000)) { $up.Kill(); Write-Host "uninstaller timed out" } else { Write-Host "cycle$c uninstall exit $($up.ExitCode)" }
-            } else { Write-Host "cycle$c: no uninstaller in $env:RUNNER_TEMP\cyc$c-a" }
+            } else { Write-Host "cycle$($c): no uninstaller in $env:RUNNER_TEMP\cyc$c-a" }
             Start-Sleep -Seconds 3
             $b = Install "$env:RUNNER_TEMP\cyc$c-b"
             $rows += [pscustomobject]@{ step = "cycle$c install 2 (after an uninstall)"; exit = $b.exit; secs = $b.secs; exe = $b.exe }
