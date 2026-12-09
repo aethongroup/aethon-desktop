@@ -168,7 +168,11 @@ jobs:
           # this same tree. Its bytes land in site-copy and never in the package.
           python3 eon-android-src/gate/fetch-live.py https://aethon-eon.pages.dev eon-android-src/site-copy
           cat eon-android-src/live-pins.json
-          SITEVER=$(python3 -c "import json;print(json.load(open('eon-android-src/site-copy/version.json')).get('version',''))")
+          # The snapshot fetch-live.py wrote, read as a file that has to be there. Run 48318391198
+          # died here on FileNotFoundError, which is the harness not producing what it then asserts on.
+          SVF=eon-android-src/site-copy/version.json
+          [ -f "$SVF" ] || { echo "HARNESS: $SVF is missing - fetch-live.py was supposed to write it"; exit 3; }
+          SITEVER=$(python3 -c "import json;print(json.load(open('$SVF')).get('version',''))")
           echo "site version: ${SITEVER:-<unreadable>}, this APK must carry $VERSION"
           if [ "$SITEVER" != "$VERSION" ]; then
             echo "FAIL: the site serves version ${SITEVER:-<unreadable>} and this build would carry $VERSION."
@@ -182,7 +186,11 @@ jobs:
           # 1.12.12: a build made then would have passed every existing check, packaged the older
           # payload, and shipped it under the newer versionName - the same defect with a new number on
           # it. So the version the site publishes has to be the version this APK is about to carry.
-          SITEVER=$(curl -fsS https://aethon-eon.pages.dev/version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))")
+          # The same value from the live site. A curl that cannot reach it is the harness, not the
+          # site serving the wrong version: the two failures print the same "FAIL: the site serves
+          # version <unreadable>" line, and one of them is a network hiccup.
+          SITEVER=$(curl -fsS https://aethon-eon.pages.dev/version.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('version',''))") \
+            || { echo "HARNESS: could not fetch https://aethon-eon.pages.dev/version.json, so the site-version assertion could not run"; exit 3; }
           echo "site version: ${SITEVER:-<unreadable>}, this APK must carry $VERSION"
           if [ "$SITEVER" != "$VERSION" ]; then
             echo "FAIL: the site serves version ${SITEVER:-<unreadable>} and this build would carry $VERSION."

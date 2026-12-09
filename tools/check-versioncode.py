@@ -26,6 +26,7 @@ Usage:
 Exit 0 when it holds, 1 with the reason when it does not.
 """
 import argparse
+import os
 import re
 import sys
 
@@ -166,6 +167,22 @@ def record(path, package, code):
     return True
 
 
+def require_path(path, what):
+    """A path this check was told to read, checked before it is read.
+
+    A missing APK or gradle file is the harness not producing the thing it is checking, and it used to
+    surface as "FAIL: [Errno 2] No such file or directory", which reads as the product being wrong.
+    It exits 3 and says HARNESS: instead, so a run log can tell the two apart.
+    """
+    if not path:
+        print("HARNESS: %s has no path set at all - the harness was supposed to name one" % what)
+        raise SystemExit(3)
+    if not os.path.exists(path):
+        print("HARNESS: %s is missing at %s - the harness did not produce it, so nothing was checked"
+              % (what, path))
+        raise SystemExit(3)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--apk", help="the APK whose own manifest is read: package, versionCode, versionName")
@@ -177,6 +194,10 @@ def main(argv=None):
     ap.add_argument("--record", action="store_true",
                     help="after a pass, raise this package's floor to the code just verified")
     args = ap.parse_args(argv)
+    for given, what in ((args.apk, "the APK to read"), (args.gradle, "the build.gradle to read")):
+        if given:
+            require_path(given, what)
+    require_path(args.floor, "the floor file")
     # There is deliberately no --code. A code typed into a workflow is a code nobody derived, and the
     # one that broke Al-Mahdi's installs was typed.
 

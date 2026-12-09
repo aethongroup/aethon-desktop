@@ -144,7 +144,8 @@ def main():
         raise SystemExit('FAIL: the live page carries content fingerprint %r, which is not eight hex '
                          'digits' % fingerprint)
     try:
-        live_version = json.loads(fetch('version.json').decode('utf-8', 'replace'))
+        version_bytes = fetch('version.json')
+        live_version = json.loads(version_bytes.decode('utf-8', 'replace'))
     except Exception as exc:
         raise SystemExit('FAIL: the site served no readable /version.json (%s), so the page\'s stamp '
                          'cannot be held to anything' % exc)
@@ -154,6 +155,12 @@ def main():
     if live_version.get('fingerprint') != fingerprint:
         raise SystemExit('FAIL: the page says fingerprint %r and /version.json says %r; the two must '
                          'agree' % (fingerprint, live_version.get('fingerprint')))
+    # The workflow holds the site's version to the version the APK must carry by reading
+    # site-copy/version.json, and this script used to fetch and validate /version.json without ever
+    # writing it out - so that assertion could not run: run 48318391198 died on FileNotFoundError
+    # there. The file the assertion reads is now written by the step that fetched it, from the same
+    # bytes that were just checked, so the two cannot drift apart again.
+    got['version.json'] = version_bytes
     print('live build id %s and content fingerprint %s, both agreeing with /version.json'
           % (build_id, fingerprint))
     # The stamp the build was told to ship, when one was named. The site deploys

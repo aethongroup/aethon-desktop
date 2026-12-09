@@ -49,6 +49,17 @@ PERSIST_EXPECT=${PERSIST_EXPECT:-readable=true kept=1}
 
 EV=${EV:-ev}
 mkdir -p "$EV"
+
+# Everything this harness reads that it did not itself create is checked here, before any of it is
+# used. Run 48316409821 read a focus line from a window that had not appeared yet, and 48313610867
+# tapped a coordinate belonging to a screen that was gone; both are the same shape - the harness
+# assuming a thing exists. A missing input now says HARNESS: and exits 3, which is neither FAIL nor
+# COULD-NOT-RUN, because the product was never reached.
+. "$(dirname "$0")/../ci/harness.sh"
+need_cmd adb
+need_file "$INSTALL_APK" "the older build to install first" "the caller"
+need_file "$UPDATE_APK" "the newer build the feed offers" "the caller"
+need_file "$FEED_JSON" "the feed document to serve" "the caller"
 FAILS=0
 COULDNOT=0
 
@@ -122,9 +133,22 @@ serve() {
   return 1
 }
 
+# The screen, or nothing at all. The device copy is deleted first and the local copy with it, because
+# a dump that fails leaves the previous screen in place: run 48316409821 tapped 542 1720, a coordinate
+# that belonged to the sheet it had already left, and a stale dump is how a harness drives a screen
+# that is not there. A dump that does not arrive is HARNESS, not a product fault, and it is retried
+# three times first because the first dump after a window change often lands on a half-drawn frame.
 dump_ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+  local i
+  for i in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    rm -f /tmp/ui.xml
+    adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+    if [ -s /tmp/ui.xml ] && grep -q '<hierarchy' /tmp/ui.xml 2>/dev/null; then return 0; fi
+    sleep 1
+  done
+  harness_missing "the UI dump is empty or is not a hierarchy after 3 tries - the harness could not see the screen it was about to tap, so nothing was tapped"
 }
 
 # Taps the first node whose text or content-desc matches one of the labels, case-insensitively.
