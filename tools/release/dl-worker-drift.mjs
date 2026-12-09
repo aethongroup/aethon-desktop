@@ -161,6 +161,9 @@ if (!LIVE_ONLY) {
   const NOT_A_ROUTE = [
     [/-payload-v[0-9a-z]+$/, 'build payload bundle consumed by the app, not a download route'],
     [/-android-store-v[\d.]+$/, 'store build, deliberately never offered as an update (AppGallery 3.9)'],
+    // Classified in writing, not by omission: a release that is deliberately not routed says so here,
+    // with who decided and when, so the check keeps failing for everything nobody has classified.
+    [/^stash-android-v/, 'STASH: built and shipped to him directly, not on the public site until he says so (main, 2026-12-09)'],
   ];
   const unclassified = [];
   const ignored = [];
@@ -173,6 +176,7 @@ if (!LIVE_ONLY) {
     unclassified.push({ tag, published: r.published_at, assets: r.assets.map((a) => a.name) });
   }
   if (ignored.length) console.log(`     (${ignored.length} tag(s) are not routes by design: ${ignored.slice(0, 3).map((i) => i.tag).join(', ')}${ignored.length > 3 ? ', ...' : ''})`);
+  for (const i of ignored) if (/shipped to him/.test(i.why)) console.log(`     classified, not routed: ${i.tag} - ${i.why}`);
   if (!unclassified.length) {
     console.log(`ok   [releases] all ${rel.length} releases either classify into a family the router knows or are not routes`);
   } else {
