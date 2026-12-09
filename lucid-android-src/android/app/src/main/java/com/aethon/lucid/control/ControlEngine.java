@@ -172,10 +172,18 @@ public final class ControlEngine {
                             + "Step " + state.step + "/" + TOTAL_STEPS + ", last look: " + lastSearch);
                     /* Says what happened and what did not: the task stopped, phone control did not.
                        It does not claim the screen was broken, because from here the app cannot tell
-                       a screen that stopped answering from its own read that never came back. */
-                    endTask("stalled", "This task stopped making progress for " + (STALL_MS / 1000)
-                            + " seconds while I was on step " + Math.max(1, state.step) + " of " + TOTAL_STEPS
-                            + ", so I stopped it. Phone control is still on - press Start to try again.");
+                       a screen that stopped answering from its own read that never came back.
+                       Both languages, the way the panel's setup block already reads: the English
+                       line first, because every other sentence the app writes is English, and the
+                       Arabic line under it, because Arabic is the language he reads. */
+                    int at = Math.max(1, state.step);
+                    String en = "This task stopped making progress for " + (STALL_MS / 1000)
+                            + " seconds while I was on step " + at + " of " + TOTAL_STEPS
+                            + ", so I stopped it. Phone control is still on - press Start to try again.";
+                    String ar = "توقّف هذا الطلب " + (STALL_MS / 1000) + " ثانية دون أي تقدّم وهو في الخطوة "
+                            + at + " من " + TOTAL_STEPS
+                            + "، فأوقفته. التحكّم بالهاتف ما زال مفعّلًا، اضغط زر البدء للمحاولة من جديد.";
+                    endTask("stalled", en + "\n" + ar);
                     return;
                 }
             }
