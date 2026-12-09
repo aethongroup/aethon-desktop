@@ -48,6 +48,24 @@ class EnglishPaintedFilter(unittest.TestCase):
         self.assertEqual(ac.expected_dir('hi'), 'ltr')
         self.assertEqual(ac.expected_dir('ru'), 'ltr')
 
+    def test_the_script_follows_the_language(self):
+        self.assertEqual(ac.script_of('ja')[0], 'japanese')
+        self.assertEqual(ac.script_of('ru')[0], 'cyrillic')
+        self.assertEqual(ac.script_of('hi')[0], 'devanagari')
+        self.assertEqual(ac.script_of('he')[0], 'hebrew')
+        self.assertEqual(ac.script_of('ur')[0], 'arabic')
+        self.assertEqual(ac.script_of('fr')[0], 'latin')
+
+    def test_in_script_lines_count_the_expected_script(self):
+        # A Japanese page with one English line on it: one in-script line, and none of them Cyrillic.
+        ja = [u'\u30d7\u30ed\u30b8\u30a7\u30af\u30c8', 'Projects']
+        self.assertEqual(len(ac.in_script_lines(ja, 'ja')), 1)
+        self.assertEqual(len(ac.in_script_lines(ja, 'ru')), 0)
+        ru = [u'\u041f\u0440\u043e\u0435\u043a\u0442\u044b', 'Projects']
+        self.assertEqual(len(ac.in_script_lines(ru, 'ru')), 1)
+        # The floor is the number the passing Arabic runs justify, not a guess.
+        self.assertEqual(ac.SCRIPT_MIN, 20)
+
     def test_a_half_translated_line_is_mixed(self):
         half = u'\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a Settings'
         self.assertEqual(ac.mixed_lines([half]), [half])
