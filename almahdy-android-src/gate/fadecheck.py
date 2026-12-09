@@ -101,6 +101,55 @@ def dist(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
 
 
+# The patch is chosen from the frames, not pinned in this file. A patch chosen once is a guess about a
+# page that changes: run 48352706547 measured its top-left 40x40 at rgb(246,241,235) on the page and
+# rgb(244,239,232) on the cover - 4.3 apart, the same cream - while the rest of that page was #11161d,
+# and two bare-page frames differed by 330.8 in that corner because the page's own header was moving
+# through it. The judge refused, correctly, and the run went unmeasured for a choice nobody re-checked.
+GRID_W, GRID_H = 18, 40     # cells; 60x60 px each on a 1080x2400 device
+
+
+def grid(path):
+    """One frame as a coarse grid of mean colours: {(col, row): (r, g, b)}, or None."""
+    r = subprocess.run(['magick', path, '-resize', '%dx%d!' % (GRID_W, GRID_H), '-depth', '8', 'txt:-'],
+                       capture_output=True, text=True)
+    cells = {}
+    for line in (r.stdout or '').splitlines():
+        m = re.match(r'^(\d+),(\d+):\s*\((\d+),(\d+),(\d+)', line)
+        if m:
+            cells[(int(m.group(1)), int(m.group(2)))] = (
+                float(m.group(3)), float(m.group(4)), float(m.group(5)))
+    if len(cells) != GRID_W * GRID_H:
+        return None
+    return cells
+
+
+def choose_cell(grids, after_ids, first_id, cover_rgb, w, h):
+    """The cell where the cover and the page are furthest apart and the page is steadiest.
+
+    The cover is one flat fill, so almost every cell starts at the fill; the cell that is worth reading
+    is the one the page fills with something else and leaves alone between frames. A cell that shows
+    the fill in the first frame inside the window is preferred, because there 0 is a fact rather than an
+    assumption - and when the app cut, no cell can show the fill and the preference simply does not
+    apply.
+    """
+    best = None
+    for col in range(w):
+        for row in range(h):
+            page_vals = [grids[j][(col, row)] for j in after_ids if (col, row) in grids[j]]
+            if len(page_vals) < 2:
+                continue
+            page = tuple(sum(v[i] for v in page_vals) / len(page_vals) for i in range(3))
+            span = dist(page, cover_rgb)
+            noise = max([dist(a, b) for a in page_vals for b in page_vals] or [0.0])
+            first = grids[first_id].get((col, row))
+            cover_like = first is not None and dist(first, cover_rgb) <= 25.0
+            score = span - 2.0 * noise + (1000.0 if cover_like else 0.0)
+            if best is None or score > best[0]:
+                best = (score, (col, row), page, span, noise, cover_like)
+    return best
+
+
 # The thresholds are measured, not chosen. Two frames that are both known to be the bare page - the
 # first taken after the app logged the cover gone and a later one from the same burst - give the
 # instrument's own noise floor for this run, on this emulator, at this cadence. Everything else is
@@ -223,7 +272,6 @@ def main():
     # 48344368870 read 19.89 from the fill at 128 ms into a 1200 ms fade, and that is what the full
     # cover reads too. It also replaces the two-threshold noise floor taken from two moving page
     # frames, which came to 81 of 255 in that run and swamped every blend it was meant to detect.
-    patch = os.environ.get('FADE_PATCH', '40x40+8+8')
     cover_rgb, cover_raw = cover_colour()
     if cover_rgb is None:
         print('NOT MEASURED: the cover colour was not passed in as COVER_FILL (got %r), so this judge '
@@ -233,58 +281,97 @@ def main():
         print('FADE_BLEND=none')
         return 2
     print('cover fill: %s, from the app\'s own firstframe line' % cover_raw)
-    page_means = []
-    for j, _u in after:
-        m = patch_mean(os.path.join(d, 'f%02d.png' % j), patch)
-        if m:
-            page_means.append(m)
-    if not page_means:
-        print('NOT MEASURED: the patch %s could not be read from any frame taken after the cover was '
-              'gone, so there is no page colour to measure against' % patch)
+
+    # Every frame once, as a grid, and then the patch is chosen from what the frames actually show.
+    grids = {}
+    for i, _ub, _ua in frames:
+        g = grid(os.path.join(d, 'f%02d.png' % i))
+        if g:
+            grids[i] = g
+    after_ids = [j for j, _u in after if j in grids]
+    if len(after_ids) < 2:
+        print('NOT MEASURED: %d frame(s) taken after the cover was gone could be read as a grid, and '
+              'the page needs two to be told from its own movement' % len(after_ids))
         print('FADE_BLEND=none')
         return 2
-    page_rgb = page_means[0]
-    span = dist(page_rgb, cover_rgb)
-    noise = max([dist(a, b) for a in page_means for b in page_means] or [0.0])
-    print('patch %s: cover rgb(%.0f,%.0f,%.0f), page rgb(%.0f,%.0f,%.0f), %.1f apart on this run; two '
-          'bare-page frames differ by %.1f'
-          % (patch, cover_rgb[0], cover_rgb[1], cover_rgb[2], page_rgb[0], page_rgb[1], page_rgb[2],
+    first_id = inside[0][0]
+    if first_id not in grids:
+        print('NOT MEASURED: the first frame inside the window could not be read, so there is no frame '
+              'at the cover end to anchor the coordinate')
+        print('FADE_BLEND=none')
+        return 2
+    pinned = os.environ.get('FADE_PATCH')
+    if pinned:
+        m = re.match(r'^(\d+)x(\d+)\+([0-9]+)\+([0-9]+)$', pinned)
+        if not m:
+            print('NOT MEASURED: FADE_PATCH %r is not a WxH+X+Y patch' % pinned)
+            print('FADE_BLEND=none')
+            return 2
+        cell = None
+        px, py = int(m.group(3)), int(m.group(4))
+        print('patch: pinned to %s by FADE_PATCH' % pinned)
+        def value_of(i):
+            return patch_mean(os.path.join(d, 'f%02d.png' % i), pinned)
+        page_vals = [v for v in (value_of(j) for j in after_ids) if v]
+        if len(page_vals) < 1:
+            print('NOT MEASURED: the pinned patch could not be read from the frames after the cover')
+            print('FADE_BLEND=none')
+            return 2
+        page_rgb = tuple(sum(v[i] for v in page_vals) / len(page_vals) for i in range(3))
+        span = dist(page_rgb, cover_rgb)
+        noise = max([dist(a, b) for a in page_vals for b in page_vals] or [0.0])
+        where = pinned
+    else:
+        best = choose_cell(grids, after_ids, first_id, cover_rgb, GRID_W, GRID_H)
+        if best is None:
+            print('NOT MEASURED: no cell of the grid could be read from the frames')
+            print('FADE_BLEND=none')
+            return 2
+        _score, cell, page_rgb, span, noise, cover_like = best
+        col, row = cell
+        where = 'cell %d,%d of an %dx%d grid' % (col, row, GRID_W, GRID_H)
+        first = grids[first_id][cell]
+        print('patch: chosen from the frames - %s, which on this page is rgb(%.0f,%.0f,%.0f) against '
+              'the cover\'s rgb(%.0f,%.0f,%.0f), %.1f apart; the first frame inside the window reads '
+              'rgb(%.0f,%.0f,%.0f) there%s'
+              % (where, page_rgb[0], page_rgb[1], page_rgb[2], cover_rgb[0], cover_rgb[1], cover_rgb[2],
+                 span, first[0], first[1], first[2],
+                 '' if cover_like else ', which is not the cover - this page may have cut'))
+
+    # The coordinate's two ends have to be far enough apart for the coordinate to mean anything. If the
+    # page's colour there matched the cover's, every frame would read the same value, a cut would read
+    # as a stall at worst, and the judge would have quietly stopped measuring.
+    print('patch %s: page rgb(%.0f,%.0f,%.0f) against the cover rgb(%.0f,%.0f,%.0f), %.1f apart on this '
+          'run; two bare-page frames differ by %.1f'
+          % (where, page_rgb[0], page_rgb[1], page_rgb[2], cover_rgb[0], cover_rgb[1], cover_rgb[2],
              span, noise))
-    # The coordinate's two ends have to be far enough apart on this patch for the coordinate to mean
-    # anything. If the page's colour in that corner happened to match the cover's, every frame would
-    # read the same value, a cut would read as a stall at worst, and the judge would have quietly
-    # stopped measuring. So the pair is asserted before it is used: too close and this refuses.
     if span < MIN_SPAN:
-        print('NOT MEASURED: the cover rgb(%.0f,%.0f,%.0f) and the page rgb(%.0f,%.0f,%.0f) are only '
-              '%.1f apart on patch %s, under the %.0f this judge needs to tell them apart - every frame '
-              'would read the same value there, so a cut could not be seen either'
-              % (cover_rgb[0], cover_rgb[1], cover_rgb[2], page_rgb[0], page_rgb[1], page_rgb[2],
-                 span, patch, MIN_SPAN))
+        print('NOT MEASURED: the cover and the page are only %.1f apart on %s, under the %.0f this judge '
+              'needs to tell them apart - every frame would read the same value there, so a cut could '
+              'not be seen either' % (span, where, MIN_SPAN))
         print('FADE_BLEND=none')
         return 2
-    # And the band between the two ends has to survive the page's own variation in that patch. Two
-    # bare-page frames of this burst give that variation. If it eats the band, the verdict would be
-    # decided by which frame the patch happened to be read from, not by the cover: that is a judge
-    # that cannot look, and it says so instead of picking an end.
     band = 1.0 - 2.0 * (noise / span) - 2.0 * MARGIN
     print('band: the page varies %.1f of the %.1f between the ends, leaving %.2f of the coordinate in '
           'which a blend can be told from either end' % (noise, span, band))
     if band < 0.5:
-        print('NOT MEASURED: two bare-page frames of this burst differ by %.1f on patch %s, which is '
-              '%.0f%% of the %.1f between the cover and the page - the band left for a blend is %.2f of '
-              'the coordinate, so nothing in these frames could be told from either end'
-              % (noise, patch, 100.0 * noise / span, span, band))
+        print('NOT MEASURED: two bare-page frames of this burst differ by %.1f on %s, which is %.0f%% of '
+              'the %.1f between the cover and the page - the band left for a blend is %.2f of the '
+              'coordinate, so nothing in these frames could be told from either end'
+              % (noise, where, 100.0 * noise / span, span, band))
         print('FADE_BLEND=none')
         return 2
+
     seen = []
     for k, ub, _ua in inside:
-        m = patch_mean(os.path.join(d, 'f%02d.png' % k), patch)
+        if k not in grids:
+            continue
+        if pinned:
+            m = patch_mean(os.path.join(d, 'f%02d.png' % k), pinned)
+        else:
+            m = grids[k].get(cell)
         if m:
             seen.append((k, ub - start, dist(m, cover_rgb) / span, m))
-    if not seen:
-        print('NOT MEASURED: the patch could not be read from any frame inside the fade window')
-        print('FADE_BLEND=none')
-        return 2
     for k, at, frac, m in seen:
         print('  f%02d began its capture +%d ms into the window, patch rgb(%.0f,%.0f,%.0f): %.2f of the '
               'way from the cover to the page' % (k, at, m[0], m[1], m[2], frac))

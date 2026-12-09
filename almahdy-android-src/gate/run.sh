@@ -1051,7 +1051,18 @@ if [ -z "$CAM" ]; then
   echo "      a camera intent writing through the manifest's own FileProvider."
   grep -E "camera=launch|picker" /tmp/almahdy-cam-log2.txt | tail -3 || true
 else
-  adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
+  # Read the window until a camera takes the focus, rather than at one instant. Run 48352706547 failed
+  # here with the camera already focused two lines further down its own dump: the first mCurrentFocus
+  # was the permission controller, which lingers over the app for a moment after its dialogs are
+  # answered, and the check read that line as the answer. Only a camera that never appears is a failure.
+  i=0
+  while [ "$i" -lt 24 ]; do
+    adb shell dumpsys window > /tmp/almahdy-cam-window.txt 2>/dev/null || true
+    if grep -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt | grep -qi "camera"; then break; fi
+    i=$((i + 1))
+    sleep 0.5
+  done
+  echo "camera focus: seen after $i wait(s) of 500 ms"
   grep -m3 -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt || true
   if grep -q "mCurrentFocus.*$PKG/$PKG.MainActivity" /tmp/almahdy-cam-window.txt; then
     fail "the app is still in front: no camera app opened"
@@ -1062,8 +1073,8 @@ else
   fi
   grep -q "camera=launch authority=$PKG.fileprovider" /tmp/almahdy-cam-log2.txt \
     || fail "the wrapper never launched ACTION_IMAGE_CAPTURE through the FileProvider"
-  grep -m1 "mCurrentFocus" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
-    || fail "the window in front is not a camera app"
+  grep -E "mCurrentFocus|mFocusedApp" /tmp/almahdy-cam-window.txt | grep -qi "camera" \
+    || fail "no camera app took the focus in $i wait(s) of 500 ms after the capture intent"
   adb shell screencap -p /sdcard/almahdy-camera.png || true
   adb pull /sdcard/almahdy-camera.png ev/almahdy-12-camera-open.png || true
   echo "PASS: a camera app opened from the store's camera button"
