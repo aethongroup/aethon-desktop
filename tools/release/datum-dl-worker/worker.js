@@ -52,6 +52,11 @@ var PRODUCTS = {
   // shared desktop workflow, which puts Linux, Windows and macOS assets on one tag, so the same
   // prefix answers both the desk and the mac route rather than a second family nobody has.
   nur: { desk: ["nur-desktop-v"], mac: ["nur-desktop-v"], android: ["nur-android-v"], web: null },
+  // Al-Hayat is the classroom app at alhayat-789.pages.dev. Its desktop package publishes Linux,
+  // Windows and macOS assets on one tag from the shared desktop workflow, so the same prefix
+  // answers the desk and the mac route; its Android build publishes separately because the APK is
+  // built by its own gradle project rather than by the desktop workflow.
+  alhayat: { desk: ["alhayat-desktop-v"], mac: ["alhayat-desktop-v"], android: ["alhayat-android-v"], web: null },
   // ORION builds an Android system and an ISO. It does not build a Windows app: the Simulator is
   // a separate program that runs ORION's installer on Windows, and it used to be listed here as
   // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named
