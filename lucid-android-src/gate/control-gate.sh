@@ -624,14 +624,26 @@ case "$TXT" in
 esac
 shot off-412
 # Off means the system delivers nothing: a disabled accessibility service is not bound, so no screen
-# can be read. If it reconnects by itself after being turned off, this says so.
+# can be read. If it reconnects by itself after being turned off, this says so - and prints the line
+# that said it, with the connect counter and both gaps, because a verdict alone cannot tell a straggler
+# bind callback (the system finishing a bind it had already started when the switch was tapped) from a
+# real rebind. The same APK bytes (sha 3c367403...) passed this check in run 48418125164 and failed it
+# in run 48421556810, so the line, not the verdict, is what has to be read.
+OFF_AT_MS=$(date +%s%3N)
 adb_t logcat -c >/dev/null 2>&1
 adb_t shell am start -a android.settings.SETTINGS >/dev/null 2>&1
 sleep 5
-if adb_t logcat -d 2>/dev/null | grep -q "service connected"; then
-  fail "the service connected again after it was turned off, so it is not off"
+CONNECT_HITS=$(adb_t logcat -d 2>/dev/null | grep "service connected" | head -5)
+WATCHED_MS=$(( $(date +%s%3N) - OFF_AT_MS ))
+if [ -n "$CONNECT_HITS" ]; then
+  note "lines matching 'service connected' inside the ${WATCHED_MS}ms after the off tap (at most 5):"
+  printf '%s\n' "$CONNECT_HITS" | while IFS= read -r l; do note "  $l"; done
+  EV=$(printf '%s\n' "$CONNECT_HITS" | sed -n 's/.*service connected #\([0-9]*\)\(.*\)/#\1\2/p' | head -1)
+  SVC_AFTER=$(adb_t shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+  note "after the watch window enabled_accessibility_services=${SVC_AFTER:-empty}"
+  fail "the service connected again after it was turned off, so it is not off (app's own line: ${EV:-no counter parsed}; watched ${WATCHED_MS}ms after the tap; setting now ${SVC_AFTER:-empty})"
 else
-  note "the service did not connect again after it was turned off: nothing on screen is being read"
+  note "the service did not connect again after it was turned off: nothing on screen is being read (watched ${WATCHED_MS}ms after the tap)"
 fi
 
 echo "== the same screen at 360dp"
