@@ -441,6 +441,7 @@ html[data-theme="dark"] .mp-hdr span{border-color:rgba(214,164,100,.45);backgrou
 /* the mushaf page is a paper object in both themes: in dark mode .mp-frame is still #f4ecd9,
    so it keeps the light-ink tajweed palette above. The bright-on-black variants that used to sit
    here painted #7ea3ff and friends onto cream (2.08:1 on the page) - the paper never goes dark. */
+.rec-item .rec-sub{color:var(--muted);font-size:12px;margin-inline-start:6px}
 .mp-legend{background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
 .mp-legend summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .mp-legend ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}

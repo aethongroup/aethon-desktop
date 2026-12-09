@@ -295,6 +295,18 @@
     for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].dir === d) return state.lang === 'ar' ? RECITERS[i].ar : RECITERS[i].en;
     return d;
   }
+  /* A reciter's folder on EveryAyah is not always the whole mushaf: Mustafa Ismail's carries 71
+     surahs and 404s 3-45. Measured on everyayah.com on 09 Dec. The app says so instead of
+     offering a download that cannot finish or a verse that cannot play. */
+  function reciterObj() {
+    var d = reciterDir();
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].dir === d) return RECITERS[i];
+    return null;
+  }
+  function recMiss(k) {
+    var r = reciterObj();
+    return !!(r && r.miss && r.miss.indexOf(k) > -1);
+  }
   function srcFor(k, a) {
     var f = pad3(k) + pad3(a) + '.mp3';
     var d = reciterDir();
@@ -310,7 +322,9 @@
     var tick = '<svg class="ic ic-sm" aria-hidden="true"><use href="#i-check"/></svg>';
     var html = list.map(function (r) {
       var nm = state.lang === 'ar' ? r.ar : r.en;
-      return '<button class="rec-item' + (r.dir === cur ? ' is-on' : '') + '" type="button" data-dir="' + r.dir + '"><span>' + nm + '</span>' + (r.dir === cur ? tick : '') + '</button>';
+      var have = r.miss ? (114 - r.miss.length) : 0;
+      var sub = r.miss ? '<span class="rec-sub">· ' + num(have) + (state.lang === 'ar' ? ' سورة' : ' surahs') + '</span>' : '';
+      return '<button class="rec-item' + (r.dir === cur ? ' is-on' : '') + '" type="button" data-dir="' + r.dir + '"><span>' + nm + sub + '</span>' + (r.dir === cur ? tick : '') + '</button>';
     }).join('');
     var box = document.getElementById('recList');
     if (box) box.innerHTML = html || '<p class="rec-note">—</p>';
@@ -1222,6 +1236,13 @@
     i = Math.max(0, Math.min(i, state.queue.length - 1));
     state.idx = i;
     var a = state.queue[i];
+    if (recMiss(a.k)) {
+      setPlaying(false);
+      playerMsg(state.lang === 'ar'
+        ? 'السورة ' + num(a.k) + ' غير مسجّلة بصوت ' + reciterName() + '. اختر قارئًا آخر من قائمة القراء.'
+        : 'Surah ' + num(a.k) + ' is not recorded by ' + reciterName() + '. Choose another reciter.');
+      return;
+    }
     audio.src = srcFor(a.k, a.a);
     var isQ = /^q-/.test(state.story.id || '');
     $('#pTitle').textContent = isQ ? (L(state.story.title) + ' · ' + (state.lang === 'ar' ? 'آية ' : 'verse ') + num(a.a)) : (L(state.story.title) + ' · ' + surahLabel(state.story, a.k));
