@@ -210,6 +210,11 @@ setTimeout(function(){var p=document.getElementById('lucidopen-pre');if(p&&p.par
       <p id="welcomeP" data-i18n="Ask me anything: code, writing, analysis, translation. Or start with one of these.">Ask me anything: code, writing, analysis, translation. Or start with one of these.</p>
       <div class="suggest" id="suggest"></div>
       <div class="hero-state" id="heroState"></div>
+      <!-- The privacy and terms row on the first screen. The copy inside Settings is below the tabs
+           and outside every panel, which is reachable but still inside a modal; a store reviewer and a
+           person looking for the policy both look at the page itself. The words and the ?lang come
+           from the shared account script, in the page's own language. -->
+      <div class="welcome-legal" style="margin:12px 0 2px;text-align:center;font-size:12px;color:var(--muted)"><span data-datum-legal="lucid"></span></div>
     </section>
 
     <!-- Chat -->
