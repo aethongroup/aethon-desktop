@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to test (default: the newest LUCID android release)
+        description: "Release tag to test (default: the newest LUCID android release)"
         required: false
         default: ""
         type: string
