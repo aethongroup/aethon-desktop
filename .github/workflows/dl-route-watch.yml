@@ -100,7 +100,6 @@ jobs:
           PY
           RULES=$(wc -l < /tmp/rules.txt)
           test "$RULES" -ge 40 || { echo "FAIL: the site's own feed yielded only $RULES rules, so this check would be weaker than the site"; exit 1; }
-          PY
           echo "checking $(wc -l < /tmp/rules.txt) routes"
           check_route() {
             path="$1"; want="$2"
