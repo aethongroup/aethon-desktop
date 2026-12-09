@@ -197,7 +197,9 @@ if [ -z "$PUB" ] || [ ! -f "$PUB" ]; then
   # A published APK that is not there is the environment not giving this run the thing to compare
   # against: a question it could not ask, not a fact about our APK. Everything the device itself
   # reports below is still PASS or FAIL.
-  unmeasured "the published app was not available to install first (PUBLISHED_APK='${PUB:-unset}'), so whether the new APK installs over it was not asked"
+  # PUB is set by PUBLISHED_APK:- above, so it is never unset here and needs no fallback of its own:
+  # the value printed is the one that arrived, empty or not.
+  unmeasured "the published app was not available to install first (PUBLISHED_APK='$PUB'), so whether the new APK installs over it was not asked"
 else
   note "published apk: $PUB $(stat -c%s "$PUB") bytes sha256 $(sha256sum "$PUB" | cut -d' ' -f1)"
   NEW_CERT=$(certof "$APK"); PUB_CERT=$(certof "$PUB")
