@@ -73,6 +73,7 @@ public class Tests {
         ok("plan-count", opts.size() == 5, "opts=" + tags);
         ok("plan-has-1080", tags.toString().contains("1080p"), tags.toString());
         ok("plan-has-mp3", tags.toString().contains("MP3"), tags.toString());
+        ok("plan-audio-count", Plan.audioFormatCount(info.getFormats()) == 2, "formats carrying audio=" + Plan.audioFormatCount(info.getFormats()));
         Plan.Option p1080 = null;
         for (Plan.Option o : opts) if ("1080p".equals(o.tag)) p1080 = o;
         ok("plan-1080-size", p1080 != null && p1080.approxBytes > 52428800L, "size=" + (p1080 == null ? 0 : p1080.approxBytes));
@@ -120,6 +121,18 @@ public class Tests {
         ok("parse-direct-format-id", dopts.size() == 1 && "mp4".equals(dopts.get(0).format), "fmt=" + (dopts.isEmpty() ? "?" : dopts.get(0).format));
         ok("parse-direct-tag", dopts.size() == 1 && "MP4".equals(dopts.get(0).tag), "tag=" + (dopts.isEmpty() ? "?" : dopts.get(0).tag));
         ok("parse-direct-no-audio-row", dopts.size() == 1 && !dopts.get(0).audio, "an audio row for a file with no audio is a row that cannot be filled");
+        ok("parse-direct-audio-count", Plan.audioFormatCount(dinfo.getFormats()) == 0, "formats carrying audio=" + Plan.audioFormatCount(dinfo.getFormats()));
+        // an audio-only source, shaped like the real SoundCloud answer: two m4a streams, no video
+        String scJson = "{\"id\":\"s\",\"title\":\"Flickermood\",\"formats\":["
+            + "{\"format_id\":\"hls_aac_96k\",\"ext\":\"m4a\",\"vcodec\":\"none\",\"acodec\":\"mp4a.40.2\",\"filesize\":2566632},"
+            + "{\"format_id\":\"hls_aac_160k\",\"ext\":\"m4a\",\"vcodec\":\"none\",\"acodec\":\"mp4a.40.2\",\"filesize\":4277720}]}";
+        VideoInfo sinfo = new ObjectMapper().readValue(scJson, VideoInfo.class);
+        ok("plan-audio-source-count", Plan.audioFormatCount(sinfo.getFormats()) == 2, "count=" + Plan.audioFormatCount(sinfo.getFormats()));
+        StringBuilder stags = new StringBuilder();
+        List<Plan.Option> sopts = Plan.options(sinfo, true);
+        for (Plan.Option o : sopts) stags.append(o.tag).append(",");
+        ok("plan-audio-source-mp3", stags.toString().contains("MP3"), stags.toString());
+        ok("plan-audio-source-m4a", stags.toString().contains("M4A"), stags.toString());
         List<Plan.Option> dff = Plan.options(dinfo, true);
         ok("parse-direct-ffmpeg-one-row", dff.size() == 1, "rows=" + dff.size());
         // A source with a video stream and no audio at all: no audio row, and no row asking for a pair.
@@ -140,6 +153,20 @@ public class Tests {
         ok("remux-mp4", Remux.supported("mp4"), "mp4");
         ok("remux-refuses-mkv", !Remux.supported("mkv"), "mkv");
         ok("merge-ext", "mp4".equals(Engine.extOf(new java.io.File("/x/a.mp4"))), "ext of a.mp4");
+        // ffmpeg is an executable in the APK's library dir plus the shared libraries the package
+        // unpacks beside it. Both halves, or conversion formats are off.
+        java.io.File ffdir = java.nio.file.Files.createTempDirectory("ff").toFile();
+        java.io.File fbin = new java.io.File(ffdir, "libffmpeg.so");
+        java.io.File flibs = new java.io.File(ffdir, "usr/lib");
+        ok("ffmpeg-usable-neither", !Engine.usable(fbin, flibs), "neither half present");
+        java.nio.file.Files.write(fbin.toPath(), new byte[]{1, 2, 3, 4});
+        ok("ffmpeg-usable-no-libs", !Engine.usable(fbin, flibs), "binary without its libraries");
+        flibs.mkdirs();
+        fbin.setExecutable(true);
+        ok("ffmpeg-usable-both", Engine.usable(fbin, flibs), "binary and libraries present");
+        java.io.File fempty = new java.io.File(ffdir, "empty.so");
+        java.nio.file.Files.write(fempty.toPath(), new byte[0]);
+        ok("ffmpeg-usable-empty", !Engine.usable(fempty, flibs), "an empty file is not an executable");
 
         // the download sheet's states, which are what the person sees while a file lands
         Store.Task st0 = new Store.Task();
