@@ -101,6 +101,13 @@ jobs:
           set -e
           mkdir -p work/renderer
           python3 "$FETCHER" "$SITE" work/renderer
+          # The package's version is its own number; the thing inside it is whatever the live
+          # shell was at fetch time. Record which shell went in, so a regression in three
+          # weeks can be traced to the shell that shipped with the package that shows it.
+          SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
@@ -148,7 +155,7 @@ jobs:
           cat "$PRODUCT-$VERSION-linux.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
-                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+                 --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.AppImage *.deb "$PRODUCT-$VERSION-linux.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
   windows:
@@ -164,6 +171,13 @@ jobs:
           set -e
           mkdir -p work/renderer
           python3 "$FETCHER" "$SITE" work/renderer
+          # The package's version is its own number; the thing inside it is whatever the live
+          # shell was at fetch time. Record which shell went in, so a regression in three
+          # weeks can be traced to the shell that shipped with the package that shows it.
+          SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
@@ -204,7 +218,7 @@ jobs:
           cat "$PRODUCT-$VERSION-windows.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
-                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+                 --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.exe "$PRODUCT-$VERSION-windows.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
   mac:
@@ -219,6 +233,13 @@ jobs:
           set -e
           mkdir -p work/renderer
           python3 "$FETCHER" "$SITE" work/renderer
+          # The package's version is its own number; the thing inside it is whatever the live
+          # shell was at fetch time. Record which shell went in, so a regression in three
+          # weeks can be traced to the shell that shipped with the package that shows it.
+          SHELL_BUILD=$(grep -oE '<meta name="build" content="[^"]*"' work/renderer/index.html | head -1 | sed 's/.*content="//;s/"$//')
+          test -n "$SHELL_BUILD" || { echo "FAIL: the fetched page carries no build identity, so the package could not say which shell it carries"; exit 1; }
+          echo "SHELL_BUILD=$SHELL_BUILD" >> "$GITHUB_ENV"
+          echo "shell fetched: $SHELL_BUILD"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "$SITE" --icon "$ICON" --background "$BACKGROUND"
@@ -257,5 +278,5 @@ jobs:
           cat "$PRODUCT-$VERSION-mac.sha256"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$PRODUCT Desktop $VERSION" \
-                 --notes "$PRODUCT desktop for Windows, Linux and macOS, built from $VERSION and carrying the shell $SITE is serving at build time. Unsigned builds; Windows SmartScreen may warn."
+                 --notes "$PRODUCT desktop $VERSION, built from the shell $SHELL_BUILD that $SITE was serving when this package fetched it. Unsigned builds; Windows SmartScreen may warn."
           gh release upload "$TAG" *.dmg "$PRODUCT-$VERSION-mac.sha256" --repo "$GITHUB_REPOSITORY" --clobber
