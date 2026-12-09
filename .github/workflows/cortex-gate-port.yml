@@ -83,6 +83,10 @@ jobs:
           # different shell and sh answers "Syntax error: end of file unexpected (expecting fi)". Run #17 and
           # run #19 both died there. Everything below is one line, and shell state stays in one shell.
           script: |
+            # The gate is told which host it measures. It has no default, so an empty one stops the run
+            # with its own reason instead of measuring production and reporting on the app.
+            export CORTEX_SITE="${CORTEX_SITE:-https://cortex-datum.pages.dev}"
+            export SITE="$CORTEX_SITE"
             bash cortex-android-src/gate-port/run.sh; r1=$?; echo "BASE RESULT $r1"; if [ "$r1" -eq 0 ]; then bash cortex-android-src/gate-port/cortex-checks.sh; r2=$?; echo "CHECKS RESULT $r2"; else r2=1; echo "CHECKS RESULT skipped: the base run failed (BASE RESULT $r1), so the CORTEX checks never started and their summary is not a verdict"; fi; echo "FINAL RESULT: base=$r1 checks=$r2"; [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ]
 
       - name: The frames and the logs, whatever happened

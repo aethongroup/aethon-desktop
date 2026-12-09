@@ -386,7 +386,11 @@ echo "the app's own fills: splash $APP_SPLASH, page $APP_PAGE"
 # how a brown stack of bars survived while the site drew three leaves). The repository file is the
 # fallback, and the log says which one was used.
 MARK_SOURCE="the site"
-SITE_MARK_URL_SETUP="${CORTEX_SITE:-https://cortex-datum.pages.dev}/icon.svg"
+# The host this gate measures is named by the caller, not assumed. A default of the live site meant a
+# run with CORTEX_SITE unset measured production while reporting on the APK, and read as a verdict on
+# the app. A gate that cannot run without knowing what it measures says so.
+: "${CORTEX_SITE:?this gate needs CORTEX_SITE - the host it measures, for example https://cortex-datum.pages.dev. It has no default on purpose: a gate that assumes production measures the wrong thing.}"
+SITE_MARK_URL_SETUP="${CORTEX_SITE}/icon.svg"
 if command -v magick >/dev/null 2>&1 \
    && curl -fsS --max-time 30 "$SITE_MARK_URL_SETUP" -o /tmp/site-icon.svg 2>/dev/null \
    && [ -s /tmp/site-icon.svg ] \
@@ -1073,7 +1077,7 @@ echo "--- which deployment of the store this run is testing"
 # The store stamps its own build into the page (const BUILD='T131'), and
 # /version.json carries it too, so the run says which deployment it loaded
 # instead of the report having to guess from deploy times.
-SITE_URL="${SITE:-https://cortex-datum.pages.dev}"
+SITE_URL="${SITE:?this gate needs SITE - the host whose /version.json is read. It has no default on purpose.}"
 echo "site: $SITE_URL"
 curl -sS --max-time 20 "$SITE_URL/version.json" 2>/dev/null | head -c 400 || true
 echo
@@ -1373,7 +1377,7 @@ RESDIR="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/res"
 # nowhere else in the product while the site and the PWA icon drew three leaves: the build regenerated
 # splash_mark.png from design/mark-512.png at build time, and every check compared the APK to the
 # repository's copy of it. So this phase reads the mark the site serves and holds the APK to that.
-SITE_MARK_URL="${CORTEX_SITE:-https://cortex-datum.pages.dev}/icon.svg"
+SITE_MARK_URL="${CORTEX_SITE}/icon.svg"
 if curl -fsS --max-time 30 "$SITE_MARK_URL" -o /tmp/site-icon.svg && [ -s /tmp/site-icon.svg ]; then
   echo "the site's mark: $SITE_MARK_URL, $(wc -c < /tmp/site-icon.svg) bytes"
   if "$IMG" -background none -density 384 /tmp/site-icon.svg -depth 8 -resize 512x512 "PNG32:/tmp/site-mark.png" 2>/tmp/site-render.log; then
