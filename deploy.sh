@@ -184,18 +184,22 @@ LEAK_TOOLING="cut.sh deploy.sh stamp.py deploy_url.py check_stories.js check_sea
 if [ -z "$CHECK_URL" ]; then
   echo "!! no deployment address was parsed, so the leak check could not run; check by hand"
 else
+  # Read the origin, not Cloudflare's edge copy: without a cache-buster every file that
+  # changes looks like a leak until the edge copy ages out, and an exit 2 you learn to ignore
+  # is how a real leak gets missed. The cached copy is left to age out on its own.
+  CB="cb=$(date +%s)-$$"
   LEAK=0
   ALIAS_LEAK=0
   RAY=""
   MAXAGE=0
   HDR="$(mktemp)"
   for p in $LEAK_TOOLING; do
-    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CHECK_URL/$p" || echo ERR)"
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$CHECK_URL/$p?$CB" || echo ERR)"
     case "$code" in
       404|410) echo "   ok       $p -> $code  (deployment)" ;;
       *) echo "   FAIL     $p -> $code  (deployment)"; LEAK=1 ;;
     esac
-    acode="$(curl -s -D "$HDR" -o /dev/null -w '%{http_code}' --max-time 20 "$ALIAS_URL/$p" || echo ERR)"
+    acode="$(curl -s -D "$HDR" -o /dev/null -w '%{http_code}' --max-time 20 "$ALIAS_URL/$p?$CB" -H 'Cache-Control: no-cache' || echo ERR)"
     CACHE_ST="$(grep -i '^cf-cache-status:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
     AGE="$(grep -i '^age:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"
     CC="$(grep -i '^cache-control:' "$HDR" 2>/dev/null | tr -d '\r' | sed 's/^[^:]*: *//')"

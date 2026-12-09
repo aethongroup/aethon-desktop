@@ -18,6 +18,7 @@ tooling, which lives in this directory but is not part of the app.
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 
@@ -43,6 +44,23 @@ def keep(rel, name):
     return True
 
 
+STAMP_LINE = re.compile(rb'(<meta name="build" content=")[^"]*(")')
+STAMP_RULE = ('index.html: the value of <meta name="build" content="..."> is replaced by the literal '
+              'BUILD before the byte length and sha256 are taken, because deploy.sh rewrites the '
+              'stamp into that line at cut time. Every other byte of every file, index.html '
+              'included, is hashed as served. To check a package, apply the same replacement to '
+              'the served index.html and compare; do not skip the file.')
+
+
+def normalise(rel, data):
+    """The stamp is rewritten by every cut, so it cannot be part of the hash: a manifest written
+    before a cut would disagree with the site on one file for ever. Normalising keeps index.html
+    verified - the other 69,000 bytes still have to match - instead of exempting it."""
+    if rel == 'index.html':
+        return STAMP_LINE.sub(rb'\1BUILD\2', data)
+    return data
+
+
 def build(root):
     files = []
     for base, dirs, names in os.walk(root):
@@ -52,7 +70,7 @@ def build(root):
             rel = os.path.relpath(p, root).replace(os.sep, '/')
             if not keep(rel, n):
                 continue
-            data = open(p, 'rb').read()
+            data = normalise(rel, open(p, 'rb').read())
             files.append({'path': rel, 'bytes': len(data),
                           'sha256': hashlib.sha256(data).hexdigest()})
     files.sort(key=lambda f: f['path'])
@@ -64,6 +82,7 @@ def build(root):
         'bytes': sum(f['bytes'] for f in files),
         'note': ('generated from the built bundle by desktop_manifest.py; the fetcher '
                  'refuses any file whose length or sha256 differs'),
+        'normalisation': STAMP_RULE,
     }
 
 
