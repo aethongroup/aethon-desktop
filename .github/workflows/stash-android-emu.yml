@@ -20,7 +20,9 @@ on:
         default: ''
         type: string
 permissions:
-  contents: read
+  # The test APK lives on a draft release, and a draft's assets are only readable with write access:
+  # with read the run dies at `gh api .../releases/assets/<id>` with 403 before it installs anything.
+  contents: write
 jobs:
   emu:
     runs-on: ubuntu-latest
