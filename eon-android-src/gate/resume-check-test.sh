@@ -38,22 +38,27 @@ ADB
 chmod +x "$WORK/bin/adb"
 
 cat > "$WORK/good.txt" <<'LOG'
-12-09 00:01:53.813  5860  5944 I EONSTART: after resume vis=visible hidden=true cover=gone painted=0
-12-09 00:02:21.134  5860  5944 I EONSTART: after resume vis=hidden hidden=false cover=gone painted=1
+12-09 00:01:53.813  5860  5944 I EONSTART: wrapper-after resume up=0 vis=visible hidden=true cover=gone painted=0
+12-09 00:02:21.134  5860  5944 I EONSTART: wrapper-after resume up=1 vis=hidden hidden=false cover=gone painted=1
 12-09 00:02:21.464  5860  5944 I EONSTART: js-after resume vis=visible hidden=false cover=gone painted=1 27985ms
 LOG
 cat > "$WORK/cold.txt" <<'LOG'
-12-09 01:06:08.954  5560  5680 I EONSTART: after resume vis=visible hidden=true cover=gone painted=0
+12-09 01:06:08.954  5560  5680 I EONSTART: wrapper-after resume up=0 vis=visible hidden=true cover=gone painted=0
 12-09 01:06:09.469  5560  5680 I EONSTART: js-app-first-paint 928ms
-12-09 01:06:31.325  6202  6304 I EONSTART: after resume vis=visible hidden=true cover=gone painted=0
-12-09 01:06:59.683  7160  7289 I EONSTART: after resume vis=visible hidden=true cover=gone painted=0
+12-09 01:06:31.325  6202  6304 I EONSTART: wrapper-after resume up=0 vis=visible hidden=true cover=gone painted=0
+12-09 01:06:59.683  7160  7289 I EONSTART: wrapper-after resume up=0 vis=visible hidden=true cover=gone painted=0
 12-09 01:07:00.433  7160  7289 I EONSTART: js-app-first-paint 1258ms
 LOG
 cat > "$WORK/stale.txt" <<'LOG'
 12-09 01:06:20.000  7160  7289 I EONSTART: js-after resume vis=visible hidden=false cover=gone painted=1 900ms
-12-09 01:06:59.683  7160  7289 I EONSTART: after resume vis=visible hidden=true cover=gone painted=0
+12-09 01:06:59.683  7160  7289 I EONSTART: wrapper-after resume up=0 vis=visible hidden=true cover=gone painted=0
 LOG
 printf '12-09 01:07:00.433  7160  7289 I EONSTART: js-app-first-paint 1258ms\n' > "$WORK/silent.txt"
+# 1.12.9's reason for existing: the wrapper's own line, saying exactly what the page is supposed to
+# say, with no page line anywhere. Before the prefix split this was a green.
+cat > "$WORK/wrapper-only.txt" <<'LOG'
+12-09 01:06:59.683  7160  7289 I EONSTART: wrapper-after resume up=1 vis=visible hidden=false cover=gone painted=1
+LOG
 
 fail=0
 t() { # name expected-rc pids stamp log
@@ -70,9 +75,10 @@ t "a real resume passes"              0 "5860 5860" "12-09 00:02:20.000" "$WORK/
 t "cold start names the emulator"     2 "5560 7160" "12-09 01:06:57.000" "$WORK/cold.txt"
 t "stale passing line does not count" 1 "7160 7160" "12-09 01:06:57.000" "$WORK/stale.txt"
 t "live process that never answers"   1 "7160 7160" "12-09 01:07:00.000" "$WORK/silent.txt"
+t "the wrapper's own line is not an answer" 1 "7160 7160" "12-09 01:06:57.000" "$WORK/wrapper-only.txt"
 # run 48202967396: the emulator killed the app before the cycle began (GMS again), so the check has
 # to bring it back and measure, not report a page fault for an app that was not there.
 t "killed before the cycle, relaunched" 0 "EMPTY 5860 5860" "12-09 00:02:20.000" "$WORK/good.txt"
 t "killed before the cycle, never back" 2 "EMPTY" "12-09 00:02:20.000" "$WORK/good.txt"
-[ "$fail" = 0 ] && echo "resume-check: all six cases behave - the cold start, the stale line and the killed app are the three the old check could not tell apart"
+[ "$fail" = 0 ] && echo "resume-check: all seven cases behave - the cold start, the stale line, the killed app and the wrapper line are the four the old check could not tell apart"
 exit "$fail"

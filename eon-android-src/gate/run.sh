@@ -54,6 +54,18 @@ adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$APK" || fail "the APK did not install"
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 
+# The permissions, as a person meets them, before anything is recorded. This has to come first: the
+# app asks for notifications about a second after it opens, and a system dialog over the opening mark
+# would make every frame below a photograph of a dialog instead of the app. perms.sh clears the app,
+# proves the one dialog it should get and that no camera, microphone or location dialog appears,
+# answers it, and proves it does not come back. 1.12.8 shipped asking for all six and no check
+# noticed, because every check read the build log rather than the screen.
+if ! PKG="$PKG" ACT="$ACT" EV="$EV" bash eon-android-src/gate/perms.sh; then
+  fail "the permission check did not pass - the line above names the dialog that appeared"
+fi
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 1
+
 record_start() {  # $1 = rotation, $2 = frame dir, $3 = tag
   local rot=$1 dir=$2 tag=$3
   adb shell settings put system user_rotation "$rot" >/dev/null 2>&1 || true

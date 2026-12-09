@@ -262,6 +262,16 @@ jobs:
           # correct EON mark scored 0.883 at 213 px against a 512 px icon and 0.996 at 320 px.
           SPLASH_RES=eon-android-src/android/app/src/main/res bash tools/splash/splash-check.sh "$APK" /tmp/eon-icon-512.png 106.5 288
 
+      - name: The APK declares only the permissions EON uses
+        shell: bash
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE"/EON-Android-*.apk 2>/dev/null | head -1 || true)
+          test -f "$APK" || { echo "FAIL: no EON APK to read"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
+          # Read from the built file, not from the tree: 1.12.8 shipped six permissions because the
+          # manifest in the tree the build reads had never received the change that made it two.
+          bash eon-android-src/gate/apk-perms.sh "$APK"
+
       - name: Read the APK back, and prove what is inside it
         shell: bash
         run: |
@@ -396,11 +406,20 @@ jobs:
           # check. Four logcats we actually have - one real resume, one cold start, one stale passing
           # line, one live page that never answers - and the answer the previous check gave beside each.
           bash eon-android-src/gate/resume-check-test.sh
+          # The permission checks get the same treatment: the dialog proof is replayed on screens we
+          # can keep, and the manifest proof is run against the exact six-permission dump 1.12.8
+          # shipped, which has to fail.
+          bash eon-android-src/gate/perms-test.sh
+          bash eon-android-src/gate/apk-perms-test.sh
 
       - name: Record the start and photograph the edges on a notched phone
         timeout-minutes: 30
         uses: ./.github/actions/android-emu
         with:
+          # No Google Play Services on the machine at all. EON needs none, and Play Services dying
+          # took the WebView's font provider with it in three runs in a row (48201285507,
+          # 48202258387, 48202967396): an app that needs no Google service cannot be killed by one.
+          target: default
           script: bash eon-android-src/gate/run.sh
 
       - name: Upload the APK and the evidence

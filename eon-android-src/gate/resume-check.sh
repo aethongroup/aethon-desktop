@@ -11,9 +11,13 @@
 #   3. A live page that simply never answers. That is a real fault in the page.
 #
 # Two rules make that possible:
-#   - Only the page's own line counts: "js-after resume ...". The wrapper also logs a line at
+#   - Only the page's own line counts: "js-after resume ...", which is eon-open.js answering through
+#     mark() - the js- is mark()'s prefix, not part of the words. The wrapper also logs a line at
 #     onResume, and its hidden= is derived from whether the app has announced itself, not from
-#     visibility, so it can never be evidence about visibility. It is printed for diagnosis only.
+#     visibility, so it can never be evidence about visibility. Since 1.12.9 that line carries its own
+#     prefix, "wrapper-after resume up=<0|1> ...", because until then both lines began with the same
+#     words and only the prefix told them apart: a wrapper line saying vis=visible would have read as
+#     the page answering. It is printed for diagnosis only.
 #   - Lines count only if they are stamped at or after the moment the activity came back.
 #     `logcat -c` does not reliably clear this image: run 48201285507 kept lines from forty seconds
 #     earlier, and a stale passing line is the worst kind of green.
@@ -99,7 +103,7 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   fi
 done
 echo "--- the lines this check read, last three:"
-grep -E "after resume |js-after resume " "$RAW" 2>/dev/null | tail -3 || true
+grep -E "wrapper-after resume |js-after resume " "$RAW" 2>/dev/null | tail -3 || true
 case "$RC" in
   0)
     echo "PASS: the page reports itself visible after resume - first answer ${ANSWER_S}s after the activity came back (window ${WINDOW}s, polled every second)"
