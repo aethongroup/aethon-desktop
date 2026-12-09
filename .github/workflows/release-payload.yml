@@ -30,6 +30,8 @@ on:
       tag: {required: true, type: string}
       version: {required: true, type: string}
 
+# RELEASE_TOKEN, not GITHUB_TOKEN: this repository's default workflow permission is read and the
+# workflow-level declaration stopped lifting it at 16:51 on 9 December (403 on POST /releases).
 permissions:
   contents: write
 
@@ -166,7 +168,7 @@ jobs:
       - name: Publish it
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           cd dist/payload
@@ -180,7 +182,7 @@ jobs:
       - name: Published means the assets read back, not that the upload returned
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           # A release that is visible before its assets settle is a release another job can read half of.
