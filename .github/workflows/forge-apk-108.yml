@@ -35,6 +35,25 @@ jobs:
           if unzip -p fa108/FORGE-Android-1.0.8.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled; then echo "public APK carries the web debugging hook"; exit 1; fi
           unzip -p fa108/FORGE-Android-1.0.8-gate.apk classes.dex | strings | grep -q setWebContentsDebuggingEnabled
           rm -rf /tmp/pk && mkdir /tmp/pk && unzip -q -o fa108/FORGE-Android-1.0.8.apk 'assets/*' -d /tmp/pk
+          # The packs are counted from the APK's own assets, not from the set that was fed to it:
+          # a pack set that is short produces an app that is short a language and nothing says so.
+          python3 - /tmp/pk/assets/i18n <<'PY'
+          import json, os, sys
+          d = sys.argv[1]
+          packs = sorted(f for f in os.listdir(d) if f.endswith('.json')) if os.path.isdir(d) else []
+          print('packs inside the APK: %d' % len(packs))
+          if not packs:
+              print('FAIL: the APK carries no i18n packs at all'); sys.exit(1)
+          gone = [c for c in ('en.json', 'ar.json') if c not in packs]
+          if gone:
+              print('FAIL: the APK carries no %s; that language has no pack to load' % ', no '.join(gone)); sys.exit(1)
+          en = json.load(open(os.path.join(d, 'en.json'), encoding='utf-8'))
+          ar = json.load(open(os.path.join(d, 'ar.json'), encoding='utf-8'))
+          print('en keys: %d   ar keys: %d' % (len(en), len(ar)))
+          if len(ar) != len(en):
+              print('FAIL: the Arabic pack inside the APK carries %d keys against the English pack\'s %d' % (len(ar), len(en))); sys.exit(1)
+          print('PASS: %d packs inside the APK, Arabic and English the same size (%d keys)' % (len(packs), len(en)))
+          PY
           curl -fsS https://aethonforge.pages.dev/ -o /tmp/live-index.html
           python3 -c "import sys;s=open('/tmp/pk/assets/index.html',encoding='utf-8').read();t='<script src=\"ota.js\"></script></body></html>';assert s.endswith(t),'update card script not injected';open('/tmp/pk-index-stripped.html','w',encoding='utf-8').write(s[:-len(t)]+'</body></html>')"
           cmp /tmp/live-index.html /tmp/pk-index-stripped.html && echo "packaged index.html equals the live site plus the update-card script tag"

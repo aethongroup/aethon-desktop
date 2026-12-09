@@ -54,6 +54,54 @@ jobs:
           ls -l work/dist
           du -sb work/dist/win-unpacked | cut -f1 > unpacked.size
           cat unpacked.size
+      - name: Count the packs inside the built app, and compare Arabic with English
+        shell: bash
+        run: |
+          set -e
+          # The pack set is judged from the artifact, not from the tarball it came from: a set
+          # that is short one pack produces an app that is short one language, and nothing in
+          # the build would say a word about it.
+          ROOTS="work/dist"
+          if [ -f work/dist/win-unpacked/resources/app.asar ]; then
+            rm -rf /tmp/asarx && mkdir -p /tmp/asarx
+            npx --yes @electron/asar extract work/dist/win-unpacked/resources/app.asar /tmp/asarx >/dev/null
+            ROOTS="$ROOTS /tmp/asarx"
+          fi
+          for DEB in work/dist/*.deb out/*.deb; do
+            [ -f "$DEB" ] || continue
+            D=$(mktemp -d); dpkg-deb -x "$DEB" "$D"; ROOTS="$ROOTS $D"
+          done
+          python3 - $ROOTS <<'PY'
+          python3 - "$@" <<'PY'
+          import json, os, sys
+          best = None
+          for root in sys.argv[1:]:
+              if not os.path.isdir(root):
+                  continue
+              for dirpath, dirnames, filenames in os.walk(root):
+                  if os.path.basename(dirpath) != 'i18n':
+                      continue
+                  packs = sorted(f for f in filenames if f.endswith('.json'))
+                  if packs and (best is None or len(packs) > len(best[1])):
+                      best = (dirpath, packs)
+          if best is None:
+              print('FAIL: no i18n directory holding json packs anywhere in the built artifact')
+              sys.exit(1)
+          d, packs = best
+          print('packs read from: %s' % d)
+          print('packs inside the artifact: %d' % len(packs))
+          gone = [c for c in ('en.json', 'ar.json') if c not in packs]
+          if gone:
+              print('FAIL: the artifact carries no %s; that language has no pack to load' % ', no '.join(gone))
+              sys.exit(1)
+          en = json.load(open(os.path.join(d, 'en.json'), encoding='utf-8'))
+          ar = json.load(open(os.path.join(d, 'ar.json'), encoding='utf-8'))
+          print('en keys: %d   ar keys: %d' % (len(en), len(ar)))
+          if len(ar) != len(en):
+              print('FAIL: the Arabic pack inside the artifact carries %d keys against the English pack\'s %d' % (len(ar), len(en)))
+              sys.exit(1)
+          print('PASS: %d packs inside the artifact, Arabic and English the same size (%d keys)' % (len(packs), len(en)))
+          PY
       - name: Record the web index hash this build packaged
         shell: pwsh
         run: |
