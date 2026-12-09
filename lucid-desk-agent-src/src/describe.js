@@ -52,6 +52,11 @@ function consequence(step) {
       attachments: (d && d.attachments) || []
     });
     const words = ['الكلام: ' + JSON.stringify((d && d.text) || '')];
+    if (contact.source === 'taught') {
+      // A wrong entry has to be visible before he approves, not after.
+      words.push('الرقم: ' + (contact.phone || '') + ' (ده اللي علمتني بيه، راجعه)');
+      if (contact.saved === false) words.push('مش قدرت أحفظه، فهتحتاج تكتبه تاني المرة الجاية.');
+    }
     if (d && d.attachments && d.attachments.length) {
       words.push('مرفق: ' + d.attachments.join(', ') + ' (هترفعه بنفسك، مفيش لينك بيشيل ملف)');
     }

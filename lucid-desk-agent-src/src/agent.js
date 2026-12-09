@@ -238,6 +238,25 @@ class Agent {
     return answer;
   }
 
+  // Save the number he just gave. If the store cannot write, the message still
+  // goes ahead with that number for this run, and the card says it was not kept.
+  async learnContact(name, digits, step) {
+    const entry = {
+      name: String(name || '').trim(),
+      phone: digits,
+      channel: (step && step.channel && step.channel !== 'compose') ? step.channel : 'whatsapp',
+      source: 'taught'
+    };
+    const learn = this.deps.contacts && this.deps.contacts.learn;
+    if (!learn) return Object.assign(entry, { saved: false, save_reason: 'no_store' });
+    try {
+      const saved = await learn(entry);
+      return Object.assign({}, entry, saved || {}, { saved: true });
+    } catch (e) {
+      return Object.assign(entry, { saved: false, save_reason: String((e && e.message) || e) });
+    }
+  }
+
   async prepare(step) {
     if (step.kind === 'send_message') {
       let name = step.contact && step.contact.name;
@@ -249,8 +268,20 @@ class Agent {
         res = contactsMod.resolve(picked, list);
       }
       if (res.status !== 'ok') {
-        const typed = await this.ask('مش لاقي "' + (name || '؟') + '" في الأسماء. أكتب الاسم أو الرقم بالظبط.', '');
-        res = contactsMod.resolve(typed, list);
+        // One question, and the answer is kept: a number he gives is a mapping
+        // he confirmed, so the next "ابعت لسارة" does not ask again. A number he
+        // did not give is never guessed.
+        const typed = await this.ask(
+          'مفيش رقم لـ"' + (name || '؟') + '" عندي. اكتب الرقم اللي أبعت عليه وهحفظه، أو اكتب الاسم بالظبط.',
+          'مش هبعت لأي رقم ما أكدتوش.'
+        );
+        const typedDigits = String(typed || '').replace(/[^\d]/g, '');
+        if (typedDigits.length >= 8 && typedDigits.length <= 15) {
+          const learned = await this.learnContact(name, typedDigits, step);
+          res = { status: 'ok', contact: learned, matched: 'taught' };
+        } else {
+          res = contactsMod.resolve(typed, list);
+        }
         if (res.status !== 'ok') {
           throw new policy.PolicyError('contact_unknown', 'مش لاقي الشخص ده، فمش هبعت لحد غلط.', { name });
         }

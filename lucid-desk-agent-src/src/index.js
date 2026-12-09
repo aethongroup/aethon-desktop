@@ -17,16 +17,46 @@ const clipboard = require('./win/clipboard');
 const apps = require('./win/apps');
 const composeMod = require('./compose');
 const winCompose = require('./win/compose');
+const contactsMod = require('./contacts');
+const { ContactStore } = require('./contactstore');
+const winContacts = require('./win/contacts');
+const hotkeyMod = require('./hotkey');
+const winHotkey = require('./win/hotkey');
+const notify = require('./win/notify');
 
 const VERSION = '0.1.0';
 const DEFAULT_PIPE = process.platform === 'win32' ? '\\\\.\\pipe\\lucid-agent-v1' : path.join(os.tmpdir(), 'lucid-agent-v1.sock');
 
-function readContacts(file) {
-  return async () => {
-    if (!file) return [];
-    try { return JSON.parse(await fs.promises.readFile(file, 'utf8')); }
+// Three sources, strongest first: the numbers he taught LUCID and confirmed,
+// then whatever Windows itself knows, then a JSON supplement for anything he
+// curates by hand. A taught name shadows an imported one on purpose.
+function makeContacts(config) {
+  const c = config || {};
+  const store = new ContactStore({ file: c.contactsFile, fs });
+  let winCache = null;
+  let winCacheAt = 0;
+  const winList = async () => {
+    if (!c.useWindowsContacts) return [];
+    const now = Date.now();
+    if (winCache && now - winCacheAt < 5 * 60 * 1000) return winCache;
+    try {
+      const r = await winContacts.list();
+      winCache = r && r.ok ? r.contacts : [];
+    } catch (e) {
+      winCache = [];
+    }
+    winCacheAt = now;
+    return winCache;
+  };
+  const supplement = async () => {
+    if (!c.contactsFile) return [];
+    try { return JSON.parse(await fs.promises.readFile(c.contactsFile, 'utf8')); }
     catch { return []; }
   };
+  const fn = async () => contactsMod.mergeSources([await store.all(), await winList(), await supplement()]);
+  fn.learn = (entry) => store.learn(entry);
+  fn.probe = async () => ({ store: await store.all(), windows: await winContacts.list() });
+  return fn;
 }
 
 // LibreOffice / Word conversion, through the same one-PowerShell-script path.
@@ -48,7 +78,7 @@ function createAgent(config) {
     emit,
     planner,
     perms,
-    contacts: readContacts(c.contactsFile),
+    contacts: makeContacts(c),
     workspace: c.workspace || process.cwd(),
     downloadsFolder: c.downloadsFolder || path.join(os.homedir(), 'Downloads'),
     defaultChannel: c.defaultChannel || 'compose',
@@ -67,6 +97,47 @@ function createAgent(config) {
   return new Agent(deps);
 }
 
+// The stop chord is the one control that has to work while a game owns the
+// screen. It is a global low-level hook, it lives in its own process, and a
+// chord that cannot be parsed is reported rather than silently left unbound.
+function startHotkeys(config) {
+  const c = config || {};
+  const agent = c.agent;
+  const broadcast = c.broadcast || (() => {});
+  const startListener = c.startListener || winHotkey.start;
+  const stopRaw = c.stopChord || process.env.LUCID_STOP_CHORD || 'ctrl+alt+s';
+  const stop = hotkeyMod.parseChord(stopRaw);
+  if (!stop.ok) {
+    const bad = { ok: false, reason: 'stop_chord_invalid', chord: stopRaw, detail: stop };
+    broadcast(Object.assign({ v: 1, event: 'hotkey' }, bad));
+    return Object.assign({ running: false }, bad);
+  }
+  const summon = hotkeyMod.parseChord(c.summonChord || process.env.LUCID_SUMMON_CHORD || 'ctrl+alt+l');
+  const listener = startListener({
+    args: hotkeyMod.toListenerArgs(stop, summon),
+    onEvent: (which, msg) => {
+      if (which === 'stop') {
+        if (agent) agent.handle({ op: 'stop' });
+        // Over a fullscreen game a card cannot be seen, so the stop is heard.
+        Promise.resolve(notify.stopHeard()).then(
+          (r) => broadcast({ v: 1, event: 'hotkey_stop', heard: Boolean(r && r.ok), reason: (r && r.reason) || null }),
+          (e) => broadcast({ v: 1, event: 'hotkey_stop', heard: false, reason: String((e && e.message) || e) })
+        );
+        return;
+      }
+      if (which === 'summon') { if (agent) agent.handle({ op: 'state' }); return; }
+      if (which === 'ready') {
+        broadcast({ v: 1, event: 'hotkey', ok: true, stop: stop.chord, summon: summon.ok ? summon.chord : null });
+        return;
+      }
+      if (which === 'error' || which === 'exit') {
+        broadcast({ v: 1, event: 'hotkey', ok: false, reason: (msg && msg.reason) || which, error: (msg && msg.error) || null });
+      }
+    }
+  });
+  return { ok: true, running: true, stop: stop.chord, summon: summon.ok ? summon.chord : null, listener };
+}
+
 function startServer(config) {
   const c = config || {};
   const pipePath = c.pipePath || DEFAULT_PIPE;
@@ -82,7 +153,10 @@ function startServer(config) {
     onMessage: (msg, reply) => agent.handle(msg)
   });
   agent = createAgent(Object.assign({}, c, { emit: (e) => bridge.broadcast(e) }));
-  return bridge.listen(pipePath).then(() => ({ bridge, agent, pipePath }));
+  return bridge.listen(pipePath).then(() => {
+    const hotkeys = startHotkeys({ agent, broadcast: (e) => bridge.broadcast(e), stopChord: c.stopChord, summonChord: c.summonChord });
+    return { bridge, agent, pipePath, hotkeys };
+  });
 }
 
 if (require.main === module) {
@@ -91,6 +165,7 @@ if (require.main === module) {
     pipePath,
     workspace: process.env.LUCID_WORKSPACE || process.cwd(),
     contactsFile: process.env.LUCID_CONTACTS || null,
+    useWindowsContacts: process.env.LUCID_WINDOWS_CONTACTS !== '0',
     grantsFile: process.env.LUCID_GRANTS || null
   }).then(({ pipePath }) => {
     process.stdout.write('lucid-agent listening on ' + pipePath + '\n');
@@ -101,4 +176,4 @@ if (require.main === module) {
   process.on('SIGINT', () => process.exit(0));
 }
 
-module.exports = { createAgent, startServer, VERSION, DEFAULT_PIPE };
+module.exports = { createAgent, startServer, startHotkeys, VERSION, DEFAULT_PIPE, makeContacts };

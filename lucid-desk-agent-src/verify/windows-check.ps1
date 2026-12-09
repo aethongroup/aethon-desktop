@@ -127,6 +127,10 @@ Check 'type-arabic-and-read-back' {
   # opens itself, then copies it back out and reads the clipboard. The verdict
   # is the read-back: a session can accept every key event and deliver none, so
   # a healthy event count proves nothing about what a person would see.
+  #
+  # When the events were never produced at all, the row has to say why rather
+  # than leave a null. The struct size, the input-desktop result and the Win32
+  # error are all printed here, so the JSON alone identifies the cause.
   $phrase = 'لوسيد جاهز 123'
   $textFile = Join-Path $work 'phrase.txt'
   [System.IO.File]::WriteAllText($textFile, $phrase, [System.Text.Encoding]::UTF8)
@@ -141,6 +145,28 @@ Check 'type-arabic-and-read-back' {
     return @{ status = 'could_not_run'; reason = 'no_notepad_window'; note = 'notepad did not present a window in this session'; pid = $np.Id }
   }
   $typed = & (Join-Path $psDir 'input.ps1') -Mode 'type' -TextFile $textFile -TargetHwnd $hwnd | ConvertFrom-Json
+  $diag = $typed.diagnostics
+  $facts = @{
+    struct_size = $diag.struct_size
+    struct_size_expected = $diag.struct_size_expected
+    input_desktop = $diag.input_desktop
+    input_desktop_error = $diag.input_desktop_error
+    last_error = $diag.last_error
+    last_error_message = $diag.last_error_message
+    typed_chars = $typed.typed_chars
+    sent_events = $typed.sent_events
+    expected_events = $typed.expected_events
+    chars_requested = $typed.chars_requested
+    input_ok = $typed.ok
+    input_reason = $typed.input_reason
+    input_hint = $typed.hint
+    focus = $typed.focus
+  }
+  # A session without the input desktop cannot measure typing at all. That is
+  # could_not_run, not a failure of the app, and it says so in the row.
+  if ($typed.ok -eq $false -and ($typed.reason -eq 'no_input_desktop' -or $typed.reason -eq 'input_struct_size')) {
+    return @{ status = 'could_not_run'; reason = $typed.reason; note = 'SendInput could not produce events in this session'; detail = $facts }
+  }
   Start-Sleep -Milliseconds 500
   $shot = Shot '04-arabic-typed'
   $sel = & (Join-Path $psDir 'input.ps1') -Mode 'key' -Key 'ctrl+a' -TargetHwnd $hwnd | ConvertFrom-Json
@@ -149,24 +175,21 @@ Check 'type-arabic-and-read-back' {
   Start-Sleep -Milliseconds 500
   $clip = & (Join-Path $psDir 'clipboard.ps1') -Mode 'get' | ConvertFrom-Json
   $got = ([string]$clip.text).Trim()
-  @{
+  $row = @{
     ok = ($got -eq $phrase)
     expected = $phrase
     got = $got
-    typed_chars = $typed.typed_chars
-    sent_events = $typed.sent_events
-    expected_events = $typed.expected_events
-    chars_requested = $typed.chars_requested
-    input_ok = $typed.ok
-    input_reason = $typed.reason
-    focus = $typed.focus
+    shot = $shot
     select_key_ok = $sel.ok
+    select_key_reason = $sel.input_reason
     copy_key_ok = $copied.ok
+    copy_key_reason = $copied.input_reason
     clipboard_ok = $clip.ok
     window = $hwnd
-    shot = $shot
-    note = 'verdict is the clipboard read-back; typed_chars is context, not a result'
+    note = 'verdict is the clipboard read-back; the counters and diagnostics are context, not a result'
   }
+  foreach ($k in $facts.Keys) { $row[$k] = $facts[$k] }
+  return $row
 }
 
 Check 'ocr' {

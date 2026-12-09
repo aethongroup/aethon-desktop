@@ -148,3 +148,22 @@ The confirm card has no home in the plan shape, so it rides on the same op as an
 - `verify/compose-check.ps1` proves the three things that can be proven on Windows: which handlers exist, that the exact Arabic words survive into the clipboard, and that `ps/compose.ps1` contains no key or click path at all.
 
 Contacts come from a JSON file (`LUCID_CONTACTS`) today. There is no Windows address book yet, so "send to a person by name" works only for names in that file.
+
+## Stop from anywhere
+
+The stop chord is the one control that has to work while a game owns the screen, so it is a low-level keyboard hook (`ps/hotkey.ps1`), not a hotkey registered to our window: a fullscreen game has the focus, and anything that needs our window active never fires. The hook runs in its own process, prints one JSON line per event, and always calls the next hook, so it can never eat the game's input.
+
+- Default chords: stop `ctrl+alt+s`, summon `ctrl+alt+l`, both overridable with `LUCID_STOP_CHORD` / `LUCID_SUMMON_CHORD`. A chord that cannot be parsed (`s` with no modifier, an unknown key) is reported as `stop_chord_invalid` instead of being registered as nothing. The chord itself is the user's choice.
+- The stop goes through the same `{op:"stop"}` the card uses, so the keyboard and the card cannot diverge: in-flight work aborts, pending permissions are denied, and a waiting plan is cancelled.
+- Nothing visual can be seen over a fullscreen game, so the stop is confirmed with a sound (`ps/notify.ps1`, system sound then a beep fallback), and the report says whether it was heard.
+- `verify/hotkey-check.ps1` proves three things: the hook installs, the chord fires while another app has the focus, and the hook always passes keys through. It does not prove behaviour over a true exclusive-fullscreen game, and says so in its own output.
+
+## Contacts
+
+Three sources, strongest first: the numbers he taught LUCID, then the Windows contact store (WinRT, `AllContactsReadOnly`, the store the People app and Outlook fill), then a JSON supplement. A taught name shadows an imported one.
+
+- An unknown name gets one question: the number to use. The moment he gives it, the mapping is saved (`src/contactstore.js`, atomic write), so the next "ابعت لسارة" works.
+- Nothing invents a number, guesses a near-match, or sends to an unconfirmed one. A three-digit answer is not a number.
+- The confirm card shows the number and says where it came from ("ده اللي علمتني بيه، راجعه"), so a wrong entry is visible before approval rather than after.
+- If the store cannot write, the card says the number was not kept instead of pretending it was.
+- `verify/contacts-check.ps1` reports what the Windows store actually returns on the machine: whether it opens, how many entries, how many carry a phone. Numbers are counted, never printed.

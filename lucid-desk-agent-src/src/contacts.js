@@ -27,4 +27,22 @@ function resolve(name, contacts) {
   return { status: 'none' };
 }
 
-module.exports = { resolve, norm };
+// Highest-priority source first. A name he taught LUCID wins over an imported
+// entry with the same name, because his confirmation is the strongest evidence
+// there is about who "سارة" is.
+function mergeSources(lists) {
+  const out = [];
+  const seen = new Set();
+  for (const list of lists || []) {
+    for (const c of (list || [])) {
+      if (!c || !c.name) continue;
+      const k = norm(c.name);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+module.exports = { resolve, norm, mergeSources };

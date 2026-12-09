@@ -56,3 +56,17 @@ If `capture` or `type-arabic-and-read-back` comes back `could_not_run` with a
 session or handle error, that is the real answer to whether a hosted runner can
 do interactive desktop work, and it should be reported that way rather than
 worked around.
+
+## Why the typing row prints what it prints
+
+The verdict is the clipboard read-back, never the key counter. A session can accept every key event and deliver none, and it can also fail to produce events at all; the two look identical if the only number on the row is a count. So the row carries the cause as well:
+
+- `struct_size` and `struct_size_expected`: 40 on x64, 28 on x86. A mismatch means the INPUT union is declared wrong (KEYBDINPUT alone is 28 on x64), and SendInput then returns 0 with ERROR_INVALID_PARAMETER without throwing anything.
+- `input_desktop` and `input_desktop_error`: from OpenInputDesktop. A session can show a window that draws and holds the foreground while the process sits on another desktop, and every event is refused.
+- `last_error` and `last_error_message`: the Win32 error behind a zero return, in words.
+- `input_reason` and `input_hint`: never null on a failure. The hint names the likely cause: `access_denied_uipi` (an elevated foreground window will not accept injected input), `invalid_parameter_struct`, `sendinput_returned_zero`, `focus_not_established`.
+- `select_key_reason` and `copy_key_reason`: the ctrl+a and ctrl+c results are real SendInput counts now, not a hardcoded true.
+
+If the input desktop is unavailable or the struct size is wrong, the row is `could_not_run` with that reason, because the session cannot measure typing at all. That distinction matters: a check that cannot measure something must not report the app as broken.
+
+`contacts-check.ps1` runs as its own step, read-only and allowed to fail without deciding this run's verdict. Its rows are in `contacts-results.json` in the same artifact. `hotkey-check.ps1` exists and is deliberately not referenced by the workflow yet.

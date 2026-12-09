@@ -40,12 +40,15 @@ class Harness {
     this.perms = new Permissions({ ttlMs: 2000 });
     this.sent = [];
     this.composed = [];
+    this.learned = [];
     const cfg = config || {};
     this.agent = new Agent({
       emit: (e) => this.push(e),
       planner,
       perms: this.perms,
-      contacts: async () => cfg.contacts || [],
+      contacts: Object.assign(async () => cfg.contacts || [], {
+        learn: cfg.learn === false ? undefined : async (e) => { this.learned.push(e); return Object.assign({}, e, { saved: true }); }
+      }),
       workspace: cfg.workspace || '/tmp/lucid-ws',
       downloadsFolder: cfg.downloadsFolder || '/tmp/lucid-dl',
       defaultChannel: 'compose',

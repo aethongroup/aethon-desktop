@@ -37,6 +37,16 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/windows-check.ps1 -OutDir artifacts
 
+      # The lane's new step, ported from its own windows-verify.yml because the
+      # copy inside lucid-desk-agent-src/ is nested and GitHub ignores it. Read
+      # only, and allowed to fail without deciding this run: it counts what is
+      # in the WinRT contact store and cannot move the typing row.
+      - name: Windows contacts store (read-only)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./verify/contacts-check.ps1 -OutDir artifacts
+
       - name: Upload results and screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,4 +66,13 @@ jobs:
           "passed=$($r.passed) failed=$($r.failed) could_not_run=$($r.could_not_run) green=$($r.green)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           foreach ($row in $r.results) {
             "- $($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
+          $c = 'artifacts/contacts-results.json'
+          if (Test-Path $c) {
+            $cr = Get-Content $c -Raw | ConvertFrom-Json
+            "" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            "contacts: passed=$($cr.passed) failed=$($cr.failed) could_not_run=$($cr.could_not_run)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            foreach ($row in $cr.results) {
+              "- contacts/$($row.check): $($row.status)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            }
           }
