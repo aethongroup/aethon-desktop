@@ -1,0 +1,14 @@
+# Reconstructed, not recovered: the live project applies these to static responses, but the
+# deployment's file map does not contain a _headers (it is config, not an asset) and the host
+# does not serve one, so the original file is unrecoverable. These rules reproduce the measured
+# response headers on 2026-12-09: every static response carries access-control-allow-origin: *,
+# referrer-policy: no-referrer and x-content-type-options: nosniff; icons are cached for a day;
+# / is no-cache; a miss is no-store.
+/*
+  Access-Control-Allow-Origin: *
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+/
+  Cache-Control: no-cache
+/icons/*
+  Cache-Control: public, max-age=86400
