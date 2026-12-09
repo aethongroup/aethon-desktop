@@ -220,6 +220,7 @@ jobs:
           if ($styles[0] -eq $styles[1] -or $styles[1] -eq $styles[2]) { throw "same style twice in a row" }
       - name: The rename - the last Sentrix build creates his data, then IDENT installs over it
         shell: pwsh
+        timeout-minutes: 8
         run: |
           New-Item -ItemType Directory -Force evidence\update | Out-Null
           $old = "$PWD\Sentrix-old-Setup.exe"
@@ -360,7 +361,7 @@ jobs:
               for ($i = $m; $i -lt $hl.Count; $i++) { Write-Host ("  host[{0,4}s] {1}" -f $el, $hl[$i]) }
               $m = $hl.Count
             }
-            if ($el -gt 600) {
+            if ($el -gt 90) {
               # Evidence first, kill second. A process list taken after the kill says nothing about what
               # was running when the setup stopped moving, which is the question this run exists to answer.
               $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
@@ -420,8 +421,21 @@ jobs:
               } else { Write-Host "--- no host log at $env:TEMP\aethon-setup-log.txt" }
               Save-Evidence $dir "-before-kill"
               Show-Hook $dir
+              # What the step was waiting for, in the three fields that decide the cause: is the setup
+              # still alive (a wizard waiting for a click) or gone (a payload that died), what it wrote
+              # last, and whether his data file survived. A hang now costs 90 s and names its cause
+              # instead of eating ten minutes of the runner and taking the six proving steps with it.
+              $aliveNow = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+              $lastOut = if (Test-Path "$env:TEMP\aethon-setup-log.txt") { @(Get-Content "$env:TEMP\aethon-setup-log.txt" -Tail 1)[0] } else { "<no host log at $env:TEMP\aethon-setup-log.txt>" }
+              $dbNow = if (Test-Path $oldDb) { "$oldDb $((Get-Item $oldDb).Length) bytes" } else { "MISSING at $oldDb" }
+              $aliveLine = if ($aliveNow) { "yes, pid $($p.Id) responding $($aliveNow.Responding) title '$($aliveNow.MainWindowTitle)' cpu $([math]::Round($aliveNow.CPU,2)) s" } else { "no, the setup had exited" }
+              Write-Host "TIMED OUT after $el s (limit 90 s)"
+              Write-Host "  still alive: $aliveLine"
+              Write-Host "  last output line: $lastOut"
+              Write-Host "  his data file: $dbNow"
+              @("timed out after $el s","still alive: $aliveLine","last output line: $lastOut","his data file: $dbNow") | Set-Content evidence\ident-rename\timeout-summary.txt
               $p.Kill()
-              throw "new setup timed out after 600 s"
+              throw "new setup timed out after $el s (limit 90 s): the three lines above and evidence\ident-rename\timeout-summary.txt name what it was waiting for"
             }
             Start-Sleep -Seconds 3
           }
