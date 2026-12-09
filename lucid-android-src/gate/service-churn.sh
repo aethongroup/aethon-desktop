@@ -68,31 +68,45 @@ tap_label() { # dumpname label
   return 1
 }
 
+# Two blocks, three tasks each, and the only difference between them is one line: whether the panel
+# is brought forward while the task is running. That is what a person does when they open the app to
+# see how the task is going, and it is the one thing every run that showed unbinds did and this one
+# did not.
 DONE=0; STOPPED=0; FAILED=0; NOTASK=0
 : > "$OUT/tasks.log"
-for n in $(seq 1 "$TASKS"); do
-  a shell svc wifi disable >/dev/null 2>&1
-  sleep 2
-  open_panel
-  E_BEFORE=$(endeds)
-  if ! tap_label "task-$n" "Start the task"; then
-    note "task $n: no Start button on the panel"; NOTASK=$((NOTASK+1)); echo "task $n: no start button" >> "$OUT/tasks.log"; continue
-  fi
-  WAITED=0
-  while [ "$WAITED" -lt 60 ]; do
-    [ "$(endeds)" -gt "$E_BEFORE" ] && break
-    sleep 1; WAITED=$((WAITED+1))
+for mode in quiet forward; do
+  for n in 1 2 3; do
+    a shell svc wifi disable >/dev/null 2>&1
+    sleep 2
+    open_panel
+    E_BEFORE=$(endeds); U_BEFORE=$(unbinds)
+    if ! tap_label "task-$mode-$n" "Start the task"; then
+      note "task $mode $n: no Start button on the panel"; NOTASK=$((NOTASK+1)); echo "task $mode $n: no start button" >> "$OUT/tasks.log"; continue
+    fi
+    if [ "$mode" = forward ]; then
+      # What the gate and both photograph runs do, and what a person does when they open the app.
+      sleep 1
+      a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+      sleep 1
+      dump "forward-$n"
+    fi
+    WAITED=0
+    while [ "$WAITED" -lt 60 ]; do
+      [ "$(endeds)" -gt "$E_BEFORE" ] && break
+      sleep 1; WAITED=$((WAITED+1))
+    done
+    LINE=$(last_end)
+    W=$(wifi_state)
+    U_DURING=$(( $(unbinds) - U_BEFORE ))
+    case "$LINE" in
+      "task ended done"*) DONE=$((DONE+1)); VERDICT=done ;;
+      "task ended stopped"*) STOPPED=$((STOPPED+1)); VERDICT=stopped ;;
+      "task ended failed"*) FAILED=$((FAILED+1)); VERDICT=failed ;;
+      *) VERDICT=none; NOTASK=$((NOTASK+1)) ;;
+    esac
+    note "task $mode $n: $VERDICT after ${WAITED}s, wifi_on=$W, unbinds during=$U_DURING | $LINE"
+    echo "task $mode $n: $VERDICT waited=${WAITED}s wifi_on=$W unbinds=$U_DURING | $LINE" >> "$OUT/tasks.log"
   done
-  LINE=$(last_end)
-  W=$(wifi_state)
-  case "$LINE" in
-    "task ended done"*) DONE=$((DONE+1)); VERDICT=done ;;
-    "task ended stopped"*) STOPPED=$((STOPPED+1)); VERDICT=stopped ;;
-    "task ended failed"*) FAILED=$((FAILED+1)); VERDICT=failed ;;
-    *) VERDICT=none; NOTASK=$((NOTASK+1)) ;;
-  esac
-  note "task $n: $VERDICT after ${WAITED}s, wifi_on=$W | $LINE"
-  echo "task $n: $VERDICT waited=${WAITED}s wifi_on=$W | $LINE" >> "$OUT/tasks.log"
 done
 
 # ---------------------------------------------------------------- 3. the whole run, from the system
@@ -104,11 +118,11 @@ note "whole run: $(wc -l < "$OUT/full-control.log") control line(s), $(wc -l < "
 {
   echo "CHURN: connects in ${IDLE}s idle: $C"
   echo "CHURN: unbinds in ${IDLE}s idle: $U"
-  echo "CHURN: tasks run: $TASKS"
-  echo "CHURN: tasks done: $DONE"
-  echo "CHURN: tasks stopped: $STOPPED"
-  echo "CHURN: tasks failed: $FAILED"
-  echo "CHURN: tasks that never started: $NOTASK"
+  echo "CHURN: quiet tasks done: $(grep -c '^task quiet .*: done' "$OUT/tasks.log" || true) of $(grep -c '^task quiet' "$OUT/tasks.log" || true)"
+  echo "CHURN: forward tasks done: $(grep -c '^task forward .*: done' "$OUT/tasks.log" || true) of $(grep -c '^task forward' "$OUT/tasks.log" || true)"
+  echo "CHURN: quiet tasks with an unbind during: $(grep '^task quiet' "$OUT/tasks.log" | grep -c 'unbinds=[1-9]' || true)"
+  echo "CHURN: forward tasks with an unbind during: $(grep '^task forward' "$OUT/tasks.log" | grep -c 'unbinds=[1-9]' || true)"
+  echo "CHURN: tasks done in total: $DONE / stopped: $STOPPED / failed: $FAILED / never started: $NOTASK"
   echo "CHURN: image $(a shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r') / $(a shell getprop ro.build.fingerprint 2>/dev/null | tr -d '\r' | cut -c1-90)"
   echo "CHURN: apk sha256 ${APK_SHA256:-not given}"
 } | tee "$OUT/churn-verdict.txt"
