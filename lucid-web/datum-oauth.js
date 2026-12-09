@@ -104,11 +104,19 @@
      over directly instead of loading the page. Same exchange, same stored verifier; the state is not in
      the native return URL, so it is not compared there - the bridge is inside the app, not a redirect a
      stranger can forge. */
-  function finishCode(code) {
+  /* The desktop shell and the Android WebView return to the app's own page instead of loading the
+     registered redirect: the shell hands the code over through lucid://auth, the Android component
+     (tools/android/signin-return) catches the navigation to the registered URL and calls this. The
+     state is compared here as well, against the value this page stored when it started, so a
+     navigation carrying someone else's code is refused rather than exchanged. */
+  function finishCode(code, state) {
     if (!code) return Promise.resolve({ ok: false, error: 'no code' });
     var verifier = '';
-    try { verifier = sessionStorage.getItem(K_VERIFIER) || ''; } catch (e) {}
+    var want = '';
+    try { verifier = sessionStorage.getItem(K_VERIFIER) || ''; want = sessionStorage.getItem(K_STATE) || ''; } catch (e) {}
     if (!verifier) return Promise.resolve({ ok: false, error: 'no verifier' });
+    if (want && state && state !== want) return Promise.resolve({ ok: false, error: 'state mismatch' });
+    if (!want && state) return Promise.resolve({ ok: false, error: 'state mismatch' });
     try { sessionStorage.removeItem(K_VERIFIER); sessionStorage.removeItem(K_STATE); } catch (e) {}
     if (!TOKEN) return Promise.resolve({ ok: false, error: 'token url not configured' });
     var body = new URLSearchParams();
@@ -135,6 +143,9 @@
           .then(function (u) {
             var em = (u && (u.email || (u.user && u.user.email))) || j.email || '';
             if (em) { try { localStorage.setItem('aethon_auth_v1', JSON.stringify({ token: tok, email: em })); } catch (e) {} }
+            /* The app's own page is where the account control lives, and it paints from the session it
+               reads when it boots: a code exchanged on a callback page leaves it showing "Sign in". */
+            if (location.pathname !== '/') { try { location.replace('/'); } catch (e) {} }
             return { ok: true, email: em };
           });
       })
@@ -164,5 +175,15 @@
     }
   } catch (e) {}
 
-  window.DatumOAuth = { begin: begin, finish: finish, finishCode: finishCode, _internals: { randomString: randomString, challenge: challenge, b64url: b64url, clearUrl: clearUrl, K: { verifier: K_VERIFIER, state: K_STATE }, ids: { CLIENT_ID: CLIENT_ID, REDIRECT: REDIRECT, AUTHORIZE: AUTHORIZE, TOKEN: TOKEN, USERINFO: USERINFO } } };
+  /* The provider answered with an error instead of a code. Nothing to exchange: say so where the gate
+     can read it, and let the page stop waiting rather than sit on a spinner. */
+  function finishFailed(detail) {
+    var why = (detail && (detail.error || detail.error_description)) || 'sign-in failed';
+    try { console.warn('datum sign-in failed:', why); } catch (e) {}
+    try { window.__datumSigninError = String(why); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('datum-auth', { detail: null })); } catch (e) {}
+    return { ok: false, error: String(why) };
+  }
+
+  window.DatumOAuth = { begin: begin, finish: finish, finishCode: finishCode, finishFailed: finishFailed, _internals: { randomString: randomString, challenge: challenge, b64url: b64url, clearUrl: clearUrl, K: { verifier: K_VERIFIER, state: K_STATE }, ids: { CLIENT_ID: CLIENT_ID, REDIRECT: REDIRECT, AUTHORIZE: AUTHORIZE, TOKEN: TOKEN, USERINFO: USERINFO } } };
 })();

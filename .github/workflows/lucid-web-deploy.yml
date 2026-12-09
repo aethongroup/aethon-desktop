@@ -156,3 +156,15 @@ jobs:
           TREEV=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           if [ "$LIVEV" = "$TREEV" ] && [ -n "$LIVEV" ]; then echo "live version.json carries product version $LIVEV"; else echo "FAIL: live version.json says version '$LIVEV', the tree says '$TREEV'"; fail=1; fi
           exit $fail
+
+      - name: Publish this build as the web download the router serves
+        # A feed row that follows the site only when somebody remembers to run a script by hand is the same
+        # failure as a version that only updates when somebody types it: on 9 Dec the row still named v865
+        # while the site served v866. The deploy publishes its own build, and the script proves it through
+        # the router's own routes before it reports success.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          (cd lucid-web && zip -qr "/tmp/lucid-$BUILD-web.zip" .)
+          node tools/release/publish-web-release.mjs --product lucid --build "$BUILD" --zip "/tmp/lucid-$BUILD-web.zip"

@@ -100,6 +100,15 @@ public class MainActivity extends BridgeActivity {
             new SplashMarkDrawable(this, R.drawable.splash_mark, 0xFF06060D, markDp / shortSideDp));
 
 
+        /* The shared sign-in return (tools/android/signin-return). The DATUM sign-in page is on another
+           host, so Capacitor would hand it to the system browser, and the registered callback is on a
+           host that is not this app's own. The component lets the sign-in page load inside the WebView
+           (see allowNavigation in capacitor.config.json) and catches the navigation back, handing the
+           code to the page's own handler, so the token lands in this app's storage. Registered before
+           super.onCreate, which is when Capacitor builds the bridge. */
+        com.aethon.capacitor.signin.SigninReturnPlugin.configure("lucid-aethon.pages.dev", "/auth");
+        registerPlugin(com.aethon.capacitor.signin.SigninReturnPlugin.class);
+
         super.onCreate(savedInstanceState);
         /* The gate's console probe: --ez aethon_console_probe true makes the wrapper call
            console.log inside the page's own JS context, so the line that must arrive under
