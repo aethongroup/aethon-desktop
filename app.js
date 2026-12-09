@@ -1409,6 +1409,7 @@
       if (kind === 'theme') setThemePick(val);
       else if (kind === 'fs') setFsPick(val);
       else if (kind === 'scheme') setSchemePick(val);
+      else if (kind === 'rot') setRotPick();
       else if (kind === 'shape') setShapePick(val);
       return;
     }
@@ -1475,11 +1476,41 @@
     renderSettings();
   }
   function setFsPick(v) { ls('mk-fs', v); applyFs(v); renderSettings(); }
-  function setSchemePick(n) { ls('nur-scheme', String(n)); document.documentElement.dataset.scheme = String(n); paintLook(); }
+  var LOOK = window.NUR_LOOK || { def: '10', schemes: ['10'] }, LOOK_DEF = LOOK.def;
+  /* ---- colour rotation (light theme only). Default on; one switch in the picker; picking a colour pauses it. ----
+     ROT_MS: how often the next colour is chosen. FADE_MS: how long the variables take to cross-fade (the @property rules in app.css). */
+  var ROT_MS = 14000, FADE_MS = 7000, rotFade = null;
+  function reduceMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function schemeFromUrl() { try { return !!new URLSearchParams(location.search).get('scheme'); } catch (e) { return false; } }
+  function rotOn() { return (ls('nur-rotate') || '1') === '1' && !schemeFromUrl(); }
+  function baseScheme() { var s = ls('nur-scheme'); return LOOK.schemes.indexOf(s) >= 0 ? s : LOOK_DEF; }
+  function rotTick() {
+    var d = document.documentElement;
+    if (d.dataset.theme !== 'light' || reduceMotion() || !rotOn()) {
+      /* dark is a fixed look, and a paused rotation stays on the picked colour */
+      if (d.dataset.scheme !== baseScheme() && !schemeFromUrl() && (d.dataset.theme !== 'light' || reduceMotion())) { d.classList.remove('nur-rot'); d.dataset.scheme = baseScheme(); }
+      return;
+    }
+    if (document.hidden) return;
+    var i = LOOK.schemes.indexOf(String(d.dataset.scheme));
+    d.classList.add('nur-rot');
+    d.dataset.scheme = LOOK.schemes[(i + 1) % LOOK.schemes.length];
+    clearTimeout(rotFade);
+    rotFade = setTimeout(function () { d.classList.remove('nur-rot'); }, FADE_MS + 300);
+    paintLook();
+  }
+  setInterval(rotTick, ROT_MS);
+  function setRotPick() {
+    var d = document.documentElement;
+    if (rotOn()) { ls('nur-rotate', '0'); ls('nur-scheme', String(d.dataset.scheme)); }
+    else { ls('nur-rotate', '1'); setTimeout(rotTick, 600); }
+    paintLook();
+  }
+  function setSchemePick(n) { ls('nur-scheme', String(n)); ls('nur-rotate', '0'); document.documentElement.classList.remove('nur-rot'); document.documentElement.dataset.scheme = String(n); paintLook(); }
   function setShapePick(n) { ls('nur-shape', String(n)); document.documentElement.dataset.shape = String(n); paintLook(); }
 
   function paintLook() {
-    var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || '1');
+    var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || LOOK_DEF);
     var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '4');
     var ar = state.lang === 'ar';
     var mark = function (sel, val) {
@@ -1488,6 +1519,7 @@
     };
     mark('#lookScheme .num', sc);
     mark('#lookShape .num', sh);
+    var rb = document.getElementById('lookRot'); if (rb) rb.setAttribute('aria-pressed', String(rotOn()));
     var now = document.getElementById('lookNow');
     if (now) now.textContent = ar ? num(sc) + ' · ' + num(sh) : sc + ' · ' + sh;
   }
@@ -1495,7 +1527,7 @@
   function renderSettings() {
     var ar = state.lang === 'ar';
     var th = ls('mk-theme') || 'auto';
-    var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || '1');
+    var sc = String(document.documentElement.dataset.scheme || ls('nur-scheme') || LOOK_DEF);
     var sh = String(document.documentElement.dataset.shape || ls('nur-shape') || '4');
     var FS_N = FS_NAME[ar ? 'ar' : 'en'];
     var seg = function (kind, label, cur, items) {
@@ -1538,7 +1570,8 @@
         : 'Tap a number and the whole app changes at once; your choice stays on this device.') + '</p>' +
       '<div class="set-row" style="margin-top:14px"><span class="set-lbl">' + (ar ? 'اللون' : 'Colour') +
       '</span></div><div class="look-nums" id="lookScheme">';
-    for (i = 1; i <= 10; i++) html += '<button class="num" type="button" data-pick="scheme" data-val="' + i + '">' + num(i) + '</button>';
+    for (var si = 0; si < LOOK.schemes.length; si++) { i = +LOOK.schemes[si]; html += '<button class="num" type="button" data-pick="scheme" data-val="' + i + '">' + num(i) + '</button>'; }
+    html += '<button class="num rot" type="button" id="lookRot" data-pick="rot" data-val="toggle" aria-pressed="false">' + (ar ? 'تدوير' : 'Rotate') + '</button>';
     html += '</div><div class="set-row" style="margin-top:16px"><span class="set-lbl">' + (ar ? 'الشكل' : 'Shape') +
       '</span></div><div class="look-nums" id="lookShape">';
     for (i = 1; i <= 10; i++) html += '<button class="num" type="button" data-pick="shape" data-val="' + i + '">' + num(i) + '</button>';

@@ -546,31 +546,23 @@ html[data-theme="dark"] .splash{background:#16211c}
 .sc-meta.is-xmany{font-size:8.5px;line-height:1.5}
 
 /* ===== LOOK SYSTEM: colour schemes (data-scheme 1..10) and shape schemes (data-shape 1..10) ===== */
-/* Scheme 1 is the current green-and-cream, unchanged, so "stay as we are" is a valid answer. */
+/* Colour schemes kept: 2 3 4 7 9 10 (1, 5, 6, 8 removed by the user, numbers not reused). Default lives in index.html, NUR_LOOK.def. */
 
-html[data-scheme="1"][data-theme="light"]{--bg:#f6f1e6;--bg-soft:#efe7d6;--card:#fffdf7;--card-2:#fbf6ea;--ink:#1b1a15;--ink-2:#3b362c;--muted:#736a58;--line:#e2d7c1;--line-2:#efe6d3;--accent:#1c5c4a;--accent-soft:#e3efe9;--accent-ink:#ffffff;--gold:#a1742d;--shadow-c:rgba(40,32,18,.10)}
-html[data-scheme="1"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#d9b36a;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#d9b36a;--shadow-c:rgba(0,0,0,.62)}
 
-html[data-scheme="2"][data-theme="light"]{--bg:#eef1f9;--bg-soft:#e2e7f6;--card:#ffffff;--card-2:#f4f7fd;--ink:#141726;--ink-2:#333a52;--muted:#6a7288;--line:#d7ddf0;--line-2:#e6eaf7;--accent:#233c8f;--accent-soft:#e1e7fb;--accent-ink:#ffffff;--gold:#a8823a;--shadow-c:rgba(20,26,60,.12)}
+html[data-scheme="2"][data-theme="light"]{--bg:#eef1f9;--bg-soft:#e2e7f6;--card:#ffffff;--card-2:#f4f7fd;--ink:#141726;--ink-2:#333a52;--muted:#626a80;--line:#d7ddf0;--line-2:#e6eaf7;--accent:#233c8f;--accent-soft:#e1e7fb;--accent-ink:#ffffff;--gold:#a8823a;--shadow-c:rgba(20,26,60,.12)}
 html[data-scheme="2"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#8ea8ff;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#8ea8ff;--shadow-c:rgba(0,0,0,.62)}
 
-html[data-scheme="3"][data-theme="light"]{--bg:#eaf6f4;--bg-soft:#dcf0ed;--card:#ffffff;--card-2:#f2faf9;--ink:#0d1f1e;--ink-2:#294341;--muted:#5c7573;--line:#cfe6e2;--line-2:#e0f0ed;--accent:#0b6a63;--accent-soft:#dcf0ee;--accent-ink:#ffffff;--gold:#b3842f;--shadow-c:rgba(10,50,48,.12)}
+html[data-scheme="3"][data-theme="light"]{--bg:#eaf6f4;--bg-soft:#dcf0ed;--card:#ffffff;--card-2:#f2faf9;--ink:#0d1f1e;--ink-2:#294341;--muted:#557070;--line:#cfe6e2;--line-2:#e0f0ed;--accent:#0b6a63;--accent-soft:#dcf0ee;--accent-ink:#ffffff;--gold:#b3842f;--shadow-c:rgba(10,50,48,.12)}
 html[data-scheme="3"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#4fd1c0;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#4fd1c0;--shadow-c:rgba(0,0,0,.62)}
 
 html[data-scheme="4"][data-theme="light"]{--bg:#f4f5e6;--bg-soft:#ebeed6;--card:#fffffb;--card-2:#f8f9ee;--ink:#1a1d0e;--ink-2:#3a4022;--muted:#6d7351;--line:#dfe2c6;--line-2:#eaeddb;--accent:#4f5f1a;--accent-soft:#e8eed3;--accent-ink:#ffffff;--gold:#9c7a24;--shadow-c:rgba(45,50,20,.12)}
 html[data-scheme="4"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#b6d16a;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#b6d16a;--shadow-c:rgba(0,0,0,.62)}
 
-html[data-scheme="5"][data-theme="light"]{--bg:#f8efe5;--bg-soft:#f2e3d3;--card:#fffdfa;--card-2:#fbf3ea;--ink:#221710;--ink-2:#45301f;--muted:#7a6049;--line:#ecd9c4;--line-2:#f3e6d8;--accent:#9a4526;--accent-soft:#f6e3d8;--accent-ink:#ffffff;--gold:#b07a2e;--shadow-c:rgba(60,35,15,.12)}
-html[data-scheme="5"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#f08a5d;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#f08a5d;--shadow-c:rgba(0,0,0,.62)}
 
-html[data-scheme="6"][data-theme="light"]{--bg:#f9eef0;--bg-soft:#f4dfe3;--card:#fffdfd;--card-2:#fcf3f5;--ink:#23141a;--ink-2:#472c34;--muted:#7c5b64;--line:#eed7dd;--line-2:#f6e4e8;--accent:#8f1d33;--accent-soft:#f7dfe4;--accent-ink:#ffffff;--gold:#ab7a34;--shadow-c:rgba(70,25,35,.12)}
-html[data-scheme="6"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#f2738c;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#f2738c;--shadow-c:rgba(0,0,0,.62)}
 
 html[data-scheme="7"][data-theme="light"]{--bg:#f5eef8;--bg-soft:#ecdfF3;--card:#fffdfe;--card-2:#f9f3fc;--ink:#1f1426;--ink-2:#422c50;--muted:#755f83;--line:#e4d5ee;--line-2:#efe4f6;--accent:#55246b;--accent-soft:#f0e2f7;--accent-ink:#ffffff;--gold:#b08a3e;--shadow-c:rgba(50,20,65,.12)}
 html[data-scheme="7"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#b98cf0;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#b98cf0;--shadow-c:rgba(0,0,0,.62)}
 
-html[data-scheme="8"][data-theme="light"]{--bg:#f7f7f5;--bg-soft:#eeeeea;--card:#ffffff;--card-2:#f6f6f3;--ink:#17191c;--ink-2:#33373d;--muted:#6b7076;--line:#e0e0db;--line-2:#ecece8;--accent:#20242a;--accent-soft:#e9e9e5;--accent-ink:#ffffff;--gold:#7d7568;--shadow-c:rgba(20,20,20,.12)}
-html[data-scheme="8"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#7cc6f5;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#7cc6f5;--shadow-c:rgba(0,0,0,.62)}
 
 html[data-scheme="9"][data-theme="light"]{--bg:#eef3f8;--bg-soft:#e0e9f3;--card:#ffffff;--card-2:#f4f8fc;--ink:#0f1a26;--ink-2:#2b3c4f;--muted:#5d7186;--line:#d3e0ec;--line-2:#e3ecf5;--accent:#10305a;--accent-soft:#e0e9f5;--accent-ink:#ffffff;--gold:#a67c3a;--shadow-c:rgba(15,35,60,.12)}
 html[data-scheme="9"][data-theme="dark"]{--bg:#0a0d0b;--bg-soft:#10150f;--card:#0e1310;--card-2:#131811;--ink:#f2ecdf;--ink-2:#ded5c4;--muted:#8f8877;--line:#282d24;--line-2:#1c211a;--accent:#9cc08a;--accent-soft:#1a1710;--accent-ink:#14110a;--gold:#9cc08a;--shadow-c:rgba(0,0,0,.62)}
@@ -603,14 +595,10 @@ html[data-shape] .sheet{border-radius:var(--radius) var(--radius) 0 0}
 html[data-shape] .ref-chip,html[data-shape] .chip,html[data-shape] .h-chip{border-radius:calc(var(--radius) * .6)}
 
 /* the tint the illustrated objects sit on: each scheme retints the tile field itself */
-html[data-scheme="1"]{--tile-1:#4fa07f;--tile-2:#175243;--cover-1:#12352c;--cover-2:#0b241d;--edge-1:#6fb9a1;--edge-2:#357f68}
 html[data-scheme="2"]{--tile-1:#5b78c9;--tile-2:#1b2a5c;--cover-1:#141d3a;--cover-2:#131f42;--edge-1:#7f97dd;--edge-2:#3f539b}
 html[data-scheme="3"]{--tile-1:#3f9c94;--tile-2:#0d3a37;--cover-1:#0d2b28;--cover-2:#092b28;--edge-1:#67c2b9;--edge-2:#2a6f69}
 html[data-scheme="4"]{--tile-1:#8a9a4a;--tile-2:#2c3510;--cover-1:#1d2409;--cover-2:#1f260a;--edge-1:#a8b96b;--edge-2:#5d6a2c}
-html[data-scheme="5"]{--tile-1:#b06a45;--tile-2:#4a2415;--cover-1:#2e150c;--cover-2:#35190e;--edge-1:#cf8f66;--edge-2:#7a452a}
-html[data-scheme="6"]{--tile-1:#b0506a;--tile-2:#4a1424;--cover-1:#300f18;--cover-2:#360e1a;--edge-1:#d07f96;--edge-2:#763043}
 html[data-scheme="7"]{--tile-1:#8a5aa8;--tile-2:#33163f;--cover-1:#241030;--cover-2:#260f2f;--edge-1:#ab81c6;--edge-2:#5c3773}
-html[data-scheme="8"]{--tile-1:#6f757a;--tile-2:#24282b;--cover-1:#191c1e;--cover-2:#1a1d1f;--edge-1:#8f9599;--edge-2:#4a4f53}
 html[data-scheme="9"]{--tile-1:#4a7bb5;--tile-2:#0f2743;--cover-1:#0c1b2c;--cover-2:#0b1c31;--edge-1:#75a3d6;--edge-2:#345c88}
 html[data-scheme="10"]{--tile-1:#b8863c;--tile-2:#4a2f0c;--cover-1:#2b1c07;--cover-2:#36220a;--edge-1:#d6a95f;--edge-2:#7f5a24}
 #green stop:nth-of-type(1){stop-color:var(--tile-1,#4fa07f)}
@@ -624,15 +612,11 @@ html[data-scheme="10"]{--tile-1:#b8863c;--tile-2:#4a2f0c;--cover-1:#2b1c07;--cov
 .cover>rect:first-child{fill:var(--cover-1,#12352c)}
 
 /* shapes 2 and 7 are structural, not radius tweaks: a divider list and a tile-first list */
-html[data-shape="2"] .stories{gap:0}
-html[data-shape="2"] .story-card,html[data-shape="2"] .q-card,html[data-shape="2"] .h-card,html[data-shape="2"] .hadith-banner,html[data-shape="2"] .continue{
-  background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 2px}
-html[data-shape="2"] .story-card:last-child{border-bottom:0}
+/* shape 2 no longer turns cards into rows: that is list style 2 */
 html[data-shape="2"] .cover{width:56px;height:56px}
 html[data-shape="2"] .play-mini{width:38px;height:38px}
 html[data-shape="7"] .stories{gap:var(--gap)}
-html[data-shape="7"] .story-card,html[data-shape="7"] .q-card,html[data-shape="7"] .h-card,html[data-shape="7"] .hadith-banner,html[data-shape="7"] .continue{
-  background:transparent;border:0;box-shadow:none;padding:8px 0}
+/* shape 7 keeps boxed cards: plain rows are list style 2 */
 html[data-shape="7"] .cover{width:88px;height:88px}
 html[data-shape="7"] .story-card .sc-title,html[data-shape="7"] .story-card b{font-size:1.06rem}
 html[data-shape="7"] .sc-meta{font-size:.8rem;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:4px 10px;display:inline-flex}
@@ -929,3 +913,86 @@ html[data-fs] .ayah-text{font-size:calc(clamp(1.42rem, 6.4vw, 1.72rem) * var(--q
     0 1px 2px rgba(0,0,0,.20);
   transform:translateY(2px);
 }
+
+/* ---------- v112 (staged): back button joins the neutral tier; form controls get inset depth ---------- */
+.back{
+  --btn-c:var(--card-2);
+  padding:8px 14px;border-radius:10px;
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 94%,#fff 6%) 0%,var(--btn-c) 55%,color-mix(in srgb,var(--btn-c) 86%,#000 14%) 100%);
+  border:1px solid color-mix(in srgb,var(--btn-c) 52%,#000 48%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.22),inset 0 -4px 6px rgba(0,0,0,.10),0 2px 0 color-mix(in srgb,var(--btn-c) 62%,#000 38%),0 6px 12px -8px rgba(0,0,0,.55);
+}
+.back:active{background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 84%,#000 16%),var(--btn-c) 58%,color-mix(in srgb,var(--btn-c) 88%,#fff 12%));box-shadow:inset 0 -1px 0 rgba(255,255,255,.35),inset 0 3px 7px rgba(0,0,0,.30),0 1px 2px rgba(0,0,0,.20);transform:translateY(2px)}
+/* fields sit in the surface: inset shadow top, light edge bottom */
+.q-jump,.q-search,.rec-search,.pr-opt select{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--card) 88%,#000 12%),var(--card) 45%);
+  border:1px solid color-mix(in srgb,var(--card) 52%,#000 48%);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.28),inset 0 1px 0 rgba(0,0,0,.18),0 1px 0 rgba(255,255,255,.10);
+}
+.q-jump:focus,.q-search:focus,.rec-search:focus,.pr-opt select:focus{border-color:var(--accent)}
+
+/* ---------- v113 (staged): depth one small step down, same shared treatment ---------- */
+.btn-primary,.play-all,.play-btn,.btn-secondary,.mini-btn,.icon-btn,.btn-icon,.chip,.h-chip,.ref-chip,.set-card,.story-card,.tab,.upd-btn,.rec-btn,.js-sharelink,.rm-day,.back{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 96%,#fff 4%) 0%,var(--btn-c) 55%,color-mix(in srgb,var(--btn-c) 90%,#000 10%) 100%);
+  border-color:color-mix(in srgb,var(--btn-c) 60%,#000 40%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.16),inset 0 -3px 4px rgba(0,0,0,.07),0 1px 0 color-mix(in srgb,var(--btn-c) 62%,#000 38%),0 4px 9px -7px rgba(0,0,0,.45);
+}
+.btn-primary,.play-all,.play-btn,.upd-btn,.h-chip.is-on,.rm-day.is-on{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 94%,#fff 6%) 0%,var(--accent) 55%,color-mix(in srgb,var(--accent) 90%,#000 10%) 100%);
+  border-color:color-mix(in srgb,var(--accent) 62%,#000 38%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.58),inset 0 2px 3px rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.20),inset 0 -3px 5px rgba(0,0,0,.11),0 2px 0 color-mix(in srgb,var(--accent) 54%,#000 46%),0 5px 7px -3px rgba(0,0,0,.26),0 12px 20px -12px rgba(0,0,0,.42);
+}
+.q-fav,.js-share{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.18),0 1px 0 color-mix(in srgb,var(--btn-c) 62%,#000 38%)}
+
+/* ---------- v115 (staged): depth a second step down; the lip is kept only on gold ---------- */
+.btn-primary,.play-all,.play-btn,.btn-secondary,.mini-btn,.icon-btn,.btn-icon,.chip,.h-chip,.ref-chip,.set-card,.story-card,.tab,.upd-btn,.rec-btn,.js-sharelink,.rm-day,.back{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--btn-c) 98%,#fff 2%) 0%,var(--btn-c) 55%,color-mix(in srgb,var(--btn-c) 94%,#000 6%) 100%);
+  border-color:color-mix(in srgb,var(--btn-c) 68%,#000 32%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.10),0 2px 5px -4px rgba(0,0,0,.35);
+}
+.btn-primary,.play-all,.play-btn,.upd-btn,.h-chip.is-on,.rm-day.is-on{
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 96%,#fff 4%) 0%,var(--accent) 55%,color-mix(in srgb,var(--accent) 93%,#000 7%) 100%);
+  border-color:color-mix(in srgb,var(--accent) 68%,#000 32%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(0,0,0,.16),inset 0 -2px 4px rgba(0,0,0,.07),0 1px 0 color-mix(in srgb,var(--accent) 56%,#000 44%),0 3px 5px -3px rgba(0,0,0,.20),0 8px 14px -10px rgba(0,0,0,.30);
+}
+.q-fav,.js-share{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.12)}
+
+/* ---------- v119: long lists are plain rows ----------
+   Colour 10, shape 4 and boxed cards are the defaults (the user's pick). Boxes stay where a list is short and each
+   item is a destination. A long list (reciters, surahs and juz, search results) is one surface with a hairline
+   between rows: no box per row, tight rows, the selected row carried by gold text, a tint and an accent edge. */
+.rec-item,.q-row{
+  background:transparent;background-image:none;box-shadow:none;margin:0;
+  border:0;border-inline-start:3px solid transparent;border-bottom:1px solid var(--line-2);border-radius:0}
+.rec-item{padding:8px 12px;min-height:44px}
+.rec-list{padding:2px 0 8px;gap:0}
+.rec-item.is-on{background:var(--accent-soft);border-inline-start-color:var(--accent);color:var(--gold);font-weight:700}
+.rec-item:active,.q-row:active{background:var(--bg-soft);transform:none;box-shadow:none}
+.q-res-item{background:transparent;background-image:none;box-shadow:none;border:0;border-bottom:1px solid var(--line-2);border-radius:0;padding:10px 4px}
+.q-res{gap:0}
+
+/* ---------- v120: colour rotation. The colour tokens are typed so a scheme change cross-fades instead of snapping. ---------- */
+@property --bg{syntax:"<color>";inherits:true;initial-value:#000}
+@property --bg-soft{syntax:"<color>";inherits:true;initial-value:#000}
+@property --card{syntax:"<color>";inherits:true;initial-value:#000}
+@property --card-2{syntax:"<color>";inherits:true;initial-value:#000}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#000}
+@property --ink-2{syntax:"<color>";inherits:true;initial-value:#000}
+@property --muted{syntax:"<color>";inherits:true;initial-value:#000}
+@property --line{syntax:"<color>";inherits:true;initial-value:#000}
+@property --line-2{syntax:"<color>";inherits:true;initial-value:#000}
+@property --accent{syntax:"<color>";inherits:true;initial-value:#000}
+@property --accent-soft{syntax:"<color>";inherits:true;initial-value:#000}
+@property --accent-ink{syntax:"<color>";inherits:true;initial-value:#000}
+@property --gold{syntax:"<color>";inherits:true;initial-value:#000}
+@property --shadow-c{syntax:"<color>";inherits:true;initial-value:#000}
+@property --tile-1{syntax:"<color>";inherits:true;initial-value:#000}
+@property --tile-2{syntax:"<color>";inherits:true;initial-value:#000}
+@property --cover-1{syntax:"<color>";inherits:true;initial-value:#000}
+@property --cover-2{syntax:"<color>";inherits:true;initial-value:#000}
+@property --edge-1{syntax:"<color>";inherits:true;initial-value:#000}
+@property --edge-2{syntax:"<color>";inherits:true;initial-value:#000}
+html.nur-rot{transition:--bg 7s linear,--bg-soft 7s linear,--card 7s linear,--card-2 7s linear,--ink 7s linear,--ink-2 7s linear,--muted 7s linear,--line 7s linear,--line-2 7s linear,--accent 7s linear,--accent-soft 7s linear,--accent-ink 7s linear,--gold 7s linear,--shadow-c 7s linear,--tile-1 7s linear,--tile-2 7s linear,--cover-1 7s linear,--cover-2 7s linear,--edge-1 7s linear,--edge-2 7s linear}
+@media (prefers-reduced-motion: reduce){html.nur-rot{transition:none}}
+#lookRot[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.look-nums .num.rot{font-size:.8rem;font-weight:700}

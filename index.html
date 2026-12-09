@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="nur-web-v111">
+<meta name="build" content="nur-web-v121">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>نور — قصص الأنبياء من القرآن</title>
 <meta name="description" content="قصص الأنبياء كما وردت في القرآن، كل آية بنصها ومرجعها وتفسيرها، بصوت مرتل. بدون إعلانات وبدون تسجيل.">
@@ -22,15 +22,17 @@
 <link rel="stylesheet" href="app.css">
 <script>
 (function(){try{
+  /* the one place the colour default and the kept colours are set */
+  window.NUR_LOOK={def:'10',schemes:['2','3','4','7','9','10']};
   var t=localStorage.getItem('mk-theme')||'auto';
   var dark = t==='dark' || (t==='auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   var l=localStorage.getItem('mk-lang')||'ar';
   document.documentElement.lang=l; document.documentElement.dir = l==='ar'?'rtl':'ltr';
   var q=new URLSearchParams(location.search);
-  var sc=q.get('scheme')||localStorage.getItem('nur-scheme')||'1';
+  var sc=q.get('scheme')||localStorage.getItem('nur-scheme')||NUR_LOOK.def;
   var sh=q.get('shape')||localStorage.getItem('nur-shape')||'4';
-  if(!/^([1-9]|10)$/.test(sc)) sc='1';
+  if(NUR_LOOK.schemes.indexOf(sc)<0) sc=NUR_LOOK.def;
   if(!/^([1-9]|10)$/.test(sh)) sh='1';
   document.documentElement.dataset.scheme=sc;
   document.documentElement.dataset.shape=sh;
