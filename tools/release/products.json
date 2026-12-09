@@ -110,5 +110,28 @@
       "desktop": "{p}-desktop-{build}"
     },
     "site": "https://prism-axd.pages.dev"
+  },
+  "cortex": {
+    "manifest": "manifest-files.json",
+    "web": {
+      "required": [
+        "index.html",
+        "sw.js",
+        "version.json"
+      ],
+      "build": {
+        "file": "sw.js",
+        "regex": "const CACHE = 'cortex-([^']+)'"
+      },
+      "min_files": 100,
+      "dir": "cortex/site-src/public"
+    },
+    "android": {
+      "dir": "cortex-android-src"
+    },
+    "desktop": {
+      "dir": "cortex/desk-src"
+    },
+    "site": "https://cortex-datum.pages.dev"
   }
 }

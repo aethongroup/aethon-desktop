@@ -107,11 +107,25 @@ jobs:
         run: |
           set -e
           IDX=cortex-android-src/app/src/main/assets/index.html
-          PKG=$(grep -oE '<meta name="build" content="[0-9]+"' "$IDX" | head -1 | grep -oE '[0-9]+' || true)
-          LIVE=$(curl -fsS --retry 3 "${SITE%/}/" | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
+          # The stamp used to be a 14-digit timestamp, so this read was written as [0-9]+. The id is now
+          # v plus the first 7 of the commit, and a pattern that only knows the old shape turns into a
+          # trap the moment the id changes: it finds nothing, and a check that finds nothing looks like a
+          # pass. Read any value, then assert it is a build id, so an empty or wrong stamp still fails.
+          stamp_of() { sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1; }
+          is_build_id() {
+            case "$1" in
+              v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) return 0 ;;
+              [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+          PKG=$(stamp_of < "$IDX" || true)
+          LIVE=$(curl -fsS --retry 3 "${SITE%/}/" | stamp_of || true)
           echo "--- packaged web build: ${PKG:-none} | live web build: ${LIVE:-unknown}"
           test -n "$PKG" || { echo "FAIL: the pulled page carries no build stamp, so drift cannot be measured at all"; exit 1; }
           test -n "$LIVE" || { echo "FAIL: the live site reported no build stamp, so the packaged one cannot be compared to it"; exit 1; }
+          is_build_id "$PKG" || { echo "FAIL: the packaged page's stamp is not a build id: $PKG"; exit 1; }
+          is_build_id "$LIVE" || { echo "FAIL: the live page's stamp is not a build id: $LIVE"; exit 1; }
           test "$PKG" = "$LIVE" || {
             echo "FAIL: this APK would package $PKG while the live web is $LIVE - the site moved during the build, so the package is behind before it ships"
             exit 1; }
@@ -345,8 +359,12 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "FAIL: $TAG already exists, so this build would not be the newest package"; exit 1
           fi
-          STAMP=$(unzip -p "$APK" assets/index.html | grep -oE '<meta name="build" content="[0-9]+"' | head -1 | grep -oE '[0-9]+' || true)
+          STAMP=$(unzip -p "$APK" assets/index.html | sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1)
           test -n "$STAMP" || { echo "FAIL: the APK carries no page stamp, so the release could not say which web build it packages"; exit 1; }
+          case "$STAMP" in
+            v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) : ;;
+            *) echo "FAIL: the APK's page stamp is not a build id: $STAMP"; exit 1 ;;
+          esac
           ( cd "$GITHUB_WORKSPACE" && sha256sum "$NAME" > "$NAME.sha256" )
           if [ "$EDITION" = "full" ]; then
             printf '%s\n' \
