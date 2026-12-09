@@ -18,7 +18,10 @@ var CACHE_VERSION = "v34";
 // Per product: which release tag prefixes carry each platform, and which repo they live in.
 var PRODUCTS = {
   forge: { desk: ["forge-desktop-v"], mac: ["forge-mac-v"], android: ["forge-android-v", "forge-v"], web: ["forge-web-v"] },
-  eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
+  // EON's desktop tag carries the macOS image as well as the Linux and Windows ones, and no eon-mac-v
+  // family was ever published, so without it the mac route answers "no build published" while a dmg sits
+  // on the release.
+  eon: { desk: ["eon-desktop-v"], mac: ["eon-mac-v", "eon-desktop-v"], android: ["eon-android-v"], web: ["eon-web-v"] },
   lucid: { desk: ["lucid-desktop-v"], mac: ["lucid-mac-v"], android: ["lucid-android-v"], web: ["lucid-web-v"] },
   // Sentrix is IDENT now, and its Android tags are ident-android-v*. The sentrix-android-v* family
   // stays in the list so an install from before the rename is never orphaned; the newest of the two
@@ -40,7 +43,9 @@ var PRODUCTS = {
   // a separate program that runs ORION's installer on Windows, and it used to be listed here as
   // ORION's desktop family, so /version/orion/windows answered "0.3.4" with a file named
   // ORION-Simulator and a client asking "is there a newer ORION" could install a different product.
-  orion: { desk: null, mac: null, android: ["orion-android-v"], web: null },
+  // ORION's desktop package publishes from the shared desktop workflow, which puts the Linux, Windows
+  // and macOS assets on one tag, so the same prefix answers both families.
+  orion: { desk: ["orion-desktop-v"], mac: ["orion-desktop-v"], android: ["orion-android-v"], web: null },
   // Reachable and unadvertised, like cortex-full: the Simulator keeps a route of its own under its
   // own name, so it is never offered as ORION.
   "orion-sim": { desk: ["orion-sim-v"], mac: null, android: null, web: null, hidden: true },
