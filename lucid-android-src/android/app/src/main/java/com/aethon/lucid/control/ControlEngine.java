@@ -23,6 +23,8 @@ import java.util.List;
  * Rules this class exists to keep:
  *   - every step is announced before it runs, so the user can see what is about to happen;
  *   - stop is checked before every action and during every wait, so stop is never "after this bit";
+ *   - a task that stops making progress ends with a sentence instead of hanging: the screen can stop
+ *     answering, and silence is the one ending he cannot read;
  *   - nothing outside the named task is touched: no reading of other windows' contents is kept
  *     anywhere, and no text on the screen is stored or sent;
  *   - a step that cannot be done fails with a plain sentence instead of pretending.
@@ -92,7 +94,23 @@ public final class ControlEngine {
        "task ended" lines for one task is the same lie as none. */
     private volatile boolean ended;
 
+    /* How long a running task may do nothing at all before it is ended with a sentence instead of
+       hanging. The 1.9.99 panel gate is the evidence: a task started from the service sat for 103
+       seconds and wrote not one line - no step, no look, no ending - while the panel showed it as
+       running, and the only thing that ended it was the system unbinding the service a hundred
+       seconds later. On his phone the same state is a task that never finishes and never says why,
+       and nothing he can press except Stop ends it. A single look at the screen is one binder call
+       and cannot be given a deadline from inside the thread that makes it, so the deadline lives on
+       a thread of its own. */
+    private static final long STALL_MS = 30000;
+
+    /* When the running task last did anything at all: published a state, or woke from a sleep inside
+       a wait. Written by the task thread, read by the stall watchdog. */
+    private volatile long lastProgressAt;
+
     private ControlEngine(Context app) { this.app = app; }
+
+    private void progress() { lastProgressAt = android.os.SystemClock.elapsedRealtime(); }
 
     public void setListener(Listener l) { this.listener = l; }
 
@@ -132,12 +150,43 @@ public final class ControlEngine {
             worker = t;
             publish(new State(true, 0, TOTAL_STEPS, "Starting", null));
             t.start();
+            startStallWatchdog();
         }
+    }
+
+    /* Ends a task that has stopped making progress, from a thread the screen cannot block.
+       Deliberately its own thread and not a Handler on the main thread: the state this exists for is
+       the one where the system stops answering, and the main thread is the thread that talks to the
+       system. Stop's own fallback has the same weakness, which is why this cannot be built on it. */
+    private void startStallWatchdog() {
+        Thread w = new Thread(new Runnable() {
+            @Override public void run() {
+                while (!ended) {
+                    try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                    if (ended) return;
+                    Thread t = worker;
+                    if (t == null || !t.isAlive()) return;
+                    long silent = android.os.SystemClock.elapsedRealtime() - lastProgressAt;
+                    if (silent < STALL_MS) continue;
+                    Log.i(TAG, "no progress for " + silent + "ms while a task was running; ending it. "
+                            + "Step " + state.step + "/" + TOTAL_STEPS + ", last look: " + lastSearch);
+                    /* Says what happened and what did not: the task stopped, phone control did not.
+                       It does not claim the screen was broken, because from here the app cannot tell
+                       a screen that stopped answering from its own read that never came back. */
+                    endTask("stalled", "This task stopped making progress for " + (STALL_MS / 1000)
+                            + " seconds while I was on step " + Math.max(1, state.step) + " of " + TOTAL_STEPS
+                            + ", so I stopped it. Phone control is still on - press Start to try again.");
+                    return;
+                }
+            }
+        }, "lucid-control-stall");
+        w.start();
     }
 
     private boolean awaitService(long ms) {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
+            progress();
             if (LucidControlService.isOn()) return true;
             try { Thread.sleep(250); } catch (InterruptedException e) { return LucidControlService.isOn(); }
         }
@@ -390,6 +439,7 @@ public final class ControlEngine {
     private boolean pause(long ms) {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
+            progress();
             if (halted()) return false;
             try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
         }
@@ -397,6 +447,11 @@ public final class ControlEngine {
     }
 
     private boolean halted() {
+        /* A task that has already ended - by Stop, by the watchdog, by the connection going away -
+           must not carry on when the thread that was stuck finally comes back. Without this the
+           watchdog would write an ending and the worker would then press a control on the strength of
+           a screen it read before that ending. */
+        if (ended) return true;
         if (!stopRequested) return false;
         endTask("stopped", reason());
         return true;
@@ -405,6 +460,7 @@ public final class ControlEngine {
     private AccessibilityNodeInfo awaitSwitch(long ms) {
         long end = System.currentTimeMillis() + ms;
         while (System.currentTimeMillis() < end) {
+            progress();
             if (stopRequested) return null;
             AccessibilityNodeInfo n = findSwitch();
             if (n != null) { Log.i(TAG, "the Wi-Fi switch was found: " + describe(n)); return n; }
@@ -782,6 +838,7 @@ public final class ControlEngine {
     }
 
     private void publish(State s) {
+        progress();
         state = s;
         Listener l = listener;
         if (l != null) {
