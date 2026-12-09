@@ -110,6 +110,56 @@ else
   echo "PASS: the upgrade path installs over $PREV_VER and the device reports versionCode=$AFTER"
 fi
 
+# Diagnostic, measured and not judged: the first launch with nothing else running on the device, no
+# screencap loop and no video, three times. The back probe posts a 1000 ms task on the app's main
+# thread; "backprobe=pushed" minus "backprobe=start" is how long that task really waited. Runs that
+# passed and runs that failed the ANR check all show a wait of several seconds, so this separates the
+# gate's own capture load from the app. While the thread is stalled, the kernel state of the main
+# thread, the busiest threads and an ART thread dump are taken so the stall has a cause on record.
+echo "--- stall probe: first launch with no capture running, 3 times"
+adb root >/dev/null 2>&1 || true
+adb wait-for-device >/dev/null 2>&1 || true
+for k in 1 2 3; do
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell rm -f /data/anr/anr_* >/dev/null 2>&1 || true
+  adb shell am start -n "$ACT" --ez almahdy_back_probe true >/dev/null 2>&1 || true
+  sleep 2
+  SPID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+  for sample in 1 2 3; do
+    echo "stall probe $k sample $sample (pid ${SPID:-none}): main thread state/utime/stime: $(adb shell "cut -d' ' -f3,14,15 /proc/$SPID/task/$SPID/stat" 2>/dev/null | tr -d '\r'), wchan: $(adb shell "cat /proc/$SPID/task/$SPID/wchan" 2>/dev/null | tr -d '\r')"
+    if [ "$sample" = 2 ]; then
+      adb shell "top -H -b -n 1 -p $SPID" 2>/dev/null | tr -d '\r' | head -14 | sed "s/^/  top k=$k: /" || true
+      adb shell kill -3 "$SPID" >/dev/null 2>&1 || true
+    fi
+    sleep 1.5
+  done
+  sleep 6
+  adb logcat -d -s ALMAHDY:I 2>/dev/null | tr -d '\r' > /tmp/almahdy-stall-$k.txt || true
+  adb logcat -d -b events 2>/dev/null | tr -d '\r' | grep am_anr | grep -c "$PKG" > /tmp/almahdy-stall-anr-$k.txt || true
+  T0=$(grep -m1 'backprobe=start' /tmp/almahdy-stall-$k.txt | awk '{print $2}')
+  T1=$(grep -m1 'backprobe=pushed' /tmp/almahdy-stall-$k.txt | awk '{print $2}')
+  PAUSE=$(grep -m1 'lifecycle pause' /tmp/almahdy-stall-$k.txt | awk '{print $2}')
+  MS=$(python3 - "$T0" "$T1" <<'PY'
+import sys
+def sec(t):
+    h,m,s=t.split(':');return int(h)*3600+int(m)*60+float(s)
+try: print(round((sec(sys.argv[2])-sec(sys.argv[1]))*1000))
+except Exception: print("not read")
+PY
+)
+  echo "stall probe $k: backprobe start=${T0:-none} pause=${PAUSE:-none} pushed=${T1:-none}, a 1000 ms task waited ${MS} ms, am_anr lines for the app: $(cat /tmp/almahdy-stall-anr-$k.txt)"
+  grep -E "permissions=asking|window focus|lifecycle" /tmp/almahdy-stall-$k.txt | head -8 | sed "s/^/  k=$k: /" || true
+  ls /data/anr 2>/dev/null | head -0 || true
+  for f in $(adb shell ls /data/anr 2>/dev/null | tr -d '\r' | head -2); do
+    echo "  thread dump /data/anr/$f, main thread:"
+    adb shell cat "/data/anr/$f" 2>/dev/null | tr -d '\r' | awk '/^"main" /{p=1} p{print} /^$/{if(p)exit}' | head -30 | sed 's/^/    /' || true
+  done
+done
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+echo "--- stall probe done; the package is cleared so the launch below is a first launch again"
 echo "--- cold start, with the back-button probe armed"
 adb logcat -c >/dev/null 2>&1 || true
 # Cold start, frame by frame. Android puts a window up before the app draws;
