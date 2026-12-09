@@ -14,6 +14,7 @@ the devtools connection is now used only for the numbers and is allowed to fail 
 Environment: PKG (package id, from the APK's manifest), EXPECT_LANG (base tag of the device locale),
 FRAMES_DIR (where the PNGs go, default frames).
 """
+import hashlib
 import json
 import os
 import re
@@ -57,6 +58,26 @@ def screencap(path):
     return os.path.getsize(path)
 
 
+def focused_package():
+    """The package whose window is in front, or '' when the device will not say.
+
+    A frame is only a frame of the app if the app is what is on the glass. Run 2 of this workflow shipped
+    four PNGs of the Android launcher and reported "4/4 captured, 0 labels clipped" because the webview
+    died after the settle and nothing checked what the screenshots were of.
+    """
+    out = A.sh('adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus') or ''
+    m = re.search(r'([A-Za-z][A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+', out)
+    return m.group(1) if m else ''
+
+
+def frame_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def read_rail(ws):
     try:
         v = A.ev(ws, RAIL_JS)
@@ -94,24 +115,54 @@ def main():
         x, y = int(round(b['cx'] * scale)), int(round(b['cy'] * scale))
         A.sh('adb shell input tap %d %d' % (x, y))
         time.sleep(2.5)
+        want = (os.environ.get('PKG') or '').strip()
+        front = focused_package()
+        if want and front != want:
+            print('%s: FAIL the app is not what is on the glass (mCurrentFocus=%r, expected %r); '
+                  'a launcher frame is not a frame of the app' % (mode, front, want))
+            return 1
         path = os.path.join(OUT, '%s-%s.png' % (LANG or 'xx', mode))
         size = screencap(path)
         print('%s: tapped (%d,%d) -> %s (%d bytes)' % (mode, x, y, path, size))
         rows.append({'mode': mode, 'tap': [x, y], 'frame': path, 'bytes': size})
     # Numbers, after the frames are safe. A dead socket costs the rail read, never a frame.
     rail2 = read_rail(ws)
-    if rail2.get('btns'):
+    # Whether the numbers below describe the page as it was when the frames were taken. A read that
+    # predates the captures is stale, and printing it beside fresh frames as if it were the same evidence
+    # is how run 2 reported 412 css px and five whole labels next to four pictures of the launcher.
+    rail_fresh = bool(rail2.get('btns'))
+    if rail_fresh:
         rail = rail2
     for b in rail.get('btns') or []:
         print('  rail %-9s %-12r w=%d clip=%d lines=%d inside=%s%s'
               % (b.get('mode'), b.get('label'), b.get('w') or 0, b.get('clip') or 0, b.get('lines') or 0,
                  b.get('inside'), ' ON' if b.get('on') else ''))
+    if not rail_fresh:
+        print('  NOTE: the rail numbers above come from a read taken BEFORE the captures, because the '
+              'devtools socket did not answer afterwards. They are stale: they describe an earlier state '
+              'of the page, not the frames on disk.')
+    hashes = [(r['mode'], frame_sha256(r['frame'])) for r in rows if os.path.exists(r['frame'])]
+    by_hash = {}
+    for m, h in hashes:
+        by_hash.setdefault(h, []).append(m)
+    same = [v for v in by_hash.values() if len(v) > 1]
     with open(os.path.join(OUT, 'rail-%s.json' % (LANG or 'xx')), 'w') as f:
-        json.dump({'lang': LANG, 'device': A.sh('adb shell wm size').strip(), 'rail': rail, 'modes': rows}, f, indent=1)
+        json.dump({'lang': LANG, 'device': A.sh('adb shell wm size').strip(), 'rail': rail,
+                   'rail_read': 'after-capture' if rail_fresh else 'before-capture (stale)',
+                   'modes': rows, 'sha256': dict(hashes)}, f, indent=1)
     bad = [b for b in (rail.get('btns') or []) if b.get('clip') or (b.get('lines') or 1) > 1 or not b.get('inside')]
     missing = [r for r in rows if not (os.path.exists(r['frame']) and r['bytes'] > 1000)]
-    print('FRAMES: %d/%d mode(s) captured in %s, %d label(s) clipped, wrapped or outside the rail'
-          % (len(rows) - len(missing), len(MODES), LANG, len(bad)))
+    print('FRAMES: %d/%d mode(s) captured in %s, %d label(s) clipped, wrapped or outside the rail%s'
+          % (len(rows) - len(missing), len(MODES), LANG, len(bad),
+             '' if rail_fresh else ' (rail numbers STALE, read before the captures)'))
+    if same:
+        print('FAIL: %d frame(s) are byte-identical to another (%s); four modes are four different '
+              'screens, so identical files mean the taps did not switch anything'
+              % (sum(len(v) for v in same), '; '.join(' = '.join(v) for v in same)))
+        return 1
+    if not rail_fresh:
+        print('FAIL: the rail numbers are stale, so this run did not measure the frames it captured')
+        return 1
     return 0 if (not missing and len(rows) == len(MODES)) else 1
 
 

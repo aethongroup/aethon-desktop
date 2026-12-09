@@ -96,6 +96,9 @@ jobs:
             adb install -r apk/*.apk
             # pipefail, because the first run of this workflow lost the devtools socket after the first
             # mode, and `| tee` handed the step tee's exit status: one frame captured, run reported success.
+            # The comment said pipefail for one commit without it being set; it is set here, so a script
+            # that fails (launcher in front, identical frames, stale rail) fails the step.
+            set -o pipefail
             FRAMES_DIR=frames python3 tools/device/locale_frames.py | tee frames.txt
             test "$(ls frames/*.png 2>/dev/null | wc -l)" -eq 4 || { echo "FAIL: fewer than four frames"; exit 1; }
 
