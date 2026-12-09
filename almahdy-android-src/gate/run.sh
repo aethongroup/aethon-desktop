@@ -559,7 +559,7 @@ FADE_LOG=/tmp/almahdy-fade-log.txt \
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
 FADE_STEPS=$(grep -c "cover alpha=" /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 FADE_STEPS=${FADE_STEPS:-0}
-FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
+FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* .*clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
 FADE_STEP_FIRST=$(printf '%s\n' "$FADE_STEP_TIMES" | sed -n '1p')
 FADE_STEP_LAST=$(printf '%s\n' "$FADE_STEP_TIMES" | tail -1)
 FADE_STEP_SPREAD=""

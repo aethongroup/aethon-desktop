@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
     // stays visible (so it keeps compositing); the sheet is what the eye sees
     // instead of its black first surface.
     private View cover;
+    /** One removal, whoever gets there first: the ramp, the timed post, or the backstop. */
+    private boolean coverRemoved;
     private boolean firstRunAsked;
 
     /** Gate hook: reports back from the page's own JavaScript, for the emulator proof. */
@@ -896,6 +898,20 @@ public class MainActivity extends Activity {
         }, 1000);
     }
 
+    /** Take the cover off once, whoever asks first, and say when it went. */
+    private void removeCover(final View c) {
+        if (coverRemoved) {
+            return;
+        }
+        coverRemoved = true;
+        Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs)
+                + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+        try {
+            root.removeView(c);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /**
      * Take the cream sheet off the WebView once the page has drawn.
      */
@@ -927,37 +943,40 @@ public class MainActivity extends Activity {
         // alpha directly, and no setting scales them.
         Log.i(TAG, "cover fade starts ms=" + (SystemClock.uptimeMillis() - createdMs)
                 + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
-        final int steps = 6;
-        final long stepMs = COVER_FADE_MS / steps;
-        for (int i = 1; i <= steps; i++) {
-            final float alpha = 1f - (i / (float) steps);
-            c.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    c.setAlpha(alpha);
-                    // The step says when it actually ran, not when it was asked to run. A main thread
-                    // that is busy runs six posts of 30 ms as one burst at the end, and the span from
-                    // the fade's start to the cover's removal cannot tell that apart from a real ramp:
-                    // run 48305302516 measured 1644 ms for a 180 ms fade. These lines are what the
-                    // gate can count.
-                    Log.i(TAG, "cover alpha=" + String.format(java.util.Locale.US, "%.2f", alpha)
-                            + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+        // The ramp follows the clock, not a fixed number of posts. A post scheduled every 30 ms
+        // measures the device's frame rate rather than the fade: run 48305302516 held the cover for
+        // 1644 ms because a composited frame on that emulator costs about a quarter of a second.
+        // Here each animation frame reads how long the fade has actually been running and draws the
+        // alpha that belongs to that moment, so the cover is gone in COVER_FADE_MS of real time on a
+        // fast phone and on a slow one - with more frames on the fast one. A frame callback is not
+        // an Animator, and no animation scale touches it.
+        final long fadeStart = SystemClock.elapsedRealtime();
+        c.postOnAnimation(new Runnable() {
+            @Override
+            public void run() {
+                long dt = SystemClock.elapsedRealtime() - fadeStart;
+                if (dt >= COVER_FADE_MS) {
+                    removeCover(c);
+                    return;
                 }
-            }, stepMs * i);
-        }
+                float alpha = 1f - (dt / (float) COVER_FADE_MS);
+                c.setAlpha(alpha);
+                // Every frame says when it ran and what it drew. Spread frames mean a slow
+                // compositor; one frame that arrives long after it was asked for means the thread
+                // was busy. Those are different faults and the gate needs to tell them apart.
+                Log.i(TAG, "cover alpha=" + String.format(java.util.Locale.US, "%.2f", alpha)
+                        + " after=" + dt + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
+                c.postOnAnimation(this);
+            }
+        });
         // Removing the cover does not depend on the ramp finishing. This post is scheduled here,
-        // beside the ramp rather than at its end, so a ramp that is interrupted - a step that never
-        // runs, an activity that is finishing - still leaves the cover removed at the same moment
+        // beside the ramp rather than at its end, so a ramp that is interrupted - a frame that never
+        // comes, an activity that is finishing - still leaves the cover removed at the same moment
         // the old single post removed it.
         c.postDelayed(new Runnable() {
             @Override
             public void run() {
-                Log.i(TAG, "cover gone ms=" + (SystemClock.uptimeMillis() - createdMs)
-                        + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
-                try {
-                    root.removeView(c);
-                } catch (Throwable ignored) {
-                }
+                removeCover(c);
             }
         }, COVER_FADE_MS);
         // And a backstop for the case where that post itself never runs: a cover stranded over the
