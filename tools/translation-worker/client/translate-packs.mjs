@@ -25,7 +25,13 @@ import path from "node:path";
 // whatever that line happened to say. TW_URL still overrides it, which is how the self-test points
 // this at a local mock instead of production.
 const WORKER_URL_FILE = new URL("./worker.url", import.meta.url);
-const WORKER = process.env.TW_URL || fs.readFileSync(WORKER_URL_FILE, "utf8").trim();
+let COMMITTED_WORKER = "";
+try {
+  COMMITTED_WORKER = fs.readFileSync(WORKER_URL_FILE, "utf8").trim();
+} catch {
+  COMMITTED_WORKER = "";   // reported below, in this file's own words rather than a stack trace
+}
+const WORKER = process.env.TW_URL || COMMITTED_WORKER;
 if (!WORKER) {
   console.error("FAIL: no worker URL - pass TW_URL= or commit tools/translation-worker/client/worker.url");
   process.exit(2);
