@@ -253,18 +253,33 @@ nothing else. It is a strong statement about that host and a silent statement ab
 What it does not cover: `aethongroup.pages.dev`, which is a 301 to `datumhq.pages.dev` for every path
 (`tools/SITE-GATE.md` says so, and the desktop apps use it as their auth base).
 
-That host did serve the download routes, and this file got it wrong once. On 9 Dec a report that
+The history of this paragraph is the lesson, so it stays in. On 9 Dec a report that
 `aethongroup.pages.dev/latest/lucid/android` had started 404ing was checked against the Pages
-deployments of `aethongroup` and `datumhq`, found no `/latest/` in twenty of them, and written up here
-as a host that never served the route. The report was right. The route was served by a router that is
-not in either deployment list, it stopped at or before 13:47Z, and it was restored the same evening:
-`aethongroup.pages.dev/latest/lucid/android` now takes three hops (301 to datumhq, 302 to datum-dl,
-302 to the worker) and answers 206 on a one-byte range request of the 1.9.97 APK.
+deployments of `aethongroup` and `datumhq`, no `/latest/` was found in twenty of them, and that was
+written up here as a host that had never served the route. The report was right and the write-up was
+wrong, twice over.
 
-The lesson, because it is the same one twice in one evening: a deployment list is not a route table.
-When a host's behaviour cannot be explained by anything in its own deployments, that is a finding to
-report, not a reason to disbelieve the person who saw it. And a fact about the thing you measured,
-stated about a wider thing, is how a correct observation turns into a wrong conclusion.
+Wrong the first time: a Pages deployment's file listing does not include `_redirects`. `datum-dl`'s
+current deployment lists 150 files with no `_redirects` and no worker or function, and its `/dl/...`
+routes answer 302 with a "Redirecting to ..." body from exactly that file. So "not in the deployment"
+was never evidence that a route did not exist, on the very host this file had already inspected.
+
+Wrong the second time: the correction that followed said the route was served by a Worker route on
+`datumhq.pages.dev`. That cannot be true either, because a `*.pages.dev` hostname belongs to
+Cloudflare and a Worker route cannot attach to it. The site lane then checked its own record: 26
+deployments today, every one carrying a commit the repo holds, and eight of them probed between
+11:59Z and 13:47Z all answer 404 on that path. So the original reading stands: the links published on
+the three old hosts have been dead since 6 December, when those hosts became 301 shells, and tonight
+is the first time they have worked.
+
+What is true now, probed rather than reasoned: `datumhq.pages.dev/latest/lucid/android` answers 302 to
+`datum-dl.pages.dev/latest/lucid/android`, which 302s to the worker, which serves the 1.9.97 APK;
+`aethongroup.pages.dev/latest/lucid/android` reaches the same place in three hops and answers 206 on a
+one-byte range request. On that host `/dl/...`, `/version/...` and `/versions.json` still answer 404,
+so only the `/latest/` family has been restored there.
+
+A deployment list is not a route table, and neither is a plausible mechanism. When two lanes disagree,
+each can be right about its own evidence, and only a probe settles which reading holds.
 
 A capture should always name its host. A number that is true about one host, stated without one, is
 the thing that gets quoted as if it covered everything.
