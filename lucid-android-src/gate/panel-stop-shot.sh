@@ -230,10 +230,16 @@ for n in 1 2 3; do
   else
     note "the panel never came to the front; the dump below is whatever was there"
   fi
-  dump "running-early-$n"; shot "panel-running-early-$n"
+  # Screencap first, dump second, and only one dump: a uiautomator dump attaches its own accessibility
+  # client and the system then unbinds every other service on the connection - LUCID's included, for
+  # about a second, four to six times per attempt. That is the harness taking the engine's eyes out and
+  # then reporting it could not see. screencap touches no accessibility at all, so the picture costs the
+  # app nothing; the one dump is for the panel's text.
+  shot "panel-running-early-$n"
   note "early read: $(front)"
+  dump "running-early-$n"
   launcher_route
-  dump "running-$n"
+  # No second dump mid-task: the picture is enough, and another dump is another second without a service.
   shot "panel-running-$n"
   FRONT_LINE=$(front)
   note "running: $FRONT_LINE"
