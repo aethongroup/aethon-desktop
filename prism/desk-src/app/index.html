@@ -529,6 +529,13 @@ html[data-theme=light] button.on{color:var(--txt);border-color:var(--acc1)}
 #morePop .mlegal a{color:var(--acc1);text-decoration:none;padding:2px 5px;display:inline-block}
 #morePop .mlegal a:hover,#morePop .mlegal a:focus-visible{text-decoration:underline}
 #morePop .mlegal[hidden]{display:none}
+/* The policy row on the page itself: same slot, same shared filler, at the end of the Projects panel,
+   which is the last surface the page has. A store reviewer looking for a privacy policy on the product
+   page should not have to open a dialog to find one. */
+#pmLegal{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;text-align:center}
+#pmLegal a{color:var(--acc1);text-decoration:none;padding:2px 6px;display:inline-block}
+#pmLegal a:hover,#pmLegal a:focus-visible{text-decoration:underline}
+#pmLegal[hidden]{display:none}
 #btnMore{min-width:36px}
 #tlOverPop{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;z-index:70;min-width:190px}
 #tlOverPop.open{display:flex}
@@ -892,6 +899,7 @@ setTimeout(function(){var b=document.getElementById("prismOpenBoot");if(b&&b.par
       <button id="btnPmNew" class="on" data-i="newProject">+ New project</button>
       <button id="btnPmClose" data-i="close2">Close</button>
     </div>
+    <div id="pmLegal" hidden><span data-datum-legal="prism"></span></div>
   </div>
 </div>
 
@@ -5379,6 +5387,13 @@ const legalSeen=()=>{legalRow.hidden=!legalSlot.querySelector("a");};
 legalSeen();
 try{new MutationObserver(legalSeen).observe(legalSlot,{childList:true,subtree:true,characterData:true});}catch(e){}
 setTimeout(legalSeen,1800);setTimeout(legalSeen,4500);
+/* The same slot on the page itself, in the Projects panel. Hidden until the shared account script has put
+   a link in it, so an unreachable script leaves no empty rule behind. */
+const pmLegal=$("pmLegal");
+if(pmLegal){const pmSlot=pmLegal.querySelector("[data-datum-legal]");
+  const pmSeen=()=>{pmLegal.hidden=!pmSlot.querySelector("a");};pmSeen();
+  try{new MutationObserver(pmSeen).observe(pmSlot,{childList:true,subtree:true,characterData:true});}catch(e){}
+  setTimeout(pmSeen,1800);setTimeout(pmSeen,4500);}
 /* These three are copies of controls that live in the bar on a wide screen, so they used to copy the label
    once, at load, in whatever language the page started in. An Arabic session then carried "Projects",
    "Undo" and "Redo" in the menu for the rest of its life. They are painted from the dictionary now and
