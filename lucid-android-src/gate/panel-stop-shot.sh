@@ -165,6 +165,19 @@ if [ "${STARTED_AT:-}" != "" ]; then
   sleep 2
   open_panel
   dump stopped; shot panel-stopped
+  # The 1.9.86 frame showed the closing paragraph reaching the bottom edge with a line cut mid-height.
+  # That is either the scroll position or the bottom inset not taking effect, and one frame cannot tell
+  # them apart. Scroll to the end and record whether the last sentence is fully readable and how low the
+  # lowest text sits against the display height.
+  for _s in 1 2 3 4; do a shell input swipe 540 1500 540 400 250 >/dev/null 2>&1; sleep 1; done
+  dump panel-bottom
+  note "display: $(a shell wm size 2>/dev/null | tr -d '\r')"
+  if text panel-bottom | grep -q 'you turn it back on in Settings'; then
+    note "the closing sentence is fully readable after scrolling: yes"
+  else
+    note "the closing sentence is still not readable after scrolling: no"
+  fi
+  note "lowest text bottom in px: $(grep -o 'bounds=\"[^\"]*\"' "$OUT/panel-bottom.xml" 2>/dev/null | sed 's/[^0-9]/ /g' | awk '{print $4}' | sort -n | tail -1)"
   note "after: the panel says $(text stopped | tr -s ' ' | cut -c1-200)"
 fi
 
