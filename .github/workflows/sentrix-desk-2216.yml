@@ -332,6 +332,11 @@ jobs:
                   Write-Host ("      cmdline: {0}" -f $_.CommandLine)
                 }
               } catch { Write-Host "--- the process tree read failed: $($_.Exception.Message)" }
+              # For a Chromium installer the control tree is decoration: on 9 Dec this listed five
+              # children - one WindowsForms host, Chrome_WidgetWin_0/1, Chrome_RenderWidgetHostHWND and
+              # an Intermediate D3D Window - and not one static text control, because the page is
+              # rendered, not built from Win32 controls. The screenshot below is the reader; the tree
+              # is here to name the window and its owner, and it cannot tell you what the page says.
               Write-Host "--- the setup's own window, control by control (control id | class | enabled | visible | text):"
               try {
                 if (-not ("Win2" -as [type])) {
