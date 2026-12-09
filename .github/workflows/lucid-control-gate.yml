@@ -19,10 +19,22 @@ on:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
         type: string
+      control_tag:
+        description: 'The tag of a build that PASSES this gate on this image. Required, because the only shape that has ever been evidence is the build under test failing while this one passes: without it a red cannot be told apart from an image that cannot see the screen.'
+        required: true
+        type: string
+      control_asset:
+        description: The asset name of that known-good build
+        required: true
+        type: string
+      control_sha256:
+        description: The sha256 that known-good asset must have
+        required: true
+        type: string
       api_level:
-        description: 'Android API level to run the gate on. 34 is the image every accessibility gate has used; 33 runs the same APK and the same script on a different image as an experiment.'
+        description: 'Android API level. Default 33: on 34 a newly added window had no accessibility root at all, so a service could only read a tree that already existed before it connected - see .github/actions/android-emu/action.yml. A red on 34 says nothing about the app.'
         required: false
-        default: '34'
+        default: '33'
         type: string
       publish:
         description: 'Publish the release when the gate passes. Leave false for an experimental run: an image nobody has validated must not be what makes a package public.'
@@ -45,30 +57,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Take the published asset, and refuse anything that is not it
+      - name: Take both assets, and refuse anything that is not the file this run was told to test
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir -p "$RUNNER_TEMP/dl"
-          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
-          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
-          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
-          test "$GOT" = "${{ inputs.sha256 }}" || {
-            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test, so it would be testing a different file"; exit 1; }
-          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+          take() { # tag asset sha256 dest
+            gh release download "$1" --repo "${{ github.repository }}" --pattern "$2" --dir "$RUNNER_TEMP/dl"
+            GOT=$(sha256sum "$RUNNER_TEMP/dl/$2" | cut -d' ' -f1)
+            echo "downloaded $2 from $1: $(stat -c%s "$RUNNER_TEMP/dl/$2") bytes, sha256 $GOT"
+            test "$GOT" = "$3" || {
+              echo "FAIL: $2 is $GOT, not the $3 this gate was told to test, so it would be testing a different file"; exit 1; }
+            cp "$RUNNER_TEMP/dl/$2" "$4"
+          }
+          take "${{ inputs.tag }}" "${{ inputs.asset }}" "${{ inputs.sha256 }}" "$GITHUB_WORKSPACE/release.apk"
+          take "${{ inputs.control_tag }}" "${{ inputs.control_asset }}" "${{ inputs.control_sha256 }}" "$GITHUB_WORKSPACE/control.apk"
 
-      - name: Install it and drive the task
+      - name: Drive the task on both builds, the known-good one first
         uses: ./.github/actions/android-emu
         env:
-          APK: ${{ github.workspace }}/release.apk
+          CONTROL_APK: ${{ github.workspace }}/control.apk
+          BUILD_APK: ${{ github.workspace }}/release.apk
           OUT: ${{ github.workspace }}/control-evidence
-          APK_SHA256: ${{ inputs.sha256 }}
         with:
           api-level: ${{ inputs.api_level }}
-          script: "set +e; timeout 1500 bash lucid-android-src/gate/control-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; echo '== the panel mid-task, in its own script and the same pass'; timeout 900 bash lucid-android-src/gate/panel-midtask-gate.sh; rc2=$?; echo \"MIDTASK_EXIT=$rc2\" >> \"$GITHUB_ENV\"; if [ $rc -ne 0 ] || [ $rc2 -ne 0 ]; then exit 1; fi; exit 0"
+          # The pair script owns the whole decision, including the three states: 0 PASS, 1 FAIL, 3
+          # COULD-NOT-RUN. Nothing here reinterprets its exit code, because a wrapper that turns 3 into 1
+          # is how a gate stops being able to say "I could not look".
+          script: "set +e; timeout 2400 bash lucid-android-src/gate/control-gate-pair.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
 
       - name: What this run is evidence of
         if: always()
@@ -85,6 +103,7 @@ jobs:
                 esac ;;
 
               2) echo "HARNESS: FAULT (exit 2) - the gate could not measure the app: the accessibility service was not bound for at least one check, so this run is not a verdict on LUCID either way." ;;
+              3) echo "COULD-NOT-RUN (exit 3) - the build under test was never reached: the control build or the image could not measure phone control, or the panel assertion was never taken. This is not a verdict on LUCID, and nothing may be published on the strength of this run." ;;
               *) echo "GATE: FAILED (exit ${GATE_EXIT:-missing}) - a check did not pass, or the gate never ran." ;;
             esac
             echo
@@ -134,6 +153,6 @@ jobs:
           name: lucid-control-evidence-${{ inputs.tag }}
           path: |
             control-evidence
-            control-evidence/**/*.png
+            control-evidence/**
           if-no-files-found: warn
           retention-days: 14

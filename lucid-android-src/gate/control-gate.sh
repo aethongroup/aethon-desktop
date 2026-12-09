@@ -189,11 +189,18 @@ open_panel() {
         # is read and only the part that names this package is kept, with the process list that says
         # which process actually ANRed.
         adb_t shell dumpsys activity processes 2>/dev/null | grep -iE "anr|not responding" | head -20 > "$OUT/anr-trace.txt"
+        # /data/anr is not readable without root, and an empty capture is not "no stack": the first
+        # version of this wrote a 14-line file that looked like a trace and held none of the app's
+        # threads, which reads as "nothing to see". Take root on this userdebug image first, and if the
+        # files are still unreadable, write that into the file so the absence cannot be mistaken for a
+        # finding.
+        adb_t root >/dev/null 2>&1; sleep 2
         adb_t shell "ls -t /data/anr/ 2>/dev/null | head -3" 2>/dev/null >> "$OUT/anr-trace.txt"
         for f in $(adb_t shell "ls -t /data/anr/ 2>/dev/null | head -2" 2>/dev/null | tr -d '\r'); do
           adb_t shell "cat /data/anr/$f 2>/dev/null" 2>/dev/null | grep -nE "^Cmd line:|^----- pid|com.aethon.lucid|^\"main\"" | head -30 >> "$OUT/anr-trace.txt"
           adb_t shell "cat /data/anr/$f 2>/dev/null" 2>/dev/null | awk '/^----- pid/{p=0} /Cmd line: com.aethon.lucid/{p=1} p' | head -60 >> "$OUT/anr-trace.txt"
         done
+        grep -q "^Cmd line:" "$OUT/anr-trace.txt" || echo "NOTE: /data/anr could not be read on this image, so the app's main thread stack is NOT in this file - an absent stack here is an absent capture, not an absent block" >> "$OUT/anr-trace.txt"
         adb_t shell dumpsys dropbox --print data_app_anr 2>/dev/null | grep -nE "Cmd line:|com.aethon.lucid|^\"main\"" | head -30 >> "$OUT/anr-trace.txt"
         adb_t logcat -d 2>/dev/null | grep -iE "ANR in|Reason:|Input dispatching|am_anr" | tail -20 >> "$OUT/anr-trace.txt"
         cut -c1-200 "$OUT/anr-trace.txt" | sed -n 1,40p
@@ -610,6 +617,18 @@ fi
 # gate could press it has not tested stopping, and must not be summarised as if it had.
 if [ -n "${GITHUB_ENV:-}" ]; then echo "GATE_STOP=$STOP_PRESSED" >> "$GITHUB_ENV"; fi
 IDENT="sdk=${SDK:-unknown} fingerprint=${FP:-unknown} apk_sha256=${APKSHA:-unknown} stop=${STOP_PRESSED}"
+# The service being bound is not the same as the service being able to look. On 9 December, on API 34, it
+# was bound for every check and the app's own log said "task ended unreadable: Could not read the screen":
+# a newly added window had no accessibility root at all. Every check that needed a screen then failed, and
+# the verdict line said FAIL - the same word a real product fault gets, for the opposite fact: the gate
+# never got its input. COULD-NOT-RUN is its own exit so no caller can read it as a verdict, and so the pair
+# run can tell "this image could not see" from "this build could not".
+UNREADABLE=$(adb_t logcat -d 2>/dev/null | grep -c "LUCID-Control: task ended unreadable" || true)
+if [ "${UNREADABLE:-0}" -gt 0 ]; then
+  echo "RESULT: verdict=COULD-NOT-RUN checks_failed=$FAILS $IDENT"
+  echo "COULD-NOT-RUN: the accessibility service was bound and the app's own log says it could not read a screen (${UNREADABLE} time(s), 'task ended unreadable'). Nothing about this build was measured - this is the instrument, not a verdict. Exit 3."
+  exit 3
+fi
 if [ "$FAILS" -eq 0 ]; then
   echo "RESULT: verdict=PASS $IDENT $(elapsed)"
   echo "GATE: PASS - $(elapsed)"
