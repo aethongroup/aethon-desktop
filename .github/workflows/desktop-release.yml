@@ -255,7 +255,12 @@ jobs:
         run: |
           set -e
           cd work/app
-          ASAR=$(ls -d dist/mac*/[^/]*.app/Contents/Resources/app.asar | head -1)
+          # [^/] can never match in a path segment - bash splits the pattern on / before it
+          # matches, so the first run's glob was unmatchable and this step died on an empty
+          # path while both dmgs had in fact been built. One wildcard per segment.
+          ASAR=$(ls -d dist/mac*/*.app/Contents/Resources/app.asar 2>/dev/null | head -1)
+          test -n "$ASAR" || { echo "FAIL: no app.asar under dist/mac*"; ls -la dist; exit 1; }
+          echo "reading back $ASAR"
           npx --yes @electron/asar@3 extract "$ASAR" rb
           APPV=$(node -p "require('./rb/package.json').version")
           test "$APPV" = "$VERSION" || { echo "FAIL: the package says $APPV, the release is $VERSION"; exit 1; }

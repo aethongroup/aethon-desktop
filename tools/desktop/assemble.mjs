@@ -52,7 +52,8 @@ const pkg = readFileSync(join(template, 'package.json.tmpl'), 'utf8')
   .replaceAll('__PRODUCT__', product)
   .replaceAll('__APPID__', appid)
   .replaceAll('__VERSION__', version)
-  .replaceAll('__DESCRIPTION__', description);
+  .replaceAll('__DESCRIPTION__', description)
+  .replaceAll('__SITE__', site);
 JSON.parse(pkg); // refuse to write a package.json that is not JSON
 writeFileSync(join(out, 'package.json'), pkg);
 

@@ -3,8 +3,9 @@
  "productName": "__PRODUCT__",
  "version": "__VERSION__",
  "description": "__DESCRIPTION__",
+ "homepage": "__SITE__",
  "main": "main.js",
- "author": "DATUM",
+ "author": { "name": "DATUM", "email": "hello@aethongroup.pages.dev" },
  "license": "UNLICENSED",
  "scripts": {
   "start": "electron .",
@@ -46,8 +47,6 @@
   "dmg": { "title": "__PRODUCT__ ${version}" },
   "artifactName": "__PRODUCT__-${version}-${arch}.${ext}",
   "nsis": {
-   "installerIcon": "build/icon.png",
-   "uninstallerIcon": "build/icon.png",
    "shortcutName": "__PRODUCT__"
   }
  }
