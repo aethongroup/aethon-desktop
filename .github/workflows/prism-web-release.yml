@@ -13,6 +13,9 @@ on:
         type: string
 permissions:
   contents: write
+  # The feed is asked to regenerate from this job, so a release publishes the route it is behind instead
+  # of waiting for a cron or for another workflow to notice it.
+  actions: write
 concurrency:
   group: prism-web-release-${{ inputs.build }}
   cancel-in-progress: false
@@ -125,3 +128,30 @@ jobs:
           echo "published $TAG/$(basename "$ZIP") sha256 $WANT; the route answered $GOT after ${WAITED}s"
           test "$GOT" = "$WANT" || { echo "FAIL: prism/web does not hand back the zip just published after waiting ${WAITED}s ($GOT vs $WANT)"; exit 1; }
           echo "PASS: prism/web serves $B as a file, $WANT"
+
+      - name: The feed is told to regenerate, and the route is read until it points at this build
+        # always(): the point of this step is that a published release is reachable. If the publish step
+        # above went red, the route still needs to be asked and reported, and a no-op publish (the build
+        # is already out) must still move a stale feed - that is the case that left /latest/prism/web on
+        # the previous build for two hours on 9 December.
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          B="${{ inputs.build }}"; TAG="prism-web-$B"
+          # Asking, rather than being noticed. feed-on-release.yml fires on this workflow's success, but a
+          # release whose own read-back was red never reaches it, and the fifteen-minute cron is only a
+          # backstop. So the release asks the feed itself, then reads the route the public download uses.
+          gh workflow run feed-freshness.yml --repo ${{ github.repository }} \
+            || echo "note: the feed workflow refused the dispatch; the cron in feed-freshness.yml is the backstop"
+          WAITED=0; LOC=""
+          while [ "$WAITED" -lt 480 ]; do
+            LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "https://aethon-dl.aethongroup.workers.dev/latest/prism/web?refresh=1&cb=$WAITED" || true)
+            case "$LOC" in *"/$TAG/"*) echo "PASS: /latest/prism/web points at $TAG after waiting ${WAITED}s ($LOC)"; exit 0;; esac
+            echo "  ${WAITED}s: /latest/prism/web still points at ${LOC:-nothing}, waiting for $TAG"
+            sleep 15; WAITED=$((WAITED + 15))
+          done
+          echo "FAIL: /latest/prism/web does not point at $TAG after waiting ${WAITED}s; the last redirect was ${LOC:-none}"
+          exit 1
