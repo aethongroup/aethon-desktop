@@ -52,12 +52,12 @@ question for that project's owner rather than a settled answer.
 | project | site host | health path | page that loads the handler | stale handler path |
 | --- | --- | --- | --- | --- |
 | EON | aethon-eon.pages.dev | /api/health | /auth/ | /datum-oauth.v1.js |
-| CORTEX web | cortex-datum.pages.dev | /api/health | /auth.html | none known |
-| LUCID | lucid-aethon.pages.dev | /api/health | /auth.html (via _redirects) | none known |
-| FORGE | aethonforge.pages.dev | /api/health | /auth.html | none known |
-| PRISM | prism-axd.pages.dev | /api/health | /auth.html | none known |
-| Al-Mahdi | almahdy-store.pages.dev | /api/health (answers 401 JSON) | unknown | unknown |
-| Nur | nur-bpc.pages.dev | /data.json (no /api/health) | unknown | unknown |
+| CORTEX web | cortex-datum.pages.dev | /api/health | /auth (and /auth.html redirects there) | none known |
+| LUCID | lucid-aethon.pages.dev | /api/health | /auth (/auth.html answers 404) | /datum-oauth.js |
+| FORGE | aethonforge.pages.dev | /api/health | none found (/auth and /auth.html both 404) | none known |
+| PRISM | prism-axd.pages.dev | /api/health | /auth (and /auth.html redirects there) | none known |
+| Al-Mahdi | almahdy-store.pages.dev | /api/health (answers 401 JSON) | none found (/auth and /auth.html both 404) | unknown |
+| Nur | nur-bpc.pages.dev | /data.json (no /api/health) | none found (/auth and /auth.html both 404) | unknown |
 | datumhq | datumhq.pages.dev | /api/auth/providers (answers the provider flags as JSON) | hosts the canonical handler | n/a |
 | ORION web | orion-2t5.pages.dev | none found | unknown | unknown |
 | datum-legal | datum-legal.pages.dev | none found | n/a | n/a |
@@ -65,6 +65,19 @@ question for that project's owner rather than a settled answer.
 | omniverse | omniverse-6av.pages.dev | unreachable from the machine that probed it | unknown | unknown |
 
 `aethongroup.pages.dev` is a 301 to datumhq.
+
+## Removing an asset: the edge will keep serving it, and that is not a failed deploy
+
+Two projects hit this on 9 Dec 2026. EON's /datum-oauth.v1.js and LUCID's /datum-oauth.js are both out
+of their deployments - a cache-busted request returns 404 - and both still answer 200 without a buster,
+from Cloudflare's copy, because the old response carried `cache-control: public, s-maxage=604800`
+(seven days; EON's copy was 12 hours old and had 44,167 seconds of age on it).
+
+The first instinct is to redeploy until it disappears. Do not: the deployment is already right, a
+redeploy changes nothing about the edge copy, and a stub at that path would teach the edge a fresh
+seven-day object and make the path answer forever. Age it out, keep the cache-busted check in the gate
+meanwhile, and verify once after the `s-maxage` window has passed. On EON that check is set for
+16 December.
 
 The datumhq row is the table's own lesson: the first probe looked for /api/health, found a 404 and
 wrote "none found", and datumhq does have Functions - its health path is /api/auth/providers. A

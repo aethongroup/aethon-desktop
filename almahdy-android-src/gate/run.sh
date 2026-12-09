@@ -292,7 +292,13 @@ grep -q "pagepaint ms=" /tmp/almahdy-cold-log.txt \
 # the strip is evidence about the launch: it is the one line that says the app failed to answer the
 # main thread while the capture loop was loading the device.
 ANR_FRAMES=$(grep -c "Not Responding" /tmp/frames/ts.txt 2>/dev/null || true)
-ANR_FRAMES=${ANR_FRAMES:-0}
+# A blank read is not "no ANR frames". grep -c prints nothing when the file is unreadable, and a
+# default of 0 turns "could not read" into "nothing was wrong" - the one answer this line must never
+# invent. Fail the step instead.
+if [ -z "$ANR_FRAMES" ]; then
+  echo "FAIL: the frame timestamps at /tmp/frames/ts.txt could not be read, so whether an ANR dialog was on screen is unknown"
+  exit 1
+fi
 echo "strip: $ANR_FRAMES frame(s) had the system's not-responding dialog in focus"
 if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   adb root >/dev/null 2>&1 || true
@@ -307,6 +313,13 @@ if [ "$ANR_FRAMES" -gt 0 ] 2>/dev/null; then
   fi
 fi
 STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ' || true)
+# wc prints 0 for a directory it cannot read exactly as it does for an empty one, and 0 frames is not a
+# measurement: a strip that captured nothing says nothing about the cold start. Reported as not measured
+# (exit 3, the convention the verdict already uses) rather than handed to the verdict as a fast start.
+if [ -z "$STRIP_FRAMES" ] || [ "$STRIP_FRAMES" = "0" ]; then
+  echo "NOT MEASURED: the strip captured no frames in /tmp/frames, so the cold-start verdict has nothing to judge"
+  exit 3
+fi
 STRIP_RATE=$(python3 almahdy-android-src/gate/strip-rate.py /tmp/frames 2>/dev/null || true)
 echo "--- cold start, measured on the app's own main thread"
 bash almahdy-android-src/gate/mainthread-start.sh | tee /tmp/mainthread-start.out || true
@@ -314,7 +327,7 @@ MAINTHREAD_MS=$(sed -n 's/^MAINTHREAD_MS=//p' /tmp/mainthread-start.out 2>/dev/n
 CS_RC=0
 python3 almahdy-android-src/gate/coldstart-verdict.py \
   --mainthread-ms "${MAINTHREAD_MS:-}" --ceiling-ms "${COLDSTART_CEILING_MS:-4000}" \
-  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "${STRIP_FRAMES:-0}" || CS_RC=$?
+  --strip-ms-per-frame "${STRIP_RATE:-}" --strip-frames "$STRIP_FRAMES" || CS_RC=$?
 case "$CS_RC" in
   0) : ;;
   1) fail "the app's main thread was blocked past the ${COLDSTART_CEILING_MS:-4000} ms cold-start ceiling" ;;
