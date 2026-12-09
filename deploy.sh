@@ -18,6 +18,8 @@ echo "-- story reference gate (all stories)"
 node check_stories.js
 echo "-- prophet reference gate (every ayah that names a prophet is in his story)"
 node check_prophet_refs.js
+echo "-- prophet name gate (a prophet named in a story's prose is named in its verses)"
+node check_prophet_names.js
 echo "-- search index gate (diacritic-free == vocalised)"
 node check_search.js
 echo "-- hadith card language gate"
