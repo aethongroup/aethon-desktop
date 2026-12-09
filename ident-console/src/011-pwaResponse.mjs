@@ -1,8 +1,33 @@
+async function buildGetPage() {
+  const FEED_URL = "https://datum-dl.pages.dev/versions";
+  let feed = null;
+  try {
+    const r = await fetch(FEED_URL, { signal: AbortSignal.timeout(4e3) });
+    if (r.ok) feed = await r.json();
+  } catch (e) {
+  }
+  const out = {};
+  try {
+    const p = feed && feed.products && feed.products.ident && feed.products.ident.platforms && feed.products.ident.platforms.android;
+    if (p && p.size && p.url) {
+      out.android = { version: p.version, size: p.size, sha256: p.sha256, file: p.file, url: p.url };
+      const h = await fetch(p.url, { method: "HEAD", signal: AbortSignal.timeout(6e3) });
+      const len = h.ok ? Number(h.headers.get("content-length") || 0) : 0;
+      out.served = len;
+      out.androidOk = len > 0 && len === Number(p.size);
+      if (!out.androidOk) out.androidMismatch = { feed: Number(p.size), served: len };
+    }
+  } catch (e) {
+  }
+  const feedScript = '<script id="feed" type="application/json">' + JSON.stringify(out).replace(/</g, "\\u003c") + "</script>";
+  return new Response(GET_PAGE.replace("<!--FEED-->", feedScript), { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+__name(buildGetPage, "buildGetPage");
 function pwaResponse(path) {
   if (path === "/privacy")
     return new Response(null, { status: 302, headers: { location: "https://datum-legal.pages.dev/ident/privacy", "cache-control": "public, max-age=300" } });
   if (path === "/get" || path === "/app")
-    return new Response(GET_PAGE, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    return buildGetPage();
   if (path === "/sentrix.apk")
     return new Response(bytes(APK_B64), { status: 200, headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="sentrix.apk"', "cache-control": "no-cache" } });
   if (path === "/sentrix-i18n.js")

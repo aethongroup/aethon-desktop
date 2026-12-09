@@ -278,7 +278,7 @@ var handler = {
           return dl;
       }
       if (method === "GET") {
-        const pw = pwaResponse(path);
+        const pw = await pwaResponse(path);
         if (pw)
           return pw;
       }
