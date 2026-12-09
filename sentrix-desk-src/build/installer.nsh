@@ -38,13 +38,22 @@
   FileWrite $9 "$$sw=[Diagnostics.Stopwatch]::StartNew()$\r$\n"
   FileWrite $9 "function L([string]$$m){ Add-Content -LiteralPath $$log -Value ('['+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s] '+$$m) -Encoding UTF8 }$\r$\n"
   FileWrite $9 "L 'migrate start'$\r$\n"
-  FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
+  ; A 32-bit reader of HKLM\Software is redirected to WOW6432Node, and this hook's PowerShell is 32-bit
+  ; because its cmd is SysWOW64\cmd.exe. So the view an entry is written to is not necessarily the view
+  ; this script lands in: name all four explicitly instead of trusting the redirection.
+  FileWrite $9 "$$roots=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')$\r$\n"
   FileWrite $9 "Get-Process Sentrix -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'sentrix processes stopped'$\r$\n"
-  FileWrite $9 "$$self=(Get-Process -Id (Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID)).ParentProcessId -ErrorAction SilentlyContinue).Path$\r$\n"
+  ; This used to be the Path of the parent of the PowerShell process, and PowerShell is started by
+  ; cmd, so it resolved to C:\Windows\SysWOW64\cmd.exe and the 'skip: this installer' guard could
+  ; never be true. The installer's own path is written in from NSIS instead, and only if that is empty
+  ; does the script walk up past cmd and powershell to the process that owns it.
+  FileWrite $9 "$$self='$EXEPATH'$\r$\n"
+  FileWrite $9 "if(-not $$self){ $$q=Get-CimInstance Win32_Process -Filter ('ProcessId='+$$PID) -ErrorAction SilentlyContinue; while($$q -and $$q.Name -match '^(cmd|powershell|pwsh|conhost)[.]exe$$'){ $$q=Get-CimInstance Win32_Process -Filter ('ProcessId='+$$q.ParentProcessId) -ErrorAction SilentlyContinue }; if($$q){ $$self=$$q.ExecutablePath } }$\r$\n"
   FileWrite $9 "L ('this installer: '+$$self)$\r$\n"
   FileWrite $9 "$$found=@()$\r$\n"
   FileWrite $9 "foreach($$r in $$roots){ Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { $$p=Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue; if($$p -and $$p.DisplayName -like 'Sentrix*'){ $$found+=[pscustomobject]@{Key=$$_.PSPath;Name=$$p.DisplayName;Un=$$p.UninstallString} } } }$\r$\n"
+  FileWrite $9 "foreach($$r in $$roots){ $$names=@(Get-ChildItem $$r -ErrorAction SilentlyContinue | ForEach-Object { (Get-ItemProperty $$_.PSPath -ErrorAction SilentlyContinue).DisplayName } | Where-Object { $$_ }); L ('view '+$$r+': '+$$names.Count+' named, '+($$names -join ' | ')) }$\r$\n"
   FileWrite $9 "L ('old entries found: '+$$found.Count)$\r$\n"
   FileWrite $9 "foreach($$e in $$found){ L ('entry: '+$$e.Name+' | '+$$e.Un) }$\r$\n"
   FileWrite $9 "if($$found.Count -gt 0){$\r$\n"
@@ -100,14 +109,30 @@
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Programs\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
   FileWrite $9 "L 'old program folder removed'$\r$\n"
   FileWrite $9 "Remove-Item ($$env:LOCALAPPDATA+'\Sentrix') -Recurse -Force -ErrorAction SilentlyContinue$\r$\n"
+  ; A grandchild that outlives the script keeps whatever handles it inherited, and an installer
+  ; waiting on those handles waits forever with a window up and nothing written. Kill the copy of the
+  ; old uninstaller this hook made, by the name this hook gave it, before the script returns.
+  FileWrite $9 "$$sx=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$_.CommandLine -and ($$_.CommandLine -match 'sentrix-old-uninstall') })$\r$\n"
+  FileWrite $9 "L ('old uninstaller processes still alive: '+$$sx.Count)$\r$\n"
+  FileWrite $9 "foreach($$x in $$sx){ & taskkill /T /F /PID $$x.ProcessId 2>&1 | ForEach-Object { L ('leftover kill: '+$$_) } }$\r$\n"
   FileWrite $9 "L ('migrate done in '+$$sw.Elapsed.TotalSeconds.ToString('0.0')+'s')$\r$\n"
   FileClose $9
 
   FileOpen $9 "$TEMP\ident-hook.log" a
   FileWrite $9 "script written to $TEMP\ident-migrate.ps1, running it$\r$\n"
   FileClose $9
-  nsExec::ExecToLog 'cmd /c powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$TEMP\ident-migrate.ps1" >> "$TEMP\ident-ps.log" 2>&1 < NUL'
-  Pop $0
+  ; nsExec::ExecToLog reads the child's output through a pipe until end of file, so it waits for every
+  ; process that inherited the writing end - including a grandchild the migration started and did not
+  ; finish. That is a setup sitting at a visible window, idle, with nothing written, for as long as the
+  ; survivor lives. ExecWait waits for the process it started and nothing else; the output still goes to
+  ; ident-ps.log, and a small cmd file keeps the invocation out of nested quoting.
+  FileOpen $9 "$TEMP\ident-hook-run.cmd" w
+  FileWrite $9 "@echo off$\r$\n"
+  FileWrite $9 'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "%TEMP%\ident-migrate.ps1" >> "%TEMP%\ident-ps.log" 2>&1 < NUL$\r$\n'
+  FileWrite $9 "exit /b %ERRORLEVEL%$\r$\n"
+  FileClose $9
+  ExecWait '"$SYSDIR\cmd.exe" /C "$TEMP\ident-hook-run.cmd"' $0
+  Delete "$TEMP\ident-hook-run.cmd"
 
   FileOpen $9 "$TEMP\ident-hook.log" a
   FileWrite $9 "script returned code $0$\r$\n"
