@@ -46,6 +46,20 @@ front() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\
 ended_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: task ended' || true; }
 step_count() { a logcat -d 2>/dev/null | grep -c 'LUCID-Control: step 1/4' || true; }
 open_panel() { a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1; sleep 2; }
+# The 1.9.85 run kept the app's log, and it shows the bring-forward produced no ActivityTaskManager
+# START for the panel at all: the app's own Settings launch raced it and won, so the dump was of
+# Settings and the verdict called it the panel. Ask until the window manager agrees, bounded, and say
+# so when it never does.
+panel_front() { # retries until mCurrentFocus is LUCID, at most ~5s
+  _i=0
+  while [ "$_i" -lt 10 ]; do
+    a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+    sleep 0.5
+    if front | grep -q 'com.aethon.lucid'; then return 0; fi
+    _i=$((_i+1))
+  done
+  return 1
+}
 
 note "installing $(basename "$APK")"
 a install -r -g "$APK" >/dev/null 2>&1 || { echo "FAIL: the APK did not install"; exit 1; }
@@ -84,7 +98,11 @@ for n in 1 2 3; do
   # No settle here: on this image the accessibility service unbinds within about five seconds of the
   # tap and the task ends, so the panel is only readable in flight for a couple of seconds. Bring it
   # forward and read at once.
-  a shell am start -n "$PANEL" --ez aethon_control_panel true >/dev/null 2>&1
+  if panel_front; then
+    note "the panel is in front after $((_i+1)) attempt(s)"
+  else
+    note "the panel never came to the front; the dump below is whatever was there"
+  fi
   dump "running-$n"
   shot "panel-running-$n"
   FRONT_LINE=$(front)
