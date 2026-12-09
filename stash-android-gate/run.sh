@@ -1106,6 +1106,71 @@ else
   fi
 fi
 
+# ---- the status saver reads WhatsApp's own folder -----------------------------------------------
+# This is the one feature that cannot work without all-files access, and nothing else in this run
+# touches it. WhatsApp is not installed on the emulator, so the gate creates the folder shape WhatsApp
+# uses and puts a real image in it. What this proves is that the app reads that path and lists what is
+# there; it does not prove that WhatsApp writes to it, and this says so instead of implying it.
+STATUS_DIR=/sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses
+STATUS_FILE=gate-status.jpg
+adb shell appops set com.aethon.stash MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
+APPOPS=$(adb shell appops get com.aethon.stash MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | head -1)
+if ! printf '%s' "$APPOPS" | grep -qi allow; then
+  if [ -n "$APPOPS" ]; then APPOPS_SAID="appops said [$APPOPS]"; else APPOPS_SAID="appops printed nothing"; fi
+  unmeasured "all-files access could not be allowed for the app on this device ($APPOPS_SAID), so the status read path was not measured"
+else
+  note "all-files access allowed for the app: $APPOPS"
+  adb shell "mkdir -p $STATUS_DIR" >/dev/null 2>&1 || true
+  printf '%s' '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorlPzw/9k=' | base64 -d > /tmp/gate-status.jpg 2>/dev/null || true
+  adb push /tmp/gate-status.jpg "$STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
+  PUT=$(adb shell "ls -1 $STATUS_DIR 2>/dev/null" | tr -d '\r' | grep -c "$STATUS_FILE" || true)
+  if [ "${PUT:-0}" -lt 1 ]; then
+    unmeasured "the gate could not put a file in $STATUS_DIR (the device refused it), so the status read path was not measured"
+  else
+    note "the gate put $STATUS_DIR/$STATUS_FILE on the device; WhatsApp itself is not installed, so this is the folder shape and not WhatsApp's own write"
+    ui 07-status-tab
+    SRC=ev/ui-07-status-tab.xml
+    if ! grep -q 'text="Statuses"' "$SRC" 2>/dev/null; then
+      # The audio step can leave its own sheet up and the nav bar is behind it. One back press is the
+      # app's documented way out, and this run has already proved back closes a sheet.
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1; sleep 2
+      ui 07-status-tab-again
+      SRC=ev/ui-07-status-tab-again.xml
+      note "the nav bar was not on the first dump, so the gate pressed back once and read the screen again"
+    fi
+    SCOORD=$(python3 - "$SRC" "Statuses" <<'PY2'
+import re, sys
+xml, want = sys.argv[1], sys.argv[2]
+s = open(xml, encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s):
+    if m.group(1).strip() == want:
+        print((int(m.group(2))+int(m.group(4)))//2, (int(m.group(3))+int(m.group(5)))//2)
+        break
+PY2
+)
+    set -- $SCOORD
+    if [ -z "${1:-}" ]; then
+      unmeasured "the Statuses tab label was not in the dump, so the tab was never opened and the status read path was not measured"
+    else
+      adb shell input tap "$1" "$2"; sleep 3
+      shot 07-statuses
+      ui 07-statuses
+      ST=$(grep -o 'text="[^"]*"' ev/ui-07-statuses.xml 2>/dev/null | sed 's/text="//;s/"$//')
+      if printf '%s\n' "$ST" | grep -qE '^1 files'; then
+        pass "the Statuses tab listed the file the gate put in WhatsApp's folder shape: $(printf '%s\n' "$ST" | grep -m1 -E '^1 files')"
+      elif printf '%s\n' "$ST" | grep -q 'No statuses right now'; then
+        fail "all-files access was allowed and $STATUS_DIR/$STATUS_FILE was on the device, and the Statuses tab still said No statuses right now: the read path did not see a file that is there"
+      elif printf '%s\n' "$ST" | grep -q 'Statuses need file access'; then
+        fail "the Statuses tab still asked for file access after the run allowed it ($APPOPS), so the app is not reading the grant"
+      else
+        unmeasured "the Statuses tab was opened and its text named neither a count nor an empty state: $(printf '%s' "$ST" | tr '\n' '|' | cut -c1-300)"
+      fi
+    fi
+  fi
+  adb shell "rm -f $STATUS_DIR/$STATUS_FILE" >/dev/null 2>&1 || true
+  note "the gate removed $STATUS_DIR/$STATUS_FILE again"
+fi
+
 echo "=== summary: $PASSES passed, $FAILS failed, $UNMEASURED not measured"
 [ "$FAILS" -eq 0 ] || { echo "=== the run ends here: $FAILS failed, $UNMEASURED not measured, $PASSES passed"; exit 1; }
 [ "$UNMEASURED" -eq 0 ] || { echo "=== the run ends here: $UNMEASURED not measured, $FAILS failed, $PASSES passed - the NOT MEASURED lines above say which questions were not answered"; exit 1; }
