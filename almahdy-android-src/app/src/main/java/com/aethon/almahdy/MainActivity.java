@@ -935,6 +935,13 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     c.setAlpha(alpha);
+                    // The step says when it actually ran, not when it was asked to run. A main thread
+                    // that is busy runs six posts of 30 ms as one burst at the end, and the span from
+                    // the fade's start to the cover's removal cannot tell that apart from a real ramp:
+                    // run 48305302516 measured 1644 ms for a 180 ms fade. These lines are what the
+                    // gate can count.
+                    Log.i(TAG, "cover alpha=" + String.format(java.util.Locale.US, "%.2f", alpha)
+                            + " clock=elapsedRealtime at=" + SystemClock.elapsedRealtime());
                 }
             }, stepMs * i);
         }

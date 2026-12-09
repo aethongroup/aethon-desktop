@@ -533,7 +533,9 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/frames-fade >/dev/null 2>&1 || true
 adb push "$(dirname "$0")/fadeburst.sh" /sdcard/fadeburst.sh >/dev/null 2>&1 || true
-adb shell "sh /sdcard/fadeburst.sh 4" >/tmp/fadeburst.txt 2>&1 &
+# Bounded from the outside as well as from inside the script: run 48302628976 hung here for
+# twenty-two minutes and had to be cancelled, which costs a run and teaches nothing.
+timeout 90 adb shell "sh /sdcard/fadeburst.sh 4" >/tmp/fadeburst.txt 2>&1 &
 FB=$!
 i=0
 while [ "$i" -lt 80 ]; do
@@ -555,6 +557,16 @@ FADE_LOG=/tmp/almahdy-fade-log.txt \
   python3 almahdy-android-src/gate/fadecheck.py /tmp/frames-fade-pull 2>&1 | tee /tmp/fadecheck.txt \
   || FADE_VERDICT=${PIPESTATUS[0]}
 FADE_SPAN=$(sed -n 's/^FADE_SPAN_MS=\([0-9][0-9]*\).*/\1/p' /tmp/fadecheck.txt 2>/dev/null | tail -1)
+FADE_STEPS=$(grep -c "cover alpha=" /tmp/almahdy-fade-log.txt 2>/dev/null || true)
+FADE_STEPS=${FADE_STEPS:-0}
+FADE_STEP_TIMES=$(sed -n 's/.*cover alpha=[0-9.]* clock=elapsedRealtime at=\([0-9][0-9]*\).*/\1/p' /tmp/almahdy-fade-log.txt 2>/dev/null || true)
+FADE_STEP_FIRST=$(printf '%s\n' "$FADE_STEP_TIMES" | sed -n '1p')
+FADE_STEP_LAST=$(printf '%s\n' "$FADE_STEP_TIMES" | tail -1)
+FADE_STEP_SPREAD=""
+if [ -n "${FADE_STEP_FIRST:-}" ] && [ -n "${FADE_STEP_LAST:-}" ] && [ "$FADE_STEPS" -gt 1 ]; then
+  FADE_STEP_SPREAD=$((FADE_STEP_LAST - FADE_STEP_FIRST))
+fi
+echo "fade ramp: $FADE_STEPS step(s) logged, spread ${FADE_STEP_SPREAD:-UNREADABLE} ms, removal span ${FADE_SPAN:-UNREADABLE} ms"
 if [ "$ANIM_SCALES" = "zero" ]; then
   # The span is the whole point of this run. The ramp replaced an Animator precisely so that
   # animator_duration_scale could not scale the fade, so this is the run that proves it - with the
