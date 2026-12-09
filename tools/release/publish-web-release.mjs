@@ -133,6 +133,11 @@ export function planAssets({ existing, assetName, wantSha, existingPair, wantPai
   }
   const sums = existing.get('SHA256SUMS.txt');
   if (sums) remove.push(sums.id);
+  /* Replacing bytes means the old file has to go first: GitHub keeps the name reserved, and uploading a
+     second asset with the same name answers 422 "already_exists" - which is how the 16:13 deploy of the
+     pair failed after the guard had correctly accepted it. Only when nothing refuses: a refusal exits
+     before any removal, so listing a removal beside it would describe work that never happens. */
+  if (zip && needZip && why.length === 0) remove.push(zip.id);
   return { refuse: why.join('; '), remove, needZip };
 }
 
@@ -289,7 +294,7 @@ function selftest() {
     ['a tag that already carries these exact bytes uploads nothing', new Map([asset(1, 'aa')]), samePair, false, 0, ''],
     ['one pair with two different byte streams refuses', new Map([asset(1, 'bb')]), samePair, true, 0, 'refuses'],
     ['a tag with no digest reported refuses rather than assume', new Map([asset(1, '')]), samePair, true, 0, 'refuses'],
-    ['a worker-only change moves server, so the bytes are replaced not refused', new Map([asset(1, 'bb')]), olderServer, true, 0, ''],
+    ['a worker-only change moves server, so the bytes are replaced not refused', new Map([asset(1, 'bb')]), olderServer, true, 1, ''],
     ['an old release with no recorded pair still refuses different bytes', new Map([asset(1, 'bb')]), noPair, true, 0, 'refuses'],
     ['a stray file under the tag is removed', new Map([['lucid-v61-web.tar.gz', { id: 9 }]]), noPair, true, 1, ''],
   ];
