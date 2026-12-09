@@ -26,9 +26,23 @@ The fix depends on the runner, and both shapes are accepted:
 
 So rule 1 flags a comparison - `[ ]`, `[[ ]]` or `test` - whose operand is a command substitution,
 unless the same block already asserted that exact read non-empty with `[ -n "$(...)" ]`. It leaves
-assignments, `case`, arithmetic, and the captured-value idiom alone, and leaves counters alone
-(`| wc -l`, `| wc -w`, `| grep -c`, `| grep -vc`): those always print a number, so a failed read
-yields 0 and the comparison fails truthfully.
+assignments, `case`, arithmetic, and the captured-value idiom alone, and leaves comparisons of
+counters alone (`| wc -l`, `| wc -w`, `| grep -c`, `| grep -vc`): a counter always prints a number,
+and a comparison against it fails truthfully. A counter handed to a program as a measurement is rule
+3's business, not rule 1's.
+
+RULE 3, count to flag: a count taken from a pipeline that prints 0 when the read fails, handed to a
+program as the value of a flag, is a measurement claim with nothing behind it when the read failed.
+On 2026-12-09 almahdy's gate did exactly this:
+
+    STRIP_FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ')
+    coldstart-verdict.py --strip-frames "${STRIP_FRAMES:-0}" ...
+
+`ls` on a directory that is not there, or a strip step that captured nothing, both give 0, and the
+verdict read 0 frames as a fast start. Rule 3 flags a variable assigned from a pipeline ending in
+`wc -l`, `wc -w` or `grep -c` that a later line hands to a `--flag`, unless the same file checks that
+variable against zero or empty first (`[ -z "$V" ]`, `[ "$V" = "0" ]`, `-eq 0`) or the assignment or
+use line carries `count-ok:` with the reason zero is a real answer.
 
 RULE 2, one line per shell: reactivecircus/android-emulator-runner does not run a script: block in
 one shell. Its parseScript splits the input on newlines and drops comments and blank lines, and
@@ -53,6 +67,7 @@ Usage:
   python3 tools/ci/lint-empty-verdict.py                 # both rules over the repo
   python3 tools/ci/lint-empty-verdict.py --rule empty-read
   python3 tools/ci/lint-empty-verdict.py --rule script-lines
+  python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
   python3 tools/ci/lint-empty-verdict.py --self-test     # prove both rules still catch a planted case
 """
 import glob
@@ -451,17 +466,88 @@ def self_test():
     allowed(44, 'a variable set on one line and tested on another inside a run: block')
     allowed(45, 'the captured-value idiom inside a run: block')
 
+    # rule 3, on its own planted file
+    with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as fh:
+        fh.write(SELF_TEST_COUNT)
+        cpath = fh.name
+    try:
+        cfound = [(n, d) for _p, n, rule, d in count_findings([cpath]) if rule == 'count-to-flag']
+    finally:
+        os.unlink(cpath)
+    caught_count = [n for n, _d in cfound]
+    if caught_count != [4]:
+        problems.append(f'rule 3 should catch only the unguarded count at line 4 of its planted file, '
+                        f'it caught {caught_count}')
+
     if problems:
         print('FAIL: a rule of the gate check no longer works:')
         for p in problems:
             print('  ' + p)
         return 1
+    print('PASS: rule 3 still catches a count handed to a flag with no zero check and still allows '
+          'a zero-checked one, a marked one and a value that is not a count')
     print('PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, '
           'and still ignores counters, arithmetic and the captured-value idiom; rule 2 still catches '
           'a variable that crosses a line and a construct that spans lines in a one-shell-per-line '
           'script: block, through the runner and through the shared action, and still leaves a run: '
           'block alone')
     return 0
+
+
+# ---------------------------------------------------------------- rule 3
+
+COUNT_ASSIGN = re.compile(r'^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=\$\((.*)\)[ \t]*$')
+COUNTER_READ = re.compile(r'\|\s*(?:wc\s+-[lw]|grep\s+-[a-zA-Z]*c\b)')
+
+
+def count_findings(paths):
+    """A count from a failing read, handed to a flag as a measurement."""
+    out = []
+    for path in paths:
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            m = COUNT_ASSIGN.match(line)
+            if not m or not COUNTER_READ.search(m.group(2)):
+                continue
+            var = m.group(1)
+            if 'count-ok:' in line:
+                continue
+            use = re.compile(r'--[A-Za-z0-9-]+[ \t]+"\$\{?' + var + r'\b')
+            guard = re.compile(r'(?:-z[ \t]+"\$\{?' + var + r'\b|"\$\{?' + var + r'\}?"[ \t]*(?:=|-eq)[ \t]*"?0\b)')
+            for j in range(i + 1, min(i + 60, len(lines))):
+                later = lines[j]
+                if guard.search(later):
+                    break
+                if use.search(later):
+                    if 'count-ok:' in later:
+                        break
+                    out.append((path, i + 1, 'count-to-flag',
+                                f'{var} is a count from a pipeline that prints 0 when the read fails, '
+                                f'and line {j + 1} hands it to a flag as a measurement'))
+                    break
+    return out
+
+
+SELF_TEST_COUNT = r"""
+#!/bin/sh
+# caught: a count handed to a flag as a measurement
+FRAMES=$(ls /tmp/frames/*.png 2>/dev/null | wc -l | tr -d ' ')
+coldstart-verdict.py --strip-frames "$FRAMES"
+# allowed: the same count with an explicit zero check before its use
+FRAMES2=$(ls /tmp/frames/*.png 2>/dev/null | wc -l)
+if [ "$FRAMES2" = "0" ]; then exit 3; fi
+coldstart-verdict.py --strip-frames "$FRAMES2"
+# allowed: marked, because zero is a real answer here
+ERRS=$(grep -c ERROR log.txt || true)  # count-ok: zero errors is a real count
+report.py --errors "$ERRS"
+# allowed: a value that is not a count
+SHA=$(sha256sum f | cut -d' ' -f1)
+report.py --sha "$SHA"
+"""
 
 
 def main(argv):
@@ -471,7 +557,7 @@ def main(argv):
     if '--rule' in argv:
         only = argv[argv.index('--rule') + 1]
     paths = targets()
-    bad = findings(paths)
+    bad = findings(paths) + count_findings(paths)
     inert = inert_set_e(paths)
     if only:
         bad = [b for b in bad if b[2] == only]
@@ -498,6 +584,16 @@ def main(argv):
                 if rule != 'script-lines':
                     continue
                 print(f'  {path}:{n}  {detail}')
+        n_count = sum(1 for b in bad if b[2] == 'count-to-flag')
+        if n_count:
+            print(f'FAIL: {n_count} count(s) from a read that prints 0 on failure are handed to a '
+                  f'flag as a measurement.')
+            print('      Check the count against zero or empty first and fail with its own message, or')
+            print('      say why zero is a real answer with count-ok: on the line.')
+            for path, n, rule, detail in bad:
+                if rule != 'count-to-flag':
+                    continue
+                print(f'  {path}:{n}  {detail}')
         if inert:
             print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is '
                   f'inert under this runner: each line is its own process')
@@ -513,6 +609,9 @@ def main(argv):
     else:
         print(read_ok + ', and no one-shell-per-line script: block reads a variable set on another '
               'line or contains a line that cannot run on its own')
+    if only in (None, 'count-to-flag'):
+        print('PASS: no count taken from a read that prints 0 on failure is handed to a flag as a '
+              'measurement without a zero check or a count-ok: marker')
     if inert:
         print(f'note: {inert} one-shell-per-line script block(s) begin with set -e, which is inert '
               f'under this runner: each line is its own process')
