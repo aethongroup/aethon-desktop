@@ -34,7 +34,10 @@ Object.keys(refs).forEach(function (name) {
     const st = byId[id];
     if (!st) { console.error('FAIL ' + name + ' names a story that does not exist: ' + id); fail++; return; }
     (st.ranges || []).forEach(function (r) {
-      for (let a = r.min; a <= r.max; a++) have.add(r.k + ':' + a);
+      // exact groups when the index carries them: a story with 6 and 83-87 does not carry 7-82,
+      // and a span would let a gap hide a verse the gate is supposed to catch.
+      if (r.segs && r.segs.length) r.segs.forEach(function (g) { for (let a = g[0]; a <= g[1]; a++) have.add(r.k + ':' + a); });
+      else for (let a = r.min; a <= r.max; a++) have.add(r.k + ':' + a);
     });
   });
   const gaps = rec.ayahs.filter(function (ref) { return !have.has(ref); });

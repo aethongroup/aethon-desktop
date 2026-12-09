@@ -36,10 +36,11 @@ for (const f of files) {
       if (!a.ar || !a.t || !a.en) bad.push('ayah ' + a.k + ':' + a.a + ' missing text/tafsir/translation');
       if (!(a.d > 0)) bad.push('ayah ' + a.k + ':' + a.a + ' has no audio duration');
       if (!(a.k >= 1 && a.k <= 114 && a.a >= 1)) bad.push('ayah ' + a.k + ':' + a.a + ' is not a valid surah:ayah reference');
-      if (!perSurah.has(a.k)) { perSurah.set(a.k, { min: a.a, max: a.a, c: 0 }); order.push(a.k); }
+      if (!perSurah.has(a.k)) { perSurah.set(a.k, { min: a.a, max: a.a, c: 0, list: [] }); order.push(a.k); }
       const e = perSurah.get(a.k);
       if (a.a < e.min) e.min = a.a;
       if (a.a > e.max) e.max = a.a;
+      e.list.push(a.a);
       e.c++;
     }
   }
@@ -53,15 +54,16 @@ for (const f of files) {
   }
   for (const k of order) if (!(st.surahs || []).some(s => s.n === k)) bad.push('ayahs in surah ' + k + ' not listed in surahs');
   // the displayed reference, computed by the same file the app uses, must equal the list
-  const expected = order.map(k => { const e = perSurah.get(k); return { k, min: e.min, max: e.max }; });
+  const expected = order.map(k => { const e = perSurah.get(k); return { k, min: e.min, max: e.max, segs: META.runs(e.list) }; });
   const shown = META.ranges(st);
   if (shown.length !== expected.length) bad.push('shown ranges ' + shown.length + ' != surahs in list ' + expected.length);
   shown.forEach((s, i) => {
     const e = expected[i] || {};
     if (s.k !== e.k || s.min !== e.min || s.max !== e.max) bad.push('shown range ' + s.k + ':' + s.min + '-' + s.max + ' != list ' + e.k + ':' + e.min + '-' + e.max);
+    if (JSON.stringify(s.segs) !== JSON.stringify(e.segs)) bad.push('shown groups ' + JSON.stringify(s.segs) + ' != list ' + JSON.stringify(e.segs));
   });
   const label = META.rangeLabel(st, 'ar');
-  const want = expected.map(e => { const s = (st.surahs || []).filter(x => x.n === e.k)[0]; return s.ar + ' ' + (e.min === e.max ? META.num(e.min, 'ar') : META.num(e.min, 'ar') + '-' + META.num(e.max, 'ar')); }).join(' · ');
+  const want = expected.map(e => { const s = (st.surahs || []).filter(x => x.n === e.k)[0]; return s.ar + ' ' + META.segText(e, 'ar'); }).join(' · ');
   if (label !== want) bad.push('card label "' + label + '" != "' + want + '"');
   if (META.count(st) !== n) bad.push('META.count ' + META.count(st) + ' != ' + n);
   totalAyah += n;
@@ -77,8 +79,8 @@ for (const e of idxJson.stories) {
   const st = store.get(e.id);
   if (!st) { console.log('FAIL index entry ' + e.id + ' has no story file'); idxFail++; continue; }
   const want = META.ranges(st), got = META.ranges(e);
-  const a = JSON.stringify(want.map(x => [x.k, x.min, x.max, x.count]));
-  const b = JSON.stringify(got.map(x => [x.k, x.min, x.max, x.count]));
+  const a = JSON.stringify(want.map(x => [x.k, x.min, x.max, x.count, x.segs]));
+  const b = JSON.stringify(got.map(x => [x.k, x.min, x.max, x.count, x.segs]));
   if (a !== b) { console.log('FAIL index ranges for ' + e.id + ': card ' + b + ' != story ' + a); idxFail++; }
   if (META.rangeLabel(e, 'ar') !== META.rangeLabel(st, 'ar')) { console.log('FAIL index label for ' + e.id); idxFail++; }
   if (e.ayahCount !== META.count(st)) { console.log('FAIL index ayahCount for ' + e.id); idxFail++; }
