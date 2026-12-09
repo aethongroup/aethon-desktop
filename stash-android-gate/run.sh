@@ -89,6 +89,39 @@ fi
 note "package: $PKG, launch activity: ${ACT:-unknown}"
 echo "  abis in the apk: $(unzip -l "$APK" 2>/dev/null | grep -o 'lib/[^/]*/' | sort -u | tr -d ' ' | tr '\n' ' ')"
 
+# ---- the device's language, read and asserted before anything reads a label -------------------
+# STATE 3 below reads the sheet's own button labels by name. On 9 Dec it looked for "Open" and
+# "Share", the screen said "Play" and "Share", and the run reported "the device was not in
+# English" - an inference from two missing words that was wrong about the device and hid a real
+# question behind a locale excuse. A label check is only sound when the language is chosen rather
+# than inherited, so this reads the locale, sets it when it is not English, and prints what it
+# reads after setting it.
+LOCALE_NOW=$(adb shell 'getprop persist.sys.locale; getprop ro.product.locale' 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+note "device locale: ${LOCALE_NOW:-unreadable} (persist.sys.locale, ro.product.locale)"
+case "$LOCALE_NOW" in
+  *en-US*|*en_US*|*en-GB*|*en_GB*)
+    note "locale: the device is in English, so the sheet's own labels can be read by name" ;;
+  *)
+    note "locale: the device is not in English, so persist.sys.locale is set to en-US and the device reboots"
+    adb root >/dev/null 2>&1 || true
+    adb shell setprop persist.sys.locale en-US >/dev/null 2>&1 || true
+    adb reboot >/dev/null 2>&1 || true
+    adb wait-for-device >/dev/null 2>&1 || true
+    for i in $(seq 1 60); do
+      [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+      sleep 2
+    done
+    LOCALE_NOW=$(adb shell 'getprop persist.sys.locale; getprop ro.product.locale' 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+    note "device locale after setting it: ${LOCALE_NOW:-unreadable}"
+    case "$LOCALE_NOW" in
+      *en-US*|*en_US*|*en-GB*|*en_GB*)
+        note "locale: set and asserted - the labels this run reads by name are in the language it asked for" ;;
+      *)
+        fail "this run reads the sheet's button labels by name and the device still reports '${LOCALE_NOW:-unreadable}' after setprop and a reboot, so those labels cannot be trusted" ;;
+    esac
+    ;;
+esac
+
 echo "=== install"
 adb install -r "$APK" > ev/install.txt 2>&1
 sed 's/^/  /' ev/install.txt
@@ -222,7 +255,11 @@ else
   # runner's IP. That measured YouTube's wall, not the app's download, so the pipeline - engine,
   # naming, save path, landed file - is measured against a file that cannot bot-wall us.
   # YouTube needing a sign-in from a shared network is a separate, known limitation.
-  adb shell input text 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4'; sleep 2
+  # 5 MB, not 1 MB: the 1 MB sample was fetched and written in 13 s on 9 Dec, which is shorter than one
+  # 5 s poll, so the progress check never had a percentage to see and failed a download that had
+  # already finished. Five times the bytes keeps a percentage on screen for several polls and still
+  # finishes well inside the 120 s wait below.
+  adb shell input text 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_5MB.mp4'; sleep 2
   shot 03-url-entered
   ui 03-url-entered
   # The download action, not the Paste button. This matched "paste" once, so the gate tapped Paste,
@@ -322,23 +359,40 @@ PY
     adb shell input tap "$1" "$2"; sleep 3
     shot 05-format-tapped
     note "tapped the format row: $FMT"
-    # The sheet must stop being a format list and become that download. A percentage on screen is the
-    # proof it did, and a percentage reads the same in every locale, so this check needs no words.
-    # Polled rather than dumped once: the engine unpacks its own python before it can report a byte, so
-    # a single dump at three seconds would measure the unpack and not the sheet. Five samples over 25 s
-    # is still a sheet that never changed when it fails.
-    PCT=''
+    # The rule is "the app gave the person a sign that a download started", and that sign has two
+    # shapes. A percentage exists only while the download is running. On 9 Dec the sample was 1 MB,
+    # the engine fetched and wrote it in 13 s, and by the first sample the sheet had been showing
+    # Done with a size and a folder for 25 s - and this check failed saying "the sheet is still the
+    # format list", which was false about the screen in front of it. So: accept the finished state
+    # as the same evidence when a download outruns the poll, keep the percentage while one is
+    # running, and have whichever branch answers say which it took and why.
+    PCT=''; DONE=''; SIZE=''; FOLDER=''; BRANCH=''; SAW=''
     for i in 1 2 3 4 5; do
       ui "05-state-$i"
-      PCT=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' "ev/ui-05-state-$i.xml" 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
-      if [ -n "$PCT" ]; then break; fi
+      T=$(grep -o 'text="[^"]*"' "ev/ui-05-state-$i.xml" 2>/dev/null | sed 's/text="//;s/"$//')
+      SAW=$(printf '%s' "$T" | tr '\n' '|' | cut -c1-300)
+      PCT=$(printf '%s\n' "$T" | grep -oE '^[0-9]{1,3}%$' | head -1)
+      DONE=$(printf '%s\n' "$T" | grep -ixE 'done|completed|finished' | head -1)
+      SIZE=$(printf '%s\n' "$T" | grep -oE '[0-9]+([.][0-9]+)? ?(KB|MB|GB)' | head -1)
+      FOLDER=$(printf '%s\n' "$T" | grep -oE 'Download/[A-Za-z0-9_./-]+' | head -1)
+      if [ -n "$PCT" ]; then BRANCH=percentage; break; fi
+      # The folder, not the size: the sheet's own title line carries "1MB" in the sample's name, so a
+      # size alone would let the title stand in for proof that a download finished. "Download/STASH"
+      # is a thing only a finished download writes.
+      if [ -n "$DONE" ] && [ -n "$FOLDER" ]; then BRANCH=finished; break; fi
       sleep 5
     done
-    if [ -n "$PCT" ]; then
-      note "STATE 1 of 3: the sheet shows the download's own progress ($PCT) after the tap, so it stopped being the format list"
-    else
-      fail "the format row was tapped and no percentage was on screen in 25 s: the sheet is still the format list, so the app gave the person no sign that a download had started"
-    fi
+    case "$BRANCH" in
+      percentage)
+        note "STATE 1 of 3: the sheet shows the download's own progress ($PCT) at sample $i of 5, so it stopped being the format list (branch: percentage, because the download was still running when the sheet was read)"
+        ;;
+      finished)
+        note "STATE 1 of 3: the sheet shows a finished download at sample $i of 5 - \"$DONE\"${SIZE:+, $SIZE}, $FOLDER - so it stopped being the format list (branch: finished state, not percentage, because the download completed inside one poll and there was no running download left to show a percentage for)"
+        ;;
+      *)
+        fail "the format row was tapped and in 25 s the sheet showed neither a percentage nor a finished download; the last dump (ev/ui-05-state-5.xml) showed: ${SAW:-no text at all}"
+        ;;
+    esac
 
     # ---- a second download, started while the first one is still running ----------------------
     # The sheet is a dialog: back removes its 400 ms poller and nothing else. The task lives in the
@@ -445,11 +499,15 @@ PY
     STILL=$(grep -o 'text="[0-9][0-9]\?[0-9]\?%"' ev/ui-06-after-wait.xml 2>/dev/null | head -1 | sed 's/text="//;s/"$//')
     if [ -n "$WHERE" ]; then
       note "STATE 2 of 3: the sheet says where the file went: $WHERE (the finished state renders; whether the file is there is the listing below)"
-      if grep -qi 'text="open"' ev/ui-06-after-wait.xml && grep -qi 'text="share"' ev/ui-06-after-wait.xml; then
-        note "STATE 3 of 3: the sheet offers Open and Share on the finished download"
-      else
-        unmeasured "the sheet reports the folder but Open and Share were not found by their English labels, so the device was not in English and that part was not measured"
-      fi
+      BTNS=$(grep -o 'text="[^"]*"' ev/ui-06-after-wait.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -ixE 'open|play|share|show|folder|delete|remove|retry' | sort -u | tr '\n' '/' | sed 's:/$::')
+      case "$BTNS" in
+        *[Oo]pen*[Ss]hare*|*[Pp]lay*[Ss]hare*|*[Oo]pen*[Pp]lay*|*[Pp]lay*[Oo]pen*)
+          note "STATE 3 of 3: the finished download offers its own actions, read by label: $BTNS" ;;
+        '')
+          fail "the sheet reports the folder and shows no action label at all - no Open, Play or Share - so a finished download cannot be opened from it" ;;
+        *)
+          unmeasured "the sheet reports the folder and offers '$BTNS', which is not the pair this check expects; the labels it did show are named here rather than guessed at" ;;
+      esac
     elif [ -n "$STILL" ]; then
       fail "the sheet still shows $STILL after the wait and never said where the file went, so the person is left watching a percentage that has stopped"
     else
