@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+/* Does every product's build id actually name its content?
+ *
+ * The LUCID invariant (tests/build-id-invariant.mjs) proves the property for the one product whose id is
+ * a hash of its tree. The same question applies to every product that calls the shared build-id script,
+ * and the answer cannot be "we remembered to check": a product whose id is a value typed into its service
+ * worker answers no, and that is worth knowing before someone ships it.
+ *
+ * For each product in tools/release/products.json with a web tree this asks two things of a copy:
+ *   1. stamping the tree twice leaves it hashing the same (the stamp is idempotent, nothing accumulates)
+ *   2. one byte changed in a file the page ships moves the product's id
+ * A product that fails (2) carries an id that is not a function of its content.
+ *
+ *   node tests/build-id-fleet.mjs            every product
+ *   node tests/build-id-fleet.mjs --product lucid
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, cpSync, rmSync, readFileSync, appendFileSync, statSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+
+const here = dirname(new URL(import.meta.url).pathname);
+const root = resolve(here, '..');
+const argv = process.argv.slice(2);
+const opt = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };
+const products = JSON.parse(readFileSync(join(root, 'tools/release/products.json'), 'utf8'));
+const only = opt('product');
+
+const idOf = (p, dir) => execFileSync('python3', [join(root, 'tools/release/build-id.py'), p, dir === 'URL' ? '' : dir], { encoding: 'utf8' }).trim();
+const idFromFile = (p, file) => execFileSync('python3', [join(root, 'tools/release/build-id.py'), p, file], { encoding: 'utf8' }).trim();
+
+/* Each product stamps its own way. LUCID's stamp takes the id; the others read it out of their service
+   worker and write the meta, which is the thing this check is about. */
+function stamp(p, dir, id) {
+  if (p === 'lucid') return execFileSync('node', [join(root, 'tools/release/lucid-stamp.mjs'), '--dir', dir, '--build', id], { encoding: 'utf8', stdio: 'pipe' });
+  return execFileSync('node', [join(root, 'tools/release/stamp-build.mjs'), '--src', dir], { encoding: 'utf8', stdio: 'pipe' });
+}
+
+function biggestShippedJs(dir) {
+  const walk = (d, out = []) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p, out);
+      else if (/\.(js|css|html)$/.test(e.name) && !/sw\.js$/.test(e.name)) out.push([p, statSync(p).size]);
+    }
+    return out;
+  };
+  return walk(dir).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+
+const rows = [];
+for (const [name, spec] of Object.entries(products)) {
+  if (name.startsWith('_') || !spec || typeof spec !== 'object') continue;
+  const web = spec.web || {};
+  if (!web.dir || (only && only !== name)) continue;
+  const src = join(root, web.dir);
+  const work = mkdtempSync(join(tmpdir(), `fleet-id-${name}-`));
+  let row = { product: name, id: '', idempotent: 'not run', moves: 'not run', why: '' };
+  try {
+    /* Each product's stamp expects the tree to sit where it really sits: LUCID's reads
+       ../lucid-desk-src/package.json, the others read ../package.json. So the copy keeps the layout. */
+    let tree;
+    if (name === 'lucid') {
+      cpSync(src, join(work, 'lucid-web'), { recursive: true });
+      cpSync(join(root, 'lucid-desk-src'), join(work, 'lucid-desk-src'), { recursive: true });
+      tree = join(work, 'lucid-web');
+    } else {
+      const parent = dirname(src);
+      cpSync(parent, join(work, 'base'), { recursive: true });
+      tree = join(work, 'base', src.slice(parent.length + 1));
+    }
+    const idFile = join(tree, web.build.file);
+    const derived = name === 'lucid'
+      ? execFileSync('python3', [join(root, 'tools/release/build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim()
+      : idFromFile(name, idFile);
+    row.id = derived;
+
+    stamp(name, tree, row.id);
+    const first = idFromFile(name, idFile);
+    stamp(name, tree, row.id);
+    const second = idFromFile(name, idFile);
+    row.idempotent = first === second && first === row.id ? 'yes' : `no (${row.id} -> ${first} -> ${second})`;
+
+    const target = biggestShippedJs(tree);
+    if (!target) row.why = 'no shipped .js/.css/.html to change';
+    else {
+      appendFileSync(target, '\n/* one byte, for the check */\n');
+      const after = name === 'lucid'
+        ? execFileSync('python3', [join(root, 'tools/release/build-id.py'), name, '--from-tree', tree], { encoding: 'utf8' }).trim()
+        : idFromFile(name, idFile);
+      row.moves = after !== row.id ? 'yes' : 'no';
+      if (row.moves === 'no') row.why = `the id ${row.id} is a value in ${web.build.file} and does not move with the content`;
+    }
+  } catch (e) {
+    row.why = String(e.message || e).split('\n')[0];
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  rows.push(row);
+}
+
+/* products.json says which products claim a content-addressed id. The others are reported, not failed:
+   a product whose id is typed into sw.js fails this check by construction, and a check that is red for a
+   known reason every day stops being read. Flipping web.build.content_addressed is the migration. */
+let failed = 0, typed = 0;
+for (const r of rows) {
+  const claims = !!(products[r.product]?.web?.build?.content_addressed);
+  const ok = r.idempotent === 'yes' && r.moves === 'yes';
+  if (!ok && claims) failed++;
+  if (!ok && !claims) typed++;
+  const label = ok ? 'ok  ' : (claims ? 'FAIL' : 'typed');
+  console.log(`${label}  ${r.product.padEnd(10)} id ${String(r.id).padEnd(12)} stamp twice: ${r.idempotent}   id moves with content: ${r.moves}${r.why ? '   ' + r.why : ''}`);
+}
+if (typed) console.log(`\n${typed} product(s) carry an id typed into their tree and are not yet content-addressed; see web.build.content_addressed in products.json`);
+if (failed) console.log(`${failed} product(s) claim a content-addressed id and do not have one`);
+process.exit(failed ? 1 : 0);

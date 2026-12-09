@@ -10,7 +10,8 @@
       ],
       "build": {
         "file": "sw.js",
-        "regex": "const C = \"([^\"]+)\""
+        "regex": "const C = \"([^\"]+)\"",
+        "content_addressed": true
       },
       "min_files": 50,
       "dir": "lucid-web"
@@ -133,5 +134,6 @@
       "dir": "cortex/desk-src"
     },
     "site": "https://cortex-datum.pages.dev"
-  }
+  },
+  "_note_build": "web.build.content_addressed says the product's id is derived from the bytes of its tree (build-id.py --from-tree). Only LUCID is, since 1.9.97; PRISM and CORTEX carry an id typed into sw.js, so tests/build-id-fleet.mjs reports them without failing the run. Flipping the flag is the migration: from then on the fleet check enforces it."
 }

@@ -53,6 +53,18 @@ def tree_id(webdir):
 if len(sys.argv) == 4 and sys.argv[2] == "--from-tree":
     print(tree_id(sys.argv[3]))
     sys.exit(0)
+if len(sys.argv) == 4 and sys.argv[2] == "--from-commit":
+    # DEPRECATED, kept working on purpose. This script is shared: CORTEX and OMNIVERSE call this flag,
+    # and removing it on the day LUCID stopped using it broke both of their runs mid-flight. A shared
+    # tool is an interface - the old flag keeps answering until its callers have moved, and says so.
+    commit = sys.argv[3].strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+        sys.exit("FAIL: not a commit sha: %r" % sys.argv[3])
+    sys.stderr.write("DEPRECATED [build-id]: --from-commit is kept for the products still calling it; "
+                     "a commit cannot be the id of a tree that stamps the id into itself, so new callers "
+                     "use --from-tree. This flag goes when no product calls it.\n")
+    print("v" + commit[:7])
+    sys.exit(0)
 if len(sys.argv) != 3:
     sys.exit("usage: build-id.py <product> <url-or-path> | <product> --from-tree <webdir>")
 product, src = sys.argv[1], sys.argv[2]

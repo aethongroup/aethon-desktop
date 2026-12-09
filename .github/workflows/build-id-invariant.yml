@@ -1,0 +1,37 @@
+name: Build id invariant
+# The id must be a function of the content, and that has to be tested rather than remembered.
+#
+# Two checks: the LUCID property (stamp a tree with its id and it still hashes to that id, twice, and
+# comes back to it after a foreign id) and the fleet check (every product in products.json: does the id
+# move when one byte of the page moves). products.json's web.build.content_addressed says which products
+# claim it, so a product that has not migrated is reported without failing this workflow, and the day its
+# flag flips it is enforced.
+on:
+  push:
+    paths:
+      - 'tools/release/build-id.py'
+      - 'tools/release/lucid-stamp.mjs'
+      - 'tools/release/stamp-build.mjs'
+      - 'tools/release/products.json'
+      - 'tests/build-id-*.mjs'
+      - 'lucid-web/**'
+      - 'prism/desk-src/app/**'
+      - 'cortex/site-src/public/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  invariant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: LUCID's id is a function of its content
+        run: node tests/build-id-invariant.mjs --dir lucid-web
+      - name: Every product that claims a content id has one
+        run: node tests/build-id-fleet.mjs
