@@ -173,7 +173,8 @@ bad = 0
 for name, mode, args, want, text in CASES:
     srv, url = serve(mode)
     try:
-        r = subprocess.run([sys.executable, GATE, '--site', url] + BASE + args,
+        env = dict(os.environ, SITE_GATE_DOC_RETRIES='1', SITE_GATE_DOC_DELAY='0')
+        r = subprocess.run([sys.executable, GATE, '--site', url] + BASE + args, env=env,
                            capture_output=True, text=True)
     finally:
         srv.shutdown()

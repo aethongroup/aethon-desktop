@@ -43,6 +43,11 @@ AUTH = '/auth/'
 AUTH_PROBE = '/auth/'
 HEALTH_PROBE = '/api/health'
 STAMP_META = False
+# How long the document comparison keeps trying, and how long it waits between tries. The edge in front of
+# a freshly deployed site can answer with the previous document for a few seconds; the retry exists for
+# that, and the self-test turns it down to one attempt so its planted mismatches stay fast.
+DOC_RETRIES = int(os.environ.get('SITE_GATE_DOC_RETRIES', '6'))
+DOC_DELAY = float(os.environ.get('SITE_GATE_DOC_DELAY', '8'))
 CANON = 'datumhq.pages.dev/datum-oauth.v1.js'
 STALE = '/datum-oauth.v1.js'
 HANDLER = '/api/auth/oauth/datum/token'
@@ -296,16 +301,33 @@ def main():
         else:
             print('document check: comparing / against %s, which carries no build stamp, so a mismatch '
                   'here means the served document really is a different file' % page)
-        try:
-            _s, body = get('/?cb=%d' % int(time.time()))
-            got, got_len = document_hash(body)
-            if got != want:
-                bad.append(('/index.html', 'is served with a different sha256 than %s' % page))
-            else:
-                print('document: served bytes match %s (%s, %d bytes%s)'
-                      % (page, want[:16], got_len, ', stamp value normalised' if STAMP_META else ''))
-        except Exception as exc:
-            bad.append(('/index.html', 'did not answer: %s' % exc))
+        # The document is read straight after the deploy that changed it, and the edge in front of the
+        # site is entitled to answer with the previous one for a few seconds. That produced a red on a
+        # deploy that was correct: the same bytes were served a minute later. So the comparison retries
+        # inside a short window and, if it never matches, names what it last read instead of only that
+        # it did not match.
+        _last = None
+        _ok = False
+        for _attempt in range(max(1, DOC_RETRIES)):
+            try:
+                _s, body = get('/?cb=%d' % int(time.time() * 1000 + _attempt))
+                got, got_len = document_hash(body)
+            except Exception as exc:
+                _last = 'did not answer: %s' % exc
+                time.sleep(min(DOC_DELAY, 5) if DOC_DELAY else 0)
+                continue
+            if got == want:
+                print('document: served bytes match %s (%s, %d bytes%s)%s'
+                      % (page, want[:16], got_len, ', stamp value normalised' if STAMP_META else '',
+                         '' if _attempt == 0 else ', on attempt %d' % (_attempt + 1)))
+                _ok = True
+                break
+            _last = ('is served with a different sha256 than %s - read %d bytes, hash %s, wanted %s'
+                     % (page, got_len, got[:16], want[:16]))
+            if DOC_DELAY:
+                time.sleep(DOC_DELAY)
+        if not _ok:
+            bad.append(('/index.html', _last))
 
     if bad:
         print('FAIL: %d check(s) do not hold:' % len(bad))
