@@ -7,6 +7,7 @@
 set -uo pipefail
 mkdir -p ev
 FAILS=0; UNMEASURED=0
+LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE='' 
 fail() { echo "FAIL: $1"; FAILS=$((FAILS+1)); }
 unmeasured() { echo "NOT MEASURED: $1"; UNMEASURED=$((UNMEASURED+1)); }
 note() { echo "  $*"; }
@@ -63,10 +64,26 @@ newmedia() { # $1 = a listing file -> media files it has that the before-listing
   comm -13 ev/download-before.clean "$f.clean" 2>/dev/null | grep -icE '\.(mp4|mkv|webm|m4a|mp3)$' || true
 }
 ui() { # $1 = label -> ev/ui-$1.xml, prints the visible texts
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  rm -f "ev/ui-$1.xml"
+  local out; out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tr -d '\r' | tail -1 || true)
   adb pull /sdcard/ui.xml "ev/ui-$1.xml" >/dev/null 2>&1 || true
   local n; n=$(grep -o 'text="' "ev/ui-$1.xml" 2>/dev/null | wc -l)
+  local sha; sha=$(sha256sum "ev/ui-$1.xml" 2>/dev/null | cut -d' ' -f1 || true)
   note "ui dump ev/ui-$1.xml: $(stat -c%s "ev/ui-$1.xml" 2>/dev/null || echo 0) bytes, $n text nodes"
+  # uiautomator leaves the previous /sdcard/ui.xml in place when it cannot dump, and a screen that
+  # never goes idle - a progress bar sitting at 0%, say - is exactly when it gives up. On 9 Dec every
+  # dump from the sheet onward was the same 5359 bytes while the sheet log proved back had landed, and
+  # the harness read that stale file as the screen after the back press. A dump now has to say it
+  # dumped, and one byte-identical to the dump before it is reported as no evidence of a change.
+  UI_DUMP_TRUSTED=0
+  if ! printf '%s' "$out" | grep -qi 'dumped to'; then
+    note "  the dump did not happen: uiautomator said [${out:-nothing}], so ev/ui-$1.xml is not evidence of this screen"
+  elif [ -n "$LAST_DUMP_SHA" ] && [ "$sha" = "$LAST_DUMP_SHA" ]; then
+    note "  byte-identical to the previous dump ($(printf '%s' "$sha" | cut -c1-12)), so it is no evidence that the screen changed"
+  else
+    UI_DUMP_TRUSTED=1
+  fi
+  if [ -n "$sha" ]; then LAST_DUMP_SHA=$sha; LAST_DUMP_FILE="ev/ui-$1.xml"; fi
   grep -o 'text="[^"]*"' "ev/ui-$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -25 | sed 's/^/    /'
 }
 
@@ -437,6 +454,7 @@ PY
       if [ "$OUT_NOW" -gt "$OUT_BEFORE" ]; then BACKED=outside; break; fi
     done
     shot 06-after-back
+    PREV_DUMP_FILE=$LAST_DUMP_FILE
     ui 06-after-back
     FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-after-back.xml 2>/dev/null | head -1)
     if [ -n "$BACKED" ]; then
@@ -450,10 +468,17 @@ PY
     # at the first way out reports "not measured" for something it could still have tried. So: an
     # outside tap, then a close control by label, each read back and each named; if nothing closes it
     # the finding is printed with both dump sizes and the requirement stays unmeasured.
-    if [ -z "$FIELD2" ]; then
-      BEFORE_BYTES=$(stat -c%s "ev/ui-05-state-5.xml" 2>/dev/null || echo unknown)
-      AFTER_BYTES=$(stat -c%s "ev/ui-06-after-back.xml" 2>/dev/null || echo unknown)
-      note "back left the sheet up: the dump before it was ${BEFORE_BYTES} bytes and the dump after it ${AFTER_BYTES}"
+    # The sheet-is-still-up branch may only run when the app's own log did not say the back landed:
+    # on 9 Dec the log said it had, and this branch printed "back left the sheet up" anyway, off a
+    # dump that had not been taken. Both readings are named now, and a dump that did not happen or
+    # that repeats the previous one is not allowed to decide it.
+    if [ -z "$FIELD2" ] && [ -z "$BACKED" ]; then
+      BEFORE_BYTES=$(stat -c%s "${PREV_DUMP_FILE:-/nonexistent}" 2>/dev/null || echo 'not taken')
+      AFTER_BYTES=$(stat -c%s "ev/ui-06-after-back.xml" 2>/dev/null || echo 'not taken')
+      note "no URL field in the dump after back, and no sheet line in the app's log: the dump before it was ${BEFORE_BYTES} bytes (${PREV_DUMP_FILE:-none taken}) and the dump after it ${AFTER_BYTES}"
+      if [ "$UI_DUMP_TRUSTED" != "1" ]; then
+        note "  that after-dump was not a fresh dump, so it cannot say the sheet stayed up - the screenshot is the evidence here, not the dump"
+      fi
       adb shell input tap 20 200 >/dev/null 2>&1; sleep 2
       ui 06-outside-tap
       FIELD2=$(grep -o 'class="android.widget.EditText"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' ev/ui-06-outside-tap.xml 2>/dev/null | head -1)
